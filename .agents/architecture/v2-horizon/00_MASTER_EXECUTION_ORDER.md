@@ -1,0 +1,95 @@
+# 🧭 DENTE CRM — Единая Сквозная Последовательность Исполнения (`Master Sequencer v2-Horizon`)
+
+> **Назначение:** Связать 4 стратегических плана (`BACKEND`, `FRONTEND`, `ONBOARDING_AND_SETTINGS`, `UNIVERSAL_CRM_MIGRATION`), `Visual Audit Pipeline` (~70 целей `SCREEN_TARGETS`), `Quality Ratchet (6Г / any / ui-purity)` и финальный сквош `ROT-014` в **единую непротиворечивую очередность от Эшелона 0 до Эшелона 5** — чтобы ни один узел не бросался на полпути, не возникало deadlocks между DDL-волнами и разные агенты не клонировали один и тот же компонент под разными именами.
+> **Синхронизированные карты SSOT:**
+> - [SYSTEMIC_ROT_RATCHET.md](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md) — живой оперативный трекер Claim-замков и счётчиков гнили
+> - [BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md) (`B1–B8`)
+> - [FRONTEND_GLOBAL_AUDIT_AND_ROADMAP.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/FRONTEND_GLOBAL_AUDIT_AND_ROADMAP.md) (`F1–F11`)
+> - [ONBOARDING_AND_SETTINGS_GLOBAL_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/ONBOARDING_AND_SETTINGS_GLOBAL_BLUEPRINT.md) (`S1–S6`)
+> - [UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT.md) (`M1–M6`)
+
+---
+
+## 1. Реестр Унифицированных Владельцев Контрактов (Single-Door SSOT Across Plans)
+
+Чтобы исключить расхождение между документами и плодение дубликатов:
+
+| Сущность / Контракт | Каноническое имя и место (SSOT) | Волна-владелец | Как стыкуются остальные планы |
+|---|---|---|---|
+| **Мастер первого запуска клиники** | **`ClinicLaunchWizard.tsx`** (`features/settings-onboarding/onboarding/`) | `S2-B` | В `F4` ссылаться строго на `ClinicLaunchWizard.tsx` (запрещён клон `RapidLaunchWizard`). Сносит `OnboardingWizardModal.tsx` (8 шагов). |
+| **Реестр настроек и секций UI** | `packages/shared/src/settings/` (`145` ключей, `SETTINGS_SECTIONS`) | `S1-A` (`✅ DONE`) | `Omnibar` (`F4`/`S3`), `routeUtils` и `SettingsWorkspaceShell` (`S3-A`) читают единый `SETTINGS_REGISTRY` / `SETTINGS_SECTIONS`. |
+| **Сейф секретов и `KeyRing` (`v1:<kid>:`)** | `apps/api/src/security/keyRing.ts` + `services/settings/clinicSecretVaultService.ts` | **`S1-B` (Tier 1!)** | Перенесён вперёд из `B7`, чтобы `S1-B` и `B2/B3` (эквайринг-секреты) не ждали `B7`; `B7` добавляет плановую ротацию/UI-аудит поверх готового `KeyRing`. |
+| **Визард импорта из других CRM** | `MigrationWizard.tsx` (`components/settings/migrationModules/` -> далее `features/settings-onboarding/sections/data/`) | `M5` | `S4-B` встраивает точку входа Omni-Migrator 2.0 без создания второго импортера и сносит legacy `SettingsImportsTab.tsx` / `smartImports*`. |
+| **UI Примитивы (15 шт.) и Графики** | `apps/web/src/components/ui/` + `ui/charts/` | `F2-B` (`✅ DONE`), `F9-A` (`✅ DONE`) | Все новые экраны `F4–F11`, `S2–S6`, `M5` строятся **только** поверх `components/ui/` (никаких новых сырых `<button>` / `<table>`). |
+| **6-слойный CSS DAG** | `apps/web/src/styles/index.css` + `styles/layers/01-tokens.css` | `F2-A` (`✅ DONE`) | Строится **ДО** массового переноса экранов `F2-C`, чтобы legacy CSS не ломал компоненты UI Kit. |
+| **Серверные API-контракты для `F1/F3/F9/F10/F11`** | `GET /api/bootstrap`, keyset `/api/patients` & `/invoices`, `409 Conflict { serverEntity, serverUpdatedAt }`, `GET /api/catalogs/*` (`ETag`), `timeseries[]`, `my-earnings?range=30d`, `/api/settings/branding`, `POST /api/pricelist/bulk-adjust` | `B2` / `B3` / `B4` / `S4` | Поддержаны на бэкенде в соответствующих волнах `B2–B4` до запуска зависимых фронтовых пакетов (`F1-C`, `F3`, `F9-B`, `F10-B`, `F11-B`). |
+
+---
+
+## 2. Единый График DDL-Миграций PostgreSQL 18 (После `0308`)
+
+> **Жёсткое правило против DDL Deadlock:** Финальный сквош миграций **`ROT-014` (`0000_canonical_baseline.sql` в `B7`) НЕ блокирует Tier 1–2 разработку**, а выполняется **строго ПОСЛЕ закрытия всех структурных DDL (`0309..0314`)**! Вся команда добавляет миграции строго в отведённой последовательности:
+
+1. **`0309_*` (`B3-B`)**: `accounting_periods`, триггер append-only `cash_operations`, FK (`payments.{parent_payment_id,invoice_id,installment_contract_id}`, `installment_contracts.invoice_id`), `fiscal_receipt_queue.client_mutation_id`, **ROT-015 Эшелон 2** (`36 *_rub -> *_kopecks BIGINT` + `DROP COLUMN *_rub`).
+2. **`0310_*` (`S1-DDL`, блок `S1-A` остаток + `S1-B`)**: `clinic_settings_v2`, `clinic_encrypted_secrets`, `workstation_profiles`, `settings_audit_log`, `user_onboarding_progress` (все с `FORCE RLS`), `workstation_id` на `clinic_hardware_devices`, `is_training_sandbox`.
+3. **`0311_*` (`M1-DDL`, остаток `M1`)**: `migration_bundles`, `migration_bundle_sources`, `migration_delta_watermarks`, `migration_runs.source_money_total_kopecks BIGINT`.
+4. **`0312_*` (`B4`)**: `sync_change_log (seq_id BIGSERIAL)`, `updated_at` индексы на `appointments`/`patient_invoices`.
+5. **`0313_*` (`B5`)**: `ai_usage_ledger`, `proactive_clinical_alerts`, индекс `idempotency_key` в `system_background_jobs`.
+6. **`0314_*` (`B7`)**: `pg_trgm` индексы на `patients`, партиционирование + хэш-цепочка `audit_events`, обрезка лишних индексов.
+7. **`0000_canonical_baseline.sql` (`B7` / `ROT-014` — СТРОГО В ФИНАЛЕ DDL!)**: однократный сквош всей созревшей схемы с архивацией `0000..0314` и `check:migration-drift = 0` как на чистой БД, так и при апгрейде.
+
+---
+
+## 3. Непрерывная Последовательная Очередь (Эшелон 0 → Эшелон 5)
+
+```mermaid
+flowchart TD
+  E0["ЭШЕЛОН 0: Завершение текущих сдвигов + Visual Round 2 + 70-Screen X-Ray"]
+  E1A["ЭШЕЛОН 1A (Фундамент): B2.2 + B3-B + S1-B + M1-DDL/Routes + F2-A (CSS DAG) + F1-B/C"]
+  E1B["ЭШЕЛОН 1B (Примитивы): F2-C Срез 1 -> 2 -> 3 + 4-State Proof на КАЖДОМ шаге"]
+  E2["ЭШЕЛОН 2 (Tier 2 Поток): F3 + B4/B5 + S2/F4 + F5 + S3/S4 + M2->M5 + F9-B + F10 + F11"]
+  E3["ЭШЕЛОН 3 (Платформы): B6 (.exe) + S5 (Electron IPC & HIG) + F6 (.apk & Tablet)"]
+  E4["ЭШЕЛОН 4 (Scale & Squash): B7 (pg_trgm, Media DR, ROT-014 Squash) + M6 (100K) + S6 (IT-Admin)"]
+  E5["ЭШЕЛОН 5 (Иммунитет & Релиз): F7/F8 (70-Screen E2E, Burn-Down) + B8 (Cloud Relay, OpenAPI)"]
+
+  E0 --> E1A --> E1B --> E2 --> E4 --> E5
+  E1A --> E3 --> E5
+```
+
+### ЭШЕЛОН 0 — Закрыть начатое прямо сейчас (0 брошенных полумер)
+- Завершить стартовый Эшелон 0: ✅ `M1-A`, ✅ `F9-A`, ✅ `B3-A`, ✅ `B2-A`, ✅ `Inquisitor-Backend` (`check:backend-rot`), ✅ `Inquisitor-Frontend` (`45/45 PASS`, `TOTAL DEBT 8241`, 0 `typeof`/`phantom`/`wave224`/`odontogramWave43`); в работе — `B2-B Batch 1/2/3`, `Fixer-Backend-29RotFindings`, `F2-A`.
+- Починить битый путь `FinanceView.tsx` в `scripts/smoke-workspace-shell-source.mjs`.
+- **Visual Audit Round 2 (`001..008`) & Расширение на ALL 70 `SCREEN_TARGETS`:** поднять API+Web, прогнать `capture_full_audit.mjs --round 2 --ids "001..008"`, `verify_round_diff.mjs --prev 1 --curr 2`, лично осмотреть PNG, затем прогнать `check-ui-xray --all` по всем 70 целям `SCREEN_TARGETS` (не останавливаясь на 5/8 экранах!) и занести оставшиеся дефекты не в вакуум, а в следующие пакеты `F2-C`.
+
+### ЭШЕЛОН 1 — Несущий каркас (Tier 1, до фичевых волн и до DDL-сквоша)
+1. **Бэкенд:**
+   - Добить **100% `B2 Phase 2`** (остаток `raw`, `651` `"public"` stream, `234` `withTenantCtx` по доменам -> выключить глобальный `onRoute`, `check:route-factories --strict = 0`) + добавить API-эндпоинты для `F1/F3` (`/api/bootstrap`, keyset `/patients` & `/invoices`, `ETag /api/catalogs/*`, `409 Conflict`).
+   - Добить **`B3-B`** (`DDL 0309`, `ROT-015` Эшелон 2 до `0 *_rub` в БД, `accounting_periods`, append-only `cash_operations`, `LedgerIntegrityReconciler`, вынос `BigInt.prototype.toJSON`, `timeseries[]` & `my-earnings?range=30d` для `F9-B`).
+   - Добить **`S1-DDL + S1-B`** (`DDL 0310`, `KeyRing v1:<kid>:...`, `ClinicSecretVaultService`, 4-скоуповый каскад и Undo) + **`M1-DDL + M1-Routes`** (`DDL 0311`).
+2. **Фронтенд (строгий порядок без CSS-конфликтов):**
+   - ✅ **`F2-A`** (6-слойный `styles/index.css`, 1 `01-tokens.css`, снос 30 CSS-импортов и `tokens.css`/`aliases.css`/`theme.css`/`dente-preview.css`) + **`F1-B`** (1 `ModalOrchestrator` + снос 5 хостов + 79 селекторов Zustand) + **`F1-C`** (1 Outbox v5 + `ConflictResolutionSheet`).
+   - **`F2-C` (Срез 1 → Срез 2 → Срез 3):** перевод `6 227` сырых `<button>` и `99` `<table>` по **всем ~70 экранам** на `DenteButton`, `DenteMoney`, `DenteVirtualTable`, `ResponsiveModalSurface`, `DenteEmptyState` с обязательной затяжкой `--ratchet` до `0` и **4-State PNG + `check:ui-xray` на каждом шаге**!
+
+### ЭШЕЛОН 2 — Продуктовая система, Комплаенс 152-ФЗ, Настройки и Мигратор (Tier 2)
+- Параллельно поверх закрытого Эшелона 1:
+  - Бэкенд: **`B5`** (`AiPrivacyFirewall` 152-ФЗ, `ai_usage_ledger`, `OutboundCircuitBreaker`, единый DLQ, `DDL 0313`) + **`B4`** (`sync_change_log`, HLC, 1 CRDT, `LISTEN/NOTIFY`, `DDL 0312`).
+  - Фронт: **`F3`** (разрыв `7.9 МБ`, `@tanstack/react-virtual`, освобождение `WebGL/BlobURL`) → **`S2` + `F4`** (`ClinicLaunchWizard.tsx`, 12 ролевых туров, `HotkeyScopeRegistry`, пакетные операции) → **`F5`** (`DentaAssistantDrawer` + `AmbientVisitBar`) → **`S3` + `S4`** (`SettingsWorkspaceShell`, `652 → ~105` файлов, 10 живых тестеров) → **`M2 → M3 → M4 → M5`** (`MigrationWizard 2.0` + снос legacy `smartImports*`) → **`F9-B`** (живые графики) → **`F10-A/B`** (`Visual Craft`, `<ClinicBrandingProvider>`, `PatientShowcaseStudio`) → **`F11-A/B/C`** (`Print Kit A4`, Darkroom `2×1`, 3-кол. чат, Kanban, Delight Layer).
+
+### ЭШЕЛОН 3 — Нативные клиенты `.exe` & `.apk` (Изолированный контур `electron/` и `android/`)
+- **`B6`** (Electron `.exe` с Portable PG18 + DPAPI + Atomic Auto-Update) + **`S5`** (12/12 IPC каналов + `workstationId` + Mobile HIG в 9 разделах Настроек) + **`F6`** (APK диета `474 МБ -> < 15 МБ`, Capacitor v8, Tablet Split-View, `PublicSurfaceRouter`).
+
+### ЭШЕЛОН 4 — Масштабирование, SecOps и Итоговый Сквош DDL (`ROT-014`)
+- **`B7`** (`DDL 0314` `pg_trgm` + квартальные партиции `audit_events` + `0 OFFSET` + `Media Vault DR` + `withSuperuserBypass <= 15` + `Diagnostics ZIP` + **финальный `ROT-014` `v1.0 Canonical Migration Squash` строго после `0309..0314`**) + **`M6`** (100K бенчмарк на 4 ГБ ОЗУ + DICOM) + **`S6`** (`IT-Admin & Pro Console`, Branch Clone, 6 E2E).
+
+### ЭШЕЛОН 5 — Финальный Иммунитет, Burn-Down 0 и Релиз 1.0+ / v2
+- **`F7` + `F8`**: единый `visual-harness.mjs` по всем ~70 целям `SCREEN_TARGETS`, 10+ золотых E2E на PG18, снос 1 047 ручных скриптов, дожиг оставшихся 6Г/долгов до 0, финальный прогон всех 15 DoD-гейтов + `?perf_tier=potato`.
+- **`B8`**: ДМС-реестры, потоковый `apps/cloud-relay`, `LicensingService` (Ed25519 Grace Period), OpenAPI 3.1 SDK + уборка legacy `/api/v1` дублей.
+
+---
+
+## 4. Правило приёмки каждого шага (Anti-Half-Assed Gate)
+Ни одна волна не переводится в `✅ DONE`, пока не закрыты все 4 пункта:
+1. Реальные замеры **ДО → ПОСЛЕ** (`tsc`, `check:ratchet`, `check:route-factories` / `check:ui-purity`, `audit:dice`, размер бандла/RAM).
+2. Живые 6Г-тесты против реального PG18 / DOM (0 `phantom-no-sut`, 0 `source-grep`).
+3. Для любых UI-правок: живой `check:ui-xray` + свежие 4-State PNG (`1440×900` & `390×844` Light/Dark), лично отсмотренные через `read_file` **после финального редактирования**.
+4. Синхронизация статусов и обнаруженных деталей сразу в трёх местах: этот файл (`00_MASTER_EXECUTION_ORDER.md`) + профильный `v2-horizon/*.md` + `SYSTEMIC_ROT_RATCHET.md`, и пофайловый коммит на `main`.
