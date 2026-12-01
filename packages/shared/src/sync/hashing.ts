@@ -20,11 +20,10 @@ export function canonicalJsonStringify(value: unknown): string {
 		return `[${value.map((item) => canonicalJsonStringify(item)).join(",")}]`;
 	}
 	if (typeof value === "object") {
-		const obj = value as Record<string, unknown>;
-		const sortedKeys = Object.keys(obj).sort();
-		const entries = sortedKeys
-			.filter((k) => obj[k] !== undefined)
-			.map((k) => `${JSON.stringify(k)}:${canonicalJsonStringify(obj[k])}`);
+		const entries = Object.entries(value)
+			.filter(([, val]) => val !== undefined)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([k, val]) => `${JSON.stringify(k)}:${canonicalJsonStringify(val)}`);
 		return `{${entries.join(",")}}`;
 	}
 	return JSON.stringify(String(value));

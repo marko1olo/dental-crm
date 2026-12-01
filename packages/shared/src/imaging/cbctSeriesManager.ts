@@ -70,6 +70,7 @@ export interface WebGlDisposalReport {
 	readonly framebuffersDisposed: number;
 	readonly contextLostTriggered: boolean;
 	readonly estimatedVramFreedMb: number;
+	readonly failedDisposals?: number | undefined;
 }
 
 export interface WebGlRenderingContextLike {
@@ -81,6 +82,36 @@ export interface WebGlRenderingContextLike {
 	[key: string]: unknown;
 }
 
+function isLoseContextExtension(value: unknown): value is { loseContext: () => void } {
+	return (
+		value !== null &&
+		typeof value === "object" &&
+		"loseContext" in value &&
+		typeof value.loseContext === "function"
+	);
+}
+
+function disposeResourceList(
+	items: readonly (unknown | null | undefined)[] | undefined,
+	deleter: ((item: unknown) => void) | undefined,
+	onDisposalError?: (err: unknown) => void,
+): { disposed: number; failed: number } {
+	if (!items || typeof deleter !== "function") return { disposed: 0, failed: 0 };
+	let disposed = 0;
+	let failed = 0;
+	for (const item of items) {
+		if (!item) continue;
+		try {
+			deleter(item);
+			disposed++;
+		} catch (err: unknown) {
+			failed++;
+			onDisposalError?.(err);
+		}
+	}
+	return { disposed, failed };
+}
+
 /**
  * Safely unloads and deletes an array of WebGL textures in batch from GPU VRAM.
  */
@@ -90,22 +121,17 @@ export function disposeCbctSeriesTextures(
 	width = 512,
 	height = 512,
 	bytesPerPixel = 2,
-): { readonly texturesDisposed: number; readonly estimatedVramFreedMb: number } {
-	let texturesDisposed = 0;
+	onDisposalError?: (err: unknown) => void,
+): { readonly texturesDisposed: number; readonly estimatedVramFreedMb: number; readonly failedDisposals?: number | undefined } {
 	if (!gl || typeof gl.deleteTexture !== "function") {
 		return { texturesDisposed: 0, estimatedVramFreedMb: 0 };
 	}
 
-	for (const tex of textures) {
-		if (tex) {
-			try {
-				gl.deleteTexture(tex);
-				texturesDisposed++;
-			} catch {
-				// Continue safely on disposal
-			}
-		}
-	}
+	const { disposed: texturesDisposed, failed } = disposeResourceList(
+		textures,
+		(tex) => gl.deleteTexture?.(tex),
+		onDisposalError,
+	);
 
 	const bytesPerSlice = width * height * bytesPerPixel;
 	const vramFreedBytes = texturesDisposed * bytesPerSlice;
@@ -114,6 +140,7 @@ export function disposeCbctSeriesTextures(
 	return {
 		texturesDisposed,
 		estimatedVramFreedMb,
+		...(failed > 0 ? { failedDisposals: failed } : {}),
 	};
 }
 
@@ -131,14 +158,9 @@ export function disposeFullWebGlPipeline(
 		readonly sliceWidth?: number;
 		readonly sliceHeight?: number;
 		readonly bytesPerPixel?: number;
+		readonly onDisposalError?: (err: unknown) => void;
 	},
 ): WebGlDisposalReport {
-	let texturesDisposed = 0;
-	let buffersDisposed = 0;
-	let programsDisposed = 0;
-	let framebuffersDisposed = 0;
-	let contextLostTriggered = false;
-
 	if (!gl) {
 		return {
 			texturesDisposed: 0,
@@ -150,86 +172,55 @@ export function disposeFullWebGlPipeline(
 		};
 	}
 
-	// 1. Textures
-	if (resources?.textures && typeof gl.deleteTexture === "function") {
-		for (const tex of resources.textures) {
-			if (tex) {
-				try {
-					gl.deleteTexture(tex);
-					texturesDisposed++;
-				} catch {
-					// Ignore
-				}
-			}
-		}
-	}
+	const texRes = disposeResourceList(
+		resources?.textures,
+		typeof gl.deleteTexture === "function" ? (tex) => gl.deleteTexture?.(tex) : undefined,
+		resources?.onDisposalError,
+	);
+	const bufRes = disposeResourceList(
+		resources?.buffers,
+		typeof gl.deleteBuffer === "function" ? (buf) => gl.deleteBuffer?.(buf) : undefined,
+		resources?.onDisposalError,
+	);
+	const progRes = disposeResourceList(
+		resources?.programs,
+		typeof gl.deleteProgram === "function" ? (prog) => gl.deleteProgram?.(prog) : undefined,
+		resources?.onDisposalError,
+	);
+	const fbRes = disposeResourceList(
+		resources?.framebuffers,
+		typeof gl.deleteFramebuffer === "function" ? (fb) => gl.deleteFramebuffer?.(fb) : undefined,
+		resources?.onDisposalError,
+	);
 
-	// 2. Buffers
-	if (resources?.buffers && typeof gl.deleteBuffer === "function") {
-		for (const buf of resources.buffers) {
-			if (buf) {
-				try {
-					gl.deleteBuffer(buf);
-					buffersDisposed++;
-				} catch {
-					// Ignore
-				}
-			}
-		}
-	}
-
-	// 3. Programs
-	if (resources?.programs && typeof gl.deleteProgram === "function") {
-		for (const prog of resources.programs) {
-			if (prog) {
-				try {
-					gl.deleteProgram(prog);
-					programsDisposed++;
-				} catch {
-					// Ignore
-				}
-			}
-		}
-	}
-
-	// 4. Framebuffers
-	if (resources?.framebuffers && typeof gl.deleteFramebuffer === "function") {
-		for (const fb of resources.framebuffers) {
-			if (fb) {
-				try {
-					gl.deleteFramebuffer(fb);
-					framebuffersDisposed++;
-				} catch {
-					// Ignore
-				}
-			}
-		}
-	}
-
-	// 5. Trigger loseContext
+	let contextLostTriggered = false;
+	let contextLoseFailed = 0;
 	try {
-		const loseExt = (gl.getExtension ? gl.getExtension("WEBGL_lose_context") : null) as { loseContext?: () => void } | null;
-		if (loseExt && typeof loseExt.loseContext === "function") {
+		const loseExt = gl.getExtension ? gl.getExtension("WEBGL_lose_context") : null;
+		if (isLoseContextExtension(loseExt)) {
 			loseExt.loseContext();
 			contextLostTriggered = true;
 		}
-	} catch {
-		// Ignore if not supported
+	} catch (err: unknown) {
+		contextLoseFailed = 1;
+		resources?.onDisposalError?.(err);
 	}
 
 	const width = resources?.sliceWidth ?? 512;
 	const height = resources?.sliceHeight ?? 512;
 	const bpp = resources?.bytesPerPixel ?? 2;
 	const vramFreedMb = Number(
-		((texturesDisposed * width * height * bpp) / (1024 * 1024)).toFixed(2),
+		((texRes.disposed * width * height * bpp) / (1024 * 1024)).toFixed(2),
 	);
+	const totalFailed = texRes.failed + bufRes.failed + progRes.failed + fbRes.failed + contextLoseFailed;
 
 	return {
-		texturesDisposed,
-		buffersDisposed,
-		programsDisposed,
-		framebuffersDisposed,
+		texturesDisposed: texRes.disposed,
+		buffersDisposed: bufRes.disposed,
+		programsDisposed: progRes.disposed,
+		framebuffersDisposed: fbRes.disposed,
 		contextLostTriggered,
 		estimatedVramFreedMb: vramFreedMb,
+		...(totalFailed > 0 ? { failedDisposals: totalFailed } : {}),
 	};
 }

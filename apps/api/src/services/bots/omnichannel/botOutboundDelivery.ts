@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, ilike, isNotNull, or } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
 	denteTelegramChatLinks,
@@ -206,22 +206,24 @@ export class BotOutboundDelivery {
 				})
 				.returning();
 
-			// Оповещение CRM операторов по WebSocket
-			wsBroker.broadcastToOrganization(params.organizationId, {
-				type: "INBOX_NEW_MESSAGE",
-				payload: {
-					id: outboundEvent?.id || `msg-${Date.now()}`,
-					channel: params.channel,
-					senderId: params.senderId,
-					patientId,
-					patientName,
-					text: trimmed,
-					direction: "outbound",
-					sender: "operator",
-					operatorName: params.operatorName || "Оператор",
-					status: deliveryStatus,
-					createdAt: (outboundEvent?.createdAt || new Date()).toISOString(),
-				},
+			// Оповещение CRM операторов по WebSocket строго после COMMIT транзакции
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(params.organizationId, {
+					type: "INBOX_NEW_MESSAGE",
+					payload: {
+						id: outboundEvent?.id || `msg-${Date.now()}`,
+						channel: params.channel,
+						senderId: params.senderId,
+						patientId,
+						patientName,
+						text: trimmed,
+						direction: "outbound",
+						sender: "operator",
+						operatorName: params.operatorName || "Оператор",
+						status: deliveryStatus,
+						createdAt: (outboundEvent?.createdAt || new Date()).toISOString(),
+					},
+				});
 			});
 
 			if (!sendResult.ok) {

@@ -650,19 +650,24 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 		it("should forward custom proxy agent to WebSocket options when PROXY_URL is configured", async () => {
 			process.env.PROXY_URL = "http://127.0.0.1:8080";
 
-			let capturedOptions: ClientOptions | undefined = undefined;
+			let capturedOptions: (ClientOptions & { agent?: unknown }) | undefined = undefined;
 			const session = new GeminiLiveSession({
 				apiKey: "test-proxy-key",
 				wsFactory: (url, _protocols, opts) => {
-					capturedOptions = opts;
+					capturedOptions = opts as ClientOptions & { agent?: unknown };
 					const s = new MockWebSocket(url);
 					return s as unknown as WebSocket;
 				},
 			});
 
 			await session.connect();
-			assert.ok(capturedOptions, "Expected wsFactory to receive options");
-			assert.ok((capturedOptions as { agent?: unknown } | undefined)?.agent, "Expected wsFactory options to contain agent");
+			if (!capturedOptions) {
+				assert.fail("Expected wsFactory to receive options");
+			}
+			const connectedOptions: ClientOptions & { agent?: unknown } = capturedOptions;
+			assert.equal(connectedOptions.headers?.["User-Agent"], "Dente-Clinic-LiveSTT/1.0");
+			assert.equal(typeof connectedOptions.agent, "object", "Expected wsFactory options to contain proxy agent");
+			assert.notEqual(connectedOptions.agent, null);
 
 			session.close();
 		});

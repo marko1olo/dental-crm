@@ -125,7 +125,13 @@ describe("CRM Database AI Tools — Two-Phase Confirmation Guard (Мандат 8
 		select: () => ({
 			from: (table: unknown) => {
 				const name = resolveTableName(table);
-				if (name === "appointments" || name.includes("lease") || name.includes("blacklist")) {
+				if (
+					name === "appointments" ||
+					name === "schedule_time_reservations" ||
+					name.includes("reservation") ||
+					name.includes("lease") ||
+					name.includes("blacklist")
+				) {
 					return makeQueryChain([]);
 				}
 				return makeQueryChain([{ id: "mock-id" }]);
@@ -226,7 +232,13 @@ describe("CRM Database AI Tools — AI-REV-08: Мягкая валидация �
 		select: () => ({
 			from: (table: unknown) => {
 				const name = resolveTableName(table);
-				if (name === "appointments" || name.includes("lease") || name.includes("blacklist")) {
+				if (
+					name === "appointments" ||
+					name === "schedule_time_reservations" ||
+					name.includes("reservation") ||
+					name.includes("lease") ||
+					name.includes("blacklist")
+				) {
 					return makeQueryChain([]);
 				}
 				return makeQueryChain([{ id: "mock-id" }]);
@@ -508,7 +520,7 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 		assert.strictEqual(clinicResult.results[0]?.priceKopecks, 450000);
 	});
 
-	test("handleGetPatientEmr: требует patientId в args/context и возвращает данные ЭМК через db", async () => {
+	test("handleGetPatientEmr: требует patientId/query и возвращает данные ЭМК и зубной формулы через db", async () => {
 		const emrDb = makeToolDb({
 			select: () => ({
 				from: (table: unknown) => {
@@ -520,11 +532,12 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 								fullName: "Петрова Анна Сергеевна",
 								phone: "+79990001122",
 								birthDate: "1988-05-12",
-								allergies: "Лидокаин",
+								weightKg: "62.5",
+								notes: "Аллергия на лидокаин",
 							},
 						]);
 					}
-					if (name === "tooth_records") {
+					if (name === "tooth_states") {
 						return makeQueryChain([
 							{ toothNumber: 16, state: "caries", surfaces: ["O"], notes: "Кариес дентина" },
 						]);
@@ -534,10 +547,9 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 			}),
 		});
 
-		await assert.rejects(
-			() => handleGetPatientEmr({}, { organizationId: TEST_ORG_ID, db: emrDb }),
-			/MISSING_PATIENT_CONTEXT/,
-		);
+		const emptyEmr = await handleGetPatientEmr({}, { organizationId: TEST_ORG_ID, db: emrDb });
+		assert.strictEqual(emptyEmr.found, false);
+		assert.ok(emptyEmr.message?.includes("patientId"));
 
 		const emr = await handleGetPatientEmr(
 			{ patientId: "22222222-2222-2222-2222-222222222222" },
@@ -545,8 +557,8 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 		);
 		assert.strictEqual(emr.found, true);
 		assert.strictEqual(emr.patient?.fullName, "Петрова Анна Сергеевна");
-		assert.strictEqual(emr.odontogramSummary.length, 1);
-		assert.strictEqual(emr.odontogramSummary[0]?.toothNumber, 16);
+		assert.strictEqual(emr.toothStates?.length, 1);
+		assert.strictEqual(emr.toothStates?.[0]?.toothNumber, 16);
 	});
 
 	test("handlePrintDocument: формирует корректный actionDirective и downloadUrl для web и desktop_native", async () => {

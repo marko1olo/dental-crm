@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, or } from "drizzle-orm";
 import { tomorrowDateKeyInTimeZone } from "@dental/shared";
 import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
 import {
@@ -159,10 +159,11 @@ export class OnlineBookingPlugin implements BotPlugin {
 						}
 					}
 
-					// If doctorId is not provided, pick first active doctor
+					// Если doctorId не передан: безопасно только для соло-врача (детерминированный выбор).
+					// При наличии 2+ врачей требуем явный выбор специалиста вместо тихого подбора первого попавшегося.
 					let targetDoctorId = doctorId;
 					if (!targetDoctorId) {
-						const [firstDoctor] = await tx
+						const activeDoctors = await tx
 							.select({ id: users.id })
 							.from(users)
 							.where(
@@ -172,8 +173,21 @@ export class OnlineBookingPlugin implements BotPlugin {
 									eq(users.role, "doctor"),
 								),
 							)
-							.limit(1);
-						targetDoctorId = firstDoctor?.id || null;
+							.orderBy(asc(users.createdAt), asc(users.id))
+							.limit(2);
+						if (activeDoctors.length > 1) {
+							return {
+								text: "⚠️ В клинике работает несколько врачей. Пожалуйста, выберите специалиста и свободное время заново:",
+								keyboard: {
+									inline: true,
+									buttons: [
+										[{ text: "🗓️ Выбрать врача и время", callbackData: "booking:start" }],
+									],
+								},
+								actionExecuted: "booking_doctor_required",
+							};
+						}
+						targetDoctorId = activeDoctors[0]?.id || null;
 					}
 
 					if (!targetDoctorId) {
@@ -280,7 +294,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 			const dateIso = tomorrowDateKeyInTimeZone(clinicTimeZone);
 			const targetDate = localWallTimeToUtc(dateIso, 12 * 60, clinicTimeZone);
 
-			// Читаем врачей клиники
+			// Читаем врачей клиники в детерминированном порядке
 			const activeDoctors = await tx
 				.select({ id: users.id, fullName: users.fullName, specialties: users.specialties })
 				.from(users)
@@ -291,6 +305,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 						eq(users.role, "doctor"),
 					),
 				)
+				.orderBy(asc(users.createdAt), asc(users.id))
 				.limit(3);
 
 			const doctorId = activeDoctors[0]?.id || null;

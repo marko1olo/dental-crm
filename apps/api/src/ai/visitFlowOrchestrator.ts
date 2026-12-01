@@ -9,6 +9,9 @@ import type {
 import { personalizePostVisitRecommendations } from "./postVisitPersonalize.js";
 import { personalizeTreatmentPlan } from "./treatmentPlanPersonalize.js";
 import { buildVisitDraftFromTranscript } from "./visitDraft.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const logger = createApiLogger("visitFlowOrchestrator");
 
 function extractPlanPayload(
 	draft: VisitNoteDraft,
@@ -176,6 +179,7 @@ export async function runVisitFlow(
 		result.draft.data = draftData;
 		result.draft.status = "success";
 	} catch (error) {
+		logger.warn({ err: safeLogError(error) }, "[visitFlowOrchestrator] Draft generation failed");
 		result.draft.status = "error";
 		result.draft.message =
 			error instanceof Error ? error.message : "Ошибка генерации черновика";
@@ -212,6 +216,7 @@ export async function runVisitFlow(
 			};
 			result.plan.status = "success";
 		} catch (error) {
+			logger.warn({ err: safeLogError(error) }, "[visitFlowOrchestrator] Plan personalization failed");
 			result.plan.status = "error";
 			result.plan.message =
 				error instanceof Error ? error.message : "Ошибка персонализации плана";
@@ -240,6 +245,7 @@ export async function runVisitFlow(
 			};
 			result.recommendations.status = "success";
 		} catch (error) {
+			logger.warn({ err: safeLogError(error) }, "[visitFlowOrchestrator] Post-visit recommendations failed");
 			result.recommendations.status = "error";
 			result.recommendations.message =
 				error instanceof Error
@@ -280,6 +286,7 @@ export async function runVisitFlow(
 			result.documents.data = { suggestions: suggestedDocs };
 			result.documents.status = "success";
 		} catch (error) {
+			logger.warn({ err: safeLogError(error) }, "[visitFlowOrchestrator] Document suggestion step failed");
 			result.documents.status = "error";
 			result.documents.message =
 				error instanceof Error ? error.message : "Ошибка подбора документов";

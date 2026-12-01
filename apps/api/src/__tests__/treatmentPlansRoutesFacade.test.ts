@@ -21,12 +21,25 @@ describe("Treatment Plans API Routes & Types Facade (apps/api/src/routes/treatme
 	it("2. Validates query parameters schema for treatment plan pipeline", () => {
 		const validQuery = {
 			search: "Иванов",
+			stage: "awaiting_decision",
+			limit: "20",
+			offset: "0",
+		};
+		const result = treatmentPlanQuerySchema.safeParse(validQuery);
+		assert.equal(result.success, true, "Valid query must parse successfully");
+
+		const legacyUnknownKeys = {
+			search: "Иванов",
 			status: "proposed",
 			page: "1",
 			limit: "20",
 		};
-		const result = treatmentPlanQuerySchema.safeParse(validQuery);
-		assert.equal(result.success, true, "Valid query must parse successfully");
+		const legacyResult = treatmentPlanQuerySchema.safeParse(legacyUnknownKeys);
+		assert.equal(
+			legacyResult.success,
+			false,
+			"Strict query schema must reject unknown keys like status/page",
+		);
 	});
 
 	it("3. Validates pipeline stage filtering and invalid input rejection", () => {

@@ -19,35 +19,42 @@ export const TreatmentPipelineMobileStages: React.FC<TreatmentPipelineMobileStag
 }) => {
 	return (
 		<div className="md:hidden" data-testid="pipeline-mobile-stages-bar">
-			<div className="grid grid-cols-5 gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-subtle)]">
+			<div
+				className="flex items-center gap-1.5 overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-subtle)]"
+				role="tablist"
+				aria-label="Этапы воронки планов лечения"
+			>
 				{PIPELINE_STAGES.map((stg) => {
 					const cfg = STAGE_CONFIG[stg];
 					const count = data?.summary.counts[stg] || 0;
 					const isActive = activeMobileStage === stg;
+					const hasOverdueDot = stg === "in_progress_abandoned" && count > 0;
 
 					return (
 						<button
 							key={stg}
 							type="button"
+							role="tab"
+							aria-selected={isActive}
 							onClick={() => onSelectMobileStage(stg)}
-							className={`min-h-[48px] px-1 py-1 rounded-lg text-[10px] font-semibold transition flex flex-col items-center justify-center gap-0.5 touch-manipulation cursor-pointer ${
+							className={`min-h-[48px] h-12 px-3 rounded-lg text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 touch-manipulation cursor-pointer ${
 								isActive
 									? "bg-[var(--paper)] text-[var(--ink)] shadow-sm border border-[var(--line)]"
-									: "bg-transparent text-[var(--muted)] hover:bg-[var(--paper-hover)]/30 hover:text-[var(--ink)] border border-transparent"
+									: "bg-transparent text-[var(--ink-muted)] hover:bg-[var(--paper-hover)]/30 hover:text-[var(--ink)] border border-transparent"
 							}`}
-							style={isActive ? { borderBottom: `2.5px solid ${cfg.accentColor}` } : undefined}
 							data-testid={`pipeline-mobile-stage-${stg}`}
 						>
-							<span
-								className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold leading-none"
-								style={{
-									backgroundColor: cfg.badgeBg,
-									color: cfg.badgeText,
-								}}
-							>
+							{hasOverdueDot && (
+								<span
+									className="w-2 h-2 rounded-full shrink-0"
+									style={{ backgroundColor: cfg.accentColor }}
+									aria-hidden="true"
+								/>
+							)}
+							<span className="leading-tight whitespace-nowrap">{cfg.shortTitle}</span>
+							<span className="px-1.5 py-0.5 rounded-full text-xs font-mono font-semibold leading-none tabular-nums bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
 								{count}
 							</span>
-							<span className="leading-tight whitespace-nowrap">{cfg.shortTitle}</span>
 						</button>
 					);
 				})}

@@ -12,7 +12,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 
+const logger = createApiLogger("cryptoProCliEngine");
 const execFileAsync = promisify(execFile);
 
 // ─── Error Handling ─────────────────────────────────────────────────────────
@@ -248,7 +250,7 @@ export function decodeCryptoProOutput(buffer: Buffer): string {
 		}
 		decodeHint = "windows-1251";
 	} catch (err) {
-		void err;
+		logger.debug({ err: safeLogError(err) }, "[cryptoProCliEngine] UTF-8 decode probe failed");
 		decodeHint = "windows-1251";
 	}
 
@@ -261,7 +263,7 @@ export function decodeCryptoProOutput(buffer: Buffer): string {
 				return decoded;
 			}
 		} catch (err) {
-			void err;
+			logger.debug({ err: safeLogError(err) }, "[cryptoProCliEngine] windows-1251 decode probe failed");
 		}
 	}
 
@@ -273,7 +275,7 @@ export function decodeCryptoProOutput(buffer: Buffer): string {
 			return decoded;
 		}
 	} catch (err) {
-		void err;
+		logger.debug({ err: safeLogError(err) }, "[cryptoProCliEngine] ibm866 decode probe failed");
 	}
 
 	return buffer.toString("utf8");
@@ -601,7 +603,10 @@ export async function signDetachedGost(
 			try {
 				await fs.promises.unlink(filePath);
 			} catch (unlinkErr) {
-				void unlinkErr;
+				logger.warn(
+					{ err: safeLogError(unlinkErr), filePath },
+					"[cryptoProCliEngine] Failed to remove temporary signing file",
+				);
 			}
 		}
 	};

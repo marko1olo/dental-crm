@@ -159,7 +159,9 @@ export function detectEnvelopedXmlSignature(xml: string): {
 export function assertNoEnvelopedXmlSignature(xml: string): void {
 	const check = detectEnvelopedXmlSignature(xml);
 	if (check.hasEnvelopedSignature) {
-		throw new EnvelopedSignatureSecurityError(check.reason!);
+		throw new EnvelopedSignatureSecurityError(
+			check.reason ?? "Обнаружен запрещённый enveloped XML-DSig.",
+		);
 	}
 }
 
@@ -214,7 +216,9 @@ export function validateCdaSignatureProfile(profile: string): {
 export function assertDetachedCadesBesOnly(profile: string): void {
 	const res = validateCdaSignatureProfile(profile);
 	if (!res.valid) {
-		throw new EnvelopedSignatureSecurityError(res.error!);
+		throw new EnvelopedSignatureSecurityError(
+			res.error ?? `Недопустимый профиль электронной подписи: ${profile}.`,
+		);
 	}
 }
 

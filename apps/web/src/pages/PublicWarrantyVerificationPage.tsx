@@ -86,21 +86,32 @@ export function PublicWarrantyVerificationPage({
 
 		try {
 			const res = await fetch(`/api/public/warranty/${encodeURIComponent(trimmed)}`);
-			let json: { message?: string; certificate?: PublicWarrantyCertificate } | null = null;
+			let parsedJson: { message?: string; certificate?: PublicWarrantyCertificate } | null = null;
 			try {
-				json = (await res.json()) as typeof json;
+				const raw: unknown = await res.json();
+				if (raw && typeof raw === "object") {
+					const obj = raw as { message?: unknown; certificate?: unknown };
+					const certCandidate =
+						obj.certificate && typeof obj.certificate === "object"
+							? (obj.certificate as PublicWarrantyCertificate)
+							: undefined;
+					parsedJson = {
+						...(typeof obj.message === "string" ? { message: obj.message } : {}),
+						...(certCandidate ? { certificate: certCandidate } : {}),
+					};
+				}
 			} catch (parseErr) {
 				clientLogger.warn("[PublicWarrantyVerificationPage] Non-JSON warranty response", parseErr);
 			}
 
 			if (!res.ok) {
 				setError(
-					json?.message ||
+					parsedJson?.message ||
 						`Гарантийный паспорт ${trimmed} не найден. Проверьте правильность введенного номера или отсканируйте актуальный QR-код.`,
 				);
 				setCertificate(null);
-			} else if (json?.certificate) {
-				setCertificate(json.certificate);
+			} else if (parsedJson?.certificate) {
+				setCertificate(parsedJson.certificate);
 				setError(null);
 			} else {
 				setError("Не удалось получить данные сертификата.");

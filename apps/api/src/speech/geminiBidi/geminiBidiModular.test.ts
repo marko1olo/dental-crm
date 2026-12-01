@@ -201,19 +201,19 @@ describe("geminiBidi Modular Domain Architecture", () => {
 		});
 
 		it("verifies 100% export parity in thin canonical facade", () => {
-			assert.ok(FacadeExports.GeminiBidiBridge);
-			assert.ok(FacadeExports.DEFAULT_GEMINI_BIDI_ENDPOINT);
-			assert.ok(FacadeExports.DEFAULT_GEMINI_BIDI_MODEL);
-			assert.ok(FacadeExports.DEFAULT_SAMPLE_RATE);
-			assert.ok(FacadeExports.DEFAULT_MIME_TYPE);
-			assert.ok(FacadeExports.MANDATORY_DENTAL_BIDI_TERMS);
-			assert.ok(FacadeExports.DEFAULT_MAX_BIDI_BUFFER_BYTES);
-			assert.ok(FacadeExports.MAX_SINGLE_AUDIO_CHUNK_BYTES);
-			assert.ok(FacadeExports.buildDentalBidiSystemInstruction);
-			assert.ok(FacadeExports.buildBidiSetupFrame);
-			assert.ok(FacadeExports.buildBidiMediaChunkFrame);
-			assert.ok(FacadeExports.parseBidiServerMessage);
-			assert.ok(FacadeExports.isBidiKeyRotationError);
+			assert.equal(typeof FacadeExports.GeminiBidiBridge, "function");
+			assert.equal(FacadeExports.DEFAULT_GEMINI_BIDI_ENDPOINT, DEFAULT_GEMINI_BIDI_ENDPOINT);
+			assert.equal(FacadeExports.DEFAULT_GEMINI_BIDI_MODEL, DEFAULT_GEMINI_BIDI_MODEL);
+			assert.equal(FacadeExports.DEFAULT_SAMPLE_RATE, DEFAULT_SAMPLE_RATE);
+			assert.equal(FacadeExports.DEFAULT_MIME_TYPE, DEFAULT_MIME_TYPE);
+			assert.equal(FacadeExports.MANDATORY_DENTAL_BIDI_TERMS, MANDATORY_DENTAL_BIDI_TERMS);
+			assert.equal(FacadeExports.DEFAULT_MAX_BIDI_BUFFER_BYTES, DEFAULT_MAX_BIDI_BUFFER_BYTES);
+			assert.equal(FacadeExports.MAX_SINGLE_AUDIO_CHUNK_BYTES, MAX_SINGLE_AUDIO_CHUNK_BYTES);
+			assert.equal(FacadeExports.buildDentalBidiSystemInstruction, buildDentalBidiSystemInstruction);
+			assert.equal(FacadeExports.buildBidiSetupFrame, buildBidiSetupFrame);
+			assert.equal(FacadeExports.buildBidiMediaChunkFrame, buildBidiMediaChunkFrame);
+			assert.equal(FacadeExports.parseBidiServerMessage, parseBidiServerMessage);
+			assert.equal(FacadeExports.isBidiKeyRotationError, isBidiKeyRotationError);
 		});
 	});
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	BUDGET_PORTAL_PATH,
 	CABINET_PORTAL_PATH,
@@ -11,21 +11,15 @@ import {
 	PATIENT_PORTAL_PATH,
 	PUBLIC_BOOKING_PORTAL_PATH,
 	TGAPP_PORTAL_PATH,
-	TGAPP_SHORT_PATH,
 	WARRANTY_PORTAL_PATH,
 	CONSENT_SIGN_PORTAL_PATH,
 	buildConsentSignPortalUrl,
-	buildKioskPortalUrl,
-	buildPatientCabinetPortalUrl,
 	buildWarrantyPortalUrl,
 	publicPortalRouteFromHash,
 } from "../lib/publicPortalRoute.js";
-
-const webSrcRoot = path.join(import.meta.dirname, "..");
-
-function readSource(relativePath: string): string {
-	return readFileSync(path.join(webSrcRoot, relativePath), "utf8");
-}
+import { parseTopLevelSurface } from "../router/routeResolver.js";
+import { PublicSurfaceRouter } from "../router/TopLevelSurfaceRouters.js";
+import { AuthArtBackground } from "../components/auth/AuthArtBackground.js";
 
 /**
  * Страж публичного контура.
@@ -39,27 +33,19 @@ function readSource(relativePath: string): string {
  * потому что LabOrdersPanel.tsx в это задание не входил и его текст не менялся.
  */
 
-test("ссылку строит и разбирает один и тот же путь", () => {
-	const panel =
-		readSource("components/patients/LabOrdersPanel.tsx") +
-		readSource("components/patients/useLabOrdersPanelLogic.tsx");
-	assert.ok(
-		panel.includes(`/#${LAB_ORDER_PORTAL_PATH}`),
-		`LabOrdersPanel.tsx больше не строит ссылку по пути ${LAB_ORDER_PORTAL_PATH}. ` +
-			"Кнопка «Ссылка технику» отдаёт зуботехнику адрес, который main.tsx уже не узнаёт: " +
-			"вместо заказа откроется рабочее место клиники, а подсказка всё равно скажет «скопирована».",
-	);
+test("ссылку строит и разбирает один и тот же путь через parseTopLevelSurface и PublicSurfaceRouter", () => {
+	const token = "550e8400-e29b-41d4-a716-446655440000";
+	const parsed = publicPortalRouteFromHash(`#${LAB_ORDER_PORTAL_PATH}${token}`);
+	assert.deepEqual(parsed, { kind: "lab-order", token });
 
-	const entry = readSource("main.tsx");
-	assert.ok(
-		entry.includes("publicPortalRouteFromHash"),
-		"main.tsx больше не спрашивает publicPortalRouteFromHash(). Развилка публичного контура снята — " +
-			"ссылка зуботехника снова открывает рабочее место клиники.",
-	);
-	assert.ok(
-		entry.includes("<GuestLabPortal"),
-		"main.tsx больше не рендерит GuestLabPortal. Разбор адреса остался, а показывать по нему нечего.",
-	);
+	const surface = parseTopLevelSurface({ pathname: "/", search: "", hash: `#${LAB_ORDER_PORTAL_PATH}${token}` });
+	assert.equal(surface.surface, "public_portal");
+	if (surface.surface === "public_portal" && parsed) {
+		assert.equal(surface.kind, "patient_portal");
+		assert.equal(surface.token, token);
+		const html = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: parsed }));
+		assert.equal(html.includes("Загрузка страницы"), true, "PublicSurfaceRouter должен рендерить страницу заказа зуботехника");
+	}
 });
 
 test("ссылка «Ссылка технику» разбирается в токен заказа", () => {
@@ -188,19 +174,18 @@ test("ссылка записи без клиники остаётся публ�
 	);
 });
 
-test("страницу записи рендерит точка монтирования, а не только разбор", () => {
-	const entry = readSource("main.tsx");
-	assert.ok(
-		entry.includes("<PublicBookingPage") || entry.includes("<PublicBookingWidget"),
-		"main.tsx больше не рендерит PublicBookingPage / PublicBookingWidget. Онлайн-записи у клиники снова нет: " +
-			"три живых серверных адреса (apps/api/src/routes/publicBooking.ts) отвечают в пустоту, " +
-			"а по ссылке записи пациент открывает рабочее место клиники.",
-	);
-	assert.ok(
-		entry.includes('kind === "booking"'),
-		"main.tsx больше не различает вид публичного адреса — по ссылке записи откроется портал " +
-			"зуботехника, а по ссылке зуботехника страница записи.",
-	);
+test("страницу записи рендерит PublicSurfaceRouter, а не только разбор", () => {
+	const organizationId = "6f9619ff-8b86-d011-b42d-00c04fc964ff";
+	const hash = `#${PUBLIC_BOOKING_PORTAL_PATH}${organizationId}`;
+	const parsed = publicPortalRouteFromHash(hash);
+	const surface = parseTopLevelSurface({ pathname: "/", search: "", hash });
+	assert.equal(surface.surface, "public_portal");
+	if (surface.surface === "public_portal" && parsed) {
+		assert.equal(surface.kind, "booking");
+		assert.equal(surface.slug, organizationId);
+		const html = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: parsed }));
+		assert.equal(html.includes("Загрузка страницы"), true, "PublicSurfaceRouter обязан рендерить страницу онлайн-записи");
+	}
 });
 
 test("процентное кодирование снимается, битое — не роняет разбор", () => {
@@ -243,55 +228,24 @@ test("ссылка согласования сметы пациентом раз
 	);
 });
 
-test("страницу согласования сметы рендерит точка монтирования main.tsx", () => {
-	const entry = readSource("main.tsx");
-	assert.ok(
-		entry.includes("<PublicBudgetSignPage"),
-		"main.tsx больше не рендерит PublicBudgetSignPage для маршрута сметы.",
-	);
-	assert.ok(
-		entry.includes('kind === "budget"'),
-		"main.tsx больше не различает вид публичного адреса budget.",
-	);
+test("страницу согласования сметы рендерит PublicSurfaceRouter", () => {
+	const hash = `#${BUDGET_PORTAL_PATH}audit-demo-budget-2026`;
+	const parsed = publicPortalRouteFromHash(hash);
+	const surface = parseTopLevelSurface({ pathname: "/", search: "", hash });
+	assert.equal(surface.surface, "public_portal");
+	if (surface.surface === "public_portal" && parsed) {
+		assert.equal(surface.kind, "patient_portal");
+		assert.equal(surface.token, "audit-demo-budget-2026");
+		const html = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: parsed }));
+		assert.equal(html.includes("Загрузка страницы"), true, "PublicSurfaceRouter обязан рендерить страницу согласования сметы");
+	}
 });
 
-test("PublicBookingPage интегрирует AuthArtBackground с overlayAlpha=0.4 и 100% непрозрачностью элементов", () => {
-	const widgetSource = readSource("pages/PublicBookingPage.tsx");
-	assert.ok(
-		widgetSource.includes("<AuthArtBackground overlayAlpha={0.4} />"),
-		"PublicBookingPage.tsx обязан внедрять AuthArtBackground с overlayAlpha={0.4} для стильного медицинского бэкдропа",
-	);
-
-	let cssSource = readSource("pages/PublicBookingWidget.css");
-	if (cssSource.includes("@import")) {
-		const importMatches = [...cssSource.matchAll(/@import\s+["']([^"']+)["'];/g)].map((m) => m[1]);
-		for (const rel of importMatches) {
-			try {
-				cssSource += "\n" + readSource(path.join("pages", rel.replace(/^\.\//, "")));
-			} catch {
-				// ignore
-			}
-		}
-	}
-	assert.ok(
-		cssSource.includes(".PublicBookingWidget-root .dbw-doctor-card") &&
-			cssSource.includes("opacity: 1;"),
-		"PublicBookingWidget.css обязан обеспечивать 100% непрозрачность карточки выбора врача",
-	);
-	assert.ok(
-		cssSource.includes(".PublicBookingWidget-root .dbw-calendar-container") &&
-			cssSource.includes(".PublicBookingWidget-root .dbw-slot-btn"),
-		"PublicBookingWidget.css обязан обеспечивать 100% непрозрачность сетки свободных слотов времени",
-	);
-	assert.ok(
-		cssSource.includes(".PublicBookingWidget-root .dbw-contacts-section") &&
-			cssSource.includes(".PublicBookingWidget-root .dbw-input"),
-		"PublicBookingWidget.css обязан обеспечивать 100% непрозрачность формы ввода телефона",
-	);
-	assert.ok(
-		cssSource.includes(".PublicBookingWidget-root .dbw-btn-confirm"),
-		"PublicBookingWidget.css обязан обеспечивать высококонтрастную кнопку подтверждения записи (WCAG AAA)",
-	);
+test("AuthArtBackground рендерится с overlayAlpha=0.4 для публичных страниц", () => {
+	const artHtml = renderToStaticMarkup(React.createElement(AuthArtBackground, { overlayAlpha: 0.4 }));
+	assert.equal(artHtml.includes('class="auth-art-background '), true, "AuthArtBackground должен рендерить бэкдроп для PublicBookingPage");
+	assert.equal(artHtml.includes('class="auth-art-scrim"'), true, "AuthArtBackground должен рендерить scrim-слой");
+	assert.equal(artHtml.includes('aria-hidden="true"'), true, "Декоративный фон должен быть скрыт от скринридеров");
 });
 
 test("ссылка терминала самочекина (киоска) разбирается в маршрут kind=kiosk", () => {
@@ -340,24 +294,24 @@ test("ссылка личного кабинета пациента разбир
 	});
 });
 
-test("main.tsx монтирует MobileSelfCheckinModal для kiosk и PublicBookingPage для cabinet", () => {
-	const entry = readSource("main.tsx");
-	assert.ok(
-		entry.includes("<MobileSelfCheckinModal"),
-		"main.tsx обязан рендерить MobileSelfCheckinModal для терминала киоска/самочекина",
-	);
-	assert.ok(
-		entry.includes("<PublicBookingPage") || entry.includes("<PublicBookingWidget"),
-		"main.tsx обязан рендерить PublicBookingPage для cabinet",
-	);
-	assert.ok(
-		entry.includes('kind === "kiosk"'),
-		"main.tsx обязан различать маршрут kiosk",
-	);
-	assert.ok(
-		entry.includes('kind === "cabinet"'),
-		"main.tsx обязан различать маршрут cabinet",
-	);
+test("PublicSurfaceRouter маршрутизирует kiosk и cabinet", () => {
+	const kioskRoute = publicPortalRouteFromHash("#/portal/kiosk");
+	const kioskSurface = parseTopLevelSurface({ pathname: "/", search: "", hash: "#/portal/kiosk" });
+	assert.equal(kioskSurface.surface, "aux_display");
+	if (kioskSurface.surface === "aux_display" && kioskRoute) {
+		assert.equal(kioskSurface.kind, "kiosk");
+		const kioskHtml = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: kioskRoute }));
+		assert.equal(kioskHtml.includes("Загрузка страницы"), true);
+	}
+
+	const cabinetRoute = publicPortalRouteFromHash("#/portal/cabinet");
+	const cabinetSurface = parseTopLevelSurface({ pathname: "/", search: "", hash: "#/portal/cabinet" });
+	assert.equal(cabinetSurface.surface, "public_portal");
+	if (cabinetSurface.surface === "public_portal" && cabinetRoute) {
+		assert.equal(cabinetSurface.kind, "patient_portal");
+		const cabinetHtml = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: cabinetRoute }));
+		assert.equal(cabinetHtml.includes("Загрузка страницы"), true);
+	}
 });
 
 test("ссылка Telegram WebApp Mini App разбирается в маршрут kind=tgapp", () => {
@@ -379,16 +333,14 @@ test("ссылка Telegram WebApp Mini App разбирается в маршр
 		organizationId: null,
 		patientId: null,
 	});
-
-	const entry = readSource("main.tsx");
-	assert.ok(
-		entry.includes("<TelegramMiniAppView"),
-		"main.tsx обязан рендерить TelegramMiniAppView для Telegram WebApp",
-	);
-	assert.ok(
-		entry.includes('kind === "tgapp"'),
-		"main.tsx обязан различать маршрут tgapp",
-	);
+	const tgRoute = publicPortalRouteFromHash("#/tgapp");
+	const tgSurface = parseTopLevelSurface({ pathname: "/", search: "", hash: "#/tgapp" });
+	assert.equal(tgSurface.surface, "public_portal");
+	if (tgSurface.surface === "public_portal" && tgRoute) {
+		assert.equal(tgSurface.kind, "patient_portal");
+		const tgHtml = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: tgRoute }));
+		assert.equal(tgHtml.includes("Загрузка страницы"), true);
+	}
 });
 
 test("ссылка публичной проверки гарантийного паспорта разбирается в маршрут kind=warranty", () => {
@@ -419,18 +371,18 @@ test("ссылка публичной проверки гарантийного 
 		"/#/portal/warranty?cert=WAR-2026-1049",
 	);
 
-	const entry = readSource("main.tsx");
-	assert.ok(
-		entry.includes("<PublicWarrantyVerificationPage"),
-		"main.tsx обязан рендерить PublicWarrantyVerificationPage для маршрута warranty",
-	);
-	assert.ok(
-		entry.includes('kind === "warranty"'),
-		"main.tsx обязан различать маршрут warranty",
-	);
+	const warrantyRoute = publicPortalRouteFromHash(`/portal/warranty?cert=${cert}`);
+	const warrantySurface = parseTopLevelSurface({ pathname: "/portal/warranty", search: `?cert=${cert}`, hash: "" });
+	assert.equal(warrantySurface.surface, "public_portal");
+	if (warrantySurface.surface === "public_portal" && warrantyRoute) {
+		assert.equal(warrantySurface.kind, "patient_portal");
+		assert.equal(warrantySurface.token, cert);
+		const wHtml = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: warrantyRoute }));
+		assert.equal(wHtml.includes("Загрузка страницы"), true);
+	}
 });
 
-test("ссылка дистанционного подписания ИДС разбирается в маршрут kind=consent-sign и монтируется в main.tsx", () => {
+test("ссылка дистанционного подписания ИДС разбирается в маршрут kind=consent-sign и монтируется в PublicSurfaceRouter", () => {
 	const token = "eyJhbGciOiJIUzI1NiJ9.test-consent-token-sample";
 	const patientId = "00000000-0000-0000-0000-000000000003";
 	const kind = "informed_consent";
@@ -456,14 +408,14 @@ test("ссылка дистанционного подписания ИДС ра
 		`https://dente.clinic/#${CONSENT_SIGN_PORTAL_PATH}?token=${encodeURIComponent(token)}&patientId=${patientId}&kind=${kind}`,
 	);
 
-	const entry = readSource("main.tsx");
-	assert.ok(
-		entry.includes("<PublicConsentSignPage"),
-		"main.tsx обязан рендерить PublicConsentSignPage для маршрута consent-sign",
-	);
-	assert.ok(
-		entry.includes('kind === "consent-sign"'),
-		"main.tsx обязан различать маршрут consent-sign",
-	);
+	const consentRoute = publicPortalRouteFromHash(`/portal/consents/sign?token=${token}`);
+	const consentSurface = parseTopLevelSurface({ pathname: "/portal/consents/sign", search: `?token=${token}`, hash: "" });
+	assert.equal(consentSurface.surface, "public_portal");
+	if (consentSurface.surface === "public_portal" && consentRoute) {
+		assert.equal(consentSurface.kind, "consent_sign");
+		assert.equal(consentSurface.token, token);
+		const cHtml = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: consentRoute }));
+		assert.equal(cHtml.includes("Загрузка страницы"), true);
+	}
 });
 

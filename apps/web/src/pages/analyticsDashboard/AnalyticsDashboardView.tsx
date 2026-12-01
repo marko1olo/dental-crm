@@ -5,6 +5,7 @@ import { useClinicAnalyticsSSOT } from "../../components/analytics/useAnalyticsD
 import { AnalyticsHeaderBar } from "./AnalyticsHeaderBar";
 import { AnalyticsSubDashboards } from "./AnalyticsSubDashboards";
 import type { AnalyticsSection } from "./types";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export function AnalyticsDashboardView() {
 	const [dateRange, setDateRange] = useState<string>("all");
@@ -63,7 +64,7 @@ export function AnalyticsDashboardView() {
 		const handleOpenStudio = () => setIsAnalyticsStudioOpen(true);
 
 		window.addEventListener("hashchange", handleHashChange);
-		window.addEventListener("dente:open-analytics-studio", handleOpenStudio);
+		const unsubClinicEv_0 = onClinicEvent("ui:open-analytics-studio", () => { handleOpenStudio(); });
 
 		if (typeof window !== "undefined") {
 			const hash = window.location.hash.toLowerCase();
@@ -74,7 +75,7 @@ export function AnalyticsDashboardView() {
 
 		return () => {
 			window.removeEventListener("hashchange", handleHashChange);
-			window.removeEventListener("dente:open-analytics-studio", handleOpenStudio);
+			unsubClinicEv_0();
 		};
 	}, []);
 

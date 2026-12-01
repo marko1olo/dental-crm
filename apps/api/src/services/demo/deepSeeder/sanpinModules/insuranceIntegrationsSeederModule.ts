@@ -100,12 +100,13 @@ export async function seedInsuranceAndIntegrations(
 			.where(eq(patients.organizationId, organizationId))
 			.limit(4);
 
-		if (orgPatients.length > 0) {
-			const sogazContract = contractRows.find((c) => c.companyName.includes("СОГАЗ")) ?? contractRows[0]!;
-			const alfaContract = contractRows.find((c) => c.companyName.includes("Альфа")) ?? contractRows[0]!;
-			const resoContract = contractRows.find((c) => c.companyName.includes("РЕСО")) ?? contractRows[0]!;
+		const defaultContract = contractRows[0];
+		const p0 = orgPatients[0];
+		if (defaultContract && p0) {
+			const sogazContract = contractRows.find((c) => c.companyName.includes("СОГАЗ")) ?? defaultContract;
+			const alfaContract = contractRows.find((c) => c.companyName.includes("Альфа")) ?? defaultContract;
+			const resoContract = contractRows.find((c) => c.companyName.includes("РЕСО")) ?? defaultContract;
 
-			const p0 = orgPatients[0]!;
 			const p1 = orgPatients[1] ?? p0;
 			const p2 = orgPatients[2] ?? p0;
 

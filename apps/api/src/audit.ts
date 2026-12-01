@@ -1,4 +1,4 @@
-import { db, type TenantDb } from "./db/client.js";
+import { tenantAlsStorage, transactionStorage, type TenantDb } from "./db/client.js";
 import { auditEvents } from "./db/schema.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -95,11 +95,16 @@ export async function recordAuditEvent(input: {
 	}
 
 	let orgId = input.organizationId?.trim();
+	const alsStore = tenantAlsStorage.getStore();
+	const activeTx = input.tx ?? alsStore?.tx ?? transactionStorage.getStore();
 	if (!orgId) {
-		const res = await db.execute<{ id: string }>(
-			sql`SELECT NULLIF(current_setting('app.current_tenant', true), '') AS id`
-		);
-		orgId = res.rows[0]?.id;
+		orgId = alsStore?.organizationId;
+		if (!orgId && activeTx) {
+			const res = await activeTx.execute<{ id: string }>(
+				sql`SELECT NULLIF(current_setting('app.current_tenant', true), '') AS id`,
+			);
+			orgId = res.rows[0]?.id;
+		}
 	}
 
 	if (!orgId) {
@@ -111,9 +116,12 @@ export async function recordAuditEvent(input: {
 		throw new Error(message);
 	}
 
+	const txToUse =
+		input.tx ?? (alsStore?.organizationId === orgId ? activeTx : undefined);
+
 	try {
-		if (input.tx) {
-			await input.tx.insert(auditEvents).values({
+		if (txToUse) {
+			await txToUse.insert(auditEvents).values({
 				organizationId: orgId,
 				actorUserId: input.actorUserId ?? null,
 				entityType: input.entityType,

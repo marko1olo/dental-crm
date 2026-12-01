@@ -260,14 +260,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 						onClick={(e) => {
 							e.stopPropagation();
 							if (typeof window !== "undefined") {
-								window.dispatchEvent(
-									new CustomEvent("dente-open-treatment-plan-presenter", {
-										detail: {
-											patientId: card.patientId,
-											planId: card.id,
-										},
-									}),
-								);
+								(useAppStore.getState().setCurrentView("treatment_plans"), (window.location.hash = "treatment-plans"));
 							}
 							onOpenPlan?.(card);
 						}}

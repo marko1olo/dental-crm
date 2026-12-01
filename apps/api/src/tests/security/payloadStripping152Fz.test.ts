@@ -19,6 +19,7 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { describe, test } from "node:test";
 import {
 	isSensitiveKey,
@@ -27,6 +28,7 @@ import {
 	sanitizeString,
 } from "@dental/shared";
 import Fastify from "fastify";
+import { organizations } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	getMedicalAccessAuditTrailFromDb,
@@ -38,7 +40,7 @@ import {
 	stripDiagnosisPayload,
 } from "../../security/medicalSecrecyWarden.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { fixtureUuid } from "../support/fixtureOrganizations.js";
+import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
 
 const ORG_ID = fixtureUuid("auditTest", 1);
 const PATIENT_ID = fixtureUuid("auditTest", 2);
@@ -339,9 +341,17 @@ describe("152-ФЗ RBAC Warden, PII Stripping & Privacy Audit", () => {
 	// 4. Юридически значимый аудит доступа (152-ФЗ Audit Trail)
 	// =========================================================================
 	test("Аудит доступа к диагнозам сохраняет факт доступа (кто, когда, какого пациента, какой диагноз)", async () => {
+		const uniquePatientId = randomUUID();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "152-ФЗ Audit Test Clinic" })
+				.onConflictDoNothing();
+		});
+
 		const auditRecord = {
 			organizationId: ORG_ID,
-			patientId: PATIENT_ID,
+			patientId: uniquePatientId,
 			actorUserId: DOCTOR_ID,
 			actorLogin: "Доктор Айболит И.И.",
 			actorRole: "doctor",
@@ -353,9 +363,20 @@ describe("152-ФЗ RBAC Warden, PII Stripping & Privacy Audit", () => {
 			metadata: { section: "odontogram" },
 		};
 
-		await assert.doesNotReject(async () => {
-			await recordMedicalRecordAccessAudit(auditRecord);
+		await recordMedicalRecordAccessAudit(auditRecord);
+		const trail = await getMedicalAccessAuditTrailFromDb(ORG_ID, {
+			patientId: uniquePatientId,
+			limit: 5,
 		});
+
+		assert.equal(trail.length >= 1, true, "Audit record must be persisted and readable from PG18");
+		const stored = trail.find((row) => row.patientId === uniquePatientId);
+		assert.ok(stored, "Stored audit record for uniquePatientId must be returned");
+		assert.equal(stored.diagnosis, "K04.0 Острый пульпит зуба 36");
+		assert.equal(stored.action, "VIEW_DIAGNOSIS");
+		assert.equal(stored.eventType, "DIAGNOSIS_ACCESS");
+		assert.equal(stored.actorLogin, "Доктор Айболит И.И.");
+		assert.equal(stored.ipAddress, "192.168.1.100");
 	});
 
 	// =========================================================================

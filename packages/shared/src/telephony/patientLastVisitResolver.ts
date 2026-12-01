@@ -4,52 +4,36 @@ import type {
 	TelephonyStaffMemberLike,
 } from "./resolverTypes.js";
 
+function getNonEmptyStringField(obj: unknown, keys: readonly string[]): string | null {
+	if (!obj || typeof obj !== "object") return null;
+	for (const key of keys) {
+		const value = Reflect.get(obj, key);
+		if (typeof value === "string" && value.trim()) {
+			return value.trim();
+		}
+	}
+	return null;
+}
+
 /**
  * Safely extracts startsAt date string from Appointment or legacy runtime object.
  */
 export function getAppointmentStartsAt(appointment: unknown): string | null {
-	if (!appointment || typeof appointment !== "object") return null;
-	const candidate = appointment as Record<string, unknown>;
-	if (typeof candidate.startsAt === "string" && candidate.startsAt.trim()) {
-		return candidate.startsAt.trim();
-	}
-	if (typeof candidate.startIso === "string" && candidate.startIso.trim()) {
-		return candidate.startIso.trim();
-	}
-	if (typeof candidate.date === "string" && candidate.date.trim()) {
-		return candidate.date.trim();
-	}
-	return null;
+	return getNonEmptyStringField(appointment, ["startsAt", "startIso", "date"]);
 }
 
 /**
  * Safely extracts endsAt date string from Appointment or legacy runtime object.
  */
 export function getAppointmentEndsAt(appointment: unknown): string | null {
-	if (!appointment || typeof appointment !== "object") return null;
-	const candidate = appointment as Record<string, unknown>;
-	if (typeof candidate.endsAt === "string" && candidate.endsAt.trim()) {
-		return candidate.endsAt.trim();
-	}
-	if (typeof candidate.endIso === "string" && candidate.endIso.trim()) {
-		return candidate.endIso.trim();
-	}
-	return null;
+	return getNonEmptyStringField(appointment, ["endsAt", "endIso"]);
 }
 
 /**
  * Safely extracts doctor identifier from Appointment or legacy runtime object.
  */
 export function getAppointmentDoctorId(appointment: unknown): string | null {
-	if (!appointment || typeof appointment !== "object") return null;
-	const candidate = appointment as Record<string, unknown>;
-	if (typeof candidate.doctorUserId === "string" && candidate.doctorUserId.trim()) {
-		return candidate.doctorUserId.trim();
-	}
-	if (typeof candidate.doctorId === "string" && candidate.doctorId.trim()) {
-		return candidate.doctorId.trim();
-	}
-	return null;
+	return getNonEmptyStringField(appointment, ["doctorUserId", "doctorId"]);
 }
 
 export function getAppointmentTimestamp(appointment: unknown): number {

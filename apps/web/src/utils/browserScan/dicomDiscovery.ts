@@ -73,7 +73,8 @@ export async function browserFileHasDicomMagic(file: File): Promise<boolean> {
 			bytes[2] === 0x43 &&
 			bytes[3] === 0x4d
 		);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug("[dicomDiscovery] Failed to inspect DICOM magic bytes:", err);
 		return false;
 	}
 }
@@ -104,11 +105,12 @@ export function saveBrowserPickedImagingFolderPreview(
 			),
 			JSON.stringify(preview),
 		);
-	} catch (error) {
+	} catch (error: unknown) {
+		const rawStatus = typeof error === "object" && error !== null ? Reflect.get(error, "status") : null;
 		showToast(
 			actionFailureToast(
 				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
+				typeof rawStatus === "number" ? rawStatus : null,
 			),
 			"error",
 		);
@@ -142,11 +144,12 @@ export function loadBrowserPickedImagingFolderPreview(
 			return null;
 		}
 		return parsed;
-	} catch (error) {
+	} catch (error: unknown) {
+		const rawStatus = typeof error === "object" && error !== null ? Reflect.get(error, "status") : null;
 		showToast(
 			actionFailureToast(
 				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
+				typeof rawStatus === "number" ? rawStatus : null,
 			),
 			"error",
 		);
@@ -171,8 +174,8 @@ export function removeBrowserPickedImagingFolderPreview(
 		);
 		if (organizationId)
 			safeLocalStorageRemoveItem(browserPickedImagingFolderStorageKey);
-	} catch {
-		// ignore unavailable storage
+	} catch (err: unknown) {
+		logger.warn("[dicomDiscovery] Failed to remove browser picked imaging preview:", err);
 	}
 }
 
@@ -277,13 +280,13 @@ export async function collectDicomWorkstationClientFacts(): Promise<DicomWorksta
 					).slice(0, 240) || null;
 			}
 		}
-	} catch {
+	} catch (err: unknown) {
+		logger.debug("[dicomDiscovery] WebGL2 capability probe failed:", err);
 		webgl2Supported = false;
 	}
 
-	const navigatorWithMemory = navigator as Navigator & {
-		deviceMemory?: number;
-	};
+	const rawDeviceMemory = Reflect.get(navigator, "deviceMemory");
+	const deviceMemoryGb = typeof rawDeviceMemory === "number" ? rawDeviceMemory : null;
 	let storageQuotaMb: number | null = null;
 	let storageUsageMb: number | null = null;
 	try {
@@ -294,7 +297,8 @@ export async function collectDicomWorkstationClientFacts(): Promise<DicomWorksta
 		storageUsageMb = estimate?.usage
 			? Math.floor(estimate.usage / 1024 / 1024)
 			: null;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug("[dicomDiscovery] Storage estimate probe unavailable:", err);
 		storageQuotaMb = null;
 		storageUsageMb = null;
 	}
@@ -306,7 +310,7 @@ export async function collectDicomWorkstationClientFacts(): Promise<DicomWorksta
 	const desktopShellBridgeSupported = hasDentalDesktopShellBridge();
 
 	return {
-		deviceMemoryGb: navigatorWithMemory.deviceMemory ?? null,
+		deviceMemoryGb,
 		hardwareConcurrency: navigator.hardwareConcurrency || null,
 		webgl2Supported,
 		webglVendor,

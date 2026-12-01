@@ -1,9 +1,12 @@
 import type { WebSocket } from "ws";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	evaluateClinicalAccess,
 	stripDiagnosisPayload,
 } from "../security/medicalSecrecyWarden.js";
+
+const logger = createApiLogger("wsBroker");
 
 /**
  * 152-ФЗ / 323-ФЗ ст. 13: Клинические события WebSocket, содержащие врачебную тайну.
@@ -155,8 +158,8 @@ const clients = new BoundedTtlMap<ClientConn, true>({
 		if (reason === "capacity") {
 			try {
 				client.ws.terminate();
-			} catch {
-				// socket already closed
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS client terminate failed on capacity eviction");
 			}
 		}
 	},
@@ -363,7 +366,8 @@ export const wsBroker = {
 						client.ws.send(rawData, (err) => {
 							if (err) clients.delete(client);
 						});
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId }, "WS org clinical send failed; dropping client");
 						clients.delete(client);
 					}
 				} else {
@@ -388,7 +392,8 @@ export const wsBroker = {
 						client.ws.send(payloadToSend, (err) => {
 							if (err) clients.delete(client);
 						});
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId }, "WS org sanitized send failed; dropping client");
 						clients.delete(client);
 					}
 				}
@@ -424,7 +429,8 @@ export const wsBroker = {
 						client.ws.send(rawData, (err) => {
 							if (err) clients.delete(client);
 						});
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId, patientId }, "WS patient clinical send failed; dropping client");
 						clients.delete(client);
 					}
 				} else {
@@ -448,7 +454,8 @@ export const wsBroker = {
 						client.ws.send(payloadToSend, (err) => {
 							if (err) clients.delete(client);
 						});
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId, patientId }, "WS patient sanitized send failed; dropping client");
 						clients.delete(client);
 					}
 				}
@@ -478,7 +485,8 @@ export const wsBroker = {
 						client.ws.send(rawData, (err) => {
 							if (err) clients.delete(client);
 						});
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId, userId }, "WS user clinical send failed; dropping client");
 						clients.delete(client);
 					}
 				} else {
@@ -501,7 +509,8 @@ export const wsBroker = {
 						client.ws.send(payloadToSend, (err) => {
 							if (err) clients.delete(client);
 						});
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId, userId }, "WS user sanitized send failed; dropping client");
 						clients.delete(client);
 					}
 				}
@@ -542,7 +551,8 @@ export const wsBroker = {
 					wsBroker.removePresence(client.ws);
 					try {
 						client.ws.terminate();
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS terminate failed on heartbeat timeout");
 						clients.delete(client);
 					}
 					clients.delete(client);
@@ -553,7 +563,8 @@ export const wsBroker = {
 					if (typeof client.ws.ping === "function") {
 						client.ws.ping();
 					}
-				} catch {
+				} catch (err: unknown) {
+					logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS ping failed; dropping client");
 					wsBroker.removePresence(client.ws);
 					clients.delete(client);
 				}
@@ -573,8 +584,8 @@ export const wsBroker = {
 		for (const client of clients.keys()) {
 			try {
 				client.ws.terminate();
-			} catch {
-				// ignore socket cleanup error during shutdown
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS client terminate failed during clear");
 			}
 		}
 		clients.clear();

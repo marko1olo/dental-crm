@@ -8,15 +8,15 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
+import { and, desc, eq, isNotNull, or } from "drizzle-orm";
 import { withTenantCtx } from "../../db/rls.js";
 import {
 	communicationEvents,
 	communicationTasks,
+	denteTelegramChatLinks,
 	messengerInboundEvents,
-	patients,
 } from "../../db/schema.js";
+import { hashTelegramChatFingerprint } from "../../utils/telegramChatHash.js";
 import { wsBroker } from "../websocketBroker.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import type { TelegramInlineKeyboard } from "./TelegramInteractiveTriageService.js";
@@ -83,14 +83,43 @@ export class TelegramEmergencyEscalationService {
 			await withTenantCtx(organizationId, async (tx) => {
 				let resolvedPatientId = patientId;
 
-				// Если patientId не передан, попробуем найти первого пациента или фиктивную системную запись
+				// Если patientId не передан, ищем ТОЛЬКО подтверждённую привязку данного чата (никогда случайного пациента клиники!)
 				if (!resolvedPatientId) {
-					const [foundPatient] = await tx
-						.select({ id: patients.id })
-						.from(patients)
-						.where(eq(patients.organizationId, organizationId))
+					const effectiveChatFp = chatFingerprint || hashTelegramChatFingerprint(chatId);
+					const [chatLink] = await tx
+						.select({ subjectId: denteTelegramChatLinks.subjectId })
+						.from(denteTelegramChatLinks)
+						.where(
+							and(
+								eq(denteTelegramChatLinks.organizationId, organizationId),
+								eq(denteTelegramChatLinks.subjectType, "patient"),
+								eq(denteTelegramChatLinks.status, "active"),
+								or(
+									eq(denteTelegramChatLinks.chatTransportRef, chatId),
+									eq(denteTelegramChatLinks.chatFingerprint, effectiveChatFp),
+								),
+							),
+						)
+						.orderBy(desc(denteTelegramChatLinks.lastUpdateAt), desc(denteTelegramChatLinks.id))
 						.limit(1);
-					resolvedPatientId = foundPatient?.id ?? null;
+					if (chatLink?.subjectId) {
+						resolvedPatientId = chatLink.subjectId;
+					} else {
+						const [inboundLink] = await tx
+							.select({ patientId: messengerInboundEvents.patientId })
+							.from(messengerInboundEvents)
+							.where(
+								and(
+									eq(messengerInboundEvents.organizationId, organizationId),
+									eq(messengerInboundEvents.channel, "telegram"),
+									eq(messengerInboundEvents.externalChatId, chatId),
+									isNotNull(messengerInboundEvents.patientId),
+								),
+							)
+							.orderBy(desc(messengerInboundEvents.createdAt))
+							.limit(1);
+						resolvedPatientId = inboundLink?.patientId ?? null;
+					}
 				}
 
 				if (resolvedPatientId) {

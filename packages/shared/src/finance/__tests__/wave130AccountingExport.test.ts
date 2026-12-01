@@ -97,20 +97,77 @@ describe("Wave 130: 1C Client-Bank Accounting Export & Acquiring Reconciliation 
 	const validCorrAccount = "30101810400000000225";
 
 	describe("1. Architectural Integrity & Re-exports", () => {
-		it("re-exports all core accounting engine symbols through finance/index.ts", () => {
-			assert.equal(typeof generate1CFromFinanceIndex, "function");
-			assert.equal(typeof parse1CFromFinanceIndex, "function");
-			assert.equal(typeof reconcileFromFinanceIndex, "function");
-			assert.equal(typeof formatA4FromFinanceIndex, "function");
-			assert.equal(typeof buildPreviewFromFinanceIndex, "function");
+		it("re-exports functional accounting engine symbols through finance/index.ts", () => {
+			const sampleRegistry: BankStatementRegistry = {
+				registryId: "reg-reexport-1",
+				accountNumber: validSettlementAccount,
+				bankBik: validBik,
+				bankName: validBankName,
+				clinicName: "ООО «ДЕНТЕ КЛИНИК»",
+				clinicInn: validClinicInn,
+				senderProgram: DEFAULT_SENDER_PROGRAM,
+				recipientProgram: DEFAULT_RECIPIENT_PROGRAM,
+				dateFrom: "2026-09-01",
+				dateTo: "2026-09-02",
+				openingBalanceKopecks: 100000,
+				orders: [],
+			};
+			const exportedText = generate1CFromFinanceIndex(sampleRegistry);
+			const directText = generate1CBankStatement(sampleRegistry);
+			assert.equal(exportedText, directText);
+
+			const parsed = parse1CFromFinanceIndex(exportedText);
+			assert.equal(parsed.openingBalanceKopecks, 100000);
+
+			const recon = reconcileFromFinanceIndex([], []);
+			assert.equal(recon.status, "balanced");
+
+			const preview = buildPreviewFromFinanceIndex(sampleRegistry);
+			assert.equal(preview.paymentCount, 0);
+
+			const a4 = formatA4FromFinanceIndex(recon, {
+				name: "ООО «ДЕНТЕ КЛИНИК»",
+				inn: validClinicInn,
+				kpp: validClinicKpp,
+				bankAccount: validSettlementAccount,
+				bankName: validBankName,
+				bankBik: validBik,
+			});
+			assert.equal(a4.includes("ПРОТОКОЛ СВЕРКИ"), true);
 		});
 
-		it("re-exports all core accounting engine symbols through packages/shared/src/index.ts", () => {
-			assert.equal(typeof generate1CFromSharedIndex, "function");
-			assert.equal(typeof parse1CFromSharedIndex, "function");
-			assert.equal(typeof reconcileFromSharedIndex, "function");
-			assert.equal(typeof formatA4FromSharedIndex, "function");
-			assert.equal(typeof buildPreviewFromSharedIndex, "function");
+		it("re-exports identical accounting engine symbols through packages/shared/src/index.ts", () => {
+			const sampleRegistry: BankStatementRegistry = {
+				registryId: "reg-reexport-2",
+				accountNumber: validSettlementAccount,
+				bankBik: validBik,
+				bankName: validBankName,
+				clinicName: "ООО «ДЕНТЕ КЛИНИК»",
+				clinicInn: validClinicInn,
+				senderProgram: DEFAULT_SENDER_PROGRAM,
+				recipientProgram: DEFAULT_RECIPIENT_PROGRAM,
+				dateFrom: "2026-09-01",
+				dateTo: "2026-09-02",
+				openingBalanceKopecks: 250000,
+				orders: [],
+			};
+			const sharedText = generate1CFromSharedIndex(sampleRegistry);
+			assert.equal(sharedText, generate1CBankStatement(sampleRegistry));
+			assert.equal(parse1CFromSharedIndex(sharedText).openingBalanceKopecks, 250000);
+
+			const recon = reconcileFromSharedIndex([], []);
+			assert.equal(recon.summary.matchedCount, 0);
+			assert.equal(buildPreviewFromSharedIndex(sampleRegistry).totalAmountKopecks, 0);
+
+			const a4 = formatA4FromSharedIndex(recon, {
+				name: "ООО «ДЕНТЕ КЛИНИК»",
+				inn: validClinicInn,
+				kpp: validClinicKpp,
+				bankAccount: validSettlementAccount,
+				bankName: validBankName,
+				bankBik: validBik,
+			});
+			assert.equal(a4.includes(validClinicInn), true);
 		});
 	});
 
@@ -289,33 +346,33 @@ describe("Wave 130: 1C Client-Bank Accounting Export & Acquiring Reconciliation 
 		it("generates compliant 1CClientBankExchange document with exact headers, account section, and orders", () => {
 			const fileText = generate1CBankStatement(registry);
 
-			assert.ok(fileText.startsWith("1CClientBankExchange\r\nВерсияФормата=1.03\r\nКодировка=Windows"));
-			assert.ok(fileText.includes("Отправитель=DENTE Dental CRM"));
-			assert.ok(fileText.includes("Получатель=1С:Предприятие"));
-			assert.ok(fileText.includes(`РасчСчет=${validSettlementAccount}`));
+			assert.equal(fileText.startsWith("1CClientBankExchange\r\nВерсияФормата=1.03\r\nКодировка=Windows"), true);
+			assert.equal(fileText.includes("Отправитель=DENTE Dental CRM"), true);
+			assert.equal(fileText.includes("Получатель=1С:Предприятие"), true);
+			assert.equal(fileText.includes(`РасчСчет=${validSettlementAccount}`), true);
 
 			// Account section check
-			assert.ok(fileText.includes("СекцияРасчСчет"));
-			assert.ok(fileText.includes("НачальныйОстаток=100000.00"));
-			assert.ok(fileText.includes("ВсегоПоступило=25000.00"));
-			assert.ok(fileText.includes("ВсегоСписано=10000.00"));
-			assert.ok(fileText.includes("КонечныйОстаток=115000.00")); // 100,000 + 25,000 - 10,000 = 115,000.00
-			assert.ok(fileText.includes("КонецРасчСчет"));
+			assert.equal(fileText.includes("СекцияРасчСчет"), true);
+			assert.equal(fileText.includes("НачальныйОстаток=100000.00"), true);
+			assert.equal(fileText.includes("ВсегоПоступило=25000.00"), true);
+			assert.equal(fileText.includes("ВсегоСписано=10000.00"), true);
+			assert.equal(fileText.includes("КонечныйОстаток=115000.00"), true);
+			assert.equal(fileText.includes("КонецРасчСчет"), true);
 
 			// Orders check
-			assert.ok(fileText.includes("СекцияДокумент=Платежное поручение"));
-			assert.ok(fileText.includes("Номер=101"));
-			assert.ok(fileText.includes("Дата=05.09.2026"));
-			assert.ok(fileText.includes("Сумма=25000.00"));
-			assert.ok(fileText.includes("Плательщик=Петров Петр Петрович"));
-			assert.ok(fileText.includes(`ПолучательИНН=${validClinicInn}`));
+			assert.equal(fileText.includes("СекцияДокумент=Платежное поручение"), true);
+			assert.equal(fileText.includes("Номер=101"), true);
+			assert.equal(fileText.includes("Дата=05.09.2026"), true);
+			assert.equal(fileText.includes("Сумма=25000.00"), true);
+			assert.equal(fileText.includes("Плательщик=Петров Петр Петрович"), true);
+			assert.equal(fileText.includes(`ПолучательИНН=${validClinicInn}`), true);
 
-			assert.ok(fileText.includes("Номер=102"));
-			assert.ok(fileText.includes("Дата=08.09.2026"));
-			assert.ok(fileText.includes("Сумма=10000.00"));
-			assert.ok(fileText.includes("Получатель=ООО «МЕДТЕХНИКА»"));
+			assert.equal(fileText.includes("Номер=102"), true);
+			assert.equal(fileText.includes("Дата=08.09.2026"), true);
+			assert.equal(fileText.includes("Сумма=10000.00"), true);
+			assert.equal(fileText.includes("Получатель=ООО «МЕДТЕХНИКА»"), true);
 
-			assert.ok(fileText.endsWith("КонецФайла"));
+			assert.equal(fileText.endsWith("КонецФайла"), true);
 		});
 
 		it("parses generated 1C Client-Bank file back into structured registry with exact balance roundtrip", () => {

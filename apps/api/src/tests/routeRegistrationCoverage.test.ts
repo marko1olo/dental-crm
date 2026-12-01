@@ -3,7 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import Fastify from "fastify";
 import * as ts from "typescript";
+import { registerAllRoutes } from "../serverModules/routeRegistrar.js";
 
 /**
  * Страховка от повторения самой дорогой ошибки этого репозитория: модуль
@@ -11,31 +13,20 @@ import * as ts from "typescript";
  * Fastify. Тогда каждый его путь отвечает 404, а фронтенд, который его вызывает,
  * молча показывает пустые экраны. Компилятор такое не видит: файл валиден сам по
  * себе, просто никто его не импортирует.
- *
- * Так уже случалось дважды:
- *  • первая волна — odontogram, toothHistory, files, finance_family, lab,
- *    waitlist, leads, sterilization, vk, whatsapp, max, insurance,
- *    imaging_planning (состояния зубов физически не могли сохраниться);
- *  • вторая волна — inventory, portal, publicBooking, telephony, diary, egisz
- *    (только к /api/inventory фронтенд обращался из 25 мест).
- *
- * Тест читает исходники, а не поднимает сервер: поднятие тянет за собой
- * SSH-туннели и пул ключей распознавания речи и в CI зависает.
  */
 
 const routesDir = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
 	"../routes",
 );
-const serverFile = path.resolve(
+const registrarPath = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
 	"../serverModules/routeRegistrar.ts",
 );
 
 /**
  * Файлы, которые намеренно не являются модулями маршрутов: библиотеки хелперов,
- * тесты и подкаталоги. Добавляя сюда запись, обязательно поясните причину —
- * иначе список превратится в способ спрятать незарегистрированный модуль.
+ * тесты и подкаталоги.
  */
 const NOT_ROUTE_MODULES = new Map<string, string>([
 	[
@@ -65,23 +56,114 @@ function routeModuleFiles(): string[] {
 		.sort();
 }
 
-/** Объявляет ли файл хотя бы один HTTP-маршрут. */
-function declaresHttpRoutes(fileName: string): boolean {
-	const source = readFileSync(path.join(routesDir, fileName), "utf8");
-	return /\b(?:app|fastify|server|instance)\.(?:get|post|put|patch|delete)\s*(?:<[^>]*>)?\s*\(/.test(
-		source,
+/** Проверяет через AST TypeScript, регистрирует ли модуль HTTP-маршруты (включая routeFactories). */
+function declaresHttpRoutesAst(fileName: string): boolean {
+	const fullPath = path.join(routesDir, fileName);
+	const sourceText = readFileSync(fullPath, "utf8");
+	const sf = ts.createSourceFile(
+		fullPath,
+		sourceText,
+		ts.ScriptTarget.Latest,
+		true,
+		ts.ScriptKind.TS,
 	);
+	const ROUTE_METHODS = new Set(["get", "post", "put", "patch", "delete", "route"]);
+	const FACTORY_NAMES = new Set([
+		"defineTenantQuery",
+		"defineTenantMutation",
+		"defineStreamRoute",
+		"definePublicRoute",
+		"defineWebhookRoute",
+	]);
+	let found = false;
+	const visit = (node: ts.Node): void => {
+		if (found) return;
+		if (ts.isCallExpression(node)) {
+			if (
+				ts.isIdentifier(node.expression) &&
+				FACTORY_NAMES.has(node.expression.text)
+			) {
+				found = true;
+				return;
+			}
+			if (
+				ts.isPropertyAccessExpression(node.expression) &&
+				ROUTE_METHODS.has(node.expression.name.text.toLowerCase()) &&
+				ts.isIdentifier(node.expression.expression) &&
+				["app", "fastify", "server", "instance"].includes(
+					node.expression.expression.text,
+				)
+			) {
+				found = true;
+				return;
+			}
+		}
+		node.forEachChild(visit);
+	};
+	visit(sf);
+	return found;
 }
 
-test("каждый модуль маршрутов импортируется в server.ts", () => {
-	const server = readFileSync(serverFile, "utf8");
-	const unregistered = routeModuleFiles()
-		.filter(declaresHttpRoutes)
-		.filter((fileName) => {
-			const moduleName = fileName.replace(/\.ts$/, "");
-			// serverModules/routeRegistrar.ts импортирует с расширением .js (ESM после сборки).
-			return !server.includes(`../routes/${moduleName}.js`);
-		});
+function parseRegistrarAst() {
+	const sourceText = readFileSync(registrarPath, "utf8");
+	const sf = ts.createSourceFile(
+		registrarPath,
+		sourceText,
+		ts.ScriptTarget.Latest,
+		true,
+		ts.ScriptKind.TS,
+	);
+
+	const importedSpecifiers = new Set<string>();
+	const importedRegistrars: string[] = [];
+	const calledNames = new Set<string>();
+
+	const visit = (node: ts.Node): void => {
+		if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+			const spec = node.moduleSpecifier.text;
+			if (spec.startsWith("../routes/")) {
+				importedSpecifiers.add(spec);
+				const clause = node.importClause;
+				if (clause && !clause.isTypeOnly) {
+					if (clause.name) importedRegistrars.push(clause.name.text);
+					if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+						for (const el of clause.namedBindings.elements) {
+							if (!el.isTypeOnly) importedRegistrars.push(el.name.text);
+						}
+					}
+				}
+			}
+		} else if (ts.isCallExpression(node)) {
+			if (ts.isIdentifier(node.expression)) {
+				calledNames.add(node.expression.text);
+			} else if (
+				ts.isPropertyAccessExpression(node.expression) &&
+				node.expression.name.text === "register" &&
+				node.arguments.length > 0 &&
+				node.arguments[0] !== undefined &&
+				ts.isIdentifier(node.arguments[0])
+			) {
+				calledNames.add(node.arguments[0].text);
+			}
+		}
+		node.forEachChild(visit);
+	};
+	visit(sf);
+
+	const registrars = importedRegistrars.filter(
+		(name) => !name.startsWith("start") && !name.endsWith("Worker"),
+	);
+	return { importedSpecifiers, registrars, calledNames };
+}
+
+const REGISTRAR_AST = parseRegistrarAst();
+const DECLARING_ROUTE_FILES = routeModuleFiles().filter(declaresHttpRoutesAst);
+
+test("каждый модуль маршрутов импортируется в routeRegistrar.ts (AST)", () => {
+	const unregistered = DECLARING_ROUTE_FILES.filter((fileName) => {
+		const moduleName = fileName.replace(/\.ts$/, "");
+		return !REGISTRAR_AST.importedSpecifiers.has(`../routes/${moduleName}.js`);
+	});
 
 	assert.deepEqual(
 		unregistered,
@@ -89,86 +171,52 @@ test("каждый модуль маршрутов импортируется в
 		`Эти модули объявляют HTTP-маршруты, но не импортированы в serverModules/routeRegistrar.ts — ` +
 			`все их пути отвечают 404: ${unregistered.join(", ")}`,
 	);
+	assert.ok(
+		DECLARING_ROUTE_FILES.length >= 20,
+		`Ожидалось >= 20 модулей маршрутов, найдено ${DECLARING_ROUTE_FILES.length}`,
+	);
 });
 
 test("каждый импортированный модуль маршрутов ещё и вызывается", () => {
-	const serverSource = readFileSync(serverFile, "utf8");
-
-	// Имена, привязанные к импортам из ../routes/*
-	const importedNames = [
-		...serverSource.matchAll(
-			/import\s+(?:(\w+)|\{([^}]+)\})\s+from\s+"\.\.\/routes\/[\w/]+\.js"/g,
-		),
-	].flatMap((match) => {
-		if (match[1]) return [match[1]];
-		return (match[2] ?? "")
-			.split(",")
-			.map(
-				(part) =>
-					part
-						.trim()
-						.split(/\s+as\s+/)
-						.pop()
-						?.trim() ?? "",
-			)
-			.filter(Boolean);
-	});
-
-	// Отбрасываем то, что не является регистратором маршрутов
-	// (например startDenteTelegramOutboxDueWorker — фоновый воркер).
-	const registrars = importedNames.filter(
-		(name) => !name.startsWith("start") && !name.endsWith("Worker"),
+	const neverInvoked = REGISTRAR_AST.registrars.filter(
+		(name) => !REGISTRAR_AST.calledNames.has(name),
 	);
-
-	/*
-	 * ВЫЗОВ ИЩЕТСЯ ПО ДЕРЕВУ, А НЕ ПО ТЕКСТУ.
-	 *
-	 * Замер 2026-08-09 мутацией: закомментированный настоящий вызов
-	 * `// MUTATION await registerToothHistoryRoutes(app);` оставался в файле
-	 * ТЕКСТОМ, регулярное выражение `\bregisterToothHistoryRoutes\s*\(` находило
-	 * его В КОММЕНТАРИИ, и тест объявлял маршрут подключённым. Дефект реальный —
-	 * toothHistory отвечал бы 404, охрана молчала.
-	 *
-	 * Тот же класс уже ловился в этом репозитории дважды: текстовый гейт
-	 * засчитывал `res.ok` из комментария, и засчитывал упоминание переменной из
-	 * комментария как проверку. Обход дерева TypeScript не имеет этой
-	 * двусмысленности: комментарии не являются узлами вызовов, а в узле вызова
-	 * `expression` — идентификатор без признаков текста.
-	 */
-	const calls = (() => {
-		const source = ts.createSourceFile(
-			"server.ts",
-			serverSource,
-			ts.ScriptTarget.Latest,
-			true,
-			ts.ScriptKind.TS,
-		);
-		const calledNames = new Set<string>();
-		const walk = (node: ts.Node) => {
-			if (ts.isCallExpression(node)) {
-				if (ts.isIdentifier(node.expression)) {
-					calledNames.add(node.expression.text);
-				} else if (
-					ts.isPropertyAccessExpression(node.expression) &&
-					node.expression.name.text === "register" &&
-					node.arguments.length > 0 &&
-					node.arguments[0] !== undefined &&
-					ts.isIdentifier(node.arguments[0])
-				) {
-					calledNames.add(node.arguments[0].text);
-				}
-			}
-			node.forEachChild(walk);
-		};
-		walk(source);
-		return calledNames;
-	})();
-
-	const neverInvoked = registrars.filter((name) => !calls.has(name));
 
 	assert.deepEqual(
 		neverInvoked,
 		[],
 		`Импортированы, но ни разу не вызваны — маршруты не подключены: ${neverInvoked.join(", ")}`,
 	);
+});
+
+test("registerAllRoutes реально монтирует маршруты в живой Fastify-инстанс без конфликтов", async () => {
+	const app = Fastify({ logger: false });
+	const registeredRoutes: Array<{ method: string | string[]; url: string }> = [];
+	app.addHook("onRoute", (routeOptions) => {
+		registeredRoutes.push({
+			method: routeOptions.method,
+			url: routeOptions.url,
+		});
+	});
+
+	await registerAllRoutes(app);
+
+	const urls = new Set(registeredRoutes.map((r) => r.url));
+	assert.ok(
+		registeredRoutes.length >= 1000,
+		`Ожидалось >= 1000 зарегистрированных маршрутов Fastify, получено ${registeredRoutes.length}`,
+	);
+	for (const criticalEndpoint of [
+		"/api/health",
+		"/api/patients",
+		"/api/templates",
+		"/api/invoices",
+		"/api/cashbox/shift",
+	]) {
+		assert.ok(
+			urls.has(criticalEndpoint),
+			`Критический маршрут ${criticalEndpoint} не зарегистрирован в registerAllRoutes`,
+		);
+	}
+	await app.close();
 });

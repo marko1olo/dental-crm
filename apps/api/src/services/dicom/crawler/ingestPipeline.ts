@@ -5,7 +5,7 @@
 
 import path from "node:path";
 import { and, eq, or } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { wsBroker } from "../../websocketBroker.js";
 import {
@@ -53,7 +53,7 @@ export async function processArchiveCandidate(
 	}
 
 	// 2. ДЕДУПЛИКАЦИЯ и регистрация в PostgreSQL внутри tenant context
-	const existingDb = await withTenantCtx(orgId, async (tx) => {
+	const existingDb = await withTenantReadCtx(orgId, async (tx) => {
 		const [row] = await tx
 			.select({
 				id: schema.imagingStudies.id,
@@ -142,7 +142,8 @@ export async function processArchiveCandidate(
 		? `3D КЛКТ ${inspection.patientName ?? "Пациент"} (${inspection.sliceCount} ср.)`
 		: `Рентген ${inspection.patientName ?? "Пациент"}`;
 
-	const patientBinding = await withTenantCtx(orgId, async (tx) => {
+	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
+	const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
 		const binding = await resolveOrAutoCreatePatientForDicom(
 			orgId,
 			{
@@ -183,40 +184,46 @@ export async function processArchiveCandidate(
 			})
 			.onConflictDoNothing();
 
+		studyRecord = {
+			studyInstanceUid: studyUid,
+			seriesInstanceUid: inspection.seriesInstanceUid,
+			sopInstanceUid: inspection.sopInstanceUid,
+			patientName: binding.patientFullName ?? inspection.patientName ?? null,
+			patientId: binding.patientId,
+			patientBirthDate: inspection.patientBirthDate ?? null,
+			studyDate: inspection.studyDate ?? null,
+			modality: inspection.modality ?? "CT",
+			sliceCount: inspection.sliceCount,
+			isArchive: true,
+			archivePath,
+			unpackedFolderPath: unpackedPath || undefined,
+			fingerprint,
+			status: unpackedPath ? "unpacked" : "registered",
+			dimensions: inspection.dimensions,
+			voxelSpacing: inspection.voxelSpacing,
+			fileSizeBytes: inspection.totalArchiveBytes,
+			discoveredAt: new Date().toISOString(),
+		};
+
+		const committedRecord = studyRecord;
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(orgId, {
+				type: "DICOM_CRAWLER_STUDY_DISCOVERED",
+				payload: committedRecord,
+			});
+			context.emitEvent("studyDiscovered", committedRecord);
+		});
+
 		return binding;
 	});
 
-	const studyRecord: DicomCrawlerDiscoveredStudy = {
-		studyInstanceUid: studyUid,
-		seriesInstanceUid: inspection.seriesInstanceUid,
-		sopInstanceUid: inspection.sopInstanceUid,
-		patientName: patientBinding.patientFullName ?? inspection.patientName ?? null,
-		patientId: patientBinding.patientId,
-		patientBirthDate: inspection.patientBirthDate ?? null,
-		studyDate: inspection.studyDate ?? null,
-		modality: inspection.modality ?? "CT",
-		sliceCount: inspection.sliceCount,
-		isArchive: true,
-		archivePath,
-		unpackedFolderPath: unpackedPath || undefined,
-		fingerprint,
-		status: unpackedPath ? "unpacked" : "registered",
-		dimensions: inspection.dimensions,
-		voxelSpacing: inspection.voxelSpacing,
-		fileSizeBytes: inspection.totalArchiveBytes,
-		discoveredAt: new Date().toISOString(),
-	};
+	if (!studyRecord) {
+		throw new Error(`DICOM study record creation returned null for ${studyUid} (patient ${patientBinding.patientId})`);
+	}
 
 	context.registeredStudies.set(studyUid, studyRecord);
 	context.fingerprintIndex.set(fingerprint, studyUid);
 
-	// Оповещаем фронтенд через WebSocket
-	wsBroker.broadcastToOrganization(orgId, {
-		type: "DICOM_CRAWLER_STUDY_DISCOVERED",
-		payload: studyRecord,
-	});
-
-	context.emitEvent("studyDiscovered", studyRecord);
 	return studyRecord;
 }
 
@@ -255,7 +262,7 @@ export async function processFolderCandidate(
 	}
 
 	// 2. ДЕДУПЛИКАЦИЯ: Проверяем базу данных PostgreSQL
-	const existingDb = await withTenantCtx(orgId, async (tx) => {
+	const existingDb = await withTenantReadCtx(orgId, async (tx) => {
 		const [row] = await tx
 			.select({
 				id: schema.imagingStudies.id,
@@ -303,7 +310,8 @@ export async function processFolderCandidate(
 	const baseTitle = seriesSummary.seriesDescription ||
 		`3D КЛКТ ${seriesSummary.patientName ?? path.basename(folderPath)} (${seriesSummary.sliceCount} ср.)`;
 
-	const patientBinding = await withTenantCtx(orgId, async (tx) => {
+	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
+	const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
 		const binding = await resolveOrAutoCreatePatientForDicom(
 			orgId,
 			{
@@ -345,36 +353,43 @@ export async function processFolderCandidate(
 			})
 			.onConflictDoNothing();
 
+		studyRecord = {
+			studyInstanceUid: studyUid,
+			seriesInstanceUid: seriesSummary.seriesInstanceUid,
+			patientName: binding.patientFullName ?? seriesSummary.patientName,
+			patientId: binding.patientId,
+			patientBirthDate: seriesSummary.patientBirthDate,
+			studyDate: seriesSummary.studyDate,
+			modality: seriesSummary.modality,
+			sliceCount: seriesSummary.sliceCount,
+			isArchive: false,
+			unpackedFolderPath: folderPath,
+			fingerprint,
+			status: "registered",
+			dimensions: seriesSummary.dimensions,
+			voxelSpacing: seriesSummary.voxelSpacing,
+			fileSizeBytes: seriesSummary.totalSizeBytes,
+			discoveredAt: new Date().toISOString(),
+		};
+
+		const committedRecord = studyRecord;
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(orgId, {
+				type: "DICOM_CRAWLER_STUDY_DISCOVERED",
+				payload: committedRecord,
+			});
+			context.emitEvent("studyDiscovered", committedRecord);
+		});
+
 		return binding;
 	});
 
-	const studyRecord: DicomCrawlerDiscoveredStudy = {
-		studyInstanceUid: studyUid,
-		seriesInstanceUid: seriesSummary.seriesInstanceUid,
-		patientName: patientBinding.patientFullName ?? seriesSummary.patientName,
-		patientId: patientBinding.patientId,
-		patientBirthDate: seriesSummary.patientBirthDate,
-		studyDate: seriesSummary.studyDate,
-		modality: seriesSummary.modality,
-		sliceCount: seriesSummary.sliceCount,
-		isArchive: false,
-		unpackedFolderPath: folderPath,
-		fingerprint,
-		status: "registered",
-		dimensions: seriesSummary.dimensions,
-		voxelSpacing: seriesSummary.voxelSpacing,
-		fileSizeBytes: seriesSummary.totalSizeBytes,
-		discoveredAt: new Date().toISOString(),
-	};
+	if (!studyRecord) {
+		throw new Error(`DICOM folder study record creation returned null for ${studyUid} (patient ${patientBinding.patientId})`);
+	}
 
 	context.registeredStudies.set(studyUid, studyRecord);
 	context.fingerprintIndex.set(fingerprint, studyUid);
 
-	wsBroker.broadcastToOrganization(orgId, {
-		type: "DICOM_CRAWLER_STUDY_DISCOVERED",
-		payload: studyRecord,
-	});
-
-	context.emitEvent("studyDiscovered", studyRecord);
 	return studyRecord;
 }

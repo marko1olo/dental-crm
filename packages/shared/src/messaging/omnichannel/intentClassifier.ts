@@ -201,6 +201,10 @@ export function classifyDetailedIntent(text: string): {
 	};
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 /**
  * Parses inbound webhook payloads from WhatsApp WABA / 360dialog or Telegram Bot API.
  */
@@ -212,7 +216,8 @@ export function parseOmnichannelInboundWebhook(
 	if (
 		"callback_query" in rawPayload ||
 		("message" in rawPayload &&
-			typeof (rawPayload.message as Record<string, unknown>)?.chat === "object")
+			isPlainRecord(rawPayload.message) &&
+			typeof rawPayload.message.chat === "object")
 	) {
 		return parseTelegramWebhook(rawPayload);
 	}
@@ -232,10 +237,10 @@ export function parseOmnichannelInboundWebhook(
 
 export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOmnichannelWebhookResult {
 	// Callback Query (Button Press)
-	if (payload.callback_query && typeof payload.callback_query === "object") {
-		const cb = payload.callback_query as Record<string, unknown>;
+	if (isPlainRecord(payload.callback_query)) {
+		const cb = payload.callback_query;
 		const data = String(cb.data || "");
-		const from = (cb.from as Record<string, unknown>) || {};
+		const from = isPlainRecord(cb.from) ? cb.from : {};
 		const senderId = String(from.id || "");
 
 		// Format: appt:confirm:<appointmentId>, appt:reschedule:<id>, appt:cancel:<id>, nps:rate:<visitId>:<score>
@@ -364,10 +369,10 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 	}
 
 	// Telegram Plain Message
-	if (payload.message && typeof payload.message === "object") {
-		const msg = payload.message as Record<string, unknown>;
+	if (isPlainRecord(payload.message)) {
+		const msg = payload.message;
 		const text = String(msg.text || "").trim();
-		const from = (msg.from as Record<string, unknown>) || {};
+		const from = isPlainRecord(msg.from) ? msg.from : {};
 		const senderId = String(from.id || "");
 		return classifyTextIntent(text, senderId, null, "telegram");
 	}
@@ -390,16 +395,16 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 
 	// WABA Cloud API format: entry[0].changes[0].value.messages[0]
 	if (Array.isArray(payload.entry)) {
-		const firstEntry = payload.entry[0] as Record<string, unknown>;
-		if (Array.isArray(firstEntry?.changes)) {
-			const firstChange = firstEntry.changes[0] as Record<string, unknown>;
-			const value = (firstChange?.value as Record<string, unknown>) || {};
-			if (Array.isArray(value.messages) && value.messages[0]) {
-				messageObj = value.messages[0] as Record<string, unknown>;
+		const firstEntry = isPlainRecord(payload.entry[0]) ? payload.entry[0] : null;
+		if (firstEntry && Array.isArray(firstEntry.changes)) {
+			const firstChange = isPlainRecord(firstEntry.changes[0]) ? firstEntry.changes[0] : null;
+			const value = firstChange && isPlainRecord(firstChange.value) ? firstChange.value : {};
+			if (Array.isArray(value.messages) && isPlainRecord(value.messages[0])) {
+				messageObj = value.messages[0];
 			}
 		}
-	} else if (Array.isArray(payload.messages) && payload.messages[0]) {
-		messageObj = payload.messages[0] as Record<string, unknown>;
+	} else if (Array.isArray(payload.messages) && isPlainRecord(payload.messages[0])) {
+		messageObj = payload.messages[0];
 	}
 
 	if (!messageObj) {
@@ -418,10 +423,10 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 	senderPhone = String(messageObj.from || "");
 
 	// Check Interactive Button / List Reply
-	if (messageObj.type === "interactive" && typeof messageObj.interactive === "object") {
-		const interactive = messageObj.interactive as Record<string, unknown>;
-		const buttonReply = interactive.button_reply as Record<string, unknown> | undefined;
-		const listReply = interactive.list_reply as Record<string, unknown> | undefined;
+	if (messageObj.type === "interactive" && isPlainRecord(messageObj.interactive)) {
+		const interactive = messageObj.interactive;
+		const buttonReply = isPlainRecord(interactive.button_reply) ? interactive.button_reply : undefined;
+		const listReply = isPlainRecord(interactive.list_reply) ? interactive.list_reply : undefined;
 		const buttonId = String(buttonReply?.id || listReply?.id || "");
 
 		if (buttonId.startsWith("btn_confirm_")) {
@@ -543,8 +548,8 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 	}
 
 	// Plain Text Message
-	if (messageObj.type === "text" && typeof messageObj.text === "object") {
-		const textObj = messageObj.text as Record<string, unknown>;
+	if (messageObj.type === "text" && isPlainRecord(messageObj.text)) {
+		const textObj = messageObj.text;
 		const body = String(textObj.body || "").trim();
 		return classifyTextIntent(body, senderPhone, null, "whatsapp");
 	}

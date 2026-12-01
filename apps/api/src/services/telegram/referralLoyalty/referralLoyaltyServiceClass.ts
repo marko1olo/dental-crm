@@ -6,7 +6,7 @@
  */
 
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	communicationTasks,
@@ -266,18 +266,20 @@ export class TelegramReferralLoyaltyService {
 
 				createdTaskId = createdTask?.id || null;
 
-				// WebSocket оповещение
-				wsBroker.broadcastToOrganization(organizationId, {
-					type: "nps_recovery_alert",
-					organizationId,
-					payload: {
-						appointmentId: appt.id,
-						patientId: appt.patientId,
-						patientName: appt.patientName,
-						score: normalizedScore,
-						comment: input.comment,
-						taskId: createdTaskId,
-					},
+				// WebSocket оповещение строго после COMMIT транзакции
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(organizationId, {
+						type: "nps_recovery_alert",
+						organizationId,
+						payload: {
+							appointmentId: appt.id,
+							patientId: appt.patientId,
+							patientName: appt.patientName,
+							score: normalizedScore,
+							comment: input.comment,
+							taskId: createdTaskId,
+						},
+					});
 				});
 			}
 
@@ -346,18 +348,20 @@ export class TelegramReferralLoyaltyService {
 				})
 				.returning();
 
-			// Оповещаем CRM
-			wsBroker.broadcastToOrganization(organizationId, {
-				type: "telegram_tooth_complaint_received",
-				organizationId,
-				payload: {
-					patientId,
-					patientName: patient.fullName,
-					toothNumber: complaint.toothNumber,
-					symptom: complaint.symptom,
-					isEmergency,
-					taskId: task?.id,
-				},
+			// Оповещаем CRM строго после COMMIT транзакции
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "telegram_tooth_complaint_received",
+					organizationId,
+					payload: {
+						patientId,
+						patientName: patient.fullName,
+						toothNumber: complaint.toothNumber,
+						symptom: complaint.symptom,
+						isEmergency,
+						taskId: task?.id,
+					},
+				});
 			});
 
 			const autoReplyText = isEmergency
@@ -461,16 +465,18 @@ export class TelegramReferralLoyaltyService {
 
 			const createdAppt = bookingResult.appointment;
 
-			wsBroker.broadcastToOrganization(organizationId, {
-				type: "appointment_created_via_telegram_webapp",
-				organizationId,
-				payload: {
-					appointmentId: createdAppt.id,
-					patientId: targetPatientId,
-					patientName: targetPatient.fullName,
-					doctorId: resolvedDoctorUserId || booking.doctorId,
-					startTime: startDateTime.toISOString(),
-				},
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "appointment_created_via_telegram_webapp",
+					organizationId,
+					payload: {
+						appointmentId: createdAppt.id,
+						patientId: targetPatientId,
+						patientName: targetPatient.fullName,
+						doctorId: resolvedDoctorUserId || booking.doctorId,
+						startTime: startDateTime.toISOString(),
+					},
+				});
 			});
 
 			const dateParts = booking.date.split("-");

@@ -222,27 +222,27 @@ export function calculateDoctorShiftQueue(
 
 	// 5. Build Next Patient view
 	let nextPatient: NextPatientWaitingView | null = null;
-	if (waitingList.length > 0) {
-		const nextApt = waitingList[0]!;
-		const startMs = new Date(nextApt.startsAtIso).getTime();
+	const firstWaiting = waitingList[0];
+	const firstUpcoming = upcomingList[0];
+	if (firstWaiting) {
+		const startMs = new Date(firstWaiting.startsAtIso).getTime();
 		const currentMs = new Date(currentIso).getTime();
 		const waitingMinutes = Math.max(0, Math.floor((currentMs - startMs) / 60000));
 
 		nextPatient = {
-			appointment: nextApt,
+			appointment: firstWaiting,
 			isWaitingInHall: true,
 			waitingMinutes,
-			startsAtIso: nextApt.startsAtIso,
-			financialBalance: resolveBalance(nextApt),
+			startsAtIso: firstWaiting.startsAtIso,
+			financialBalance: resolveBalance(firstWaiting),
 		};
-	} else if (upcomingList.length > 0) {
-		const nextApt = upcomingList[0]!;
+	} else if (firstUpcoming) {
 		nextPatient = {
-			appointment: nextApt,
+			appointment: firstUpcoming,
 			isWaitingInHall: false,
 			waitingMinutes: 0,
-			startsAtIso: nextApt.startsAtIso,
-			financialBalance: resolveBalance(nextApt),
+			startsAtIso: firstUpcoming.startsAtIso,
+			financialBalance: resolveBalance(firstUpcoming),
 		};
 	}
 

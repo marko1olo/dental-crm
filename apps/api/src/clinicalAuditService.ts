@@ -5,6 +5,7 @@
  * Integrates with Fastify request context to capture IP + UserAgent automatically.
  */
 import type { FastifyRequest } from "fastify";
+import type { TenantDb } from "./db/client.js";
 import { withTenantCtx } from "./db/rls.js";
 import { clinicalAuditLogs } from "./db/schema.js";
 import { createApiLogger, safeLogError } from "./observability/logger.js";
@@ -29,6 +30,8 @@ type ClinicalAuditAction =
 	| "CMO_EMR_AUDIT_BATCH_SIGN"
 	| "CMO_EMR_AUDIT_RETURN_REVISION";
 
+export type ClinicalAuditInsertExecutor = Pick<TenantDb, "insert">;
+
 export interface ClinicalAuditInput {
 	organizationId: string;
 	userId?: string | null;
@@ -38,6 +41,7 @@ export interface ClinicalAuditInput {
 	entityId: string;
 	ipAddress?: string | null;
 	userAgent?: string | null;
+	tx?: ClinicalAuditInsertExecutor | undefined;
 }
 
 /**
@@ -64,18 +68,23 @@ export interface ClinicalAuditInput {
  * потерянное событие обязано оставаться восстановимым.
  */
 async function writeClinicalAuditLog(input: ClinicalAuditInput): Promise<void> {
+	const values = {
+		organizationId: input.organizationId,
+		userId: input.userId ?? null,
+		patientId: input.patientId ?? null,
+		action: input.action,
+		entityType: input.entityType,
+		entityId: input.entityId,
+		ipAddress: input.ipAddress ?? null,
+		userAgent: input.userAgent ?? null,
+	};
 	try {
+		if (input.tx) {
+			await input.tx.insert(clinicalAuditLogs).values(values);
+			return;
+		}
 		await withTenantCtx(input.organizationId, async (tx) => {
-			await tx.insert(clinicalAuditLogs).values({
-				organizationId: input.organizationId,
-				userId: input.userId ?? null,
-				patientId: input.patientId ?? null,
-				action: input.action,
-				entityType: input.entityType,
-				entityId: input.entityId,
-				ipAddress: input.ipAddress ?? null,
-				userAgent: input.userAgent ?? null,
-			});
+			await tx.insert(clinicalAuditLogs).values(values);
 		});
 	} catch (err) {
 		// Never propagate — audit failure must not crash the clinical flow,
@@ -100,20 +109,27 @@ async function writeClinicalAuditLog(input: ClinicalAuditInput): Promise<void> {
 	}
 }
 
+function readHeaderValue(value: string | string[] | undefined): string | undefined {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+	return undefined;
+}
+
 /**
  * Convenience wrapper: extracts IP and UserAgent from the Fastify request automatically.
  */
 export async function auditFromRequest(
-	request: FastifyRequest,
+	request: Pick<FastifyRequest, "headers" | "ip">,
 	payload: Omit<ClinicalAuditInput, "ipAddress" | "userAgent">,
 ): Promise<void> {
+	const forwarded = readHeaderValue(request.headers["x-forwarded-for"]);
 	const ip =
-		(request.headers["x-forwarded-for"] as string | undefined)
+		forwarded
 			?.split(",")[0]
 			?.trim() ??
 		request.ip ??
 		null;
-	const ua = (request.headers["user-agent"] as string | undefined) ?? null;
+	const ua = readHeaderValue(request.headers["user-agent"]) ?? null;
 
 	await writeClinicalAuditLog({ ...payload, ipAddress: ip, userAgent: ua });
 }

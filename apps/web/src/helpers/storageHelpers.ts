@@ -154,7 +154,8 @@ export function loadVisitLocalDraft(
 			return null;
 		}
 		return parsed as VisitLocalDraft;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[storageHelpers] Failed to parse local visit draft:", err);
 		return null;
 	}
 }
@@ -187,7 +188,8 @@ export function parsePendingVisitSaveQueue(
 			);
 			return normalized ? [normalized] : [];
 		});
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[storageHelpers] Failed to parse pending visit save queue:", err);
 		return [];
 	}
 }
@@ -347,7 +349,9 @@ export async function readLocalDicomWorkbenchDraftFromIndexedDb(
 	const normalized = normalizeLocalDicomWorkbenchDraft(record);
 	if (!normalized && record && typeof record === "object") {
 		await deleteLocalDicomWorkbenchDraftFromIndexedDb(organizationId).catch(
-			() => undefined,
+			(err: unknown) => {
+				logger.warn("[storageHelpers] Failed to remove invalid DICOM workbench draft:", err);
+			},
 		);
 	}
 	return normalized;
@@ -420,12 +424,13 @@ export async function migrateLocalDicomWorkbenchDraftFromLocalStorage(
 	if (!legacyDraft) return;
 	const existing = await readLocalDicomWorkbenchDraftFromIndexedDb(
 		organizationId,
-	).catch((err) => {
+	).catch((err: unknown) => {
 		logger.error("[Dente] read draft error:", err);
+		const status = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения черновика DICOM",
-				(err as { status?: number })?.status ?? null,
+				typeof status === "number" ? status : null,
 			),
 			"error",
 		);
@@ -445,7 +450,8 @@ export async function loadLocalDicomWorkbenchDraft(
 	try {
 		await migrateLocalDicomWorkbenchDraftFromLocalStorage(organizationId);
 		return await readLocalDicomWorkbenchDraftFromIndexedDb(organizationId);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[storageHelpers] IDB DICOM draft read failed, using localStorage fallback:", err);
 		return loadLocalDicomWorkbenchDraftFromLocalStorage(organizationId);
 	}
 }
@@ -461,8 +467,9 @@ export async function saveLocalDicomWorkbenchDraft(
 			await saveLocalDicomWorkbenchDraftToIndexedDb(draft, organizationId);
 			removeLocalDicomWorkbenchDraftFromLocalStorage(organizationId);
 			return true;
-		} catch {
+		} catch (err: unknown) {
 			// Keep local CT workbench recovery available on restricted browsers.
+			logger.warn("[storageHelpers] IDB DICOM draft save failed, using localStorage fallback:", err);
 		}
 	}
 	return saveLocalDicomWorkbenchDraftToLocalStorage(draft, organizationId);
@@ -473,7 +480,9 @@ export async function removeLocalDicomWorkbenchDraft(
 ): Promise<void> {
 	if (speechChunkIndexedDbAvailable()) {
 		await deleteLocalDicomWorkbenchDraftFromIndexedDb(organizationId).catch(
-			() => undefined,
+			(err: unknown) => {
+				logger.warn("[storageHelpers] Failed to delete IDB DICOM draft:", err);
+			},
 		);
 	}
 	removeLocalDicomWorkbenchDraftFromLocalStorage(organizationId);
@@ -631,12 +640,13 @@ export async function migratePendingVisitSavesFromLocalStorage(
 	if (!legacyQueue.length || !pendingVisitSaveIndexedDbAvailable()) return;
 	const existing = await readPendingVisitSavesFromIndexedDb(
 		normalizedOrganizationId,
-	).catch((err) => {
+	).catch((err: unknown) => {
 		logger.error("[Dente] read visit saves error:", err);
+		const status = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения очереди приёмов",
-				(err as { status?: number })?.status ?? null,
+				typeof status === "number" ? status : null,
 			),
 			"error",
 		);
@@ -665,7 +675,8 @@ export async function loadPendingVisitSaves(
 	try {
 		await migratePendingVisitSavesFromLocalStorage(organizationId);
 		return await readPendingVisitSavesFromIndexedDb(organizationId);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[storageHelpers] IDB pending visit queue read failed, using localStorage fallback:", err);
 		return loadPendingVisitSavesFromLocalStorage(organizationId);
 	}
 }
@@ -685,8 +696,9 @@ export async function savePendingVisitSaves(
 			if (normalizedOrganizationId)
 				safeLocalStorageRemoveItem(pendingVisitSaveQueueKey);
 			return;
-		} catch {
+		} catch (err: unknown) {
 			// Keep accepted visits retryable on restricted browsers.
+			logger.warn("[storageHelpers] IDB pending visit queue save failed, using localStorage fallback:", err);
 		}
 	}
 	savePendingVisitSavesToLocalStorage(queue, normalizedOrganizationId);
@@ -758,15 +770,16 @@ export function normalizePersistenceHealth(
 	payload: unknown,
 ): PersistenceHealth | null {
 	if (!payload || typeof payload !== "object") return null;
-	const persistence =
-		(
-			payload as {
-				meta?: Partial<PersistenceHealth>;
-				persistence?: Partial<PersistenceHealth>;
-			}
-		).meta ??
-		(payload as { persistence?: Partial<PersistenceHealth> }).persistence;
-	if (!persistence || typeof persistence !== "object") return null;
+	const rawMeta = Reflect.get(payload, "meta");
+	const rawPersistence = Reflect.get(payload, "persistence");
+	const persistenceCandidate =
+		typeof rawMeta === "object" && rawMeta !== null
+			? rawMeta
+			: typeof rawPersistence === "object" && rawPersistence !== null
+				? rawPersistence
+				: null;
+	if (!persistenceCandidate) return null;
+	const persistence = persistenceCandidate as Partial<PersistenceHealth>;
 
 	return {
 		enabled: persistence.enabled === true,

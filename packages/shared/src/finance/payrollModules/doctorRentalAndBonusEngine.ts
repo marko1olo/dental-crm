@@ -79,6 +79,8 @@ export function computeKpiBonus(
 
 export interface GuaranteeResult {
 	readonly grossPayout: number;
+	readonly signedPayout: number;
+	readonly negativeCarryOverKop: number;
 	readonly guaranteeApplied: boolean;
 }
 
@@ -104,8 +106,14 @@ export function applyMinimumGuarantee(
 		guaranteeApplied = true;
 	}
 
+	const signedPayout = payout;
+	const grossPayout = signedPayout > 0 ? signedPayout : 0;
+	const negativeCarryOverKop = signedPayout < 0 ? -signedPayout : 0;
+
 	return {
-		grossPayout: Math.max(0, payout),
+		grossPayout,
+		signedPayout,
+		negativeCarryOverKop,
 		guaranteeApplied,
 	};
 }

@@ -7,6 +7,7 @@ import {
 	type PipelineStage,
 	type PipelineStageFilter,
 	type PipelineViewMode,
+	PIPELINE_STAGES,
 } from "./pipeline/types";
 import { useTreatmentPipelineState } from "./pipeline/useTreatmentPipelineState";
 import { TreatmentPipelineHeader } from "./pipeline/TreatmentPipelineHeader";
@@ -20,14 +21,43 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { useAppStore } from "../../store/appStore";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { useShallow } from "zustand/react/shallow";
 
 const hasDoctorSpecialty = (doc: unknown): doc is { specialty?: unknown } =>
 	typeof doc === "object" && doc !== null && "specialty" in doc;
 
+const EMPTY_PIPELINE_FALLBACK: PipelineResponse = {
+	pipeline: {
+		requires_budget: [],
+		awaiting_decision: [],
+		no_appointment: [],
+		in_progress_abandoned: [],
+		completed: [],
+	},
+	summary: {
+		counts: {
+			total: 0,
+			requires_budget: 0,
+			awaiting_decision: 0,
+			no_appointment: 0,
+			in_progress_abandoned: 0,
+			completed: 0,
+		},
+		totalsRub: {
+			total: 0,
+			requires_budget: 0,
+			awaiting_decision: 0,
+			no_appointment: 0,
+			in_progress_abandoned: 0,
+			completed: 0,
+		},
+	},
+};
+
 export type { PipelineStage, PipelineCard, PipelineResponse, PipelineStageFilter, PipelineViewMode };
 
 export const TreatmentPipeline: React.FC = () => {
-	const branding = useDocumentBrandingStore();
+	const branding = useDocumentBrandingStore(useShallow((s) => s));
 	const appLogic = useOptionalAppLogicContext();
 	const state = useTreatmentPipelineState();
 
@@ -73,14 +103,31 @@ export const TreatmentPipeline: React.FC = () => {
 				</div>
 			)}
 
-			{/* KPI Summary & Interactive Stage Selector */}
-			{state.data && (
+			{/* KPI Summary & Interactive Stage Selector (или Skeleton при загрузке — VAP-R1-0061) */}
+			{state.data ? (
 				<PipelineKpiSummary
 					data={state.data}
 					selectedStage={state.selectedStage}
 					onSelectStage={state.setSelectedStage}
 				/>
-			)}
+			) : state.isLoading ? (
+				<div
+					className="hidden sm:grid sm:grid-cols-3 lg:grid-cols-6 gap-2.5"
+					aria-label="Загрузка сводки воронки"
+					data-testid="pipeline-kpi-skeleton"
+				>
+					{["total", ...PIPELINE_STAGES].map((key) => (
+						<div
+							key={key}
+							className="h-[88px] rounded-[14px] border border-[var(--line)] bg-[var(--paper)] p-3.5 animate-pulse flex flex-col justify-between"
+						>
+							<div className="h-3 w-20 rounded bg-[var(--paper-soft)]" />
+							<div className="h-5 w-14 rounded bg-[var(--paper-soft)]" />
+							<div className="h-3 w-16 rounded bg-[var(--paper-soft)]" />
+						</div>
+					))}
+				</div>
+			) : null}
 
 			{/* Filter & Search Toolbar */}
 			<TreatmentPipelineToolbar
@@ -112,27 +159,44 @@ export const TreatmentPipeline: React.FC = () => {
 					<h3 className="text-sm font-semibold text-[var(--danger)]">Ошибка загрузки воронки</h3>
 					<p className="text-xs text-[var(--muted)]">{state.error}</p>
 				</div>
+			) : state.isLoading && !state.data ? (
+				<div
+					className="space-y-2.5 pb-28 md:pb-6"
+					aria-label="Загрузка воронки планов лечения"
+					data-testid="pipeline-board-skeleton"
+				>
+					{PIPELINE_STAGES.slice(0, 3).map((stg) => (
+						<div
+							key={stg}
+							className="h-20 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 animate-pulse flex items-center justify-between"
+						>
+							<div className="space-y-2">
+								<div className="h-3.5 w-36 rounded bg-[var(--paper-soft)]" />
+								<div className="h-3 w-52 rounded bg-[var(--paper-soft)]" />
+							</div>
+							<div className="h-8 w-24 rounded-lg bg-[var(--paper-soft)]" />
+						</div>
+					))}
+				</div>
 			) : (
-				state.data && (
-					<div className="pb-20 md:pb-0">
-						<PipelineBoard
-							data={state.data}
-							selectedStage={state.selectedStage}
-							onSelectStage={state.setSelectedStage}
-							viewMode={state.viewMode}
-							activeMobileStage={state.activeMobileStage}
-							copiedToken={state.copiedToken}
-							isGeneratingLink={state.isGeneratingLink}
-							onCopyOrGenerateLink={state.handleCopyOrGenerateLink}
-							onOpenPlan={(card) => state.setSelectedCardForPresenter(card)}
-							onTransitionStage={state.handleTransitionStage}
-							onCreateRecallTask={state.handleCreatePlanRecall}
-							onCreateNewPlan={() => {
-								useAppStore.getState().setCurrentView("patients");
-							}}
-						/>
-					</div>
-				)
+				<div className="pb-28 md:pb-0">
+					<PipelineBoard
+						data={state.data ?? EMPTY_PIPELINE_FALLBACK}
+						selectedStage={state.selectedStage}
+						onSelectStage={state.setSelectedStage}
+						viewMode={state.viewMode}
+						activeMobileStage={state.activeMobileStage}
+						copiedToken={state.copiedToken}
+						isGeneratingLink={state.isGeneratingLink}
+						onCopyOrGenerateLink={state.handleCopyOrGenerateLink}
+						onOpenPlan={(card) => state.setSelectedCardForPresenter(card)}
+						onTransitionStage={state.handleTransitionStage}
+						onCreateRecallTask={state.handleCreatePlanRecall}
+						onCreateNewPlan={() => {
+							useAppStore.getState().setCurrentView("patients");
+						}}
+					/>
+				</div>
 			)}
 
 			{/* Floating Bottom Bar in Natural Thumb Zone for Mobile */}

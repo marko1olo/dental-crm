@@ -517,17 +517,38 @@ describe("Wave 135: Clinic Expenses & Chair-Hour Cost Allocation Engine", () => 
 	// ─────────────────────────────────────────────────────────────────────────
 
 	it("9. clinicExpensesEngine namespace: exports all required schemas and methods", () => {
-		assert.ok(clinicExpensesEngine.expenseCategorySchema);
-		assert.ok(clinicExpensesEngine.expenseRecurrenceSchema);
-		assert.ok(clinicExpensesEngine.clinicExpenseRecordSchema);
-		assert.ok(clinicExpensesEngine.chairHourCostInputSchema);
-		assert.ok(clinicExpensesEngine.chairHourCostResultSchema);
-		assert.ok(clinicExpensesEngine.visitMarginInputSchema);
-		assert.ok(clinicExpensesEngine.visitMarginResultSchema);
-		assert.equal(typeof clinicExpensesEngine.calculateChairHourCost, "function");
-		assert.equal(typeof clinicExpensesEngine.calculateVisitMargin, "function");
-		assert.equal(typeof clinicExpensesEngine.createSoloPracticeProfile, "function");
-		assert.equal(typeof clinicExpensesEngine.calculateSoloDoctorChairCost, "function");
-		assert.equal(typeof clinicExpensesEngine.formatClinicExpensesAndChairCostA4Report, "function");
+		const parsedCategory = clinicExpensesEngine.expenseCategorySchema.parse("supplies");
+		assert.equal(parsedCategory, "supplies");
+		const parsedRecurrence = clinicExpensesEngine.expenseRecurrenceSchema.parse("monthly");
+		assert.equal(parsedRecurrence, "monthly");
+
+		const monthlyKopecks = clinicExpensesEngine.normalizeExpenseToMonthlyKopecks(
+			1_200_000,
+			"annual",
+		);
+		assert.equal(monthlyKopecks, 100_000);
+
+		const soloProfile = clinicExpensesEngine.createSoloPracticeProfile(
+			2_500_000,
+			1_000_000,
+			20,
+			8,
+			0.625,
+		);
+		assert.equal(soloProfile.activeChairsCount, 1);
+		assert.equal(soloProfile.operatingDaysPerMonth, 20);
+		assert.equal(soloProfile.operatingHoursPerDay, 8);
+
+		const soloCost = clinicExpensesEngine.calculateSoloDoctorChairCost(
+			2_500_000,
+			1_000_000,
+			20,
+			8,
+			0.625,
+		);
+		assert.equal(soloCost.totalMonthlyExpensesKopecks, 3_500_000);
+		assert.equal(soloCost.totalAvailableChairHours, 160);
+		assert.equal(soloCost.effectiveOccupiedChairHours, 100);
+		assert.equal(soloCost.costPerOccupiedChairHourKopecks, 35_000);
 	});
 });

@@ -4,6 +4,33 @@ import { safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { defaultStructuredLogger } from "./telephonyGatewayConfig.js";
 
+async function safeReadErrorText(
+	response: Response,
+	provider: string,
+	log: { warn: (obj: unknown, msg?: string) => void },
+): Promise<string> {
+	try {
+		return await response.text();
+	} catch (err: unknown) {
+		log.warn({ err: safeLogError(err), provider, status: response.status }, "Failed to read telephony error response text");
+		return "";
+	}
+}
+
+async function safeReadJsonRecord(
+	response: Response,
+	provider: string,
+	log: { warn: (obj: unknown, msg?: string) => void },
+): Promise<Record<string, unknown>> {
+	try {
+		const raw: unknown = await response.json();
+		return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+	} catch (err: unknown) {
+		log.warn({ err: safeLogError(err), provider, status: response.status }, "Failed to parse telephony JSON response");
+		return {};
+	}
+}
+
 export async function dispatchAsteriskTransfer(params: {
 	callId: string;
 	host: string;
@@ -185,7 +212,7 @@ export async function transferCall(params: {
 				},
 			);
 			if (!response.ok) {
-				const text = await response.text().catch(() => "");
+				const text = await safeReadErrorText(response, "mango", log);
 				throw new Error(
 					`Mango HTTP ${response.status}: ${text || response.statusText}`,
 				);
@@ -208,18 +235,19 @@ export async function transferCall(params: {
 				signal: AbortSignal.timeout(5000),
 			});
 			if (!response.ok) {
-				const text = await response.text().catch(() => "");
+				const text = await safeReadErrorText(response, "uis", log);
 				throw new Error(
 					`UIS HTTP ${response.status}: ${text || response.statusText}`,
 				);
 			}
-			const data = (await response.json().catch(() => ({}))) as {
-				error?: { message?: string };
-			};
-			if (data?.error) {
-				throw new Error(
-					`UIS API error: ${data.error.message || JSON.stringify(data.error)}`,
-				);
+			const data = await safeReadJsonRecord(response, "uis", log);
+			if (data.error && typeof data.error === "object") {
+				const errObj = data.error;
+				const errMessage =
+					"message" in errObj && typeof errObj.message === "string"
+						? errObj.message
+						: JSON.stringify(errObj);
+				throw new Error(`UIS API error: ${errMessage}`);
 			}
 		}
 	} catch (err) {

@@ -437,7 +437,7 @@ async function callCloudflareWhisper(
 						Authorization: `Bearer ${keyCandidate.value}`,
 						"Content-Type": mimeType || "application/octet-stream",
 					},
-					body: audio,
+					body: new Uint8Array(audio),
 				},
 				timeoutMs,
 			);

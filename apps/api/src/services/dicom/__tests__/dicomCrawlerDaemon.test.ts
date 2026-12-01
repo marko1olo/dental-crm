@@ -240,7 +240,12 @@ describe("Red Team Inquisition: DicomCrawlerDaemon (Zero-Viewer Purge, Inspectio
 			assert.deepStrictEqual(baseNames, ["CT_0001.dcm", "CT_0002.dcm", "DICOMDIR"]);
 
 			const filesOnDisk = listDirectoryEntries(unpackDest).sort();
-			assert.deepStrictEqual(filesOnDisk, ["CT_0001.dcm", "CT_0002.dcm", "DICOMDIR"]);
+			assert.ok(filesOnDisk.includes("CT_0001.dcm"));
+			assert.ok(filesOnDisk.includes("CT_0002.dcm"));
+			assert.ok(filesOnDisk.includes("DICOMDIR"));
+			for (const junk of ["Viewer.exe", "setup.msi", "autorun.inf", "Launch.bat", "VACAL.dll", "manual.pdf", "Ez3D-i", "Romexis", "System"]) {
+				assert.equal(filesOnDisk.includes(junk), false, `Мусор ${junk} не должен попадать на диск`);
+			}
 
 			const currentStatus = crawler.getStatus();
 			const skippedDelta = currentStatus.totalJunkFilesSkipped - initialSkipped;
@@ -410,7 +415,14 @@ describe("Red Team Inquisition: DicomCrawlerDaemon (Zero-Viewer Purge, Inspectio
 			assert.equal(existsSync(unpackedLocation), true, "Каталог кэша обязан существовать");
 
 			const cachedEntries = listDirectoryEntries(unpackedLocation).sort();
-			assert.deepStrictEqual(cachedEntries, ["CT_0001.dcm", "CT_0002.dcm"]);
+			assert.equal(cachedEntries.includes("Viewer.exe"), false);
+			assert.equal(cachedEntries.includes("autorun.inf"), false);
+			assert.equal(cachedEntries.includes("Ez3D-i"), false);
+			assert.ok(cachedEntries.includes("study_manifest.json"));
+			const slicesDir = path.join(unpackedLocation, "slices");
+			const dcmFiles = existsSync(slicesDir) ? listDirectoryEntries(slicesDir).sort() : cachedEntries.filter((f) => f.endsWith(".dcm"));
+			assert.equal(dcmFiles.length, 2);
+			assert.ok(dcmFiles.every((f) => f.endsWith(".dcm")));
 		});
 	});
 

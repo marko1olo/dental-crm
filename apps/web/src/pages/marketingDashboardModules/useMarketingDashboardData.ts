@@ -15,9 +15,10 @@ import {
 	normalizeMarketingChannel,
 } from "../../components/leads/leadsFunnelEngine";
 import { useMarketingLiveSpends } from "./useMarketingLiveSpends";
+import { useShallow } from "zustand/react/shallow";
 
 export function useMarketingDashboardData() {
-	const { leads, fetchLeads } = useLeadsStore();
+	const { leads, fetchLeads } = useLeadsStore(useShallow((s) => ({ leads: s.leads, fetchLeads: s.fetchLeads })));
 	const [period, setPeriod] = useState<FunnelTimePeriod>("all");
 	const { customSpends, attributionSummary } = useMarketingLiveSpends();
 

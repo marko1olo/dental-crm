@@ -6,6 +6,7 @@ import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "./lib/safeLocalStorage";
+import { isPlainRecord, parseJsonEnvelope } from "./lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "./lib/denteRequestHeaders";
 import { clientLogger } from "./services/logging/clientLogger";
 import { showToast } from "./components/GlobalToast";
@@ -64,28 +65,11 @@ export function CtPlanningTaskBoardPanel({
 					category: "imaging",
 				}),
 			});
-			if (!res.ok) {
-				let msg = `Не удалось создать задачу в CRM (HTTP ${res.status})`;
-				try {
-					const rawErr: unknown = await res.json();
-					if (typeof rawErr === "object" && rawErr !== null) {
-						const dataObj =
-							"data" in rawErr && typeof rawErr.data === "object" && rawErr.data !== null
-								? rawErr.data
-								: rawErr;
-						if ("message" in dataObj && typeof dataObj.message === "string") {
-							msg = dataObj.message;
-						} else if ("message" in rawErr && typeof rawErr.message === "string") {
-							msg = rawErr.message;
-						} else if ("error" in rawErr && typeof rawErr.error === "string") {
-							msg = rawErr.error;
-						}
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[CtPlanningTaskBoardPanel] Failed to parse task error JSON:", parseErr);
-				}
-				throw new Error(msg);
-			}
+			await parseJsonEnvelope(
+				res,
+				isPlainRecord,
+				"Не удалось создать задачу в CRM",
+			);
 
 			setToastMessage("Задача «Снимок КТ / планирование» создана в CRM");
 			setTimeout(() => setToastMessage(null), 3500);
@@ -99,7 +83,7 @@ export function CtPlanningTaskBoardPanel({
 				const tickets = Array.isArray(parsedTickets) ? parsedTickets : [];
 				tickets.unshift({
 					id: `ticket-ct-${Date.now()}`,
-					patientId: patientId || "demo-patient",
+					patientId: patientId || null,
 					title,
 					description,
 					priority,

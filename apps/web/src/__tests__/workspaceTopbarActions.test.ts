@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
+import postcss from "postcss";
 import { workspaceTopbarLabels } from "../workspaceUiLabels";
 import { formatDisplayClinicName } from "../workspaceShellModules/topBarModules/workspaceTopBarTypes";
 
@@ -75,7 +76,7 @@ const shellAst = parse(shellSource, {
 	plugins: ["typescript", "jsx"],
 });
 
-/** Строковое значение атрибута, если оно записано литералом. */
+/** Строковое значение атрибута (поддерживает и StringLiteral, и шаблонные/условные className). */
 function literalAttribute(element: AstNode, name: string): string | null {
 	const attributes = (element.attributes ?? []) as AstNode[];
 	for (const attribute of attributes) {
@@ -84,6 +85,11 @@ function literalAttribute(element: AstNode, name: string): string | null {
 		if (!attributeName || attributeName.name !== name) continue;
 		const value = attribute.value as AstNode | undefined;
 		if (value?.type === "StringLiteral") return String(value.value);
+		if (value?.type === "JSXExpressionContainer") {
+			const expr = value.expression as AstNode | undefined;
+			if (!expr || expr.start === undefined || expr.end === undefined) return null;
+			return shellSource.slice(Number(expr.start), Number(expr.end)).replace(/["'`${}?:\s]+/g, " ").trim();
+		}
 		return null;
 	}
 	return null;
@@ -267,7 +273,7 @@ test("«Запись» стоит раньше кнопок, которые за
 	}
 });
 
-test("главное действие в строке ровно одно", () => {
+test("главное действие в строке ровно одно и адаптируется под активный экран", () => {
 	assert.ok(
 		workspaceTopbarLabels.book.title.trim().length > 0,
 		"подсказка главного действия «Запись» в словаре не может быть пустой",
@@ -280,7 +286,40 @@ test("главное действие в строке ровно одно", () =
 		1,
 		"два главных действия в одной строке означают, что главного нет ни одного",
 	);
+	assert.ok(
+		shellSource.includes('effectiveView === "schedule" || effectiveView === "shift"') &&
+			shellSource.includes('"primary-button"') &&
+			shellSource.includes('"secondary-button"'),
+		"кнопка записи в топбаре должна быть Primary только на shift/schedule и Secondary на остальных экранах",
+	);
 });
+
+function readCompactTopButtonMediaRule(): {
+	maxWidthPx: number;
+	displayValue: string;
+	important: boolean;
+} | null {
+	const css = readFileSync(redesignCssPath, "utf8");
+	const root = postcss.parse(css);
+	let found: { maxWidthPx: number; displayValue: string; important: boolean } | null = null;
+	root.walkAtRules("media", (atRule) => {
+		const widthMatch = /\(max-width:\s*(\d+)px\)/.exec(atRule.params);
+		if (!widthMatch) return;
+		const maxWidthPx = Number(widthMatch[1]);
+		if (maxWidthPx > 1140) return;
+		atRule.walkRules((rule) => {
+			if (!rule.selector.includes(".compact-top-button")) return;
+			rule.walkDecls("display", (decl) => {
+				found = {
+					maxWidthPx,
+					displayValue: decl.value,
+					important: decl.important,
+				};
+			});
+		});
+	});
+	return found;
+}
 
 test("необязательные кнопки действительно скрыты до 1140px", () => {
 	/*
@@ -289,32 +328,16 @@ test("необязательные кнопки действительно ск�
 	 * .compact-top-button скрыт в узком медиавыражении. Уберут правило — премисса
 	 * станет ложной молча, поэтому она проверяется здесь, а не остаётся в
 	 * комментарии.
-	 *
-	 * Чего эта проверка НЕ утверждает: что перенос невозможен. Строка flex всегда
-	 * кладёт на себя хотя бы один элемент, а группа помощника не сжимается
-	 * (flex: 0 0 auto, workspaceActions.css:24), поэтому при очень длинном
-	 * названии клиники на 841-1140px группа способна занять строку одна. Точная
-	 * граница разобрана в комментарии к строке действий в workspaceShell.tsx;
-	 * здесь охраняется только состав, подписи и порядок.
 	 */
-	const css = readFileSync(redesignCssPath, "utf8");
-	const narrowBlocks = [
-		...css.matchAll(/@media\s*\(max-width:\s*(\d+)px\)\s*\{/g),
-	];
-	const hidesCompact = narrowBlocks.some((match) => {
-		const width = Number(match[1]);
-		if (width > 1140) return false;
-		const from = Number(match.index) + match[0].length;
-		const block = css.slice(from, from + 2000);
-		const end = block.indexOf("\n}");
-		return (end === -1 ? block : block.slice(0, end)).includes(
-			".compact-top-button",
-		);
-	});
-	assert.ok(
-		hidesCompact,
+	const mediaRule = readCompactTopButtonMediaRule();
+	assert.notEqual(
+		mediaRule,
+		null,
 		"в dente-redesign.css больше нет медиавыражения до 1140px, скрывающего .compact-top-button. Без него строка действий на ноутбуке снова содержит все кнопки и может перенести «Запись»",
 	);
+	assert.equal(mediaRule?.maxWidthPx, 1140);
+	assert.equal(mediaRule?.displayValue, "none");
+	assert.equal(mediaRule?.important, true);
 });
 
 test("каждая подпись шапки лежит в словаре и не пуста", () => {

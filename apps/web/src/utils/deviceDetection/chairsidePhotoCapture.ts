@@ -5,6 +5,7 @@
  */
 
 import type { ChairsidePhotoOptions, ChairsidePhotoResult } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 export async function captureChairsidePhoto(options: ChairsidePhotoOptions = {}): Promise<ChairsidePhotoResult> {
 	const now = new Date().toISOString();
@@ -61,7 +62,16 @@ export async function captureChairsidePhoto(options: ChairsidePhotoOptions = {})
 			toothCode: options.toothCode,
 			viewCategory: options.viewCategory,
 		};
-	} catch (err) {
-		return { success: false, capturedAt: now, error: err instanceof Error ? err.message : "Ошибка работы с камерой" };
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[chairsidePhotoCapture] Сбой захвата клинического фото с камеры",
+			err,
+			{ module: "chairsidePhotoCapture" },
+		);
+		return {
+			success: false,
+			capturedAt: now,
+			error: err instanceof Error ? err.message : "Ошибка работы с камерой",
+		};
 	}
 }

@@ -189,7 +189,7 @@ export async function transcribeDeepgram(input: {
 			Authorization: `Token ${input.apiKey}`,
 			"Content-Type": input.mimeType,
 		},
-		body: input.audio,
+		body: new Uint8Array(input.audio),
 	});
 	const payload = (await response.json().catch(() => ({}))) as {
 		err_msg?: string;
@@ -239,7 +239,7 @@ export async function transcribeCloudflareWhisper(input: {
 			Authorization: `Bearer ${input.apiKey}`,
 			"Content-Type": input.mimeType || "application/octet-stream",
 		},
-		body: input.audio,
+		body: new Uint8Array(input.audio),
 	});
 	const payload = (await response.json().catch(() => ({}))) as {
 		success?: boolean;

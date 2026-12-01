@@ -16,6 +16,18 @@ import {
 } from "./routerTypes.js";
 import { maskApiKey } from "./keyPoolManager.js";
 import { isForbiddenPrivateIp } from "../../services/telephony/telephonySecurity.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("aiModelAdapters");
+
+async function safeReadErrorBody(response: Response, context: string): Promise<string> {
+	try {
+		return await response.text();
+	} catch (err) {
+		logger.debug({ err: safeLogError(err), context, status: response.status }, "[aiModelAdapters] Failed reading error response body");
+		return "";
+	}
+}
 
 /**
  * Checks whether the given model name belongs to Google Gemini family.
@@ -128,7 +140,7 @@ export async function validateGeminiApiKeyLive(
 			};
 		}
 
-		const errBody = await response.text().catch(() => "");
+		const errBody = await safeReadErrorBody(response, "validateGeminiApiKeyLive");
 		return {
 			valid: false,
 			model: targetModel,
@@ -181,7 +193,8 @@ export async function validateSsrfSafeAiBaseUrl(
 	let parsed: URL;
 	try {
 		parsed = new URL(trimmed);
-	} catch {
+	} catch (err) {
+		logger.debug({ err: safeLogError(err) }, "[aiModelAdapters] Invalid provider URL format");
 		return { valid: false, error: "Некорректный формат URL провайдера ИИ" };
 	}
 
@@ -245,8 +258,9 @@ export async function validateSsrfSafeAiBaseUrl(
 				};
 			}
 		}
-	} catch {
+	} catch (err) {
 		// Offline/unresolvable hostnames fall through to fetch/timeout without leaking internal IPs
+		logger.debug({ err: safeLogError(err), host }, "[aiModelAdapters] DNS lookup skipped/failed for AI baseUrl");
 	}
 
 	return { valid: true, normalizedUrl: trimmed.replace(/\/+$/, "") };
@@ -352,7 +366,7 @@ export async function validateUniversalApiKeyLive(
 				};
 			}
 
-			const errBody = await response.text().catch(() => "");
+			const errBody = await safeReadErrorBody(response, "validateUniversalApiKeyLive:anthropic");
 			return {
 				valid: false,
 				provider: "anthropic",
@@ -423,7 +437,7 @@ export async function validateUniversalApiKeyLive(
 			};
 		}
 
-		const errBody = await response.text().catch(() => "");
+		const errBody = await safeReadErrorBody(response, `validateUniversalApiKeyLive:${prov}`);
 		return {
 			valid: false,
 			provider: prov,
@@ -554,7 +568,8 @@ export function safeParseToolArguments<T = Record<string, unknown>>(
 	if (!raw || typeof raw !== "string") return null;
 	try {
 		return JSON.parse(raw) as T;
-	} catch {
+	} catch (err) {
+		logger.debug({ err: safeLogError(err) }, "[aiModelAdapters] Failed to parse tool call arguments JSON");
 		return null;
 	}
 }

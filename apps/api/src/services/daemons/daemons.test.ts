@@ -43,6 +43,7 @@ import {
 	runEmrSaviorScan,
 } from "./emrSaviorDaemon.js";
 import {
+	classifyZtlLookAheadUrgency,
 	runZtlLookAheadScan,
 	type ZtlLookAheadAlert,
 } from "./ztlLookAheadDaemon.js";
@@ -82,14 +83,16 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			const apptTime = new Date("2026-09-01T10:00:00Z"); // 2 hours away
 			const hoursUntil = Math.round((apptTime.getTime() - now.getTime()) / (1000 * 60 * 60));
 
-			assert.ok(hoursUntil <= 4, "Should be within 4 hours");
-
-			// Cascade logic verification
-			const urgency = hoursUntil <= 4 ? "CRITICAL" : hoursUntil <= 24 ? "HIGH" : "LOW";
-			const stage = hoursUntil <= 4 ? "same_day_critical" : hoursUntil <= 24 ? "24h_warning" : "48h_reminder";
-
-			assert.equal(urgency, "CRITICAL");
-			assert.equal(stage, "same_day_critical");
+			assert.equal(hoursUntil, 2);
+			assert.deepEqual(classifyZtlLookAheadUrgency(hoursUntil), {
+				urgency: "CRITICAL",
+				cascadeStage: "same_day_critical",
+			});
+			// Boundary: exact 4h threshold must still be CRITICAL (<= 4, not < 4)
+			assert.deepEqual(classifyZtlLookAheadUrgency(4), {
+				urgency: "CRITICAL",
+				cascadeStage: "same_day_critical",
+			});
 		});
 
 		it("correctly assigns 24h warning when appointment is between 4 and 24 hours away", () => {
@@ -97,13 +100,20 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			const apptTime = new Date("2026-09-02T02:00:00Z"); // 18 hours away
 			const hoursUntil = Math.round((apptTime.getTime() - now.getTime()) / (1000 * 60 * 60));
 
-			assert.ok(hoursUntil > 4 && hoursUntil <= 24, "Should be in 24h window");
-
-			const urgency = hoursUntil <= 4 ? "CRITICAL" : hoursUntil <= 24 ? "HIGH" : "LOW";
-			const stage = hoursUntil <= 4 ? "same_day_critical" : hoursUntil <= 24 ? "24h_warning" : "48h_reminder";
-
-			assert.equal(urgency, "HIGH");
-			assert.equal(stage, "24h_warning");
+			assert.equal(hoursUntil, 18);
+			assert.deepEqual(classifyZtlLookAheadUrgency(hoursUntil), {
+				urgency: "HIGH",
+				cascadeStage: "24h_warning",
+			});
+			// Boundaries: 5h enters HIGH, 24h stays HIGH (<= 24, not < 24)
+			assert.deepEqual(classifyZtlLookAheadUrgency(5), {
+				urgency: "HIGH",
+				cascadeStage: "24h_warning",
+			});
+			assert.deepEqual(classifyZtlLookAheadUrgency(24), {
+				urgency: "HIGH",
+				cascadeStage: "24h_warning",
+			});
 		});
 
 		it("correctly assigns 48h reminder (LOW urgency) when appointment is > 24 hours away", () => {
@@ -111,13 +121,16 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			const apptTime = new Date("2026-09-02T20:00:00Z"); // 36 hours away
 			const hoursUntil = Math.round((apptTime.getTime() - now.getTime()) / (1000 * 60 * 60));
 
-			assert.ok(hoursUntil > 24 && hoursUntil <= 48, "Should be in 48h window");
-
-			const urgency = hoursUntil <= 4 ? "CRITICAL" : hoursUntil <= 24 ? "HIGH" : "LOW";
-			const stage = hoursUntil <= 4 ? "same_day_critical" : hoursUntil <= 24 ? "24h_warning" : "48h_reminder";
-
-			assert.equal(urgency, "LOW");
-			assert.equal(stage, "48h_reminder");
+			assert.equal(hoursUntil, 36);
+			assert.deepEqual(classifyZtlLookAheadUrgency(hoursUntil), {
+				urgency: "LOW",
+				cascadeStage: "48h_reminder",
+			});
+			// Boundary: 25h leaves 24h warning and enters LOW reminder
+			assert.deepEqual(classifyZtlLookAheadUrgency(25), {
+				urgency: "LOW",
+				cascadeStage: "48h_reminder",
+			});
 		});
 
 		it("runZtlLookAheadScan executes safely without throwing and returns typed alert list", async () => {
@@ -202,7 +215,7 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				targetDate: new Date("2026-09-01T21:00:00Z"),
 			});
 
-			assert.ok(Array.isArray(alerts));
+			assert.equal(Array.isArray(alerts), true);
 		});
 	});
 
@@ -216,11 +229,11 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				now: new Date("2026-09-01T22:00:00Z"),
 			});
 
-			assert.ok(Array.isArray(summaries));
+			assert.equal(Array.isArray(summaries), true);
 			for (const s of summaries) {
 				assert.equal(typeof s.totalAbandonedPatientsCount, "number");
 				assert.equal(typeof s.totalEstimatedLostRevenueRub, "number");
-				assert.ok(s.funnels);
+				assert.equal(Boolean(s.funnels), true);
 				assert.equal(typeof s.funnels.implantsWithoutCrownCount, "number");
 			}
 		});
@@ -313,14 +326,14 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				liveScan: false,
 			});
 
-			assert.ok(aggregate);
-			assert.ok(Array.isArray(aggregate.somaticAlerts));
-			assert.ok(Array.isArray(aggregate.ztlAlerts));
-			assert.ok(Array.isArray(aggregate.emrSaviorDrafts));
-			assert.ok(Array.isArray(aggregate.retentionSummaries));
-			assert.ok(Array.isArray(aggregate.sanpinAndInventoryDigests));
+			assert.equal(Boolean(aggregate), true);
+			assert.equal(Array.isArray(aggregate.somaticAlerts), true);
+			assert.equal(Array.isArray(aggregate.ztlAlerts), true);
+			assert.equal(Array.isArray(aggregate.emrSaviorDrafts), true);
+			assert.equal(Array.isArray(aggregate.retentionSummaries), true);
+			assert.equal(Array.isArray(aggregate.sanpinAndInventoryDigests), true);
 			assert.equal(typeof aggregate.totalAlertsCount, "number");
-			assert.ok(aggregate.scannedAt);
+			assert.equal(typeof aggregate.scannedAt, "string");
 		});
 	});
 

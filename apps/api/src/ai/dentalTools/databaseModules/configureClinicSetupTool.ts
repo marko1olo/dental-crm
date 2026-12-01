@@ -4,9 +4,9 @@
  */
 
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
 import { clinics, organizations } from "../../../db/schema.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
+import { withToolTenantDb } from "./dbTypes.js";
 import { provisionChairs, provisionDoctorsAndShifts, provisionInitialServices, provisionKkm } from "./clinicSetupProvisioner.js";
 import { type ConfigureClinicSetupInput, configureClinicSetupSchema } from "./clinicSetupTypes.js";
 
@@ -40,7 +40,7 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 		else calculatedMode = "network_clinic";
 	}
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withToolTenantDb(context, async (tx) => {
 		await tx
 			.update(organizations)
 			.set({

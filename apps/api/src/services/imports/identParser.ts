@@ -126,7 +126,28 @@ export interface IdentJsonParseResult {
 	warnings: string[];
 }
 
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { IdentMappers } from "./identMappers.js";
+
+const logger = createApiLogger("identParser");
+
+function asPlainRecord(value: unknown): Record<string, unknown> {
+	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(value)) {
+			out[k] = v;
+		}
+		return out;
+	}
+	return {};
+}
+
+function asNestedDataRecord(obj: Record<string, unknown>): Record<string, unknown> {
+	const nested = obj["data"];
+	return typeof nested === "object" && nested !== null && !Array.isArray(nested)
+		? asPlainRecord(nested)
+		: obj;
+}
 
 export class IdentJsonParser {
 	/**
@@ -243,7 +264,7 @@ export class IdentJsonParser {
 				// Обработка массива записей
 				data.forEach((item, idx) => {
 					if (typeof item !== "object" || item === null) return;
-					const obj = item as Record<string, unknown>;
+					const obj = asPlainRecord(item);
 					const type = String(
 						obj["type"] ||
 							obj["entity"] ||
@@ -257,8 +278,7 @@ export class IdentJsonParser {
 						type.includes("пациент") ||
 						type.includes("client")
 					) {
-						const subData = (obj["data"] ??
-							obj) as Record<string, unknown>;
+						const subData = asNestedDataRecord(obj);
 						patients.push(
 							IdentMappers.mapPatientObject(subData, idx + 1),
 						);
@@ -267,8 +287,7 @@ export class IdentJsonParser {
 						type.includes("appointment") ||
 						type.includes("прием")
 					) {
-						const subData = (obj["data"] ??
-							obj) as Record<string, unknown>;
+						const subData = asNestedDataRecord(obj);
 						visits.push(
 							IdentMappers.mapVisitObject(subData, idx + 1),
 						);
@@ -277,8 +296,7 @@ export class IdentJsonParser {
 						type.includes("payment") ||
 						type.includes("оплат")
 					) {
-						const subData = (obj["data"] ??
-							obj) as Record<string, unknown>;
+						const subData = asNestedDataRecord(obj);
 						invoices.push(
 							IdentMappers.mapInvoiceObject(subData, idx + 1),
 						);
@@ -287,8 +305,7 @@ export class IdentJsonParser {
 						type.includes("service") ||
 						type.includes("услуг")
 					) {
-						const subData = (obj["data"] ??
-							obj) as Record<string, unknown>;
+						const subData = asNestedDataRecord(obj);
 						priceList.push(
 							IdentMappers.mapPriceObject(subData, idx + 1),
 						);
@@ -332,7 +349,7 @@ export class IdentJsonParser {
 				});
 			} else {
 				// Объект верхнего уровня с полями коллекций
-				const root = data as Record<string, unknown>;
+				const root = asPlainRecord(data);
 				if (root["clinic"] || root["clinicName"]) {
 					metadata.clinicName = String(
 						root["clinic"] || root["clinicName"],
@@ -360,7 +377,7 @@ export class IdentJsonParser {
 						if (typeof p === "object" && p !== null) {
 							patients.push(
 								IdentMappers.mapPatientObject(
-									p as Record<string, unknown>,
+									asPlainRecord(p),
 									idx + 1,
 								),
 							);
@@ -379,7 +396,7 @@ export class IdentJsonParser {
 						if (typeof v === "object" && v !== null) {
 							visits.push(
 								IdentMappers.mapVisitObject(
-									v as Record<string, unknown>,
+									asPlainRecord(v),
 									idx + 1,
 								),
 							);
@@ -399,7 +416,7 @@ export class IdentJsonParser {
 						if (typeof inv === "object" && inv !== null) {
 							invoices.push(
 								IdentMappers.mapInvoiceObject(
-									inv as Record<string, unknown>,
+									asPlainRecord(inv),
 									idx + 1,
 								),
 							);
@@ -418,7 +435,7 @@ export class IdentJsonParser {
 						if (typeof pr === "object" && pr !== null) {
 							priceList.push(
 								IdentMappers.mapPriceObject(
-									pr as Record<string, unknown>,
+									asPlainRecord(pr),
 									idx + 1,
 								),
 							);
@@ -530,7 +547,8 @@ export class IdentJsonParser {
 			}
 			const cleaned = String(value).replace(/\s+/g, "").replace(",", ".");
 			return parseKopecks(cleaned);
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), value }, "IDENT parseKopecks fallback to parseFloat");
 			const num = Number.parseFloat(String(value).replace(/\s+/g, "").replace(",", "."));
 			return Number.isFinite(num) ? rublesToKopecks(num) : null;
 		}

@@ -1,4 +1,5 @@
 import { showToast } from "../../../components/GlobalToast";
+import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
 	safeLocalStorageGetItem,
@@ -44,7 +45,7 @@ export function parsePendingVisitSaveQueue(
 ): PendingVisitSave[] {
 	if (!raw) return [];
 	try {
-		const parsed = JSON.parse(raw);
+		const parsed: unknown = JSON.parse(raw);
 		if (!Array.isArray(parsed)) return [];
 		return parsed.flatMap((item): PendingVisitSave[] => {
 			const normalized = normalizePendingVisitSave(
@@ -54,7 +55,11 @@ export function parsePendingVisitSaveQueue(
 			);
 			return normalized ? [normalized] : [];
 		});
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			"[pendingQueue] Не удалось разобрать JSON локальной очереди визитов",
+			err,
+		);
 		return [];
 	}
 }
@@ -64,22 +69,20 @@ export function normalizePendingVisitSave(
 	activeOrganizationId: string | null | undefined,
 	legacyOrganizationFallback: string | null | undefined = null,
 ): PendingVisitSave | null {
-	if (!value || typeof value !== "object") return null;
-	const candidate = value as Partial<PendingVisitSave>;
-	const {
-		id,
-		visitId,
-		queuedAt,
-		draft,
-		doctorSummary,
-		transcript,
-		selectedSpecialty,
-	} = candidate;
+	if (!isPlainRecord(value)) return null;
+	const id = value.id;
+	const visitId = value.visitId;
+	const queuedAt = value.queuedAt;
+	const draft = value.draft;
+	const doctorSummary = value.doctorSummary;
+	const transcript = value.transcript;
+	const selectedSpecialty = value.selectedSpecialty;
 	const organizationId =
-		normalizedLocalOrganizationId(candidate.organizationId) ??
-		normalizedLocalOrganizationId(legacyOrganizationFallback);
+		normalizedLocalOrganizationId(
+			typeof value.organizationId === "string" ? value.organizationId : null,
+		) ?? normalizedLocalOrganizationId(legacyOrganizationFallback);
 	if (
-		candidate.version !== 1 ||
+		value.version !== 1 ||
 		typeof id !== "string" ||
 		!localQueueOrganizationMatches(organizationId, activeOrganizationId) ||
 		typeof visitId !== "string" ||
@@ -93,9 +96,9 @@ export function normalizePendingVisitSave(
 		return null;
 	}
 	const normalizedBaseRevision =
-		typeof candidate.baseRevision === "number" &&
-		Number.isInteger(candidate.baseRevision)
-			? candidate.baseRevision
+		typeof value.baseRevision === "number" &&
+		Number.isInteger(value.baseRevision)
+			? value.baseRevision
 			: null;
 	return {
 		version: 1,
@@ -103,8 +106,8 @@ export function normalizePendingVisitSave(
 		organizationId,
 		visitId,
 		clientMutationId:
-			typeof candidate.clientMutationId === "string"
-				? candidate.clientMutationId
+			typeof value.clientMutationId === "string"
+				? value.clientMutationId
 				: id,
 		baseRevision: normalizedBaseRevision,
 		queuedAt,
@@ -181,10 +184,14 @@ export async function readPendingVisitSavesFromIndexedDb(
 	const queue: PendingVisitSave[] = [];
 	const staleIds: string[] = [];
 	for (const value of values) {
-		const candidate =
-			value && typeof value === "object"
-				? (value as Partial<PendingVisitSave>)
-				: {};
+		const record = isPlainRecord(value) ? value : {};
+		const candidateId = typeof record.id === "string" ? record.id : null;
+		const candidateOrgId =
+			typeof record.organizationId === "string"
+				? record.organizationId
+				: null;
+		const candidateQueuedAt =
+			typeof record.queuedAt === "string" ? record.queuedAt : null;
 		const normalized = normalizePendingVisitSave(
 			value,
 			normalizedOrganizationId,
@@ -192,19 +199,19 @@ export async function readPendingVisitSavesFromIndexedDb(
 		);
 		if (normalized) {
 			queue.push(normalized);
-		} else if (typeof candidate.id === "string") {
+		} else if (candidateId !== null) {
 			const itemOrganizationId =
-				normalizedLocalOrganizationId(candidate.organizationId) ??
+				normalizedLocalOrganizationId(candidateOrgId) ??
 				normalizedOrganizationId;
 			const stale =
-				typeof candidate.queuedAt === "string" &&
-				!localSavedAtFresh(candidate.queuedAt, sensitiveLocalDraftRetentionMs);
+				candidateQueuedAt !== null &&
+				!localSavedAtFresh(candidateQueuedAt, sensitiveLocalDraftRetentionMs);
 			const malformedActiveRecord = localQueueOrganizationMatches(
 				itemOrganizationId,
 				normalizedOrganizationId,
 			);
 			if (stale || malformedActiveRecord) {
-				staleIds.push(candidate.id);
+				staleIds.push(candidateId);
 			}
 		}
 	}
@@ -246,28 +253,32 @@ export async function savePendingVisitSavesToIndexedDb(
 		request.onsuccess = () => {
 			const existing = Array.isArray(request.result) ? request.result : [];
 			for (const value of existing) {
-				const candidate =
-					value && typeof value === "object"
-						? (value as Partial<PendingVisitSave>)
-						: {};
+				const record = isPlainRecord(value) ? value : {};
+				const candidateId = typeof record.id === "string" ? record.id : null;
+				const candidateOrgId =
+					typeof record.organizationId === "string"
+						? record.organizationId
+						: null;
+				const candidateQueuedAt =
+					typeof record.queuedAt === "string" ? record.queuedAt : null;
 				const itemOrganizationId =
-					normalizedLocalOrganizationId(candidate.organizationId) ??
+					normalizedLocalOrganizationId(candidateOrgId) ??
 					normalizedOrganizationId;
 				const stale =
-					typeof candidate.queuedAt === "string" &&
+					candidateQueuedAt !== null &&
 					!localSavedAtFresh(
-						candidate.queuedAt,
+						candidateQueuedAt,
 						sensitiveLocalDraftRetentionMs,
 					);
 				if (
-					typeof candidate.id === "string" &&
+					candidateId !== null &&
 					(localQueueOrganizationMatches(
 						itemOrganizationId,
 						normalizedOrganizationId,
 					) ||
 						stale)
 				) {
-					store.delete(candidate.id);
+					store.delete(candidateId);
 				}
 			}
 			for (const item of scopedQueue) {
@@ -312,12 +323,12 @@ export async function migratePendingVisitSavesFromLocalStorage(
 	if (!legacyQueue.length || !pendingVisitSaveIndexedDbAvailable()) return;
 	const existing = await readPendingVisitSavesFromIndexedDb(
 		normalizedOrganizationId,
-	).catch((err) => {
+	).catch((err: unknown) => {
 		logger.error("[Dente] read visit saves error:", err);
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения очереди приёмов",
-				(err as { status?: number })?.status ?? null,
+				getErrorStatus(err),
 			),
 			"error",
 		);
@@ -346,7 +357,11 @@ export async function loadPendingVisitSaves(
 	try {
 		await migratePendingVisitSavesFromLocalStorage(organizationId);
 		return await readPendingVisitSavesFromIndexedDb(organizationId);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			"[pendingQueue] Сбой чтения очереди визитов из основного хранилища, переход на резервное хранилище браузера",
+			err,
+		);
 		return loadPendingVisitSavesFromLocalStorage(organizationId);
 	}
 }
@@ -366,8 +381,12 @@ export async function savePendingVisitSaves(
 			if (normalizedOrganizationId)
 				safeLocalStorageRemoveItem(pendingVisitSaveQueueKey);
 			return;
-		} catch {
+		} catch (err: unknown) {
 			// Keep accepted visits retryable on restricted browsers.
+			logger.warn(
+				"[pendingQueue] Не удалось сохранить очередь визитов в основное хранилище, пишем в резервное хранилище браузера",
+				err,
+			);
 		}
 	}
 	savePendingVisitSavesToLocalStorage(queue, normalizedOrganizationId);

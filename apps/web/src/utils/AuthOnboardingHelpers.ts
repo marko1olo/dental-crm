@@ -246,7 +246,8 @@ export function parseOnboardingDismissalState(
 			draftMode:
 				typeof parsed.draftMode === "boolean" ? parsed.draftMode : false,
 		};
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[AuthOnboardingHelpers] Failed to parse onboarding dismissal state:", err);
 		return null;
 	}
 }
@@ -265,7 +266,8 @@ export function loadOnboardingDismissalState(
 		}
 		const unscopedVal = safeLocalStorageGetItem(onboardingStorageKey);
 		return parseOnboardingDismissalState(unscopedVal);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[AuthOnboardingHelpers] Failed to read onboarding dismissal state:", err);
 		return null;
 	}
 }
@@ -318,8 +320,9 @@ export function saveOnboardingDismissed(
 			onboardingLocalKey(organizationId),
 			JSON.stringify({ version: 1, ...state }),
 		);
-	} catch {
+	} catch (err: unknown) {
 		// Onboarding state is convenience only; real clinic settings are saved server-side.
+		logger.warn("[AuthOnboardingHelpers] Failed to save onboarding dismissal state:", err);
 	}
 	return state;
 }

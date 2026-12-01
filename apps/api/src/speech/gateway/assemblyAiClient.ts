@@ -228,7 +228,7 @@ export async function transcribeAssemblyAi(input: {
 				Authorization: input.apiKey,
 				"Content-Type": input.mimeType,
 			},
-			body: input.audio,
+			body: new Uint8Array(input.audio),
 		},
 	);
 	const uploadPayload = (await uploadResponse.json().catch(() => ({}))) as {

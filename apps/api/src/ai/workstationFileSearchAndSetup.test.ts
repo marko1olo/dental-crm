@@ -29,7 +29,11 @@ const WEB_CTX: DentalToolContext = {
 };
 
 describe("Инструмент search_workstation_files — Рекурсивный поиск файлов на ПК врача", () => {
+	let prevWorkstationMode: string | undefined;
+
 	beforeEach(async () => {
+		prevWorkstationMode = process.env.WORKSTATION_MODE;
+		process.env.WORKSTATION_MODE = "true";
 		if (fs.existsSync(SCRATCH_SEARCH_DIR)) {
 			await fs.promises.rm(SCRATCH_SEARCH_DIR, { recursive: true, force: true });
 		}
@@ -50,6 +54,11 @@ describe("Инструмент search_workstation_files — Рекурсивны
 	});
 
 	afterEach(async () => {
+		if (prevWorkstationMode === undefined) {
+			delete process.env.WORKSTATION_MODE;
+		} else {
+			process.env.WORKSTATION_MODE = prevWorkstationMode;
+		}
 		if (fs.existsSync(SCRATCH_SEARCH_DIR)) {
 			await fs.promises.rm(SCRATCH_SEARCH_DIR, { recursive: true, force: true });
 		}

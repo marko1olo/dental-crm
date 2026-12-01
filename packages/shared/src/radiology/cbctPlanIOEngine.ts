@@ -26,6 +26,10 @@ export const MAX_ARCH_CONTROL_POINTS = 200;
 export const MAX_FIXATION_PINS = 50;
 export const MAX_CANALS_COUNT = 20;
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 // ── FDI Tooth Notation Helper ──────────────────────────────────
 
 /**
@@ -229,7 +233,7 @@ export function parseAndSanitizePlanCase(
 		};
 	}
 
-	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+	if (!isPlainRecord(parsed)) {
 		return {
 			isValid: false,
 			plan: null,
@@ -240,7 +244,7 @@ export function parseAndSanitizePlanCase(
 		};
 	}
 
-	const root = { ...(parsed as Record<string, unknown>) };
+	const root: Record<string, unknown> = { ...parsed };
 
 	// 1. Memory Exhaustion & NaN/Infinity protection for Implants
 	if (Array.isArray(root.implants)) {
@@ -254,8 +258,8 @@ export function parseAndSanitizePlanCase(
 		const sanitizedImplants: unknown[] = [];
 
 		for (const imp of bounded) {
-			if (!imp || typeof imp !== "object" || Array.isArray(imp)) continue;
-			const item = imp as Record<string, unknown>;
+			if (!isPlainRecord(imp)) continue;
+			const item = imp;
 
 			const pos = item.position;
 			const dir = item.direction;
@@ -294,8 +298,8 @@ export function parseAndSanitizePlanCase(
 		const sanitizedCanals: unknown[] = [];
 
 		for (const canal of rawCanals) {
-			if (!canal || typeof canal !== "object" || Array.isArray(canal)) continue;
-			const item = { ...(canal as Record<string, unknown>) };
+			if (!isPlainRecord(canal)) continue;
+			const item: Record<string, unknown> = { ...canal };
 
 			if (Array.isArray(item.points)) {
 				if (item.points.length > MAX_CANAL_SPLINE_POINTS) {
@@ -333,8 +337,8 @@ export function parseAndSanitizePlanCase(
 	}
 
 	// 3. Memory Exhaustion & NaN/Infinity protection for Arch Curve
-	if (root.archCurve && typeof root.archCurve === "object" && !Array.isArray(root.archCurve)) {
-		const curve = { ...(root.archCurve as Record<string, unknown>) };
+	if (isPlainRecord(root.archCurve)) {
+		const curve: Record<string, unknown> = { ...root.archCurve };
 		if (Array.isArray(curve.controlPoints)) {
 			if (curve.controlPoints.length > MAX_ARCH_CONTROL_POINTS) {
 				warnings.push(
@@ -378,12 +382,8 @@ export function parseAndSanitizePlanCase(
 	}
 
 	// 4. Memory Exhaustion & NaN/Infinity protection for Surgical Guide
-	if (
-		root.surgicalGuide &&
-		typeof root.surgicalGuide === "object" &&
-		!Array.isArray(root.surgicalGuide)
-	) {
-		const guide = { ...(root.surgicalGuide as Record<string, unknown>) };
+	if (isPlainRecord(root.surgicalGuide)) {
+		const guide: Record<string, unknown> = { ...root.surgicalGuide };
 		if (Array.isArray(guide.fixationPins)) {
 			if (guide.fixationPins.length > MAX_FIXATION_PINS) {
 				warnings.push(
@@ -563,7 +563,8 @@ export function formatSurgicalPlanForm043A4Protocol(plan: PlanCase): string {
 		lines.push(`Количество пинов фиксации          : ${guide.fixationPins.length}`);
 		if (guide.fixationPins.length > 0) {
 			for (let p = 0; p < guide.fixationPins.length; p++) {
-				const pin = guide.fixationPins[p]!;
+				const pin = guide.fixationPins[p];
+				if (!pin) continue;
 				lines.push(
 					`  Пин №${p + 1}: Позиция [${f1(pin[0])}, ${f1(pin[1])}, ${f1(pin[2])}], Направление [${f2(pin[3])}, ${f2(pin[4])}, ${f2(pin[5])}]`,
 				);

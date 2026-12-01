@@ -63,6 +63,19 @@ export const LAB_ORDER_STATUS_RU_MAP: Readonly<Record<string, string>> = {
 	cancelled: "Отменен",
 };
 
+export function classifyZtlLookAheadUrgency(hoursUntil: number): {
+	urgency: ZtlLookAheadAlert["urgency"];
+	cascadeStage: ZtlLookAheadAlert["cascadeStage"];
+} {
+	if (hoursUntil <= 4) {
+		return { urgency: "CRITICAL", cascadeStage: "same_day_critical" };
+	}
+	if (hoursUntil <= 24) {
+		return { urgency: "HIGH", cascadeStage: "24h_warning" };
+	}
+	return { urgency: "LOW", cascadeStage: "48h_reminder" };
+}
+
 /**
  * Executes the 08:00 AM ZTL Look-Ahead scan for a given organization or all organizations.
  * Implements 3-tier look-ahead cascade:
@@ -234,23 +247,16 @@ export async function runZtlLookAheadScan(options?: {
 				const toothInfo = order.toothFdi ? `зуб ${order.toothFdi}` : "конструкция";
 				const materialInfo = order.material ? ` (${order.material})` : "";
 
-				let urgency: ZtlLookAheadAlert["urgency"] = "LOW";
-				let cascadeStage: ZtlLookAheadAlert["cascadeStage"] = "48h_reminder";
+				const { urgency, cascadeStage } = classifyZtlLookAheadUrgency(hoursUntil);
 				let message = "";
 
-				if (hoursUntil <= 4) {
-					urgency = "CRITICAL";
-					cascadeStage = "same_day_critical";
-					message = `🔥 СРОЧНО: Прием СЕГОДНЯ через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд ЗТЛ #${order.id.slice(0, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Риск срыва приема! Связаться с ЗТЛ или предупредить пациента до выезда.`;
-				} else if (hoursUntil <= 24) {
-					urgency = "HIGH";
-					cascadeStage = "24h_warning";
-					message = `⚠️ Завтра примерка через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд #${order.id.slice(0, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Проверить отправку курьером из ЗТЛ.`;
-				} else {
-					urgency = "LOW";
-					cascadeStage = "48h_reminder";
-					message = `ℹ️ Напоминание: Через ${hoursUntil}ч (${timeFormatted}) запланирован прием у ${patientFullName}. Работа (${toothInfo}${materialInfo}) еще в лаборатории («${statusRu}»). Уточнить готовность у техника.`;
-				}
+				if (urgency === "CRITICAL") {
+				message = `🔥 СРОЧНО: Прием СЕГОДНЯ через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд ЗТЛ #${order.id.slice(0, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Риск срыва приема! Связаться с ЗТЛ или предупредить пациента до выезда.`;
+			} else if (urgency === "HIGH") {
+				message = `⚠️ Завтра примерка через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд #${order.id.slice(0, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Проверить отправку курьером из ЗТЛ.`;
+			} else {
+				message = `ℹ️ Напоминание: Через ${hoursUntil}ч (${timeFormatted}) запланирован прием у ${patientFullName}. Работа (${toothInfo}${materialInfo}) еще в лаборатории («${statusRu}»). Уточнить готовность у техника.`;
+			}
 
 				alerts.push({
 					id: `ztl_alert_${appt.appointmentId}_${order.id}`,

@@ -4,6 +4,10 @@ import type {
 	ToothStateData,
 } from "./formulaTypes.js";
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 /**
  * Собирает объединенную карту состояний зубов из различных форматов входных данных.
  */
@@ -23,16 +27,15 @@ export function buildConsolidatedTeethMap(options: GraphicalDentalFormulaOptions
 		const df = options.dentalFormula;
 		if (Array.isArray(df.teeth)) {
 			for (const t of df.teeth) {
-				if (t && typeof t === "object") {
-					const tObj = t as Record<string, unknown>;
-					const n = Number(tObj.toothNumber);
+				if (isPlainRecord(t)) {
+					const n = Number(t.toothNumber);
 					if (n) {
 						map.set(n, {
 							toothNumber: n,
-							status: typeof tObj.status === "string" ? tObj.status : (typeof tObj.condition === "string" ? tObj.condition : "sound"),
-							statusCode: typeof tObj.statusCode === "string" ? tObj.statusCode : (typeof tObj.code === "string" ? tObj.code : "H"),
-							diagnosisText: typeof tObj.diagnosis === "string" ? tObj.diagnosis : (typeof tObj.diagnosisText === "string" ? tObj.diagnosisText : undefined),
-							mobilityGrade: typeof tObj.mobilityGrade === "string" ? tObj.mobilityGrade : (typeof tObj.mobility === "string" ? tObj.mobility : undefined),
+							status: typeof t.status === "string" ? t.status : (typeof t.condition === "string" ? t.condition : "sound"),
+							statusCode: typeof t.statusCode === "string" ? t.statusCode : (typeof t.code === "string" ? t.code : "H"),
+							diagnosisText: typeof t.diagnosis === "string" ? t.diagnosis : (typeof t.diagnosisText === "string" ? t.diagnosisText : undefined),
+							mobilityGrade: typeof t.mobilityGrade === "string" ? t.mobilityGrade : (typeof t.mobility === "string" ? t.mobility : undefined),
 						});
 					}
 				}
@@ -47,13 +50,12 @@ export function buildConsolidatedTeethMap(options: GraphicalDentalFormulaOptions
 							status: val,
 							statusCode: val,
 						});
-					} else if (typeof val === "object" && val !== null) {
-						const tVal = val as Record<string, unknown>;
+					} else if (isPlainRecord(val)) {
 						map.set(n, {
 							toothNumber: n,
-							status: typeof tVal.status === "string" ? tVal.status : (typeof tVal.condition === "string" ? tVal.condition : "sound"),
-							statusCode: typeof tVal.statusCode === "string" ? tVal.statusCode : (typeof tVal.code === "string" ? tVal.code : "H"),
-							diagnosisText: typeof tVal.diagnosisText === "string" ? tVal.diagnosisText : (typeof tVal.diagnosis === "string" ? tVal.diagnosis : undefined),
+							status: typeof val.status === "string" ? val.status : (typeof val.condition === "string" ? val.condition : "sound"),
+							statusCode: typeof val.statusCode === "string" ? val.statusCode : (typeof val.code === "string" ? val.code : "H"),
+							diagnosisText: typeof val.diagnosisText === "string" ? val.diagnosisText : (typeof val.diagnosis === "string" ? val.diagnosis : undefined),
 						});
 					}
 				}

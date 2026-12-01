@@ -8,8 +8,6 @@ import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { EventEmitter } from "node:events";
 import type { FileHandle } from "node:fs/promises";
-import { db } from "../../../db/client.js";
-import * as schema from "../../../db/schema.js";
 import { dicomStoragePackagingService } from "../DicomStoragePackagingService.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import {
@@ -114,7 +112,11 @@ export class DicomCrawlerDaemon extends EventEmitter {
 
 		try {
 			if (!existsSync(this.config.cacheDir)) {
-				void mkdir(this.config.cacheDir, { recursive: true });
+				void mkdir(this.config.cacheDir, { recursive: true }).catch((err: unknown) => {
+					dicomIngestLogger.warn("Не удалось асинхронно создать cacheDir для DICOM", err, {
+						cacheDir: this.config.cacheDir,
+					});
+				});
 			}
 		} catch (err) {
 			dicomIngestLogger.warn("Не удалось проверить/создать cacheDir при запуске демона", err, {
@@ -122,11 +124,15 @@ export class DicomCrawlerDaemon extends EventEmitter {
 			});
 		}
 
-		void this.scanNow();
+		void this.scanNow().catch((err: unknown) => {
+			dicomIngestLogger.warn("Сбой стартового сканирования DICOM", err);
+		});
 
 		const intervalMs = Math.max(60000, this.config.pollIntervalMinutes * 60 * 1000);
 		const timer = setInterval(() => {
-			void this.scanNow();
+			void this.scanNow().catch((err: unknown) => {
+				dicomIngestLogger.warn("Сбой периодического сканирования DICOM", err);
+			});
 		}, intervalMs);
 		timer.unref();
 		this.intervalTimer = timer;
@@ -265,8 +271,9 @@ export class DicomCrawlerDaemon extends EventEmitter {
 		this.pendingFileChecks.delete(targetPath);
 
 		try {
-			if (!existsSync(targetPath)) return;
+			if (!this.config.enabled || !existsSync(targetPath)) return;
 			const st = await stat(targetPath);
+			if (!this.config.enabled) return;
 
 			if (st.size === 0) {
 				if (retryCount < 10) {

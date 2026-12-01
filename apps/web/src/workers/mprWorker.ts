@@ -18,7 +18,7 @@ declare const self: DedicatedWorkerGlobalScope;
 
 // Scope the worker global explicitly. DedicatedWorkerGlobalScope carries the
 // (message, transfer[]) overload needed for zero-copy Transferable Objects transfer.
-const ctx: DedicatedWorkerGlobalScope = self;
+const ctx: DedicatedWorkerGlobalScope | null = typeof self !== "undefined" ? self : null;
 
 function isCrossSectionRequest(req: unknown): req is CrossSectionWorkerRequest {
 	return (
@@ -38,11 +38,13 @@ function isPanoramicRequest(req: unknown): req is PanoramicWorkerRequest & { typ
 	);
 }
 
-ctx.onmessage = (e: MessageEvent<MprWorkerRequest>) => {
+if (ctx) {
+const workerCtx = ctx;
+workerCtx.onmessage = (e: MessageEvent<MprWorkerRequest>) => {
 	const req = e.data;
 
 	if (!req || typeof req !== "object") {
-		ctx.postMessage({ success: false, error: "Невалидный запрос к Web Worker" });
+		workerCtx.postMessage({ success: false, error: "Невалидный запрос к Web Worker" });
 		return;
 	}
 
@@ -50,7 +52,7 @@ ctx.onmessage = (e: MessageEvent<MprWorkerRequest>) => {
 
 	// Branch 0: Liveness & Health Check
 	if (reqType === "ping") {
-		ctx.postMessage({ success: true, type: "pong", timestamp: Date.now() });
+		workerCtx.postMessage({ success: true, type: "pong", timestamp: Date.now() });
 		return;
 	}
 
@@ -114,7 +116,7 @@ ctx.onmessage = (e: MessageEvent<MprWorkerRequest>) => {
 				verticalSpacing: result.verticalSpacing,
 				pixelData: result.pixelData,
 			};
-			ctx.postMessage(ok, [result.pixelData.buffer]);
+			workerCtx.postMessage(ok, [result.pixelData.buffer]);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			const fail: CrossSectionWorkerResponse = {
@@ -122,7 +124,7 @@ ctx.onmessage = (e: MessageEvent<MprWorkerRequest>) => {
 				type: "crossSection",
 				error: message,
 			};
-			ctx.postMessage(fail);
+			workerCtx.postMessage(fail);
 		}
 		return;
 	}
@@ -156,7 +158,7 @@ ctx.onmessage = (e: MessageEvent<MprWorkerRequest>) => {
 				height: result.height,
 				pixels: result.pixels,
 			};
-			ctx.postMessage(ok, [result.pixels.buffer]);
+			workerCtx.postMessage(ok, [result.pixels.buffer]);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			const fail: PanoramicWorkerResponse = {
@@ -164,14 +166,15 @@ ctx.onmessage = (e: MessageEvent<MprWorkerRequest>) => {
 				type: "panoramic",
 				error: message,
 			};
-			ctx.postMessage(fail);
+			workerCtx.postMessage(fail);
 		}
 		return;
 	}
 
 	// Unknown message type fallback
-	ctx.postMessage({
+	workerCtx.postMessage({
 		success: false,
 		error: `Неизвестный тип запроса Web Worker: ${reqType ?? "не указан"}`,
 	});
 };
+}

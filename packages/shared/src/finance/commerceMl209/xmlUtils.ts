@@ -5,9 +5,14 @@ import { validateRussianInn, validateRussianKpp, validateRussianOgrn } from "../
 import type { OneCClinicProfile, OneCCommerceMlPackage, OneCPackageIntegrityResult } from "./types.js";
 export type { OneCPackageIntegrityResult };
 
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function computeCommerceMlSha256(payload: unknown): string {
 	if (typeof payload !== "object" || payload === null) return sha256Hex(String(payload));
-	const clone = { ...(payload as Record<string, unknown>) };
+	if (!isRecordValue(payload)) return sha256Hex(canonicalJsonStringify(payload));
+	const clone: Record<string, unknown> = { ...payload };
 	delete clone.sha256Hash;
 	return sha256Hex(canonicalJsonStringify(clone));
 }

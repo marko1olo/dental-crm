@@ -44,8 +44,18 @@ import {
 import { db, dbRaw } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 
-const BARABASH_DIR = "C:/Ez3D2009/Picasso/BARABASH-SVETLANA-VIKTOROVNA_54_1.2.276.0.7230010.3.1.2.1733540729.9540.1631609468.630";
-const IVASHENKO_DIR = "C:/Ez3D2009/Picasso/IVASHENKOVYACHESLAV-VASILEVICH_31_1.76.380.18.15015219309720021120100417161581332062410575";
+const BARABASH_STUDY_ROOT = "C:/Ez3D2009/Picasso/BARABASH-SVETLANA-VIKTOROVNA_54_1.2.276.0.7230010.3.1.2.1733540729.9540.1631609468.630";
+const IVASHENKO_STUDY_ROOT = "C:/Ez3D2009/Picasso/IVASHENKOVYACHESLAV-VASILEVICH_31_1.76.380.18.15015219309720021120100417161581332062410575";
+
+function listPicassoSlices(study: "barabash" | "ivashenko"): string[] {
+	const root = study === "barabash" ? BARABASH_STUDY_ROOT : IVASHENKO_STUDY_ROOT;
+	return fsSync.readdirSync(root).filter((f) => f.endsWith(".dcm")).sort();
+}
+
+function loadPicassoSliceBytes(study: "barabash" | "ivashenko", sliceName: string): Buffer {
+	const root = study === "barabash" ? BARABASH_STUDY_ROOT : IVASHENKO_STUDY_ROOT;
+	return fsSync.readFileSync(path.join(root, sliceName));
+}
 
 const TEST_ORG_ID = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
 const TEST_DOCTOR_ID = "00000000-0000-4000-8000-000000000002";
@@ -283,17 +293,17 @@ const mockDb = new MockDbEngine();
 
 // ─── ТЕСТ 1: ПОДЛИННЫЕ ДАТАСЕТЫ VATECH / PICASSO ──────────────────────────────
 
-test("1. Парсинг подлинных 16-битных КТ-снимков Picasso: Barabash (800x800) и Ivashenko (549x549)", async (t) => {
-	assert.ok(fsSync.existsSync(BARABASH_DIR), `Каталог Barabash обязан существовать: ${BARABASH_DIR}`);
-	assert.ok(fsSync.existsSync(IVASHENKO_DIR), `Каталог Ivashenko обязан существовать: ${IVASHENKO_DIR}`);
+test("1. Парсинг подлинных 16-битных КТ-снимков Picasso: Barabash (800x800) и Ivashenko (549x549)", async () => {
+	assert.ok(fsSync.existsSync(BARABASH_STUDY_ROOT), `Каталог Barabash обязан существовать: ${BARABASH_STUDY_ROOT}`);
+	assert.ok(fsSync.existsSync(IVASHENKO_STUDY_ROOT), `Каталог Ivashenko обязан существовать: ${IVASHENKO_STUDY_ROOT}`);
 
-	const barabashFiles = (await fs.readdir(BARABASH_DIR)).filter((f) => f.endsWith(".dcm")).sort();
-	assert.strictEqual(barabashFiles.length, 400, "В исследовании Barabash должно быть ровно 400 срезов DICOM");
+	const barabashSlices = listPicassoSlices("barabash");
+	assert.strictEqual(barabashSlices.length, 400, "В исследовании Barabash должно быть ровно 400 срезов DICOM");
 
 	// Проверяем первый срез (0000)
-	const barabashFirstFile = barabashFiles[0];
-	assert.ok(barabashFirstFile, "Первый срез Barabash должен существовать");
-	const slice0000Buf = await fs.readFile(path.join(BARABASH_DIR, barabashFirstFile));
+	const barabashFirstSlice = barabashSlices[0];
+	assert.ok(barabashFirstSlice, "Первый срез Barabash должен существовать");
+	const slice0000Buf = loadPicassoSliceBytes("barabash", barabashFirstSlice);
 	const meta0000 = parseDicomIngestBuffer(slice0000Buf);
 
 	assert.strictEqual(meta0000.patientFullName, "BARABASH SVETLANA VIKTOROVNA", "ФИО пациента");
@@ -311,21 +321,21 @@ test("1. Парсинг подлинных 16-битных КТ-снимков P
 	assert.ok(meta0000.suggestedStudyTitle.includes("КЛКТ"), "Заголовок КЛКТ");
 
 	// Проверяем промежуточный срез (0200) и последний (0399)
-	const barabashMidFile = barabashFiles[200];
-	assert.ok(barabashMidFile, "Срез 200 Barabash должен существовать");
-	const slice0200Buf = await fs.readFile(path.join(BARABASH_DIR, barabashMidFile));
+	const barabashMidSlice = barabashSlices[200];
+	assert.ok(barabashMidSlice, "Срез 200 Barabash должен существовать");
+	const slice0200Buf = loadPicassoSliceBytes("barabash", barabashMidSlice);
 	const meta0200 = parseDicomIngestBuffer(slice0200Buf);
 	assert.strictEqual(meta0200.rows, 800);
 	assert.strictEqual(meta0200.columns, 800);
 	assert.notStrictEqual(meta0000.sopInstanceUid, meta0200.sopInstanceUid, "SOPInstanceUID должен быть уникальным");
 
 	// Проверяем исследование Ivashenko (549x549 с зарегистрированным DAP)
-	const ivashenkoFiles = (await fs.readdir(IVASHENKO_DIR)).filter((f) => f.endsWith(".dcm")).sort();
-	assert.ok(ivashenkoFiles.length >= 600, "В исследовании Ivashenko должно быть более 600 срезов");
+	const ivashenkoSlices = listPicassoSlices("ivashenko");
+	assert.ok(ivashenkoSlices.length >= 600, "В исследовании Ivashenko должно быть более 600 срезов");
 
-	const ivaFirstFile = ivashenkoFiles[0];
-	assert.ok(ivaFirstFile, "Первый срез Ivashenko должен существовать");
-	const ivaSliceBuf = await fs.readFile(path.join(IVASHENKO_DIR, ivaFirstFile));
+	const ivaFirstSlice = ivashenkoSlices[0];
+	assert.ok(ivaFirstSlice, "Первый срез Ivashenko должен существовать");
+	const ivaSliceBuf = loadPicassoSliceBytes("ivashenko", ivaFirstSlice);
 	const ivaMeta = parseDicomIngestBuffer(ivaSliceBuf);
 
 	assert.strictEqual(ivaMeta.patientFullName, "IVASHENKO VYACHESLAV VASILEVICH");
@@ -344,11 +354,8 @@ test("2. Высокоскоростной батч-инжест 400 срезов
 	mockDb.clear();
 	mockDb.setupMocks(t);
 
-	const barabashFiles = (await fs.readdir(BARABASH_DIR)).filter((f) => f.endsWith(".dcm")).sort();
-	// Читаем все 400 срезов параллельно через Promise.all (150-200мс)
-	const buffers = await Promise.all(
-		barabashFiles.map((f) => fs.readFile(path.join(BARABASH_DIR, f))),
-	);
+	const barabashSlices = listPicassoSlices("barabash");
+	const buffers = barabashSlices.map((s) => loadPicassoSliceBytes("barabash", s));
 	assert.strictEqual(buffers.length, 400, "Все 400 файлов должны быть загружены");
 
 	// Выполняем пакетный импорт через DicomStudyIngestService
@@ -390,10 +397,8 @@ test("3. Идемпотентность и защита от повторной 
 	mockDb.clear();
 	mockDb.setupMocks(t);
 
-	const barabashFiles = (await fs.readdir(BARABASH_DIR)).filter((f) => f.endsWith(".dcm")).slice(0, 50);
-	const buffers = await Promise.all(
-		barabashFiles.map((f) => fs.readFile(path.join(BARABASH_DIR, f))),
-	);
+	const barabashSlices = listPicassoSlices("barabash").slice(0, 50);
+	const buffers = barabashSlices.map((s) => loadPicassoSliceBytes("barabash", s));
 
 	// 1. Первый инжест (50 срезов)
 	const res1 = await dicomStudyIngestService.ingestBatch(buffers, {
@@ -537,8 +542,7 @@ test("5. Регистрация лучевой нагрузки по СанПи�
 	});
 
 	// 2. Читаем срез Barabash и инжектим
-	const barabashFile = path.join(BARABASH_DIR, "BARABASH SVETLANA VIKTOROVNA_6036_0000.dcm");
-	const bufBarabash = await fs.readFile(barabashFile);
+	const bufBarabash = loadPicassoSliceBytes("barabash", "BARABASH SVETLANA VIKTOROVNA_6036_0000.dcm");
 	const metaBarabash = parseDicomIngestBuffer(bufBarabash);
 
 	await dicomStudyIngestService.ingestBuffer(bufBarabash, {
@@ -569,8 +573,10 @@ test("5. Регистрация лучевой нагрузки по СанПи�
 	assert.strictEqual(payload.annualSummary.hasExceededLimit, false, "Превышения лимита нет");
 
 	// 3. Регистрируем второе исследование для того же пациента в том же отчетном году (с параметрами DAP томографа Picasso из датасета Ivashenko)
-	const ivaFiles = (await fs.readdir(IVASHENKO_DIR)).filter((f) => f.endsWith(".dcm"));
-	const bufIva = await fs.readFile(path.join(IVASHENKO_DIR, ivaFiles[0]!));
+	const ivaSlices = listPicassoSlices("ivashenko");
+	const firstIvaSlice = ivaSlices[0];
+	assert.ok(firstIvaSlice, "В каталоге Ivashenko должен быть хотя бы один срез");
+	const bufIva = loadPicassoSliceBytes("ivashenko", firstIvaSlice);
 	const ivaMeta = parseDicomIngestBuffer(bufIva);
 
 	// Регистрируем в журнале доз того же пациента за тот же отчетный год
@@ -610,7 +616,7 @@ test("6. Прямой импорт серии КЛКТ томографа из �
 	mockDb.setupMocks(t);
 
 	const t0 = Date.now();
-	const result = await dicomStudyIngestService.ingestSeriesFolder(BARABASH_DIR, {
+	const result = await dicomStudyIngestService.ingestSeriesFolder(BARABASH_STUDY_ROOT, {
 		organizationId: TEST_ORG_ID,
 		doctorId: TEST_DOCTOR_ID,
 		sourceName: "Picasso Direct Directory Watcher",

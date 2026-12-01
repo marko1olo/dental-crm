@@ -187,15 +187,19 @@ export function sanitizeAuditPayload(
 	const sanitized: Record<string, unknown> = {};
 	const keySet = new Set(redactedKeys.map((k) => k.toLowerCase()));
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 	for (const [key, value] of Object.entries(payload)) {
 		if (keySet.has(key.toLowerCase())) {
 			sanitized[key] = "[REDACTED]";
 		} else if (value && typeof value === "object") {
 			if (Array.isArray(value)) {
 				sanitized[key] = value.map((item) => {
-					if (item && typeof item === "object") {
+					if (isPlainRecord(item)) {
 						return sanitizeAuditPayload(
-							item as Record<string, unknown>,
+							item,
 							redactedKeys,
 						);
 					}
@@ -204,11 +208,13 @@ export function sanitizeAuditPayload(
 					}
 					return item;
 				});
-			} else {
+			} else if (isPlainRecord(value)) {
 				sanitized[key] = sanitizeAuditPayload(
-					value as Record<string, unknown>,
+					value,
 					redactedKeys,
 				);
+			} else {
+				sanitized[key] = value;
 			}
 		} else if (typeof value === "string") {
 			sanitized[key] = sanitizeAuditString(value);

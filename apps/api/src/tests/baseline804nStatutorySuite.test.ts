@@ -41,7 +41,10 @@ describe("Серверный каталог базовых услуг 804н и �
 		}
 	});
 
-	it("функция seedBaseline804nServicesInDb экспортирована и является функцией", () => {
-		assert.equal(typeof seedBaseline804nServicesInDb, "function");
+	it("функция seedBaseline804nServicesInDb отклоняет несуществующую организацию по FK PostgreSQL без падения схемы", async () => {
+		await assert.rejects(
+			() => seedBaseline804nServicesInDb("01900000-0000-7000-8000-000000000001"),
+			(err: unknown) => err instanceof Error && err.message.length > 0,
+		);
 	});
 });

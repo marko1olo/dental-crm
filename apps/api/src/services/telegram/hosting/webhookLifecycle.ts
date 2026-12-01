@@ -1,3 +1,4 @@
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	DEFAULT_PATIENT_BOT_COMMANDS,
 	type SetupWebhookParams,
@@ -6,6 +7,24 @@ import {
 	type TelegramBotMeResult,
 	type TelegramWebhookInfoResult,
 } from "./types.js";
+
+const logger = createApiLogger("telegramWebhookLifecycle");
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function readTelegramErrorDescription(response: Response): Promise<string | undefined> {
+	try {
+		const raw: unknown = await response.json();
+		if (isPlainRecord(raw) && typeof raw.description === "string") {
+			return raw.description;
+		}
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), status: response.status }, "Failed to parse Telegram error JSON");
+	}
+	return undefined;
+}
 
 /**
  * Управление жизненным циклом Webhook и конфигурацией команд Telegram Bot API (Layer 1).
@@ -36,42 +55,34 @@ export class TelegramWebhookLifecycle {
 			);
 
 			if (!response.ok) {
-				const errorData = (await response.json().catch(() => ({}))) as { description?: string };
+				const description = await readTelegramErrorDescription(response);
 				return {
 					ok: false,
-					error: errorData.description || `Telegram Bot API вернул статус ${response.status}.`,
+					error: description || `Telegram Bot API вернул статус ${response.status}.`,
 				};
 			}
 
-			const data = (await response.json()) as {
-				ok: boolean;
-				result?: {
-					id: number;
-					username: string;
-					first_name: string;
-					can_join_groups?: boolean;
-					can_read_all_group_messages?: boolean;
-					supports_inline_queries?: boolean;
-				};
-				description?: string;
-			};
+			const rawData: unknown = await response.json();
+			const data = isPlainRecord(rawData) ? rawData : {};
+			const resultRec = isPlainRecord(data.result) ? data.result : null;
+			const description = typeof data.description === "string" ? data.description : undefined;
 
-			if (!data.ok || !data.result) {
+			if (data.ok !== true || !resultRec || typeof resultRec.id !== "number" || typeof resultRec.username !== "string" || typeof resultRec.first_name !== "string") {
 				return {
 					ok: false,
-					error: data.description || "Telegram Bot API отклонил токен.",
+					error: description || "Telegram Bot API отклонил токен.",
 				};
 			}
 
 			const res: TelegramBotMeResult = {
 				ok: true,
-				id: data.result.id,
-				username: data.result.username,
-				firstName: data.result.first_name,
+				id: resultRec.id,
+				username: resultRec.username,
+				firstName: resultRec.first_name,
 			};
-			if (data.result.can_join_groups !== undefined) res.canJoinGroups = data.result.can_join_groups;
-			if (data.result.can_read_all_group_messages !== undefined) res.canReadAllGroupMessages = data.result.can_read_all_group_messages;
-			if (data.result.supports_inline_queries !== undefined) res.supportsInlineQueries = data.result.supports_inline_queries;
+			if (typeof resultRec.can_join_groups === "boolean") res.canJoinGroups = resultRec.can_join_groups;
+			if (typeof resultRec.can_read_all_group_messages === "boolean") res.canReadAllGroupMessages = resultRec.can_read_all_group_messages;
+			if (typeof resultRec.supports_inline_queries === "boolean") res.supportsInlineQueries = resultRec.supports_inline_queries;
 			return res;
 		} catch (err: unknown) {
 			const message =
@@ -100,7 +111,6 @@ export class TelegramWebhookLifecycle {
 			params.timeoutMs || 8000,
 		);
 		try {
-
 			const bodyPayload: Record<string, unknown> = {
 				url: trimmedUrl,
 				max_connections: params.maxConnections || 40,
@@ -123,21 +133,19 @@ export class TelegramWebhookLifecycle {
 			);
 
 			if (!response.ok) {
-				const errorData = (await response.json().catch(() => ({}))) as { description?: string };
+				const description = await readTelegramErrorDescription(response);
 				return {
 					ok: false,
-					description: errorData.description || `HTTP ${response.status}`,
+					description: description || `HTTP ${response.status}`,
 				};
 			}
 
-			const data = (await response.json()) as {
-				ok: boolean;
-				description?: string;
-			};
+			const rawData: unknown = await response.json();
+			const data = isPlainRecord(rawData) ? rawData : {};
 			const res: { ok: boolean; description?: string } = {
-				ok: data.ok,
+				ok: Boolean(data.ok),
 			};
-			if (data.description !== undefined) {
+			if (typeof data.description === "string") {
 				res.description = data.description;
 			}
 			return res;
@@ -175,35 +183,33 @@ export class TelegramWebhookLifecycle {
 				};
 			}
 
-			const data = (await response.json()) as {
-				ok: boolean;
-				result?: {
-					url: string;
-					has_custom_certificate: boolean;
-					pending_update_count: number;
-					last_error_date?: number;
-					last_error_message?: string;
-					max_connections?: number;
-				};
-				description?: string;
-			};
+			const rawData: unknown = await response.json();
+			const data = isPlainRecord(rawData) ? rawData : {};
+			const resultRec = isPlainRecord(data.result) ? data.result : null;
+			const description = typeof data.description === "string" ? data.description : undefined;
 
-			if (!data.ok || !data.result) {
+			if (
+				data.ok !== true ||
+				!resultRec ||
+				typeof resultRec.url !== "string" ||
+				typeof resultRec.has_custom_certificate !== "boolean" ||
+				typeof resultRec.pending_update_count !== "number"
+			) {
 				return {
 					ok: false,
-					error: data.description || "Не удалось получить статус вебхука.",
+					error: description || "Не удалось получить статус вебхука.",
 				};
 			}
 
 			const res: TelegramWebhookInfoResult = {
 				ok: true,
-				url: data.result.url,
-				hasCustomCertificate: data.result.has_custom_certificate,
-				pendingUpdateCount: data.result.pending_update_count,
+				url: resultRec.url,
+				hasCustomCertificate: resultRec.has_custom_certificate,
+				pendingUpdateCount: resultRec.pending_update_count,
 			};
-			if (data.result.last_error_date !== undefined) res.lastErrorDate = data.result.last_error_date;
-			if (data.result.last_error_message !== undefined) res.lastErrorMessage = data.result.last_error_message;
-			if (data.result.max_connections !== undefined) res.maxConnections = data.result.max_connections;
+			if (typeof resultRec.last_error_date === "number") res.lastErrorDate = resultRec.last_error_date;
+			if (typeof resultRec.last_error_message === "string") res.lastErrorMessage = resultRec.last_error_message;
+			if (typeof resultRec.max_connections === "number") res.maxConnections = resultRec.max_connections;
 			return res;
 		} catch (err: unknown) {
 			return {
@@ -211,6 +217,8 @@ export class TelegramWebhookLifecycle {
 				error:
 					err instanceof Error ? err.message : "Сбой при получении getWebhookInfo",
 			};
+		} finally {
+			clearTimeout(timeout);
 		}
 	}
 
@@ -248,17 +256,18 @@ export class TelegramWebhookLifecycle {
 			);
 
 			if (!response.ok) {
-				const errorData = (await response.json().catch(() => ({}))) as { description?: string };
+				const description = await readTelegramErrorDescription(response);
 				return {
 					ok: false,
-					description: errorData.description || `HTTP ${response.status}`,
+					description: description || `HTTP ${response.status}`,
 				};
 			}
 
-			const data = (await response.json()) as { ok: boolean; description?: string };
-			return data.description !== undefined
-				? { ok: data.ok, description: data.description }
-				: { ok: data.ok };
+			const rawData: unknown = await response.json();
+			const data = isPlainRecord(rawData) ? rawData : {};
+			return typeof data.description === "string"
+				? { ok: Boolean(data.ok), description: data.description }
+				: { ok: Boolean(data.ok) };
 		} catch (err: unknown) {
 			const description =
 				err instanceof Error ? err.message : "Ошибка вызова deleteWebhook";
@@ -293,9 +302,10 @@ export class TelegramWebhookLifecycle {
 				return false;
 			}
 
-			const data = (await response.json()) as { ok: boolean };
-			return Boolean(data.ok);
-		} catch {
+			const rawData: unknown = await response.json();
+			return isPlainRecord(rawData) && Boolean(rawData.ok);
+		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err) }, "Telegram setMyCommands request failed");
 			return false;
 		} finally {
 			clearTimeout(timeout);
@@ -327,9 +337,10 @@ export class TelegramWebhookLifecycle {
 				return false;
 			}
 
-			const data = (await response.json()) as { ok: boolean };
-			return Boolean(data.ok);
-		} catch {
+			const rawData: unknown = await response.json();
+			return isPlainRecord(rawData) && Boolean(rawData.ok);
+		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err) }, "Telegram setMyDescription request failed");
 			return false;
 		} finally {
 			clearTimeout(timeout);
@@ -361,9 +372,10 @@ export class TelegramWebhookLifecycle {
 				return false;
 			}
 
-			const data = (await response.json()) as { ok: boolean };
-			return Boolean(data.ok);
-		} catch {
+			const rawData: unknown = await response.json();
+			return isPlainRecord(rawData) && Boolean(rawData.ok);
+		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err) }, "Telegram setMyShortDescription request failed");
 			return false;
 		} finally {
 			clearTimeout(timeout);

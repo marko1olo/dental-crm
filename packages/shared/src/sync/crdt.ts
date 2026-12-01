@@ -177,7 +177,7 @@ export function isSomaticEmpty(val: unknown): boolean {
 		);
 	}
 	if (typeof val === "object") {
-		return Object.keys(val as Record<string, unknown>).length === 0;
+		return Object.keys(val).length === 0;
 	}
 	return false;
 }

@@ -90,9 +90,9 @@ export type EndoCanalWorkerOutboundMessage =
 declare const self: DedicatedWorkerGlobalScope;
 
 // Dedicated Worker global scope
-const ctx: DedicatedWorkerGlobalScope = self;
+const ctx: DedicatedWorkerGlobalScope | null = typeof self !== "undefined" ? self : null;
 
-if (typeof ctx.addEventListener === "function") {
+if (ctx && typeof ctx.addEventListener === "function") {
 	ctx.addEventListener("message", (event: MessageEvent<EndoCanalWorkerInboundMessage>) => {
 		const req = event.data;
 		if (!req || typeof req !== "object") {

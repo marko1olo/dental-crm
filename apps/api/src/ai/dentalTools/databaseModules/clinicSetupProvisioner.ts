@@ -6,12 +6,12 @@
 import { randomUUID } from "node:crypto";
 import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { TenantDb } from "../../../db/rls.js";
 import { cashBoxes, chairs, doctorShiftRosters, serviceCatalogItems, users } from "../../../db/schema.js";
+import type { ToolDbClient } from "./dbTypes.js";
 import { STANDARD_INITIAL_SERVICES } from "./clinicSetupServices.js";
 import type { ConfigureClinicSetupInput } from "./clinicSetupTypes.js";
 
-type DbClient = TenantDb;
+type DbClient = ToolDbClient;
 
 export interface ClinicProvisionSchedule {
 	startHour: number;

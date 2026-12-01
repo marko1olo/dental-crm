@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { speechGatewayHealthReportSchema } from "@dental/shared";
 import {
 	getSpeechGatewayHealthReport,
 	getSpeechGatewayStatus,
@@ -155,7 +156,9 @@ describe("getSpeechGatewayStatus", () => {
 			assert.strictEqual(geminiLiveRuntime.configured, true);
 			assert.strictEqual(geminiLiveRuntime.canTranscribeChunks, true);
 
-			const health = getSpeechGatewayHealthReport();
+			const health = speechGatewayHealthReportSchema.parse(
+				getSpeechGatewayHealthReport(),
+			);
 			const googleHealth = health.providers.find((p) => p.providerId === "google_speech");
 			assert.ok(googleHealth, "google_speech must be included in gateway-health report");
 			assert.strictEqual(googleHealth.configured, true);

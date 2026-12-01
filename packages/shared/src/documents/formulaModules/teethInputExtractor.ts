@@ -67,11 +67,15 @@ export function extractTeethMapFromInput(
 		return map;
 	}
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 	// Если передан объект с полем teeth
-	if (typeof input === "object" && input !== null) {
-		const obj = input as Record<string, unknown>;
-		if (Array.isArray(obj.teeth)) {
-			for (const t of obj.teeth as Array<Record<string, unknown>>) {
+	if (isRecord(input)) {
+		if (Array.isArray(input.teeth)) {
+			for (const t of input.teeth) {
+				if (!isRecord(t)) continue;
 				const toothNum = Number(t.toothNumber ?? t.tooth ?? t.toothOrArea);
 				if (Number.isFinite(toothNum)) {
 					map.set(toothNum, {
@@ -86,7 +90,7 @@ export function extractTeethMapFromInput(
 		}
 
 		// Иначе объект ключей 11..48: status
-		for (const [key, val] of Object.entries(obj)) {
+		for (const [key, val] of Object.entries(input)) {
 			const toothNum = Number.parseInt(key, 10);
 			if (Number.isFinite(toothNum)) {
 				if (typeof val === "string") {
@@ -95,13 +99,12 @@ export function extractTeethMapFromInput(
 						status: val,
 						statusCode: val,
 					});
-				} else if (typeof val === "object" && val !== null) {
-					const tObj = val as Record<string, unknown>;
+				} else if (isRecord(val)) {
 					map.set(toothNum, {
 						toothNumber: toothNum,
-						status: String(tObj.status ?? tObj.state ?? "sound"),
-						statusCode: tObj.statusCode ? String(tObj.statusCode) : undefined,
-						diagnosisText: tObj.diagnosisText ? String(tObj.diagnosisText) : undefined,
+						status: String(val.status ?? val.state ?? "sound"),
+						statusCode: val.statusCode ? String(val.statusCode) : undefined,
+						diagnosisText: val.diagnosisText ? String(val.diagnosisText) : undefined,
 					});
 				}
 			}

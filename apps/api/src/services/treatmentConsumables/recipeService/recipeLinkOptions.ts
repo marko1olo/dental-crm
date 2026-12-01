@@ -17,12 +17,13 @@ export async function getLinkOptions(
 
 	const serviceConditions = [eq(serviceCatalogItems.organizationId, organizationId), eq(serviceCatalogItems.isActive, true)];
 	if (trimmedQuery) {
-		serviceConditions.push(
-			or(
-				ilike(serviceCatalogItems.title, `%${trimmedQuery}%`),
-				ilike(serviceCatalogItems.code, `%${trimmedQuery}%`),
-			)!,
+		const serviceSearch = or(
+			ilike(serviceCatalogItems.title, `%${trimmedQuery}%`),
+			ilike(serviceCatalogItems.code, `%${trimmedQuery}%`),
 		);
+		if (serviceSearch) {
+			serviceConditions.push(serviceSearch);
+		}
 	}
 
 	const services = await executor
@@ -43,14 +44,15 @@ export async function getLinkOptions(
 
 	const itemConditions = [eq(inventoryItems.organizationId, organizationId)];
 	if (trimmedQuery) {
-		itemConditions.push(
-			or(
-				ilike(inventoryItems.name, `%${trimmedQuery}%`),
-				ilike(inventoryItems.category, `%${trimmedQuery}%`),
-				ilike(inventoryItems.sku, `%${trimmedQuery}%`),
-				ilike(inventoryItems.barcode, `%${trimmedQuery}%`),
-			)!,
+		const itemSearch = or(
+			ilike(inventoryItems.name, `%${trimmedQuery}%`),
+			ilike(inventoryItems.category, `%${trimmedQuery}%`),
+			ilike(inventoryItems.sku, `%${trimmedQuery}%`),
+			ilike(inventoryItems.barcode, `%${trimmedQuery}%`),
 		);
+		if (itemSearch) {
+			itemConditions.push(itemSearch);
+		}
 	}
 
 	const items = await executor

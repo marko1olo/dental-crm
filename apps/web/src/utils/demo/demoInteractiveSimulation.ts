@@ -38,6 +38,7 @@ import {
 	type DemoEstimateItem,
 	type DemoEstimate,
 } from "./demoClinicalCases.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export { generateDemoDiplomaForBravery } from "./demoClinicalCases.js";
 
@@ -56,19 +57,21 @@ export interface DemoRoleProfile {
 	description: string;
 }
 
+const DEFAULT_THERAPIST_PROFILE: DemoRoleProfile = {
+	id: "therapist",
+	title: "Терапевт",
+	role: "doctor",
+	doctorName: "Д-р Соколов А. В.",
+	specialization: "Терапевт",
+	targetView: "patients",
+	targetPatientId: "01a00000-0000-0000-0000-000000000001",
+	staffId: DEMO_DOCTOR_1_ID,
+	badge: "Клинический Hot Path",
+	description: "Лечение кариеса 16 (MOD), коффердам, реставрация Ceram.x, медицинская карта приёма",
+};
+
 export const DEMO_CLINICAL_ROLE_PROFILES: Record<string, DemoRoleProfile> = {
-	therapist: {
-		id: "therapist",
-		title: "Терапевт",
-		role: "doctor",
-		doctorName: "Д-р Соколов А. В.",
-		specialization: "Терапевт",
-		targetView: "patients",
-		targetPatientId: "01a00000-0000-0000-0000-000000000001",
-		staffId: DEMO_DOCTOR_1_ID,
-		badge: "Клинический Hot Path",
-		description: "Лечение кариеса 16 (MOD), коффердам, реставрация Ceram.x, медицинская карта приёма",
-	},
+	therapist: DEFAULT_THERAPIST_PROFILE,
 	orthopedist: {
 		id: "orthopedist",
 		title: "Ортопед",
@@ -174,7 +177,8 @@ export class DemoInteractiveState {
 			} else {
 				this.appointments = [];
 			}
-		} catch {
+		} catch (err) {
+			logger.debug("[demoInteractiveSimulation] Failed to initialize showcase appointments", err);
 			this.appointments = [];
 		}
 		this.odontogramStates.set(
@@ -316,19 +320,23 @@ export function simulateDemoAppointmentStatusChange(
 		newStatus,
 	);
 	if (typeof window !== "undefined" && typeof window.fetch === "function") {
-		try {
-			void window
-				.fetch(`/api/appointments/${encodeURIComponent(appointmentId)}/status`, {
-					method: "PATCH",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ status: newStatus }),
-				})
-				.catch((err) => {
-					logger.debug("[Demo] appointment status sync skipped", err);
-				});
-		} catch {
-			// non-blocking
-		}
+		void (async () => {
+			try {
+				const res = await window.fetch(
+					`/api/appointments/${encodeURIComponent(appointmentId)}/status`,
+					{
+						method: "PATCH",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ status: newStatus }),
+					},
+				);
+				if (!res.ok) {
+					logger.debug("[Demo] appointment status sync returned HTTP", res.status);
+				}
+			} catch (err) {
+				logger.debug("[Demo] appointment status sync skipped", err);
+			}
+		})();
 	}
 	return localResult;
 }
@@ -358,9 +366,9 @@ export function simulateDemoToothClick(
 		patch,
 	);
 	if (typeof window !== "undefined" && typeof window.fetch === "function") {
-		try {
-			void window
-				.fetch(
+		void (async () => {
+			try {
+				const res = await window.fetch(
 					`/api/patients/${encodeURIComponent(patientId)}/tooth-states/batch`,
 					{
 						method: "POST",
@@ -372,13 +380,14 @@ export function simulateDemoToothClick(
 							notes: patch.clinicalNote,
 						}),
 					},
-				)
-				.catch((err) => {
-					logger.debug("[Demo] appointment status sync skipped", err);
-				});
-		} catch {
-			// non-blocking
-		}
+				);
+				if (!res.ok) {
+					logger.debug("[Demo] tooth state sync returned HTTP", res.status);
+				}
+			} catch (err) {
+				logger.debug("[Demo] tooth state sync skipped", err);
+			}
+		})();
 	}
 	return updated;
 }
@@ -501,8 +510,8 @@ export function switchDemoRole(
 						error: "Simulation blocked: live doctor workstation is protected",
 					};
 				}
-			} catch {
-				// ignore
+			} catch (err) {
+				logger.debug("[demoInteractiveSimulation] Failed to inspect live staff token", err);
 			}
 		}
 	}
@@ -529,8 +538,8 @@ export function switchDemoRole(
 			if (existingUser && !existingUser.includes("dente-demo.ru")) {
 				storage.setItem(DENTE_LIVE_ACTIVE_STAFF_USER_BACKUP_KEY, existingUser);
 			}
-		} catch {
-			// ignore
+		} catch (err) {
+			logger.debug("[demoInteractiveSimulation] Failed to back up live session", err);
 		}
 	}
 
@@ -557,9 +566,9 @@ export function switchDemoRole(
 			storage.setItem("dente_active_staff_user", JSON.stringify(userProfile));
 
 			if (typeof window !== "undefined" && typeof window.fetch === "function") {
-				try {
-					void window
-						.fetch("/api/demo/switch-role", {
+				void (async () => {
+					try {
+						const res = await window.fetch("/api/demo/switch-role", {
 							method: "POST",
 							headers: {
 								"Content-Type": "application/json",
@@ -567,13 +576,14 @@ export function switchDemoRole(
 								"x-dente-staff-token": staffToken,
 							},
 							body: JSON.stringify({ role: roleKey }),
-						})
-						.catch((err) => {
-					logger.debug("[Demo] appointment status sync skipped", err);
-				});
-				} catch {
-					// non-blocking
-				}
+						});
+						if (!res.ok) {
+							logger.debug("[Demo] switch-role sync returned HTTP", res.status);
+						}
+					} catch (err) {
+						logger.debug("[Demo] switch-role sync skipped", err);
+					}
+				})();
 			}
 
 			if (typeof window !== "undefined" && window.location) {
@@ -581,17 +591,13 @@ export function switchDemoRole(
 			}
 
 			if (typeof window !== "undefined" && window.dispatchEvent) {
-				window.dispatchEvent(
-					new CustomEvent("dente-demo-role-switched", {
-						detail: {
+				emitClinicEvent("desktop:demo-role-switched", {
 							roleKey,
 							profile,
-						},
-					}),
-				);
+						});
 			}
-		} catch {
-			// restricted storage
+		} catch (err) {
+			logger.debug("[demoInteractiveSimulation] Storage restricted during switchDemoRole", err);
 		}
 	}
 
@@ -610,8 +616,8 @@ export function getDemoRoleClinicalDetails(roleKey: string): {
 	braveryDiploma?: ReturnType<typeof generateDemoDiplomaForBravery> | undefined;
 } {
 	const profile =
-		DEMO_CLINICAL_ROLE_PROFILES[roleKey] ||
-		DEMO_CLINICAL_ROLE_PROFILES.therapist;
+		DEMO_CLINICAL_ROLE_PROFILES[roleKey] ??
+		DEFAULT_THERAPIST_PROFILE;
 
 	return {
 		profile,

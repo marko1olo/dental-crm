@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { RefreshCw, ShieldAlert } from "lucide-react";
+import { Plus, ShieldAlert } from "lucide-react";
+import { useAppStore } from "../../../store/appStore";
 import {
 	type PipelineResponse,
 	type PipelineStage,
@@ -16,7 +17,8 @@ export interface TreatmentPipelineMobileFloatingBarProps {
 	isLoading: boolean;
 	isHidden?: boolean | undefined;
 	onRunDropoutPrevention: () => void;
-	onRefresh: () => void;
+	onRefresh?: (() => void) | undefined;
+	onCreateNewPlan?: (() => void) | undefined;
 }
 
 export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobileFloatingBarProps> = ({
@@ -24,10 +26,9 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 	activeMobileStage,
 	dropoutRiskCount,
 	isRunningDropout,
-	isLoading,
 	isHidden = false,
 	onRunDropoutPrevention,
-	onRefresh,
+	onCreateNewPlan,
 }) => {
 	if (!data || isHidden || typeof document === "undefined" || !document.body) {
 		return null;
@@ -36,6 +37,14 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 	const stageConfig = STAGE_CONFIG[activeMobileStage];
 	const stageCards = data.pipeline[activeMobileStage] || [];
 	const stageTotalRub = stageCards.reduce((acc, c) => acc + (Math.round(c.netTotalRub) || 0), 0);
+
+	const handleNewPlan = () => {
+		if (onCreateNewPlan) {
+			onCreateNewPlan();
+		} else {
+			useAppStore.getState().setCurrentView("patients");
+		}
+	};
 
 	return createPortal(
 		<div
@@ -48,7 +57,7 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 			data-testid="pipeline-mobile-floating-thumb-bar"
 		>
 			<div className="flex flex-col min-w-0 flex-1">
-				<div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)] font-medium truncate">
+				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] font-medium truncate">
 					<span
 						className="w-2 h-2 rounded-full shrink-0"
 						style={{ backgroundColor: stageConfig?.accentColor || "var(--teal, #0d9488)" }}
@@ -56,19 +65,19 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 					<span className="truncate font-bold text-[var(--ink)]">
 						{stageConfig?.title || "Воронка"}
 					</span>
-					<span className="text-[10px] text-[var(--ink-muted)] font-mono shrink-0">
+					<span className="text-xs text-[var(--ink-muted)] font-mono shrink-0 tabular-nums">
 						({stageCards.length} пл.)
 					</span>
 				</div>
 				<div
-					className="text-sm font-extrabold font-mono whitespace-nowrap"
+					className="text-sm font-extrabold font-mono whitespace-nowrap tabular-nums"
 					style={{ color: "var(--teal, #0d9488)" }}
 				>
 					{formatRub(stageTotalRub)}
 				</div>
 			</div>
 
-			<div className="flex items-center gap-1.5">
+			<div className="flex items-center gap-1.5 shrink-0">
 				{dropoutRiskCount > 0 && (
 					<button
 						type="button"
@@ -77,6 +86,7 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 						}}
 						className="min-h-[44px] h-11 px-3 rounded-xl border border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] font-semibold text-xs flex items-center gap-1.5 touch-manipulation cursor-pointer"
 						title="Контроль отвала"
+						aria-label={`Контроль отвала (${dropoutRiskCount})`}
 					>
 						<ShieldAlert className="w-4 h-4 shrink-0" />
 						<span>{dropoutRiskCount}</span>
@@ -85,14 +95,13 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 
 				<button
 					type="button"
-					onClick={() => {
-						if (!isLoading) onRefresh();
-					}}
-					className="min-h-[44px] h-11 px-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs shadow-sm active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-all touch-manipulation"
-					data-testid="pipeline-mobile-refresh-btn"
+					onClick={handleNewPlan}
+					className="primary-button bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white min-h-[44px] h-11 px-4 rounded-xl font-semibold text-xs shadow-sm active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-all touch-manipulation whitespace-nowrap"
+					data-testid="pipeline-new-plan-btn"
+					title="Перейти к пациентам для составления нового плана"
 				>
-					<RefreshCw className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin" : ""}`} />
-					<span>Обновить</span>
+					<Plus className="w-4 h-4 shrink-0" />
+					<span>Новый план</span>
 				</button>
 			</div>
 		</div>,

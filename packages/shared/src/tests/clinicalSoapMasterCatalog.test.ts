@@ -47,10 +47,12 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 	it("Каждый протокол в каталоге валиден и соответствует структуре SOAP (S, O, A, P + BOM)", () => {
 		for (const protocol of MASTER_CLINICAL_SOAP_PROTOCOLS) {
 			const validation = validateSoapProtocol(protocol);
-			assert.ok(
+			assert.equal(
 				validation.isValid,
+				true,
 				`Протокол «${protocol.id}» («${protocol.title}») содержит ошибки валидации: ${validation.errors.join("; ")}`,
 			);
+			assert.equal(validation.errors.length, 0);
 		}
 	});
 

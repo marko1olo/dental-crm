@@ -146,8 +146,17 @@ export function renderForm043uHtml(payload: Form043uRenderPayload): string {
 	const bite = payload.objectiveExamination?.extraoralBite || payload.biteDescription || "Ортогнатический прикус, смыкание зубных рядов по I классу Энгля.";
 	const oralMucosa = payload.objectiveExamination?.oralMucosaStatus || "Слизистая оболочка полости рта бледно-розовая, умеренно увлажнена, патологических элементов нет.";
 
-	const formulaObj = typeof payload.dentalFormula === "object" && payload.dentalFormula !== null ? (payload.dentalFormula as Record<string, unknown>) : undefined;
-	const calculatedDmft = formulaObj?.calculatedDmft as DmftStatsLike | undefined;
+	const formulaObj =
+		typeof payload.dentalFormula === "object" &&
+		payload.dentalFormula !== null &&
+		!Array.isArray(payload.dentalFormula) &&
+		"calculatedDmft" in payload.dentalFormula
+			? payload.dentalFormula.calculatedDmft
+			: undefined;
+	const calculatedDmft =
+		formulaObj && typeof formulaObj === "object"
+			? (formulaObj as DmftStatsLike)
+			: undefined;
 	const dmft: DmftStatsLike = calculatedDmft || payload.dmftIndex || {
 		totalDmft: 2,
 		dmftTotal: 2,

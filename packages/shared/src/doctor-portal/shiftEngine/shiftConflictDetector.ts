@@ -76,8 +76,9 @@ export function detectChairShiftConflicts(params: {
 
 		for (let i = 0; i < group.length; i++) {
 			for (let j = i + 1; j < group.length; j++) {
-				const shiftA = group[i]!;
-				const shiftB = group[j]!;
+				const shiftA = group[i];
+				const shiftB = group[j];
+				if (!shiftA || !shiftB) continue;
 
 				if (shiftA.doctorId === shiftB.doctorId) continue; // Same doctor duplicate handled separately
 
@@ -151,8 +152,9 @@ export function detectDoctorShiftCollisions(
 
 		for (let i = 0; i < group.length; i++) {
 			for (let j = i + 1; j < group.length; j++) {
-				const shiftA = group[i]!;
-				const shiftB = group[j]!;
+				const shiftA = group[i];
+				const shiftB = group[j];
+				if (!shiftA || !shiftB) continue;
 
 				if (
 					isIsoIntervalOverlap(

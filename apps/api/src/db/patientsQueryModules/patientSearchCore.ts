@@ -79,25 +79,44 @@ export function rowTimestampToIso(
  *  (`moneyRubSchema.default(0)`). Раньше здесь стояла явная константа
  *  `balanceRub: 0` — она выглядела измеренным нулём и была им ноль раз из семи
  *  на живых данных. Все четыре боевых пути этого файла передают сальдо явно. */
+function asPlainRecordOrNull(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
+function readAllergiesField(record: Record<string, unknown> | null): string | string[] | undefined {
+	if (!record) return undefined;
+	const val = record.allergies;
+	if (typeof val === "string") return val;
+	if (Array.isArray(val) && val.every((item): item is string => typeof item === "string")) {
+		return val;
+	}
+	return undefined;
+}
+
+function readStringField(record: Record<string, unknown> | null, key: string): string | undefined {
+	if (!record) return undefined;
+	const val = record[key];
+	return typeof val === "string" ? val : undefined;
+}
+
 export function rowToPatient(
 	p: typeof schema.patients.$inferSelect,
 	balanceRub: number | null = null,
 ): Patient {
-	const adminProfile =
-		p.administrativeProfile && typeof p.administrativeProfile === "object"
-			? (p.administrativeProfile as Record<string, unknown>)
-			: null;
-	const safetyProfile =
-		adminProfile?.clinicalSafetyProfile && typeof adminProfile.clinicalSafetyProfile === "object"
-			? (adminProfile.clinicalSafetyProfile as Record<string, unknown>)
-			: null;
+	const adminProfile = asPlainRecordOrNull(p.administrativeProfile);
+	const safetyProfile = asPlainRecordOrNull(adminProfile?.clinicalSafetyProfile);
 	const extractedAllergies =
-		(adminProfile?.allergies as string | string[] | undefined) ??
-		(safetyProfile?.allergies as string | string[] | undefined) ??
+		readAllergiesField(adminProfile) ??
+		readAllergiesField(safetyProfile) ??
 		null;
 	const extractedSomaticNotes =
-		(adminProfile?.somaticNotes as string | undefined) ??
-		(safetyProfile?.somaticNotes as string | undefined) ??
+		readStringField(adminProfile, "somaticNotes") ??
+		readStringField(safetyProfile, "somaticNotes") ??
 		null;
 
 	return patientSchema.parse({
@@ -588,35 +607,11 @@ export async function updatePatientInDb(
 		}
 
 		if (hasAdminUpdates) {
-			const existingAdmin =
-				current.administrativeProfile &&
-				typeof current.administrativeProfile === "object" &&
-				!Array.isArray(current.administrativeProfile)
-					? (current.administrativeProfile as Record<string, unknown>)
-					: {};
-
-			const existingSafety =
-				existingAdmin.clinicalSafetyProfile &&
-				typeof existingAdmin.clinicalSafetyProfile === "object" &&
-				!Array.isArray(existingAdmin.clinicalSafetyProfile)
-					? (existingAdmin.clinicalSafetyProfile as Record<string, unknown>)
-					: {};
-
-			const adminNestedSafety =
-				input.administrativeProfile &&
-				typeof input.administrativeProfile === "object" &&
-				input.administrativeProfile.clinicalSafetyProfile &&
-				typeof input.administrativeProfile.clinicalSafetyProfile === "object" &&
-				!Array.isArray(input.administrativeProfile.clinicalSafetyProfile)
-					? (input.administrativeProfile.clinicalSafetyProfile as Record<string, unknown>)
-					: {};
-
-			const inputSafety =
-				input.clinicalSafetyProfile &&
-				typeof input.clinicalSafetyProfile === "object" &&
-				!Array.isArray(input.clinicalSafetyProfile)
-					? (input.clinicalSafetyProfile as Record<string, unknown>)
-					: {};
+			const existingAdmin = asPlainRecordOrNull(current.administrativeProfile) ?? {};
+			const existingSafety = asPlainRecordOrNull(existingAdmin.clinicalSafetyProfile) ?? {};
+			const inputAdminObj = asPlainRecordOrNull(input.administrativeProfile);
+			const adminNestedSafety = asPlainRecordOrNull(inputAdminObj?.clinicalSafetyProfile) ?? {};
+			const inputSafety = asPlainRecordOrNull(input.clinicalSafetyProfile) ?? {};
 
 			const mergedSafety = {
 				...existingSafety,
@@ -628,9 +623,7 @@ export async function updatePatientInDb(
 
 			const mergedAdmin = {
 				...existingAdmin,
-				...(input.administrativeProfile && typeof input.administrativeProfile === "object"
-					? (input.administrativeProfile as Record<string, unknown>)
-					: {}),
+				...(inputAdminObj ?? {}),
 				...(input.allergies !== undefined ? { allergies: input.allergies } : {}),
 				...(input.somaticNotes !== undefined ? { somaticNotes: input.somaticNotes } : {}),
 				clinicalSafetyProfile: mergedSafety,
@@ -716,15 +709,11 @@ export async function updatePatientAdministrativeProfileInDb(
 
 		if (!current) return null;
 
-		const existingProfile =
-			current.administrativeProfile &&
-			typeof current.administrativeProfile === "object" &&
-			!Array.isArray(current.administrativeProfile)
-				? (current.administrativeProfile as Record<string, unknown>)
-				: {};
+		const existingProfile = asPlainRecordOrNull(current.administrativeProfile) ?? {};
+		const inputProfile = asPlainRecordOrNull(input) ?? {};
 		const mergedProfile = {
 			...existingProfile,
-			...(input as Record<string, unknown>),
+			...inputProfile,
 		};
 
 		const [updated] = await client

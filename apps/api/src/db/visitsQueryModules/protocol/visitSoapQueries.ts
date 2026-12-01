@@ -130,8 +130,13 @@ export async function upsertVisitDraftAutosaveInDb(
 			throw new Error("Прием уже закрыт или аннулирован");
 		}
 
+		const rawAutosave = visit.draftAutosave;
 		const existingDraftAutosave =
-			(visit.draftAutosave as Record<string, unknown> | null) || {};
+			typeof rawAutosave === "object" && rawAutosave !== null && !Array.isArray(rawAutosave)
+				? rawAutosave
+				: {};
+		const existingMutationId = Reflect.get(existingDraftAutosave, "lastAcceptedMutationId");
+		const existingAcceptedAt = Reflect.get(existingDraftAutosave, "lastAcceptedAt");
 
 		const serverDraft: VisitDraftAutosave = {
 			visitId: input.visitId,
@@ -162,13 +167,11 @@ export async function upsertVisitDraftAutosaveInDb(
 			lastAcceptedAt?: string | null;
 		} = {
 			...serverDraft,
-			...(existingDraftAutosave.lastAcceptedMutationId
-				? {
-						lastAcceptedMutationId: existingDraftAutosave.lastAcceptedMutationId as string,
-					}
+			...(typeof existingMutationId === "string" && existingMutationId
+				? { lastAcceptedMutationId: existingMutationId }
 				: {}),
-			...(existingDraftAutosave.lastAcceptedAt
-				? { lastAcceptedAt: existingDraftAutosave.lastAcceptedAt as string }
+			...(typeof existingAcceptedAt === "string" && existingAcceptedAt
+				? { lastAcceptedAt: existingAcceptedAt }
 				: {}),
 		};
 

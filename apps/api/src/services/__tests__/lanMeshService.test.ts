@@ -172,11 +172,47 @@ describe("LanMeshService Orchestrator", () => {
 		});
 
 		const handle = service.start();
-		assert.ok(handle);
 		assert.strictEqual(typeof handle.stop, "function");
+		assert.strictEqual(service.getKnownPeers().length, 0);
+		assert.strictEqual(service.getStatusBadge().queuedMutationsCount, 0);
 
 		// Clean stop
 		handle.stop();
+		assert.strictEqual(service.getStatusBadge().syncMode, "offline_queued");
 		service = null;
+	});
+
+	it("7. Defers satellite mutations when Master schema version is incompatible", async () => {
+		service = new LanMeshService({
+			nodeId: "doctor-unit-3",
+			clinicId: "clinic-test-1",
+			role: "doctor",
+			appVersion: "2.4.0",
+			schemaVersion: 182,
+			apiPort: 4104,
+			udpPort: 4193,
+		});
+
+		const handshake = service.handleIncomingHandshake({
+			nodeId: "master-future",
+			clinicId: "clinic-test-1",
+			appVersion: "3.0.0",
+			schemaVersion: 999,
+			role: "master",
+			ip: "192.168.1.10",
+			port: 4100,
+			peerList: [],
+		});
+		assert.strictEqual(handshake.compatibility.compatible, false);
+
+		const result = await service.submitMutation({
+			entityKind: "appointment",
+			entityId: "app-deferred-1",
+			action: "create",
+			payload: { status: "planned" },
+		});
+		assert.strictEqual(result.applied, false);
+		assert.strictEqual(result.queuedOffline, true);
+		assert.strictEqual(service.getStatusBadge().queuedMutationsCount, 1);
 	});
 });

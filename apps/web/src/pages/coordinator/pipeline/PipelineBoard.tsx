@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { formatRub, PIPELINE_STAGES, STAGE_CONFIG } from "./types";
 import { PipelineCardItem } from "./PipelineCardItem";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface PipelineBoardProps {
 	data: PipelineResponse;
@@ -59,18 +60,18 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 					await onTransitionStage(card, targetStage);
 				}
 			}
-		} catch {
-			// ignore drag parse errors
+		} catch (dragErr: unknown) {
+			clientLogger.warn("[PipelineBoard] Failed to parse drag payload", dragErr);
 		}
 	};
 
 	if (isTotalEmpty) {
 		return (
 			<div
-				className="w-full p-8 sm:p-12 text-center bg-[var(--paper)] border border-dashed border-[var(--line)] rounded-2xl flex flex-col items-center justify-center gap-3 my-4 shadow-xs"
+				className="w-full p-5 sm:p-12 text-center bg-[var(--paper)] border border-dashed border-[var(--line)] rounded-2xl flex flex-col items-center justify-center gap-2.5 sm:gap-3 mt-2 sm:mt-4 mb-32 md:mb-4 shadow-xs"
 				data-testid="pipeline-global-empty-state"
 			>
-				<div className="w-12 h-12 rounded-2xl bg-[var(--teal,#0d9488)]/10 text-[var(--teal,#0d9488)] flex items-center justify-center">
+				<div className="w-12 h-12 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center">
 					<Layers className="w-6 h-6" />
 				</div>
 				<div className="space-y-1 max-w-md">
@@ -87,8 +88,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 						onClick={() => {
 							onCreateNewPlan?.();
 						}}
-						className="primary-button min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer"
-						style={{ borderRadius: "10px" }}
+						className="secondary-button min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
 						data-testid="pipeline-create-first-plan-btn"
 					>
 						<Plus className="w-4 h-4" />

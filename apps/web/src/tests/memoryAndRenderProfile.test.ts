@@ -15,6 +15,15 @@ import {
 	createEmptyCbctVolume,
 	disposeCbctVolume,
 } from "../components/radiology/cbctMprMath";
+import {
+	clearModalBackStack,
+	getModalBackStackDepth,
+	handleHardwareBackAction,
+	popModalBackHandler,
+	pushModalBackHandler,
+} from "../native/mobile/modalBackStack";
+import { UnifiedAudioClient } from "../services/voice/audioClient/unifiedAudioClientCore";
+import { VadDetector } from "../services/voice/audioClient/vadDetector";
 
 describe("Echelon 2: Memory Disposal & Render Profiling Invariants", () => {
 	// ── 1. WebGL & CBCT 20-Cycle Mount/Unmount Memory Disposal ──
@@ -131,127 +140,111 @@ describe("Echelon 2: Memory Disposal & Render Profiling Invariants", () => {
 	});
 
 	// ── 2. Speech Streaming Render Isolation ──
-	test("Speech Streaming Isolation: 50 speech chunks at 100ms update waveform without re-rendering root view", async () => {
-		let rootViewRenderCount = 0;
-		let scheduleGridRenderCount = 0;
-		let odontogramRenderCount = 0;
-		let waveformCanvasDrawCount = 0;
-		let transcriptChunkCount = 0;
-
-		class SpeechStreamSubscriptionManager {
-			private listeners: Array<(text: string, rms: number) => void> = [];
-
-			subscribe(cb: (text: string, rms: number) => void) {
-				this.listeners.push(cb);
-				return () => {
-					this.listeners = this.listeners.filter((l) => l !== cb);
-				};
-			}
-
-			pushChunk(text: string, rms: number) {
-				for (const listener of this.listeners) {
-					listener(text, rms);
-				}
-			}
-		}
-
-		const speechManager = new SpeechStreamSubscriptionManager();
-
-		// Root, ScheduleGrid and Odontogram render once at mount
-		rootViewRenderCount++;
-		scheduleGridRenderCount++;
-		odontogramRenderCount++;
-
-		// Waveform subscribes locally (Canvas direct render loop)
-		const unsubscribe = speechManager.subscribe((text, rms) => {
-			if (text) transcriptChunkCount++;
-			if (rms > 0) waveformCanvasDrawCount++;
-			// Isolated: Does NOT trigger parent re-renders!
+	test("Speech Streaming Isolation: 50 speech chunks update UnifiedAudioClient subscriber without extra work after unsubscribe", async () => {
+		const client = new UnifiedAudioClient({
+			preferredMode: "server_whisper",
+			autoFallback: false,
+			persistDraftKey: null,
+			vadOptions: {
+				enabled: true,
+				speechThresholdRms: 0.016,
+				silenceThresholdRms: 0.008,
+				silenceTimeoutMs: 5000,
+				maxSpeechDurationMs: 30000,
+			},
 		});
 
-		// 50 speech streaming frames from Gemini Live BiDi
+		let rmsUpdates = 0;
+		let speakingChunks = 0;
+		const pcmFrame = new Int16Array(160);
+
+		const unsubscribe = client.subscribe({
+			onRmsUpdate: (rms, isSpeaking) => {
+				rmsUpdates++;
+				if (rms > 0.1 && isSpeaking) speakingChunks++;
+			},
+		});
+
 		for (let i = 1; i <= 50; i++) {
-			speechManager.pushChunk(`слово-${i}`, 0.45 + (i % 5) * 0.1);
+			client.getVadDetector().processPcmFrame(pcmFrame, 0.45 + (i % 5) * 0.1);
 		}
 
-		unsubscribe();
+		assert.equal(rmsUpdates, 50, "Subscriber received all 50 audio RMS frames");
+		assert.equal(speakingChunks, 49, "Frames after speech onset report active speaking");
 
-		assert.equal(rootViewRenderCount, 1, "Root view must remain 1 render (never re-rendered by audio frames)");
-		assert.equal(scheduleGridRenderCount, 1, "ScheduleGrid must remain 1 render");
-		assert.equal(odontogramRenderCount, 1, "Odontogram must remain 1 render");
-		assert.equal(waveformCanvasDrawCount, 50, "Canvas waveform drew 50 frames smoothly");
-		assert.equal(transcriptChunkCount, 50, "Processed 50 speech tokens in memory");
+		unsubscribe();
+		client.getVadDetector().processPcmFrame(pcmFrame, 0.5);
+		assert.equal(rmsUpdates, 50, "Unsubscribed listener stops receiving frames immediately");
+
+		client.dispose();
 	});
 
 	// ── 2b. Voice State Equality & Quantization Invariants ──
-	test("Voice State Quantization: Minor RMS fluctuations do not trigger redundant state updates", () => {
-		let stateUpdateCount = 0;
-		let currentSpeaking = false;
-		let currentVolume = 0;
+	test("Voice State Quantization: VadDetector noise frames stay idle and speech onset flips speaking state", () => {
+		let speechStartCount = 0;
+		const vad = new VadDetector(
+			{
+				enabled: true,
+				speechThresholdRms: 0.016,
+				silenceThresholdRms: 0.008,
+				silenceTimeoutMs: 5000,
+				minSpeechDurationMs: 300,
+				maxSpeechDurationMs: 30000,
+			},
+			{
+				onSpeechStart: () => {
+					speechStartCount++;
+				},
+			},
+		);
 
-		const updateSpeaking = (nextSpeaking: boolean) => {
-			if (nextSpeaking !== currentSpeaking) {
-				currentSpeaking = nextSpeaking;
-				stateUpdateCount++;
-			}
-		};
-
-		const updateVolume = (nextRms: number) => {
-			const vol = Math.min(100, Math.round(nextRms * 250));
-			if (Math.abs(currentVolume - vol) >= 5) {
-				currentVolume = vol;
-				stateUpdateCount++;
-			}
-		};
-
-		// 10 minor noise updates below threshold (0.004 -> 0.006 -> 0.008 -> vol <= 2, diff < 5)
+		const frame = new Int16Array(160);
 		for (let i = 0; i < 10; i++) {
-			updateSpeaking(false);
-			updateVolume(0.004 + (i % 3) * 0.002);
+			vad.processPcmFrame(frame, 0.004 + (i % 3) * 0.002);
 		}
 
-		// Zero state updates triggered because noise is strictly under the 5-point threshold
-		assert.equal(stateUpdateCount, 0, "Noise fluctuation must not thrash state");
+		assert.equal(vad.getIsSpeaking(), false, "Background noise must not trigger speaking state");
+		assert.equal(speechStartCount, 0, "Zero speech start transitions for noise");
+		assert.equal(vad.getTotalBufferedSamples(), 0, "No audio buffered during noise");
 
-		// Actual speech begins (RMS jumps to 0.08 -> vol = 20)
-		updateSpeaking(true); // transition false -> true (+1)
-		updateVolume(0.08); // vol = 20, |0 - 20| = 20 >= 5 (+1)
-		assert.equal(currentSpeaking, true);
-		assert.equal(stateUpdateCount, 2, "Only real voice transition triggers state updates");
+		vad.processPcmFrame(frame, 0.08);
+		assert.equal(vad.getIsSpeaking(), true, "Speech RMS above adaptive threshold activates speaking state");
+		assert.equal(speechStartCount, 1, "Single speech start transition fired");
+		assert.equal(vad.getTotalBufferedSamples(), 160, "Active speech PCM frame buffered");
+
+		vad.dispose();
+		assert.equal(vad.getIsSpeaking(), false, "Dispose resets speaking state and clears timers");
+		assert.equal(vad.getTotalBufferedSamples(), 0);
 	});
 
 	// ── 3. Event Listener Teardown Verification ──
-	test("Event Listener Hygiene: Modal teardown removes 100% of global window listeners", () => {
-		const activeListeners = new Map<string, number>();
+	test("Event Listener Hygiene: modalBackStack LIFO push, back handling and cleanup leave zero handlers", () => {
+		clearModalBackStack();
+		assert.equal(getModalBackStackDepth(), 0);
 
-		const addMockListener = (type: string) => {
-			activeListeners.set(type, (activeListeners.get(type) || 0) + 1);
-		};
+		const closedIds: string[] = [];
+		const unregisterLow = pushModalBackHandler("modal-low", () => {
+			closedIds.push("modal-low");
+			return true;
+		}, 10);
+		const unregisterHigh = pushModalBackHandler("modal-high", () => {
+			closedIds.push("modal-high");
+			return true;
+		}, 20);
 
-		const removeMockListener = (type: string) => {
-			const count = activeListeners.get(type) || 0;
-			if (count <= 1) {
-				activeListeners.delete(type);
-			} else {
-				activeListeners.set(type, count - 1);
-			}
-		};
+		assert.equal(getModalBackStackDepth(), 2);
+		assert.equal(handleHardwareBackAction(), true);
+		assert.deepEqual(closedIds, ["modal-high"]);
+		assert.equal(getModalBackStackDepth(), 1);
 
-		// Modal opens and attaches listeners
-		addMockListener("keydown");
-		addMockListener("resize");
-		addMockListener("pointermove");
-		addMockListener("fullscreenchange");
+		assert.equal(popModalBackHandler("modal-low"), true);
+		assert.equal(getModalBackStackDepth(), 0);
+		assert.equal(handleHardwareBackAction(), false);
 
-		assert.equal(activeListeners.size, 4);
-
-		// Modal unmounts
-		removeMockListener("keydown");
-		removeMockListener("resize");
-		removeMockListener("pointermove");
-		removeMockListener("fullscreenchange");
-
-		assert.equal(activeListeners.size, 0, "Zero hanging global event listeners on unmount");
+		unregisterHigh();
+		unregisterLow();
+		clearModalBackStack();
+		assert.equal(getModalBackStackDepth(), 0);
 	});
 });
 

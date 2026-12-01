@@ -416,9 +416,9 @@ export function createBridgeTreatment(
 	);
 
 	// 1. A bridge cannot have floating pontics on both terminal ends (bilateral floating cantilever)
-	const firstSpanTooth = sortedByArch[0]!;
-	const lastSpanTooth = sortedByArch[sortedByArch.length - 1]!;
-	if (firstSpanTooth.role === "pontic" && lastSpanTooth.role === "pontic") {
+	const firstSpanTooth = sortedByArch[0];
+	const lastSpanTooth = sortedByArch[sortedByArch.length - 1];
+	if (firstSpanTooth && lastSpanTooth && firstSpanTooth.role === "pontic" && lastSpanTooth.role === "pontic") {
 		throw new Error(
 			"Bridge prosthesis must have abutments (pillars) on terminal ends; floating pontics on both ends are clinically invalid",
 		);
@@ -426,7 +426,8 @@ export function createBridgeTreatment(
 
 	// 2. Cantilever pontic on terminal end must be supported by an immediate adjacent pillar
 	for (let i = 0; i < sortedByArch.length; i++) {
-		const current = sortedByArch[i]!;
+		const current = sortedByArch[i];
+		if (!current) continue;
 		if (current.role === "pontic") {
 			const prev = sortedByArch[i - 1];
 			const next = sortedByArch[i + 1];

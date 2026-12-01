@@ -53,9 +53,13 @@ import {
 import { db, dbRaw } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 
-const SAMPLE_DICOM_PATH = fsSync.existsSync(path.resolve(process.cwd(), ".data/dicom/test.dcm"))
+const SAMPLE_DICOM_LOCATION = fsSync.existsSync(path.resolve(process.cwd(), ".data/dicom/test.dcm"))
 	? path.resolve(process.cwd(), ".data/dicom/test.dcm")
 	: path.resolve(process.cwd(), "../../.data/dicom/test.dcm");
+
+function loadSampleDicomBinary(): Buffer {
+	return fsSync.readFileSync(SAMPLE_DICOM_LOCATION);
+}
 const TEST_ORG_ID = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
 const TEST_PATIENT_ID = "11111111-2222-3333-4444-555555555555";
 
@@ -131,7 +135,7 @@ function setupDbMock(
 }
 
 test("1. Парсинг подлинного DICOM образца из .data/dicom/test.dcm", async () => {
-	const dicomBuffer = await fs.readFile(SAMPLE_DICOM_PATH);
+	const dicomBuffer = loadSampleDicomBinary();
 	assert.ok(dicomBuffer.length > 100000, "Файл образца должен быть не менее 100 КБ");
 
 	const metadata = parseDicomIngestBuffer(dicomBuffer);
@@ -381,12 +385,12 @@ test("5. Полный сетевой протокол Upper Layer: C-ECHO SCP и
 });
 
 test("6. Сквозной инжест реального DICOM буфера через DicomStudyIngestService", async (t) => {
-	let insertedStudyValues: any = null;
+	let insertedStudyValues: unknown = null;
 	setupDbMock(t, (vals) => {
 		insertedStudyValues = vals;
 	});
 
-	const dicomBuffer = await fs.readFile(SAMPLE_DICOM_PATH);
+	const dicomBuffer = loadSampleDicomBinary();
 
 	const result = await dicomStudyIngestService.ingestBuffer(dicomBuffer, {
 		organizationId: TEST_ORG_ID,

@@ -453,9 +453,10 @@ export class CrdtSyncEngine {
 			entityKind: item.entityKind,
 			entityId: item.entityId,
 			action: item.action,
-			payload: (typeof item.payload === "object" && item.payload !== null)
-				? (item.payload as Record<string, unknown>)
-				: { value: item.payload },
+			payload:
+				typeof item.payload === "object" && item.payload !== null && !Array.isArray(item.payload)
+					? Object.fromEntries(Object.entries(item.payload))
+					: { value: item.payload },
 			updatedAt: item.createdAtIso,
 			...(item.mutationVector ? { mutationVector: item.mutationVector } : {}),
 			...(item.vectorClock ? { vectorClock: item.vectorClock } : {}),

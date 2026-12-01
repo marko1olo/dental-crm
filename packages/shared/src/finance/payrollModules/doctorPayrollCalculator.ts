@@ -68,7 +68,7 @@ export function calculateDoctorPeriodPayroll(
 
 	const unallocatedLabDeduction = Math.max(0, input.unallocatedLabKop ?? 0);
 	const preGuaranteePayout = earnedBaseCommission + serviceSummary.earnedRetail + kpiBonusEarned + manualAdj - totalRefundClawbackKop - unallocatedLabDeduction;
-	const { grossPayout, guaranteeApplied } = applyMinimumGuarantee(
+	const { grossPayout, signedPayout, guaranteeApplied } = applyMinimumGuarantee(
 		preGuaranteePayout,
 		preset.minGuaranteeMonthlyKop,
 		isChairRental,
@@ -89,7 +89,7 @@ export function calculateDoctorPeriodPayroll(
 	const priorDebtDeductedKop = Math.min(netAfterTaxKop, priorDebtCarryOverKop);
 	const netToDoctor = Math.max(0, netAfterTaxKop - priorDebtDeductedKop);
 	const advancePayoutKop = Math.max(0, Math.round(input.advancePayoutKop ?? 0));
-	const preGuaranteeDeficitKop = !guaranteeApplied && preGuaranteePayout < 0 ? preGuaranteePayout : 0;
+	const preGuaranteeDeficitKop = signedPayout < 0 ? signedPayout : 0;
 	const signedNetBalanceKop =
 		preGuaranteeDeficitKop < 0
 			? preGuaranteeDeficitKop - advancePayoutKop - priorDebtCarryOverKop

@@ -170,12 +170,15 @@ describe("Domain 60 Dental Lab Fixer Verification Suite", () => {
 
 	describe("SEV-2.2 — SEV-2.4 & SEV-3.3: Drizzle Schema Relational Integrity", () => {
 		it("contains parentLabOrderId, warrantyLiabilityType, remakeReason, fittingAppointmentId and laboratoryId columns", () => {
-			assert.ok(labOrders.parentLabOrderId, "Column parentLabOrderId must exist in labOrders");
-			assert.ok(labOrders.warrantyLiabilityType, "Column warrantyLiabilityType must exist in labOrders");
-			assert.ok(labOrders.remakeReason, "Column remakeReason must exist in labOrders");
-			assert.ok(labOrders.fittingAppointmentId, "Column fittingAppointmentId must exist in labOrders");
-			assert.ok(labOrders.laboratoryId, "Column laboratoryId must exist in labOrders");
-			assert.ok(labOrders.doctorId, "Column doctorId must exist in labOrders");
+			assert.equal(labOrders.parentLabOrderId.name, "parent_lab_order_id");
+			assert.equal(labOrders.parentLabOrderId.dataType, "string");
+			assert.equal(labOrders.warrantyLiabilityType.name, "warranty_liability_type");
+			assert.equal(labOrders.remakeReason.name, "remake_reason");
+			assert.equal(labOrders.fittingAppointmentId.name, "fitting_appointment_id");
+			assert.equal(labOrders.laboratoryId.name, "laboratory_id");
+			assert.equal(labOrders.doctorId.name, "doctor_id");
+			assert.equal(labOrders.priceKopecks.dataType, "number");
+			assert.equal(labOrders.isWarranty.notNull, true);
 		});
 
 		it("accepts patch input with new relational columns", () => {

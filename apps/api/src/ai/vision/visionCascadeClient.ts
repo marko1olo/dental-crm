@@ -42,8 +42,34 @@ export interface VisionChatCompletionResponse {
 	}>;
 }
 
-export interface VisionHttpError extends Error {
-	statusCode?: number;
+export class VisionHttpError extends Error {
+	readonly statusCode: number;
+
+	constructor(message: string, statusCode: number) {
+		super(message);
+		this.name = "VisionHttpError";
+		this.statusCode = statusCode;
+	}
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function safeReadVisionErrorText(resp: Response): Promise<string> {
+	try {
+		return await resp.text();
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), status: resp.status }, "Failed to read vision error response text");
+		return resp.statusText;
+	}
+}
+
+function extractChoiceContent(data: unknown): string {
+	if (!isPlainRecord(data) || !Array.isArray(data.choices)) return "";
+	const firstChoice = data.choices[0];
+	if (!isPlainRecord(firstChoice) || !isPlainRecord(firstChoice.message)) return "";
+	return typeof firstChoice.message.content === "string" ? firstChoice.message.content : "";
 }
 
 /**
@@ -88,16 +114,12 @@ export async function callVisionModel(
 	);
 
 	if (!resp.ok) {
-		const errText = await resp.text().catch(() => resp.statusText);
-		const err = new Error(
-			`${slot.provider.toUpperCase()} ${resp.status}: ${errText}`,
-		) as VisionHttpError;
-		err.statusCode = resp.status;
-		throw err;
+		const errText = await safeReadVisionErrorText(resp);
+		throw new VisionHttpError(`${slot.provider.toUpperCase()} ${resp.status}: ${errText}`, resp.status);
 	}
 
-	const data = (await resp.json()) as VisionChatCompletionResponse;
-	const content: string = data?.choices?.[0]?.message?.content ?? "";
+	const data: unknown = await resp.json();
+	const content = extractChoiceContent(data);
 	if (!content || content.length < 20) {
 		throw new Error(`${slot.provider.toUpperCase()} returned empty content`);
 	}
@@ -154,8 +176,7 @@ export async function runCascade(
 					"Response too short, trying next provider slot",
 				);
 			} catch (err: unknown) {
-				const httpErr = err as VisionHttpError | undefined;
-				const statusCode: number = typeof httpErr?.statusCode === "number" ? httpErr.statusCode : 0;
+				const statusCode = err instanceof VisionHttpError ? err.statusCode : 0;
 				recordProviderKeyFailure(providerId, candidate, err);
 				triedFingerprints.add(candidate.fingerprint);
 
@@ -184,17 +205,19 @@ export function extractJson(text: string): Record<string, unknown> {
 	const cleaned = text.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
 
 	try {
-		return JSON.parse(cleaned) as Record<string, unknown>;
-	} catch {
-		/* continue */
+		const parsed: unknown = JSON.parse(cleaned);
+		if (isPlainRecord(parsed)) return parsed;
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Direct JSON parse of vision response failed; scanning for object block");
 	}
 
 	const match = cleaned.match(/\{[\s\S]*\}/);
 	if (match) {
 		try {
-			return JSON.parse(match[0]) as Record<string, unknown>;
-		} catch {
-			/* continue */
+			const parsed: unknown = JSON.parse(match[0]);
+			if (isPlainRecord(parsed)) return parsed;
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err) }, "Extracted JSON block parse failed");
 		}
 	}
 

@@ -83,7 +83,7 @@ test("routeFactories perimeter fails closed (401/403) on unauthenticated calls &
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/inquisition/charge",
-		permission: "billing.write",
+		permission: "finance.write",
 		bodySchema: z.object({ amountKopecks: z.number().int().positive() }).strict(),
 		handler: async () => {
 			handlerReached = true;

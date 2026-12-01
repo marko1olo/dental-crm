@@ -8,7 +8,7 @@
  */
 
 import assert from "node:assert/strict";
-import test, { beforeEach, describe } from "node:test";
+import test, { afterEach, beforeEach, describe } from "node:test";
 import {
 	handleManageTask,
 	handleRunWorkstationCommand,
@@ -29,8 +29,20 @@ const DESKTOP_CTX: DentalToolContext = {
 };
 
 describe("Desktop Agent Harness — Процессы и Менеджер Задач (Task Engine)", () => {
+	let prevIsDesktopExe: string | undefined;
+
 	beforeEach(() => {
 		workstationTasks.clear();
+		prevIsDesktopExe = process.env.IS_DESKTOP_EXE;
+		process.env.IS_DESKTOP_EXE = "true";
+	});
+
+	afterEach(() => {
+		if (prevIsDesktopExe === undefined) {
+			delete process.env.IS_DESKTOP_EXE;
+		} else {
+			process.env.IS_DESKTOP_EXE = prevIsDesktopExe;
+		}
 	});
 
 	test("run_workstation_command: синхронное выполнение быстрой команды", async () => {
@@ -132,8 +144,20 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 });
 
 describe("Desktop Agent Harness — Планировщик Таймеров (Schedule Engine)", () => {
+	let prevIsDesktopExe: string | undefined;
+
 	beforeEach(() => {
 		workstationSchedules.clear();
+		prevIsDesktopExe = process.env.IS_DESKTOP_EXE;
+		process.env.IS_DESKTOP_EXE = "true";
+	});
+
+	afterEach(() => {
+		if (prevIsDesktopExe === undefined) {
+			delete process.env.IS_DESKTOP_EXE;
+		} else {
+			process.env.IS_DESKTOP_EXE = prevIsDesktopExe;
+		}
 	});
 
 	test("schedule: установка однократного таймера durationSeconds", async () => {

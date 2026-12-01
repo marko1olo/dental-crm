@@ -29,69 +29,70 @@ export class D4wXmlTokenizer {
   			const isSelfClosing = Boolean(match[4]);
   			const textContent = match[5];
   
-  			if (rawTagName) {
-  				const tagName = rawTagName
-  					.split(":")
-  					.pop()!
-  					.toLowerCase();
-  
-  				if (isClosing) {
-  					if (stack.length > 1) {
-  						stack.pop();
-  					}
-  				} else {
-  					const node: XmlNode = {
-  						name: tagName,
-  						attributes:
-  							D4wXmlTokenizer.parseAttributes(rawAttrs),
-  						text: "",
-  						children: [],
-  					};
-  
-  					if (stack.length > 0) {
-  						const parent = stack[stack.length - 1];
-  						if (parent) parent.children.push(node);
-  					} else {
-  						root = node;
-  					}
-  
-  					if (!isSelfClosing) {
-  						stack.push(node);
-  					}
-  				}
-  			} else if (textContent) {
-  				const cleanText = textContent.trim();
-  				if (cleanText && stack.length > 0) {
-  					const current = stack[stack.length - 1];
-  					if (current) {
-  						const unescaped =
-  							D4wXmlTokenizer.unescapeXml(cleanText);
-  						current.text = current.text
-  							? `${current.text} ${unescaped}`
-  							: unescaped;
-  					}
-  				}
-  			}
-  		}
-  
-  		if (!root) {
-  			return { name: "root", attributes: {}, text: "", children: [] };
-  		}
-  
-  		return root;
-  	}
-  
-  	public static parseAttributes(rawAttrs: string): Record<string, string> {
-  		const result: Record<string, string> = {};
-  		const attrRegex = /([a-zA-Z0-9_:.-]+)=["']([^"']*)["']/g;
-  		let m: RegExpExecArray | null = null;
-  		while ((m = attrRegex.exec(rawAttrs)) !== null) {
-  			const key = (m[1] ?? "")
-  				.split(":")
-  				.pop()!
-  				.toLowerCase();
-  			result[key] = D4wXmlTokenizer.unescapeXml(m[2] ?? "");
-  		}
+			if (rawTagName) {
+				const tagName = (rawTagName
+					.split(":")
+					.pop() ?? rawTagName)
+					.toLowerCase();
+
+				if (isClosing) {
+					if (stack.length > 1) {
+						stack.pop();
+					}
+				} else {
+					const node: XmlNode = {
+						name: tagName,
+						attributes:
+							D4wXmlTokenizer.parseAttributes(rawAttrs),
+						text: "",
+						children: [],
+					};
+
+					if (stack.length > 0) {
+						const parent = stack[stack.length - 1];
+						if (parent) parent.children.push(node);
+					} else {
+						root = node;
+					}
+
+					if (!isSelfClosing) {
+						stack.push(node);
+					}
+				}
+			} else if (textContent) {
+				const cleanText = textContent.trim();
+				if (cleanText && stack.length > 0) {
+					const current = stack[stack.length - 1];
+					if (current) {
+						const unescaped =
+							D4wXmlTokenizer.unescapeXml(cleanText);
+						current.text = current.text
+							? `${current.text} ${unescaped}`
+							: unescaped;
+					}
+				}
+			}
+		}
+
+		if (!root) {
+			return { name: "root", attributes: {}, text: "", children: [] };
+		}
+
+		return root;
+	}
+
+	public static parseAttributes(rawAttrs: string): Record<string, string> {
+		const result: Record<string, string> = {};
+		const attrRegex = /([a-zA-Z0-9_:.-]+)=["']([^"']*)["']/g;
+		let m: RegExpExecArray | null = null;
+		while ((m = attrRegex.exec(rawAttrs)) !== null) {
+			const rawAttrName = m[1] ?? "";
+			const key = (rawAttrName
+				.split(":")
+				.pop() ?? rawAttrName)
+				.toLowerCase();
+			result[key] = D4wXmlTokenizer.unescapeXml(m[2] ?? "");
+		}
   		return result;
   	}
   

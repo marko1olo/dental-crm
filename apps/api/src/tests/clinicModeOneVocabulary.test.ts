@@ -33,10 +33,8 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { sql } from "drizzle-orm";
 
 import { clinicModeSchema } from "@dental/shared";
 /*
@@ -47,18 +45,13 @@ import {
 	clinicCapabilities,
 	clinicModes,
 } from "../../../web/src/lib/clinicCapabilities.js";
+import { dbRaw } from "../db/client.js";
 import { DEFAULT_CLINIC_MODE, organizations } from "../db/schema.js";
-
-const MIGRATION_PATH = join(
-	dirname(fileURLToPath(import.meta.url)),
-	"..",
-	"..",
-	"drizzle",
-	"0140_clinic_mode_one_vocabulary.sql",
-);
+import { fixtureUuid } from "./support/fixtureOrganizations.js";
 
 /** Словарь-эталон. Всё остальное в программе обязано лежать внутри него. */
 const VOCABULARY: readonly string[] = clinicModeSchema.options;
+const PROBE_ORG_ID = fixtureUuid("clinicModeOneVocabulary", 1);
 
 test("умолчание колонки clinic_mode лежит внутри перечисления режимов", () => {
 	/*
@@ -74,9 +67,10 @@ test("умолчание колонки clinic_mode лежит внутри пе
 		"string",
 		"у колонки clinic_mode пропало значение по умолчанию — организация родится с пустым режимом",
 	);
+	if (typeof columnDefault !== "string") return;
 	assert.ok(
-		VOCABULARY.includes(columnDefault as string),
-		`умолчание колонки «${String(columnDefault)}» вне словаря режимов [${VOCABULARY.join(", ")}] — ` +
+		VOCABULARY.includes(columnDefault),
+		`умолчание колонки «${columnDefault}» вне словаря режимов [${VOCABULARY.join(", ")}] — ` +
 			"каждая новая клиника рождается вне контракта, ровно как со значением 'demo'",
 	);
 	assert.equal(
@@ -89,117 +83,109 @@ test("умолчание колонки clinic_mode лежит внутри пе
 	assert.equal(clinicModeSchema.parse(columnDefault), DEFAULT_CLINIC_MODE);
 });
 
-/*
- * ЗДЕСЬ СТОЯЛА ПРОВЕРКА ВЫВОДА РЕЖИМА ИЗ ОТВЕТОВ МАСТЕРА ПЕРВОГО ЗАПУСКА, и она
- * снята вместе со своей целью. Функция clinicModeFromOnboarding жила в
- * routes/workspaceProfile.ts ради единственного вызова — маршрута
- * POST /api/workspace/onboarding/complete, у которого не осталось ни одного
- * писателя после удаления недостижимого семишагового мастера. Маршрут удалён,
- * разбор стоит на его месте; держать протестированную функцию без вызова значило
- * бы охранять фасад.
- *
- * Инвариант при этом НЕ ослаблен, он переехал ближе к живому коду: у колонок
- * clinic_mode и clinic_schedule должно быть по одному писателю, и словарь
- * проверяется у него. Держит это tests/clinicScheduleSingleWriter.test.ts.
- * Два оставшихся здесь утверждения — умолчание колонки внутри словаря и запрет
- * миграции 0140 на всё вне словаря — закрывают базу, а не писателя, и остаются.
- */
-
-test("миграция 0140 запрещает базе хранить что-либо вне словаря", () => {
-	/*
-	 * ЗАЧЕМ ЧИТАТЬ SQL ТЕКСТОМ. Молчаливая подмена при чтении
-	 * (`clinicModeSchema.catch("one_chair")`) — единственное, что прятало дефект всю
-	 * кампанию, и подмена никуда не денется, пока колонка остаётся свободным text.
-	 * Ограничение в базе делает эту ветку НЕДОСТИЖИМОЙ: значение вне словаря падает
-	 * в момент записи и с именем виноватого. Проверять надо, что список в
-	 * ограничении СОВПАДАЕТ со словарём, иначе появится четвёртый словарь — уже в
-	 * SQL, где ни один тип его не поймает.
-	 */
-	const sql = readFileSync(MIGRATION_PATH, "utf8");
-
-	const check = /CHECK\s*\(\s*"clinic_mode"\s+IN\s*\(([^)]*)\)/i.exec(sql);
+test("ограничение PG18 (миграция 0140) запрещает базе хранить что-либо вне словаря", async () => {
+	// 1. Проверяем реальный CHECK-констрейнт и DEFAULT в системном каталоге PostgreSQL 18
+	const constraintRows = await dbRaw.execute<{
+		conname: string;
+		definition: string;
+	}>(sql`
+		SELECT conname, pg_get_constraintdef(oid) AS definition
+		FROM pg_constraint
+		WHERE conrelid = 'organizations'::regclass
+		  AND conname = 'organizations_clinic_mode_known'
+		LIMIT 1
+	`);
+	const constraint = constraintRows.rows[0];
 	assert.ok(
-		check,
-		"в миграции 0140 нет ограничения CHECK на clinic_mode — колонка остаётся свободным text",
+		constraint,
+		"в живой БД PG18 отсутствует CHECK-ограничение organizations_clinic_mode_known",
 	);
-
-	/* Список внутри IN(...) — группа 1; без проверки она имеет тип string | undefined. */
-	const constrainedList = check[1];
-	assert.ok(
-		constrainedList,
-		"в ограничении CHECK на clinic_mode пустой список значений",
-	);
-
-	const constrained = [...constrainedList.matchAll(/'([^']+)'/g)].map(
-		(match) => {
-			const value = match[1];
-			assert.ok(
-				value,
-				"в списке значений ограничения CHECK нашлась пустая кавычка",
-			);
-			return value;
-		},
-	);
+	const constrainedValues = [...constraint.definition.matchAll(/'([^']+)'/g)]
+		.map((m) => m[1])
+		.filter((v): v is string => typeof v === "string" && v.length > 0);
 	assert.deepEqual(
-		[...constrained].sort(),
+		[...constrainedValues].sort(),
 		[...VOCABULARY].sort(),
-		"список значений в ограничении базы разошёлся со словарём clinicModeSchema",
+		"список допустимых значений clinic_mode в PG18 разошёлся со словарём clinicModeSchema",
 	);
 
-	const migratedDefault =
-		/ALTER\s+COLUMN\s+"clinic_mode"\s+SET\s+DEFAULT\s+'([^']+)'/i.exec(sql);
+	const defaultRows = await dbRaw.execute<{ column_default: string | null }>(sql`
+		SELECT column_default
+		FROM information_schema.columns
+		WHERE table_schema = 'public'
+		  AND table_name = 'organizations'
+		  AND column_name = 'clinic_mode'
+		LIMIT 1
+	`);
+	const pgDefault = defaultRows.rows[0]?.column_default ?? "";
 	assert.ok(
-		migratedDefault,
-		"миграция 0140 не переставляет умолчание колонки — оно осталось 'demo'",
-	);
-	assert.equal(
-		migratedDefault[1],
-		DEFAULT_CLINIC_MODE,
-		"умолчание в миграции разошлось с DEFAULT_CLINIC_MODE",
-	);
-	assert.ok(
-		VOCABULARY.includes(migratedDefault[1]),
-		"умолчание в миграции вне словаря",
+		pgDefault.includes(`'${DEFAULT_CLINIC_MODE}'`),
+		`DEFAULT колонки clinic_mode в PG18 («${pgDefault}») разошёлся с '${DEFAULT_CLINIC_MODE}'`,
 	);
 
-	/*
-	 * Правило переноса существующих строк обязано присваивать только значения из
-	 * словаря. Разбирается CASE, а не весь файл: в пояснении сверху словари-предки
-	 * ('demo', 'single', 'network') упомянуты намеренно, и запрет на них в тексте
-	 * комментария сделал бы тест неверным.
-	 */
-	const updateCase = /SET\s+clinic_mode\s*=\s*CASE([\s\S]*?)END/i.exec(sql);
-	assert.ok(
-		updateCase,
-		"в миграции 0140 нет правила переноса существующих строк",
-	);
+	// 2. Проверяем в откатываемой транзакции, что PG18 физически отклоняет невалидные режимы (23514)
+	//    и принимает каждый канонический режим из VOCABULARY.
+	const ROLLBACK_SENTINEL = "__VOCAB_PROBE_ROLLBACK__";
+	try {
+		await dbRaw.transaction(async (tx) => {
+			await tx.execute(
+				sql`SELECT set_config('app.current_tenant', ${PROBE_ORG_ID}, true)`,
+			);
 
-	/* Тело CASE — группа 1; проверяется отдельно, иначе тип остаётся string | undefined. */
-	const caseBody = updateCase[1];
-	assert.ok(
-		caseBody,
-		"правило переноса существующих строк в миграции 0140 пустое",
-	);
+			for (const invalidMode of ["demo", "single", "network"]) {
+				await tx.execute(sql`SAVEPOINT vocab_invalid_probe`);
+				let rejectedWithCheck = false;
+				try {
+					await tx.execute(sql`
+						INSERT INTO organizations (id, name, clinic_mode)
+						VALUES (${PROBE_ORG_ID}::uuid, 'Vocab Probe', ${invalidMode})
+					`);
+				} catch (err) {
+					const pgCode =
+						typeof err === "object" && err !== null && "code" in err
+							? String((err as { code: unknown }).code)
+							: "";
+					const causeCode =
+						typeof err === "object" &&
+						err !== null &&
+						"cause" in err &&
+						typeof (err as { cause: unknown }).cause === "object" &&
+						(err as { cause: unknown }).cause !== null &&
+						"code" in ((err as { cause: Record<string, unknown> }).cause)
+							? String((err as { cause: { code: unknown } }).cause.code)
+							: "";
+					assert.ok(
+						pgCode === "23514" || causeCode === "23514",
+						`ожидался SQLSTATE 23514 (CHECK violation) для режима '${invalidMode}', получено: ${String(err)}`,
+					);
+					rejectedWithCheck = true;
+				}
+				await tx.execute(sql`ROLLBACK TO SAVEPOINT vocab_invalid_probe`);
+				await tx.execute(sql`RELEASE SAVEPOINT vocab_invalid_probe`);
+				assert.equal(
+					rejectedWithCheck,
+					true,
+					`PG18 пропустила недопустимый режим '${invalidMode}'`,
+				);
+			}
 
-	for (const [, assigned] of caseBody.matchAll(/THEN\s+'([^']+)'/g)) {
-		assert.ok(
-			assigned,
-			"в ветке THEN правила переноса не разобралось присваиваемое значение",
-		);
-		assert.ok(
-			VOCABULARY.includes(assigned),
-			`правило переноса присваивает «${assigned}» вне словаря`,
-		);
-	}
-	for (const [, assigned] of caseBody.matchAll(/ELSE\s+'([^']+)'/g)) {
-		assert.ok(
-			assigned,
-			"в ветке ELSE правила переноса не разобралось присваиваемое значение",
-		);
-		assert.ok(
-			VOCABULARY.includes(assigned),
-			`ветка ELSE правила переноса присваивает «${assigned}» вне словаря`,
-		);
+			for (const validMode of VOCABULARY) {
+				await tx.execute(sql`SAVEPOINT vocab_valid_probe`);
+				await tx.execute(sql`
+					INSERT INTO organizations (id, name, clinic_mode)
+					VALUES (${PROBE_ORG_ID}::uuid, 'Vocab Probe', ${validMode})
+					ON CONFLICT (id) DO UPDATE SET clinic_mode = EXCLUDED.clinic_mode
+				`);
+				await tx.execute(sql`ROLLBACK TO SAVEPOINT vocab_valid_probe`);
+				await tx.execute(sql`RELEASE SAVEPOINT vocab_valid_probe`);
+			}
+
+			throw new Error(ROLLBACK_SENTINEL);
+		});
+	} catch (err) {
+		if (!(err instanceof Error && err.message === ROLLBACK_SENTINEL)) {
+			throw err;
+		}
 	}
 });
 

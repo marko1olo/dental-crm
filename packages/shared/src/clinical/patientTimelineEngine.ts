@@ -273,7 +273,7 @@ export function groupTimelineEntriesByDate(
 		const dt = new Date(entry.occurredAt);
 		const dateKey = Number.isNaN(dt.getTime())
 			? "unknown-date"
-			: dt.toISOString().split("T")[0]!;
+			: (dt.toISOString().split("T")[0] ?? "unknown-date");
 
 		const list = map.get(dateKey) ?? [];
 		list.push(entry);
@@ -285,7 +285,7 @@ export function groupTimelineEntriesByDate(
 	);
 
 	return keys.map((dateKey) => {
-		const list = map.get(dateKey)!;
+		const list = map.get(dateKey) ?? [];
 		list.sort((a, b) => {
 			const tA = new Date(a.occurredAt).getTime();
 			const tB = new Date(b.occurredAt).getTime();

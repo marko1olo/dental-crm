@@ -170,17 +170,24 @@ describe("2. Дата рождения и разрешение коллизий 
 });
 
 describe("3. Safe UUID handling: защита от сбоев PostgreSQL 22P02", () => {
-	it("Валидатор UUID различает реальный UUID и произвольный номер карты/ID аппарата", () => {
-		const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+	it("rebindStudyToPatient и unbindStudy отклоняют произвольные номера карт/ID аппаратов до обращения к PostgreSQL", async () => {
+		const nonUuidIds = ["VATECH-9941", "CARD-00124", "12345678", "EZDENT_PAT_88"];
+		const validUuid = "01900000-0000-7000-8000-000000000001";
 
-		assert.strictEqual(UUID_PATTERN.test("01a00000-0000-0000-0000-000000000001"), true);
-		assert.strictEqual(UUID_PATTERN.test("e8b8c2a4-1234-4567-89ab-cdef01234567"), true);
-
-		// Не-UUID строки томографов: НЕ должны передаваться в `eq(schema.patients.id, chartNumber)`
-		assert.strictEqual(UUID_PATTERN.test("VATECH-9941"), false);
-		assert.strictEqual(UUID_PATTERN.test("CARD-00124"), false);
-		assert.strictEqual(UUID_PATTERN.test("12345678"), false);
-		assert.strictEqual(UUID_PATTERN.test("EZDENT_PAT_88"), false);
+		for (const rawId of nonUuidIds) {
+			await assert.rejects(
+				() => rebindStudyToPatient(validUuid, rawId, validUuid),
+				{ message: /Невалидный UUID/ },
+			);
+			await assert.rejects(
+				() => rebindStudyToPatient(validUuid, validUuid, rawId),
+				{ message: /Невалидный UUID/ },
+			);
+			await assert.rejects(
+				() => unbindStudy(validUuid, rawId),
+				{ message: /Невалидный UUID/ },
+			);
+		}
 	});
 });
 

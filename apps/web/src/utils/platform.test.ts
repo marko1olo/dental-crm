@@ -91,13 +91,22 @@ describe("Unified Multi-Runtime Platform Suite", () => {
 
 	it("5. Safe area insets return numeric bounds without throwing", () => {
 		const insets = getSafeAreaInsets();
-		expect(typeof insets.top).toBe("number");
-		expect(typeof insets.right).toBe("number");
-		expect(typeof insets.bottom).toBe("number");
-		expect(typeof insets.left).toBe("number");
+		expect(Number.isFinite(insets.top)).toBe(true);
+		expect(Number.isFinite(insets.right)).toBe(true);
+		expect(Number.isFinite(insets.bottom)).toBe(true);
+		expect(Number.isFinite(insets.left)).toBe(true);
+		expect(insets.top).toBeGreaterThanOrEqual(0);
+		expect(insets.bottom).toBeGreaterThanOrEqual(0);
 	});
 
-	it("6. Online state detection returns boolean", () => {
-		expect(typeof isNetworkOnline()).toBe("boolean");
+	it("6. Online state detection reflects capability overrides and browser status", () => {
+		setMockPlatform({ isOnline: false });
+		expect(isNetworkOnline()).toBe(false);
+
+		setMockPlatform({ isOnline: true });
+		expect(isNetworkOnline()).toBe(true);
+
+		setMockPlatform(null);
+		expect([true, false]).toContain(isNetworkOnline());
 	});
 });

@@ -75,7 +75,8 @@ export function loadPendingSpeechChunksFromLocalStorage(
 			safeLocalStorageRemoveItem(pendingSpeechChunkQueueKey);
 		}
 		return queue;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[chunkStreamingPipeline] Failed to read pending speech chunks from localStorage:", err);
 		return [];
 	}
 }
@@ -114,12 +115,9 @@ export async function readPendingSpeechChunksFromIndexedDb(
 	const queue: PendingSpeechChunk[] = [];
 	const staleIds: string[] = [];
 	for (const value of values) {
-		const id =
-			value &&
-			typeof value === "object" &&
-			typeof (value as Partial<PendingSpeechChunk>).id === "string"
-				? (value as Partial<PendingSpeechChunk>).id
-				: null;
+		const rawId =
+			value && typeof value === "object" ? Reflect.get(value, "id") : null;
+		const id = typeof rawId === "string" ? rawId : null;
 		const normalized = normalizePendingSpeechChunk(
 			value,
 			normalizedOrganizationId,
@@ -130,7 +128,7 @@ export async function readPendingSpeechChunksFromIndexedDb(
 		} else if (
 			id &&
 			(!isPendingSpeechChunk(value) ||
-				!localSavedAtFresh((value as PendingSpeechChunk).queuedAt, speechAudioQueueRetentionMs))
+				!localSavedAtFresh(value.queuedAt, speechAudioQueueRetentionMs))
 		) {
 			staleIds.push(id);
 		}
@@ -234,12 +232,13 @@ export async function migrateSpeechChunksFromLocalStorage(
 	if (!legacyQueue.length || !speechChunkIndexedDbAvailable()) return;
 	const existing = await readPendingSpeechChunksFromIndexedDb(
 		normalizedOrganizationId,
-	).catch((err) => {
+	).catch((err: unknown) => {
 		logger.error("[Dente] read speech chunks error:", err);
+		const rawStatus = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения очереди аудиофрагментов",
-				(err as { status?: number })?.status ?? null,
+				typeof rawStatus === "number" ? rawStatus : null,
 			),
 			"error",
 		);
@@ -268,7 +267,8 @@ export async function loadPendingSpeechChunks(
 	try {
 		await migrateSpeechChunksFromLocalStorage(organizationId);
 		return await readPendingSpeechChunksFromIndexedDb(organizationId);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[chunkStreamingPipeline] IDB speech chunks read failed, using localStorage fallback:", err);
 		return loadPendingSpeechChunksFromLocalStorage(organizationId);
 	}
 }
@@ -297,8 +297,9 @@ export async function queuePendingSpeechChunk(
 			if (normalizedOrganizationId)
 				safeLocalStorageRemoveItem(pendingSpeechChunkQueueKey);
 			return queued;
-		} catch {
+		} catch (err: unknown) {
 			// Fall through to the small legacy fallback. It may reject instead of silently dropping audio.
+			logger.warn("[chunkStreamingPipeline] IDB queuePendingSpeechChunk failed, falling back to localStorage:", err);
 		}
 	}
 	try {
@@ -310,7 +311,8 @@ export async function queuePendingSpeechChunk(
 			normalizedOrganizationId,
 		);
 		return queued;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[chunkStreamingPipeline] Failed to persist speech chunk to localStorage fallback:", err);
 		return null;
 	}
 }
@@ -323,8 +325,9 @@ export async function removePendingSpeechChunkById(
 		try {
 			await deletePendingSpeechChunkFromIndexedDb(id);
 			return;
-		} catch {
+		} catch (err: unknown) {
 			// Legacy fallback below keeps retry cleanup working when browser audio storage is unavailable mid-session.
+			logger.warn("[chunkStreamingPipeline] Failed to delete speech chunk from IDB, cleaning localStorage:", err);
 		}
 	}
 	savePendingSpeechChunksToLocalStorage(

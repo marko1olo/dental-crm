@@ -219,6 +219,9 @@ test("runAgentHarness: Universal workstation aliases (write_file, read_file, sea
 		},
 	]);
 
+	const prevIsDesktopExe = process.env.IS_DESKTOP_EXE;
+	process.env.IS_DESKTOP_EXE = "true";
+
 	try {
 		const result = await runAgentHarness({
 			messages: [{ role: "user", content: "Проверь файловый харнесс" }],
@@ -263,6 +266,11 @@ test("runAgentHarness: Universal workstation aliases (write_file, read_file, sea
 			result.text.includes("Все системные инструменты успешно вызваны"),
 		);
 	} finally {
+		if (prevIsDesktopExe === undefined) {
+			delete process.env.IS_DESKTOP_EXE;
+		} else {
+			process.env.IS_DESKTOP_EXE = prevIsDesktopExe;
+		}
 		if (fs.existsSync(testFilePath)) {
 			try {
 				fs.unlinkSync(testFilePath);

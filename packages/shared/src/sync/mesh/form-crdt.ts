@@ -166,24 +166,26 @@ export function resolveForm043DiaryCrdt(
 
 		// Specialized handler for Odontogram array
 		if (field === "odontogram" || field === "odontogramTeeth") {
+			const existObj = existVal && typeof existVal === "object" && !Array.isArray(existVal) ? existVal : null;
+			const incObj = incVal && typeof incVal === "object" && !Array.isArray(incVal) ? incVal : null;
 			const existTeeth = Array.isArray(existVal)
 				? (existVal as OdontogramToothState[])
-				: Array.isArray((existVal as Record<string, unknown>)?.teeth)
-					? ((existVal as Record<string, unknown>).teeth as OdontogramToothState[])
+				: existObj && "teeth" in existObj && Array.isArray(existObj.teeth)
+					? (existObj.teeth as OdontogramToothState[])
 					: [];
 			const incTeeth = Array.isArray(incVal)
 				? (incVal as OdontogramToothState[])
-				: Array.isArray((incVal as Record<string, unknown>)?.teeth)
-					? ((incVal as Record<string, unknown>).teeth as OdontogramToothState[])
+				: incObj && "teeth" in incObj && Array.isArray(incObj.teeth)
+					? (incObj.teeth as OdontogramToothState[])
 					: [];
 
 			const mergedTeeth = mergeOdontogramTeethCrdt(existTeeth, incTeeth);
 
-			if (Array.isArray(incVal)) {
+			if (Array.isArray(incVal) || !incObj) {
 				merged[field] = mergedTeeth;
 			} else {
 				merged[field] = {
-					...(incVal as Record<string, unknown>),
+					...incObj,
 					teeth: mergedTeeth,
 				};
 			}

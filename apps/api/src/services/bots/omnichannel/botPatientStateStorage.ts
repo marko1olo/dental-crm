@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, ilike, isNotNull, or } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
 	crmLeads,
@@ -221,20 +221,22 @@ export class BotPatientStateStorage {
 						})
 						.returning();
 
-					// WebSocket уведомление в CRM
-					wsBroker.broadcastToOrganization(msg.organizationId, {
-						type: "INBOX_NEW_MESSAGE",
-						payload: {
-							id: inboundEvt?.id || `inbound-${Date.now()}`,
-							channel: msg.channel,
-							senderId: msg.senderId,
-							patientId: savedPatientId,
-							patientName: savedPatientName,
-							text: msg.text || (msg.payload ? `[Кнопка: ${msg.payload}]` : ""),
-							direction: "inbound",
-							isIntercepted,
-							createdAt: new Date().toISOString(),
-						},
+					// WebSocket уведомление в CRM строго после COMMIT транзакции
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(msg.organizationId, {
+							type: "INBOX_NEW_MESSAGE",
+							payload: {
+								id: inboundEvt?.id || `inbound-${Date.now()}`,
+								channel: msg.channel,
+								senderId: msg.senderId,
+								patientId: savedPatientId,
+								patientName: savedPatientName,
+								text: msg.text || (msg.payload ? `[Кнопка: ${msg.payload}]` : ""),
+								direction: "inbound",
+								isIntercepted,
+								createdAt: new Date().toISOString(),
+							},
+						});
 					});
 				}
 			});
@@ -274,20 +276,22 @@ export class BotPatientStateStorage {
 					})
 					.returning();
 
-				wsBroker.broadcastToOrganization(params.organizationId, {
-					type: "INBOX_NEW_MESSAGE",
-					payload: {
-						id: botEvt?.id || `bot-${Date.now()}`,
-						channel: params.channel,
-						senderId: params.senderId,
-						patientId: params.patientId,
-						patientName: params.patientName,
-						text: params.replyText,
-						direction: "outbound",
-						sender: "bot",
-						actionExecuted: params.actionExecuted,
-						createdAt: new Date().toISOString(),
-					},
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(params.organizationId, {
+						type: "INBOX_NEW_MESSAGE",
+						payload: {
+							id: botEvt?.id || `bot-${Date.now()}`,
+							channel: params.channel,
+							senderId: params.senderId,
+							patientId: params.patientId,
+							patientName: params.patientName,
+							text: params.replyText,
+							direction: "outbound",
+							sender: "bot",
+							actionExecuted: params.actionExecuted,
+							createdAt: new Date().toISOString(),
+						},
+					});
 				});
 			});
 		} catch (botEvtErr) {

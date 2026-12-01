@@ -229,8 +229,9 @@ export function detectCrossBranchScheduleCollisions(
 
 		for (let i = 0; i < docShifts.length; i++) {
 			for (let j = i + 1; j < docShifts.length; j++) {
-				const s1 = docShifts[i]!;
-				const s2 = docShifts[j]!;
+				const s1 = docShifts[i];
+				const s2 = docShifts[j];
+				if (!s1 || !s2) continue;
 
 				// Only check cross-branch conflicts (same branch cabinet conflicts are handled by local shift engine)
 				if (s1.branchId === s2.branchId) continue;

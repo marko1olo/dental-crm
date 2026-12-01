@@ -380,8 +380,8 @@ export function createNetworkMonitor(
 			}
 			void runCheck();
 		}, intervalMs);
-		if (typeof (timerId as { unref?: () => void })?.unref === "function") {
-			(timerId as { unref?: () => void }).unref?.();
+		if (typeof timerId === "object" && timerId !== null && "unref" in timerId && typeof timerId.unref === "function") {
+			timerId.unref();
 		}
 	}
 

@@ -6,6 +6,7 @@ import {
 	localSavedAtFresh,
 	organizationScopedLocalStorageKey,
 } from "../../localStorageHelpers";
+import { logger } from "../../logger";
 import type { PersistenceHealth } from "./types";
 
 // In-Memory Fallback Cache to survive Safari Private Browsing and QuotaExceededError
@@ -25,8 +26,9 @@ export function safeGetStorageItem(
 			const val = storage.getItem(key);
 			if (val !== null) return val;
 		}
-	} catch {
+	} catch (err: unknown) {
 		// Storage access blocked or restricted (e.g. security sandbox)
+		logger.debug("[storageAdapters] Storage read blocked, using memory fallback:", err);
 	}
 	return memoryStorageFallback.get(key) ?? null;
 }
@@ -42,8 +44,9 @@ export function safeSetStorageItem(
 			memoryStorageFallback.set(key, value);
 			return true;
 		}
-	} catch (_error) {
+	} catch (_error: unknown) {
 		// QuotaExceededError or SecurityError in private browsing
+		logger.warn("[storageAdapters] Storage write failed, activating memory fallback:", _error);
 		memoryFallbackActivated = true;
 	}
 	memoryStorageFallback.set(key, value);
@@ -58,8 +61,9 @@ export function safeRemoveStorageItem(
 		if (storage) {
 			storage.removeItem(key);
 		}
-	} catch {
+	} catch (err: unknown) {
 		// Silently handle storage clearance failures
+		logger.debug("[storageAdapters] Storage remove skipped:", err);
 	}
 	memoryStorageFallback.delete(key);
 }

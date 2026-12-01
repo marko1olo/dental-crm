@@ -39,7 +39,8 @@ export const MobileStaffPinDrawer: React.FC<MobileStaffPinDrawerProps> = ({
 					<button
 						type="button"
 						onClick={onClose}
-						className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)]"
+						aria-label="Закрыть"
+						className="w-11 h-11 min-h-[44px] rounded-full flex items-center justify-center text-[var(--muted)]"
 					>
 						<X size={18} />
 					</button>
@@ -66,7 +67,7 @@ export const MobileStaffPinDrawer: React.FC<MobileStaffPinDrawerProps> = ({
 					<button
 						type="submit"
 						disabled={isSubmitting || pinValue.length !== 4}
-						className="w-full h-12 rounded-xl text-[16px] font-semibold bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white shadow-md flex items-center justify-center cursor-pointer disabled:opacity-50"
+						className="w-full h-11 min-h-[44px] rounded-xl text-[16px] font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md flex items-center justify-center cursor-pointer disabled:opacity-50"
 					>
 						<span>{isSubmitting ? "Сохранение..." : "Сохранить PIN-код"}</span>
 					</button>

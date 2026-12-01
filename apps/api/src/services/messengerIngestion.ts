@@ -36,7 +36,7 @@
  */
 
 import { and, eq, gte, lte, isNull, sql } from "drizzle-orm";
-import { onTenantTxCommit, withSuperuserBypass, withTenantCtx, type TenantDb } from "../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withSuperuserBypass, withTenantCtx, type TenantDb } from "../db/rls.js";
 import {
 	appointments,
 	clinics,
@@ -502,63 +502,67 @@ async function processSingleEvent(
 		// Автоматическое распознавание согласия на визит («Да, буду», «Подтверждаю»)
 		if (intent === null && isPositiveAppointmentConfirmationText(messageText)) {
 			try {
-				const now = new Date();
-				const windowStart = new Date(now.getTime() - 2 * 60 * 60 * 1000);
-				const windowEnd = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+				await withSavepoint(tx, async (spTx) => {
+					const now = new Date();
+					const windowStart = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+					const windowEnd = new Date(now.getTime() + 48 * 60 * 60 * 1000);
 
-				const [plannedAppt] = await tx
-					.select({
-						id: appointments.id,
-						startsAt: appointments.startsAt,
-					})
-					.from(appointments)
-					.where(
-						and(
-							eq(appointments.organizationId, organizationId),
-							eq(appointments.patientId, patientId),
-							eq(appointments.status, "planned"),
-							gte(appointments.startsAt, windowStart),
-							lte(appointments.startsAt, windowEnd),
-						),
-					)
-					.orderBy(appointments.startsAt)
-					.limit(1);
-
-				if (plannedAppt) {
-					await tx
-						.update(appointments)
-						.set({ status: "confirmed" })
+					const [plannedAppt] = await spTx
+						.select({
+							id: appointments.id,
+							startsAt: appointments.startsAt,
+						})
+						.from(appointments)
 						.where(
 							and(
 								eq(appointments.organizationId, organizationId),
-								eq(appointments.id, plannedAppt.id),
+								eq(appointments.patientId, patientId),
+								eq(appointments.status, "planned"),
+								gte(appointments.startsAt, windowStart),
+								lte(appointments.startsAt, windowEnd),
 							),
-						);
+						)
+						.orderBy(appointments.startsAt)
+						.limit(1);
 
-					const apptId = plannedAppt.id;
-					onTenantTxCommit(() => {
-						wsBroker.broadcastToOrganization(organizationId, {
-							type: "APPOINTMENT_UPDATED",
-							payload: { id: apptId, status: "confirmed" },
+					if (plannedAppt) {
+						await spTx
+							.update(appointments)
+							.set({ status: "confirmed" })
+							.where(
+								and(
+									eq(appointments.organizationId, organizationId),
+									eq(appointments.id, plannedAppt.id),
+								),
+							);
+
+						const apptId = plannedAppt.id;
+						onTenantTxCommit(() => {
+							wsBroker.broadcastToOrganization(organizationId, {
+								type: "APPOINTMENT_UPDATED",
+								payload: { id: apptId, status: "confirmed" },
+							});
 						});
-					});
 
-					try {
-						await enqueueMessage(
-							{
-								organizationId,
-								patientId,
-								channel,
-								intent: "appointment_confirmation",
-								body: "Спасибо! Ваша запись подтверждена. Ждём вас в клинике!",
-								dedupeKey: `appt_confirm_ack_${plannedAppt.id}`,
-							},
-							tx,
-						);
-					} catch (enqueueErr) {
-						logger?.warn?.({ enqueueErr }, "[MessengerIngestion] Failed to enqueue confirmation reply");
+						try {
+							await withSavepoint(spTx, (ackTx) =>
+								enqueueMessage(
+									{
+										organizationId,
+										patientId,
+										channel,
+										intent: "appointment_confirmation",
+										body: "Спасибо! Ваша запись подтверждена. Ждём вас в клинике!",
+										dedupeKey: `appt_confirm_ack_${plannedAppt.id}`,
+									},
+									ackTx,
+								),
+							);
+						} catch (enqueueErr) {
+							logger?.warn?.({ enqueueErr }, "[MessengerIngestion] Failed to enqueue confirmation reply");
+						}
 					}
-				}
+				});
 			} catch (apptErr) {
 				logger?.warn?.({ apptErr }, "[MessengerIngestion] Failed to auto-confirm appointment by text");
 			}
@@ -567,51 +571,53 @@ async function processSingleEvent(
 		// Semantic triage & HitL pipeline integration (MAX / WhatsApp / Telegram / VK / SMS)
 		if (intent === null) {
 			try {
-				const [p] = await tx
-					.select({ fullName: patients.fullName, phone: patients.phone })
-					.from(patients)
-					.where(
-						and(
-							eq(patients.id, patientId),
-							eq(patients.organizationId, organizationId),
-						),
-					)
-					.limit(1);
+				await withSavepoint(tx, async (spTx) => {
+					const [p] = await spTx
+						.select({ fullName: patients.fullName, phone: patients.phone })
+						.from(patients)
+						.where(
+							and(
+								eq(patients.id, patientId),
+								eq(patients.organizationId, organizationId),
+							),
+						)
+						.limit(1);
 
-				const triageResult = defaultWhatsAppBridge.getTriageAnalyzer().analyze(messageText);
+					const triageResult = defaultWhatsAppBridge.getTriageAnalyzer().analyze(messageText);
 
-				if (triageResult.urgency === "CRITICAL") {
-					await tx.insert(communicationTasks).values({
-						organizationId,
-						patientId,
-						assignedRole: "receptionist",
-						channel: channel as (typeof communicationTasks.$inferInsert)["channel"],
-						intent: "general",
-						status: "needs_call",
-						priority: "urgent",
-						dueAt: new Date(Date.now() + 60 * 1000),
-						title: `[Экстренно] Сообщение ${channel.toUpperCase()}: ${triageResult.clinicalSummary}`,
-						body: messageText,
-						workflowCode: "OMNICHANNEL_EMERGENCY_TRIAGE",
-					});
-				}
-
-				const bridgeMsg = {
-					messageId: event.id,
-					fromPhone: externalChatId || p?.phone || "Неизвестный номер",
-					rawText: messageText,
-					timestamp: event.createdAt,
-					patientId,
-					patientName: p?.fullName || null,
-					organizationId,
-					channel,
-				};
-				onTenantTxCommit(async () => {
-					try {
-						await defaultWhatsAppBridge.handleIncomingMessage(bridgeMsg);
-					} catch (err) {
-						logger?.warn?.({ err }, "[MessengerIngestion] Post-commit triage dispatch failed");
+					if (triageResult.urgency === "CRITICAL") {
+						await spTx.insert(communicationTasks).values({
+							organizationId,
+							patientId,
+							assignedRole: "receptionist",
+							channel: channel as (typeof communicationTasks.$inferInsert)["channel"],
+							intent: "general",
+							status: "needs_call",
+							priority: "urgent",
+							dueAt: new Date(Date.now() + 60 * 1000),
+							title: `[Экстренно] Сообщение ${channel.toUpperCase()}: ${triageResult.clinicalSummary}`,
+							body: messageText,
+							workflowCode: "OMNICHANNEL_EMERGENCY_TRIAGE",
+						});
 					}
+
+					const bridgeMsg = {
+						messageId: event.id,
+						fromPhone: externalChatId || p?.phone || "Неизвестный номер",
+						rawText: messageText,
+						timestamp: event.createdAt,
+						patientId,
+						patientName: p?.fullName || null,
+						organizationId,
+						channel,
+					};
+					onTenantTxCommit(async () => {
+						try {
+							await defaultWhatsAppBridge.handleIncomingMessage(bridgeMsg);
+						} catch (err) {
+							logger?.warn?.({ err }, "[MessengerIngestion] Post-commit triage dispatch failed");
+						}
+					});
 				});
 			} catch (err) {
 				logger?.warn?.({ err }, "[MessengerIngestion] Triage processing failed");

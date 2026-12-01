@@ -1,29 +1,43 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
 import type { FastifyRequest } from "fastify";
-import { auditFromRequest, type ClinicalAuditInput } from "./clinicalAuditService.js";
-import { db } from "./db/client.js";
+import {
+	auditFromRequest,
+	type ClinicalAuditInput,
+	type ClinicalAuditInsertExecutor,
+} from "./clinicalAuditService.js";
 
-function createMockRequest(headers: Record<string, string>, ip?: string): FastifyRequest {
-	return { headers, ...(ip !== undefined ? { ip } : {}) } as FastifyRequest;
+function createMockRequest(
+	headers: Record<string, string>,
+	ip?: string,
+): Pick<FastifyRequest, "headers" | "ip"> {
+	return { headers, ip: ip ?? "" };
 }
 
-type AuditCapturedRow = ClinicalAuditInput & {
+type AuditCapturedRow = Omit<ClinicalAuditInput, "tx"> & {
 	userId: string | null;
 	patientId: string | null;
 	ipAddress: string | null;
 	userAgent: string | null;
 };
 
-describe("auditFromRequest", () => {
-	test("extracts ip and user-agent from fastify request when both headers are present", async (t) => {
-		let capturedValues: AuditCapturedRow | undefined;
-		t.mock.method(db, "insert", () => ({
+function createStubTx(onValues: (vals: AuditCapturedRow) => void): ClinicalAuditInsertExecutor {
+	return {
+		insert: (() => ({
 			values: (vals: AuditCapturedRow) => {
-				capturedValues = vals;
+				onValues(vals);
 				return Promise.resolve();
 			},
-		}));
+		})) as unknown as ClinicalAuditInsertExecutor["insert"],
+	};
+}
+
+describe("auditFromRequest", () => {
+	test("extracts ip and user-agent from fastify request when both headers are present", async () => {
+		let capturedValues: AuditCapturedRow | undefined;
+		const tx = createStubTx((vals) => {
+			capturedValues = vals;
+		});
 
 		const mockRequest = createMockRequest(
 			{
@@ -38,6 +52,7 @@ describe("auditFromRequest", () => {
 			action: "VIEW_PATIENT" as const,
 			entityType: "patient",
 			entityId: "pat-1",
+			tx,
 		};
 
 		await auditFromRequest(mockRequest, payload);
@@ -54,14 +69,11 @@ describe("auditFromRequest", () => {
 		});
 	});
 
-	test("uses request.ip when x-forwarded-for is missing", async (t) => {
+	test("uses request.ip when x-forwarded-for is missing", async () => {
 		let capturedValues: AuditCapturedRow | undefined;
-		t.mock.method(db, "insert", () => ({
-			values: (vals: AuditCapturedRow) => {
-				capturedValues = vals;
-				return Promise.resolve();
-			},
-		}));
+		const tx = createStubTx((vals) => {
+			capturedValues = vals;
+		});
 
 		const mockRequest = createMockRequest(
 			{
@@ -75,6 +87,7 @@ describe("auditFromRequest", () => {
 			action: "VIEW_CBCT" as const,
 			entityType: "imaging",
 			entityId: "img-1",
+			tx,
 		};
 
 		await auditFromRequest(mockRequest, payload);
@@ -91,14 +104,11 @@ describe("auditFromRequest", () => {
 		});
 	});
 
-	test("handles missing ip and user-agent", async (t) => {
+	test("handles missing ip and user-agent", async () => {
 		let capturedValues: AuditCapturedRow | undefined;
-		t.mock.method(db, "insert", () => ({
-			values: (vals: AuditCapturedRow) => {
-				capturedValues = vals;
-				return Promise.resolve();
-			},
-		}));
+		const tx = createStubTx((vals) => {
+			capturedValues = vals;
+		});
 
 		const mockRequest = createMockRequest({});
 
@@ -107,6 +117,7 @@ describe("auditFromRequest", () => {
 			action: "GENERATE_PLAN_PDF" as const,
 			entityType: "plan",
 			entityId: "plan-1",
+			tx,
 		};
 
 		await auditFromRequest(mockRequest, payload);
@@ -118,19 +129,16 @@ describe("auditFromRequest", () => {
 			action: "GENERATE_PLAN_PDF",
 			entityType: "plan",
 			entityId: "plan-1",
-			ipAddress: null,
+			ipAddress: "",
 			userAgent: null,
 		});
 	});
 
-	test("handles single ip in x-forwarded-for header without spaces", async (t) => {
+	test("handles single ip in x-forwarded-for header without spaces", async () => {
 		let capturedValues: AuditCapturedRow | undefined;
-		t.mock.method(db, "insert", () => ({
-			values: (vals: AuditCapturedRow) => {
-				capturedValues = vals;
-				return Promise.resolve();
-			},
-		}));
+		const tx = createStubTx((vals) => {
+			capturedValues = vals;
+		});
 
 		const mockRequest = createMockRequest({
 			"x-forwarded-for": "192.168.1.100",
@@ -141,6 +149,7 @@ describe("auditFromRequest", () => {
 			action: "VIEW_AUDIT_LOG" as const,
 			entityType: "audit",
 			entityId: "audit-1",
+			tx,
 		};
 
 		await auditFromRequest(mockRequest, payload);

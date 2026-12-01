@@ -8,6 +8,9 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { isHeicOrHeifBuffer } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("localPacsSanitizer");
 
 export class PathTraversalError extends Error {
 	constructor(message = "Обнаружена попытка выхода за пределы изолированного каталога хранилища (Path Traversal).") {
@@ -141,8 +144,8 @@ export function resolvePacsTenantStoragePath(organizationId: string, candidatePa
 	let decoded = candidatePath;
 	try {
 		decoded = decodeURIComponent(candidatePath);
-	} catch {
-		// keep original if decoding fails
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), candidatePath }, "Malformed URI encoding in storage path; using raw path");
 	}
 	if (decoded.includes("\0")) {
 		throw new PathTraversalError("Недопустимый путь к файлу: обнаружен null-байт.");
@@ -213,8 +216,8 @@ export function validateAndResolvePacsLocalFilePath(organizationId: string, cand
 	let decoded = candidatePath;
 	try {
 		decoded = decodeURIComponent(candidatePath);
-	} catch {
-		// keep original
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), candidatePath }, "Malformed URI encoding in local PACS file path; using raw path");
 	}
 	if (decoded.includes("\0")) {
 		throw new PathTraversalError("Недопустимый путь к файлу: обнаружен null-байт.");

@@ -162,10 +162,11 @@ export class EndoWorkerBridge {
 	}
 
 	private initWorker(): void {
-		const globalObj = typeof globalThis !== "undefined" ? (globalThis as Record<string, unknown>) : null;
+		const rawWorker: unknown =
+			typeof globalThis !== "undefined" ? Reflect.get(globalThis, "Worker") : undefined;
 		const WorkerCtor =
-			globalObj && typeof globalObj["Worker"] === "function"
-				? (globalObj["Worker"] as new (url: string | URL, opts?: unknown) => EndoWorkerInstance)
+			typeof rawWorker === "function"
+				? (rawWorker as new (url: string | URL, opts?: unknown) => EndoWorkerInstance)
 				: null;
 
 		if (!this.options.workerFactory && !WorkerCtor) {

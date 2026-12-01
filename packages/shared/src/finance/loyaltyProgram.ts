@@ -158,7 +158,13 @@ export interface LoyaltyRedemptionResult {
  * Retrieves tier definition by ID.
  */
 export function getLoyaltyTierDefinition(tierId: LoyaltyTierId): LoyaltyTierDefinition {
-	return LOYALTY_TIER_PRESETS.find((t) => t.id === tierId) ?? LOYALTY_TIER_PRESETS[0]!;
+	const found = LOYALTY_TIER_PRESETS.find((t) => t.id === tierId);
+	if (found) return found;
+	const defaultTier = LOYALTY_TIER_PRESETS[0];
+	if (!defaultTier) {
+		throw new Error("LOYALTY_TIER_PRESETS is empty");
+	}
+	return defaultTier;
 }
 
 /**
@@ -222,11 +228,12 @@ export function calculateLoyaltyRedemption54Fz(
 	const maxAllowedKop = percentageOfKopecks(toExactKopecks(eligibleBaseKop), basisPointsFromPercent(maxCoveragePercent));
 	const maxAllowedPointsRub = Math.floor(kopecksToRub(maxAllowedKop));
 
-	const availablePointsKop = Math.max(0, rubToKopecks(input.availablePointsBalanceRub));
+	const rawAvailablePointsKop = rubToKopecks(input.availablePointsBalanceRub);
+	const redeemablePointsKop = rawAvailablePointsKop > 0 ? rawAvailablePointsKop : 0;
 	const requestedPointsKop = Math.max(0, rubToKopecks(input.requestedPointsRub));
 
 	const actualRedeemedPointsKop = Math.min(
-		availablePointsKop,
+		redeemablePointsKop,
 		requestedPointsKop,
 		maxAllowedKop,
 	);
@@ -275,6 +282,7 @@ export function calculateLoyaltyRedemption54Fz(
 	});
 
 	const netPayableKop = grossInvoiceKop - actualRedeemedPointsKop;
+	const remainingPointsKop = rawAvailablePointsKop - actualRedeemedPointsKop;
 
 	return {
 		grossInvoiceKop,
@@ -284,7 +292,7 @@ export function calculateLoyaltyRedemption54Fz(
 		maxAllowedPointsRub,
 		actualRedeemedPointsRub,
 		actualRedeemedPointsKop,
-		remainingPointsBalanceRub: Math.max(0, input.availablePointsBalanceRub - actualRedeemedPointsRub),
+		remainingPointsBalanceRub: kopecksToRub(remainingPointsKop),
 		netPayableKop,
 		netPayableRub: kopecksToRub(netPayableKop),
 		lineItemsDiscounts,
@@ -356,7 +364,7 @@ export function validateLuhn16Certificate(formattedSerial: string): boolean {
 
 	let sum = 0;
 	for (let i = 0; i < 16; i++) {
-		let d = parseInt(cleaned[i]!, 10);
+		let d = parseInt(cleaned[i] ?? "0", 10);
 		if (i % 2 === 0) {
 			d *= 2;
 			if (d > 9) d -= 9;

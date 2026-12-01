@@ -8,7 +8,7 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	denteTelegramChatLinks,
@@ -175,14 +175,16 @@ export async function confirmFamilyAppointment(
 			})
 			.where(and(eq(appointments.id, appointmentId), eq(appointments.organizationId, organizationId)));
 
-		wsBroker.broadcastToOrganization(organizationId, {
-			type: "appointment_confirmed_by_family",
-			organizationId,
-			payload: {
-				appointmentId,
-				parentPatientId,
-				patientId: appt.patientId,
-			},
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(organizationId, {
+				type: "appointment_confirmed_by_family",
+				organizationId,
+				payload: {
+					appointmentId,
+					parentPatientId,
+					patientId: appt.patientId,
+				},
+			});
 		});
 
 		return {

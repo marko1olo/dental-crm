@@ -22,7 +22,18 @@ import { and, desc, eq } from "drizzle-orm";
 import { withTenantCtx } from "../../db/rls.js";
 import { imagingStudies } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { PacsDbRegistration } from "./pacsDbRegistration.js";
+
+const logger = createApiLogger("localPacsStorageService");
+
+async function cleanupPartialFile(targetPath: string): Promise<void> {
+	try {
+		await fs.unlink(targetPath);
+	} catch (err: unknown) {
+		logger.warn({ err: safeLogError(err), targetPath }, "Failed to remove partial PACS file");
+	}
+}
 
 export * from "./localPacsSanitizer.js";
 import {
@@ -215,12 +226,12 @@ export class LocalPacsStorageService {
 		try {
 			await pipeline(sourceStream, inspector, writeStream);
 		} catch (err) {
-			await fs.unlink(targetPath).catch(() => undefined);
+			await cleanupPartialFile(targetPath);
 			throw err;
 		}
 
 		if (!detectedFormat) {
-			await fs.unlink(targetPath).catch(() => undefined);
+			await cleanupPartialFile(targetPath);
 			throw new InvalidMagicBytesError("Не удалось определить формат файла по сигнатуре (magic bytes).");
 		}
 
@@ -322,7 +333,7 @@ export class LocalPacsStorageService {
 		try {
 			await pipeline(Readable.from(buffer), hasher, createWriteStream(targetPath));
 		} catch (err) {
-			await fs.unlink(targetPath).catch(() => undefined);
+			await cleanupPartialFile(targetPath);
 			throw err;
 		}
 
@@ -359,7 +370,8 @@ export class LocalPacsStorageService {
 		let stat: Awaited<ReturnType<typeof fs.stat>>;
 		try {
 			stat = await fs.stat(resolved);
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), organizationId, resolved }, "PACS study file stat failed");
 			throw new Error("Файл снимка не найден на диске клиники.");
 		}
 		const totalSize = stat.size;
@@ -389,8 +401,8 @@ export class LocalPacsStorageService {
 					else if (magic === "jpeg") mimeType = "image/jpeg";
 					else if (magic === "heic") mimeType = "image/heic";
 				}
-			} catch {
-				// fallback to octet-stream
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err), resolved }, "PACS magic-byte probe failed; falling back to octet-stream");
 			}
 		}
 
@@ -436,7 +448,8 @@ export class LocalPacsStorageService {
 		try {
 			await fs.unlink(resolved);
 			return true;
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), organizationId, resolved }, "PACS file deletion skipped or file absent");
 			return false;
 		}
 	}
@@ -460,7 +473,8 @@ export class LocalPacsStorageService {
 				const stat = await fs.stat(canonicalPath);
 				fileSizeBytes = stat.size;
 				fileExistsLocally = true;
-			} catch {
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err), canonicalPath }, "Local PACS scan file not accessible on disk");
 				fileExistsLocally = false;
 			}
 		}
@@ -525,7 +539,8 @@ export class LocalPacsStorageService {
 				const stat = await fs.stat(resolvedDiskPath);
 				fileSizeBytes = stat.size;
 				fileExistsLocally = true;
-			} catch {
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err), organizationId, studyId, localPath }, "Local study file missing on disk");
 				fileExistsLocally = false;
 			}
 		}
@@ -618,7 +633,8 @@ export class LocalPacsStorageService {
 						const resolved = this.validateAndResolveLocalFilePath(organizationId, s.storagePath);
 						const st = await fs.stat(resolved);
 						fileSizeBytes = st.size;
-					} catch {
+					} catch (err: unknown) {
+						logger.debug({ err: safeLogError(err), organizationId, studyId: s.id }, "Pending sync study file stat failed");
 						fileSizeBytes = 0;
 					}
 				}

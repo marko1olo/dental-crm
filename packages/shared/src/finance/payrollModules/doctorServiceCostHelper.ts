@@ -147,7 +147,7 @@ export function computeItemCostsAndCommission(
 			item.category === "surgery" ||
 			item.category === "therapy" ||
 			item.category === "pediatric" ||
-			(item.materialCostKop !== undefined && item.materialCostKop > 0 && preset.deductsMaterialCosts);
+			(item.materialCostKop !== undefined && item.materialCostKop > 0);
 		itemMaterialCost = shouldDeductMaterial ? Math.max(0, item.materialCostKop || 0) : 0;
 	}
 

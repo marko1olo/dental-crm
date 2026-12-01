@@ -59,7 +59,7 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 						onChange={(e) => onSearchQueryChange(e.target.value)}
 						placeholder="Поиск по пациенту, телефону или плану..."
 						style={{ paddingLeft: "38px" }}
-						className="w-full h-9 sm:h-[38px] min-h-[36px] pr-4 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] focus:border-[var(--teal,#0d9488)] outline-none transition pipeline-search-input"
+						className="w-full h-11 md:h-9 min-h-[44px] md:min-h-[36px] pr-4 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] focus:border-[var(--primary)] outline-none transition pipeline-search-input"
 						data-testid="pipeline-search-input"
 					/>
 				</div>
@@ -84,7 +84,7 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 						<select
 							value={selectedDoctorId}
 							onChange={(e) => onDoctorIdChange(e.target.value)}
-							className="w-full sm:w-auto h-9 sm:h-[38px] min-h-[36px] px-3 pr-8 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs text-[var(--text)] font-medium outline-none focus:border-[var(--teal,#0d9488)] transition appearance-none cursor-pointer"
+							className="w-full sm:w-auto h-11 md:h-9 min-h-[44px] md:min-h-[36px] px-3 pr-8 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs text-[var(--text)] font-medium outline-none focus:border-[var(--primary)] transition appearance-none cursor-pointer"
 							data-testid="pipeline-doctor-filter-select"
 						>
 							<option value="all">Все лечащие врачи</option>

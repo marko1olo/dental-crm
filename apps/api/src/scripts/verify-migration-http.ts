@@ -270,7 +270,7 @@ try {
 			"x-migration-file-name": "PACIENT.DBF",
 			"x-migration-source-name": encodeURIComponent("Выгрузка IDENT 10k"),
 		},
-		body: dbf,
+		body: new Uint8Array(dbf),
 	});
 	const uploadBody = (await uploadResponse.json()) as Record<string, unknown>;
 	const uploadMs = Date.now() - uploadStarted;
@@ -535,7 +535,7 @@ try {
 				"Выгрузка IDENT 10k (повтор)",
 			),
 		},
-		body: dbf,
+		body: new Uint8Array(dbf),
 	});
 	const secondBody = (await secondUpload.json()) as Record<string, unknown>;
 	const secondRunId = String(secondBody.runId ?? "");
@@ -596,18 +596,20 @@ try {
 			"x-migration-file-name": "RESUME.DBF",
 			"x-migration-source-name": encodeURIComponent("Проверка возобновления"),
 		},
-		body: buildDbfFile(
-			[
-				{ name: "NKART", type: "I", length: 4 },
-				{ name: "FIO", type: "C", length: 44 },
-				{ name: "TEL", type: "C", length: 20 },
-			],
-			Array.from({ length: 200 }, (_, index) => [
-				String(500000 + index),
-				`Возобновлённый Пациент ${index + 1}`,
-				`+7911${String(2000000 + index).slice(-7)}`,
-			]),
-			{ languageDriver: 0xc9, encoding: "windows-1251" },
+		body: new Uint8Array(
+			buildDbfFile(
+				[
+					{ name: "NKART", type: "I", length: 4 },
+					{ name: "FIO", type: "C", length: 44 },
+					{ name: "TEL", type: "C", length: 20 },
+				],
+				Array.from({ length: 200 }, (_, index) => [
+					String(500000 + index),
+					`Возобновлённый Пациент ${index + 1}`,
+					`+7911${String(2000000 + index).slice(-7)}`,
+				]),
+				{ languageDriver: 0xc9, encoding: "windows-1251" },
+			),
 		),
 	});
 	const thirdRunId = String(

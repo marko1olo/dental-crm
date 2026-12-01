@@ -1,8 +1,34 @@
 import assert from "node:assert/strict";
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
+
+function installFetchMock(
+	handler: (url: string | URL | Request, init?: RequestInit) => Promise<Response>,
+): void {
+	const mocked = mock.fn(handler);
+	Object.defineProperty(globalThis, "fetch", {
+		value: mocked,
+		configurable: true,
+		writable: true,
+	});
+}
+
+function assertSavedIntakeBytesAndSha256(
+	savedLocation: string | undefined,
+	expectedBytes: Buffer,
+): void {
+	assert.ok(savedLocation, "Saved local path must be returned");
+	assert.equal(fs.existsSync(savedLocation), true, "File must physically exist on disk");
+	const actualBytes = fs.readFileSync(savedLocation);
+	assert.deepStrictEqual(actualBytes, expectedBytes);
+	const actualSha = crypto.createHash("sha256").update(actualBytes).digest("hex");
+	const expectedSha = crypto.createHash("sha256").update(expectedBytes).digest("hex");
+	assert.strictEqual(actualSha, expectedSha);
+	assert.strictEqual(actualSha.length, 64);
+}
 import {
 	CARIES_PRESETS,
 	CROWN_PRESETS,
@@ -313,7 +339,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			let editMessageCalled = false;
 			let answerCallbackCalled = false;
 
-			globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+			installFetchMock(async (url) => {
 				fetchCallCount++;
 				const urlStr = String(url);
 				if (urlStr.includes("/answerCallbackQuery")) {
@@ -328,7 +354,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 					);
 				}
 				return new Response(JSON.stringify({ ok: true }), { status: 200 });
-			}) as any;
+			});
 
 			const result = await TelegramInteractiveTriageService.handleCallbackQuery({
 				callbackData: "triage:root",
@@ -343,14 +369,16 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			assert.strictEqual(result.handled, true);
 			assert.ok(result.screen?.text.includes("Клинический экспресс-опросник"));
 			assert.strictEqual(editMessageCalled, true, "Must call editMessageText for In-Place UI");
+			assert.strictEqual(answerCallbackCalled, true, "Must answer callback query");
+			assert.ok(fetchCallCount >= 2);
 		});
 
 		it("handles implant calculator navigation steps in-place", async () => {
-			globalThis.fetch = mock.fn(async () => {
+			installFetchMock(async () => {
 				return new Response(JSON.stringify({ ok: true, result: { message_id: 100 } }), {
 					status: 200,
 				});
-			}) as any;
+			});
 
 			// Step 1: select implant category
 			const step1 = await TelegramInteractiveTriageService.handleCallbackQuery({
@@ -409,7 +437,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			let editAttempted = false;
 			let sendFallbackCalled = false;
 
-			globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+			installFetchMock(async (url) => {
 				const urlStr = String(url);
 				if (urlStr.includes("/editMessageText")) {
 					editAttempted = true;
@@ -429,7 +457,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 					);
 				}
 				return new Response(JSON.stringify({ ok: true }), { status: 200 });
-			}) as any;
+			});
 
 			const result = await TelegramInteractiveTriageService.handleCallbackQuery({
 				callbackData: "triage:emergency",
@@ -470,7 +498,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		const mockJpegBuffer = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 
 		it("downloads photo from Telegram and saves to isolated storage with sha256 hash", async () => {
-			globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+			installFetchMock(async (url: string | URL | Request) => {
 				const urlStr = String(url);
 				if (urlStr.includes("/getFile")) {
 					return new Response(
@@ -493,7 +521,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 					});
 				}
 				return new Response(JSON.stringify({ ok: true }), { status: 200 });
-			}) as any;
+			});
 
 			const result = await TelegramInteractiveTriageService.handlePhotoIntake({
 				botToken: "fake_token",
@@ -506,17 +534,14 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			});
 
 			assert.strictEqual(result.ok, true);
-			assert.ok(result.savedPath, "Saved local path must be returned");
-			assert.ok(fs.existsSync(result.savedPath!), "File must physically exist on disk");
-			const savedContent = fs.readFileSync(result.savedPath!);
-			assert.deepStrictEqual(savedContent, mockJpegBuffer);
+			assertSavedIntakeBytesAndSha256(result.savedPath, mockJpegBuffer);
 
 			assert.ok(result.responseScreen.text.includes("Фотография успешно получена"));
 			assert.ok(result.responseScreen.text.includes("152-ФЗ / 323-ФЗ"));
 		});
 
 		it("handles Telegram getFile failure with friendly patient advice", async () => {
-			globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+			installFetchMock(async (_url: string | URL | Request) => {
 				return new Response(
 					JSON.stringify({
 						ok: false,
@@ -524,7 +549,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 					}),
 					{ status: 400 },
 				);
-			}) as any;
+			});
 
 			const result = await TelegramInteractiveTriageService.handlePhotoIntake({
 				botToken: "fake_token",
@@ -557,7 +582,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		});
 
 		it("editTelegramMessageText handles 'message is not modified' gracefully as ok: true", async () => {
-			globalThis.fetch = mock.fn(async () => {
+			installFetchMock(async () => {
 				return new Response(
 					JSON.stringify({
 						ok: false,
@@ -565,7 +590,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 					}),
 					{ status: 400 },
 				);
-			}) as any;
+			});
 
 			const result = await editTelegramMessageText({
 				botToken: "token",
@@ -580,7 +605,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		});
 
 		it("editTelegramMessageReplyMarkup handles 'message is not modified' gracefully", async () => {
-			globalThis.fetch = mock.fn(async () => {
+			installFetchMock(async () => {
 				return new Response(
 					JSON.stringify({
 						ok: false,
@@ -588,7 +613,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 					}),
 					{ status: 400 },
 				);
-			}) as any;
+			});
 
 			const result = await editTelegramMessageReplyMarkup({
 				botToken: "token",
@@ -602,7 +627,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		});
 
 		it("getTelegramFile returns valid file metadata on 200", async () => {
-			globalThis.fetch = mock.fn(async () => {
+			installFetchMock(async () => {
 				return new Response(
 					JSON.stringify({
 						ok: true,
@@ -615,7 +640,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 					}),
 					{ status: 200 },
 				);
-			}) as any;
+			});
 
 			const result = await getTelegramFile({
 				botToken: "token",
@@ -630,9 +655,9 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		});
 
 		it("downloadTelegramFile handles network error cleanly", async () => {
-			globalThis.fetch = mock.fn(async () => {
+			installFetchMock(async () => {
 				return new Response("Not found", { status: 404, statusText: "Not Found" });
-			}) as any;
+			});
 
 			const result = await downloadTelegramFile({
 				botToken: "token",

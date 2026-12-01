@@ -198,12 +198,10 @@ export function parseAgentSseEvent(chunk: string): AgentHarnessEvent | null {
 		if (!parsedJson || typeof parsedJson !== "object" || Array.isArray(parsedJson)) {
 			return null;
 		}
-		const record = parsedJson as Record<string, unknown>;
-		// If payload didn't include type but event header did, backfill
-		if (!record.type && eventType) {
-			record.type = eventType;
-		}
-		const validation = agentHarnessEventSchema.safeParse(record);
+		const hasType = "type" in parsedJson && Boolean(parsedJson.type);
+		const payloadToValidate =
+			!hasType && eventType ? { ...parsedJson, type: eventType } : parsedJson;
+		const validation = agentHarnessEventSchema.safeParse(payloadToValidate);
 		return validation.success ? validation.data : null;
 	} catch (e) {
 		void String(e);

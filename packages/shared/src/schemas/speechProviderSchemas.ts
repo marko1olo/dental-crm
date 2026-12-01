@@ -21,6 +21,7 @@ export const speechProviderKeyHealthSchema = z.object({
 	available: z.boolean(),
 	coolingDownUntil: z.string().nullable(),
 	failures: z.number().int().nonnegative(),
+	consecutiveFailures: z.number().int().nonnegative().optional(),
 	successes: z.number().int().nonnegative(),
 	lastUsedAt: z.string().nullable(),
 	lastStatusCode: z.number().int().nullable(),

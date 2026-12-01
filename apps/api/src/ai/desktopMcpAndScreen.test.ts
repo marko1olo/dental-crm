@@ -10,7 +10,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import test, { describe } from "node:test";
+import test, { afterEach, beforeEach, describe } from "node:test";
 import {
 	DESKTOP_DENIED_RESPONSE,
 	handleCallLocalMcpTool,
@@ -47,6 +47,21 @@ const WEB_CTX: DentalToolContext = {
 };
 
 describe("Desktop Agent Harness — Локальный MCP-мост (Model Context Protocol)", () => {
+	let prevIsDesktopExe: string | undefined;
+
+	beforeEach(() => {
+		prevIsDesktopExe = process.env.IS_DESKTOP_EXE;
+		process.env.IS_DESKTOP_EXE = "true";
+	});
+
+	afterEach(() => {
+		if (prevIsDesktopExe === undefined) {
+			delete process.env.IS_DESKTOP_EXE;
+		} else {
+			process.env.IS_DESKTOP_EXE = prevIsDesktopExe;
+		}
+	});
+
 	test("list_local_mcp_tools: возвращает реестр инструментов касс, сканеров и TWAIN", async () => {
 		const res = (await handleListLocalMcpTools({}, DESKTOP_CTX)) as any;
 		assert.strictEqual(res.success, true);
@@ -273,6 +288,21 @@ describe("Desktop Agent Harness — Локальный MCP-мост (Model Conte
 });
 
 describe("Desktop Agent Harness — Оптический Захват Экрана и Диагностика", () => {
+	let prevIsDesktopExe: string | undefined;
+
+	beforeEach(() => {
+		prevIsDesktopExe = process.env.IS_DESKTOP_EXE;
+		process.env.IS_DESKTOP_EXE = "true";
+	});
+
+	afterEach(() => {
+		if (prevIsDesktopExe === undefined) {
+			delete process.env.IS_DESKTOP_EXE;
+		} else {
+			process.env.IS_DESKTOP_EXE = prevIsDesktopExe;
+		}
+	});
+
 	test("capture_workstation_screen: успешный захват экрана или ROI в desktop_native режиме", async () => {
 		const res = (await handleCaptureWorkstationScreen(
 			{

@@ -1,3 +1,5 @@
+import { clientLogger } from "../services/logging/clientLogger";
+
 /**
  * Календарный день в виде «ГГГГ-ММ-ДД»: в поясе клиники, если он известен, иначе
  * в местном поясе машины. День по UTC не возвращается никогда — см. разбор у
@@ -18,9 +20,14 @@ export function calendarDayInTimeZone(
 				month: "2-digit",
 				day: "2-digit",
 			}).format(moment);
-		} catch {
+		} catch (err: unknown) {
 			// Пояс не разобран — считаем по местному. Пустая дата в поле медицинского
 			// документа хуже даты, посчитанной по поясу рабочей машины.
+			clientLogger.warn(
+				"[dateTimeUtils] Некорректный часовой пояс в calendarDayInTimeZone, используем системный пояс",
+				{ timeZone, error: err instanceof Error ? err.message : String(err) },
+				{ module: "dateTimeUtils" },
+			);
 		}
 	}
 	const pad = (value: number) => String(value).padStart(2, "0");
@@ -98,7 +105,12 @@ export function formatTime(value: string, timeZone = "Europe/Samara") {
 			minute: "2-digit",
 			timeZone,
 		}).format(parsed);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[dateTimeUtils] Некорректный часовой пояс в formatTime, используем системный",
+			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			{ module: "dateTimeUtils" },
+		);
 		return new Intl.DateTimeFormat("ru-RU", {
 			hour: "2-digit",
 			minute: "2-digit",
@@ -137,7 +149,12 @@ export function formatDateTime(value: string, timeZone = "Europe/Samara") {
 			minute: "2-digit",
 			timeZone,
 		}).format(parsed);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[dateTimeUtils] Некорректный часовой пояс в formatDateTime, используем системный",
+			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			{ module: "dateTimeUtils" },
+		);
 		return new Intl.DateTimeFormat("ru-RU", {
 			day: "2-digit",
 			month: "2-digit",
@@ -157,7 +174,12 @@ export function formatShortDate(value: string, timeZone = "Europe/Samara") {
 			year: "2-digit",
 			timeZone,
 		}).format(parsed);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[dateTimeUtils] Некорректный часовой пояс в formatShortDate, используем системный",
+			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			{ module: "dateTimeUtils" },
+		);
 		return new Intl.DateTimeFormat("ru-RU", {
 			day: "2-digit",
 			month: "2-digit",
@@ -197,7 +219,12 @@ export function timeZoneOffsetMinutes(
 		if (!match) return -at.getTimezoneOffset();
 		const sign = match[1] === "-" ? -1 : 1;
 		return sign * (Number(match[2]) * 60 + Number(match[3] ?? "0"));
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[dateTimeUtils] Некорректный часовой пояс в timeZoneOffsetMinutes, используем системное смещение",
+			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			{ module: "dateTimeUtils" },
+		);
 		return -at.getTimezoneOffset();
 	}
 }
@@ -237,7 +264,12 @@ export function timeZoneDateParts(
 		return year && month && day && hour && minute
 			? `${year}-${month}-${day}T${hour}:${minute}`
 			: null;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[dateTimeUtils] Не удалось разобрать часовой пояс в timeZoneDateParts",
+			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			{ module: "dateTimeUtils" },
+		);
 		return null;
 	}
 }

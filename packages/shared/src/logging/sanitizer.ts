@@ -239,14 +239,14 @@ function sanitizePayloadInternal(
 
 	// Handle Standard Objects
 	const result: Record<string, unknown> = {};
-	const record = payload as Record<string, unknown>;
 
-	for (const key of Object.keys(record)) {
+	for (const key of Object.keys(payload)) {
 		let value: unknown;
 		try {
-			value = record[key];
-		} catch {
+			value = Reflect.get(payload, key);
+		} catch (err) {
 			result[key] = "[UNREADABLE_PROPERTY]";
+			void err;
 			continue;
 		}
 

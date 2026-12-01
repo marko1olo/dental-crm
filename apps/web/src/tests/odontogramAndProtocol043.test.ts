@@ -1,5 +1,6 @@
 import test, { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { calculateDmft } from "@dental/shared";
 
 import {
 	CLINICAL_SOAP_PRESETS,
@@ -53,71 +54,53 @@ import {
 describe("Odontogram, Dental Formula & Form 043/u Inquisitor Suite (Mandates 8e, 8i, 8k, 8l, 8v)", () => {
 
 	describe("1. Dental Formula & DMFT (КПУ) Index Calculation", () => {
-		// Helper calculating DMFT matching PatientDentalFormulaTab implementation
-		function calculateDmft(teeth: Record<number, { state?: string }>) {
-			let c = 0;
-			let p = 0;
-			let u = 0;
-			for (const [tStr, data] of Object.entries(teeth)) {
-				const toothNum = Number(tStr);
-				// Adults 11..48
-				if (toothNum >= 11 && toothNum <= 48) {
-					const state = data?.state;
-					if (state === "Caries" || state === "Pulpitis" || state === "Periodontitis") {
-						c++;
-					} else if (state === "Filled" || state === "Crown") {
-						p++;
-					} else if (state === "Missing" || state === "Extracted") {
-						u++;
-					}
-				}
-			}
-			return { c, p, u, total: c + p + u };
-		}
-
 		it("calculates DMFT = 0 for an intact dentition", () => {
-			const intactTeeth: Record<number, { state: string }> = {};
+			const intactTeeth: Array<{ toothNumber: number; state: string }> = [];
 			for (let i = 11; i <= 48; i++) {
-				intactTeeth[i] = { state: "Healthy" };
+				intactTeeth.push({ toothNumber: i, state: "Healthy" });
 			}
 			const result = calculateDmft(intactTeeth);
 			assert.equal(result.c, 0);
 			assert.equal(result.p, 0);
 			assert.equal(result.u, 0);
 			assert.equal(result.total, 0);
+			assert.equal(result.severityRu, "Очень низкая");
 		});
 
 		it("calculates DMFT accurately for mixed pathologies (Caries, Filled, Missing)", () => {
-			const sampleTeeth: Record<number, { state: string }> = {
-				16: { state: "Caries" },
-				26: { state: "Pulpitis" },
-				36: { state: "Periodontitis" },
-				14: { state: "Filled" },
-				24: { state: "Crown" },
-				18: { state: "Missing" },
-				28: { state: "Missing" },
-				38: { state: "Extracted" },
-				48: { state: "Extracted" },
-			};
+			const sampleTeeth: Array<{ toothNumber: number; state: string }> = [
+				{ toothNumber: 16, state: "Caries" },
+				{ toothNumber: 26, state: "Pulpitis" },
+				{ toothNumber: 36, state: "Periodontitis" },
+				{ toothNumber: 14, state: "Filled" },
+				{ toothNumber: 24, state: "Filled" },
+				{ toothNumber: 18, state: "Missing" },
+				{ toothNumber: 28, state: "Missing" },
+				{ toothNumber: 38, state: "Extracted" },
+				{ toothNumber: 48, state: "Extracted" },
+			];
 			const result = calculateDmft(sampleTeeth);
 			assert.equal(result.c, 3, "3 decayed teeth (Caries, Pulpitis, Periodontitis)");
-			assert.equal(result.p, 2, "2 filled/crowned teeth");
+			assert.equal(result.p, 2, "2 filled teeth");
 			assert.equal(result.u, 4, "4 missing/extracted wisdom teeth");
 			assert.equal(result.total, 9, "Total DMFT index must equal 9");
+			assert.equal(result.dmftString, "КПУ = К(3) + П(2) + У(4) = 9");
+			assert.equal(result.severityRu, "Высокая");
 		});
 
 		it("does not count pediatric teeth (51..85) into adult permanent DMFT", () => {
-			const mixedTeeth: Record<number, { state: string }> = {
-				16: { state: "Caries" },
-				54: { state: "Caries" }, // milk tooth
-				55: { state: "Filled" }, // milk tooth
-				64: { state: "Extracted" }, // milk tooth
-			};
+			const mixedTeeth: Array<{ toothNumber: number; state: string }> = [
+				{ toothNumber: 16, state: "Caries" },
+				{ toothNumber: 54, state: "Caries" },
+				{ toothNumber: 55, state: "Filled" },
+				{ toothNumber: 64, state: "Extracted" },
+			];
 			const result = calculateDmft(mixedTeeth);
 			assert.equal(result.c, 1, "Only permanent 16 counts for adult Decayed");
 			assert.equal(result.p, 0);
 			assert.equal(result.u, 0);
 			assert.equal(result.total, 1);
+			assert.equal(result.severityRu, "Очень низкая");
 		});
 	});
 

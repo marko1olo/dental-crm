@@ -16,6 +16,38 @@ import {
   findOcclusalZPlane,
 } from "../components/radiology/dentalCurveEngine";
 
+const KAVO_FIXTURE_LOC = path.resolve(
+  import.meta.dirname,
+  "../../public/radiology/kavo_op300_cbct_slice.dcm",
+);
+const DEMO_CBCT_ROOT = path.resolve(
+  import.meta.dirname,
+  "../../public/radiology/demo_cbct",
+);
+
+function readBinaryAsArrayBuffer(location: string): ArrayBuffer {
+  const buf = fs.readFileSync(location);
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+}
+
+function loadDemoCbctStudyItems(): {
+  manifest: { patientName: string; sliceCount: number; slices: string[] };
+  items: Array<{ buffer: ArrayBuffer; fileName: string }>;
+} {
+  assert.equal(fs.existsSync(DEMO_CBCT_ROOT), true, "Demo CBCT directory must exist");
+  const manifestRaw = fs.readFileSync(path.join(DEMO_CBCT_ROOT, "manifest.json"), "utf-8");
+  const manifest = JSON.parse(manifestRaw) as {
+    patientName: string;
+    sliceCount: number;
+    slices: string[];
+  };
+  const items = manifest.slices.map((sliceName) => ({
+    buffer: readBinaryAsArrayBuffer(path.join(DEMO_CBCT_ROOT, sliceName)),
+    fileName: sliceName,
+  }));
+  return { manifest, items };
+}
+
 describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
   it("correctly parses synthetic or raw DICOM binary header tags", () => {
     const buf = new ArrayBuffer(200);
@@ -156,37 +188,30 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
     const sop1 = "1.2.3.4.5.1.1";
     const sop2 = "1.2.3.4.5.1.2";
 
-    // Read real slice file as dummy frame buffer
-    const fixturePath = "C:/Clinic_MVP/dental-crm/apps/web/public/radiology/kavo_op300_cbct_slice.dcm";
-    const realBuf = fs.readFileSync(fixturePath);
+    const realSliceBuffer = readBinaryAsArrayBuffer(KAVO_FIXTURE_LOC);
 
     const originalFetch = globalThis.fetch;
     const requestedUrls: string[] = [];
 
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = (async (input: RequestInfo | URL, _init?: RequestInit) => {
       const urlStr = String(input);
       requestedUrls.push(urlStr);
 
       if (urlStr.includes("/metadata")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => [
+        return new Response(
+          JSON.stringify([
             { "00080018": { Value: [sop1] } },
             { "00080018": { Value: [sop2] } },
-          ],
-        } as unknown as Response;
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
       }
 
       if (urlStr.includes(`/instances/${sop1}`) || urlStr.includes(`/instances/${sop2}`)) {
-        return {
-          ok: true,
-          status: 200,
-          arrayBuffer: async () => realBuf.buffer.slice(realBuf.byteOffset, realBuf.byteOffset + realBuf.byteLength),
-        } as unknown as Response;
+        return new Response(realSliceBuffer.slice(0), { status: 200 });
       }
 
-      return { ok: false, status: 404 } as unknown as Response;
+      return new Response(null, { status: 404 });
     }) as typeof fetch;
 
     try {
@@ -211,8 +236,7 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
     const seriesUid = "1.2.3.4.999.1";
     const sops = Array.from({ length: 12 }, (_, i) => `1.2.3.4.999.1.${i + 1}`);
 
-    const fixturePath = "C:/Clinic_MVP/dental-crm/apps/web/public/radiology/kavo_op300_cbct_slice.dcm";
-    const realBuf = fs.readFileSync(fixturePath);
+    const realSliceBuffer = readBinaryAsArrayBuffer(KAVO_FIXTURE_LOC);
 
     const originalFetch = globalThis.fetch;
     const recordedHeaders: Array<Record<string, string>> = [];
@@ -221,15 +245,19 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
 
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const urlStr = String(input);
-      const headers = (init?.headers ?? {}) as Record<string, string>;
-      recordedHeaders.push(headers);
+      const headersObj: Record<string, string> = {};
+      if (init?.headers && typeof init.headers === "object" && !Array.isArray(init.headers)) {
+        for (const [k, v] of Object.entries(init.headers)) {
+          if (typeof v === "string") headersObj[k] = v;
+        }
+      }
+      recordedHeaders.push(headersObj);
 
       if (urlStr.includes("/metadata")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => sops.map((sop) => ({ "00080018": { Value: [sop] } })),
-        } as unknown as Response;
+        return new Response(
+          JSON.stringify(sops.map((sop) => ({ "00080018": { Value: [sop] } }))),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
       }
 
       activeConcurrentRequests++;
@@ -242,11 +270,7 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
 
       activeConcurrentRequests--;
 
-      return {
-        ok: true,
-        status: 200,
-        arrayBuffer: async () => realBuf.buffer.slice(realBuf.byteOffset, realBuf.byteOffset + realBuf.byteLength),
-      } as unknown as Response;
+      return new Response(realSliceBuffer.slice(0), { status: 200 });
     }) as typeof fetch;
 
     try {
@@ -273,36 +297,12 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
   });
 
   it("builds and auto-centers 3D CBCT volume from 50-slice demo dataset (Zakharov I.D.)", async () => {
-    const demoDir = path.resolve(import.meta.dirname, "../../public/radiology/demo_cbct");
-    assert.ok(fs.existsSync(demoDir), "Demo CBCT directory must exist");
-
-    const manifestPath = path.join(demoDir, "manifest.json");
-    assert.ok(fs.existsSync(manifestPath), "Manifest file must exist");
-
-    const manifestRaw = fs.readFileSync(manifestPath, "utf-8");
-    const manifest = JSON.parse(manifestRaw) as {
-      patientName: string;
-      sliceCount: number;
-      slices: string[];
-    };
+    const { manifest, items } = loadDemoCbctStudyItems();
 
     assert.ok(manifest.slices.length >= 50, `Manifest must list at least 50 slices (got ${manifest.slices.length})`);
     assert.equal(manifest.sliceCount, manifest.slices.length);
     assert.ok(manifest.patientName.includes("Захаров"));
-
-    // Verify all slice files exist
-    for (const sliceName of manifest.slices) {
-      assert.ok(fs.existsSync(path.join(demoDir, sliceName)), `Slice ${sliceName} must exist`);
-    }
-
-    // Build volume from all slices
-    const items = manifest.slices.map((sliceName) => {
-      const buf = fs.readFileSync(path.join(demoDir, sliceName));
-      return {
-        buffer: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
-        fileName: sliceName,
-      };
-    });
+    assert.equal(items.length, manifest.slices.length);
 
     const volume = await buildVolumeFromDicomBuffers(items);
 

@@ -188,7 +188,12 @@ export function validateForm043uCompliance(
 		}
 
 		// 3. Зубная формула (Одонтограмма)
-		const odontTeeth = (fullCard.dentalStatus as Record<string, unknown> | undefined)?.odontogramTeeth || fullCard.odontogramTeeth;
+		const dentalStatus = fullCard.dentalStatus;
+		const nestedTeeth =
+			dentalStatus && typeof dentalStatus === "object" && "odontogramTeeth" in dentalStatus
+				? dentalStatus.odontogramTeeth
+				: undefined;
+		const odontTeeth = nestedTeeth || fullCard.odontogramTeeth;
 		if (!odontTeeth || (Array.isArray(odontTeeth) && odontTeeth.length === 0)) {
 			missingBlocks.push("Стоматологический статус: Зубная формула");
 			issues.push({

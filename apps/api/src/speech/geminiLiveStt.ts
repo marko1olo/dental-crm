@@ -2,9 +2,12 @@ import { EventEmitter } from "node:events";
 import { Buffer } from "node:buffer";
 import type { DentalSpecialty } from "@dental/shared";
 import WebSocket, { type ClientOptions, type Data } from "ws";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	buildGeminiLiveSystemInstruction,
 } from "./dentalPrompt.js";
+
+const logger = createApiLogger("geminiLiveStt");
 import {
 	getProxyAgent,
 	getWsProxyAgent,
@@ -536,8 +539,11 @@ export class GeminiLiveSession extends EventEmitter {
 			try {
 				this.ws.removeAllListeners();
 				this.ws.close();
-			} catch {
-				// ignore
+			} catch (err) {
+				logger.warn(
+					{ err: safeLogError(err) },
+					"[GeminiLiveStt] Failed to close WebSocket cleanly during cleanup",
+				);
 			}
 			this.ws = null;
 		}
@@ -594,6 +600,7 @@ export class GeminiLiveSession extends EventEmitter {
 				}
 				this.close();
 			}, timeoutMs);
+			this.finishTimeoutTimer.unref?.();
 
 			if (this.ws && this.ws.readyState === WebSocket.OPEN) {
 				try {
@@ -604,8 +611,11 @@ export class GeminiLiveSession extends EventEmitter {
 							},
 						}),
 					);
-				} catch {
-					// ignore
+				} catch (err) {
+					logger.warn(
+						{ err: safeLogError(err) },
+						"[GeminiLiveStt] Failed to send turnComplete signal",
+					);
 				}
 			} else if (!this.isConnected) {
 				resolve(this.getTranscript());

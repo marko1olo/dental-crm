@@ -134,12 +134,13 @@ export async function acceptVisitDraftInDb(
 		const newRevision = previousRevision + 1;
 		const savedAt = new Date();
 		const isAmendingSigned = visit.status === "signed";
+		const rawAutosave = visit.draftAutosave;
 		const existingDraftAutosave =
-			(visit.draftAutosave as Record<string, unknown> | null) ?? {};
-		const lastAcceptedMutationId =
-			typeof existingDraftAutosave.lastAcceptedMutationId === "string"
-				? existingDraftAutosave.lastAcceptedMutationId
-				: null;
+			typeof rawAutosave === "object" && rawAutosave !== null && !Array.isArray(rawAutosave)
+				? rawAutosave
+				: {};
+		const rawMutationId = Reflect.get(existingDraftAutosave, "lastAcceptedMutationId");
+		const lastAcceptedMutationId = typeof rawMutationId === "string" ? rawMutationId : null;
 
 		// Защита от манки-кликинга: если приём уже подписан и пришёл тот же mutationId
 		// или идентичный черновик в течение 10 секунд — возвращаем подписанную запись без раздувания ревизий

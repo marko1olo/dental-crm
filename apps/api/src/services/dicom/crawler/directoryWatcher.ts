@@ -12,6 +12,7 @@ import { createApiLogger, safeLogError } from "../../../observability/logger.js"
 import { DEBOUNCE_FILE_STABILIZE_MS, JUNK_VIEWER_PATH_REGEX } from "./types.js";
 
 const logger = createApiLogger("dicomDirectoryWatcher");
+const MAX_HOT_FILE_STABILITY_RETRIES = 40;
 
 /**
  * Получение путей сканирования на macOS (системные папки, OsiriX, Horos, внешние тома /Volumes)
@@ -238,6 +239,7 @@ export type HotFileHandler = (targetPath: string) => Promise<void>;
  */
 export class HotFolderWatchController {
 	private watchers: FSWatcher[] = [];
+	private closed = false;
 	private pendingFileChecks = new BoundedTtlMap<string, NodeJS.Timeout>({
 		maxEntries: 2000,
 		ttlMs: 10 * 60_000,
@@ -252,12 +254,13 @@ export class HotFolderWatchController {
 		onError?: (errMessage: string) => void,
 	): void {
 		this.closeWatchers();
+		this.closed = false;
 
 		for (const hotDir of folders) {
 			if (!existsSync(hotDir)) continue;
 			try {
 				const watcher = watch(hotDir, { recursive: false }, (_eventType, filename) => {
-					if (!filename) return;
+					if (!filename || this.closed) return;
 					const fullPath = path.join(hotDir, filename.toString());
 					this.scheduleFileDebounce(fullPath, onFileEvent);
 				});
@@ -271,6 +274,7 @@ export class HotFolderWatchController {
 	}
 
 	public closeWatchers(): void {
+		this.closed = true;
 		for (const timer of this.pendingFileChecks.values()) {
 			clearTimeout(timer);
 		}
@@ -287,6 +291,7 @@ export class HotFolderWatchController {
 	}
 
 	private scheduleFileDebounce(targetPath: string, handler: HotFileHandler): void {
+		if (this.closed) return;
 		const existingTimer = this.pendingFileChecks.get(targetPath);
 		if (existingTimer) {
 			clearTimeout(existingTimer);
@@ -307,10 +312,12 @@ export class HotFolderWatchController {
 		handler: HotFileHandler,
 	): Promise<void> {
 		this.pendingFileChecks.delete(targetPath);
+		if (this.closed) return;
 
 		try {
 			if (!existsSync(targetPath)) return;
 			const st = await stat(targetPath);
+			if (this.closed) return;
 
 			if (st.size === 0) {
 				if (retryCount < 10) {
@@ -325,6 +332,10 @@ export class HotFolderWatchController {
 
 			// Если размер изменился с прошлой проверки — файл пишется аппаратом
 			if (lastSize === 0 || st.size !== lastSize) {
+				if (retryCount >= MAX_HOT_FILE_STABILITY_RETRIES) {
+					logger.warn({ targetPath, retryCount }, "DICOM hot-folder stability retry limit reached");
+					return;
+				}
 				const timer = setTimeout(() => {
 					void this.checkFileStabilityAndHandle(targetPath, st.size, retryCount + 1, handler);
 				}, 150);

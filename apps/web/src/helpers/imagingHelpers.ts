@@ -334,7 +334,8 @@ export function loadLocalImagingFolderDraft(
 				localImagingFolderFingerprint(parsed.folderPath),
 			origin: parsed.origin || "manual",
 		};
-	} catch {
+	} catch (error: unknown) {
+		logger.warn("Failed to load local imaging folder draft", error);
 		return null;
 	}
 }
@@ -352,8 +353,8 @@ export function saveLocalImagingFolderDraft(
 			),
 			JSON.stringify(draft),
 		);
-	} catch {
-		// Local folder recovery is best-effort and never sent to the server.
+	} catch (error: unknown) {
+		logger.warn("Failed to persist local imaging folder draft", error);
 	}
 }
 
@@ -370,8 +371,8 @@ export function removeLocalImagingFolderDraft(
 		);
 		if (organizationId)
 			safeLocalStorageRemoveItem(localImagingFolderStorageKey);
-	} catch {
-		// ignore unavailable storage
+	} catch (error: unknown) {
+		logger.warn("Failed to remove local imaging folder draft", error);
 	}
 }
 
@@ -402,8 +403,9 @@ export function saveLocalImagingViewerDraft(
 			JSON.stringify(draft),
 		);
 		return true;
-	} catch {
+	} catch (error: unknown) {
 		// Viewer state is still saved to server when available; local storage quota errors stay non-blocking.
+		logger.warn("Failed to persist local imaging viewer draft", error);
 		return false;
 	}
 }

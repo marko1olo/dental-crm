@@ -23,8 +23,9 @@ describe("CRM Component Knowledge Registry (Mandate 8l)", () => {
 	test("all registered components satisfy Zod schema", () => {
 		for (const component of CRM_COMPONENT_REGISTRY) {
 			const parseResult = crmComponentKnowledgeSchema.safeParse(component);
-			assert.ok(
+			assert.equal(
 				parseResult.success,
+				true,
 				`Component ${component.id} failed validation: ${
 					parseResult.success ? "" : JSON.stringify(parseResult.error.format())
 				}`,
@@ -104,10 +105,11 @@ describe("CRM Component Knowledge Registry (Mandate 8l)", () => {
 	test("all components provide recoverySelector for autonomous AI agent self-healing", () => {
 		for (const c of CRM_COMPONENT_REGISTRY) {
 			const hasRecovery = c.troubleshooting.some(
-				(tr) => tr.recoverySelector && tr.recoverySelector.length > 0,
+				(tr) => Boolean(tr.recoverySelector && tr.recoverySelector.length > 0),
 			);
-			assert.ok(
+			assert.equal(
 				hasRecovery,
+				true,
 				`Component ${c.id} must provide at least one troubleshooting item with recoverySelector`,
 			);
 		}

@@ -6,7 +6,10 @@
  */
 
 import dicomParser from "dicom-parser";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { formatDicomDateToIso } from "../../routes/imaging/dicomParsing.js";
+
+const logger = createApiLogger("dicomIngestMetadataParser");
 
 export type IngestModalityKind = "intraoral" | "panoramic" | "ct" | "cephalometric" | "secondary_capture" | "other";
 
@@ -197,7 +200,8 @@ export function parseDicomIngestBuffer(
 		try {
 			const val = dataSet.string(tag);
 			return cleanDicomString(val);
-		} catch {
+		} catch (err) {
+			logger.debug({ err: safeLogError(err), tag }, "[dicomIngestMetadataParser] Failed to read string tag");
 			return null;
 		}
 	};
@@ -206,7 +210,8 @@ export function parseDicomIngestBuffer(
 		try {
 			const val = dataSet.string(tag);
 			return parseDicomNumber(val);
-		} catch {
+		} catch (err) {
+			logger.debug({ err: safeLogError(err), tag }, "[dicomIngestMetadataParser] Failed to read numeric tag");
 			return null;
 		}
 	};
@@ -215,7 +220,8 @@ export function parseDicomIngestBuffer(
 		try {
 			const val = dataSet.uint16(tag);
 			return typeof val === "number" && !Number.isNaN(val) ? val : null;
-		} catch {
+		} catch (err) {
+			logger.debug({ err: safeLogError(err), tag }, "[dicomIngestMetadataParser] Failed to read uint16 tag");
 			return null;
 		}
 	};
@@ -224,7 +230,8 @@ export function parseDicomIngestBuffer(
 		try {
 			const val = dataSet.int16(tag);
 			return typeof val === "number" && !Number.isNaN(val) ? val : null;
-		} catch {
+		} catch (err) {
+			logger.debug({ err: safeLogError(err), tag }, "[dicomIngestMetadataParser] Failed to read int16 tag");
 			return null;
 		}
 	};
@@ -292,8 +299,10 @@ export function parseDicomIngestBuffer(
 	const rawPixelSpacing = getString("x00280030");
 	if (rawPixelSpacing) {
 		const parts = rawPixelSpacing.split(/[\\/]/).map((p) => Number.parseFloat(p.trim()));
-		if (parts.length >= 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
-			pixelSpacing = [parts[0]!, parts[1]!];
+		const rowSpacing = parts[0];
+		const colSpacing = parts[1];
+		if (parts.length >= 2 && rowSpacing !== undefined && colSpacing !== undefined && Number.isFinite(rowSpacing) && Number.isFinite(colSpacing)) {
+			pixelSpacing = [rowSpacing, colSpacing];
 		}
 	}
 

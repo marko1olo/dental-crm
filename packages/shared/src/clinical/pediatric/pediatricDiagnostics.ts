@@ -205,6 +205,10 @@ export interface PediatricCariesIndicesResult {
 	readonly summaryRu: string;
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function parseToothSurfacesCount(surfaces: unknown): number {
 	if (Array.isArray(surfaces)) {
 		return surfaces.length > 0 ? surfaces.length : 1;
@@ -213,12 +217,12 @@ export function parseToothSurfacesCount(surfaces: unknown): number {
 		const trimmed = surfaces.trim();
 		if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
 			try {
-				const parsed = JSON.parse(trimmed);
+				const parsed: unknown = JSON.parse(trimmed);
 				if (Array.isArray(parsed)) {
 					return parsed.length > 0 ? parsed.length : 1;
 				}
-			} catch {
-				// fallback to comma split
+			} catch (err) {
+				console.warn("[pediatricDiagnostics] Non-JSON surfaces fallback:", err);
 			}
 		}
 		const parts = trimmed.split(",").map((s) => s.trim()).filter(Boolean);
@@ -232,12 +236,12 @@ export function parseClinicalNotes(notes: string | null | undefined): Record<str
 	const trimmed = notes.trim();
 	if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null;
 	try {
-		const parsed = JSON.parse(trimmed);
-		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-			return parsed as Record<string, unknown>;
+		const parsed: unknown = JSON.parse(trimmed);
+		if (isPlainRecord(parsed)) {
+			return parsed;
 		}
-	} catch {
-		// Non-JSON notes
+	} catch (err) {
+		console.warn("[pediatricDiagnostics] Non-JSON clinical notes fallback:", err);
 	}
 	return null;
 }
