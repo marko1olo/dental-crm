@@ -4,11 +4,12 @@ import fs from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import { z } from "zod";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import { attachments, patients } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	resolveSafeUploadPath,
 	sanitizeUploadFilename,
@@ -18,27 +19,21 @@ import {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface PatientAttachmentParams {
-	patientId: string;
-}
+const patientAttachmentParamsSchema = z.object({
+	patientId: z.string(),
+});
 
-/*
- * Список вложений карточки пациента (не приёма).
- *
- * POST ниже писал на диск и в attachments с patient_id, но списка не было —
- * оператор загружал «в никуда»: скачать и проверить нельзя. Зеркало
- * GET /api/files/visits/:visitId/attachments, фильтр по patient_id + org.
- * visit_id не трогаем: фото дневника живут на приёме; здесь — паспорт,
- * направление, скан договора и прочие файлы именно карточки.
- */
-export const getPatientAttachmentsHandler = async (
-	request: FastifyRequest<{ Params: PatientAttachmentParams }>,
-	reply: FastifyReply,
-) => {
+async function handleGetPatientAttachments(ctx: {
+	tx: TenantDb;
+	organizationId: string;
+	principal: VerifiedPrincipal | null;
+	params: { patientId: string };
+	request: FastifyRequest;
+	reply: FastifyReply;
+}) {
+	const { tx, organizationId, principal, params, request, reply } = ctx;
 	try {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-		const { patientId } = request.params;
+		const { patientId } = params;
 		if (!UUID_PATTERN.test(patientId)) {
 			return reply.code(400).send({
 				error: "ValidationError",
@@ -46,58 +41,45 @@ export const getPatientAttachmentsHandler = async (
 			});
 		}
 
-		const loaded = await withTenantReadCtx(orgId, async (tx) => {
-			const [patient] = await tx
-				.select({ id: patients.id, status: patients.status })
-				.from(patients)
-				.where(
-					and(eq(patients.id, patientId), eq(patients.organizationId, orgId)),
-				)
-				.limit(1);
+		const [patient] = await tx
+			.select({ id: patients.id, status: patients.status })
+			.from(patients)
+			.where(
+				and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)),
+			)
+			.limit(1);
 
-			if (!patient) {
-				return { kind: "not_found" as const };
-			}
-
-			// 152-ФЗ / 323-ФЗ ст. 13: Защита вложений архивированного пациента
-			if (patient.status === "archived") {
-				const identity = getRequestIdentity(request);
-				const staffRole = identity.role ?? request.user?.role ?? null;
-				const evalAccess = evaluateClinicalAccess(staffRole);
-				if (!evalAccess.hasClinicalAccess) {
-					return { kind: "forbidden" as const, staffRole };
-				}
-			}
-
-			const rows = await tx
-				.select()
-				.from(attachments)
-				.where(
-					and(
-						eq(attachments.patientId, patientId),
-						eq(attachments.organizationId, orgId),
-					),
-				);
-
-			return { kind: "ok" as const, rows };
-		});
-
-		if (loaded.kind === "not_found") {
+		if (!patient) {
 			return reply.code(404).send({
 				error: "PatientNotFound",
 				message: "Пациент не найден в этой клинике.",
 			});
 		}
-		if (loaded.kind === "forbidden") {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "patients.archived.attachments",
-				role: loaded.staffRole,
-				message:
-					"Отказ в доступе к вложениям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение файлов списанного в архив пациента неклиническим персоналом запрещено.",
-			});
+
+		// 152-ФЗ / 323-ФЗ ст. 13: Защита вложений архивированного пациента
+		if (patient.status === "archived") {
+			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
+			const evalAccess = evaluateClinicalAccess(staffRole);
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "patients.archived.attachments",
+					role: staffRole,
+					message:
+						"Отказ в доступе к вложениям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение файлов списанного в архив пациента неклиническим персоналом запрещено.",
+				});
+			}
 		}
-		const { rows } = loaded;
+
+		const rows = await tx
+			.select()
+			.from(attachments)
+			.where(
+				and(
+					eq(attachments.patientId, patientId),
+					eq(attachments.organizationId, organizationId),
+				),
+			);
 
 		return reply.send({
 			files: rows.map((a) => ({
@@ -114,16 +96,42 @@ export const getPatientAttachmentsHandler = async (
 			message: "Ошибка при получении списка вложений пациента.",
 		});
 	}
-};
+}
 
-export const postPatientAttachmentsHandler = async (
-	request: FastifyRequest<{ Params: PatientAttachmentParams }>,
-	reply: FastifyReply,
-) => {
+async function removeRejectedUpload(
+	request: FastifyRequest,
+	storagePath: string,
+	reason: string,
+): Promise<void> {
 	try {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-		const { patientId } = request.params;
+		await fs.rm(storagePath, { force: true });
+	} catch (rmErr) {
+		request.log.warn(
+			{ err: rmErr, storagePath, reason },
+			"[patientAttachments] Failed to remove orphaned upload file",
+		);
+	}
+}
+
+async function handlePostPatientAttachments(ctx: {
+	organizationId: string | null;
+	principal: VerifiedPrincipal | null;
+	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+	runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+	params: { patientId: string };
+	request: FastifyRequest;
+	reply: FastifyReply;
+}) {
+	const { organizationId, principal, runReadTx, runWriteTx, params, request, reply } = ctx;
+	if (!organizationId) {
+		return reply.code(401).send({
+			error: "AuthRequired",
+			message: "Требуется авторизация рабочего кабинета клиники.",
+		});
+	}
+
+	try {
+		const { patientId } = params;
 		if (!UUID_PATTERN.test(patientId)) {
 			return reply.code(400).send({
 				error: "ValidationError",
@@ -131,12 +139,12 @@ export const postPatientAttachmentsHandler = async (
 			});
 		}
 
-		const patient = await withTenantCtx(orgId, async (tx) => {
+		const patient = await runReadTx(async (tx) => {
 			const [found] = await tx
 				.select({ id: patients.id, status: patients.status })
 				.from(patients)
 				.where(
-					and(eq(patients.id, patientId), eq(patients.organizationId, orgId)),
+					and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)),
 				)
 				.limit(1);
 			return found ?? null;
@@ -151,8 +159,7 @@ export const postPatientAttachmentsHandler = async (
 
 		// 152-ФЗ / 323-ФЗ: Защита от модификации вложений архивированного пациента
 		if (patient.status === "archived") {
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
@@ -209,7 +216,7 @@ export const postPatientAttachmentsHandler = async (
 		await pipeline(data.file, writeStream);
 		const headerBuffer = Buffer.concat(headerChunks).subarray(0, 512);
 		if (!validateUploadMagicBytes(headerBuffer, data.mimetype)) {
-			await fs.rm(storagePath, { force: true }).catch(() => undefined);
+			await removeRejectedUpload(request, storagePath, "magic_bytes_mismatch");
 			return reply.code(400).send({
 				error: "UnsupportedFileType",
 				message: "Неподдерживаемый или повреждённый формат файла вложения.",
@@ -219,11 +226,11 @@ export const postPatientAttachmentsHandler = async (
 
 		let attachment: typeof attachments.$inferSelect | undefined;
 		try {
-			const inserted = await withTenantCtx(orgId, async (tx) =>
+			const inserted = await runWriteTx(async (tx) =>
 				tx
 					.insert(attachments)
 					.values({
-						organizationId: orgId,
+						organizationId,
 						patientId,
 						fileName: safeFilename,
 						mimeType: data.mimetype,
@@ -234,12 +241,12 @@ export const postPatientAttachmentsHandler = async (
 			);
 			attachment = inserted[0];
 		} catch (dbErr) {
-			await fs.rm(storagePath, { force: true }).catch(() => undefined);
+			await removeRejectedUpload(request, storagePath, "db_insert_failed");
 			throw dbErr;
 		}
 
 		if (!attachment) {
-			await fs.rm(storagePath, { force: true }).catch(() => undefined);
+			await removeRejectedUpload(request, storagePath, "missing_returning_row");
 			return reply.code(500).send({
 				error: "AttachmentNotSaved",
 				message:
@@ -268,27 +275,39 @@ export const postPatientAttachmentsHandler = async (
 			message: "Ошибка при сохранении вложения карточки пациента.",
 		});
 	}
-};
+}
+
+const PATIENT_READ_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
+const PATIENT_WRITE_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 export function registerPatientAttachmentsRoutes(app: FastifyInstance) {
-	app.get(
+	for (const path of [
 		"/api/patients/:patientId/attachments",
-		{ config: { tenantTxSelfManaged: true } },
-		getPatientAttachmentsHandler,
-	);
-	app.get(
 		"/api/files/patients/:patientId/attachments",
-		{ config: { tenantTxSelfManaged: true } },
-		getPatientAttachmentsHandler,
-	);
-	app.post(
-		"/api/patients/:patientId/attachments",
-		{ config: { tenantTxSelfManaged: true } },
-		postPatientAttachmentsHandler,
-	);
-	app.post(
-		"/api/files/patients/:patientId/attachments",
-		{ config: { tenantTxSelfManaged: true } },
-		postPatientAttachmentsHandler,
-	);
+	]) {
+		defineTenantQuery(app, {
+			method: "GET",
+			path,
+			permission: "patients.read",
+			authOptions: PATIENT_READ_AUTH_OPTIONS,
+			paramsSchema: patientAttachmentParamsSchema,
+			handler: handleGetPatientAttachments,
+		});
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "patients.write",
+			authOptions: PATIENT_WRITE_AUTH_OPTIONS,
+			paramsSchema: patientAttachmentParamsSchema,
+			handler: handlePostPatientAttachments,
+		});
+	}
 }

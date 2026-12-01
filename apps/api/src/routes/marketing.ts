@@ -69,6 +69,15 @@ export {
 };
 export * from "./marketingModules/marketingSchemas.js";
 
+function toPlainObjectOrNull(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const out: Record<string, unknown> = {};
+	for (const [key, val] of Object.entries(value)) {
+		out[key] = val;
+	}
+	return out;
+}
+
 function buildNetPaidRowsForRomi(
 	rows: Array<{
 		id: string;
@@ -109,12 +118,14 @@ function buildNetPaidRowsForRomi(
 	return result;
 }
 
-const marketingAnalyticsQuerySchema = z.object({
-	period: z.enum(["day", "week", "month", "quarter", "year", "all", "7d", "30d", "90d"]).optional(),
-	from: z.string().trim().min(1).max(64).optional(),
-	to: z.string().trim().min(1).max(64).optional(),
-	limit: z.coerce.number().int().min(1).max(5000).optional(),
-});
+const marketingAnalyticsQuerySchema = z
+	.object({
+		period: z.enum(["day", "week", "month", "quarter", "year", "all", "7d", "30d", "90d"]).optional(),
+		from: z.string().trim().min(1).max(64).optional(),
+		to: z.string().trim().min(1).max(64).optional(),
+		limit: z.coerce.number().int().min(1).max(5000).optional(),
+	})
+	.strict();
 
 function resolveMarketingBounds(
 	query: z.infer<typeof marketingAnalyticsQuerySchema>,
@@ -303,9 +314,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 				const romiChannels = aggregateCrmMarketingMetrics({
 					patients: allPatients.map((p) => ({
 						id: p.id,
-						administrativeProfile: (p.administrativeProfile && typeof p.administrativeProfile === "object"
-							? (p.administrativeProfile as Record<string, unknown>)
-							: null),
+						administrativeProfile: toPlainObjectOrNull(p.administrativeProfile),
 						notes: p.notes,
 					})),
 					appointments: allAppts.map((a) => ({
@@ -450,9 +459,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 				const romiChannels = aggregateCrmMarketingMetrics({
 					patients: allPatients.map((p) => ({
 						id: p.id,
-						administrativeProfile: (p.administrativeProfile && typeof p.administrativeProfile === "object"
-							? (p.administrativeProfile as Record<string, unknown>)
-							: null),
+						administrativeProfile: toPlainObjectOrNull(p.administrativeProfile),
 						notes: p.notes,
 					})),
 					appointments: allAppts.map((a) => ({

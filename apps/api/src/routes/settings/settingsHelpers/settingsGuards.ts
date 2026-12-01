@@ -293,3 +293,12 @@ export async function requireSettingsSensitiveReadAccess(
 }
 
 export type SettingsPermission = Permission;
+
+/** Safely extracts a string route parameter without blind `as` casts. */
+export function extractRouteParam(params: unknown, key: string): string | undefined {
+	if (typeof params !== "object" || params === null || !(key in params)) {
+		return undefined;
+	}
+	const value = Reflect.get(params, key);
+	return typeof value === "string" ? value : undefined;
+}

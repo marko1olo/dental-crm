@@ -36,9 +36,11 @@ import {
 	webAppSessionSchema,
 } from "./telegramLoyaltySchemas.js";
 
-const webAppSlotsQuerySchema = z.object({
-	organizationId: z.string().uuid("Некорректный идентификатор организации (ожидается UUID)"),
-});
+const webAppSlotsQuerySchema = z
+	.object({
+		organizationId: z.string().uuid("Некорректный идентификатор организации (ожидается UUID)"),
+	})
+	.strict();
 
 async function resolveWebAppBotToken(
 	organizationId: string,

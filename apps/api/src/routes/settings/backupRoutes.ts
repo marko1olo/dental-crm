@@ -8,7 +8,7 @@ import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import { requireDatabaseUrl } from "../../db/client.js";
-import { safeLogError } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { requireSettingsSensitiveReadAccess } from "./settingsHelpers/settingsGuards.js";
 import {
@@ -17,6 +17,8 @@ import {
 	resolveEncryptionKey,
 	restoreTenantSnapshotStreaming,
 } from "../../services/backupWorker.js";
+
+const logger = createApiLogger("backupRoutes");
 
 const createBackupBodySchema = z
 	.object({
@@ -35,7 +37,8 @@ async function pathExists(targetPath: string): Promise<boolean> {
 	try {
 		await fsPromises.access(targetPath);
 		return true;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), targetPath }, "Backup path not accessible");
 		return false;
 	}
 }

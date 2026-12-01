@@ -7,6 +7,10 @@ import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { getProxyAgent } from "../speech/keyPool.js";
 import { ensureSshTunnel } from "../speech/tunnel.js";
 
+declare global {
+	var _dentalProxyAgent: unknown;
+}
+
 /**
  * Проверка конфигурации безопасности на старте (fail fast).
  * Раньше сервер спокойно поднимался без AUTH_TOKEN_SECRET и подписывал токены
@@ -114,8 +118,7 @@ export async function setupProxyAndTunnels() {
 	}
 
 	// Register global agent for direct undici fetches
-	(globalThis as typeof globalThis & { _dentalProxyAgent?: unknown })._dentalProxyAgent =
-		getProxyAgent() || undefined;
+	globalThis._dentalProxyAgent = getProxyAgent() || undefined;
 }
 
 export function resolveWebOrigins(): (string | RegExp)[] {
@@ -161,7 +164,6 @@ export async function registerCorsAndSecurity(app: FastifyInstance) {
 			"authorization",
 			"x-dente-clinic-token",
 			"x-dente-staff-token",
-			"x-dente-admin-secret",
 			"x-organization-id",
 			"x-requested-with",
 			"x-correlation-id",

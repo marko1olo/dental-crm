@@ -29,6 +29,22 @@ import {
 } from "./types.js";
 import { isValidUuid } from "@dental/shared";
 
+function readObjectProp(source: unknown, key: string): Record<string, unknown> | undefined {
+	if (!source || typeof source !== "object") return undefined;
+	const val = Reflect.get(source, key);
+	if (!val || typeof val !== "object" || Array.isArray(val)) return undefined;
+	const entries = Object.entries(val);
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of entries) out[k] = v;
+	return out;
+}
+
+function readStringProp(source: unknown, key: string): string | undefined {
+	if (!source || typeof source !== "object") return undefined;
+	const val = Reflect.get(source, key);
+	return typeof val === "string" ? val : undefined;
+}
+
 export async function registerPortalDocumentsRoutes(server: FastifyInstance): Promise<void> {
 	// 4. View Document HTML (Protected)
 	definePublicRoute(server, {
@@ -43,7 +59,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 			const patientId = auth.patientId;
 			const organizationId = auth.organizationId;
 
-			const documentId = (request.params as { documentId?: string } | undefined)?.documentId?.trim();
+			const documentId = readStringProp(request.params, "documentId")?.trim();
 			if (!documentId || !isValidUuid(documentId)) {
 				reply.status(400);
 				return {
@@ -117,26 +133,25 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					),
 				);
 
-			const profileAudit =
-				(patientRow.administrativeProfile as Record<string, unknown> | null)
-					?.consentSignatures as Record<string, unknown> | undefined;
+			const profileAudit = readObjectProp(patientRow.administrativeProfile, "consentSignatures");
 
 			const mergedConsents = DEFAULT_PORTAL_CONSENTS_CATALOG.map((cat) => {
 				const foundDb = dbConsents.find((c) => c.kind === cat.id);
-				const auditRecord = profileAudit?.[cat.id] as Record<string, unknown> | undefined;
-				const isSigned = Boolean(foundDb?.grantedAt || auditRecord?.signedAtIso);
+				const auditRecord = readObjectProp(profileAudit, cat.id);
+				const auditSignedAt = readStringProp(auditRecord, "signedAtIso");
+				const isSigned = Boolean(foundDb?.grantedAt || auditSignedAt);
 
 				return {
 					...cat,
 					status: isSigned ? ("signed" as const) : ("pending_signature" as const),
-					signedAtIso: (auditRecord?.signedAtIso as string) || foundDb?.grantedAt?.toISOString(),
+					signedAtIso: auditSignedAt || foundDb?.grantedAt?.toISOString(),
 					signatureAudit: auditRecord
 						? {
-								verificationMethod: (auditRecord.signatureMethod as string) || "touch_screen",
-								ipAddress: (auditRecord.ipAddress as string) || "127.0.0.1",
-								integrityHash: (auditRecord.integrityHash as string) || "",
-								signedAtIso: (auditRecord.signedAtIso as string) || "",
-								signatureSvg: (auditRecord.signatureSvg as string) || undefined,
+								verificationMethod: readStringProp(auditRecord, "signatureMethod") || "touch_screen",
+								ipAddress: readStringProp(auditRecord, "ipAddress") || "127.0.0.1",
+								integrityHash: readStringProp(auditRecord, "integrityHash") || "",
+								signedAtIso: auditSignedAt || "",
+								signatureSvg: readStringProp(auditRecord, "signatureSvg") || undefined,
 							}
 						: undefined,
 				};
@@ -158,7 +173,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				return { error: "Unauthorized" };
 			}
 
-			const consentId = (request.params as { consentId?: string } | undefined)?.consentId?.trim();
+			const consentId = readStringProp(request.params, "consentId")?.trim();
 			if (!consentId) {
 				reply.status(400);
 				return {
@@ -332,7 +347,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 			// Update administrative profile with signature audit
 			const currentProfile = patientRow.administrativeProfile ?? {};
 			const currentConsentAudit =
-				(currentProfile.consentSignatures as Record<string, unknown> | undefined) || {};
+				readObjectProp(currentProfile, "consentSignatures") || {};
 
 			const updatedAudit: Record<string, unknown> = {
 				...currentConsentAudit,
@@ -418,8 +433,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				.limit(1);
 
 			const selectedTier =
-				(patientRow?.administrativeProfile as Record<string, unknown> | null)
-					?.selectedTreatmentTier || "standard";
+				readStringProp(patientRow?.administrativeProfile, "selectedTreatmentTier") || "standard";
 
 			if (dbPlans.length === 0) {
 				// [POR-06] Честный пустой стейт (Empty State): никаких хардкодов Straumann на 540 000 ₽!
@@ -460,7 +474,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				return { error: "Unauthorized" };
 			}
 
-			const planId = (request.params as { planId?: string } | undefined)?.planId?.trim();
+			const planId = readStringProp(request.params, "planId")?.trim();
 			if (!planId) {
 				reply.status(400);
 				return { error: "PlanIdRequired", message: "Идентификатор плана обязателен." };
@@ -564,7 +578,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				return { error: "Unauthorized" };
 			}
 
-			const planId = (request.params as { planId?: string } | undefined)?.planId?.trim();
+			const planId = readStringProp(request.params, "planId")?.trim();
 			if (!planId) {
 				reply.status(400);
 				return { error: "PlanIdRequired", message: "Идентификатор плана обязателен." };
@@ -660,7 +674,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 
 			const currentProfile = patientRow?.administrativeProfile ?? {};
 			const currentApprovals =
-				((currentProfile as Record<string, unknown>).treatmentPlanApprovals as Record<string, unknown> | undefined) || {};
+				readObjectProp(currentProfile, "treatmentPlanApprovals") || {};
 
 			await tx
 				.update(patients)

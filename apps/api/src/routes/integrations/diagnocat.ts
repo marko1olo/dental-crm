@@ -24,6 +24,12 @@ const diagnocatWebhookBodySchema = z
 	})
 	.passthrough();
 
+const diagnocatWebhookQuerySchema = z
+	.object({
+		organizationId: z.string().regex(UUID_REGEX).optional(),
+	})
+	.passthrough();
+
 const diagnocatReportsParamsSchema = z
 	.object({
 		patientId: z.string().regex(UUID_REGEX, "patientId должен быть UUID"),
@@ -57,19 +63,14 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		}
 		const body = parsedBody.data;
 
-		const query = (
-			request.query && typeof request.query === "object" ? request.query : {}
-		) as Record<string, unknown>;
-		const headerOrg = request.headers["x-organization-id"];
+		const parsedQuery = diagnocatWebhookQuerySchema.safeParse(request.query ?? {});
+		const queryOrgId = parsedQuery.success ? parsedQuery.data.organizationId : undefined;
 		const candidateOrgId =
 			(typeof body.organizationId === "string" && body.organizationId.trim()
 				? body.organizationId.trim()
 				: null) ||
-			(typeof query.organizationId === "string" && query.organizationId.trim()
-				? query.organizationId.trim()
-				: null) ||
-			(typeof headerOrg === "string" && headerOrg.trim()
-				? headerOrg.trim()
+			(typeof queryOrgId === "string" && queryOrgId.trim()
+				? queryOrgId.trim()
 				: null);
 
 		const resolvedCandidateOrgId =

@@ -54,7 +54,7 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 				organizationId,
 				options,
 			);
-			return reply.code(200).send(report);
+			return report;
 		},
 	};
 

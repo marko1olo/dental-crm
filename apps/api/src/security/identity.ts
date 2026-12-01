@@ -10,7 +10,10 @@ import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { verifyToken } from "../utils/cryptoHelper.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import { authTokenSecret, clinicalAdminSecret } from "./authSecret.js";
-import { namedDevelopmentModeActive } from "./bypass.js";
+import {
+	isDevelopmentDemoClinicToken,
+	isDevelopmentSyntheticAdminSecret,
+} from "./bypass.js";
 import {
 	ADMIN_ROLES,
 	CLINIC_TOKEN_HEADER,
@@ -119,6 +122,9 @@ export function resolveIdentityFromTokens(
 				if (typeof staffPayload.canSignMedicalRecords === "boolean") {
 					identity.canSignMedicalRecords = staffPayload.canSignMedicalRecords;
 				}
+				if (typeof staffPayload.isMedicalWorker === "boolean") {
+					identity.isMedicalWorker = staffPayload.isMedicalWorker;
+				}
 				if (Array.isArray(staffPayload.specialties)) {
 					identity.specialties = staffPayload.specialties.filter(
 						(item): item is string => typeof item === "string",
@@ -183,7 +189,8 @@ export function getRequestIdentity(request: FastifyRequest): RequestIdentity {
 	if (identity.organizationId) {
 		const normalizedRole = identity.role?.trim().toLowerCase();
 		const isDefaultClinicalSigner =
-			normalizedRole === "owner" || normalizedRole === "doctor";
+			normalizedRole === "doctor" ||
+			(normalizedRole === "owner" && identity.isMedicalWorker !== false);
 		request.user = {
 			organizationId: identity.organizationId,
 			id: identity.userId ?? "",
@@ -191,6 +198,9 @@ export function getRequestIdentity(request: FastifyRequest): RequestIdentity {
 			fullName: identity.fullName,
 			canSignMedicalRecords:
 				identity.canSignMedicalRecords ?? isDefaultClinicalSigner,
+			...(typeof identity.isMedicalWorker === "boolean"
+				? { isMedicalWorker: identity.isMedicalWorker }
+				: {}),
 			canManageMoney:
 				identity.role === "owner" || identity.role === "administrator",
 		};
@@ -229,15 +239,8 @@ const UUID_FORMAT_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function hasTrustedBypassForSessionCheck(request: FastifyRequest): boolean {
-	if (namedDevelopmentModeActive()) {
-		const clinicHeader = headerValue(request, CLINIC_TOKEN_HEADER);
-		if (
-			clinicHeader &&
-			(clinicHeader.startsWith("demo-showcase-token") ||
-				clinicHeader.startsWith("demo-showcase-clinic-token"))
-		) {
-			return true;
-		}
+	if (isDevelopmentDemoClinicToken(headerValue(request, CLINIC_TOKEN_HEADER))) {
+		return true;
 	}
 	const adminSecretHeader =
 		headerValue(request, "x-dente-admin-secret") ??
@@ -250,14 +253,7 @@ function hasTrustedBypassForSessionCheck(request: FastifyRequest): boolean {
 	) {
 		return true;
 	}
-	return (
-		namedDevelopmentModeActive() &&
-		(adminSecretHeader === "dente-local-dev-secret" ||
-			adminSecretHeader === "dev-secret" ||
-			adminSecretHeader === "synthetic-clinical-secret" ||
-			adminSecretHeader === "synthetic-schedule-secret" ||
-			adminSecretHeader === "test_secret_or_allow")
-	);
+	return isDevelopmentSyntheticAdminSecret(adminSecretHeader);
 }
 
 interface CachedStaffSessionState {

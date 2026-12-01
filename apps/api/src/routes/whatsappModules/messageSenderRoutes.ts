@@ -7,8 +7,8 @@
 
 import { and, eq, gt, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	communicationEvents,
 	denteWhatsappBotConfigs,
@@ -36,16 +36,22 @@ export async function registerMessageSenderRoutes(
 	 * Sends an outbound WhatsApp message to a patient.
 	 * TX-split: short advisory lock & queued insert -> external HTTP -> short status update + post-commit WS.
 	 */
-	app.post(
-		"/api/whatsapp/send",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp message send",
-			);
-			if (!orgId) return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/whatsapp/send",
+		permission: "communications.write",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
+			if (!orgId) {
+				reply.code(401);
+				return {
+					error: "AuthRequired",
+					message: "Требуется авторизация организации.",
+				};
+			}
 
 			const parsed = sendWhatsappMessageSchema.safeParse(request.body);
 			if (!parsed.success) {
@@ -58,7 +64,7 @@ export async function registerMessageSenderRoutes(
 
 			const { patientId, message, idempotencyKey } = parsed.data;
 
-			const preflight = await withTenantCtx(orgId, async (tx) => {
+			const preflight = await runReadTx(async (tx) => {
 				const [patient] = await tx
 					.select()
 					.from(patients)
@@ -119,7 +125,7 @@ export async function registerMessageSenderRoutes(
 			}
 
 			// Фаза 1: короткая транзакция с advisory lock для дедупликации и резервирования события
-			const reserveOutcome = await withTenantCtx(orgId, async (tx) => {
+			const reserveOutcome = await runWriteTx(async (tx) => {
 				await tx.execute(
 					sql`SELECT pg_advisory_xact_lock(hashtext('whatsapp:send:' || ${orgId} || ':' || ${patientId}));`,
 				);
@@ -189,7 +195,7 @@ export async function registerMessageSenderRoutes(
 			});
 
 			// Фаза 3: короткая транзакция фиксации результата и post-commit WS
-			await withTenantCtx(orgId, async (tx) => {
+			await runWriteTx(async (tx) => {
 				if (reserveOutcome.eventId) {
 					await tx
 						.update(communicationEvents)
@@ -246,22 +252,28 @@ export async function registerMessageSenderRoutes(
 
 			return { ok: true, providerMessageId: sendResult.providerMessageId };
 		},
-	);
+	});
 
 	/**
 	 * POST /api/whatsapp/test-message
 	 * Отправка тестового проверочного сообщения на номер WhatsApp без привязки к карточке пациента.
 	 */
-	app.post(
-		"/api/whatsapp/test-message",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp test message send",
-			);
-			if (!orgId) return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/whatsapp/test-message",
+		permission: "communications.write",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+			if (!orgId) {
+				reply.code(401);
+				return {
+					error: "AuthRequired",
+					message: "Требуется авторизация организации.",
+				};
+			}
 
 			const parsed = sendWhatsappTestMessageSchema.safeParse(request.body);
 			if (!parsed.success) {
@@ -274,7 +286,7 @@ export async function registerMessageSenderRoutes(
 				};
 			}
 
-			const config = await withTenantCtx(orgId, async (tx) => {
+			const config = await runReadTx(async (tx) => {
 				const [row] = await tx
 					.select()
 					.from(denteWhatsappBotConfigs)
@@ -323,5 +335,5 @@ export async function registerMessageSenderRoutes(
 				message: "Тестовое сообщение отправлено!",
 			};
 		},
-	);
+	});
 }

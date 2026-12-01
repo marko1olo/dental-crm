@@ -9,7 +9,11 @@ import {
 	DEMO_ADMIN_ID,
 } from "@dental/shared";
 import { authTokenSecret, clinicalAdminSecret } from "../authSecret.js";
-import { namedDevelopmentModeActive, unguardedBypassAllowed } from "../bypass.js";
+import {
+	isDevelopmentDemoShowcaseAllowed,
+	isDevelopmentSyntheticAdminSecret,
+	unguardedBypassAllowed,
+} from "../bypass.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	ORGANIZATION_HEADER,
@@ -72,12 +76,7 @@ export function resolveDemoTokenIdentity(
 	clinicToken: string | null,
 	staffToken: string | null,
 ): Partial<RequestIdentity> | null {
-	const demoAllowed =
-		namedDevelopmentModeActive() &&
-		(unguardedBypassAllowed("DENTE_ALLOW_DEMO_LOGIN") ||
-			process.env.DENTE_DEMO_MODE === "1" ||
-			process.env.DENTE_DEMO_SHOWCASE === "true");
-	if (!demoAllowed) {
+	if (!isDevelopmentDemoShowcaseAllowed()) {
 		return null;
 	}
 
@@ -164,16 +163,10 @@ export function applyAdminSecretBypass(
 	if (!adminSecretHeader) return;
 
 	const configuredSecret = clinicalAdminSecret();
-	const isDev = namedDevelopmentModeActive();
 	const isValidAdminSecret =
 		(configuredSecret &&
 			timingSafeSecretEqual(adminSecretHeader, configuredSecret)) ||
-		(isDev &&
-			(adminSecretHeader === "dente-local-dev-secret" ||
-				adminSecretHeader === "dev-secret" ||
-				adminSecretHeader === "synthetic-clinical-secret" ||
-				adminSecretHeader === "synthetic-schedule-secret" ||
-				adminSecretHeader === "test_secret_or_allow"));
+		isDevelopmentSyntheticAdminSecret(adminSecretHeader);
 
 	if (isValidAdminSecret) {
 		if (!identity.organizationId) {

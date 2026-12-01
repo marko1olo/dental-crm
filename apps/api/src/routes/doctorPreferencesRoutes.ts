@@ -9,11 +9,19 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { requireResolvedStaffOrAdminOrganizationId } from "../accessGuard.js";
 
-const putDoctorPreferencesBodySchema = z.object({
-	preferences: z.record(z.unknown()),
-	specialty: z.string().max(80).optional(),
-	doctorId: z.string().uuid().optional().nullable(),
-});
+const getDoctorPreferencesQuerySchema = z
+	.object({
+		doctorId: z.string().trim().optional(),
+	})
+	.strict();
+
+const putDoctorPreferencesBodySchema = z
+	.object({
+		preferences: z.record(z.unknown()),
+		specialty: z.string().max(80).optional(),
+		doctorId: z.string().uuid().optional().nullable(),
+	})
+	.strict();
 
 export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 	/**
@@ -34,8 +42,15 @@ export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 			if (!orgId) return reply;
 
 			const identity = getRequestIdentity(request);
-			const query = request.query as { doctorId?: string } | undefined;
-			const requestedDoctorId = query?.doctorId?.trim() || null;
+			const parsedQuery = getDoctorPreferencesQuerySchema.safeParse(request.query ?? {});
+			if (!parsedQuery.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры запроса настроек врача.",
+					issues: parsedQuery.error.issues,
+				});
+			}
+			const requestedDoctorId = parsedQuery.data.doctorId?.trim() || null;
 
 			// IDOR защита (DEF-DOCPREF-01): врач может запрашивать только свои настройки,
 			// если запрашивается чужой doctorId — требуется роль admin или owner.

@@ -1,10 +1,9 @@
-import { SEPA_SITE_CODES, type SepaSiteCode } from "@dental/shared";
+import { SEPA_SITE_CODES } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { type TenantDb } from "../../db/rls.js";
 import {
-	periodontogramSites,
 	periodontogramSnapshots,
 	periodontogramTeeth,
 } from "../../db/schema.js";
@@ -14,6 +13,8 @@ import {
 	siteItemSchema,
 	upsertSingleSiteRecord,
 } from "../../services/periodontogramService.js";
+
+const SEPA_SITE_CODE_SET: ReadonlySet<string> = new Set(SEPA_SITE_CODES);
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,19 +87,21 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 					: "";
 
 			if (!UUID_REGEX.test(id)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "InvalidSnapshotId",
 					message: "Некорректный идентификатор осмотра",
-				});
+				};
 			}
 
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
 			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
-				});
+				};
 			}
 
 			const rawList = Array.isArray(parsedData)
@@ -162,10 +165,11 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
 			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
-				});
+				};
 			}
 
 			const toothNumber = Number.parseInt(rawTn, 10);
@@ -178,12 +182,13 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 			if (
 				!UUID_REGEX.test(id) ||
 				Number.isNaN(toothNumber) ||
-				!SEPA_SITE_CODES.includes(normalizedSiteCode as SepaSiteCode)
+				!SEPA_SITE_CODE_SET.has(normalizedSiteCode)
 			) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "InvalidParameters",
 					message: "Некорректные параметры сайта",
-				});
+				};
 			}
 
 			const snapshot = await findDraftSnapshotOrSendError(id, orgId, reply, tx);

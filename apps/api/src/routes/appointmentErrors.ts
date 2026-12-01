@@ -87,21 +87,50 @@ export function normalizedAppointmentException(error: unknown): string {
 	return repairMojibakeText(error.message).trim();
 }
 
+function readErrorObjectField(obj: unknown, key: string): unknown {
+	if (!obj || typeof obj !== "object") return undefined;
+	return Reflect.get(obj, key);
+}
+
+function readErrorPairString(
+	errObj: unknown,
+	cause: unknown,
+	keys: readonly string[],
+): string {
+	for (const key of keys) {
+		const fromErr = readErrorObjectField(errObj, key);
+		if (fromErr !== undefined && fromErr !== null) return String(fromErr);
+	}
+	for (const key of keys) {
+		const fromCause = readErrorObjectField(cause, key);
+		if (fromCause !== undefined && fromCause !== null) return String(fromCause);
+	}
+	return "";
+}
+
+function toLogFields(obj: unknown): Record<string, unknown> {
+	if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+		return { data: obj };
+	}
+	if (obj instanceof Error) {
+		return { err: obj };
+	}
+	const fields: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(obj)) {
+		fields[key] = value;
+	}
+	return fields;
+}
+
 export function extractExclusionConstraintMessage(error: unknown): string | null {
 	if (!error || typeof error !== "object") return null;
-	const errObj = error as Record<string, unknown>;
-	const cause = (errObj?.cause && typeof errObj.cause === "object" ? errObj.cause : {}) as Record<string, unknown>;
+	const rawCause = readErrorObjectField(error, "cause");
+	const cause = rawCause && typeof rawCause === "object" ? rawCause : undefined;
 
-	const code = String(errObj?.code ?? cause?.code ?? "");
-	const constraint = String(
-		errObj?.constraint ??
-		cause?.constraint ??
-		errObj?.constraint_name ??
-		cause?.constraint_name ??
-		""
-	);
-	const message = String(errObj?.message ?? cause?.message ?? "");
-	const detail = String(errObj?.detail ?? cause?.detail ?? "");
+	const code = readErrorPairString(error, cause, ["code"]);
+	const constraint = readErrorPairString(error, cause, ["constraint", "constraint_name"]);
+	const message = readErrorPairString(error, cause, ["message"]);
+	const detail = readErrorPairString(error, cause, ["detail"]);
 	const fullText = `${constraint} ${message} ${detail}`;
 
 	const isExclusion =
@@ -151,9 +180,9 @@ export function classifyAppointmentRejection(
 	if (extractExclusionConstraintMessage(error) !== null) {
 		return "resource_overlap";
 	}
-	const errObj = error as Record<string, unknown>;
-	const cause = (errObj?.cause && typeof errObj.cause === "object" ? errObj.cause : {}) as Record<string, unknown>;
-	const code = String(errObj?.code ?? cause?.code ?? "");
+	const rawCause = readErrorObjectField(error, "cause");
+	const cause = rawCause && typeof rawCause === "object" ? rawCause : undefined;
+	const code = readErrorPairString(error, cause, ["code"]);
 	if (code === "23P01") {
 		return "resource_overlap";
 	}
@@ -279,7 +308,7 @@ export async function readClinicWorkdayWindow(
 			.limit(1);
 
 		const parsed = clinicScheduleDefaultsSchema.safeParse(
-			(orgRow?.clinicSchedule as Record<string, unknown> | null) ?? {},
+			orgRow?.clinicSchedule ?? {},
 		);
 		const startHour = clockToHour(parsed.success ? parsed.data.workdayStart : undefined);
 		const endHour = clockToHour(parsed.success ? parsed.data.workdayEnd : undefined);
@@ -292,7 +321,8 @@ export async function readClinicWorkdayWindow(
 			endHour: endHour ?? FALLBACK_WORKDAY_WINDOW.endHour,
 			timeZone,
 		};
-	} catch {
+	} catch (err) {
+		apiLogger.warn({ err, orgId }, "[appointmentErrors] readClinicWorkdayWindow failed, using fallback");
 		return { ...FALLBACK_WORKDAY_WINDOW, timeZone: FALLBACK_CLINIC_TIMEZONE };
 	}
 }
@@ -335,25 +365,13 @@ const apiLogger = createApiLogger("appointmentErrors");
 
 const defaultStructuredLogger: ScheduleConflictStructuredLogger = {
 	error: (obj: unknown, msg?: string) => {
-		if (typeof obj === "object" && obj !== null) {
-			apiLogger.error(obj as Record<string, unknown>, msg || "[appointmentErrors]");
-		} else {
-			apiLogger.error({ data: obj }, msg || "[appointmentErrors]");
-		}
+		apiLogger.error(toLogFields(obj), msg || "[appointmentErrors]");
 	},
 	warn: (obj: unknown, msg?: string) => {
-		if (typeof obj === "object" && obj !== null) {
-			apiLogger.warn(obj as Record<string, unknown>, msg || "[appointmentErrors]");
-		} else {
-			apiLogger.warn({ data: obj }, msg || "[appointmentErrors]");
-		}
+		apiLogger.warn(toLogFields(obj), msg || "[appointmentErrors]");
 	},
 	info: (obj: unknown, msg?: string) => {
-		if (typeof obj === "object" && obj !== null) {
-			apiLogger.info(obj as Record<string, unknown>, msg || "[appointmentErrors]");
-		} else {
-			apiLogger.info({ data: obj }, msg || "[appointmentErrors]");
-		}
+		apiLogger.info(toLogFields(obj), msg || "[appointmentErrors]");
 	},
 };
 

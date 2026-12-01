@@ -147,10 +147,11 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 			if (isImplant) {
 				for (const toothNum of targetTeeth) {
 					if (toothNum >= 51 && toothNum <= 85) {
-						return reply.code(422).send({
+						reply.code(422);
+						return {
 							error: "DeciduousToothImplantForbidden",
 							message: `Установка дентального имплантата в область молочного зуба (#${toothNum}) категорически запрещена анатомическим протоколом`,
-						});
+						};
 					}
 				}
 			}
@@ -163,10 +164,11 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				.limit(1);
 
 			if (!patient) {
-				return reply.code(404).send({
+				reply.code(404);
+				return {
 					error: "PatientNotFound",
 					message: "Пациент не найден в текущей клинике.",
-				});
+				};
 			}
 
 			let visitUpdated = false;
@@ -543,7 +545,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				});
 			});
 
-			return reply.code(201).send(responsePayload);
+			reply.code(201);
+			return responsePayload;
 		},
 	});
 

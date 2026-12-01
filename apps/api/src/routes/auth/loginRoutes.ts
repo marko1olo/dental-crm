@@ -11,6 +11,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
+import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	handleClinicLogin,
 	handleDemoSeed,
@@ -31,59 +32,47 @@ export {
 
 export function registerLoginRoutes(app: FastifyInstance): void {
 	// ─── Clinic Workspace Login ───────────────────────────────────────────────────
-	app.post(
-		"/api/auth/clinic/login",
-		{
-			config: {
-				tenantTxSelfManaged: true,
-				rateLimit: {
-					max: 5,
-					timeWindow: "1 minute",
-				},
-			},
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/auth/clinic/login",
+		rateLimit: {
+			max: 5,
+			timeWindow: "1 minute",
 		},
-		handleClinicLogin,
-	);
+		handler: async ({ request, reply }) => handleClinicLogin(request, reply),
+	});
 
 	// ─── Staff PIN Unlock & Chairside Role Switch (МАНДАТ 8e: Doctor Autonomy) ────
-	app.post(
-		"/api/auth/staff/unlock",
-		{ config: { tenantTxSelfManaged: true } },
-		handleStaffUnlock,
-	);
-	app.post(
-		"/api/auth/staff/switch-role",
-		{ config: { tenantTxSelfManaged: true } },
-		handleStaffSwitchRole,
-	);
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/auth/staff/unlock",
+		handler: async ({ request, reply }) => handleStaffUnlock(request, reply),
+	});
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/auth/staff/switch-role",
+		handler: async ({ request, reply }) => handleStaffSwitchRole(request, reply),
+	});
 
 	// ─── SaaS Universal User Login (email / phone / clinic UUID / code) ───────────
-	app.post(
-		"/api/auth/login",
-		{
-			config: {
-				tenantTxSelfManaged: true,
-				rateLimit: {
-					max: 5,
-					timeWindow: "1 minute",
-				},
-			},
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/auth/login",
+		rateLimit: {
+			max: 5,
+			timeWindow: "1 minute",
 		},
-		handleUniversalLogin,
-	);
+		handler: async ({ request, reply }) => handleUniversalLogin(request, reply),
+	});
 
 	// ─── Demo Tenant Seeding / Reinitialization Endpoint ────────────────────────
-	app.post(
-		"/api/auth/demo/seed",
-		{
-			config: {
-				tenantTxSelfManaged: true,
-				rateLimit: {
-					max: 5,
-					timeWindow: "1 minute",
-				},
-			},
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/auth/demo/seed",
+		rateLimit: {
+			max: 5,
+			timeWindow: "1 minute",
 		},
-		handleDemoSeed,
-	);
+		handler: async ({ request, reply }) => handleDemoSeed(request, reply),
+	});
 }

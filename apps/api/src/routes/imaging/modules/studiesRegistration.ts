@@ -16,129 +16,75 @@ import { getStudiesHandler, getStudyByIdHandler } from "./studiesQueryHandler.js
 import { getViewerSessionHandler, putViewerSessionHandler } from "./studiesViewerSessionHandler.js";
 
 export async function registerStudiesRoutes(app: FastifyInstance) {
+	const studiesAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	};
+	const studiesReadPermission = {
+		anyOf: ["clinical.read", "workstation.read"],
+	} as const;
+	const studiesWritePermission = {
+		anyOf: ["clinical.write", "workstation.write"],
+	} as const;
+	const STUDIES_BODY_LIMIT = 34 * 1024 * 1024;
+
 	// List & Search
-	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies", permission: "public", handler: ({ request, reply }) => getStudiesHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies", permission: "public", handler: ({ request, reply }) => getStudiesHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/radiology/slices", permission: "public", handler: ({ request, reply }) => getStudiesHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/patients/:patientId/studies", permission: "public", handler: ({ request, reply }) => getStudiesHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/patients/:patientId/imaging/studies", permission: "public", handler: ({ request, reply }) => getStudiesHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/patients/:patientId/radiology/studies", permission: "public", handler: ({ request, reply }) => getStudiesHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudiesHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudiesHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/radiology/slices", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudiesHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/patients/:patientId/studies", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudiesHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/patients/:patientId/imaging/studies", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudiesHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/patients/:patientId/radiology/studies", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudiesHandler(request, reply) });
 
 	// Get Study By Id
-	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id", permission: "public", handler: ({ request, reply }) => getStudyByIdHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies/:id", permission: "public", handler: ({ request, reply }) => getStudyByIdHandler(request, reply) });
-
-	const studiesMutationRouteOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			headers: {
-				type: "object",
-				description: "Исследования: проверка organizationId и заголовок Idempotency-Key",
-			},
-		},
-	};
+	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudyByIdHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies/:id", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getStudyByIdHandler(request, reply) });
 
 	// Viewer Session
-	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/viewer-session", permission: "public", handler: ({ request, reply }) => getViewerSessionHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies/:id/viewer-session", permission: "public", handler: ({ request, reply }) => getViewerSessionHandler(request, reply) });
-	app.put("/api/imaging/studies/:id/viewer-session", studiesMutationRouteOptions, async (request, reply) => {
-		return putViewerSessionHandler(request, reply);
-	});
-	app.put("/api/radiology/studies/:id/viewer-session", studiesMutationRouteOptions, async (request, reply) => {
-		return putViewerSessionHandler(request, reply);
-	});
+	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/viewer-session", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getViewerSessionHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies/:id/viewer-session", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getViewerSessionHandler(request, reply) });
+	defineStreamRoute(app, { method: "PUT", path: "/api/imaging/studies/:id/viewer-session", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => putViewerSessionHandler(request, reply) });
+	defineStreamRoute(app, { method: "PUT", path: "/api/radiology/studies/:id/viewer-session", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => putViewerSessionHandler(request, reply) });
 
 	// Measurements
-	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/measurements", permission: "public", handler: ({ request, reply }) => getMeasurementsHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies/:id/measurements", permission: "public", handler: ({ request, reply }) => getMeasurementsHandler(request, reply) });
-	app.put("/api/imaging/studies/:id/measurements", studiesMutationRouteOptions, async (request, reply) => {
-		return saveMeasurementsHandler(request, reply);
-	});
-	app.put("/api/radiology/studies/:id/measurements", studiesMutationRouteOptions, async (request, reply) => {
-		return saveMeasurementsHandler(request, reply);
-	});
-	app.post("/api/imaging/studies/:id/measurements", studiesMutationRouteOptions, async (request, reply) => {
-		return saveMeasurementsHandler(request, reply);
-	});
-	app.post("/api/radiology/studies/:id/measurements", studiesMutationRouteOptions, async (request, reply) => {
-		return saveMeasurementsHandler(request, reply);
-	});
+	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/measurements", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getMeasurementsHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/radiology/studies/:id/measurements", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => getMeasurementsHandler(request, reply) });
+	defineStreamRoute(app, { method: "PUT", path: "/api/imaging/studies/:id/measurements", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => saveMeasurementsHandler(request, reply) });
+	defineStreamRoute(app, { method: "PUT", path: "/api/radiology/studies/:id/measurements", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => saveMeasurementsHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies/:id/measurements", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => saveMeasurementsHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/radiology/studies/:id/measurements", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => saveMeasurementsHandler(request, reply) });
 
 	// CRUD
-	app.post("/api/imaging/studies", studiesMutationRouteOptions, async (request, reply) => {
-		return createStudyHandler(request, reply);
-	});
-	app.post("/api/radiology/studies", studiesMutationRouteOptions, async (request, reply) => {
-		return createStudyHandler(request, reply);
-	});
-	app.post("/api/patients/:patientId/studies", studiesMutationRouteOptions, async (request, reply) => {
-		return createStudyHandler(request, reply);
-	});
-	app.post("/api/patients/:patientId/radiology/studies", studiesMutationRouteOptions, async (request, reply) => {
-		return createStudyHandler(request, reply);
-	});
-	app.patch("/api/imaging/studies/:id", studiesMutationRouteOptions, async (request, reply) => {
-		return updateStudyHandler(request, reply);
-	});
-	app.patch("/api/radiology/studies/:id", studiesMutationRouteOptions, async (request, reply) => {
-		return updateStudyHandler(request, reply);
-	});
-	app.delete("/api/imaging/studies/:id", studiesMutationRouteOptions, async (request, reply) => {
-		return deleteStudyHandler(request, reply);
-	});
-	app.delete("/api/radiology/studies/:id", studiesMutationRouteOptions, async (request, reply) => {
-		return deleteStudyHandler(request, reply);
-	});
+	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => createStudyHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/radiology/studies", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => createStudyHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/patients/:patientId/studies", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => createStudyHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/patients/:patientId/radiology/studies", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => createStudyHandler(request, reply) });
+	defineStreamRoute(app, { method: "PATCH", path: "/api/imaging/studies/:id", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => updateStudyHandler(request, reply) });
+	defineStreamRoute(app, { method: "PATCH", path: "/api/radiology/studies/:id", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => updateStudyHandler(request, reply) });
+	defineStreamRoute(app, { method: "DELETE", path: "/api/imaging/studies/:id", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => deleteStudyHandler(request, reply) });
+	defineStreamRoute(app, { method: "DELETE", path: "/api/radiology/studies/:id", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => deleteStudyHandler(request, reply) });
 
 	// Files
-	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/preview.svg", permission: "public", handler: ({ request, reply }) => previewSvgHandler(request, reply) });
-	app.get("/api/imaging/studies/:id/file", { config: { tenantTxSelfManaged: true } }, fileStreamHandler);
+	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/preview.svg", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => previewSvgHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/file", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => fileStreamHandler(request, reply) });
 
 	// Binding & Management
-	app.post("/api/imaging/studies/:id/bind-patient", studiesMutationRouteOptions, async (request, reply) => {
-		return bindPatientHandler(request, reply);
-	});
-	app.post("/api/radiology/studies/:id/bind-patient", studiesMutationRouteOptions, async (request, reply) => {
-		return bindPatientHandler(request, reply);
-	});
-	app.post("/api/imaging/studies/:id/bind-tooth", studiesMutationRouteOptions, async (request, reply) => {
-		return bindToothHandler(request, reply);
-	});
-	app.patch("/api/imaging/studies/:id/bind-tooth", studiesMutationRouteOptions, async (request, reply) => {
-		return bindToothHandler(request, reply);
-	});
-	app.post("/api/radiology/studies/:id/bind-tooth", studiesMutationRouteOptions, async (request, reply) => {
-		return bindToothHandler(request, reply);
-	});
-	app.patch("/api/radiology/studies/:id/bind-tooth", studiesMutationRouteOptions, async (request, reply) => {
-		return bindToothHandler(request, reply);
-	});
-	app.post("/api/imaging/studies/:id/bind-visit", studiesMutationRouteOptions, async (request, reply) => {
-		return bindVisitHandler(request, reply);
-	});
-	app.patch("/api/imaging/studies/:id/bind-visit", studiesMutationRouteOptions, async (request, reply) => {
-		return bindVisitHandler(request, reply);
-	});
-	app.post("/api/radiology/studies/:id/bind-visit", studiesMutationRouteOptions, async (request, reply) => {
-		return bindVisitHandler(request, reply);
-	});
-	app.patch("/api/radiology/studies/:id/bind-visit", studiesMutationRouteOptions, async (request, reply) => {
-		return bindVisitHandler(request, reply);
-	});
-	app.post("/api/imaging/studies/:id/unbind-patient", studiesMutationRouteOptions, async (request, reply) => {
-		return unbindPatientHandler(request, reply);
-	});
-	app.post("/api/radiology/studies/:id/unbind-patient", studiesMutationRouteOptions, async (request, reply) => {
-		return unbindPatientHandler(request, reply);
-	});
-	app.post("/api/imaging/studies/auto-bind-scan", studiesMutationRouteOptions, async (request, reply) => {
-		return autoBindHandler(request, reply);
-	});
-	app.post("/api/radiology/studies/auto-bind-scan", studiesMutationRouteOptions, async (request, reply) => {
-		return autoBindHandler(request, reply);
-	});
+	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies/:id/bind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindPatientHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/radiology/studies/:id/bind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindPatientHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies/:id/bind-tooth", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindToothHandler(request, reply) });
+	defineStreamRoute(app, { method: "PATCH", path: "/api/imaging/studies/:id/bind-tooth", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindToothHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/radiology/studies/:id/bind-tooth", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindToothHandler(request, reply) });
+	defineStreamRoute(app, { method: "PATCH", path: "/api/radiology/studies/:id/bind-tooth", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindToothHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies/:id/bind-visit", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindVisitHandler(request, reply) });
+	defineStreamRoute(app, { method: "PATCH", path: "/api/imaging/studies/:id/bind-visit", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindVisitHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/radiology/studies/:id/bind-visit", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindVisitHandler(request, reply) });
+	defineStreamRoute(app, { method: "PATCH", path: "/api/radiology/studies/:id/bind-visit", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => bindVisitHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies/:id/unbind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => unbindPatientHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/radiology/studies/:id/unbind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => unbindPatientHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies/auto-bind-scan", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => autoBindHandler(request, reply) });
+	defineStreamRoute(app, { method: "POST", path: "/api/radiology/studies/auto-bind-scan", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: ({ request, reply }) => autoBindHandler(request, reply) });
 
 	// CBCT Tuner
-	defineStreamRoute(app, { method: "GET", path: "/api/cbct-tuner/patients", permission: "public", handler: ({ request, reply }) => cbctTunerPatientsHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/cbct-tuner/volume-binary", permission: "public", handler: ({ request, reply }) => cbctTunerVolumeHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/cbct-tuner/patients", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => cbctTunerPatientsHandler(request, reply) });
+	defineStreamRoute(app, { method: "GET", path: "/api/cbct-tuner/volume-binary", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: ({ request, reply }) => cbctTunerVolumeHandler(request, reply) });
 }

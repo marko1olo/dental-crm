@@ -589,10 +589,12 @@ export const createNextStageAppointmentHandler = async (
 		}
 
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_SCHEDULE_TIMEZONE;
-		const rawBody =
-			request.body && typeof request.body === "object"
-				? { ...(request.body as Record<string, unknown>) }
-				: {};
+		const rawBody: Record<string, unknown> = {};
+		if (request.body && typeof request.body === "object" && !Array.isArray(request.body)) {
+			for (const [k, v] of Object.entries(request.body)) {
+				rawBody[k] = v;
+			}
+		}
 
 		const mergedNextStageRaw = buildNextStageCreatePayload(parent, rawBody);
 		const preparedRawBody = await prepareCreateAppointmentRawBody(

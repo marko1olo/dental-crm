@@ -4,10 +4,13 @@
  * Memory Contract SSOT: Fixes HTTP 400 by supporting both string and AiMemoryFact objects.
  */
 
-import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import { requireClinicalMutationContext } from "../../security/tenantContext.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import {
 	maskApiKey,
 	validateSsrfSafeAiBaseUrl,
@@ -18,11 +21,20 @@ import {
 	saveDoctorPreferencesInDb,
 } from "../../db/doctorPreferencesQuery.js";
 
+function asPlainRecord(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
 function sanitizeCopilotSettingsForClient(
 	rawSettings: unknown,
 ): Record<string, unknown> | null {
-	if (!rawSettings || typeof rawSettings !== "object") return null;
-	const source = rawSettings as Record<string, unknown>;
+	if (!rawSettings || typeof rawSettings !== "object" || Array.isArray(rawSettings)) return null;
+	const source = asPlainRecord(rawSettings);
 	const { byokApiKey, ...rest } = source;
 	const result: Record<string, unknown> = { ...rest };
 	if (typeof byokApiKey === "string" && byokApiKey.trim().length > 0) {
@@ -92,17 +104,14 @@ export async function registerAgentSettingsAndMemoryRoutes(
 	server: FastifyInstance,
 ): Promise<void> {
 	// ─── POST /api/agent/validate-key ──────────────────────────────────────────
-	server.post(
-		"/api/agent/validate-key",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"validate byok key",
-			);
-			if (!context) return;
-
+	defineStreamRoute(server, {
+		method: "POST",
+		path: "/api/agent/validate-key",
+		permission: "agent.write",
+		authOptions: {
+			allowClinicTokenWithoutStaff: false,
+		},
+		handler: async ({ request, reply }) => {
 			const bodySchema = z
 				.object({
 					provider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq"]),
@@ -142,7 +151,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 
 			return reply.code(200).send(validation);
 		},
-	);
+	});
 
 	// ─── GET /api/agent/memory ──────────────────────────────────────────────────
 	defineTenantQuery(server, {
@@ -158,7 +167,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 					principal.userId || null,
 					tx,
 				);
-				const prefs = (record?.preferences || {}) as Record<string, unknown>;
+				const prefs = asPlainRecord(record?.preferences);
 				const memoryFacts = Array.isArray(prefs.copilotMemoryFacts)
 					? prefs.copilotMemoryFacts
 					: [];
@@ -205,7 +214,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 					principal.userId || null,
 					tx,
 				);
-				const existingPrefs = (current?.preferences || {}) as Record<string, unknown>;
+				const existingPrefs = asPlainRecord(current?.preferences);
 				const nextPrefs = {
 					...existingPrefs,
 					copilotMemoryFacts: parseResult.data.memoryFacts,
@@ -246,7 +255,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 				principal.userId || null,
 				tx,
 			);
-			const prefs = (record?.preferences || {}) as Record<string, unknown>;
+			const prefs = asPlainRecord(record?.preferences);
 			const settings = sanitizeCopilotSettingsForClient(prefs.copilotSettings);
 
 			return {
@@ -300,10 +309,8 @@ export async function registerAgentSettingsAndMemoryRoutes(
 				principal.userId || null,
 				tx,
 			);
-			const existingPrefs = (current?.preferences || {}) as Record<string, unknown>;
-			const currentSettings = (existingPrefs.copilotSettings && typeof existingPrefs.copilotSettings === "object")
-				? (existingPrefs.copilotSettings as Record<string, unknown>)
-				: {};
+			const existingPrefs = asPlainRecord(current?.preferences);
+			const currentSettings = asPlainRecord(existingPrefs.copilotSettings);
 			const nextCopilotSettings: Record<string, unknown> = {
 				...currentSettings,
 				...incomingRest,
@@ -331,7 +338,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 				tx,
 			);
 
-			const savedPrefs = (saved.preferences || {}) as Record<string, unknown>;
+			const savedPrefs = asPlainRecord(saved.preferences);
 			return {
 				ok: true,
 				settings: sanitizeCopilotSettingsForClient(savedPrefs.copilotSettings),

@@ -42,10 +42,11 @@ export function registerStatusRoutes(app: FastifyInstance) {
 		const updatedAtIso = updatedAt.toISOString();
 
 		if (!(await recallCandidateBelongsTo(organizationId, patientId, tx))) {
-			return reply.code(404).send({
+			reply.code(404);
+			return {
 				error: "PatientNotFound",
 				message: "Пациент не найден в этой клинике.",
-			});
+			};
 		}
 
 		await tx.insert(auditEvents).values({
@@ -132,13 +133,13 @@ export function registerStatusRoutes(app: FastifyInstance) {
 			});
 		});
 
-		return reply.code(200).send({
+		return {
 			ok: true,
 			patientId,
 			status,
 			updatedAt: updatedAtIso,
 			message: "Статус контрольного осмотра сохранён.",
-		});
+		};
 	};
 
 	const statusAuthOptions = {

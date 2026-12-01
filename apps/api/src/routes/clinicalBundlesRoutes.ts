@@ -62,19 +62,24 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 		});
 	};
 
+	const bundleIdParamsSchema = z.object({
+		id: z.string().min(1),
+	}).strict();
+
 	const registerGetBundle = (path: string) => {
 		defineTenantQuery(server, {
 			path,
 			permission: "clinical.read",
 			authOptions: bundleAuthRead,
-			query: async ({ request, reply }) => {
-				const { id } = request.params as { id: string };
-				const target = CANONICAL_CLINICAL_BUNDLES.find((b) => b.id === id);
+			paramsSchema: bundleIdParamsSchema,
+			query: async ({ params, reply }) => {
+				const target = CANONICAL_CLINICAL_BUNDLES.find((b) => b.id === params.id);
 				if (!target) {
-					return reply.code(404).send({
+					reply.code(404);
+					return {
 						error: "BundleNotFound",
-						message: `Клинический пакет с ID «${id}» не найден`,
-					});
+						message: `Клинический пакет с ID «${params.id}» не найден`,
+					};
 				}
 				return {
 					success: true,
@@ -91,23 +96,16 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 			permission: "clinical.write",
 			authOptions: bundleAuthWrite,
 			idempotency: "optional_header",
-			execute: async ({ tx, principal, request, reply }) => {
-				const parsed = applyBundleBodySchema.safeParse(request.body);
-				if (!parsed.success) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message: "Некорректные параметры применения клинического пакета",
-						issues: parsed.error.issues,
-					});
-				}
-
-				const data = parsed.data;
+			bodySchema: applyBundleBodySchema,
+			validationErrorMessage: "Некорректные параметры применения клинического пакета",
+			execute: async ({ tx, principal, body: data, reply }) => {
 				const targetBundle = CANONICAL_CLINICAL_BUNDLES.find((b) => b.id === data.bundleId);
 				if (!targetBundle) {
-					return reply.code(404).send({
+					reply.code(404);
+					return {
 						error: "BundleNotFound",
 						message: `Клинический пакет с ID «${data.bundleId}» не найден`,
-					});
+					};
 				}
 
 				const effectiveTooth = targetBundle.requiresTooth
@@ -121,10 +119,11 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 						: targetBundle.items.filter((it) => it.defaultSelected !== false);
 
 				if (selectedItems.length === 0) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "EmptySelection",
 						message: "Не выбрано ни одной позиции из клинического пакета",
-					});
+					};
 				}
 
 				let totalKopecks = 0;
@@ -173,16 +172,18 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 						.limit(1);
 
 					if (!plan) {
-						return reply.code(404).send({
+						reply.code(404);
+						return {
 							error: "TreatmentPlanNotFound",
 							message: "Указанный план лечения не найден в вашей клинике",
-						});
+						};
 					}
 					if (data.patientId && plan.patientId !== data.patientId) {
-						return reply.code(409).send({
+						reply.code(409);
+						return {
 							error: "PatientPlanMismatch",
 							message: "Указанный план лечения принадлежит другому пациенту",
-						});
+						};
 					}
 
 					await tx.insert(treatmentPlanItemsNew).values(

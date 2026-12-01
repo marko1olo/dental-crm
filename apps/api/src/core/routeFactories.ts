@@ -17,12 +17,23 @@ import type { TenantDb } from "../db/client.js";
 import { runWithStrictUnscopedDbTrap } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
+	type BufferedReplyTxExecution,
 	executeIdempotentMutationTx,
+	executeWithBufferedReplyInTx,
+	flushBufferedReplyAfterTx,
 	type PermissionRequirement,
 	type PrincipalAuthOptions,
 	requireVerifiedPrincipal,
+	type TenantPermissionRequirement,
 	type VerifiedPrincipal,
 } from "../security/unifiedAuthPerimeter.js";
+
+/**
+ * @deprecated Legacy escape hatch для 651 недомигрированных вызовов `defineStreamRoute`.
+ * В новых маршрутах запрещено: используйте `definePublicRoute`, `defineWebhookRoute`
+ * либо конкретный `TenantPermissionRequirement`. Контролируется `check:route-factories --strict`.
+ */
+export type LegacyPublicStreamPermission = "public";
 
 type InferOrUndefined<TSchema extends ZodTypeAny | undefined> =
 	TSchema extends ZodTypeAny ? z.infer<TSchema> : undefined;
@@ -60,7 +71,7 @@ export interface TenantQueryRouteSpec<
 > {
 	method?: "GET" | "HEAD" | "POST" | undefined;
 	path: string;
-	permission: PermissionRequirement;
+	permission: TenantPermissionRequirement;
 	authOptions?: PrincipalAuthOptions | undefined;
 	paramsSchema?: TParams | undefined;
 	querySchema?: TQuery | undefined;
@@ -95,8 +106,9 @@ export interface TenantMutationRouteSpec<
 > {
 	method: "POST" | "PUT" | "PATCH" | "DELETE";
 	path: string;
-	permission: PermissionRequirement;
+	permission: TenantPermissionRequirement;
 	authOptions?: PrincipalAuthOptions | undefined;
+	bodyLimit?: number | undefined;
 	idempotency?:
 		| "required_header"
 		| "optional_header"
@@ -142,7 +154,7 @@ export interface StreamRouteSpec<
 > {
 	method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 	path: string;
-	permission: PermissionRequirement;
+	permission: TenantPermissionRequirement | LegacyPublicStreamPermission;
 	authOptions?: PrincipalAuthOptions | undefined;
 	bodyLimit?: number | undefined;
 	schema?: Record<string, unknown> | undefined;
@@ -266,6 +278,26 @@ function finalizeFactoryResponse(
 	return reply;
 }
 
+async function runScopedTxWithBufferedReply<T>(
+	reply: FastifyReply,
+	runTx: (
+		fn: (tx: TenantDb) => Promise<BufferedReplyTxExecution<T>>,
+	) => Promise<BufferedReplyTxExecution<T>>,
+	fn: (tx: TenantDb) => Promise<T>,
+): Promise<T> {
+	const buffered = await runTx((tx) =>
+		executeWithBufferedReplyInTx(reply, () => fn(tx)),
+	);
+	if (!reply.sent && buffered.handlerCalledSend) {
+		if (buffered.hasCapturedPayload) {
+			reply.send(buffered.capturedPayload);
+		} else {
+			reply.send();
+		}
+	}
+	return buffered.rawResult;
+}
+
 export function defineTenantQuery<
 	TParams extends ZodTypeAny | undefined = undefined,
 	TQuery extends ZodTypeAny | undefined = undefined,
@@ -322,22 +354,25 @@ export function defineTenantQuery<
 						`TenantQueryRouteSpec for ${spec.path} must define either handler or query`,
 					);
 				}
-				const result = await withTenantReadCtx(
+				const buffered = await withTenantReadCtx(
 					principal.organizationId,
 					(tx) =>
-						queryFn({
-							tx,
-							principal,
-							organizationId: principal.organizationId,
-							params: paramsRes.data,
-							query: queryRes.data,
-							request,
-							req: request,
-							reply,
-						}),
+						executeWithBufferedReplyInTx(reply, () =>
+							queryFn({
+								tx,
+								principal,
+								organizationId: principal.organizationId,
+								params: paramsRes.data,
+								query: queryRes.data,
+								request,
+								req: request,
+								reply,
+							}),
+						),
 				);
 
-				return finalizeFactoryResponse(reply, result, sendCalled);
+				flushBufferedReplyAfterTx(reply, buffered, sendCalled);
+				return sendCalled || reply.sent ? reply : undefined;
 			} finally {
 				reply.send = origSend;
 			}
@@ -357,6 +392,7 @@ export function defineTenantMutation<
 	app.route({
 		method: spec.method,
 		url: spec.path,
+		...(spec.bodyLimit !== undefined ? { bodyLimit: spec.bodyLimit } : {}),
 		config: {
 			tenantTxSelfManaged: true,
 			routeFactoryKind: "tenant_mutation",
@@ -435,10 +471,10 @@ export function defineTenantMutation<
 								reply,
 							}),
 					});
-					return reply;
+					return sendCalled || reply.sent ? reply : undefined;
 				} catch (err) {
 					if (spec.onHandlerError && (await spec.onHandlerError(err, reply))) {
-						return reply;
+						return sendCalled || reply.sent ? reply : undefined;
 					}
 					throw err;
 				}
@@ -528,8 +564,18 @@ export function defineStreamRoute<
 					spec.handler({
 						principal,
 						organizationId,
-						runReadTx: (fn) => withTenantReadCtx(requireOrg(), fn),
-						runWriteTx: (fn) => withTenantWriteCtx(requireOrg(), fn),
+						runReadTx: (fn) =>
+							runScopedTxWithBufferedReply(
+								reply,
+								(wrapped) => withTenantReadCtx(requireOrg(), wrapped),
+								fn,
+							),
+						runWriteTx: (fn) =>
+							runScopedTxWithBufferedReply(
+								reply,
+								(wrapped) => withTenantWriteCtx(requireOrg(), wrapped),
+								fn,
+							),
 						params: paramsRes.data,
 						query: queryRes.data,
 						body: bodyRes.data,
@@ -682,9 +728,17 @@ export function defineWebhookRoute<
 						query: queryRes.data,
 						body: bodyRes.data,
 						runTenantReadTx: (organizationId, fn) =>
-							withTenantReadCtx(organizationId, fn),
+							runScopedTxWithBufferedReply(
+								reply,
+								(wrapped) => withTenantReadCtx(organizationId, wrapped),
+								fn,
+							),
 						runTenantWriteTx: (organizationId, fn) =>
-							withTenantWriteCtx(organizationId, fn),
+							runScopedTxWithBufferedReply(
+								reply,
+								(wrapped) => withTenantWriteCtx(organizationId, wrapped),
+								fn,
+							),
 						request,
 						reply,
 					}),

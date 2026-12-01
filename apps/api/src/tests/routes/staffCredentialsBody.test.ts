@@ -21,18 +21,27 @@ import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { registerSettingsRoutes } from "../../routes/settings.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	getRequestIdentity,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
 
 const STAFF_ID = fixtureUuid("staff-credentials", 99);
+const OWNER_ID = fixtureUuid("staff-credentials-owner", 1);
 const ORG_ID = fixtureUuid("staff-credentials-org", 1);
-const SETTINGS_ADMIN_SECRET = "staff-credentials-body-proof-secret";
 const CREDENTIALS_URL = `/api/settings/staff/${STAFF_ID}/credentials`;
 
 const EMPTY_UPDATE_MESSAGE = "Не переданы данные для обновления.";
 
 describe("Staff credentials — body guard (null/typed → 400, не 500)", () => {
 	let app: FastifyInstance;
+	let clinicToken = "";
+	let ownerToken = "";
+	let doctorToken = "";
 	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
@@ -47,9 +56,12 @@ describe("Staff credentials — body guard (null/typed → 400, не 500)", () =
 		}
 
 		process.env.NODE_ENV = "test";
-		process.env.DENTE_SETTINGS_ADMIN_SECRET = SETTINGS_ADMIN_SECRET;
 		delete process.env.DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS;
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+
+		const secret = authTokenSecret();
+		clinicToken = signToken({ organizationId: ORG_ID }, secret);
+		ownerToken = signToken({ organizationId: ORG_ID, userId: OWNER_ID, role: "owner" }, secret);
+		doctorToken = signToken({ organizationId: ORG_ID, userId: STAFF_ID, role: "doctor" }, secret);
 
 		app = Fastify({ logger: false });
 		app.addHook("onRequest", async (request) => {
@@ -71,22 +83,25 @@ describe("Staff credentials — body guard (null/typed → 400, не 500)", () =
 		opts: {
 			body?: unknown;
 			rawPayload?: string | Buffer | null;
-			withAdminSecret?: boolean;
+			authMode?: "owner" | "doctor" | "none";
 		} = {},
 	) {
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
-			"x-organization-id": ORG_ID,
 		};
-		if (opts.withAdminSecret !== false) {
-			headers["x-dente-admin-secret"] = SETTINGS_ADMIN_SECRET;
+		const mode = opts.authMode ?? "owner";
+		if (mode === "owner") {
+			headers[CLINIC_TOKEN_HEADER] = clinicToken;
+			headers[STAFF_TOKEN_HEADER] = ownerToken;
+		} else if (mode === "doctor") {
+			headers[CLINIC_TOKEN_HEADER] = clinicToken;
+			headers[STAFF_TOKEN_HEADER] = doctorToken;
 		}
 		const injectOpts: {
 			method: "POST";
 			url: string;
 			headers: Record<string, string>;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			payload?: any;
+			payload?: string | object | Buffer;
 		} = {
 			method: "POST",
 			url: CREDENTIALS_URL,
@@ -95,13 +110,22 @@ describe("Staff credentials — body guard (null/typed → 400, не 500)", () =
 		if (opts.rawPayload !== undefined) {
 			if (opts.rawPayload !== null) injectOpts.payload = opts.rawPayload;
 		} else if (opts.body !== undefined) {
-			injectOpts.payload = opts.body;
+			if (
+				typeof opts.body === "string" ||
+				Buffer.isBuffer(opts.body) ||
+				(opts.body !== null && typeof opts.body === "object")
+			) {
+				injectOpts.payload = opts.body;
+			}
 		}
 		return withFixtureTenant(ORG_ID, async () => {
 			const response = await app.inject(injectOpts);
 			let json: Record<string, unknown> = {};
 			try {
-				json = JSON.parse(response.body) as Record<string, unknown>;
+				const parsed: unknown = JSON.parse(response.body);
+				if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+					json = parsed as Record<string, unknown>;
+				}
 			} catch {
 				json = {};
 			}
@@ -109,18 +133,28 @@ describe("Staff credentials — body guard (null/typed → 400, не 500)", () =
 		});
 	}
 
-	test("без admin secret → 403 SettingsAdminSecretRequired (auth-first)", async () => {
-		const refused = await postCredentials({
+	test("без токена сотрудника → 401 AuthRequired; врач → 403 PermissionDenied (auth-first)", async () => {
+		const unauth = await postCredentials({
 			body: { email: "a@b.c" },
-			withAdminSecret: false,
+			authMode: "none",
 		});
 		assert.equal(
-			refused.statusCode,
-			403,
-			`без секрета HTTP ${refused.statusCode}: ${refused.body}`,
+			unauth.statusCode,
+			401,
+			`без токена HTTP ${unauth.statusCode}: ${unauth.body}`,
 		);
-		assert.equal(refused.json.error, "SettingsAdminSecretRequired");
-		assert.notEqual(refused.statusCode, 500);
+		assert.equal(unauth.json.error, "AuthRequired");
+
+		const forbidden = await postCredentials({
+			body: { email: "a@b.c" },
+			authMode: "doctor",
+		});
+		assert.equal(
+			forbidden.statusCode,
+			403,
+			`doctor HTTP ${forbidden.statusCode}: ${forbidden.body}`,
+		);
+		assert.equal(forbidden.json.error, "PermissionDenied");
 	});
 
 	test("JSON null body → 400 SettingsValidationError, не 500", async () => {

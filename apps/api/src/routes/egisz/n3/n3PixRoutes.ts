@@ -3,9 +3,8 @@
  * Mandate 8b compliant (<= 120 lines).
  */
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationAccess, requireClinicalReadAccess } from "../../../accessGuard.js";
-import { requireOrganizationId } from "../../../security/identity.js";
+import type { FastifyInstance } from "fastify";
+import { defineStreamRoute } from "../../../core/routeFactories.js";
 import {
 	buildPixAddPatientSoapXml,
 	buildPixFindPatientsSoapXml,
@@ -16,20 +15,27 @@ import {
 import { resolveN3HealthConfig } from "./n3Config.js";
 import { pixFindPatientsBodySchema, pixPatientBodySchema } from "./n3Schemas.js";
 
+const N3_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export function registerN3PixRoutes(app: FastifyInstance): void {
-	app.post(
-		"/api/egisz/n3health/pix/add-patient",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
-			if (!(await requireClinicalMutationAccess(request, reply, "egisz n3health add pix patient"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/egisz/n3health/pix/add-patient",
+		permission: "egisz.submit",
+		authOptions: N3_AUTH_OPTIONS,
+		handler: async ({ organizationId, runReadTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ ok: false, error: "AuthRequired" });
+			}
 
 			const parsed = pixPatientBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.status(400).send({ ok: false, error: "ValidationError", message: "Некорректные данные пациента.", issues: parsed.error.issues });
 			}
-			const { config } = await resolveN3HealthConfig(orgId);
+			const { config } = await runReadTx((tx) => resolveN3HealthConfig(organizationId, tx));
 			if (!config) return reply.status(400).send({ ok: false, error: "N3NotConfigured", message: "Шлюз N3.Health ViPNet не настроен." });
 
 			const payload: PixPatientPayload = parsed.data;
@@ -42,19 +48,21 @@ export function registerN3PixRoutes(app: FastifyInstance): void {
 			const result = await gateway.pixAddPatient(payload);
 			return reply.status(result.success ? 200 : 502).send({ ok: result.success, httpStatusCode: result.httpStatusCode, idPatientGlobal: result.idPatientGlobal, faultString: result.faultString });
 		},
-	);
+	});
 
-	app.post(
-		"/api/egisz/n3health/pix/find-patients",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz n3health find pix patients"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/egisz/n3health/pix/find-patients",
+		permission: "egisz.submit",
+		authOptions: N3_AUTH_OPTIONS,
+		handler: async ({ organizationId, runReadTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ ok: false, error: "AuthRequired" });
+			}
 
 			const parsed = pixFindPatientsBodySchema.safeParse(request.body);
 			if (!parsed.success) return reply.status(400).send({ ok: false, error: "ValidationError", message: "Некорректные критерии поиска пациента." });
-			const { config } = await resolveN3HealthConfig(orgId);
+			const { config } = await runReadTx((tx) => resolveN3HealthConfig(organizationId, tx));
 			if (!config) return reply.status(400).send({ ok: false, error: "N3NotConfigured", message: "Шлюз N3.Health ViPNet не настроен." });
 
 			const criteria: PixFindPatientsCriteria = parsed.data;
@@ -67,5 +75,5 @@ export function registerN3PixRoutes(app: FastifyInstance): void {
 			const result = await gateway.pixFindPatients(criteria);
 			return reply.status(result.success ? 200 : 502).send({ ok: result.success, httpStatusCode: result.httpStatusCode, faultString: result.faultString });
 		},
-	);
+	});
 }

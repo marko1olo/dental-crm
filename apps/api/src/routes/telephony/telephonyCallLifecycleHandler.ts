@@ -1,8 +1,17 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
-import { onTenantTxCommit, withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+} from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
+import {
+	onTenantTxCommit,
+	withSuperuserBypass,
+	withTenantWriteCtx,
+} from "../../db/rls.js";
 import { communicationEvents, crmLeads, patients } from "../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	detectMarketingAttribution,
 	normalizePhoneNumber,
@@ -44,30 +53,50 @@ export interface EndCallBody {
 	virtualNumber?: string | undefined;
 }
 
-export async function handleAnswerCall(
-	request: FastifyRequest<{
-		Params: { organizationId?: string };
-		Body: AnswerCallBody;
-	}>,
-	reply: FastifyReply,
-) {
-	const rawOrgId = request.params.organizationId;
-	const context = await requireClinicalMutationContext(request, reply, "answer call");
-	if (!context) return;
-	const resolvedOrgId = context.organizationId;
+const TELEPHONY_LIFECYCLE_PERMISSION = {
+	anyOf: ["schedule.write", "communications.write"],
+} as const;
+
+const TELEPHONY_LIFECYCLE_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+function readRawOrgIdParam(params: unknown): string | undefined {
+	if (
+		typeof params === "object" &&
+		params !== null &&
+		"organizationId" in params &&
+		typeof params.organizationId === "string"
+	) {
+		return params.organizationId;
+	}
+	return undefined;
+}
+
+async function executeAnswerCallInTx(params: {
+	tx: TenantDb;
+	resolvedOrgId: string;
+	rawOrgId: string | undefined;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}) {
+	const { tx, resolvedOrgId, rawOrgId, request, reply } = params;
 	if (rawOrgId && rawOrgId !== resolvedOrgId) {
-		return reply.status(403).send({
+		reply.status(403);
+		return {
 			error: "OrganizationMismatch",
 			message: "Несовпадение идентификатора организации",
-		});
+		};
 	}
 
 	const parsedBody = telephonyAnswerCallBodySchema.safeParse(request.body ?? {});
 	if (!parsedBody.success) {
-		return reply.status(400).send({
+		reply.status(400);
+		return {
 			error: "ValidationError",
 			message: "Некорректные параметры ответа на звонок",
-		});
+		};
 	}
 
 	const body = parsedBody.data;
@@ -81,124 +110,142 @@ export async function handleAnswerCall(
 
 	// Постоянный лид регистрируется при ответе на звонок (event: "answered"), исключая спам первого гудка
 	if (callerPhone.isValid && callerPhone.national10.length >= 7) {
-		const targetOrgId = resolvedOrgId;
 		const escapedNational10 = escapeLikePattern(callerPhone.national10);
-		try {
-			await withTenantCtx(targetOrgId, async (tx) => {
-				await tx.execute(
-					sql`SELECT pg_advisory_xact_lock(hashtext('telephony:lead:' || ${targetOrgId} || ':' || ${callerPhone.national10}))`,
-				);
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext('telephony:lead:' || ${resolvedOrgId} || ':' || ${callerPhone.national10}))`,
+		);
 
-				let targetPatientId: string | null = body.patientId || null;
-				if (!targetPatientId) {
-					const searchPatient = await tx
-						.select({ id: patients.id })
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, targetOrgId),
-								or(
-									eq(patients.phone, callerPhone.e164),
-									ilike(patients.phone, `%${escapedNational10}%`),
-									sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-								),
-							),
-						)
-						.limit(1);
-					targetPatientId = searchPatient[0]?.id || null;
-				}
+		let targetPatientId: string | null = body.patientId || null;
+		if (!targetPatientId) {
+			const searchPatient = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, resolvedOrgId),
+						or(
+							eq(patients.phone, callerPhone.e164),
+							ilike(patients.phone, `%${escapedNational10}%`),
+							sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
+						),
+					),
+				)
+				.limit(1);
+			targetPatientId = searchPatient[0]?.id || null;
+		}
 
-				if (!targetPatientId) {
-					const existingLead = await tx
-						.select({ id: crmLeads.id })
-						.from(crmLeads)
-						.where(
-							and(
-								eq(crmLeads.organizationId, targetOrgId),
-								or(
-									eq(crmLeads.phone, callerPhone.e164),
-									ilike(crmLeads.phone, `%${escapedNational10}%`),
-									callId ? sql`${crmLeads.metadata}->>'callId' = ${callId}` : sql`false`,
-									sql`${crmLeads.metadata}->>'idempotencyKey' = ${idempotencyKey}`,
-								),
-							),
-						)
-						.limit(1);
+		if (!targetPatientId) {
+			const existingLead = await tx
+				.select({ id: crmLeads.id })
+				.from(crmLeads)
+				.where(
+					and(
+						eq(crmLeads.organizationId, resolvedOrgId),
+						or(
+							eq(crmLeads.phone, callerPhone.e164),
+							ilike(crmLeads.phone, `%${escapedNational10}%`),
+							callId ? sql`${crmLeads.metadata}->>'callId' = ${callId}` : sql`false`,
+							sql`${crmLeads.metadata}->>'idempotencyKey' = ${idempotencyKey}`,
+						),
+					),
+				)
+				.limit(1);
 
-					if (existingLead.length === 0) {
-						const attribution = detectMarketingAttribution({
-							utm_source: body.utm_source,
-							utm_campaign: body.utm_campaign,
-							utm_medium: body.utm_medium,
-							advertising_channel: body.advertising_channel,
-							targetRaw: body.virtualNumber,
-						});
-						await tx.insert(crmLeads).values({
-							organizationId: targetOrgId,
-							name: `Входящий звонок ${callerPhone.e164}`,
-							patientName: `Звонок ${callerPhone.e164}`,
-							phone: callerPhone.e164,
-							source: attribution.channel || "telephony",
-							status: "new",
-							notes: `Лид из принятого входящего звонка (call_id: ${callId})`,
-							metadata: {
-								idempotencyKey,
-								utm_source: body.utm_source || null,
-								utm_campaign: body.utm_campaign || null,
-								utm_medium: body.utm_medium || null,
-								advertising_channel: attribution.channel,
-								channelLabel: attribution.channelLabel,
-								virtualNumber: body.virtualNumber || null,
-								callId,
-							},
-							stageEnteredAt: new Date(),
-							priority: "normal",
-						});
-					}
-				}
-			});
-		} catch (err) {
-			request.log.warn({ err, orgId: targetOrgId }, "[Telephony] Answer call lead creation warning");
+			if (existingLead.length === 0) {
+				const attribution = detectMarketingAttribution({
+					utm_source: body.utm_source,
+					utm_campaign: body.utm_campaign,
+					utm_medium: body.utm_medium,
+					advertising_channel: body.advertising_channel,
+					targetRaw: body.virtualNumber,
+				});
+				await tx.insert(crmLeads).values({
+					organizationId: resolvedOrgId,
+					name: `Входящий звонок ${callerPhone.e164}`,
+					patientName: `Звонок ${callerPhone.e164}`,
+					phone: callerPhone.e164,
+					source: attribution.channel || "telephony",
+					status: "new",
+					notes: `Лид из принятого входящего звонка (call_id: ${callId})`,
+					metadata: {
+						idempotencyKey,
+						utm_source: body.utm_source || null,
+						utm_campaign: body.utm_campaign || null,
+						utm_medium: body.utm_medium || null,
+						advertising_channel: attribution.channel,
+						channelLabel: attribution.channelLabel,
+						virtualNumber: body.virtualNumber || null,
+						callId,
+					},
+					stageEnteredAt: new Date(),
+					priority: "normal",
+				});
+			}
 		}
 	}
 
-	wsBroker.broadcastToOrganization(resolvedOrgId, {
-		type: "TELEPHONY_CALL_ANSWERED",
-		payload: {
-			callId,
-			phone: callerPhone.isValid ? callerPhone.e164 : body.phone,
-			patientId: body.patientId || null,
-			lineId: body.lineId || 1,
-			answeredAt: now,
-		},
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(resolvedOrgId, {
+			type: "TELEPHONY_CALL_ANSWERED",
+			payload: {
+				callId,
+				phone: callerPhone.isValid ? callerPhone.e164 : body.phone,
+				patientId: body.patientId || null,
+				lineId: body.lineId || 1,
+				answeredAt: now,
+			},
+		});
 	});
 
-	return reply.status(200).send({
+	reply.status(200);
+	return {
 		success: true,
 		callId,
 		status: "answered",
 		answeredAt: now,
-	});
+	};
 }
 
-export async function handleEndCall(
+export async function handleAnswerCall(
 	request: FastifyRequest<{
 		Params: { organizationId?: string };
-		Body: EndCallBody;
+		Body: AnswerCallBody;
 	}>,
 	reply: FastifyReply,
 ) {
-	const rawOrgId = request.params.organizationId;
-	const context = await requireClinicalMutationContext(request, reply, "end call");
-	if (!context) return;
-	const resolvedOrgId = context.organizationId;
-	if (rawOrgId && rawOrgId !== resolvedOrgId) {
+	const principal = await requireVerifiedPrincipal(
+		request,
+		reply,
+		TELEPHONY_LIFECYCLE_PERMISSION,
+		TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+	);
+	if (!principal) return reply;
+	const rawOrgId = readRawOrgIdParam(request.params);
+	return withTenantWriteCtx(principal.organizationId, (tx) =>
+		executeAnswerCallInTx({
+			tx,
+			resolvedOrgId: principal.organizationId,
+			rawOrgId,
+			request,
+			reply,
+		}),
+	);
+}
+
+async function executeEndCall(params: {
+	orgId: string;
+	rawOrgId: string | undefined;
+	runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}) {
+	const { orgId, rawOrgId, runWriteTx, request, reply } = params;
+	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.status(403).send({
 			error: "OrganizationMismatch",
 			message: "Несовпадение идентификатора организации",
 		});
 	}
-	const orgId = resolvedOrgId;
 
 	const parsedBody = telephonyEndCallBodySchema.safeParse(request.body ?? {});
 	if (!parsedBody.success) {
@@ -223,7 +270,7 @@ export async function handleEndCall(
 	const phoneStr = callerPhone.isValid ? callerPhone.e164 : (body.phone || "не указан");
 	const escapedNational10 = escapeLikePattern(callerPhone.national10);
 
-	// Validate recording URL SSRF safety outside PG TX
+	// Validate recording URL SSRF safety strictly outside PG TX
 	let verifiedRecordingUrl: string | null = null;
 	if (body.recordingUrl?.trim()) {
 		const ssrf = await validateSsrfSafeRecordingUrl(body.recordingUrl.trim());
@@ -234,7 +281,7 @@ export async function handleEndCall(
 		}
 	}
 
-	await withTenantCtx(orgId, async (tx) => {
+	await runWriteTx(async (tx) => {
 		let targetPatientId: string | null = null;
 		if (body.patientId && UUID_REGEX.test(body.patientId)) {
 			targetPatientId = body.patientId;
@@ -401,14 +448,39 @@ export async function handleEndCall(
 	});
 }
 
+export async function handleEndCall(
+	request: FastifyRequest<{
+		Params: { organizationId?: string };
+		Body: EndCallBody;
+	}>,
+	reply: FastifyReply,
+) {
+	const principal = await requireVerifiedPrincipal(
+		request,
+		reply,
+		TELEPHONY_LIFECYCLE_PERMISSION,
+		TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+	);
+	if (!principal) return reply;
+	const orgId = principal.organizationId;
+	return executeEndCall({
+		orgId,
+		rawOrgId: readRawOrgIdParam(request.params),
+		runWriteTx: (fn) => withTenantWriteCtx(orgId, fn),
+		request,
+		reply,
+	});
+}
+
 export async function cleanupStaleRingingCalls(
 	organizationId?: string,
 	timeoutSeconds = 300,
+	externalTx?: TenantDb | undefined,
 ): Promise<{ cleanedCount: number }> {
 	const cutoff = new Date(Date.now() - timeoutSeconds * 1000);
 	const hasTenantOrg = Boolean(organizationId && UUID_REGEX.test(organizationId));
 
-	const runCleanup = async (tx: Parameters<Parameters<typeof withTenantCtx>[1]>[0]) => {
+	const runCleanup = async (tx: TenantDb) => {
 		const conditions = [
 			eq(communicationEvents.channel, "phone"),
 			eq(communicationEvents.status, "queued"),
@@ -464,8 +536,11 @@ export async function cleanupStaleRingingCalls(
 		return { cleanedCount: stale.length };
 	};
 
+	if (externalTx) {
+		return runCleanup(externalTx);
+	}
 	if (hasTenantOrg && organizationId) {
-		return withTenantCtx(organizationId, runCleanup);
+		return withTenantWriteCtx(organizationId, runCleanup);
 	}
 	return withSuperuserBypass(runCleanup);
 }
@@ -474,10 +549,15 @@ export async function handleCleanupStaleCalls(
 	request: FastifyRequest<{ Params: { organizationId?: string } }>,
 	reply: FastifyReply,
 ) {
-	const context = await requireClinicalMutationContext(request, reply, "cleanup stale calls");
-	if (!context) return;
-	const orgId = context.organizationId;
-	const rawOrgId = request.params.organizationId;
+	const principal = await requireVerifiedPrincipal(
+		request,
+		reply,
+		TELEPHONY_LIFECYCLE_PERMISSION,
+		TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+	);
+	if (!principal) return reply;
+	const orgId = principal.organizationId;
+	const rawOrgId = readRawOrgIdParam(request.params);
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.status(403).send({
 			error: "OrganizationMismatch",
@@ -489,36 +569,68 @@ export async function handleCleanupStaleCalls(
 }
 
 export const telephonyCallLifecycleRoutes: FastifyPluginAsync = async (server) => {
-	server.post<{ Params: { organizationId: string }; Body: AnswerCallBody }>(
-		"/:organizationId/calls/answer",
-		{ config: { tenantTxSelfManaged: true } },
-		handleAnswerCall,
-	);
-	server.post<{ Params: { organizationId?: string }; Body: AnswerCallBody }>(
-		"/calls/answer",
-		{ config: { tenantTxSelfManaged: true } },
-		handleAnswerCall,
-	);
+	for (const path of ["/:organizationId/calls/answer", "/calls/answer"] as const) {
+		defineTenantMutation(server, {
+			method: "POST",
+			path,
+			permission: TELEPHONY_LIFECYCLE_PERMISSION,
+			authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+			idempotency: "optional_header",
+			handler: async ({ tx, organizationId, request, reply }) =>
+				executeAnswerCallInTx({
+					tx,
+					resolvedOrgId: organizationId,
+					rawOrgId: readRawOrgIdParam(request.params),
+					request,
+					reply,
+				}),
+		});
+	}
 
-	server.post<{ Params: { organizationId: string }; Body: EndCallBody }>(
-		"/:organizationId/calls/end",
-		{ config: { tenantTxSelfManaged: true } },
-		handleEndCall,
-	);
-	server.post<{ Params: { organizationId?: string }; Body: EndCallBody }>(
-		"/calls/end",
-		{ config: { tenantTxSelfManaged: true } },
-		handleEndCall,
-	);
+	for (const path of ["/:organizationId/calls/end", "/calls/end"] as const) {
+		defineStreamRoute(server, {
+			method: "POST",
+			path,
+			permission: TELEPHONY_LIFECYCLE_PERMISSION,
+			authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+			handler: async ({ organizationId, runWriteTx, request, reply }) => {
+				if (!organizationId) {
+					return reply.status(401).send({
+						error: "AuthRequired",
+						message: "Требуется авторизация рабочего кабинета клиники.",
+					});
+				}
+				return executeEndCall({
+					orgId: organizationId,
+					rawOrgId: readRawOrgIdParam(request.params),
+					runWriteTx,
+					request,
+					reply,
+				});
+			},
+		});
+	}
 
-	server.post<{ Params: { organizationId: string } }>(
-		"/:organizationId/calls/cleanup-stale",
-		{ config: { tenantTxSelfManaged: true } },
-		handleCleanupStaleCalls,
-	);
-	server.post<{ Params: { organizationId?: string } }>(
-		"/calls/cleanup-stale",
-		{ config: { tenantTxSelfManaged: true } },
-		handleCleanupStaleCalls,
-	);
+	for (const path of ["/:organizationId/calls/cleanup-stale", "/calls/cleanup-stale"] as const) {
+		defineTenantMutation(server, {
+			method: "POST",
+			path,
+			permission: TELEPHONY_LIFECYCLE_PERMISSION,
+			authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+			idempotency: "optional_header",
+			handler: async ({ tx, organizationId, request, reply }) => {
+				const rawOrgId = readRawOrgIdParam(request.params);
+				if (rawOrgId && rawOrgId !== organizationId) {
+					reply.status(403);
+					return {
+						error: "OrganizationMismatch",
+						message: "Несовпадение идентификатора организации",
+					};
+				}
+				const result = await cleanupStaleRingingCalls(organizationId, 300, tx);
+				reply.status(200);
+				return { success: true, ...result };
+			},
+		});
+	}
 };

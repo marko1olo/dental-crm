@@ -30,13 +30,12 @@ export * from "./treatmentPlan/treatmentPlanCrudHandlers.js";
 export * from "./treatmentPlan/pep/index.js";
 export * from "./treatmentPlan/patientTreatmentPlanHandlers.js";
 
-interface FastifyRouteChecker {
-	hasRoute?: (opts: { method: string; url: string }) => boolean;
-}
-
 function checkHasRoute(server: unknown, method: string, url: string): boolean {
-	const checker = server as FastifyRouteChecker;
-	return typeof checker?.hasRoute === "function" ? checker.hasRoute({ method, url }) : false;
+	if (typeof server !== "object" || server === null) return false;
+	const hasRoute = Reflect.get(server, "hasRoute");
+	return typeof hasRoute === "function"
+		? Boolean(Reflect.apply(hasRoute, server, [{ method, url }]))
+		: false;
 }
 
 export const dropoutPreventionRunBodySchema = z.object({
@@ -132,17 +131,17 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		query: async ({ req, reply, organizationId, tx }) => {
 			const parsed = treatmentPlanQuerySchema.safeParse(req.query);
 			if (!parsed.success) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "InvalidQueryParams",
 					message:
 						"Некорректные параметры запроса воронки планов лечения: " +
 						parsed.error.issues.map((i) => i.message).join("; "),
 					issues: parsed.error.issues,
-				});
+				};
 			}
 
-			const result = await aggregatePipelineData(organizationId, parsed.data, tx);
-			return reply.code(200).send(result);
+			return aggregatePipelineData(organizationId, parsed.data, tx);
 		},
 	});
 
@@ -278,20 +277,14 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) => {
-			const parsed = dropoutPreventionRunBodySchema.safeParse(req.body ?? {});
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректные параметры запуска профилактики отвала.",
-					issues: parsed.error.issues,
-				});
-			}
-			const result = await checkAndGenerateDropoutRecalls(organizationId, parsed.data.minDays, tx);
-			return reply.code(200).send({
+		bodySchema: dropoutPreventionRunBodySchema,
+		validationErrorMessage: "Некорректные параметры запуска профилактики отвала.",
+		execute: async ({ body, organizationId, tx }) => {
+			const result = await checkAndGenerateDropoutRecalls(organizationId, body.minDays, tx);
+			return {
 				success: true,
 				data: result,
-			});
+			};
 		},
 	});
 
@@ -302,25 +295,25 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) => {
-			const planId = (req.params as { id?: string }).id?.trim();
+		bodySchema: dropoutRecallBodySchema,
+		validationErrorMessage: "Некорректные параметры создания задачи куратору.",
+		execute: async ({ req, reply, body, organizationId, tx }) => {
+			const rawParams = req.params;
+			const rawId =
+				typeof rawParams === "object" && rawParams !== null
+					? Reflect.get(rawParams, "id")
+					: undefined;
+			const planId = typeof rawId === "string" ? rawId.trim() : undefined;
 			if (!planId || !isValidUuid(planId)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Идентификатор плана лечения должен быть валидным UUID.",
-				});
+				};
 			}
-			const parsed = dropoutRecallBodySchema.safeParse(req.body ?? {});
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректные параметры создания задачи куратору.",
-					issues: parsed.error.issues,
-				});
-			}
-			const result = await createSinglePlanDropoutRecall(organizationId, planId, parsed.data.notes, tx);
-			const statusCode = result.success ? 200 : 400;
-			return reply.code(statusCode).send(result);
+			const result = await createSinglePlanDropoutRecall(organizationId, planId, body.notes, tx);
+			reply.code(result.success ? 200 : 400);
+			return result;
 		},
 	});
 };

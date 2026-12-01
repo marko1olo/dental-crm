@@ -347,6 +347,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 		method: "POST",
 		path: "/api/onboarding/import/upload",
 		permission: "public",
+		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ request, reply }: { request: FastifyRequest; reply: FastifyReply }) => {
 			const context = await requireClinicalReadContext(request, reply, "onboarding import preview");
 			if (!context) return;
@@ -405,6 +406,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 		method: "POST",
 		path: "/api/onboarding/import/commit",
 		permission: "public",
+		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ request, reply }: { request: FastifyRequest; reply: FastifyReply }) => {
 			const context = await requireClinicalMutationContext(request, reply, "onboarding import commit");
 			if (!context) return;

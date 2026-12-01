@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
@@ -7,8 +8,7 @@ import {
 	shiftCalendarDay,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { dmsGuaranteeLetters, insuranceContracts, patients } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
@@ -27,96 +27,99 @@ import {
 	quickAttachBodySchema,
 } from "../types.js";
 
+const POLICY_STAFF_AUTH_OPTIONS = {
+	requireStaffToken: true,
+} as const;
+
+const contractIdParamsSchema = z.object({
+	contractId: z.string(),
+});
+
+function readRawCompanyName(body: unknown): unknown {
+	if (typeof body !== "object" || body === null || !("companyName" in body)) {
+		return undefined;
+	}
+	return body.companyName;
+}
+
 export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 	// POST create a new insurance contract
-	app.post<{
-		Body: {
-			companyName: string;
-			policyNumberMask?: string;
-			coverageTherapyPct?: number;
-			coverageSurgeryPct?: number;
-			coverageOrthoPct?: number;
-			coverageHygienePct?: number;
-			annualLimitRub?: number;
-			annualLimitKopecks?: number | null;
-		};
-	}>(
-		"/api/insurance/contracts",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"insurance contract create",
-		);
-		if (!orgId) return;
-
-		if (request.body == null || typeof request.body !== "object" || Array.isArray(request.body)) {
-			return reply.code(400).send({
-				error: "CompanyNameRequired",
-				message: INSURANCE_COMPANY_NAME_REQUIRED,
-			});
-		}
-
-		const parsedCreate = insuranceCreateBodySchema.safeParse(request.body);
-		if (!parsedCreate.success) {
-			const rawCompanyName = (request.body as { companyName?: unknown }).companyName;
-			if (typeof rawCompanyName !== "string" || !rawCompanyName.trim()) {
-				return reply.code(400).send({
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/insurance/contracts",
+		permission: "finance.write",
+		authOptions: POLICY_STAFF_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId: orgId, request, reply }) => {
+			if (request.body == null || typeof request.body !== "object" || Array.isArray(request.body)) {
+				reply.code(400).send({
 					error: "CompanyNameRequired",
 					message: INSURANCE_COMPANY_NAME_REQUIRED,
 				});
+				return;
 			}
-			const msg = parsedCreate.error.issues[0]?.message ?? "Проверьте параметры договора ДМС.";
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: msg,
-				details: parsedCreate.error.issues,
-			});
-		}
 
-		const {
-			companyName,
-			policyNumberMask,
-			coverageTherapyPct = 0,
-			coverageSurgeryPct = 0,
-			coverageOrthoPct = 0,
-			coverageHygienePct = 0,
-			annualLimitRub,
-			annualLimitKopecks,
-			patientFranchisePct = 0,
-			requiresGuaranteeLetter = true,
-		} = parsedCreate.data;
+			const parsedCreate = insuranceCreateBodySchema.safeParse(request.body);
+			if (!parsedCreate.success) {
+				const rawCompanyName = readRawCompanyName(request.body);
+				if (typeof rawCompanyName !== "string" || !rawCompanyName.trim()) {
+					reply.code(400).send({
+						error: "CompanyNameRequired",
+						message: INSURANCE_COMPANY_NAME_REQUIRED,
+					});
+					return;
+				}
+				const msg = parsedCreate.error.issues[0]?.message ?? "Проверьте параметры договора ДМС.";
+				reply.code(400).send({
+					error: "ValidationError",
+					message: msg,
+					details: parsedCreate.error.issues,
+				});
+				return;
+			}
 
-		if (!companyName?.trim()) {
-			return reply.code(400).send({
-				error: "CompanyNameRequired",
-				message: INSURANCE_COMPANY_NAME_REQUIRED,
-			});
-		}
+			const {
+				companyName,
+				policyNumberMask,
+				coverageTherapyPct = 0,
+				coverageSurgeryPct = 0,
+				coverageOrthoPct = 0,
+				coverageHygienePct = 0,
+				annualLimitRub,
+				annualLimitKopecks,
+				patientFranchisePct = 0,
+				requiresGuaranteeLetter = true,
+			} = parsedCreate.data;
 
-		// Clamp all coverage values to [0, 100]
-		const clamp = (v: number) => Math.min(100, Math.max(0, v));
+			if (!companyName?.trim()) {
+				reply.code(400).send({
+					error: "CompanyNameRequired",
+					message: INSURANCE_COMPANY_NAME_REQUIRED,
+				});
+				return;
+			}
 
-		const resolvedAnnualLimitKop =
-			annualLimitKopecks !== undefined
-				? annualLimitKopecks !== null
-					? BigInt(annualLimitKopecks)
-					: 0n
-				: annualLimitRub !== undefined
-					? BigInt(rublesToKopecks(annualLimitRub))
-					: 0n;
-		const resolvedAnnualLimitRub =
-			annualLimitKopecks !== undefined
-				? annualLimitKopecks !== null
-					? kopecksToRubles(annualLimitKopecks)
-					: null
-				: annualLimitRub !== undefined
-					? annualLimitRub
-					: null;
+			// Clamp all coverage values to [0, 100]
+			const clamp = (v: number) => Math.min(100, Math.max(0, v));
 
-		const created = await withTenantWriteCtx(orgId, async (tx) => {
-			const [inserted] = await tx
+			const resolvedAnnualLimitKop =
+				annualLimitKopecks !== undefined
+					? annualLimitKopecks !== null
+						? BigInt(annualLimitKopecks)
+						: 0n
+					: annualLimitRub !== undefined
+						? BigInt(rublesToKopecks(annualLimitRub))
+						: 0n;
+			const resolvedAnnualLimitRub =
+				annualLimitKopecks !== undefined
+					? annualLimitKopecks !== null
+						? kopecksToRubles(annualLimitKopecks)
+						: null
+					: annualLimitRub !== undefined
+						? annualLimitRub
+						: null;
+
+			const [created] = await tx
 				.insert(insuranceContracts)
 				.values({
 					organizationId: orgId,
@@ -134,100 +137,87 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 				})
 				.returning();
 
-			return inserted ?? null;
-		});
+			if (!created) {
+				reply.code(500).send({
+					error: "ContractNotSaved",
+					message:
+						"Договор ДМС не сохранён: сервер не подтвердил запись. Введённое осталось на экране — не закрывайте окно, повторите сохранение, а если снова не выйдет, сообщите администратору клиники.",
+				});
+				return;
+			}
 
-		if (!created)
-			return reply.code(500).send({
-				error: "ContractNotSaved",
-				message:
-					"Договор ДМС не сохранён: сервер не подтвердил запись. Введённое осталось на экране — не закрывайте окно, повторите сохранение, а если снова не выйдет, сообщите администратору клиники.",
-			});
-
-		return reply.code(201).send(formatInsuranceContractResponse(created));
+			reply.code(201);
+			return formatInsuranceContractResponse(created);
+		},
 	});
 
 	// PUT update an existing insurance contract
-	app.put<{
-		Params: { contractId: string };
-		Body: {
-			companyName?: string;
-			policyNumberMask?: string;
-			coverageTherapyPct?: number;
-			coverageSurgeryPct?: number;
-			coverageOrthoPct?: number;
-			coverageHygienePct?: number;
-			annualLimitRub?: number | null;
-			annualLimitKopecks?: number | null;
-			patientFranchisePct?: number;
-			requiresGuaranteeLetter?: boolean;
-			isActive?: boolean;
-		};
-	}>(
-		"/api/insurance/contracts/:contractId",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"insurance contract update",
-		);
-		if (!orgId) return;
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/insurance/contracts/:contractId",
+		permission: "finance.write",
+		authOptions: POLICY_STAFF_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		paramsSchema: contractIdParamsSchema,
+		execute: async ({ tx, organizationId: orgId, params, request, reply }) => {
+			const { contractId } = params;
+			if (!isValidUuid(contractId)) {
+				reply.code(400).send({
+					error: "ValidationError",
+					message: "Параметр contractId должен быть валидным UUID.",
+				});
+				return;
+			}
 
-		const { contractId } = request.params;
-		if (!isValidUuid(contractId)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Параметр contractId должен быть валидным UUID.",
-			});
-		}
-
-		if (request.body == null || typeof request.body !== "object" || Array.isArray(request.body)) {
-			return reply.code(400).send({
-				error: "CompanyNameRequired",
-				message: INSURANCE_COMPANY_NAME_REQUIRED,
-			});
-		}
-
-		const parsedUpdate = insuranceUpdateBodySchema.safeParse(request.body);
-		if (!parsedUpdate.success) {
-			if (parsedUpdate.error.issues.some((issue) => issue.path[0] === "companyName")) {
-				return reply.code(400).send({
+			if (request.body == null || typeof request.body !== "object" || Array.isArray(request.body)) {
+				reply.code(400).send({
 					error: "CompanyNameRequired",
 					message: INSURANCE_COMPANY_NAME_REQUIRED,
 				});
+				return;
 			}
-			const msg = parsedUpdate.error.issues[0]?.message ?? "Проверьте параметры обновления договора ДМС.";
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: msg,
-				details: parsedUpdate.error.issues,
-			});
-		}
-		const {
-			companyName,
-			policyNumberMask,
-			coverageTherapyPct,
-			coverageSurgeryPct,
-			coverageOrthoPct,
-			coverageHygienePct,
-			annualLimitRub,
-			annualLimitKopecks,
-			patientFranchisePct,
-			requiresGuaranteeLetter,
-			isActive,
-		} = parsedUpdate.data;
 
-		if (companyName !== undefined && !companyName.trim()) {
-			return reply.code(400).send({
-				error: "CompanyNameRequired",
-				message: INSURANCE_COMPANY_NAME_REQUIRED,
-			});
-		}
+			const parsedUpdate = insuranceUpdateBodySchema.safeParse(request.body);
+			if (!parsedUpdate.success) {
+				if (parsedUpdate.error.issues.some((issue) => issue.path[0] === "companyName")) {
+					reply.code(400).send({
+						error: "CompanyNameRequired",
+						message: INSURANCE_COMPANY_NAME_REQUIRED,
+					});
+					return;
+				}
+				const msg = parsedUpdate.error.issues[0]?.message ?? "Проверьте параметры обновления договора ДМС.";
+				reply.code(400).send({
+					error: "ValidationError",
+					message: msg,
+					details: parsedUpdate.error.issues,
+				});
+				return;
+			}
+			const {
+				companyName,
+				policyNumberMask,
+				coverageTherapyPct,
+				coverageSurgeryPct,
+				coverageOrthoPct,
+				coverageHygienePct,
+				annualLimitRub,
+				annualLimitKopecks,
+				patientFranchisePct,
+				requiresGuaranteeLetter,
+				isActive,
+			} = parsedUpdate.data;
 
-		const clamp = (v: number) => Math.min(100, Math.max(0, v));
+			if (companyName !== undefined && !companyName.trim()) {
+				reply.code(400).send({
+					error: "CompanyNameRequired",
+					message: INSURANCE_COMPANY_NAME_REQUIRED,
+				});
+				return;
+			}
 
-		const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+			const clamp = (v: number) => Math.min(100, Math.max(0, v));
+
 			const [existing] = await tx
 				.select({ id: insuranceContracts.id })
 				.from(insuranceContracts)
@@ -241,7 +231,8 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 				.limit(1);
 
 			if (!existing) {
-				return { status: 404, error: { error: "ContractNotFound", message: INSURANCE_CONTRACT_NOT_FOUND } };
+				reply.code(404).send({ error: "ContractNotFound", message: INSURANCE_CONTRACT_NOT_FOUND });
+				return;
 			}
 
 			const [updated] = await tx
@@ -291,144 +282,113 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 				.returning();
 
 			if (!updated) {
-				return {
-					status: 500,
-					error: {
-						error: "ContractNotSaved",
-						message:
-							"Изменения договора ДМС не сохранены: сервер не подтвердил запись. Введённое осталось на экране — не закрывайте окно, повторите сохранение, а если снова не выйдет, сообщите администратору клиники.",
-					},
-				};
+				reply.code(500).send({
+					error: "ContractNotSaved",
+					message:
+						"Изменения договора ДМС не сохранены: сервер не подтвердил запись. Введённое осталось на экране — не закрывайте окно, повторите сохранение, а если снова не выйдет, сообщите администратору клиники.",
+				});
+				return;
 			}
 
-			return { status: 200, data: formatInsuranceContractResponse(updated) };
-		});
-
-		if (txResult.status !== 200 || !txResult.data) {
-			return reply.code(txResult.status).send(txResult.error);
-		}
-
-		return txResult.data;
+			return formatInsuranceContractResponse(updated);
+		},
 	});
 
 	// DELETE (soft-delete / deactivate) an insurance contract
-	app.delete<{ Params: { contractId: string } }>(
-		"/api/insurance/contracts/:contractId",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"insurance contract delete",
-			);
-			if (!orgId) return;
-
-			const { contractId } = request.params;
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/insurance/contracts/:contractId",
+		permission: "finance.write",
+		authOptions: POLICY_STAFF_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		paramsSchema: contractIdParamsSchema,
+		execute: async ({ tx, organizationId: orgId, params, reply }) => {
+			const { contractId } = params;
 			if (!isValidUuid(contractId)) {
-				return reply.code(400).send({
+				reply.code(400).send({
 					error: "ValidationError",
 					message: "Параметр contractId должен быть валидным UUID.",
 				});
+				return;
 			}
 
-			const deleteResult = await withTenantWriteCtx(orgId, async (tx) => {
-				const [existing] = await tx
-					.select({ id: insuranceContracts.id })
-					.from(insuranceContracts)
-					.where(
-						and(
-							eq(insuranceContracts.id, contractId),
-							eq(insuranceContracts.organizationId, orgId),
-						),
-					)
-					.for("update")
-					.limit(1);
+			const [existing] = await tx
+				.select({ id: insuranceContracts.id })
+				.from(insuranceContracts)
+				.where(
+					and(
+						eq(insuranceContracts.id, contractId),
+						eq(insuranceContracts.organizationId, orgId),
+					),
+				)
+				.for("update")
+				.limit(1);
 
-				if (!existing) {
-					return { status: 404, error: { error: "ContractNotFound", message: INSURANCE_CONTRACT_NOT_FOUND } };
-				}
+			if (!existing) {
+				reply.code(404).send({ error: "ContractNotFound", message: INSURANCE_CONTRACT_NOT_FOUND });
+				return;
+			}
 
-				const [deactivated] = await tx
-					.update(insuranceContracts)
-					.set({ isActive: false })
-					.where(
-						and(
-							eq(insuranceContracts.id, contractId),
-							eq(insuranceContracts.organizationId, orgId),
-						),
-					)
-					.returning({ id: insuranceContracts.id });
+			const [deactivated] = await tx
+				.update(insuranceContracts)
+				.set({ isActive: false })
+				.where(
+					and(
+						eq(insuranceContracts.id, contractId),
+						eq(insuranceContracts.organizationId, orgId),
+					),
+				)
+				.returning({ id: insuranceContracts.id });
 
-				if (!deactivated) {
-					return { status: 404, error: { error: "ContractNotFound", message: INSURANCE_CONTRACT_NOT_FOUND } };
-				}
-
-				return { status: 200, data: { success: true } };
-			});
-
-			if (deleteResult.status !== 200) {
-				return reply.code(deleteResult.status).send(deleteResult.error);
+			if (!deactivated) {
+				reply.code(404).send({ error: "ContractNotFound", message: INSURANCE_CONTRACT_NOT_FOUND });
+				return;
 			}
 
 			return { success: true };
 		},
-	);
+	});
 
 	/**
 	 * 1-клик прикрепление номера полиса ДМС и страховой компании (СОГАЗ, Ингосстрах, РЕСО, АльфаСтрахование)
 	 * без 20 полей бюрократии.
 	 */
-	app.post<{
-		Body: {
-			patientId: string;
-			insurerKey: string;
-			policyNumber: string;
-			patientFullName?: string;
-			patientBirthDate?: string;
-			isEmergency?: boolean;
-			maxCoverageRub?: number;
-			maxCoverageKopecks?: number;
-			limitKopecks?: number;
-		};
-	}>(
-		"/api/insurance/quick-attach",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"insurance quick attach policy",
-		);
-		if (!orgId) return;
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/insurance/quick-attach",
+		permission: "finance.write",
+		authOptions: POLICY_STAFF_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsed = quickAttachBodySchema.safeParse(request.body);
+			if (!parsed.success) {
+				reply.code(400).send({
+					error: "ValidationError",
+					message: "Укажите пациента, страховую компанию и номер полиса ДМС.",
+					details: parsed.error.issues,
+				});
+				return;
+			}
+			const body = parsed.data;
+			if (!body.policyNumber.trim()) {
+				reply.code(400).send({
+					error: "ValidationError",
+					message: "Укажите пациента, страховую компанию и номер полиса ДМС.",
+				});
+				return;
+			}
 
-		const parsed = quickAttachBodySchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Укажите пациента, страховую компанию и номер полиса ДМС.",
-				details: parsed.error.issues,
-			});
-		}
-		const body = parsed.data;
-		if (!body.policyNumber.trim()) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Укажите пациента, страховую компанию и номер полиса ДМС.",
-			});
-		}
+			const insurerName = INSURER_NAMES[body.insurerKey] || "";
 
-		const insurerName = INSURER_NAMES[body.insurerKey] || "";
+			const maxCoverageKop =
+				body.maxCoverageKopecks ??
+				body.limitKopecks ??
+				(body.maxCoverageRub && body.maxCoverageRub > 0 ? rublesToKopecks(body.maxCoverageRub) : 5000000);
+			const maxCoverage = kopecksToRubles(maxCoverageKop);
+			const letterNumber = body.isEmergency
+				? `ЭКСТРЕННО-${Date.now().toString().slice(-6)}`
+				: `ДМС-${Date.now().toString().slice(-6)}`;
 
-		const maxCoverageKop =
-			body.maxCoverageKopecks ??
-			body.limitKopecks ??
-			(body.maxCoverageRub && body.maxCoverageRub > 0 ? rublesToKopecks(body.maxCoverageRub) : 5000000);
-		const maxCoverage = kopecksToRubles(maxCoverageKop);
-		const letterNumber = body.isEmergency
-			? `ЭКСТРЕННО-${Date.now().toString().slice(-6)}`
-			: `ДМС-${Date.now().toString().slice(-6)}`;
-
-		const txResult = await withTenantWriteCtx(orgId, async (tx) => {
 			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 			const todayIso = todayDateKeyInTimeZone(clinicTz);
 			const oneYearLaterIso = shiftCalendarDay(todayIso, 365);
@@ -450,13 +410,11 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 				.limit(1);
 
 			if (!patient) {
-				return {
-					status: 404,
-					error: {
-						error: "PatientNotFound",
-						message: "Пациент не найден в текущей клинике",
-					},
-				};
+				reply.code(404).send({
+					error: "PatientNotFound",
+					message: "Пациент не найден в текущей клинике",
+				});
+				return;
 			}
 
 			const [inserted] = await tx
@@ -495,29 +453,19 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 				.returning();
 
 			if (!inserted) {
-				return {
-					status: 500,
-					error: {
-						error: "LetterNotSaved",
-						message: "Не удалось прикрепить полис ДМС в базе данных.",
-					},
-				};
+				reply.code(500).send({
+					error: "LetterNotSaved",
+					message: "Не удалось прикрепить полис ДМС в базе данных.",
+				});
+				return;
 			}
 
+			reply.code(201);
 			return {
-				status: 201,
-				data: {
-					success: true,
-					letter: formatGuaranteeLetterResponse(inserted, todayIso),
-					...(body.isEmergency ? { warning: "Требуется досылка гарантийного письма ДМС" } : {}),
-				},
+				success: true,
+				letter: formatGuaranteeLetterResponse(inserted, todayIso),
+				...(body.isEmergency ? { warning: "Требуется досылка гарантийного письма ДМС" } : {}),
 			};
-		});
-
-		if (txResult.status !== 201 || !txResult.data) {
-			return reply.code(txResult.status).send(txResult.error);
-		}
-
-		return reply.code(201).send(txResult.data);
+		},
 	});
 }

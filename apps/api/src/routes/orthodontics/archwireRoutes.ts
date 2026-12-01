@@ -56,7 +56,8 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 				.for("update")
 				.limit(1);
 			if (!patient) {
-				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден" });
+				reply.code(404);
+				return { error: "PatientNotFound", message: "Пациент не найден" };
 			}
 
 			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};
@@ -277,7 +278,8 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 				.for("update")
 				.limit(1);
 			if (!patient) {
-				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден" });
+				reply.code(404);
+				return { error: "PatientNotFound", message: "Пациент не найден" };
 			}
 
 			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};

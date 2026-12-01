@@ -8,23 +8,31 @@ import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 
-const orgUuidParamsSchema = z.object({
-	organizationId: z.string().uuid(),
-});
+const orgUuidParamsSchema = z
+	.object({
+		organizationId: z.string().uuid(),
+	})
+	.strict();
 
-const orgServiceUuidParamsSchema = z.object({
-	organizationId: z.string().uuid(),
-	serviceId: z.string().uuid(),
-});
+const orgServiceUuidParamsSchema = z
+	.object({
+		organizationId: z.string().uuid(),
+		serviceId: z.string().uuid(),
+	})
+	.strict();
 
-const orgRuleUuidParamsSchema = z.object({
-	organizationId: z.string().uuid(),
-	ruleId: z.string().uuid(),
-});
+const orgRuleUuidParamsSchema = z
+	.object({
+		organizationId: z.string().uuid(),
+		ruleId: z.string().uuid(),
+	})
+	.strict();
 
-const optionalServiceQuerySchema = z.object({
-	serviceId: z.string().uuid().optional(),
-});
+const optionalServiceQuerySchema = z
+	.object({
+		serviceId: z.string().uuid().optional(),
+	})
+	.strict();
 
 function resolveRuleUnitCost(row: {
 	unitCostKopecks: bigint | null;

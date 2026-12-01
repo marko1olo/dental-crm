@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuthTokenSecret } from "../../accessGuard.js";
@@ -490,6 +491,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 							sub: matchedExisting.id,
 							organizationId: matchedExisting.organizationId,
 							kind: PORTAL_TOKEN_KIND,
+							jti: randomUUID(),
 						},
 						requireAuthTokenSecret(),
 						PORTAL_TOKEN_TTL_SECONDS,
@@ -524,6 +526,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 						sub: newPatient.id,
 						organizationId: newPatient.organizationId,
 						kind: PORTAL_TOKEN_KIND,
+						jti: randomUUID(),
 					},
 					requireAuthTokenSecret(),
 					PORTAL_TOKEN_TTL_SECONDS,
@@ -619,6 +622,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 					sub: patient.id,
 					organizationId: patient.organizationId,
 					kind: PORTAL_TOKEN_KIND,
+					jti: randomUUID(),
 				},
 				requireAuthTokenSecret(),
 				PORTAL_TOKEN_TTL_SECONDS,

@@ -11,6 +11,9 @@ import type {
 	DenteTelegramVisualCardKey,
 	DenteTelegramVisualCardUrls,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("telegramUrlHelpers");
 
 export type DenteTelegramPortalSection =
 	| "home"
@@ -138,7 +141,8 @@ export function safeTelegramBotUsername(
 ): string | null {
 	try {
 		return normalizeTelegramBotUsername(value);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Invalid Telegram bot username ignored");
 		return null;
 	}
 }
@@ -153,7 +157,8 @@ export function normalizeTelegramPublicHttpsUrl(
 	let parsed: URL;
 	try {
 		parsed = new URL(raw);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), fieldName }, "Invalid Telegram public URL");
 		throw new Error(`${fieldName}: invalid_url`);
 	}
 
@@ -194,7 +199,8 @@ export function safeDenteTelegramPublicHttpsUrl(
 ): string | null {
 	try {
 		return normalizeTelegramPublicHttpsUrl(fieldName, value);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), fieldName }, "Unsafe Telegram HTTPS URL rejected");
 		return null;
 	}
 }
@@ -210,45 +216,50 @@ export const defaultDenteTelegramVisualCardUrls: DenteTelegramVisualCardUrls = {
 	staff: null,
 };
 
+function readVisualCardUrlField(source: object, key: DenteTelegramVisualCardKey): string | null {
+	const val = Reflect.get(source, key);
+	return typeof val === "string" ? val : null;
+}
+
 export function normalizeDenteTelegramVisualCardUrls(
 	input: unknown,
 ): DenteTelegramVisualCardUrls {
 	const source =
 		input && typeof input === "object" && !Array.isArray(input)
-			? (input as Partial<Record<DenteTelegramVisualCardKey, unknown>>)
+			? input
 			: {};
 	return {
 		mainMenu: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.mainMenu",
-			typeof source.mainMenu === "string" ? source.mainMenu : null,
+			readVisualCardUrlField(source, "mainMenu"),
 		),
 		appointment: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.appointment",
-			typeof source.appointment === "string" ? source.appointment : null,
+			readVisualCardUrlField(source, "appointment"),
 		),
 		documents: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.documents",
-			typeof source.documents === "string" ? source.documents : null,
+			readVisualCardUrlField(source, "documents"),
 		),
 		tax: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.tax",
-			typeof source.tax === "string" ? source.tax : null,
+			readVisualCardUrlField(source, "tax"),
 		),
 		billing: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.billing",
-			typeof source.billing === "string" ? source.billing : null,
+			readVisualCardUrlField(source, "billing"),
 		),
 		care: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.care",
-			typeof source.care === "string" ? source.care : null,
+			readVisualCardUrlField(source, "care"),
 		),
 		review: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.review",
-			typeof source.review === "string" ? source.review : null,
+			readVisualCardUrlField(source, "review"),
 		),
 		staff: normalizeTelegramPublicHttpsUrl(
 			"visualCardUrls.staff",
-			typeof source.staff === "string" ? source.staff : null,
+			readVisualCardUrlField(source, "staff"),
 		),
 	};
 }
@@ -258,7 +269,8 @@ export function normalizeExistingDenteTelegramVisualCardUrls(
 ): DenteTelegramVisualCardUrls {
 	try {
 		return normalizeDenteTelegramVisualCardUrls(input);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Existing visualCardUrls failed validation; falling back to defaults");
 		return defaultDenteTelegramVisualCardUrls;
 	}
 }
@@ -266,7 +278,8 @@ export function normalizeExistingDenteTelegramVisualCardUrls(
 export function safeHttpsUrl(value: string | null | undefined): string | null {
 	try {
 		return normalizeTelegramPublicHttpsUrl("telegramPublicUrl", value);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Unsafe telegramPublicUrl ignored");
 		return null;
 	}
 }
@@ -348,7 +361,8 @@ export function denteTelegramPortalUrlForSection(
 		url.searchParams.set("dente_section", section);
 		url.hash = "";
 		return url.toString();
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), section }, "Failed to construct Telegram portal URL");
 		return null;
 	}
 }

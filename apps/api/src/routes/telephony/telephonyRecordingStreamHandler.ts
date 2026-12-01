@@ -4,12 +4,11 @@ import * as https from "node:https";
 import * as path from "node:path";
 import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	UUID_REGEX,
 	validateSsrfSafeRecordingUrl,
@@ -28,6 +27,15 @@ export type StreamRecordingRouteGeneric = {
 	};
 };
 
+const STREAM_RECORDING_PERMISSION = {
+	anyOf: ["communications.read", "clinical.read"],
+} as const;
+
+const STREAM_RECORDING_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export function getAudioCacheDir(): string {
 	const base = process.cwd().includes("apps/api") ? ".data" : "apps/api/.data";
 	return path.resolve(process.cwd(), base, "audio-cache");
@@ -40,17 +48,35 @@ export function getAudioCachePath(orgId: string, eventId: string): string {
 	return path.join(getAudioCacheDir(), orgId, `${eventId}.audio`);
 }
 
-export async function handleStreamRecording(
-	request: FastifyRequest<StreamRecordingRouteGeneric>,
-	reply: FastifyReply,
-) {
-	// Авторизация передается строго через HTTP-заголовки (x-dente-clinic-token, x-dente-staff-token, x-dente-admin-secret, Authorization).
-	// Передача adminSecret и токенов в открытом GET query запрещена в целях безопасности ПДн и предотвращения утечки в логах.
-	if (!(await requireClinicalReadAccess(request, reply, "stream call recording"))) return;
-	const orgId = await requireResolvedOrganizationId(request, reply, "stream call recording");
-	if (!orgId) return;
+function readRecordingParams(request: FastifyRequest): {
+	rawOrgId?: string | undefined;
+	eventId?: string | undefined;
+} {
+	const params = typeof request.params === "object" && request.params !== null ? request.params : {};
+	const query = typeof request.query === "object" && request.query !== null ? request.query : {};
+	const rawOrgId = "organizationId" in params && typeof params.organizationId === "string"
+		? params.organizationId
+		: undefined;
+	const eventId =
+		("eventId" in params && typeof params.eventId === "string" ? params.eventId : undefined) ||
+		("id" in params && typeof params.id === "string" ? params.id : undefined) ||
+		("eventId" in query && typeof query.eventId === "string" ? query.eventId : undefined) ||
+		("id" in query && typeof query.id === "string" ? query.id : undefined);
+	return { rawOrgId, eventId };
+}
 
-	const rawOrgId = request.params?.organizationId;
+function isEnoentError(err: unknown): boolean {
+	return typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT";
+}
+
+async function executeStreamRecording(params: {
+	orgId: string;
+	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}) {
+	const { orgId, runReadTx, request, reply } = params;
+	const { rawOrgId, eventId } = readRecordingParams(request);
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.status(403).send({
 			error: "OrganizationMismatch",
@@ -58,12 +84,11 @@ export async function handleStreamRecording(
 		});
 	}
 
-	const eventId = request.params.eventId || request.params.id || request.query?.eventId || request.query?.id;
 	if (!eventId || !UUID_REGEX.test(eventId)) {
 		return reply.status(400).send({ error: "InvalidEventId", message: "Invalid event ID format" });
 	}
 
-	const eventRow = await withTenantReadCtx(orgId, async (tx) => {
+	const eventRow = await runReadTx(async (tx) => {
 		const rows = await tx
 			.select({ id: communicationEvents.id, recordingUrl: communicationEvents.recordingUrl, audioFormat: communicationEvents.audioFormat })
 			.from(communicationEvents)
@@ -81,7 +106,7 @@ export async function handleStreamRecording(
 	try {
 		cacheStat = await fs.promises.stat(cacheFilePath);
 	} catch (err: unknown) {
-		if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") {
+		if (!isEnoentError(err)) {
 			request.log.debug({ err, eventId, cacheFilePath }, "[TelephonyStream] Unexpected error accessing audio cache file");
 		}
 		cacheStat = null;
@@ -292,13 +317,60 @@ export async function handleStreamRecording(
 	});
 }
 
+export async function handleStreamRecording(
+	request: FastifyRequest<StreamRecordingRouteGeneric>,
+	reply: FastifyReply,
+) {
+	// Авторизация передается строго через HTTP-заголовки (x-dente-clinic-token, x-dente-staff-token, x-dente-admin-secret, Authorization).
+	// Передача adminSecret и токенов в открытом GET query запрещена в целях безопасности ПДн и предотвращения утечки в логах.
+	const principal = await requireVerifiedPrincipal(
+		request,
+		reply,
+		STREAM_RECORDING_PERMISSION,
+		STREAM_RECORDING_AUTH_OPTIONS,
+	);
+	if (!principal) return reply;
+	const orgId = principal.organizationId;
+	return executeStreamRecording({
+		orgId,
+		runReadTx: (fn) => withTenantReadCtx(orgId, fn),
+		request,
+		reply,
+	});
+}
+
 export const telephonyRecordingStreamHandler = handleStreamRecording;
 
 export const telephonyRecordingStreamRoutes: FastifyPluginAsync = async (server) => {
-	server.get<StreamRecordingRouteGeneric>("/recordings/:eventId/stream", { config: { tenantTxSelfManaged: true } }, handleStreamRecording);
-	server.get<StreamRecordingRouteGeneric>("/recordings/:eventId", { config: { tenantTxSelfManaged: true } }, handleStreamRecording);
-	server.get<StreamRecordingRouteGeneric>("/recordings/stream", { config: { tenantTxSelfManaged: true } }, handleStreamRecording);
-	server.get<StreamRecordingRouteGeneric>("/:organizationId/recordings/:eventId/stream", { config: { tenantTxSelfManaged: true } }, handleStreamRecording);
-	server.get<StreamRecordingRouteGeneric>("/:organizationId/recordings/:eventId", { config: { tenantTxSelfManaged: true } }, handleStreamRecording);
-	server.get<StreamRecordingRouteGeneric>("/:organizationId/recordings/stream", { config: { tenantTxSelfManaged: true } }, handleStreamRecording);
+	const paths = [
+		"/recordings/:eventId/stream",
+		"/recordings/:eventId",
+		"/recordings/stream",
+		"/:organizationId/recordings/:eventId/stream",
+		"/:organizationId/recordings/:eventId",
+		"/:organizationId/recordings/stream",
+	] as const;
+
+	for (const path of paths) {
+		defineStreamRoute(server, {
+			method: "GET",
+			path,
+			permission: STREAM_RECORDING_PERMISSION,
+			authOptions: STREAM_RECORDING_AUTH_OPTIONS,
+			handler: async ({ organizationId, runReadTx, request, reply }) => {
+				if (!organizationId) {
+					return reply.status(401).send({
+						error: "AuthRequired",
+						message: "Требуется авторизация рабочего кабинета клиники.",
+					});
+				}
+				return executeStreamRecording({
+					orgId: organizationId,
+					runReadTx,
+					request,
+					reply,
+				});
+			},
+		});
+	}
 };

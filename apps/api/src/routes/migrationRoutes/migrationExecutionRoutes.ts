@@ -13,17 +13,12 @@ import {
 	migrationRunResponseSchema,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	analyzeSource,
 	rollbackRun,
 	runMigration,
 } from "../../migration/engine.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import {
 	MIGRATION_BODY_LIMIT,
 	engineInputFrom,
@@ -31,21 +26,29 @@ import {
 	parsePayload,
 } from "./migrationTypesAndHelpers.js";
 
+const MIGRATION_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 	/**
 	 * Анализ источника. Ничего не записывает — даже в стейджинг.
 	 * Первый шаг мастера: оператор видит кодировку, карту соответствия и оценку строк.
 	 */
-	app.post(
-		"/api/migration/analyze",
-		{ bodyLimit: MIGRATION_BODY_LIMIT, config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"migration analyze",
-			);
-			if (!context) return reply;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/migration/analyze",
+		permission: "settings.read",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		bodyLimit: MIGRATION_BODY_LIMIT,
+		handler: async ({ organizationId, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
+			}
 
 			const parsed = parsePayload(
 				migrationAnalyzeRequestSchema,
@@ -60,7 +63,7 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 
 			try {
 				const result = await analyzeSource(
-					engineInputFrom(context.organizationId, null, parsed.data, true),
+					engineInputFrom(organizationId, null, parsed.data, true),
 				);
 				return migrationAnalyzeResponseSchema.parse(result);
 			} catch (error) {
@@ -70,22 +73,25 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 				});
 			}
 		},
-	);
+	});
 
 	/**
 	 * Прогон переноса. По умолчанию сухой (dryRun: true).
 	 * Запись в боевые таблицы требует явного dryRun: false.
 	 */
-	app.post(
-		"/api/migration/run",
-		{ bodyLimit: MIGRATION_BODY_LIMIT, config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration run",
-			);
-			if (!context) return reply;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/migration/run",
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		bodyLimit: MIGRATION_BODY_LIMIT,
+		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
+			}
 
 			const parsed = parsePayload(
 				migrationRunRequestSchema,
@@ -98,12 +104,11 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 					.send({ error: "MigrationValidationError", message: parsed.message });
 			}
 
-			const identity = getRequestIdentity(request);
 			try {
 				const result = await runMigration(
 					engineInputFrom(
-						context.organizationId,
-						identity.userId ?? null,
+						organizationId,
+						principal?.userId ?? null,
 						parsed.data,
 						parsed.data.dryRun,
 					),
@@ -115,7 +120,7 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 					.send({ error: "MigrationFailed", message: errorMessageOf(error) });
 			}
 		},
-	);
+	});
 
 	/**
 	 * Откат прогона. Удаляет только созданное этим прогоном; обновлённые записи сохраняются.
@@ -123,14 +128,16 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/rollback",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration rollback",
-			);
-			if (!context) return reply;
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		bodyLimit: MIGRATION_BODY_LIMIT,
+		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
+			}
 
 			const parsed = parsePayload(
 				migrationRollbackRequestSchema,
@@ -143,12 +150,11 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 					.send({ error: "MigrationValidationError", message: parsed.message });
 			}
 
-			const identity = getRequestIdentity(request);
 			try {
 				const result = await rollbackRun({
-					organizationId: context.organizationId,
+					organizationId,
 					runId: parsed.data.runId,
-					actorUserId: identity.userId ?? null,
+					actorUserId: principal?.userId ?? null,
 				});
 
 				return migrationRollbackResponseSchema.parse({

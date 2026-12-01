@@ -23,17 +23,27 @@ import {
 	getRelationshipKindLabelRu,
 	invertRelationshipKind,
 	patchPatientRelationshipDtoSchema,
+	patientRelationshipKindSchema,
 	type PatientRelationshipKind,
 	validateRelationshipLink,
 } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../accessGuard.js";
 import { recordAuditEvent } from "../audit.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+	type TenantMutationContext,
+	type TenantQueryContext,
+} from "../core/routeFactories.js";
 import { patientRelationships, patients } from "../db/schema.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
+
+function toRelationshipKind(raw: string): PatientRelationshipKind {
+	const parsed = patientRelationshipKindSchema.safeParse(raw);
+	return parsed.success ? parsed.data : "other";
+}
 
 const patientRouteParamsSchema = z
 	.object({
@@ -92,108 +102,97 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 	/**
 	 * Handler: GET relationships with dynamic mutual inversion & legal rights
 	 */
-	const getRelationshipsHandler = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const organizationId = await requireResolvedOrganizationId(request, reply);
-		if (!organizationId) return;
-
+	const getRelationshipsHandler = async ({
+		tx,
+		organizationId,
+		request,
+		reply,
+	}: TenantQueryContext<undefined, undefined>) => {
 		const paramsParsed = patientRouteParamsSchema.safeParse(request.params);
 		const patientId = paramsParsed.success
 			? resolvePatientId(paramsParsed.data)
 			: null;
 
 		if (!patientId) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "Некорректный ID пациента",
-			});
+			};
 		}
 
-		const loaded = await withTenantReadCtx(organizationId, async (tx) => {
-			// Verify subject patient exists in organization
-			const [subjectPatient] = await tx
-				.select({
-					id: patients.id,
-					fullName: patients.fullName,
-					birthDate: patients.birthDate,
-				})
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, organizationId),
-						eq(patients.id, patientId),
-					),
-				)
-				.limit(1);
+		// Verify subject patient exists in organization
+		const [subjectPatient] = await tx
+			.select({
+				id: patients.id,
+				fullName: patients.fullName,
+				birthDate: patients.birthDate,
+			})
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, organizationId),
+					eq(patients.id, patientId),
+				),
+			)
+			.limit(1);
 
-			if (!subjectPatient) {
-				return null;
-			}
-
-			// Query all relations where patient is either side
-			const rows = await tx
-				.select()
-				.from(patientRelationships)
-				.where(
-					and(
-						eq(patientRelationships.organizationId, organizationId),
-						or(
-							eq(patientRelationships.patientId, patientId),
-							eq(patientRelationships.relatedPatientId, patientId),
-						),
-					),
-				);
-
-			if (rows.length === 0) {
-				return { subjectPatient, rows, counterPatients: [] };
-			}
-
-			const counterPartyIds = new Set<string>();
-			for (const r of rows) {
-				const counterId =
-					r.patientId === patientId ? r.relatedPatientId : r.patientId;
-				counterPartyIds.add(counterId);
-			}
-
-			const counterPatients = await tx
-				.select({
-					id: patients.id,
-					fullName: patients.fullName,
-					phone: patients.phone,
-					birthDate: patients.birthDate,
-					status: patients.status,
-				})
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, organizationId),
-						or(
-							...Array.from(counterPartyIds).map((cid) => eq(patients.id, cid)),
-						),
-					),
-				);
-
-			return { subjectPatient, rows, counterPatients };
-		});
-
-		if (!loaded) {
-			return reply.code(404).send({
+		if (!subjectPatient) {
+			reply.code(404);
+			return {
 				error: "Not Found",
 				message: `Пациент с ID ${patientId} не найден`,
-			});
+			};
 		}
 
-		const { subjectPatient, rows, counterPatients } = loaded;
+		// Query all relations where patient is either side
+		const rows = await tx
+			.select()
+			.from(patientRelationships)
+			.where(
+				and(
+					eq(patientRelationships.organizationId, organizationId),
+					or(
+						eq(patientRelationships.patientId, patientId),
+						eq(patientRelationships.relatedPatientId, patientId),
+					),
+				),
+			);
+
 		if (rows.length === 0) {
-			return reply.code(200).send({
+			reply.code(200);
+			return {
 				patientId,
 				patientFullName: subjectPatient.fullName,
 				count: 0,
 				relationships: [],
-			});
+			};
 		}
+
+		const counterPartyIds = new Set<string>();
+		for (const r of rows) {
+			const counterId =
+				r.patientId === patientId ? r.relatedPatientId : r.patientId;
+			counterPartyIds.add(counterId);
+		}
+
+		const counterPatients = await tx
+			.select({
+				id: patients.id,
+				fullName: patients.fullName,
+				phone: patients.phone,
+				birthDate: patients.birthDate,
+				status: patients.status,
+			})
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, organizationId),
+					or(
+						...Array.from(counterPartyIds).map((cid) => eq(patients.id, cid)),
+					),
+				),
+			);
 
 		const patientMap = new Map(counterPatients.map((p) => [p.id, p]));
 		const now = new Date();
@@ -203,7 +202,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			const counterId = isDirect ? r.relatedPatientId : r.patientId;
 			const counterPatient = patientMap.get(counterId);
 
-			const rawType = r.relationshipType as PatientRelationshipKind;
+			const rawType = toRelationshipKind(r.relationshipType);
 			const effectiveType: PatientRelationshipKind = isDirect
 				? rawType
 				: invertRelationshipKind(rawType);
@@ -248,30 +247,32 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			};
 		});
 
-		return reply.code(200).send({
+		reply.code(200);
+		return {
 			patientId,
 			patientFullName: subjectPatient.fullName,
 			count: results.length,
 			relationships: results,
-		});
+		};
 	};
 
 	/**
 	 * Handler: POST create relationship
 	 */
-	const postRelationshipHandler = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const organizationId = await requireResolvedOrganizationId(request, reply);
-		if (!organizationId) return;
-
+	const postRelationshipHandler = async ({
+		tx,
+		principal,
+		organizationId,
+		request,
+		reply,
+	}: TenantMutationContext<undefined, undefined, undefined>) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "ValidationError",
 				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			});
+			};
 		}
 		if (idempotencyKey) {
 			reply.header("Idempotency-Key", idempotencyKey);
@@ -283,21 +284,23 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			: null;
 
 		if (!patientId) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "Некорректный ID пациента",
-			});
+			};
 		}
 
 		const bodyParsed = createPatientRelationshipDtoSchema.safeParse(
 			request.body,
 		);
 		if (!bodyParsed.success) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Validation Error",
 				message: "Некорректные параметры создания связи",
 				details: bodyParsed.error.issues,
-			});
+			};
 		}
 
 		const {
@@ -313,17 +316,18 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 		} = bodyParsed.data;
 
 		if (patientId === relatedPatientId) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "Пациент не может быть связан сам с собой",
-			});
+			};
 		}
 
 		const isCloseRelative = ["parent", "child", "spouse", "guardian", "ward"].includes(relationshipType);
 		const defaultCanSpend = isCloseRelative;
 		const effectiveCanSpend = canSpendFamilyWallet ?? defaultCanSpend;
 
-		const outcome = await withTenantWriteCtx(organizationId, async (tx) => {
+		const outcome = await (async () => {
 			// Verify both patients belong to this organization inside tenant TX
 			const existingPatients = await tx
 				.select({
@@ -433,7 +437,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 
 			await recordAuditEvent({
 				organizationId,
-				actorUserId: request.user?.id ?? null,
+				actorUserId: principal.userId ?? null,
 				entityType: "patient_relationship",
 				entityId: inserted.id,
 				action: "relationship_created",
@@ -446,24 +450,27 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				created: inserted,
 				relatedPatient: p2,
 			};
-		});
+		})();
 
 		if (outcome.kind === "missing_patients") {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "Один или оба пациента не найдены в базе данных клиники",
-			});
+			};
 		}
 		if (outcome.kind === "conflict") {
-			return reply.code(409).send({
+			reply.code(409);
+			return {
 				error: "Conflict",
 				message: outcome.error,
-			});
+			};
 		}
 
 		const { created, relatedPatient } = outcome;
 
-		return reply.code(201).send({
+		reply.code(201);
+		return {
 			success: true,
 			relationship: {
 				id: created.id,
@@ -472,7 +479,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				relatedPatientName: relatedPatient?.fullName || "—",
 				relationshipType: created.relationshipType,
 				relationshipLabelRu: getRelationshipKindLabelRu(
-					created.relationshipType as PatientRelationshipKind,
+					toRelationshipKind(created.relationshipType),
 					"direct",
 				),
 				originalRelationshipType: created.relationshipType,
@@ -489,25 +496,26 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				createdAt: created.createdAt.toISOString(),
 				updatedAt: created.updatedAt.toISOString(),
 			},
-		});
+		};
 	};
 
 	/**
 	 * Handler: PATCH update relationship rights
 	 */
-	const patchRelationshipHandler = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const organizationId = await requireResolvedOrganizationId(request, reply);
-		if (!organizationId) return;
-
+	const patchRelationshipHandler = async ({
+		tx,
+		principal,
+		organizationId,
+		request,
+		reply,
+	}: TenantMutationContext<undefined, undefined, undefined>) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "ValidationError",
 				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			});
+			};
 		}
 		if (idempotencyKey) {
 			reply.header("Idempotency-Key", idempotencyKey);
@@ -515,35 +523,38 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 
 		const paramsParsed = relationRouteParamsSchema.safeParse(request.params);
 		if (!paramsParsed.success) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "Некорректный ID пациента или связи",
-			});
+			};
 		}
 
 		const { patientId, relationId } = resolveRelationRouteParams(paramsParsed.data);
 
 		if (!patientId || !relationId) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "ID пациента и ID связи обязательны",
-			});
+			};
 		}
 
 		const bodyParsed = patchPatientRelationshipDtoSchema.safeParse(
 			request.body,
 		);
 		if (!bodyParsed.success) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Validation Error",
 				message: "Некорректные параметры обновления связи",
 				details: bodyParsed.error.issues,
-			});
+			};
 		}
 
 		const updates = bodyParsed.data;
 
-		const updated = await withTenantWriteCtx(organizationId, async (tx) => {
+		const updated = await (async () => {
 			const [existing] = await tx
 				.select()
 				.from(patientRelationships)
@@ -617,7 +628,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 
 			await recordAuditEvent({
 				organizationId,
-				actorUserId: request.user?.id ?? null,
+				actorUserId: principal.userId ?? null,
 				entityType: "patient_relationship",
 				entityId: res.id,
 				action: "relationship_updated",
@@ -626,16 +637,18 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			});
 
 			return res;
-		});
+		})();
 
 		if (!updated) {
-			return reply.code(404).send({
+			reply.code(404);
+			return {
 				error: "Not Found",
 				message: "Связь родства не найдена",
-			});
+			};
 		}
 
-		return reply.code(200).send({
+		reply.code(200);
+		return {
 			success: true,
 			relationship: {
 				id: updated.id,
@@ -653,25 +666,26 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				notes: updated.notes,
 				updatedAt: updated.updatedAt.toISOString(),
 			},
-		});
+		};
 	};
 
 	/**
 	 * Handler: DELETE relationship
 	 */
-	const deleteRelationshipHandler = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const organizationId = await requireResolvedOrganizationId(request, reply);
-		if (!organizationId) return;
-
+	const deleteRelationshipHandler = async ({
+		tx,
+		principal,
+		organizationId,
+		request,
+		reply,
+	}: TenantMutationContext<undefined, undefined, undefined>) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "ValidationError",
 				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			});
+			};
 		}
 		if (idempotencyKey) {
 			reply.header("Idempotency-Key", idempotencyKey);
@@ -679,22 +693,24 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 
 		const paramsParsed = relationRouteParamsSchema.safeParse(request.params);
 		if (!paramsParsed.success) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "Некорректный ID пациента или связи",
-			});
+			};
 		}
 
 		const { patientId, relationId } = resolveRelationRouteParams(paramsParsed.data);
 
 		if (!patientId || !relationId) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "Bad Request",
 				message: "ID пациента и ID связи обязательны",
-			});
+			};
 		}
 
-		const deleted = await withTenantWriteCtx(organizationId, async (tx) => {
+		const deleted = await (async () => {
 			const [existing] = await tx
 				.select()
 				.from(patientRelationships)
@@ -711,7 +727,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				.for("update")
 				.limit(1);
 
-		if (!existing) {
+			if (!existing) {
 				return null;
 			}
 
@@ -726,7 +742,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 
 			await recordAuditEvent({
 				organizationId,
-				actorUserId: request.user?.id ?? null,
+				actorUserId: principal.userId ?? null,
 				entityType: "patient_relationship",
 				entityId: relationId,
 				action: "relationship_deleted",
@@ -735,70 +751,98 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			});
 
 			return existing;
-		});
+		})();
 
 		if (!deleted) {
-			return reply.code(404).send({
+			reply.code(404);
+			return {
 				error: "Not Found",
 				message: "Связь родства не найдена",
-			});
+			};
 		}
 
-		return reply.code(200).send({
+		reply.code(200);
+		return {
 			success: true,
 			deletedRelationId: relationId,
-		});
+		};
 	};
 
 	// ─── Route Registrations (both canonical /api and backward-compatible /api/v1) ───
 
-	const selfManagedRouteOpts = { config: { tenantTxSelfManaged: true } } as const;
+	const relationshipAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+	} as const;
 
-	const relationshipMutationOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description: "Patient relationship mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					organizationid: { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
+	const relationshipMutationSchema = {
+		description: "Patient relationship mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		headers: {
+			type: "object",
+			properties: {
+				"idempotency-key": { type: "string" },
+				"x-idempotency-key": { type: "string" },
+				organizationid: { type: "string" },
+				"x-organization-id": { type: "string" },
 			},
 		},
 	} as const;
 
 	// GET
-	app.get("/api/patients/:patientId/relationships", selfManagedRouteOpts, getRelationshipsHandler);
-	app.get("/api/v1/patients/:id/relationships", selfManagedRouteOpts, getRelationshipsHandler);
+	for (const path of [
+		"/api/patients/:patientId/relationships",
+		"/api/v1/patients/:id/relationships",
+	] as const) {
+		defineTenantQuery(app, {
+			method: "GET",
+			path,
+			permission: "patients.read",
+			authOptions: relationshipAuthOptions,
+			handler: getRelationshipsHandler,
+		});
+	}
 
 	// POST
-	app.post("/api/patients/:patientId/relationships", relationshipMutationOptions, postRelationshipHandler);
-	app.post("/api/v1/patients/:id/relationships", relationshipMutationOptions, postRelationshipHandler);
+	for (const path of [
+		"/api/patients/:patientId/relationships",
+		"/api/v1/patients/:id/relationships",
+	] as const) {
+		defineTenantMutation(app, {
+			method: "POST",
+			path,
+			permission: "patients.write",
+			authOptions: relationshipAuthOptions,
+			idempotency: "optional_header",
+			handler: postRelationshipHandler,
+		});
+	}
 
 	// PATCH
-	app.patch(
+	for (const path of [
 		"/api/patients/:patientId/relationships/:id",
-		relationshipMutationOptions,
-		patchRelationshipHandler,
-	);
-	app.patch(
 		"/api/v1/patients/:id/relationships/:relationId",
-		relationshipMutationOptions,
-		patchRelationshipHandler,
-	);
+	] as const) {
+		defineTenantMutation(app, {
+			method: "PATCH",
+			path,
+			permission: "patients.write",
+			authOptions: relationshipAuthOptions,
+			idempotency: "optional_header",
+			handler: patchRelationshipHandler,
+		});
+	}
 
 	// DELETE
-	app.delete(
+	for (const path of [
 		"/api/patients/:patientId/relationships/:id",
-		relationshipMutationOptions,
-		deleteRelationshipHandler,
-	);
-	app.delete(
 		"/api/v1/patients/:id/relationships/:relationId",
-		relationshipMutationOptions,
-		deleteRelationshipHandler,
-	);
+	] as const) {
+		defineTenantMutation(app, {
+			method: "DELETE",
+			path,
+			permission: "patients.write",
+			authOptions: relationshipAuthOptions,
+			idempotency: "optional_header",
+			handler: deleteRelationshipHandler,
+		});
+	}
 }

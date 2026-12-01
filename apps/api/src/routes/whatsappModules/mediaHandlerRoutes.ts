@@ -12,8 +12,7 @@ import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import { attachments, patients } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
 import { UPLOADS_DIR } from "../fileModules/common.js";
@@ -77,30 +76,35 @@ export async function registerMediaHandlerRoutes(
 	 * POST /api/whatsapp/media/upload
 	 * Защищенная загрузка медиафайла (PDF сметы / плана лечения или снимка) для отправки в чат.
 	 */
-	app.post(
-		"/api/whatsapp/media/upload",
-		{
-			config: { tenantTxSelfManaged: true },
-			schema: {
-				description: "WhatsApp media upload with mandatory RFC 9562 Idempotency-Key",
-				headers: {
-					type: "object",
-					properties: {
-						"idempotency-key": { type: "string" },
-						"x-idempotency-key": { type: "string" },
-						organizationid: { type: "string" },
-						"x-organization-id": { type: "string" },
-					},
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/whatsapp/media/upload",
+		permission: "communications.write",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		bodyLimit: 24 * 1024 * 1024,
+		schema: {
+			description: "WhatsApp media upload with mandatory RFC 9562 Idempotency-Key",
+			headers: {
+				type: "object",
+				properties: {
+					"idempotency-key": { type: "string" },
+					"x-idempotency-key": { type: "string" },
+					organizationid: { type: "string" },
+					"x-organization-id": { type: "string" },
 				},
 			},
 		},
-		async (request, reply) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp media upload",
-			);
-			if (!orgId) return;
+		handler: async ({ organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
+			if (!orgId) {
+				reply.code(401);
+				return {
+					error: "AuthRequired",
+					message: "Требуется авторизация организации.",
+				};
+			}
 
 			const parsed = whatsappMediaUploadBodySchema.safeParse(request.body);
 			if (!parsed.success) {
@@ -114,7 +118,7 @@ export async function registerMediaHandlerRoutes(
 
 			const { patientId, fileName, mimeType, base64Data, caption } = parsed.data;
 
-			const patient = await withTenantCtx(orgId, async (tx) => {
+			const patient = await runReadTx(async (tx) => {
 				const [row] = await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -182,7 +186,7 @@ export async function registerMediaHandlerRoutes(
 
 			let attachment: typeof attachments.$inferSelect | undefined;
 			try {
-				attachment = await withTenantCtx(orgId, async (tx) => {
+				attachment = await runWriteTx(async (tx) => {
 					const [inserted] = await tx
 						.insert(attachments)
 						.values({
@@ -232,5 +236,5 @@ export async function registerMediaHandlerRoutes(
 				message: "Медиафайл сохранен и подготовлен к отправке.",
 			};
 		},
-	);
+	});
 }

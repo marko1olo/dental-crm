@@ -6,11 +6,15 @@ import {
 	sanitizeAuditPayload,
 	staffActionAuditEntrySchema,
 } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../accessGuard.js";
 import { auditFromRequest } from "../clinicalAuditService.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
-import { ADMIN_ROLES, getRequestIdentity, requireStaffIdentity } from "../security/identity.js";
+import type { TenantDb } from "../db/client.js";
+import {
+	definePublicRoute,
+	defineStreamRoute,
+	defineTenantMutation,
+} from "../core/routeFactories.js";
+import { ADMIN_ROLES } from "../security/identity.js";
+import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
 import { clinicalAuditLogs, auditEvents } from "../db/schema.js";
 import { getMedicalAccessAuditTrailFromDb } from "../security/medicalAuditTrail.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
@@ -75,17 +79,44 @@ const ingestAuditEntrySchema = staffActionAuditEntrySchema
  */
 
 export async function registerAuditRoutes(app: FastifyInstance) {
+	const requireAuditAdminPermission = {
+		customCheck: (
+			principal: VerifiedPrincipal,
+			_request: FastifyRequest,
+			reply: FastifyReply,
+		): boolean => {
+			const normalizedRole = principal.role.toLowerCase();
+			const allowed = ADMIN_ROLES.some(
+				(role) => role.toLowerCase() === normalizedRole,
+			);
+			if (!allowed) {
+				reply.status(403).send({
+					error: "Forbidden",
+					message: "Недостаточно прав для просмотра журнала аудита.",
+				});
+				return false;
+			}
+			return true;
+		},
+	};
+
+	const staffOnlyAuthOptions = {
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
+	};
+
 	// GET /api/audit/logs — Read audit trail
 	// Мандат 8v [SEC-08]: Журнал действий доступен СТРОГО владельцам и администраторам клиники (owner/admin/administrator).
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/audit/logs",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identity = await requireStaffIdentity(request, reply, ADMIN_ROLES);
-			if (!identity || !identity.organizationId) return;
-			const orgId = identity.organizationId;
-
+		permission: requireAuditAdminPermission,
+		authOptions: staffOnlyAuthOptions,
+		handler: async ({ organizationId, principal, runReadTx, request, reply }) => {
+			if (!organizationId || !principal) {
+				return reply.status(401).send({ error: "Unauthorized" });
+			}
+			const orgId = organizationId;
 			const queryParsed = auditQuerySchema.safeParse(request.query ?? {});
 			if (!queryParsed.success) {
 				return reply.status(400).send({
@@ -130,7 +161,7 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				conditions.push(lte(auditEvents.createdAt, end));
 			}
 
-			const logs = await withTenantReadCtx(orgId, async (tx) =>
+			const logs = await runReadTx(async (tx) =>
 				tx
 					.select()
 					.from(auditEvents)
@@ -161,7 +192,7 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			 */
 			await auditFromRequest(request, {
 				organizationId: orgId,
-				userId: identity.userId ?? null,
+				userId: principal.userId ?? null,
 				action: "VIEW_AUDIT_LOG",
 				entityType: "audit_log",
 				entityId: auditScopeDescriptor(query),
@@ -175,12 +206,13 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/audit/medical-access",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identity = await requireStaffIdentity(request, reply, ADMIN_ROLES);
-			if (!identity || !identity.organizationId) return;
-			const orgId = identity.organizationId;
-
+		permission: requireAuditAdminPermission,
+		authOptions: staffOnlyAuthOptions,
+		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!organizationId || !principal) {
+				return reply.status(401).send({ error: "Unauthorized" });
+			}
+			const orgId = organizationId;
 			const queryParsed = medicalAccessQuerySchema.safeParse(request.query ?? {});
 			if (!queryParsed.success) {
 				return reply.status(400).send({
@@ -199,7 +231,7 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 
 			await auditFromRequest(request, {
 				organizationId: orgId,
-				userId: identity.userId ?? null,
+				userId: principal.userId ?? null,
 				action: "VIEW_AUDIT_LOG",
 				entityType: "medical_access_audit",
 				entityId: query.patientId ?? "all",
@@ -210,19 +242,23 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 	});
 
 	// POST /api/audit/events — Ingestion endpoint for staff activity & security audit events (offline-first sync)
-	const handleAuditEventsIngestion = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"record staff action audit event",
-		);
-		if (!orgId) return;
-
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+	const handleAuditEventsIngestion = async (params: {
+		tx: TenantDb;
+		organizationId: string;
+		principal: VerifiedPrincipal;
+		idempotencyKey: string | null;
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const { tx, organizationId: orgId, principal, idempotencyKey, request, reply } =
+			params;
+		const rawIdem =
+			request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+		const hasNonEmptyIdem =
+			typeof rawIdem === "string"
+				? rawIdem.trim().length > 0
+				: Array.isArray(rawIdem) && rawIdem.length > 0;
+		if (hasNonEmptyIdem && idempotencyKey === null) {
 			return reply.status(400).send({
 				error: "ValidationError",
 				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
@@ -232,7 +268,6 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
-		const identity = getRequestIdentity(request);
 		const ip =
 			(typeof request.headers["x-forwarded-for"] === "string"
 				? request.headers["x-forwarded-for"].split(",")[0]?.trim()
@@ -277,7 +312,7 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 		}
 
 		const now = new Date();
-		const authenticatedActorId = identity.userId ?? null;
+		const authenticatedActorId = principal.userId ?? null;
 		const validAuditEvents: Array<typeof auditEvents.$inferInsert> = [];
 		const validClinicalAuditRows: Array<typeof clinicalAuditLogs.$inferInsert> = [];
 
@@ -321,7 +356,7 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				patientId: entry.patientId ?? null,
 				actorUserId: authenticatedActorId,
 				userId: authenticatedActorId,
-				actorLogin: identity.fullName ?? null,
+				actorLogin: principal.fullName ?? null,
 				eventType: "STAFF_ACTION",
 				action: entry.actionType.toUpperCase(),
 				resourceType: entry.entityType,
@@ -334,10 +369,8 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			});
 		}
 
-		await withTenantWriteCtx(orgId, async (tx) => {
-			await tx.insert(auditEvents).values(validAuditEvents);
-			await tx.insert(clinicalAuditLogs).values(validClinicalAuditRows);
-		});
+		await tx.insert(auditEvents).values(validAuditEvents);
+		await tx.insert(clinicalAuditLogs).values(validClinicalAuditRows);
 
 		return reply.status(201).send({
 			success: true,
@@ -346,18 +379,54 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 		});
 	};
 
+	const ingestAuditPermission = { customCheck: () => true };
+
 	// POST /api/audit/events & /api/audit/events/batch (Idempotency-Key, db.transaction, organizationId)
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/audit/events",
-		permission: "public",
-		handler: async ({ request, reply }) => handleAuditEventsIngestion(request, reply),
+		permission: ingestAuditPermission,
+		authOptions: staffOnlyAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({
+			tx,
+			organizationId,
+			principal,
+			idempotencyKey,
+			request,
+			reply,
+		}) =>
+			handleAuditEventsIngestion({
+				tx,
+				organizationId,
+				principal,
+				idempotencyKey,
+				request,
+				reply,
+			}),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/audit/events/batch",
-		permission: "public",
-		handler: async ({ request, reply }) => handleAuditEventsIngestion(request, reply),
+		permission: ingestAuditPermission,
+		authOptions: staffOnlyAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({
+			tx,
+			organizationId,
+			principal,
+			idempotencyKey,
+			request,
+			reply,
+		}) =>
+			handleAuditEventsIngestion({
+				tx,
+				organizationId,
+				principal,
+				idempotencyKey,
+				request,
+				reply,
+			}),
 	});
 
 	// IMMUTABILITY GUARANTEE: Block any attempts to modify or delete audit logs
@@ -397,28 +466,32 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 		"/api/audit/medical-access/:id",
 		"/api/audit/events/:id",
 	];
+	const strictMethods = ["POST", "PUT", "PATCH", "DELETE"] as const;
 
 	for (const url of immutableStrictAuditPaths) {
-		app.route({
-			method: ["POST", "PUT", "PATCH", "DELETE"],
-			url,
-			config: { tenantTxSelfManaged: true },
-			handler: rejectMutation,
-		});
+		for (const method of strictMethods) {
+			definePublicRoute(app, {
+				method,
+				path: url,
+				handler: async ({ request, reply }) => rejectMutation(request, reply),
+			});
+		}
 	}
 
 	const immutableEventBatchPaths = [
 		"/api/audit/events",
 		"/api/audit/events/batch",
 	];
+	const batchMethods = ["PUT", "PATCH", "DELETE"] as const;
 
 	for (const url of immutableEventBatchPaths) {
-		app.route({
-			method: ["PUT", "PATCH", "DELETE"],
-			url,
-			config: { tenantTxSelfManaged: true },
-			handler: rejectMutation,
-		});
+		for (const method of batchMethods) {
+			definePublicRoute(app, {
+				method,
+				path: url,
+				handler: async ({ request, reply }) => rejectMutation(request, reply),
+			});
+		}
 	}
 }
 

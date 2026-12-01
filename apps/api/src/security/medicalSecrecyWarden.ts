@@ -23,7 +23,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { clinicalAdminSecret } from "./authSecret.js";
-import { namedDevelopmentModeActive } from "./bypass.js";
+import { isDevelopmentSyntheticAdminSecret } from "./bypass.js";
 import { getRequestIdentity } from "./identity.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 
@@ -161,16 +161,19 @@ export interface ClinicalAccessEvaluation {
 	readonly reason: string;
 }
 
+export interface ClinicalAccessExtra {
+	clinicalRole?: string | null | undefined;
+	canSignMedicalRecords?: boolean | undefined;
+	specialties?: string[] | null | undefined;
+	isMedicalWorker?: boolean | undefined;
+}
+
 /**
  * Проверяет наличие клинического права доступа к врачебной тайне.
  */
 export function evaluateClinicalAccess(
 	rawRole: string | null | undefined,
-	extra?: {
-		clinicalRole?: string | null | undefined;
-		canSignMedicalRecords?: boolean | undefined;
-		specialties?: string[] | null | undefined;
-	} | undefined,
+	extra?: ClinicalAccessExtra | undefined,
 ): ClinicalAccessEvaluation {
 	if (!rawRole || typeof rawRole !== "string") {
 		return {
@@ -182,12 +185,24 @@ export function evaluateClinicalAccess(
 
 	const role = rawRole.trim().toLowerCase();
 
-	// Владелец клиники
+	// Владелец клиники: соло-врач/владелец-стоматолог по умолчанию имеет доступ,
+	// а владелец-инвестор с явным isMedicalWorker: false аппаратно ограничен по 152-ФЗ / 323-ФЗ ст. 13.
 	if (role === "owner") {
+		if (extra?.isMedicalWorker === false) {
+			return {
+				hasClinicalAccess: false,
+				normalizedRole: "owner_non_medical",
+				reason:
+					"Владелец клиники без статуса медицинского работника (152-ФЗ / 323-ФЗ ст. 13)",
+			};
+		}
 		return {
 			hasClinicalAccess: true,
 			normalizedRole: "owner",
-			reason: "Владелец клиники с полным доступом к документации",
+			reason:
+				extra?.isMedicalWorker === true
+					? "Владелец клиники (медицинский работник) с полным доступом к документации"
+					: "Владелец клиники с полным доступом к документации",
 		};
 	}
 
@@ -328,24 +343,18 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 
 	// 2. Проверяем наличие действующего секрета администратора клиники (x-dente-admin-secret / x-admin-secret)
 	const adminSecretHeader =
-		(request.headers["x-dente-admin-secret"] as string | string[] | undefined) ??
-		(request.headers["x-admin-secret"] as string | string[] | undefined);
+		request.headers["x-dente-admin-secret"] ??
+		request.headers["x-admin-secret"];
 	const normalizedAdminSecret = Array.isArray(adminSecretHeader)
 		? adminSecretHeader[0] ?? null
 		: adminSecretHeader ?? null;
 
 	if (normalizedAdminSecret) {
 		const configuredSecret = clinicalAdminSecret();
-		const isDev = namedDevelopmentModeActive();
 		const isValidAdminSecret =
 			(configuredSecret &&
 				timingSafeSecretEqual(normalizedAdminSecret, configuredSecret)) ||
-			(isDev &&
-				(normalizedAdminSecret === "dente-local-dev-secret" ||
-					normalizedAdminSecret === "dev-secret" ||
-					normalizedAdminSecret === "synthetic-clinical-secret" ||
-					normalizedAdminSecret === "synthetic-schedule-secret" ||
-					normalizedAdminSecret === "test_secret_or_allow"));
+			isDevelopmentSyntheticAdminSecret(normalizedAdminSecret);
 
 		if (isValidAdminSecret) {
 			return false;
@@ -353,12 +362,12 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 	}
 
 	// 3. В демонстрационном контуре (DEMO_SHOWCASE_ORG_ID):
-	// Администратор клиники, владелец и сессия клиники расписания имеют легитимный доступ
+	// Администратор клиники, владелец (медработник) и сессия клиники расписания имеют легитимный доступ
 	// для демонстрации клинического расписания и ЭМК
 	if (identity.organizationId === DEMO_SHOWCASE_ORG_ID) {
 		if (
 			!normalizedRole ||
-			normalizedRole === "owner" ||
+			(normalizedRole === "owner" && identity.isMedicalWorker !== false) ||
 			normalizedRole === "admin" ||
 			normalizedRole === "administrator"
 		) {
@@ -381,18 +390,27 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 			? reqUser.canSignMedicalRecords
 			: false;
 	const reqUserSpecialties = Array.isArray(reqUser?.specialties)
-		? (reqUser.specialties as string[])
+		? reqUser.specialties.filter(
+				(item): item is string => typeof item === "string",
+			)
 		: null;
+	const reqUserIsMedicalWorker =
+		typeof reqUser?.isMedicalWorker === "boolean"
+			? reqUser.isMedicalWorker
+			: undefined;
 
 	const clinicalRoleClaim = identity.clinicalRole ?? reqUserClinicalRole;
 	const canSignMedicalRecords =
 		identity.canSignMedicalRecords ?? reqUserCanSign;
 	const specialtiesClaim = identity.specialties ?? reqUserSpecialties;
+	const isMedicalWorkerClaim =
+		identity.isMedicalWorker ?? reqUserIsMedicalWorker;
 
 	const evalResult = evaluateClinicalAccess(rawRole, {
 		clinicalRole: clinicalRoleClaim,
 		canSignMedicalRecords,
 		specialties: specialtiesClaim,
+		isMedicalWorker: isMedicalWorkerClaim,
 	});
 
 	// Если нет клинического доступа — требуется аппаратное усечение
@@ -567,8 +585,12 @@ export function isClinicalSearchQuery(query: string): boolean {
 /**
  * Рекурсивно вырезает все поля медицинской тайны из объекта, массива или полезной нагрузки.
  */
-export function stripDiagnosisPayload<T>(payload: T, options?: ClinicalSanitizeOptions): T {
-	return stripDiagnosisValue(payload, options) as T;
+export function stripDiagnosisPayload<T>(payload: T, options?: ClinicalSanitizeOptions): T;
+export function stripDiagnosisPayload(
+	payload: unknown,
+	options?: ClinicalSanitizeOptions,
+): unknown {
+	return stripDiagnosisValue(payload, options);
 }
 
 function stripDiagnosisValue(
@@ -607,9 +629,7 @@ function stripDiagnosisValue(
 		}
 
 		const result: Record<string, unknown> = {};
-		for (const [key, value] of Object.entries(
-			payload as Record<string, unknown>,
-		)) {
+		for (const [key, value] of Object.entries(payload)) {
 			const lowerKey = key.toLowerCase();
 			if (FORBIDDEN_CLINICAL_FIELD_NAMES.has(lowerKey)) {
 				// ФИЗИЧЕСКОЕ ИСКЛЮЧЕНИЕ: ключ просто не попадает в итоговый объект
@@ -640,7 +660,7 @@ export function stripDiagnosisJsonString(
 	options?: ClinicalSanitizeOptions,
 ): string {
 	try {
-		const parsed = JSON.parse(jsonStr);
+		const parsed: unknown = JSON.parse(jsonStr);
 		const stripped = stripDiagnosisPayload(parsed, options);
 		return JSON.stringify(stripped);
 	} catch {
@@ -648,10 +668,31 @@ export function stripDiagnosisJsonString(
 	}
 }
 
+export interface MedicalSecrecyStrippingDeps {
+	stripDiagnosisPayload?: typeof stripDiagnosisPayload | undefined;
+}
+
+function isReadableStreamLike(value: unknown): boolean {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"pipe" in value &&
+		typeof value.pipe === "function"
+	);
+}
+
 /**
  * Регистрация глобальных Fastify-хуков для гарантированного усечения данных врачебной тайны (152-ФЗ / 323-ФЗ).
+ * Использует WeakSet<FastifyRequest>, чтобы ответы, уже очищенные в `preSerialization`,
+ * не парсились повторно через JSON.parse в `onSend` (оптимизация CPU/RAM для 4 ГБ ОЗУ / HDD).
  */
-export function registerMedicalSecrecyPayloadStripping(app: FastifyInstance) {
+export function registerMedicalSecrecyPayloadStripping(
+	app: FastifyInstance,
+	deps?: MedicalSecrecyStrippingDeps,
+) {
+	const stripPayloadFn = deps?.stripDiagnosisPayload ?? stripDiagnosisPayload;
+	const preSerializedRequests = new WeakSet<FastifyRequest>();
+
 	// Хук 1: preSerialization — перехватывает JS-объект до его сериализации
 	app.addHook("preSerialization", async (request, _reply, payload) => {
 		if (shouldStripMedicalData(request)) {
@@ -659,13 +700,25 @@ export function registerMedicalSecrecyPayloadStripping(app: FastifyInstance) {
 				strict: isStrictSecrecyRequest(request),
 				operationalContext: isOperationalBillingOrScheduleRequest(request),
 			};
-			return stripDiagnosisPayload(payload, options);
+			const stripped = stripPayloadFn(payload, options);
+			if (
+				payload !== null &&
+				payload !== undefined &&
+				!Buffer.isBuffer(payload) &&
+				!isReadableStreamLike(payload)
+			) {
+				preSerializedRequests.add(request);
+			}
+			return stripped;
 		}
 		return payload;
 	});
 
 	// Хук 2: onSend — аппаратная защита на случай прямого вызова reply.send(rawJsonString/csv/xml/buffer)
 	app.addHook("onSend", async (request, reply, payload) => {
+		if (preSerializedRequests.delete(request)) {
+			return payload;
+		}
 		if (!shouldStripMedicalData(request)) {
 			return payload;
 		}
@@ -683,8 +736,8 @@ export function registerMedicalSecrecyPayloadStripping(app: FastifyInstance) {
 
 			if (contentType.includes("application/json")) {
 				try {
-					const parsed = JSON.parse(payload);
-					return JSON.stringify(stripDiagnosisPayload(parsed, options));
+					const parsed: unknown = JSON.parse(payload);
+					return JSON.stringify(stripPayloadFn(parsed, options));
 				} catch {
 					if (hasForbiddenClinicalKeyInJson(payload)) {
 						const stripped = stripDiagnosisJsonString(payload, options);

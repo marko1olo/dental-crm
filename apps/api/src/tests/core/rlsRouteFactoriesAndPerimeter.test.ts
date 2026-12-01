@@ -55,6 +55,25 @@ const PATIENT_B = fixtureUuid(NS, 6);
 const VISIT_A = fixtureUuid(NS, 7);
 const MISSING_USER_FK = fixtureUuid(NS, 99);
 
+function extractPgErrorCode(err: unknown): string | undefined {
+	if (typeof err !== "object" || err === null) return undefined;
+	if ("code" in err && typeof err.code === "string") return err.code;
+	if ("cause" in err && typeof err.cause === "object" && err.cause !== null && "code" in err.cause) {
+		return typeof err.cause.code === "string" ? err.cause.code : undefined;
+	}
+	return undefined;
+}
+
+const streamTestResponseSchema = z.object({
+	readResult: z.string(),
+	alsClosedAfterRead: z.boolean(),
+	alsClosedAfterWrite: z.boolean(),
+});
+
+const patientCreatedSchema = z.object({
+	id: z.string(),
+});
+
 describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter", () => {
 	let app: FastifyInstance;
 	let doctorSessionId = "";
@@ -177,11 +196,14 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 			permission: "clinical.read",
 			bodySchema: z.object({ triggerBareDb: z.boolean().optional() }).strict(),
 			handler: async ({ organizationId, body, runReadTx, runWriteTx }) => {
+				if (!organizationId) {
+					throw new Error("Expected organizationId in defineStreamRoute handler");
+				}
 				const readResult = await runReadTx(async (tx) => {
 					const [p] = await tx
 						.select({ id: patients.id })
 						.from(patients)
-						.where(eq(patients.organizationId, organizationId!))
+						.where(eq(patients.organizationId, organizationId))
 						.limit(1);
 					return p?.id ?? null;
 				});
@@ -248,7 +270,7 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
 
-	test("all 5 route factories mark tenantTxSelfManaged: true on Fastify onRoute", () => {
+	test("all 5 route factories mark tenantTxSelfManaged: true on Fastify onRoute", async () => {
 		assert.equal(registeredSelfManagedFlags.get("GET /test/patients"), true);
 		assert.equal(registeredSelfManagedFlags.get("POST /test/patients"), true);
 		assert.equal(registeredSelfManagedFlags.get("POST /test/stream-ai"), true);
@@ -256,6 +278,36 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 		assert.equal(registeredSelfManagedFlags.get("POST /test/webhook"), true);
 		assert.equal(registeredSelfManagedFlags.get("POST /api/diaries"), true);
 		assert.equal(registeredSelfManagedFlags.get("GET /api/diaries/visit/:visitId"), true);
+
+		const probeFlags = new Map<string, boolean>();
+		const probeApp = Fastify({ logger: false });
+		probeApp.addHook("onRoute", (routeOptions) => {
+			probeFlags.set(
+				`${String(routeOptions.method)} ${routeOptions.url}`,
+				routeOptions.config?.tenantTxSelfManaged === true,
+			);
+		});
+		defineTenantQuery(probeApp, {
+			path: "/probe/query",
+			permission: "patients.read",
+			handler: async () => ({ ok: true }),
+		});
+		definePublicRoute(probeApp, {
+			method: "GET",
+			path: "/probe/ping",
+			handler: async () => ({ ok: true }),
+		});
+		await probeApp.ready();
+		try {
+			assert.equal(probeFlags.get("GET /probe/query"), true);
+			assert.equal(probeFlags.get("GET /probe/ping"), true);
+			const unauthRes = await probeApp.inject({ method: "GET", url: "/probe/query" });
+			assert.equal(unauthRes.statusCode, 401);
+			const pubRes = await probeApp.inject({ method: "GET", url: "/probe/ping" });
+			assert.equal(pubRes.statusCode, 200);
+		} finally {
+			await probeApp.close();
+		}
 	});
 
 	test("withTenantReadCtx enforces PostgreSQL READ ONLY (25006), blocks escalation & cross-tenant switch, and reuses ALS in RAM", async () => {
@@ -271,8 +323,7 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 				});
 			},
 			(err: unknown) => {
-				const pgErr = err as { code?: string; cause?: { code?: string } };
-				const code = pgErr.code ?? pgErr.cause?.code;
+				const code = extractPgErrorCode(err);
 				assert.equal(code, "25006", `Expected PostgreSQL 25006 read_only error, got ${String(err)}`);
 				return true;
 			},
@@ -302,10 +353,14 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 		await withTenantWriteCtx(ORG_A, async (outerTx) => {
 			let executeCalls = 0;
 			const origExecute = outerTx.execute.bind(outerTx);
-			outerTx.execute = ((...args: Parameters<typeof outerTx.execute>) => {
+			const wrappedExecute: typeof outerTx.execute = (...args) => {
 				executeCalls += 1;
 				return origExecute(...args);
-			}) as typeof outerTx.execute;
+			};
+			Object.defineProperty(outerTx, "execute", {
+				value: wrappedExecute,
+				configurable: true,
+			});
 
 			await withTenantCtx(ORG_A, async (nestedTx) => {
 				assert.equal(nestedTx, outerTx);
@@ -341,11 +396,7 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 			payload: { triggerBareDb: false },
 		});
 		assert.equal(okRes.statusCode, 200, okRes.body);
-		const okJson = okRes.json() as {
-			readResult: string;
-			alsClosedAfterRead: boolean;
-			alsClosedAfterWrite: boolean;
-		};
+		const okJson = streamTestResponseSchema.parse(okRes.json());
 		assert.equal(okJson.readResult, PATIENT_A);
 		assert.equal(okJson.alsClosedAfterRead, true);
 		assert.equal(okJson.alsClosedAfterWrite, true);
@@ -433,7 +484,7 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 			payload: { fullName: "Пациент Идемпотентный" },
 		});
 		assert.equal(first.statusCode, 200, first.body);
-		const createdId = first.json().id as string;
+		const createdId = patientCreatedSchema.parse(first.json()).id;
 
 		const replay = await app.inject({
 			method: "POST",
@@ -524,5 +575,257 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 		);
 		assert.equal(committed?.id, diaryId);
 		assert.equal(committed?.diagnosisTooth, "26");
+	});
+
+	test("FastifyReply.then inside defineTenantMutation (required/none), defineTenantQuery and defineStreamRoute never deadlocks PG TX", async () => {
+		const deadlockProbeApp = Fastify({ logger: false });
+		let txExecutedCount = 0;
+
+		defineTenantQuery(deadlockProbeApp, {
+			path: "/probe/reply-then-query",
+			permission: "patients.read",
+			querySchema: z.object({ mode: z.enum(["bad", "ok"]) }).strict(),
+			handler: async ({ tx, organizationId, query, reply }) => {
+				const [row] = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, organizationId), eq(patients.id, PATIENT_A)))
+					.limit(1);
+				txExecutedCount += 1;
+				if (query.mode === "bad") {
+					return reply.code(400).send({ error: "QueryBadMode", patientId: row?.id ?? null });
+				}
+				return reply.code(200).send({ ok: true, mode: "query", patientId: row?.id ?? null });
+			},
+		});
+
+		const mutationBodySchema = z.object({
+			mode: z.enum(["bad", "ok", "empty-reply"]),
+		}).strict();
+
+		defineTenantMutation(deadlockProbeApp, {
+			method: "POST",
+			path: "/probe/reply-then-mutation-required",
+			permission: "patients.write",
+			idempotency: "required_header",
+			bodySchema: mutationBodySchema,
+			handler: async ({ tx, organizationId, body, reply }) => {
+				const [row] = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, organizationId), eq(patients.id, PATIENT_A)))
+					.limit(1);
+				txExecutedCount += 1;
+				if (body.mode === "bad") {
+					return reply.code(400).send({ error: "MutationRequiredBad", patientId: row?.id ?? null });
+				}
+				if (body.mode === "empty-reply") {
+					reply.code(204);
+					return reply;
+				}
+				return reply.code(200).send({ ok: true, mode: "required", patientId: row?.id ?? null });
+			},
+		});
+
+		defineTenantMutation(deadlockProbeApp, {
+			method: "POST",
+			path: "/probe/reply-then-mutation-none",
+			permission: "patients.write",
+			idempotency: "optional_header",
+			bodySchema: mutationBodySchema,
+			handler: async ({ tx, organizationId, body, reply }) => {
+				const [row] = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, organizationId), eq(patients.id, PATIENT_A)))
+					.limit(1);
+				txExecutedCount += 1;
+				if (body.mode === "bad") {
+					return reply.code(400).send({ error: "MutationNoneBad", patientId: row?.id ?? null });
+				}
+				return reply.code(200).send({ ok: true, mode: "none", patientId: row?.id ?? null });
+			},
+		});
+
+		defineStreamRoute(deadlockProbeApp, {
+			method: "POST",
+			path: "/probe/reply-then-stream",
+			permission: "clinical.write",
+			bodySchema: z.object({ mode: z.enum(["bad", "ok"]) }).strict(),
+			handler: async ({ organizationId, body, runWriteTx, reply }) => {
+				if (!organizationId) {
+					throw new Error("Expected organizationId");
+				}
+				return runWriteTx(async (tx) => {
+					const [row] = await tx
+						.select({ id: patients.id })
+						.from(patients)
+						.where(and(eq(patients.organizationId, organizationId), eq(patients.id, PATIENT_A)))
+						.limit(1);
+					txExecutedCount += 1;
+					if (body.mode === "bad") {
+						return reply.code(400).send({ error: "StreamBad", patientId: row?.id ?? null });
+					}
+					return reply.code(200).send({ ok: true, mode: "stream", patientId: row?.id ?? null });
+				});
+			},
+		});
+
+		await deadlockProbeApp.ready();
+
+		const runFastInject = async (opts: {
+			method: "GET" | "POST";
+			url: string;
+			headers?: Record<string, string>;
+			payload?: Record<string, unknown>;
+		}) => {
+			const startedAt = performance.now();
+			let timeoutId: ReturnType<typeof setTimeout> | undefined;
+			try {
+				const res = await Promise.race([
+					deadlockProbeApp.inject(opts),
+					new Promise<never>((_, reject) => {
+						timeoutId = setTimeout(
+							() => reject(new Error(`FastifyReply.then deadlock suspected on ${opts.url}`)),
+							2000,
+						);
+					}),
+				]);
+				const elapsedMs = performance.now() - startedAt;
+				assert.ok(
+					elapsedMs < 500,
+					`Expected ${opts.url} to complete in < 500ms, took ${elapsedMs.toFixed(1)}ms`,
+				);
+				return res;
+			} finally {
+				if (timeoutId) clearTimeout(timeoutId);
+			}
+		};
+
+		try {
+			// 1. defineTenantQuery with return reply.code(400/200).send(...)
+			const qBad = await runFastInject({
+				method: "GET",
+				url: "/probe/reply-then-query?mode=bad",
+				headers: { "x-dente-staff-token": doctorToken },
+			});
+			assert.equal(qBad.statusCode, 400);
+			assert.deepEqual(qBad.json(), { error: "QueryBadMode", patientId: PATIENT_A });
+
+			const qOk = await runFastInject({
+				method: "GET",
+				url: "/probe/reply-then-query?mode=ok",
+				headers: { "x-dente-staff-token": doctorToken },
+			});
+			assert.equal(qOk.statusCode, 200);
+			assert.deepEqual(qOk.json(), { ok: true, mode: "query", patientId: PATIENT_A });
+
+			// 2. defineTenantMutation (idempotency: required_header) with 400, 204 (raw reply), 200 + replay
+			const mReqBad = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-mutation-required",
+				headers: {
+					"x-dente-staff-token": doctorToken,
+					"idempotency-key": crypto.randomUUID(),
+				},
+				payload: { mode: "bad" },
+			});
+			assert.equal(mReqBad.statusCode, 400);
+			assert.deepEqual(mReqBad.json(), { error: "MutationRequiredBad", patientId: PATIENT_A });
+
+			const mReqEmpty = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-mutation-required",
+				headers: {
+					"x-dente-staff-token": doctorToken,
+					"idempotency-key": crypto.randomUUID(),
+				},
+				payload: { mode: "empty-reply" },
+			});
+			assert.equal(mReqEmpty.statusCode, 204);
+
+			const okIdemKey = crypto.randomUUID();
+			const mReqOk = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-mutation-required",
+				headers: {
+					"x-dente-staff-token": doctorToken,
+					"idempotency-key": okIdemKey,
+				},
+				payload: { mode: "ok" },
+			});
+			assert.equal(mReqOk.statusCode, 200);
+			assert.deepEqual(mReqOk.json(), { ok: true, mode: "required", patientId: PATIENT_A });
+
+			const mReqReplay = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-mutation-required",
+				headers: {
+					"x-dente-staff-token": doctorToken,
+					"idempotency-key": okIdemKey,
+				},
+				payload: { mode: "ok" },
+			});
+			assert.equal(mReqReplay.statusCode, 200);
+			assert.equal(mReqReplay.headers["idempotent-replay"], "true");
+			assert.deepEqual(mReqReplay.json(), { ok: true, mode: "required", patientId: PATIENT_A });
+
+			// 3. defineTenantMutation (idempotency: optional_header without key -> direct TX path)
+			const mNoneBad = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-mutation-none",
+				headers: { "x-dente-staff-token": doctorToken },
+				payload: { mode: "bad" },
+			});
+			assert.equal(mNoneBad.statusCode, 400);
+			assert.deepEqual(mNoneBad.json(), { error: "MutationNoneBad", patientId: PATIENT_A });
+
+			const mNoneOk = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-mutation-none",
+				headers: { "x-dente-staff-token": doctorToken },
+				payload: { mode: "ok" },
+			});
+			assert.equal(mNoneOk.statusCode, 200);
+			assert.deepEqual(mNoneOk.json(), { ok: true, mode: "none", patientId: PATIENT_A });
+
+			// 4. defineStreamRoute runWriteTx with return reply.code(400/200).send(...)
+			const sBad = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-stream",
+				headers: { "x-dente-staff-token": doctorToken },
+				payload: { mode: "bad" },
+			});
+			assert.equal(sBad.statusCode, 400);
+			assert.deepEqual(sBad.json(), { error: "StreamBad", patientId: PATIENT_A });
+
+			const sOk = await runFastInject({
+				method: "POST",
+				url: "/probe/reply-then-stream",
+				headers: { "x-dente-staff-token": doctorToken },
+				payload: { mode: "ok" },
+			});
+			assert.equal(sOk.statusCode, 200);
+			assert.deepEqual(sOk.json(), { ok: true, mode: "stream", patientId: PATIENT_A });
+
+			assert.equal(txExecutedCount, 9);
+			assert.equal(tenantAlsStorage.getStore(), undefined);
+
+			// 5. Verify 0 dangling idle-in-transaction sessions in PG18
+			const danglingRes = await withTenantReadCtx(ORG_A, (tx) =>
+				tx.execute(sql`
+					SELECT count(*)::int AS cnt
+					FROM pg_stat_activity
+					WHERE datname = current_database()
+					  AND pid <> pg_backend_pid()
+					  AND state = 'idle in transaction'
+					  AND query LIKE '%app.current_tenant%'
+				`),
+			);
+			const cnt = Number(danglingRes.rows[0]?.cnt ?? 0);
+			assert.equal(cnt, 0, `Expected 0 dangling idle-in-transaction tenant connections, got ${cnt}`);
+		} finally {
+			await deadlockProbeApp.close();
+		}
 	});
 });

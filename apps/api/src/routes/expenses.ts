@@ -14,7 +14,6 @@ import {
 	type ExpenseRecord,
 	kopecksToRub,
 	kopecksToRubles,
-	rubToKopecks,
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
@@ -39,14 +38,22 @@ import {
 	resolveClinicTimeZone,
 } from "./payrollModules/payrollTypesAndQueries.js";
 import { ADMIN_ROLES } from "../security/identity.js";
+import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
 
-function resolveSafeKop(
-	kopecksVal: number | bigint | null | undefined,
-	rubVal: number | string | null | undefined,
-): number {
-	const kop = kopecksVal != null ? Number(kopecksVal) : 0;
-	const rubKop = rubToKopecks(Number(rubVal || 0));
-	return kop !== 0 || rubKop === 0 ? kop : rubKop;
+function resolveSafeKop(kopecksVal: number | bigint | null | undefined): number {
+	return kopecksVal != null ? Number(kopecksVal) : 0;
+}
+
+function notStornoedExpenseCondition(organizationId: string) {
+	return sql`NOT EXISTS (
+		SELECT 1 FROM cash_operations AS st
+		WHERE st.organization_id = ${organizationId}
+			AND (st.metadata->>'isStorno') = 'true'
+			AND (
+				(st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
+				OR (st.metadata->>'annulledCashOperationId') = ${cashOperations.id}::text
+			)
+	)`;
 }
 
 const createExpenseBodySchema = z
@@ -140,7 +147,7 @@ function rowToExpenseRecord(
 		organizationId: row.organizationId,
 		clinicId: meta.clinicId ?? null,
 		category,
-		amountKopecks: row.amountKopecks != null ? Number(row.amountKopecks) : rublesToKopecks(row.amountRub),
+		amountKopecks: Number(row.amountKopecks ?? 0),
 		expenseDate: dateStr,
 		description: row.reasonText,
 		vendorName: meta.vendorName ?? null,
@@ -169,10 +176,11 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const organizationId = principal.organizationId;
 				const parsed = listExpensesQuerySchema.safeParse(request.query);
 				if (!parsed.success) {
-					return reply.status(400).send({
+					reply.status(400);
+					return {
 						error: "InvalidQuery",
 						message: "Некорректные параметры фильтрации расходов.",
-					});
+					};
 				}
 
 				const { startDate, endDate, category } = parsed.data;
@@ -181,6 +189,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const conditions = [
 					eq(cashOperations.organizationId, organizationId),
 					eq(cashOperations.operationType, "expense"),
+					notStornoedExpenseCondition(organizationId),
 				];
 
 				if (startDate) {
@@ -226,17 +235,18 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const parsed = createExpenseBodySchema.safeParse(request.body);
 				if (!parsed.success) {
 					request.log.error({ issues: parsed.error.issues, body: request.body }, "Expense validation failed");
-					return reply.status(400).send({
+					reply.status(400);
+					return {
 						error: "ValidationError",
 						message: "Некорректные данные для создания расхода.",
 						details: parsed.error.issues,
-					});
+					};
 				}
 
 				const data = parsed.data;
-				const amountRub = kopecksToRubles(data.amountKopecks);
 				const reasonCode = mapCategoryToReasonCode(data.category);
 				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
+				await assertAccountingPeriodOpen(tx, organizationId, data.expenseDate, clinicTz);
 
 				await ensureOrganizationCashBoxes(tx, organizationId);
 				await ensureOrganizationExpenseReasons(tx, organizationId);
@@ -269,17 +279,16 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				}
 
 				if (!targetBox) {
-					return reply.status(400).send({
+					reply.status(400);
+					return {
 						error: "NoCashBox",
 						message: "Кассовые счета организации не найдены для списания расхода.",
-					});
+					};
 				}
 
-				const balanceBeforeKop = resolveSafeKop(targetBox.balanceKopecks, targetBox.balanceRub);
-				const balanceBefore = kopecksToRub(balanceBeforeKop);
+				const balanceBeforeKop = resolveSafeKop(targetBox.balanceKopecks);
 				const expenseKop = data.amountKopecks;
 				const balanceAfterKop = balanceBeforeKop - expenseKop;
-				const balanceAfter = kopecksToRub(balanceAfterKop);
 
 				const [activeShift] = await tx
 					.select()
@@ -298,22 +307,17 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				await tx
 					.update(cashBoxes)
 					.set({
-						balanceRub: balanceAfter,
 						balanceKopecks: balanceAfterKop,
 						updatedAt: new Date(),
 					})
 					.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, organizationId)));
 
 				if (activeShift) {
-					const prevExpenseKop = resolveSafeKop(
-						activeShift.expenseTotalKopecks,
-						activeShift.expenseTotalRub,
-					);
+					const prevExpenseKop = resolveSafeKop(activeShift.expenseTotalKopecks);
 					const nextExpenseKop = prevExpenseKop + expenseKop;
 					await tx
 						.update(cashBoxShifts)
 						.set({
-							expenseTotalRub: kopecksToRub(nextExpenseKop),
 							expenseTotalKopecks: nextExpenseKop,
 							updatedAt: new Date(),
 						})
@@ -338,12 +342,9 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						cashBoxId: targetBox.id,
 						shiftId: activeShift?.id ?? null,
 						operationType: "expense",
-						amountRub,
 						amountKopecks: expenseKop,
-						balanceBeforeRub: balanceBefore,
-						balanceBeforeKopecks: BigInt(balanceBeforeKop),
-						balanceAfterRub: balanceAfter,
-						balanceAfterKopecks: BigInt(balanceAfterKop),
+						balanceBeforeKopecks: balanceBeforeKop,
+						balanceAfterKopecks: balanceAfterKop,
 						reasonId: reason?.id ?? null,
 						reasonCode: reason?.code ?? reasonCode,
 						reasonText: data.description ?? reason?.name ?? data.category,
@@ -376,10 +377,11 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const organizationId = principal.organizationId;
 				const parsed = summaryQuerySchema.safeParse(request.query);
 				if (!parsed.success) {
-					return reply.status(400).send({
+					reply.status(400);
+					return {
 						error: "InvalidQuery",
 						message: "Некорректные параметры отчёта.",
-					});
+					};
 				}
 
 				const { month, revenueKopecks, revenueRub } = parsed.data;
@@ -399,6 +401,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 							and(
 								eq(cashOperations.organizationId, organizationId),
 								eq(cashOperations.operationType, "expense"),
+								notStornoedExpenseCondition(organizationId),
 							),
 						)
 						.orderBy(desc(cashOperations.createdAt)),
@@ -415,7 +418,6 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						const paidPayments = await tx
 							.select({
 								amountKopecks: payments.amountKopecks,
-								amountRub: payments.amountRub,
 							})
 							.from(payments)
 							.where(
@@ -427,7 +429,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 								),
 							);
 						monthRevenueKop = paidPayments.reduce(
-							(acc, p) => acc + resolveSafeKop(p.amountKopecks, p.amountRub),
+							(acc, p) => acc + resolveSafeKop(p.amountKopecks),
 							0,
 						);
 					}
@@ -474,21 +476,23 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					principal.authMode !== "admin_secret" &&
 					!(ADMIN_ROLES as readonly (string | null | undefined)[]).includes(principal.role)
 				) {
-					return reply.status(403).send({
+					reply.status(403);
+					return {
 						error: "PermissionDenied",
 						permission: "finance.expenses.delete",
 						role: principal.role,
 						message: "Удаление расходных операций разрешено только руководству или администратору клиники.",
-					});
+					};
 				}
 
 				const organizationId = principal.organizationId;
 				const paramsParsed = z.object({ id: z.string().uuid() }).safeParse(request.params);
 				if (!paramsParsed.success) {
-					return reply.status(400).send({
+					reply.status(400);
+					return {
 						error: "ValidationError",
 						message: "Некорректный идентификатор расхода (ожидается UUID).",
-					});
+					};
 				}
 				const { id } = paramsParsed.data;
 
@@ -507,10 +511,11 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					.limit(1);
 
 				if (!op) {
-					return reply.status(404).send({
+					reply.status(404);
+					return {
 						error: "NotFound",
 						message: "Расходная операция не найдена.",
-					});
+					};
 				}
 
 				// Детерминированный порядок блокировок: cashBoxes -> cashBoxShifts

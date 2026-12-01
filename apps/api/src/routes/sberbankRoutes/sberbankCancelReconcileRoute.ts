@@ -1,8 +1,7 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId as requireOrganizationContext } from "../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	generatedDocuments,
 	payments,
@@ -10,7 +9,6 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { requirePermission } from "../../security/permissions.js";
 import { SberbankClient } from "../../services/sberbankClient.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
@@ -35,19 +33,17 @@ import {
  * 3. If pending/authorized (Code 0, 1) or forceReverse, reverses at gateway OUTSIDE PG tx, then persists reversal.
  */
 export async function registerSberbankCancelReconcileRoute(app: FastifyInstance): Promise<void> {
-	app.post(
-		"/api/sberbank/cancel-or-reconcile",
-		{
-			...sberbankCancelReconcileFastifySchema,
-			config: { tenantTxSelfManaged: true },
-		},
-		async (request, reply) => {
-			const perm = await requirePermission(request, reply, "finance.write");
-			if (!perm) return;
-
-			const orgId = await requireOrganizationContext(request, reply);
-			if (!orgId) return;
-
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/sberbank/cancel-or-reconcile",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		schema: sberbankCancelReconcileFastifySchema.schema,
+		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
+			const orgId = organizationId;
 			const parsed = sberbankCancelReconcileBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.status(400).send({
@@ -70,7 +66,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 			}
 
 			try {
-				const preflightLookup = await withTenantReadCtx(orgId, async (tx) => {
+				const preflightLookup = await runReadTx(async (tx) => {
 					return findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 				});
 
@@ -100,7 +96,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 					}
 				}
 
-				return await withTenantWriteCtx(orgId, async (tx) => {
+				return await runWriteTx(async (tx) => {
 					await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 					const lockedLookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
 					if (lockedLookup.kind === "ambiguous") {
@@ -372,5 +368,5 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 				});
 			}
 		},
-	);
+	});
 }

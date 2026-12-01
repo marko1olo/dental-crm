@@ -113,10 +113,11 @@ async function executeAcquireSlotLease(ctx: {
 		!Number.isFinite(endsAtDate.getTime()) ||
 		endsAtDate <= startsAtDate
 	) {
-		return reply.code(400).send({
+		reply.code(400);
+		return {
 			error: "ValidationError",
 			message: "Время окончания слота должно быть позже времени начала",
-		});
+		};
 	}
 
 	// 1. Атомарно удаляем протухшие лизы организации
@@ -145,10 +146,11 @@ async function executeAcquireSlotLease(ctx: {
 		chairId,
 	});
 	if (reservationConflict) {
-		return reply.code(409).send({
+		reply.code(409);
+		return {
 			error: "SLOT_RESERVED",
 			message: `Время заблокировано технологическим резервом (${reservationConflict.note || reservationConflict.chairName})`,
-		});
+		};
 	}
 
 	// 3. Проверка существующих подтвержденных приемов
@@ -176,10 +178,11 @@ async function executeAcquireSlotLease(ctx: {
 			.limit(1);
 
 		if (existingAppt) {
-			return reply.code(409).send({
+			reply.code(409);
+			return {
 				error: "SLOT_OCCUPIED",
 				message: "Слот уже занят другой активной записью в расписании",
-			});
+			};
 		}
 	}
 
@@ -233,13 +236,13 @@ async function executeAcquireSlotLease(ctx: {
 					),
 				);
 
-			return reply.code(200).send({
+			return {
 				success: true,
 				leaseToken: activeLease.leaseToken,
 				expiresAt: newExpiresAt.toISOString(),
 				remainingSeconds: durationSeconds,
 				renewed: true,
-			});
+			};
 		}
 
 		const nowMs = Date.now();
@@ -247,12 +250,13 @@ async function executeAcquireSlotLease(ctx: {
 			1,
 			Math.ceil((activeLease.expiresAt.getTime() - nowMs) / 1000),
 		);
-		return reply.code(409).send({
+		reply.code(409);
+		return {
 			error: "SLOT_LEASED",
 			message: "Слот временно удерживается другим пользователем",
 			expiresAt: activeLease.expiresAt.toISOString(),
 			remainingSeconds,
-		});
+		};
 	}
 
 	// 5. Слот свободен: выдаем новый leaseToken
@@ -273,12 +277,13 @@ async function executeAcquireSlotLease(ctx: {
 		expiresAt,
 	});
 
-	return reply.code(201).send({
+	reply.code(201);
+	return {
 		success: true,
 		leaseToken,
 		expiresAt: expiresAt.toISOString(),
 		remainingSeconds: durationSeconds,
-	});
+	};
 }
 
 async function executeReleaseSlotLease(ctx: {
@@ -291,9 +296,10 @@ async function executeReleaseSlotLease(ctx: {
 }) {
 	const { tx, principal, organizationId: orgId, body, request, reply } = ctx;
 	const identity = getRequestIdentity(request);
+	const rawSessionHeader = request.headers["x-session-id"];
 	const clientSessionId =
 		body.holderSessionId ??
-		(request.headers["x-session-id"] as string | undefined) ??
+		(typeof rawSessionHeader === "string" ? rawSessionHeader : undefined) ??
 		identity.sessionId ??
 		null;
 
@@ -310,7 +316,7 @@ async function executeReleaseSlotLease(ctx: {
 		.limit(1);
 
 	if (!activeLease) {
-		return reply.code(200).send({ success: true, released: true });
+		return { success: true, released: true };
 	}
 
 	if (
@@ -322,10 +328,11 @@ async function executeReleaseSlotLease(ctx: {
 			role: principal.role || identity.role,
 		})
 	) {
-		return reply.code(403).send({
+		reply.code(403);
+		return {
 			error: "PermissionDenied",
 			message: "Нельзя освободить чужое бронирование слота",
-		});
+		};
 	}
 
 	await tx
@@ -337,7 +344,7 @@ async function executeReleaseSlotLease(ctx: {
 			),
 		);
 
-	return reply.code(200).send({ success: true, released: true });
+	return { success: true, released: true };
 }
 
 async function executeHeartbeatSlotLease(ctx: {
@@ -350,9 +357,10 @@ async function executeHeartbeatSlotLease(ctx: {
 }) {
 	const { tx, principal, organizationId: orgId, body, request, reply } = ctx;
 	const identity = getRequestIdentity(request);
+	const rawSessionHeader = request.headers["x-session-id"];
 	const clientSessionId =
 		body.holderSessionId ??
-		(request.headers["x-session-id"] as string | undefined) ??
+		(typeof rawSessionHeader === "string" ? rawSessionHeader : undefined) ??
 		identity.sessionId ??
 		null;
 	const extensionSeconds = body.extensionSeconds ?? 60;
@@ -371,10 +379,11 @@ async function executeHeartbeatSlotLease(ctx: {
 		.limit(1);
 
 	if (!lease) {
-		return reply.code(409).send({
+		reply.code(409);
+		return {
 			error: "LEASE_EXPIRED",
 			message: "Срок действия резервирования слота истек или токен не найден",
-		});
+		};
 	}
 
 	if (
@@ -386,10 +395,11 @@ async function executeHeartbeatSlotLease(ctx: {
 			role: principal.role || identity.role,
 		})
 	) {
-		return reply.code(403).send({
+		reply.code(403);
+		return {
 			error: "PermissionDenied",
 			message: "Нельзя продлить чужое бронирование слота",
-		});
+		};
 	}
 
 	const newExpiresAt = new Date(Date.now() + extensionSeconds * 1000);
@@ -403,11 +413,11 @@ async function executeHeartbeatSlotLease(ctx: {
 			),
 		);
 
-	return reply.code(200).send({
+	return {
 		success: true,
 		expiresAt: newExpiresAt.toISOString(),
 		remainingSeconds: extensionSeconds,
-	});
+	};
 }
 
 /**

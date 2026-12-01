@@ -10,9 +10,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { recordAuditEvent } from "../audit.js";
+import { defineStreamRoute, type StreamRouteContext } from "../core/routeFactories.js";
 import { getDocumentById } from "../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../db/patientsQuery.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import {
 	CryptoProCertInfo,
 	CryptoProCliError,
@@ -24,10 +25,7 @@ import {
 import { getClinicSettingsFromDb } from "../db/settingsQuery.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
-import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../security/tenantContext.js";
+import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./documents/query.js";
 
@@ -114,8 +112,8 @@ export async function getTenantCryptoContext(
 	}
 
 	try {
-		const settings = await withTenantCtx(targetOrgId, () =>
-			getClinicSettingsFromDb(targetOrgId),
+		const settings = await withTenantReadCtx(targetOrgId, (tx) =>
+			getClinicSettingsFromDb(targetOrgId, tx),
 		);
 		if (settings?.profile) {
 			clinicInn = settings.profile.inn?.trim() || null;
@@ -286,8 +284,11 @@ export function mapCryptoErrorToHttpStatus(err: unknown): {
 		};
 	}
 
-	const sysErr = err as { code?: string };
-	if (sysErr?.code === "ENOENT") {
+	const sysCode =
+		typeof err === "object" && err !== null && "code" in err && typeof err.code === "string"
+			? err.code
+			: undefined;
+	if (sysCode === "ENOENT") {
 		return {
 			statusCode: 503,
 			code: "CSP_NOT_INSTALLED",
@@ -310,10 +311,17 @@ export function mapCryptoErrorToHttpStatus(err: unknown): {
 // ─── Route Registration ─────────────────────────────────────────────────────
 
 export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
-	const handleStatus = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(request, reply, "crypto status");
-		if (!context) return;
+	const cryptoReadAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
 
+	const cryptoWriteAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+
+	const handleStatus = async (reply: FastifyReply) => {
 		const status = await getCryptoProCliStatus();
 		return reply.send({
 			success: true,
@@ -333,14 +341,30 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	 * GET /api/crypto/status & GET /api/cryptopro/native/status
 	 * Проверка статуса наличия КриптоПро CSP в операционной системе.
 	 */
-	const selfManagedRouteConfig = { config: { tenantTxSelfManaged: true } } as const;
-	app.get("/api/crypto/status", selfManagedRouteConfig, handleStatus);
-	app.get("/api/cryptopro/native/status", selfManagedRouteConfig, handleStatus);
+	for (const path of ["/api/crypto/status", "/api/cryptopro/native/status"] as const) {
+		defineStreamRoute(app, {
+			method: "GET",
+			path,
+			permission: { anyOf: ["clinical.read", "settings.read", "workstation.read"] },
+			authOptions: cryptoReadAuthOptions,
+			handler: async ({ organizationId, reply }) => {
+				if (!organizationId) {
+					return reply.status(401).send({
+						success: false,
+						code: "AUTH_REQUIRED",
+						message: "Требуется авторизация организации",
+					});
+				}
+				return handleStatus(reply);
+			},
+		});
+	}
 
-	const handleCertificates = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(request, reply, "crypto certificates");
-		if (!context) return;
-
+	const handleCertificates = async (
+		request: FastifyRequest,
+		reply: FastifyReply,
+		organizationId: string,
+	) => {
 		const installed = await isCryptoProInstalled();
 		if (!installed) {
 			return reply.status(503).send({
@@ -354,7 +378,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 
 		try {
 			const certs = await listInstalledCertificates();
-			const tenantContext = await getTenantCryptoContext(request, context.organizationId);
+			const tenantContext = await getTenantCryptoContext(request, organizationId);
 			const filteredCerts = certs.filter((c) => isCertificateAllowedForTenant(c, tenantContext));
 
 			return reply.send({
@@ -364,7 +388,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				paperFallbackAvailable: true,
 			});
 		} catch (err: unknown) {
-			request.log.warn({ err, organizationId: context.organizationId }, "[CryptoPro] Ошибка перечисления сертификатов");
+			request.log.warn({ err, organizationId }, "[CryptoPro] Ошибка перечисления сертификатов");
 			const mapped = mapCryptoErrorToHttpStatus(err);
 			return reply.status(mapped.statusCode).send({
 				success: false,
@@ -379,13 +403,30 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	 * GET /api/crypto/certificates & GET /api/cryptopro/native/certificates
 	 * Получение списка установленных сертификатов УКЭП с фильтрацией по текущей клинике/врачу.
 	 */
-	app.get("/api/crypto/certificates", selfManagedRouteConfig, handleCertificates);
-	app.get("/api/cryptopro/native/certificates", selfManagedRouteConfig, handleCertificates);
+	for (const path of ["/api/crypto/certificates", "/api/cryptopro/native/certificates"] as const) {
+		defineStreamRoute(app, {
+			method: "GET",
+			path,
+			permission: { anyOf: ["clinical.read", "settings.read", "workstation.read"] },
+			authOptions: cryptoReadAuthOptions,
+			handler: async ({ organizationId, request, reply }) => {
+				if (!organizationId) {
+					return reply.status(401).send({
+						success: false,
+						code: "AUTH_REQUIRED",
+						message: "Требуется авторизация организации",
+					});
+				}
+				return handleCertificates(request, reply, organizationId);
+			},
+		});
+	}
 
-	const handleCertificateByThumbprint = async (request: FastifyRequest<{ Params: { thumbprint: string } }>, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(request, reply, "crypto certificate details");
-		if (!context) return;
-
+	const handleCertificateByThumbprint = async (
+		request: FastifyRequest,
+		reply: FastifyReply,
+		organizationId: string,
+	) => {
 		const paramCheck = thumbprintParamSchema.safeParse(request.params);
 		if (!paramCheck.success) {
 			return reply.status(400).send({
@@ -427,7 +468,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const tenantContext = await getTenantCryptoContext(request, context.organizationId);
+			const tenantContext = await getTenantCryptoContext(request, organizationId);
 			if (!isCertificateAllowedForTenant(cert, tenantContext)) {
 				return reply.status(403).send({
 					success: false,
@@ -450,7 +491,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				certificate: cert,
 			});
 		} catch (err: unknown) {
-			request.log.warn({ err, organizationId: context.organizationId }, "[CryptoPro] Ошибка перечисления сертификатов");
+			request.log.warn({ err, organizationId }, "[CryptoPro] Ошибка перечисления сертификатов");
 			const mapped = mapCryptoErrorToHttpStatus(err);
 			return reply.status(mapped.statusCode).send({
 				success: false,
@@ -464,15 +505,46 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/crypto/certificates/:thumbprint & GET /api/cryptopro/native/certificates/:thumbprint
 	 */
-	app.get<{ Params: { thumbprint: string } }>("/api/crypto/certificates/:thumbprint", selfManagedRouteConfig, handleCertificateByThumbprint);
-	app.get<{ Params: { thumbprint: string } }>("/api/cryptopro/native/certificates/:thumbprint", selfManagedRouteConfig, handleCertificateByThumbprint);
+	for (const path of [
+		"/api/crypto/certificates/:thumbprint",
+		"/api/cryptopro/native/certificates/:thumbprint",
+	] as const) {
+		defineStreamRoute(app, {
+			method: "GET",
+			path,
+			permission: { anyOf: ["clinical.read", "settings.read", "workstation.read"] },
+			authOptions: cryptoReadAuthOptions,
+			handler: async ({ organizationId, request, reply }) => {
+				if (!organizationId) {
+					return reply.status(401).send({
+						success: false,
+						code: "AUTH_REQUIRED",
+						message: "Требуется авторизация организации",
+					});
+				}
+				return handleCertificateByThumbprint(request, reply, organizationId);
+			},
+		});
+	}
 
-	const handleSign = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(request, reply, "crypto sign");
-		if (!context) return;
-
-		const organizationId = context.organizationId;
-		const identity = getRequestIdentity(request);
+	const handleSign = async (
+		ctx: Pick<
+			StreamRouteContext<undefined, undefined, undefined>,
+			"principal" | "runReadTx" | "runWriteTx" | "request" | "reply"
+		> & {
+			organizationId: string;
+		},
+	) => {
+		const { principal, organizationId, runReadTx, runWriteTx, request, reply } = ctx;
+		if (!principal) {
+			return reply.status(401).send({
+				success: false,
+				code: "AUTH_REQUIRED",
+				message: "Требуется авторизация сотрудника или клиники",
+			});
+		}
+		const identity: VerifiedPrincipal = principal;
+		const requestIdentity = getRequestIdentity(request);
 
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -519,7 +591,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 		}
 
 		if (documentId) {
-			const docPreflightRejection = await withTenantCtx(organizationId, async (tx) => {
+			const docPreflightRejection = await runReadTx(async (tx) => {
 				const doc = await getDocumentById(organizationId, documentId, tx);
 				if (!doc) {
 					return {
@@ -534,7 +606,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				const access = evaluateClinicalAccess(identity.role, {
 					clinicalRole: identity.clinicalRole ?? null,
 					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-					specialties: identity.specialties ?? null,
+					specialties: requestIdentity.specialties ?? null,
 				});
 				if (
 					clinicalDocKinds.has(doc.kind) &&
@@ -550,7 +622,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 						},
 					};
 				}
-				const patient = await getPatientByIdFromDb(organizationId, doc.patientId);
+				const patient = await getPatientByIdFromDb(organizationId, doc.patientId, tx);
 				if (patient?.status === "archived" && !access.hasClinicalAccess) {
 					return {
 						status: 403 as const,
@@ -636,7 +708,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 			const signatureBase64 = signatureBuffer.toString("base64");
 			const signedAt = new Date().toISOString();
 
-			await withTenantCtx(organizationId, (tx) =>
+			await runWriteTx((tx) =>
 				recordAuditEvent({
 					organizationId,
 					actorUserId: identity.userId ?? null,
@@ -674,35 +746,32 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 		}
 	};
 
-	const signPayloadRouteOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description:
-				"Формирование отсоединенной подписи УКЭП ГОСТ Р 34.10-2012 с проверкой Idempotency-Key и изоляцией organizationId",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-				},
+	const signPayloadRouteSchema = {
+		description:
+			"Формирование отсоединенной подписи УКЭП ГОСТ Р 34.10-2012 с проверкой Idempotency-Key и изоляцией organizationId",
+		headers: {
+			type: "object",
+			properties: {
+				"idempotency-key": { type: "string" },
+				"x-idempotency-key": { type: "string" },
 			},
-			body: {
-				type: "object",
-				required: ["data", "thumbprint"],
-				additionalProperties: false,
-				properties: {
-					data: { type: "string", minLength: 1 },
-					dataEncoding: { type: "string", enum: ["utf8", "base64", "hex"] },
-					thumbprint: { type: "string", minLength: 1 },
-					pin: { type: "string" },
-					requestId: { type: "string" },
-					documentId: {
-						type: "string",
-						pattern:
-							"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-					},
-					documentKind: { type: "string" },
+		},
+		body: {
+			type: "object",
+			required: ["data", "thumbprint"],
+			additionalProperties: false,
+			properties: {
+				data: { type: "string", minLength: 1 },
+				dataEncoding: { type: "string", enum: ["utf8", "base64", "hex"] },
+				thumbprint: { type: "string", minLength: 1 },
+				pin: { type: "string" },
+				requestId: { type: "string" },
+				documentId: {
+					type: "string",
+					pattern:
+						"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
 				},
+				documentKind: { type: "string" },
 			},
 		},
 	};
@@ -713,29 +782,47 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	 * по ГОСТ Р 34.10-2012 для CDA R3 XML, выгрузок в ЕГИСЗ РЭМД или меддокументов.
 	 * Требует Idempotency-Key и tenant organizationId изоляцию (Мандат 8bo / RFC 9562).
 	 */
-	app.post("/api/crypto/sign", signPayloadRouteOptions, async (request, reply) => {
-		const parsedBody = signPayloadBodySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.status(400).send({
-				success: false,
-				code: "VALIDATION_ERROR",
-				message: "Некорректные параметры запроса на подписание",
-				errors: parsedBody.error.issues,
-			});
-		}
-		return handleSign(request, reply);
-	});
-
-	app.post("/api/cryptopro/native/sign", signPayloadRouteOptions, async (request, reply) => {
-		const parsedBody = signPayloadBodySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.status(400).send({
-				success: false,
-				code: "VALIDATION_ERROR",
-				message: "Некорректные параметры запроса на подписание",
-				errors: parsedBody.error.issues,
-			});
-		}
-		return handleSign(request, reply);
-	});
+	for (const path of ["/api/crypto/sign", "/api/cryptopro/native/sign"] as const) {
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: {
+				anyOf: [
+					"clinical.write",
+					"egisz.submit",
+					"workstation.write",
+					"settings.write",
+					"patients.write",
+				],
+			},
+			authOptions: cryptoWriteAuthOptions,
+			schema: signPayloadRouteSchema,
+			handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
+				if (!organizationId) {
+					return reply.status(401).send({
+						success: false,
+						code: "AUTH_REQUIRED",
+						message: "Требуется авторизация организации",
+					});
+				}
+				const parsedBody = signPayloadBodySchema.safeParse(request.body);
+				if (!parsedBody.success) {
+					return reply.status(400).send({
+						success: false,
+						code: "VALIDATION_ERROR",
+						message: "Некорректные параметры запроса на подписание",
+						errors: parsedBody.error.issues,
+					});
+				}
+				return handleSign({
+					principal,
+					organizationId,
+					runReadTx,
+					runWriteTx,
+					request,
+					reply,
+				});
+			},
+		});
+	}
 }

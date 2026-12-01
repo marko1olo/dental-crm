@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId as requireOrganizationContext } from "../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	generatedDocuments,
 	patientInvoices,
@@ -10,7 +9,6 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { requirePermission } from "../../security/permissions.js";
 import { SberbankClient } from "../../services/sberbankClient.js";
 import {
 	acquireSberTxAdvisoryLock,
@@ -38,19 +36,16 @@ export async function registerSberbankPayRoute(
 	app: FastifyInstance,
 	options?: RegisterSberbankPayRouteOptions,
 ): Promise<void> {
-	app.post(
-		"/api/sberbank/pay",
-		{
-			...sberbankPayFastifySchema,
-			config: { tenantTxSelfManaged: true },
-		},
-		async (request, reply) => {
-			const perm = await requirePermission(request, reply, "finance.write");
-			if (!perm) return;
-
-			const organizationId = await requireOrganizationContext(request, reply);
-			if (!organizationId) return;
-
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/sberbank/pay",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		schema: sberbankPayFastifySchema.schema,
+		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
 			const parsed = sberbankPayBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.status(400).send({
@@ -92,7 +87,7 @@ export async function registerSberbankPayRoute(
 			}
 
 			// Validate patient and linked clinical/billing entities BEFORE contacting external acquiring gateway
-			const preflightError = await withTenantReadCtx(organizationId, async (tx) => {
+			const preflightError = await runReadTx(async (tx) => {
 				const [patient] = await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -213,7 +208,7 @@ export async function registerSberbankPayRoute(
 				}
 
 				const sberbankOrderId = res.orderId;
-				await withTenantWriteCtx(organizationId, async (tx) => {
+				await runWriteTx(async (tx) => {
 					await acquireSberTxAdvisoryLock(tx, organizationId, sberbankOrderId);
 					await tx
 						.insert(sberbankTransactions)
@@ -243,5 +238,5 @@ export async function registerSberbankPayRoute(
 				});
 			}
 		},
-	);
+	});
 }

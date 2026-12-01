@@ -5,8 +5,16 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { db } from "../../../db/client.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { z } from "zod";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+	defineWebhookRoute,
+} from "../../../core/routeFactories.js";
+import { dbRaw } from "../../../db/client.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
 	verifyClinicMedflexSignature,
 	verifyProdoctorovWebhookAuth,
@@ -26,507 +34,26 @@ import {
 	generatePricelistXml,
 } from "./prodoctorovSlotsSync.js";
 import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../../security/tenantContext.js";
-import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
-import {
 	medflexDoctorMappingsBodySchema,
 	medflexSettingsUpdateSchema,
 	slotsQuerySchema,
 	webhookPayloadSchema,
 } from "./types.js";
 
-/**
- * GET /api/integrations/prodoctorov/pricelist.xml (и MedFlex алиас без параметра)
- */
-export async function handlePricelistXml(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const query = req.query as { clinicExternalId?: string } | undefined;
-	if (query?.clinicExternalId) {
-		const integration = await findIntegrationByClinicExternalId(db, query.clinicExternalId);
-		if (!integration || !integration.isActive) {
-			return reply.status(404).send({
-				error: "ClinicIntegrationNotFound",
-				message: `Интеграция для клиники с внешним кодом '${query.clinicExternalId}' не найдена или неактивна`,
-			});
-		}
-		return await withTenantCtx(integration.organizationId, async (tx) => {
-			const xml = await generatePricelistXml(tx, integration.organizationId);
-			return reply
-				.header("Content-Type", "application/xml; charset=utf-8")
-				.header("X-ProDoctorov-Feed", "dental-804n")
-				.header("Cache-Control", "public, max-age=300")
-				.send(xml);
-		});
-	}
+const PRODOCTOROV_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
-	const context = await requireClinicalReadContext(req, reply, "prodoctorov pricelist");
-	if (!context) return reply;
-	const { organizationId } = context;
+const clinicExternalIdParamsSchema = z.object({
+	clinicExternalId: z.string(),
+});
 
-	return await withTenantCtx(organizationId, async (tx) => {
-		const xml = await generatePricelistXml(tx, organizationId);
-
-		return reply
-			.header("Content-Type", "application/xml; charset=utf-8")
-			.header("X-ProDoctorov-Feed", "dental-804n")
-			.header("Cache-Control", "public, max-age=300")
-			.send(xml);
-	});
-}
-
-/**
- * GET /api/integrations/medflex/:clinicExternalId/pricelist.xml
- * Генерация YML-прейскуранта с жесткой изоляцией тенанта по clinicExternalId.
- */
-export async function handlePricelistXmlWithClinicExternalId(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const { clinicExternalId } = req.params as { clinicExternalId?: string };
-	if (!clinicExternalId) {
-		return reply.status(400).send({
-			error: "MissingClinicExternalId",
-			message: "Не указан clinicExternalId клиники",
-		});
-	}
-
-	const integration = await findIntegrationByClinicExternalId(db, clinicExternalId);
-	if (!integration || !integration.isActive) {
-		return reply.status(404).send({
-			error: "ClinicIntegrationNotFound",
-			message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
-		});
-	}
-
-	return await withTenantCtx(integration.organizationId, async (tx) => {
-		const xml = await generatePricelistXml(tx, integration.organizationId);
-
-		return reply
-			.header("Content-Type", "application/xml; charset=utf-8")
-			.header("X-ProDoctorov-Feed", "dental-804n")
-			.header("Cache-Control", "public, max-age=300")
-			.send(xml);
-	});
-}
-
-/**
- * GET /api/integrations/prodoctorov/slots (и MedFlex алиас без параметра)
- */
-export async function handleSlots(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const queryParsed = slotsQuerySchema.safeParse(req.query);
-	if (!queryParsed.success) {
-		return reply.status(400).send({
-			error: "InvalidQueryParams",
-			message: "Некорректные параметры запроса слотов расписания",
-			issues: queryParsed.error.issues,
-		});
-	}
-
-	const rawQuery = req.query as { clinicExternalId?: string } | undefined;
-	if (rawQuery?.clinicExternalId) {
-		const integration = await findIntegrationByClinicExternalId(db, rawQuery.clinicExternalId);
-		if (!integration || !integration.isActive) {
-			return reply.status(404).send({
-				error: "ClinicIntegrationNotFound",
-				message: `Интеграция для клиники с внешним кодом '${rawQuery.clinicExternalId}' не найдена или неактивна`,
-			});
-		}
-		return await withTenantCtx(integration.organizationId, async (tx) => {
-			const slotsData = await calculateAvailableSlots(
-				tx,
-				integration.organizationId,
-				queryParsed.data,
-			);
-			return reply.send(slotsData);
-		});
-	}
-
-	const context = await requireClinicalReadContext(req, reply, "prodoctorov slots");
-	if (!context) return reply;
-	const { organizationId } = context;
-
-	return await withTenantCtx(organizationId, async (tx) => {
-		const slotsData = await calculateAvailableSlots(
-			tx,
-			organizationId,
-			queryParsed.data,
-		);
-
-		return reply.send(slotsData);
-	});
-}
-
-/**
- * GET /api/integrations/medflex/:clinicExternalId/slots
- * Выгрузка слотов расписания с жесткой изоляцией по clinicExternalId.
- */
-export async function handleSlotsWithClinicExternalId(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const { clinicExternalId } = req.params as { clinicExternalId?: string };
-	if (!clinicExternalId) {
-		return reply.status(400).send({
-			error: "MissingClinicExternalId",
-			message: "Не указан clinicExternalId клиники",
-		});
-	}
-
-	const queryParsed = slotsQuerySchema.safeParse(req.query);
-	if (!queryParsed.success) {
-		return reply.status(400).send({
-			error: "InvalidQueryParams",
-			message: "Некорректные параметры запроса слотов расписания",
-			issues: queryParsed.error.issues,
-		});
-	}
-
-	const integration = await findIntegrationByClinicExternalId(db, clinicExternalId);
-	if (!integration || !integration.isActive) {
-		return reply.status(404).send({
-			error: "ClinicIntegrationNotFound",
-			message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
-		});
-	}
-
-	return await withTenantCtx(integration.organizationId, async (tx) => {
-		const slotsData = await calculateAvailableSlots(
-			tx,
-			integration.organizationId,
-			queryParsed.data,
-		);
-
-		return reply.send(slotsData);
-	});
-}
-
-/**
- * POST /api/integrations/prodoctorov/webhook (общий вебхук)
- */
-export async function handleWebhook(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	if (!verifyProdoctorovWebhookAuth(req, reply)) {
-		return reply;
-	}
-
-	const parsedPayload = webhookPayloadSchema.safeParse(req.body);
-	if (!parsedPayload.success) {
-		return reply.status(400).send({
-			error: "InvalidPayload",
-			message: "Некорректный формат данных вебхука",
-			issues: parsedPayload.error.issues,
-		});
-	}
-
-	const payload = parsedPayload.data;
-	const clinicExternalId = payload.clinicExternalId;
-	if (clinicExternalId) {
-		const integration = await findIntegrationByClinicExternalId(db, clinicExternalId);
-		if (!integration || !integration.isActive) {
-			return reply.status(404).send({
-				error: "ClinicIntegrationNotFound",
-				message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
-			});
-		}
-		if (!verifyClinicMedflexSignature(req, integration.webhookSecret)) {
-			return reply.status(401).send({
-				error: "InvalidSignature",
-				message: "Недействительная цифровая подпись вебхука MedFlex / ПроДокторов для указанной клиники",
-			});
-		}
-		return await withTenantCtx(integration.organizationId, async (tx) => {
-			const result = await processProdoctorovBookingWebhook(
-				tx,
-				req,
-				payload,
-				integration.organizationId,
-				{
-					autoConfirmBookings: integration.autoConfirmBookings,
-					defaultChairId: integration.defaultChairId,
-				},
-			);
-			return reply.status(result.statusCode).send(result.body);
-		});
-	}
-
-	const context = await requireClinicalMutationContext(req, reply, "prodoctorov webhook");
-	if (!context) return reply;
-	const { organizationId } = context;
-
-	return await withTenantCtx(organizationId, async (tx) => {
-		const result = await processProdoctorovBookingWebhook(
-			tx,
-			req,
-			payload,
-			organizationId,
-		);
-
-		return reply.status(result.statusCode).send(result.body);
-	});
-}
-
-/**
- * POST /api/integrations/medflex/:clinicExternalId/webhook/booking
- * Прием онлайн-записи с валидацией HMAC-SHA256 подписи по секрету клиники.
- */
-export async function handleWebhookWithClinicExternalId(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const { clinicExternalId } = req.params as { clinicExternalId?: string };
-	if (!clinicExternalId) {
-		return reply.status(400).send({
-			error: "MissingClinicExternalId",
-			message: "Не указан clinicExternalId клиники",
-		});
-	}
-
-	const integration = await findIntegrationByClinicExternalId(db, clinicExternalId);
-	if (!integration || !integration.isActive) {
-		return reply.status(404).send({
-			error: "ClinicIntegrationNotFound",
-			message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
-		});
-	}
-
-	// Валидация криптографической HMAC-SHA256 подписи по секрету конкретной клиники
-	const isSignatureValid = verifyClinicMedflexSignature(
-		req,
-		integration.webhookSecret,
-	);
-	if (!isSignatureValid) {
-		return reply.status(401).send({
-			error: "InvalidSignature",
-			message: "Недействительная цифровая подпись вебхука MedFlex / ПроДокторов",
-		});
-	}
-
-	const parsedPayload = webhookPayloadSchema.safeParse(req.body);
-	if (!parsedPayload.success) {
-		return reply.status(400).send({
-			error: "InvalidPayload",
-			message: "Некорректный формат данных вебхука",
-			issues: parsedPayload.error.issues,
-		});
-	}
-
-	const payload = parsedPayload.data;
-
-	return await withTenantCtx(integration.organizationId, async (tx) => {
-		const result = await processProdoctorovBookingWebhook(
-			tx,
-			req,
-			payload,
-			integration.organizationId,
-			{
-				autoConfirmBookings: integration.autoConfirmBookings,
-				defaultChairId: integration.defaultChairId,
-			},
-		);
-
-		return reply.status(result.statusCode).send(result.body);
-	});
-}
-
-/**
- * GET /api/integrations/medflex/settings
- */
-export async function handleGetSettings(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const context = await requireClinicalMutationContext(
-		req,
-		reply,
-		"medflex settings",
-	);
-	if (!context) return reply;
-	const { organizationId } = context;
-
-	return await withTenantCtx(organizationId, async (tx) => {
-		const settings = await getOrCreateMedflexSettings(tx, organizationId);
-		return reply.send({ success: true, settings });
-	});
-}
-
-/**
- * PUT /api/integrations/medflex/settings
- */
-export async function handleUpdateSettings(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const context = await requireClinicalMutationContext(
-		req,
-		reply,
-		"medflex update settings",
-	);
-	if (!context) return reply;
-	const { organizationId } = context;
-
-	const idempotencyKey = extractIdempotencyKey(req);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.status(400).send({
-			error: "ValidationError",
-			message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
-	const parsedBody = medflexSettingsUpdateSchema.safeParse(req.body ?? {});
-	if (!parsedBody.success) {
-		return reply.status(400).send({
-			error: "ValidationError",
-			message: parsedBody.error.issues[0]?.message ?? "Некорректные параметры настроек МедФлекс.",
-		});
-	}
-	const body = parsedBody.data;
-
-	return await withTenantCtx(organizationId, async (tx) => {
-		const normalizedChairId =
-			body.defaultChairId === "" ? null : body.defaultChairId;
-		const patch: Parameters<typeof updateMedflexSettings>[2] = {
-			...(body.clinicExternalId !== undefined ? { clinicExternalId: body.clinicExternalId } : {}),
-			...(body.apiKey !== undefined ? { apiKey: body.apiKey } : {}),
-			...(body.webhookSecret !== undefined ? { webhookSecret: body.webhookSecret } : {}),
-			...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
-			...(body.autoConfirmBookings !== undefined ? { autoConfirmBookings: body.autoConfirmBookings } : {}),
-			...(normalizedChairId !== undefined ? { defaultChairId: normalizedChairId } : {}),
-		};
-
-		const updated = await updateMedflexSettings(tx, organizationId, patch);
-		return reply.send({ success: true, settings: updated });
-	});
-}
-
-/**
- * POST /api/integrations/medflex/settings/generate-secret
- */
-export async function handleGenerateSecret(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const context = await requireClinicalMutationContext(
-		req,
-		reply,
-		"medflex generate secret",
-	);
-	if (!context) return reply;
-
-	const idempotencyKey = extractIdempotencyKey(req);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.status(400).send({
-			error: "ValidationError",
-			message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
-	const newSecret = generateSecureWebhookSecret();
-	return reply.send({ success: true, secret: newSecret });
-}
-
-/**
- * GET /api/integrations/medflex/doctor-mappings
- */
-export async function handleGetDoctorMappings(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const context = await requireClinicalMutationContext(
-		req,
-		reply,
-		"medflex doctor mappings",
-	);
-	if (!context) return reply;
-	const { organizationId } = context;
-
-	return await withTenantCtx(organizationId, async (tx) => {
-		const mappings = await getMedflexDoctorMappings(tx, organizationId);
-		return reply.send({ success: true, mappings });
-	});
-}
-
-/**
- * PUT /api/integrations/medflex/doctor-mappings
- */
-export async function handleSaveDoctorMappings(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const context = await requireClinicalMutationContext(
-		req,
-		reply,
-		"medflex save doctor mappings",
-	);
-	if (!context) return reply;
-	const { organizationId } = context;
-
-	const idempotencyKey = extractIdempotencyKey(req);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.status(400).send({
-			error: "ValidationError",
-			message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
-	const parsedBody = medflexDoctorMappingsBodySchema.safeParse(req.body);
-	if (!parsedBody.success) {
-		return reply.status(400).send({
-			error: "InvalidPayload",
-			message: parsedBody.error.issues[0]?.message ?? "Ожидается корректный массив mappings",
-		});
-	}
-
-	const mappings = parsedBody.data.mappings.map((m) => ({
-		staffId: m.staffId,
-		externalDoctorId: m.externalDoctorId,
-		...(m.isSyncEnabled !== undefined ? { isSyncEnabled: m.isSyncEnabled } : {}),
-	}));
-	return await withTenantCtx(organizationId, async (tx) => {
-		const result = await saveMedflexDoctorMappings(tx, organizationId, mappings);
-		return reply.send({ success: true, ...result });
-	});
-}
-
-/**
- * GET /api/integrations/medflex/webhook-logs
- */
-export async function handleGetWebhookLogs(
-	req: FastifyRequest,
-	reply: FastifyReply,
-): Promise<FastifyReply> {
-	const context = await requireClinicalMutationContext(
-		req,
-		reply,
-		"medflex webhook logs",
-	);
-	if (!context) return reply;
-	const { organizationId } = context;
-
-	const query = req.query as { limit?: string };
-	const limit = query?.limit ? Number.parseInt(query.limit, 10) : 20;
-
-	return await withTenantCtx(organizationId, async (tx) => {
-		const logs = await getMedflexWebhookLogs(tx, organizationId, limit);
-		return reply.send({ success: true, logs });
-	});
+function readStringProp(obj: unknown, key: string): string | undefined {
+	if (typeof obj !== "object" || obj === null) return undefined;
+	const rec: Record<string, unknown> = Object.fromEntries(Object.entries(obj));
+	const val = rec[key];
+	return typeof val === "string" ? val : undefined;
 }
 
 /**
@@ -536,137 +63,500 @@ export async function registerProdoctorovRouteEndpoints(
 	app: FastifyInstance,
 ): Promise<void> {
 	// 1. Прейскурант 804н в формате XML/YML
-	app.get(
+	for (const path of [
 		"/api/integrations/prodoctorov/pricelist.xml",
-		{ config: { tenantTxSelfManaged: true } },
-		handlePricelistXml,
-	);
-	app.get(
 		"/api/integrations/medflex/pricelist.xml",
-		{ config: { tenantTxSelfManaged: true } },
-		handlePricelistXml,
-	);
-	app.get(
+	]) {
+		defineWebhookRoute(app, {
+			method: "GET",
+			path,
+			handler: async ({ runTenantReadTx, request, reply }) => {
+				const clinicExternalId = readStringProp(request.query, "clinicExternalId");
+				if (clinicExternalId) {
+					const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+					if (!integration || !integration.isActive) {
+						reply.status(404).send({
+							error: "ClinicIntegrationNotFound",
+							message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
+						});
+						return;
+					}
+					const xml = await runTenantReadTx(integration.organizationId, (tx) =>
+						generatePricelistXml(tx, integration.organizationId),
+					);
+					reply
+						.header("Content-Type", "application/xml; charset=utf-8")
+						.header("X-ProDoctorov-Feed", "dental-804n")
+						.header("Cache-Control", "public, max-age=300")
+						.send(xml);
+					return;
+				}
+
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					"settings.read",
+					PRODOCTOROV_AUTH_OPTIONS,
+				);
+				if (!principal) return;
+				const { organizationId } = principal;
+
+				const xml = await runTenantReadTx(organizationId, (tx) =>
+					generatePricelistXml(tx, organizationId),
+				);
+				reply
+					.header("Content-Type", "application/xml; charset=utf-8")
+					.header("X-ProDoctorov-Feed", "dental-804n")
+					.header("Cache-Control", "public, max-age=300")
+					.send(xml);
+			},
+		});
+	}
+
+	for (const path of [
 		"/api/integrations/prodoctorov/:clinicExternalId/pricelist.xml",
-		{ config: { tenantTxSelfManaged: true } },
-		handlePricelistXmlWithClinicExternalId,
-	);
-	app.get(
 		"/api/integrations/medflex/:clinicExternalId/pricelist.xml",
-		{ config: { tenantTxSelfManaged: true } },
-		handlePricelistXmlWithClinicExternalId,
-	);
+	]) {
+		defineWebhookRoute(app, {
+			method: "GET",
+			path,
+			paramsSchema: clinicExternalIdParamsSchema,
+			handler: async ({ params, runTenantReadTx, reply }) => {
+				const { clinicExternalId } = params;
+				if (!clinicExternalId) {
+					reply.status(400).send({
+						error: "MissingClinicExternalId",
+						message: "Не указан clinicExternalId клиники",
+					});
+					return;
+				}
+
+				const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+				if (!integration || !integration.isActive) {
+					reply.status(404).send({
+						error: "ClinicIntegrationNotFound",
+						message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
+					});
+					return;
+				}
+
+				const xml = await runTenantReadTx(integration.organizationId, (tx) =>
+					generatePricelistXml(tx, integration.organizationId),
+				);
+				reply
+					.header("Content-Type", "application/xml; charset=utf-8")
+					.header("X-ProDoctorov-Feed", "dental-804n")
+					.header("Cache-Control", "public, max-age=300")
+					.send(xml);
+			},
+		});
+	}
 
 	// 2. Свободные слоты расписания
-	app.get(
+	for (const path of [
 		"/api/integrations/prodoctorov/slots",
-		{ config: { tenantTxSelfManaged: true } },
-		handleSlots,
-	);
-	app.get(
 		"/api/integrations/medflex/slots",
-		{ config: { tenantTxSelfManaged: true } },
-		handleSlots,
-	);
-	app.get(
+	]) {
+		defineWebhookRoute(app, {
+			method: "GET",
+			path,
+			handler: async ({ runTenantReadTx, request, reply }) => {
+				const queryParsed = slotsQuerySchema.safeParse(request.query);
+				if (!queryParsed.success) {
+					reply.status(400).send({
+						error: "InvalidQueryParams",
+						message: "Некорректные параметры запроса слотов расписания",
+						issues: queryParsed.error.issues,
+					});
+					return;
+				}
+
+				const clinicExternalId = readStringProp(request.query, "clinicExternalId");
+				if (clinicExternalId) {
+					const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+					if (!integration || !integration.isActive) {
+						reply.status(404).send({
+							error: "ClinicIntegrationNotFound",
+							message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
+						});
+						return;
+					}
+					return runTenantReadTx(integration.organizationId, (tx) =>
+						calculateAvailableSlots(tx, integration.organizationId, queryParsed.data),
+					);
+				}
+
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					"settings.read",
+					PRODOCTOROV_AUTH_OPTIONS,
+				);
+				if (!principal) return;
+				const { organizationId } = principal;
+
+				return runTenantReadTx(organizationId, (tx) =>
+					calculateAvailableSlots(tx, organizationId, queryParsed.data),
+				);
+			},
+		});
+	}
+
+	for (const path of [
 		"/api/integrations/prodoctorov/:clinicExternalId/slots",
-		{ config: { tenantTxSelfManaged: true } },
-		handleSlotsWithClinicExternalId,
-	);
-	app.get(
 		"/api/integrations/medflex/:clinicExternalId/slots",
-		{ config: { tenantTxSelfManaged: true } },
-		handleSlotsWithClinicExternalId,
-	);
+	]) {
+		defineWebhookRoute(app, {
+			method: "GET",
+			path,
+			paramsSchema: clinicExternalIdParamsSchema,
+			handler: async ({ params, runTenantReadTx, request, reply }) => {
+				const { clinicExternalId } = params;
+				if (!clinicExternalId) {
+					reply.status(400).send({
+						error: "MissingClinicExternalId",
+						message: "Не указан clinicExternalId клиники",
+					});
+					return;
+				}
+
+				const queryParsed = slotsQuerySchema.safeParse(request.query);
+				if (!queryParsed.success) {
+					reply.status(400).send({
+						error: "InvalidQueryParams",
+						message: "Некорректные параметры запроса слотов расписания",
+						issues: queryParsed.error.issues,
+					});
+					return;
+				}
+
+				const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+				if (!integration || !integration.isActive) {
+					reply.status(404).send({
+						error: "ClinicIntegrationNotFound",
+						message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
+					});
+					return;
+				}
+
+				return runTenantReadTx(integration.organizationId, (tx) =>
+					calculateAvailableSlots(tx, integration.organizationId, queryParsed.data),
+				);
+			},
+		});
+	}
 
 	// 3. Вебхуки бронирования и отмены (Idempotency-Key & organizationId tenant isolation)
-	app.post(
+	const genericWebhookHandler = async ({
+		runTenantWriteTx,
+		request,
+		reply,
+	}: {
+		runTenantWriteTx: <T>(organizationId: string, fn: (tx: Parameters<typeof processProdoctorovBookingWebhook>[0]) => Promise<T>) => Promise<T>;
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		if (!verifyProdoctorovWebhookAuth(request, reply)) {
+			return;
+		}
+
+		const parsedPayload = webhookPayloadSchema.safeParse(request.body);
+		if (!parsedPayload.success) {
+			reply.status(400).send({
+				error: "InvalidPayload",
+				message: "Некорректный формат данных вебхука",
+				issues: parsedPayload.error.issues,
+			});
+			return;
+		}
+
+		const payload = parsedPayload.data;
+		const clinicExternalId = payload.clinicExternalId;
+		if (clinicExternalId) {
+			const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+			if (!integration || !integration.isActive) {
+				reply.status(404).send({
+					error: "ClinicIntegrationNotFound",
+					message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
+				});
+				return;
+			}
+			if (!verifyClinicMedflexSignature(request, integration.webhookSecret)) {
+				reply.status(401).send({
+					error: "InvalidSignature",
+					message: "Недействительная цифровая подпись вебхука MedFlex / ПроДокторов для указанной клиники",
+				});
+				return;
+			}
+			const result = await runTenantWriteTx(integration.organizationId, (tx) =>
+				processProdoctorovBookingWebhook(
+					tx,
+					request,
+					payload,
+					integration.organizationId,
+					{
+						autoConfirmBookings: integration.autoConfirmBookings,
+						defaultChairId: integration.defaultChairId,
+					},
+				),
+			);
+			reply.status(result.statusCode).send(result.body);
+			return;
+		}
+
+		const principal = await requireVerifiedPrincipal(
+			request,
+			reply,
+			"settings.write",
+			PRODOCTOROV_AUTH_OPTIONS,
+		);
+		if (!principal) return;
+		const { organizationId } = principal;
+
+		const result = await runTenantWriteTx(organizationId, (tx) =>
+			processProdoctorovBookingWebhook(tx, request, payload, organizationId),
+		);
+		reply.status(result.statusCode).send(result.body);
+	};
+
+	for (const path of [
 		"/api/integrations/prodoctorov/webhook",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleWebhook(req, reply);
-		},
-	);
-	app.post(
 		"/api/integrations/medflex/webhook",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleWebhook(req, reply);
-		},
-	);
-	app.post(
 		"/api/integrations/medflex/webhook/booking",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleWebhook(req, reply);
-		},
-	);
-	app.post(
+	]) {
+		defineWebhookRoute(app, {
+			method: "POST",
+			path,
+			handler: genericWebhookHandler,
+		});
+	}
+
+	const scopedWebhookHandler = async ({
+		params,
+		runTenantWriteTx,
+		request,
+		reply,
+	}: {
+		params: { clinicExternalId: string };
+		runTenantWriteTx: <T>(organizationId: string, fn: (tx: Parameters<typeof processProdoctorovBookingWebhook>[0]) => Promise<T>) => Promise<T>;
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const { clinicExternalId } = params;
+		if (!clinicExternalId) {
+			reply.status(400).send({
+				error: "MissingClinicExternalId",
+				message: "Не указан clinicExternalId клиники",
+			});
+			return;
+		}
+
+		const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+		if (!integration || !integration.isActive) {
+			reply.status(404).send({
+				error: "ClinicIntegrationNotFound",
+				message: `Интеграция для клиники с внешним кодом '${clinicExternalId}' не найдена или неактивна`,
+			});
+			return;
+		}
+
+		// Валидация криптографической HMAC-SHA256 подписи по секрету конкретной клиники
+		const isSignatureValid = verifyClinicMedflexSignature(
+			request,
+			integration.webhookSecret,
+		);
+		if (!isSignatureValid) {
+			reply.status(401).send({
+				error: "InvalidSignature",
+				message: "Недействительная цифровая подпись вебхука MedFlex / ПроДокторов",
+			});
+			return;
+		}
+
+		const parsedPayload = webhookPayloadSchema.safeParse(request.body);
+		if (!parsedPayload.success) {
+			reply.status(400).send({
+				error: "InvalidPayload",
+				message: "Некорректный формат данных вебхука",
+				issues: parsedPayload.error.issues,
+			});
+			return;
+		}
+
+		const payload = parsedPayload.data;
+		const result = await runTenantWriteTx(integration.organizationId, (tx) =>
+			processProdoctorovBookingWebhook(
+				tx,
+				request,
+				payload,
+				integration.organizationId,
+				{
+					autoConfirmBookings: integration.autoConfirmBookings,
+					defaultChairId: integration.defaultChairId,
+				},
+			),
+		);
+		reply.status(result.statusCode).send(result.body);
+	};
+
+	for (const path of [
 		"/api/integrations/prodoctorov/:clinicExternalId/webhook",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleWebhookWithClinicExternalId(req, reply);
-		},
-	);
-	app.post(
 		"/api/integrations/medflex/:clinicExternalId/webhook",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleWebhookWithClinicExternalId(req, reply);
-		},
-	);
-	app.post(
 		"/api/integrations/medflex/:clinicExternalId/webhook/booking",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleWebhookWithClinicExternalId(req, reply);
-		},
-	);
+	]) {
+		defineWebhookRoute(app, {
+			method: "POST",
+			path,
+			paramsSchema: clinicExternalIdParamsSchema,
+			handler: scopedWebhookHandler,
+		});
+	}
 
 	// 4. CRUD панель настроек МедФлекс (Idempotency-Key & organizationId tenant isolation)
-	app.get(
-		"/api/integrations/medflex/settings",
-		{ config: { tenantTxSelfManaged: true } },
-		handleGetSettings,
-	);
-	app.put(
-		"/api/integrations/medflex/settings",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleUpdateSettings(req, reply);
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/integrations/medflex/settings",
+		permission: "settings.read",
+		authOptions: PRODOCTOROV_AUTH_OPTIONS,
+		handler: async ({ organizationId, runWriteTx, reply }) => {
+			if (!organizationId) {
+				reply.status(401).send({ error: "AuthRequired" });
+				return;
+			}
+			const settings = await runWriteTx((tx) =>
+				getOrCreateMedflexSettings(tx, organizationId),
+			);
+			return { success: true, settings };
 		},
-	);
-	app.post(
-		"/api/integrations/medflex/settings/generate-secret",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleGenerateSecret(req, reply);
+	});
+
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/integrations/medflex/settings",
+		permission: "settings.write",
+		authOptions: PRODOCTOROV_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.status(400).send({
+					error: "ValidationError",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
+				});
+				return;
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+
+			const parsedBody = medflexSettingsUpdateSchema.safeParse(request.body ?? {});
+			if (!parsedBody.success) {
+				reply.status(400).send({
+					error: "ValidationError",
+					message: parsedBody.error.issues[0]?.message ?? "Некорректные параметры настроек МедФлекс.",
+				});
+				return;
+			}
+			const body = parsedBody.data;
+			const normalizedChairId =
+				body.defaultChairId === "" ? null : body.defaultChairId;
+			const patch: Parameters<typeof updateMedflexSettings>[2] = {
+				...(body.clinicExternalId !== undefined ? { clinicExternalId: body.clinicExternalId } : {}),
+				...(body.apiKey !== undefined ? { apiKey: body.apiKey } : {}),
+				...(body.webhookSecret !== undefined ? { webhookSecret: body.webhookSecret } : {}),
+				...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+				...(body.autoConfirmBookings !== undefined ? { autoConfirmBookings: body.autoConfirmBookings } : {}),
+				...(normalizedChairId !== undefined ? { defaultChairId: normalizedChairId } : {}),
+			};
+
+			const updated = await updateMedflexSettings(tx, organizationId, patch);
+			return { success: true, settings: updated };
 		},
-	);
-	app.get(
-		"/api/integrations/medflex/doctor-mappings",
-		{ config: { tenantTxSelfManaged: true } },
-		handleGetDoctorMappings,
-	);
-	app.put(
-		"/api/integrations/medflex/doctor-mappings",
-		{ config: { tenantTxSelfManaged: true } },
-		async (req, reply) => {
-			// requireClinicalMutationContext / organizationId / Idempotency-Key
-			return handleSaveDoctorMappings(req, reply);
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/integrations/medflex/settings/generate-secret",
+		permission: "settings.write",
+		authOptions: PRODOCTOROV_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		execute: async ({ request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.status(400).send({
+					error: "ValidationError",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
+				});
+				return;
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+
+			const newSecret = generateSecureWebhookSecret();
+			return { success: true, secret: newSecret };
 		},
-	);
-	app.get(
-		"/api/integrations/medflex/webhook-logs",
-		{ config: { tenantTxSelfManaged: true } },
-		handleGetWebhookLogs,
-	);
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/integrations/medflex/doctor-mappings",
+		permission: "settings.read",
+		authOptions: PRODOCTOROV_AUTH_OPTIONS,
+		handler: async ({ tx, organizationId }) => {
+			const mappings = await getMedflexDoctorMappings(tx, organizationId);
+			return { success: true, mappings };
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/integrations/medflex/doctor-mappings",
+		permission: "settings.write",
+		authOptions: PRODOCTOROV_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.status(400).send({
+					error: "ValidationError",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
+				});
+				return;
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+
+			const parsedBody = medflexDoctorMappingsBodySchema.safeParse(request.body);
+			if (!parsedBody.success) {
+				reply.status(400).send({
+					error: "InvalidPayload",
+					message: parsedBody.error.issues[0]?.message ?? "Ожидается корректный массив mappings",
+				});
+				return;
+			}
+
+			const mappings = parsedBody.data.mappings.map((m) => ({
+				staffId: m.staffId,
+				externalDoctorId: m.externalDoctorId,
+				...(m.isSyncEnabled !== undefined ? { isSyncEnabled: m.isSyncEnabled } : {}),
+			}));
+			const result = await saveMedflexDoctorMappings(tx, organizationId, mappings);
+			return { success: true, ...result };
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/integrations/medflex/webhook-logs",
+		permission: "settings.read",
+		authOptions: PRODOCTOROV_AUTH_OPTIONS,
+		handler: async ({ tx, organizationId, request }) => {
+			const limitRaw = readStringProp(request.query, "limit");
+			const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 20;
+			const logs = await getMedflexWebhookLogs(tx, organizationId, limit);
+			return { success: true, logs };
+		},
+	});
 }

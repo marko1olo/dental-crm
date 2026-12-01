@@ -62,14 +62,18 @@ const chunkUploadSessionSchema = z.object({
 	uploadedChunks: z.array(z.number().int().nonnegative()),
 });
 
-const uploadIdParamsSchema = z.object({
-	uploadId: z.string().trim().uuid(),
-});
+const uploadIdParamsSchema = z
+	.object({
+		uploadId: z.string().trim().uuid(),
+	})
+	.strict();
 
-const chunkPartQuerySchema = z.object({
-	index: z.string().optional(),
-	sha256: z.string().optional(),
-});
+const chunkPartQuerySchema = z
+	.object({
+		index: z.string().optional(),
+		sha256: z.string().optional(),
+	})
+	.strict();
 
 interface ChunkUploadSession {
 	readonly uploadId: string;
@@ -372,7 +376,14 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 					});
 				}
 				const parsedQuery = chunkPartQuerySchema.safeParse(request.query ?? {});
-				const query = parsedQuery.success ? parsedQuery.data : {};
+				if (!parsedQuery.success) {
+					return reply.status(400).send({
+						error: "ValidationError",
+						message: "Некорректные параметры запроса фрагмента снимка.",
+						issues: parsedQuery.error.issues,
+					});
+				}
+				const query = parsedQuery.data;
 				const { uploadId } = parsedParams.data;
 
 				let session: ChunkUploadSession | null = null;

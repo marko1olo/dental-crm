@@ -74,30 +74,25 @@ export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 		permission: "settings.write",
 		authOptions: workflowAuthOptions,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => {
+		bodySchema: createWorkflowSchema,
+		handler: async ({ tx, organizationId, body, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.status(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
-				});
+				};
 			}
 
-			const parsed = createWorkflowSchema.safeParse(request.body);
-			if (!parsed.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parsed.error.issues.map((i) => i.message).join("; "),
-				});
-			}
-
-			const { name, definition, trigger: rawTrigger, active } = parsed.data;
+			const { name, definition, trigger: rawTrigger, active } = body;
 
 			let parsedDefinition: unknown = definition;
 			if (typeof definition === "string") {
 				try {
 					parsedDefinition = JSON.parse(definition);
-				} catch {
+				} catch (err: unknown) {
+					request.log.debug({ err }, "[clinicWorkflows] Definition is plain string, keeping raw value");
 					parsedDefinition = definition;
 				}
 			}
@@ -116,10 +111,11 @@ export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 				.returning();
 
 			if (!created) {
-				return reply.status(500).send({
+				reply.status(500);
+				return {
 					error: "InternalServerError",
 					message: "Не удалось создать сценарий автоматизации.",
-				});
+				};
 			}
 
 			if (idempotencyKey) {
@@ -142,39 +138,26 @@ export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 		permission: "settings.write",
 		authOptions: workflowAuthOptions,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => {
+		paramsSchema: workflowParamsSchema,
+		bodySchema: toggleWorkflowBodySchema,
+		handler: async ({ tx, organizationId, params, body, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.status(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
-				});
+				};
 			}
 
-			const params = workflowParamsSchema.safeParse(request.params);
-			if (!params.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: "Некорректный ID сценария.",
-				});
-			}
-
-			const body = toggleWorkflowBodySchema.safeParse(request.body ?? {});
-			if (!body.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: "Некорректные параметры переключения сценария.",
-					details: body.error.format(),
-				});
-			}
-			const requestedActive = body.data?.active;
+			const requestedActive = body?.active;
 
 			const [existing] = await tx
 				.select()
 				.from(clinicWorkflows)
 				.where(
 					and(
-						eq(clinicWorkflows.id, params.data.id),
+						eq(clinicWorkflows.id, params.id),
 						eq(clinicWorkflows.organizationId, organizationId),
 					),
 				)
@@ -182,10 +165,11 @@ export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 				.limit(1);
 
 			if (!existing) {
-				return reply.status(404).send({
+				reply.status(404);
+				return {
 					error: "WorkflowNotFound",
 					message: "Сценарий автоматизации не найден.",
-				});
+				};
 			}
 
 			const nextActive = typeof requestedActive === "boolean" ? requestedActive : !existing.active;
@@ -198,17 +182,18 @@ export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 				})
 				.where(
 					and(
-						eq(clinicWorkflows.id, params.data.id),
+						eq(clinicWorkflows.id, params.id),
 						eq(clinicWorkflows.organizationId, organizationId),
 					),
 				)
 				.returning();
 
 			if (!updated) {
-				return reply.status(404).send({
+				reply.status(404);
+				return {
 					error: "WorkflowNotFound",
 					message: "Сценарий автоматизации не найден.",
-				});
+				};
 			}
 
 			if (idempotencyKey) {
@@ -230,30 +215,25 @@ export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 		permission: "settings.write",
 		authOptions: workflowAuthOptions,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId, request, reply }) => {
-			const params = workflowParamsSchema.safeParse(request.params);
-			if (!params.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: "Некорректный ID сценария.",
-				});
-			}
-
+		paramsSchema: workflowParamsSchema,
+		validationErrorMessage: "Некорректный ID сценария.",
+		handler: async ({ tx, organizationId, params, reply }) => {
 			const [deleted] = await tx
 				.delete(clinicWorkflows)
 				.where(
 					and(
-						eq(clinicWorkflows.id, params.data.id),
+						eq(clinicWorkflows.id, params.id),
 						eq(clinicWorkflows.organizationId, organizationId),
 					),
 				)
 				.returning({ id: clinicWorkflows.id });
 
 			if (!deleted) {
-				return reply.status(404).send({
+				reply.status(404);
+				return {
 					error: "WorkflowNotFound",
 					message: "Сценарий автоматизации не найден.",
-				});
+				};
 			}
 
 			return { ok: true, deleted: true, id: deleted.id };

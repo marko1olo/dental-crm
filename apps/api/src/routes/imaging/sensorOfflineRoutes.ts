@@ -1,17 +1,11 @@
 import { open, readFile, unlink } from "node:fs/promises";
-import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ImagingStudyKind } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireOrganizationId } from "../../security/identity.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
-import { parseImagingPayload } from "./imagingHelpers.js";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-} from "../../accessGuard.js";
 import { patients, xrayScans } from "../../db/schema.js";
-import { withTenantCtx } from "../../db/rls.js";
 import { createImagingStudyInDb } from "../../db/imagingQuery.js";
 import { parseDicomHeader } from "./dicomParsing.js";
 import { registerChunkedUploadRoutes } from "./chunkedUploadRoutes.js";
@@ -23,6 +17,72 @@ import {
 	TenantIsolationError,
 } from "../../services/imaging/localPacsStorageService.js";
 import { decodeServerHeicImage } from "../../services/imaging/serverHeicDecoder.js";
+
+interface MultipartUploadPart {
+	file: NodeJS.ReadableStream;
+	filename: string;
+	fields?: Record<string, unknown>;
+}
+
+function hasMultipartFileUpload(
+	request: FastifyRequest,
+): request is FastifyRequest & {
+	isMultipart: () => boolean;
+	file: () => Promise<MultipartUploadPart | undefined>;
+} {
+	return (
+		"isMultipart" in request &&
+		typeof request.isMultipart === "function" &&
+		"file" in request &&
+		typeof request.file === "function"
+	);
+}
+
+function isReadableStreamCandidate(value: unknown): value is NodeJS.ReadableStream {
+	return (
+		value !== null &&
+		typeof value === "object" &&
+		"pipe" in value &&
+		typeof value.pipe === "function"
+	);
+}
+
+function readMultipartFieldString(
+	fields: Record<string, unknown> | undefined,
+	key: string,
+): string {
+	if (!fields || !Object.prototype.hasOwnProperty.call(fields, key)) return "";
+	const entry = fields[key];
+	if (entry !== null && typeof entry === "object" && "value" in entry && entry.value != null) {
+		return String(entry.value);
+	}
+	return "";
+}
+
+function readQueryString(query: unknown, key: string): string {
+	if (query === null || typeof query !== "object") return "";
+	const descriptors = Object.entries(query);
+	for (const [k, v] of descriptors) {
+		if (k === key && typeof v === "string") return v;
+	}
+	return "";
+}
+
+function readHeaderString(
+	headers: FastifyRequest["headers"],
+	key: string,
+): string {
+	const val = headers[key];
+	if (typeof val === "string") return val;
+	if (Array.isArray(val) && typeof val[0] === "string") return val[0];
+	return "";
+}
+
+const studyIdParamsSchema = z
+	.object({
+		studyId: z.string().trim().min(1),
+	})
+	.strict();
 
 export function normalizeImagingStudyKind(raw: string | undefined): ImagingStudyKind {
 	const val = (raw || "").toLowerCase().trim();
@@ -70,88 +130,99 @@ const registerLocalStudyBodySchema = z
 	.strict();
 
 export async function registerSensorOfflineRoutes(app: FastifyInstance) {
-	app.post(
-		"/api/imaging/local-offline/register",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "register local radiology scan"))) {
-			return;
-		}
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return;
+	const sensorAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	};
+	const sensorReadPermission = {
+		anyOf: ["clinical.read", "workstation.read"],
+	} as const;
+	const sensorWritePermission = {
+		anyOf: ["clinical.write", "workstation.write"],
+	} as const;
 
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.status(400).send({
-				error: "InvalidIdempotencyKey",
-				message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-
-		const parseResult = registerLocalStudyBodySchema.safeParse(request.body);
-		if (!parseResult.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: parseResult.error.issues[0]?.message || "Ошибка валидации параметров снимка",
-				issues: parseResult.error.issues,
-			});
-		}
-		const data = parseResult.data;
-
-		const [patient] = await withTenantCtx(organizationId, async (tx) =>
-			tx
-				.select({ id: patients.id })
-				.from(patients)
-				.where(and(eq(patients.organizationId, organizationId), eq(patients.id, data.patientId)))
-				.limit(1),
-		);
-		if (!patient) {
-			return reply.status(404).send({
-				error: "PatientNotFound",
-				message: "Пациент не найден в организации клиники",
-			});
-		}
-
-		// Security: Validate file path within tenant storage jail or sanitized local workstation scan path
-		try {
-			LocalPacsStorageService.validateAndResolveLocalFilePath(organizationId, data.localFilePath);
-		} catch (err) {
-			if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
-				return reply.status(403).send({
-					error: "ImagingStorageAccessDenied",
-					message: err.message,
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/local-offline/register",
+		permission: sensorWritePermission,
+		authOptions: sensorAuthOptions,
+		handler: async ({ organizationId, runReadTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "Unauthorized" });
+			}
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				return reply.status(400).send({
+					error: "InvalidIdempotencyKey",
+					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
 				});
 			}
-			return reply.status(400).send({
-				error: "InvalidPath",
-				message: err instanceof Error ? err.message : "Недопустимый путь к файлу снимка",
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+
+			const parseResult = registerLocalStudyBodySchema.safeParse(request.body);
+			if (!parseResult.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: parseResult.error.issues[0]?.message || "Ошибка валидации параметров снимка",
+					issues: parseResult.error.issues,
+				});
+			}
+			const data = parseResult.data;
+
+			const [patient] = await runReadTx((tx) =>
+				tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, organizationId), eq(patients.id, data.patientId)))
+					.limit(1),
+			);
+			if (!patient) {
+				return reply.status(404).send({
+					error: "PatientNotFound",
+					message: "Пациент не найден в организации клиники",
+				});
+			}
+
+			// Security: Validate file path within tenant storage jail or sanitized local workstation scan path
+			try {
+				LocalPacsStorageService.validateAndResolveLocalFilePath(organizationId, data.localFilePath);
+			} catch (err) {
+				if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
+					return reply.status(403).send({
+						error: "ImagingStorageAccessDenied",
+						message: err.message,
+					});
+				}
+				return reply.status(400).send({
+					error: "InvalidPath",
+					message: err instanceof Error ? err.message : "Недопустимый путь к файлу снимка",
+				});
+			}
+
+			const result = await LocalPacsStorageService.registerLocalRadiologyScan({
+				organizationId,
+				patientId: data.patientId,
+				visitId: data.visitId,
+				doctorId: data.doctorId || undefined,
+				kind: normalizeImagingStudyKind(data.kind),
+				title: data.title || `Снимок ${data.kind.toUpperCase()}`,
+				toothCode: data.toothCode,
+				region: data.region,
+				localFilePath: data.localFilePath,
+				fileSizeBytes: data.fileSizeBytes,
+				dicomStudyUid: data.dicomStudyUid || undefined,
+				dicomSeriesUid: data.dicomSeriesUid || undefined,
+				dicomSopInstanceUid: data.dicomSopInstanceUid || undefined,
+				localThumbnailDataUri: data.localThumbnailDataUri || undefined,
 			});
-		}
 
-		const result = await LocalPacsStorageService.registerLocalRadiologyScan({
-			organizationId,
-			patientId: data.patientId,
-			visitId: data.visitId,
-			doctorId: data.doctorId || undefined,
-			kind: normalizeImagingStudyKind(data.kind),
-			title: data.title || `Снимок ${data.kind.toUpperCase()}`,
-			toothCode: data.toothCode,
-			region: data.region,
-			localFilePath: data.localFilePath,
-			fileSizeBytes: data.fileSizeBytes,
-			dicomStudyUid: data.dicomStudyUid || undefined,
-			dicomSeriesUid: data.dicomSeriesUid || undefined,
-			dicomSopInstanceUid: data.dicomSopInstanceUid || undefined,
-			localThumbnailDataUri: data.localThumbnailDataUri || undefined,
-		});
-
-		return reply.status(201).send({
-			success: true,
-			...result,
-		});
+			return reply.status(201).send({
+				success: true,
+				...result,
+			});
+		},
 	});
 
 	/**
@@ -159,19 +230,16 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 	 * Streams upload of radiology scans, RVG, CBCT, OPG, HEIC, PNG, JPEG with on-the-fly magic bytes verification
 	 * and zero memory leaks for multi-gigabyte scans.
 	 */
-	app.post(
-		"/api/imaging/upload",
-		{
-			bodyLimit: Number(process.env.DICOM_BODY_LIMIT_BYTES ?? 2 * 1024 * 1024 * 1024),
-			config: { tenantTxSelfManaged: true },
-		},
-		async (request: FastifyRequest, reply: FastifyReply) => {
-			if (!(await requireClinicalMutationAccess(request, reply, "upload radiology scan"))) {
-				return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/upload",
+		permission: sensorWritePermission,
+		authOptions: sensorAuthOptions,
+		bodyLimit: Number(process.env.DICOM_BODY_LIMIT_BYTES ?? 2 * 1024 * 1024 * 1024),
+		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "Unauthorized" });
 			}
-			const organizationId = requireOrganizationId(request, reply);
-			if (!organizationId) return;
-
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.status(400).send({
@@ -193,18 +261,8 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 			let visitId: string | undefined;
 
 			// Handle multipart or raw stream
-			type MultipartRequestCandidate = FastifyRequest & {
-				isMultipart?: () => boolean;
-				file?: () => Promise<{
-					file: NodeJS.ReadableStream;
-					filename: string;
-					fields?: Record<string, { value?: unknown }>;
-				} | undefined>;
-			};
-			const reqMulti = request as MultipartRequestCandidate;
-			const isMulti = typeof reqMulti.isMultipart === "function" && reqMulti.isMultipart();
-			if (isMulti && typeof reqMulti.file === "function") {
-				const part = await reqMulti.file();
+			if (hasMultipartFileUpload(request) && request.isMultipart()) {
+				const part = await request.file();
 				if (!part) {
 					return reply.status(400).send({
 						error: "MissingFilePayload",
@@ -213,32 +271,39 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 				}
 				fileStream = part.file;
 				filename = part.filename;
-				const fields = (part.fields || {}) as Record<string, { value?: unknown }>;
-				patientId = String(fields.patientId?.value || "");
-				kind = normalizeImagingStudyKind(fields.kind?.value ? String(fields.kind.value) : "cbct");
-				title = String(fields.title?.value || "");
-				toothCode = fields.toothCode?.value ? String(fields.toothCode.value) : undefined;
-				region = fields.region?.value ? String(fields.region.value) : undefined;
-				visitId = fields.visitId?.value ? String(fields.visitId.value) : undefined;
+				const fields = part.fields;
+				patientId = readMultipartFieldString(fields, "patientId");
+				kind = normalizeImagingStudyKind(
+					readMultipartFieldString(fields, "kind") || "cbct",
+				);
+				title = readMultipartFieldString(fields, "title");
+				toothCode = readMultipartFieldString(fields, "toothCode") || undefined;
+				region = readMultipartFieldString(fields, "region") || undefined;
+				visitId = readMultipartFieldString(fields, "visitId") || undefined;
 			} else {
-				const query = (request.query || {}) as Record<string, string>;
-				patientId = query.patientId || (request.headers["x-patient-id"] as string) || "";
-				kind = normalizeImagingStudyKind(query.kind || (request.headers["x-study-kind"] as string) || "cbct");
-				title = query.title || (request.headers["x-study-title"] as string) || "";
-				toothCode = query.toothCode || undefined;
-				region = query.region || undefined;
-				visitId = query.visitId || undefined;
-				filename = query.filename || (request.headers["x-file-name"] as string) || "scan.dcm";
+				patientId =
+					readQueryString(request.query, "patientId") ||
+					readHeaderString(request.headers, "x-patient-id");
+				kind = normalizeImagingStudyKind(
+					readQueryString(request.query, "kind") ||
+						readHeaderString(request.headers, "x-study-kind") ||
+						"cbct",
+				);
+				title =
+					readQueryString(request.query, "title") ||
+					readHeaderString(request.headers, "x-study-title");
+				toothCode = readQueryString(request.query, "toothCode") || undefined;
+				region = readQueryString(request.query, "region") || undefined;
+				visitId = readQueryString(request.query, "visitId") || undefined;
+				filename =
+					readQueryString(request.query, "filename") ||
+					readHeaderString(request.headers, "x-file-name") ||
+					"scan.dcm";
 				if (Buffer.isBuffer(request.body)) {
 					const { Readable } = await import("node:stream");
 					fileStream = Readable.from(request.body);
-				} else if (
-					request.body !== null &&
-					typeof request.body === "object" &&
-					"pipe" in request.body &&
-					typeof (request.body as { pipe: unknown }).pipe === "function"
-				) {
-					fileStream = request.body as NodeJS.ReadableStream;
+				} else if (isReadableStreamCandidate(request.body)) {
+					fileStream = request.body;
 				} else {
 					fileStream = request.raw;
 				}
@@ -258,7 +323,7 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 			}
 
 			// Validate patient ownership inside tenant context
-			const [patient] = await withTenantCtx(organizationId, async (tx) =>
+			const [patient] = await runReadTx((tx) =>
 				tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -328,7 +393,7 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 				}
 
 				const studyTitle = title.trim() || `Снимок ${kind.toUpperCase()}`;
-				const study = await withTenantCtx(organizationId, async (tx) => {
+				const study = await runWriteTx(async (tx) => {
 					const createdStudy = await createImagingStudyInDb(
 						organizationId,
 						{
@@ -426,30 +491,33 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 				});
 			}
 		},
-	);
+	});
 
 	/**
 	 * GET /api/imaging/local-offline/studies/:studyId
 	 * Retrieves local radiology study state for doctor consultation.
 	 */
-	app.get<{ Params: { studyId: string } }>(
-		"/api/imaging/local-offline/studies/:studyId",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			if (!(await requireClinicalReadAccess(request, reply, "get local radiology study"))) {
-				return;
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/imaging/local-offline/studies/:studyId",
+		permission: sensorReadPermission,
+		authOptions: sensorAuthOptions,
+		handler: async ({ organizationId, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "Unauthorized" });
 			}
-			const organizationId = requireOrganizationId(request, reply);
-			if (!organizationId) return;
-
-			const { studyId } = request.params;
+			const paramsParsed = studyIdParamsSchema.safeParse(request.params ?? {});
+			const studyId = paramsParsed.success ? paramsParsed.data.studyId : "";
 			if (!isValidUuid(studyId)) {
 				return reply.status(400).send({
 					error: "InvalidStudyId",
 					message: "Некорректный UUID снимка.",
 				});
 			}
-			const study = await LocalPacsStorageService.getLocalStudyForConsultation(organizationId, studyId);
+			const study = await LocalPacsStorageService.getLocalStudyForConsultation(
+				organizationId,
+				studyId,
+			);
 
 			if (!study) {
 				return reply.status(404).send({
@@ -463,77 +531,78 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 				study,
 			});
 		},
-	);
+	});
 
 	/**
 	 * POST /api/imaging/local-offline/sync-queue
 	 * Queues background asynchronous cloud sync for large CBCT scans without blocking consultation.
 	 */
-
 	const syncQueueBodySchema = z
 		.object({
 			studyId: z.string().uuid("Некорректный UUID снимка"),
 		})
 		.strict();
 
-	app.post(
-		"/api/imaging/local-offline/sync-queue",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "queue local study sync"))) {
-			return;
-		}
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/local-offline/sync-queue",
+		permission: sensorWritePermission,
+		authOptions: sensorAuthOptions,
+		handler: async ({ organizationId, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "Unauthorized" });
+			}
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				return reply.status(400).send({
+					error: "InvalidIdempotencyKey",
+					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
+				});
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
 
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.status(400).send({
-				error: "InvalidIdempotencyKey",
-				message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
+			const parsedBody = syncQueueBodySchema.safeParse(request.body);
+			if (!parsedBody.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: parsedBody.error.issues[0]?.message || "Необходимо указать корректный UUID studyId",
+				});
+			}
+			const { studyId } = parsedBody.data;
 
-		const parsedBody = syncQueueBodySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: parsedBody.error.issues[0]?.message || "Необходимо указать корректный UUID studyId",
-			});
-		}
-		const { studyId } = parsedBody.data;
+			const result = await LocalPacsStorageService.queueCloudSync(
+				studyId,
+				organizationId,
+			);
 
-		const result = await LocalPacsStorageService.queueCloudSync(studyId, organizationId);
-
-		return reply.status(200).send(result);
+			return reply.status(200).send(result);
+		},
 	});
 
 	/**
 	 * GET /api/imaging/local-offline/sync-status
 	 * Returns queue of local studies and their cloud sync status.
 	 */
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/imaging/local-offline/sync-status",
+		permission: sensorReadPermission,
+		authOptions: sensorAuthOptions,
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "Unauthorized" });
+			}
+			const pending = await LocalPacsStorageService.listPendingSyncs(organizationId);
 
-	app.get(
-		"/api/imaging/local-offline/sync-status",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
-		if (!(await requireClinicalReadAccess(request, reply, "get local sync status"))) {
-			return;
-		}
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return;
-
-		const pending = await LocalPacsStorageService.listPendingSyncs(organizationId);
-
-		return reply.status(200).send({
-			success: true,
-			organizationId,
-			items: pending,
-			total: pending.length,
-		});
+			return reply.status(200).send({
+				success: true,
+				organizationId,
+				items: pending,
+				total: pending.length,
+			});
+		},
 	});
 
 	await registerChunkedUploadRoutes(app);

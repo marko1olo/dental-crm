@@ -23,6 +23,7 @@ export interface RequestIdentity {
 	verified: boolean;
 	clinicalRole?: string | null;
 	canSignMedicalRecords?: boolean;
+	isMedicalWorker?: boolean | undefined;
 	specialties?: string[] | null;
 }
 

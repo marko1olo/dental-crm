@@ -23,7 +23,7 @@ export function detectTelephonyProvider(
 		eventStr.includes("gravitel") ||
 		data.gravitel_call_id ||
 		data.provider === "gravitel" ||
-		(data as Record<string, unknown>).gravitel
+		data.gravitel
 	) {
 		return "gravitel";
 	}
@@ -32,7 +32,7 @@ export function detectTelephonyProvider(
 		eventStr.includes("mts") ||
 		data.voice_call_id ||
 		data.provider === "mts_exolve" ||
-		(data as Record<string, unknown>).exolve
+		data.exolve
 	) {
 		return "mts_exolve";
 	}

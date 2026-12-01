@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
-import { createHash } from "node:crypto";
 import test from "node:test";
+import { buildOutboxDedupeKey } from "../../routes/outbox/outboxDispatcher.js";
 import {
 	isForbiddenPrivateIp,
 	normalizePhoneNumber,
@@ -57,11 +57,43 @@ test("validateSsrfSafeRecordingUrl blocks invalid protocols and dangerous hostna
 
 test("Outbox deduplication key hash creates stable keys across rapid repeat clicks within the same minute", () => {
 	const body = "Уважаемый Иван Иванович, напоминаем о приёме завтра в 10:00";
-	const bodyHash = createHash("sha256").update(body).digest("hex").slice(0, 16);
-	const timeBucket = Math.floor(Date.now() / 60000);
-
-	const dedupeKey1 = `manual:patient-123:sms:reminder:${bodyHash}:${timeBucket}`;
-	const dedupeKey2 = `manual:patient-123:sms:reminder:${bodyHash}:${timeBucket}`;
+	const sameBucketMs = 1_760_000_040_100;
+	const dedupeKey1 = buildOutboxDedupeKey(
+		{
+			patientId: "patient-123",
+			channel: "sms",
+			intent: "payment_reminder",
+			body,
+		},
+		sameBucketMs,
+	);
+	const dedupeKey2 = buildOutboxDedupeKey(
+		{
+			patientId: "patient-123",
+			channel: "sms",
+			intent: "payment_reminder",
+			body,
+		},
+		sameBucketMs + 15_000,
+	);
+	const nextMinuteKey = buildOutboxDedupeKey(
+		{
+			patientId: "patient-123",
+			channel: "sms",
+			intent: "payment_reminder",
+			body,
+		},
+		sameBucketMs + 60_000,
+	);
+	const explicitKey = buildOutboxDedupeKey({
+		patientId: "patient-123",
+		channel: "sms",
+		intent: "payment_reminder",
+		body,
+		dedupeKey: "manual-explicit-key",
+	});
 
 	assert.equal(dedupeKey1, dedupeKey2);
+	assert.notEqual(dedupeKey1, nextMinuteKey);
+	assert.equal(explicitKey, "manual-explicit-key");
 });

@@ -4,8 +4,9 @@ import {
 	denteTelegramWebhookResponseSchema,
 	denteTelegramWebhookUpdateSchema,
 } from "@dental/shared";
-import { namedDevelopmentModeActive } from "../../accessGuard.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { defineWebhookRoute } from "../../core/routeFactories.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { safeLogError } from "../../observability/logger.js";
 import {
 	inMemoryDomainState,
@@ -551,7 +552,7 @@ export async function handleWebhook(
 
 	let domainState: DomainState;
 	try {
-		domainState = await withTenantCtx(runtime.organizationId, async () =>
+		domainState = await withTenantReadCtx(runtime.organizationId, async () =>
 			hydrateTelegramDomainState(request, runtime.organizationId, routeOptions),
 		);
 	} catch (err) {
@@ -615,19 +616,26 @@ export async function registerTelegramWebhookRoutes(
 		};
 	});
 
-	const options = { bodyLimit: 256 * 1024, config: { tenantTxSelfManaged: true } };
-	const routeHandler = (request: FastifyRequest, reply: FastifyReply) =>
-		handleWebhook(request, reply, routeOptions);
-	// door-validation: none — Delegated to handleWebhook which validates request.body via denteTelegramWebhookUpdateSchema
-	app.post("/api/telegram/webhook", options, routeHandler);
-	// door-validation: none — Delegated to handleWebhook which validates request.body via denteTelegramWebhookUpdateSchema
-	app.post(
-		"/api/telegram/webhook/:organizationId/:botConfigId",
-		options,
-		routeHandler,
-	);
-	// door-validation: none — Delegated to handleWebhook which validates request.body via denteTelegramWebhookUpdateSchema
-	app.post("/api/telegram/webhook/:organizationId", options, routeHandler);
-	// door-validation: none — Delegated to handleWebhook which validates request.body via denteTelegramWebhookUpdateSchema
-	app.post("/api/telegram/webhook/token/:botTokenHash", options, routeHandler);
+	const registerWebhookPost = (path: string): void => {
+		defineWebhookRoute(app, {
+			method: "POST",
+			path,
+			verifySignature: async (request, reply) => {
+				const contentLength = Number(request.headers["content-length"] ?? 0);
+				if (Number.isFinite(contentLength) && contentLength > 256 * 1024) {
+					reply.code(413).send({
+						error: "PayloadTooLarge",
+						message: "Размер тела Telegram webhook превышает 256 КБ.",
+					});
+					return false;
+				}
+				return true;
+			},
+			handler: ({ request, reply }) => handleWebhook(request, reply, routeOptions),
+		});
+	};
+	registerWebhookPost("/api/telegram/webhook");
+	registerWebhookPost("/api/telegram/webhook/:organizationId/:botConfigId");
+	registerWebhookPost("/api/telegram/webhook/:organizationId");
+	registerWebhookPost("/api/telegram/webhook/token/:botTokenHash");
 }

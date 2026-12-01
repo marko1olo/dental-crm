@@ -17,6 +17,20 @@ import { testConnectionSchema } from "./schemas.js";
 const logger = createApiLogger("messengersOverview");
 const PROBE_TIMEOUT_MS = 8000;
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function safeReadProbeJson(res: Response, channelLabel: string): Promise<Record<string, unknown> | null> {
+	try {
+		const raw: unknown = await res.json();
+		return isPlainRecord(raw) ? raw : null;
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), channelLabel, status: res.status }, "Omnichannel probe response JSON parse failed");
+		return null;
+	}
+}
+
 type ProbeTarget =
 	| { kind: "unconfigured"; label: string; reason: string }
 	| { kind: "error"; label: string; reason: string }
@@ -232,20 +246,19 @@ async function runExternalConnectionProbe(
 	switch (target.kind) {
 		case "telegram_bot": {
 			const res = await fetch(`https://api.telegram.org/bot${target.token}/getMe`, { signal });
-			const json = (await res.json().catch(() => null)) as {
-				ok?: boolean;
-				description?: string;
-				result?: { username?: string };
-			} | null;
-			if (!res.ok || !json?.ok) {
+			const json = await safeReadProbeJson(res, "telegram_bot");
+			const description = typeof json?.description === "string" ? json.description : undefined;
+			const resultObj = isPlainRecord(json?.result) ? json.result : null;
+			const username = typeof resultObj?.username === "string" ? resultObj.username : undefined;
+			if (!res.ok || json?.ok !== true) {
 				return {
 					ok: false,
-					message: json?.description
-						? `Telegram Bot API отклонил токен: ${json.description}`
+					message: description
+						? `Telegram Bot API отклонил токен: ${description}`
 						: `Telegram Bot API ответил HTTP ${res.status}`,
 				};
 			}
-			const botName = json.result?.username ? `@${json.result.username}` : "бот";
+			const botName = username ? `@${username}` : "бот";
 			return {
 				ok: true,
 				message: `Связь с Telegram (${botName}) подтверждена. HTTP ${res.status} OK.`,
@@ -259,12 +272,11 @@ async function runExternalConnectionProbe(
 				v: "5.199",
 			});
 			const res = await fetch(`https://api.vk.com/method/groups.getById?${params.toString()}`, { signal });
-			const json = (await res.json().catch(() => null)) as {
-				error?: { error_code?: number; error_msg?: string };
-				response?: unknown;
-			} | null;
-			if (!res.ok || json?.error || !json?.response) {
-				const errText = json?.error?.error_msg || `HTTP ${res.status}`;
+			const json = await safeReadProbeJson(res, "vk_group");
+			const vkError = isPlainRecord(json?.error) ? json.error : null;
+			const vkErrorMsg = typeof vkError?.error_msg === "string" ? vkError.error_msg : undefined;
+			if (!res.ok || vkError || !json?.response) {
+				const errText = vkErrorMsg || `HTTP ${res.status}`;
 				return {
 					ok: false,
 					message: `Проверка ВКонтакте не пройдена: ${errText}`,
@@ -285,14 +297,13 @@ async function runExternalConnectionProbe(
 				params.set("user_ids", target.vkUserId.replace(/^id/, ""));
 			}
 			const res = await fetch(`https://api.vk.com/method/users.get?${params.toString()}`, { signal });
-			const json = (await res.json().catch(() => null)) as {
-				error?: { error_msg?: string };
-				response?: unknown[];
-			} | null;
-			if (!res.ok || json?.error || !Array.isArray(json?.response) || json.response.length === 0) {
+			const json = await safeReadProbeJson(res, "vk_account");
+			const vkError = isPlainRecord(json?.error) ? json.error : null;
+			const vkErrorMsg = typeof vkError?.error_msg === "string" ? vkError.error_msg : undefined;
+			if (!res.ok || vkError || !Array.isArray(json?.response) || json.response.length === 0) {
 				return {
 					ok: false,
-					message: `Проверка личного аккаунта ВКонтакте не пройдена: ${json?.error?.error_msg || `HTTP ${res.status}`}`,
+					message: `Проверка личного аккаунта ВКонтакте не пройдена: ${vkErrorMsg || `HTTP ${res.status}`}`,
 				};
 			}
 			return {
@@ -306,17 +317,19 @@ async function runExternalConnectionProbe(
 				`https://api.green-api.com/waInstance${encodeURIComponent(target.instanceId)}/getStateInstance/${encodeURIComponent(target.token)}`,
 				{ signal },
 			);
-			const json = (await res.json().catch(() => null)) as { stateInstance?: string; message?: string } | null;
+			const json = await safeReadProbeJson(res, "wa_green_api");
+			const stateInstance = typeof json?.stateInstance === "string" ? json.stateInstance : undefined;
+			const errMsg = typeof json?.message === "string" ? json.message : undefined;
 			if (!res.ok) {
 				return {
 					ok: false,
-					message: json?.message || `Green-API вернул HTTP ${res.status}`,
+					message: errMsg || `Green-API вернул HTTP ${res.status}`,
 				};
 			}
-			if (json?.stateInstance && json.stateInstance !== "authorized") {
+			if (stateInstance && stateInstance !== "authorized") {
 				return {
 					ok: false,
-					message: `Инстанс WhatsApp не авторизован (состояние: ${json.stateInstance}).`,
+					message: `Инстанс WhatsApp не авторизован (состояние: ${stateInstance}).`,
 				};
 			}
 			return {
@@ -333,14 +346,14 @@ async function runExternalConnectionProbe(
 					signal,
 				},
 			);
-			const json = (await res.json().catch(() => null)) as {
-				id?: string;
-				error?: { message?: string };
-			} | null;
-			if (!res.ok || json?.error || !json?.id) {
+			const json = await safeReadProbeJson(res, "wa_waba");
+			const wabaError = isPlainRecord(json?.error) ? json.error : null;
+			const wabaErrorMsg = typeof wabaError?.message === "string" ? wabaError.message : undefined;
+			const wabaId = typeof json?.id === "string" ? json.id : undefined;
+			if (!res.ok || wabaError || !wabaId) {
 				return {
 					ok: false,
-					message: `WhatsApp Cloud API вернул ошибку: ${json?.error?.message || `HTTP ${res.status}`}`,
+					message: `WhatsApp Cloud API вернул ошибку: ${wabaErrorMsg || `HTTP ${res.status}`}`,
 				};
 			}
 			return {
@@ -354,11 +367,12 @@ async function runExternalConnectionProbe(
 				headers: { authorization: target.token },
 				signal,
 			});
-			const json = (await res.json().catch(() => null)) as { message?: string; name?: string } | null;
+			const json = await safeReadProbeJson(res, "max_bot");
+			const maxMsg = typeof json?.message === "string" ? json.message : undefined;
 			if (!res.ok) {
 				return {
 					ok: false,
-					message: `MAX API отклонил запрос: ${json?.message || `HTTP ${res.status}`}`,
+					message: `MAX API отклонил запрос: ${maxMsg || `HTTP ${res.status}`}`,
 				};
 			}
 			return {

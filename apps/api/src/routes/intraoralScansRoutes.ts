@@ -25,8 +25,11 @@ import {
 	INTRAORAL_SCANNER_VENDORS,
 	type IntraoralScannerVendor,
 } from "@dental/shared";
-import { requireResolvedOrganizationId } from "../accessGuard.js";
-import { getRequestIdentity } from "../security/identity.js";
+import {
+	defineStreamRoute,
+	type StreamRouteContext,
+} from "../core/routeFactories.js";
+import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 import {
 	PathTraversalError,
@@ -96,9 +99,40 @@ interface MultipartFileCandidate {
 	fields?: Record<string, { value?: string }>;
 }
 
-interface FastifyWithMultipart {
-	file?: () => Promise<MultipartFileCandidate | undefined>;
-	files?: () => AsyncIterable<MultipartFileCandidate>;
+function hasMultipartFileFn(
+	request: FastifyRequest,
+): request is FastifyRequest & {
+	file: () => Promise<MultipartFileCandidate | undefined>;
+} {
+	return "file" in request && typeof request.file === "function";
+}
+
+function makeClinicalScanPermission(
+	permissionCode: string,
+	deniedMessage: string,
+) {
+	return {
+		customCheck: (
+			principal: VerifiedPrincipal,
+			request: FastifyRequest,
+			reply: FastifyReply,
+		): boolean => {
+			const staffRole = principal.userId
+				? principal.role
+				: (request.user?.role ?? null);
+			const evalAccess = evaluateClinicalAccess(staffRole);
+			if (!evalAccess.hasClinicalAccess) {
+				reply.code(403).send({
+					error: "PermissionDenied",
+					permission: permissionCode,
+					role: staffRole,
+					message: deniedMessage,
+				});
+				return false;
+			}
+			return true;
+		},
+	};
 }
 
 // ============================================================================
@@ -150,29 +184,26 @@ function stripMultipartWrapperFromBuffer(buffer: Buffer): {
 // ============================================================================
 
 export async function registerIntraoralScansRoutes(app: FastifyInstance): Promise<void> {
+	const scanAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	};
+
 	/**
 	 * POST /api/v1/scans/session (and /api/scans/session)
 	 * Ingests an intraoral scan session from ZIP archive, multi-mesh files, or JSON payload.
 	 */
-	const handleCreateScanSession = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		// Clinical Mutation Access Check
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.scan.upload",
-				role: staffRole,
-				message:
-					"Отказ в доступе: загрузка интраоральных сканов разрешена только клиническому персоналу.",
+	const handleCreateScanSession = async ({
+		organizationId: orgId,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!orgId) {
+			return reply.code(401).send({
+				error: "Unauthorized",
+				message: "Не указан идентификатор организации.",
 			});
 		}
-
 		let zipBuffer: Buffer | undefined;
 		let inputFiles: ScanFileInput[] = [];
 		let patientId: string | undefined;
@@ -240,10 +271,9 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 
 		try {
 			// 1. Check for standard multipart file stream (потоковая запись во временный файл без накопления Buffer[])
-			const reqWithMultipart = request as FastifyRequest & FastifyWithMultipart;
-			if (typeof reqWithMultipart.file === "function") {
+			if (hasMultipartFileFn(request)) {
 				try {
-					const part = await reqWithMultipart.file();
+					const part = await request.file();
 					if (part) {
 						const partName = part.filename || "scan_session.zip";
 						const tempPath = path.join(
@@ -499,37 +529,43 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 		}
 	};
 
-	app.post(
-		"/api/v1/scans/session",
-		{ config: { tenantTxSelfManaged: true } },
-		handleCreateScanSession,
+	const uploadScanPermission = makeClinicalScanPermission(
+		"clinical.scan.upload",
+		"Отказ в доступе: загрузка интраоральных сканов разрешена только клиническому персоналу.",
 	);
-	app.post(
-		"/api/scans/session",
-		{ config: { tenantTxSelfManaged: true } },
-		handleCreateScanSession,
-	);
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/v1/scans/session",
+		permission: uploadScanPermission,
+		authOptions: scanAuthOptions,
+		bodyLimit: 64 * 1024 * 1024,
+		handler: handleCreateScanSession,
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/scans/session",
+		permission: uploadScanPermission,
+		authOptions: scanAuthOptions,
+		bodyLimit: 64 * 1024 * 1024,
+		handler: handleCreateScanSession,
+	});
 
 	/**
 	 * GET /api/v1/scans/sessions/patient/:patientId (and /api/scans/sessions/patient/:patientId)
 	 * Lists all 3D scan sessions for a given patient.
 	 */
-	const handleListPatientScans = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.scan.read",
-				role: staffRole,
-				message: "Доступ к списку 3D-сканов разрешен только клиническому персоналу.",
+	const handleListPatientScans = async ({
+		organizationId: orgId,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!orgId) {
+			return reply.code(401).send({
+				error: "Unauthorized",
+				message: "Не указан идентификатор организации.",
 			});
 		}
-
 		const parsedParams = patientScansParamsSchema.safeParse(request.params);
 		if (!parsedParams.success) {
 			return reply.code(400).send({
@@ -550,37 +586,41 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 		});
 	};
 
-	app.get(
-		"/api/v1/scans/sessions/patient/:patientId",
-		{ config: { tenantTxSelfManaged: true } },
-		handleListPatientScans,
+	const listScanPermission = makeClinicalScanPermission(
+		"clinical.scan.read",
+		"Доступ к списку 3D-сканов разрешен только клиническому персоналу.",
 	);
-	app.get(
-		"/api/scans/sessions/patient/:patientId",
-		{ config: { tenantTxSelfManaged: true } },
-		handleListPatientScans,
-	);
+
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/scans/sessions/patient/:patientId",
+		permission: listScanPermission,
+		authOptions: scanAuthOptions,
+		handler: handleListPatientScans,
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/scans/sessions/patient/:patientId",
+		permission: listScanPermission,
+		authOptions: scanAuthOptions,
+		handler: handleListPatientScans,
+	});
 
 	/**
 	 * GET /api/v1/scans/sessions/:id (and /api/scans/sessions/:id)
 	 * Retrieves an intraoral scan session record by ID.
 	 */
-	const handleGetScanSession = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.scan.read",
-				role: staffRole,
-				message: "Доступ к сессии 3D-сканирования разрешен только клиническому персоналу.",
+	const handleGetScanSession = async ({
+		organizationId: orgId,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!orgId) {
+			return reply.code(401).send({
+				error: "Unauthorized",
+				message: "Не указан идентификатор организации.",
 			});
 		}
-
 		const parsedParams = sessionByIdParamsSchema.safeParse(request.params);
 		if (!parsedParams.success) {
 			return reply.code(400).send({
@@ -607,40 +647,41 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 		});
 	};
 
-	app.get(
-		"/api/v1/scans/sessions/:id",
-		{ config: { tenantTxSelfManaged: true } },
-		handleGetScanSession,
+	const getSessionPermission = makeClinicalScanPermission(
+		"clinical.scan.read",
+		"Доступ к сессии 3D-сканирования разрешен только клиническому персоналу.",
 	);
-	app.get(
-		"/api/scans/sessions/:id",
-		{ config: { tenantTxSelfManaged: true } },
-		handleGetScanSession,
-	);
+
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/scans/sessions/:id",
+		permission: getSessionPermission,
+		authOptions: scanAuthOptions,
+		handler: handleGetScanSession,
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/scans/sessions/:id",
+		permission: getSessionPermission,
+		authOptions: scanAuthOptions,
+		handler: handleGetScanSession,
+	});
 
 	/**
 	 * GET /api/v1/scans/files/:sessionId/:fileName (and /api/scans/files/:sessionId/:fileName)
 	 * Streams raw STL/PLY/OBJ mesh or preview snapshot directly from disk with path jail.
 	 */
-	const handleGetScanFile = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		// Clinical Read Access Check
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.scan.download",
-				role: staffRole,
-				message:
-					"Отказ в доступе: скачивание файлов 3D-сканирования разрешено только клиническому персоналу.",
+	const handleGetScanFile = async ({
+		organizationId: orgId,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!orgId) {
+			return reply.code(401).send({
+				error: "Unauthorized",
+				message: "Не указан идентификатор организации.",
 			});
 		}
-
 		const parsedParams = scanFileParamsSchema.safeParse(request.params);
 		if (!parsedParams.success) {
 			return reply.code(400).send({
@@ -670,14 +711,23 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 		return reply.send(createReadStream(resolved.filePath));
 	};
 
-	app.get(
-		"/api/v1/scans/files/:sessionId/:fileName",
-		{ config: { tenantTxSelfManaged: true } },
-		handleGetScanFile,
+	const downloadScanPermission = makeClinicalScanPermission(
+		"clinical.scan.download",
+		"Отказ в доступе: скачивание файлов 3D-сканирования разрешено только клиническому персоналу.",
 	);
-	app.get(
-		"/api/scans/files/:sessionId/:fileName",
-		{ config: { tenantTxSelfManaged: true } },
-		handleGetScanFile,
-	);
+
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/scans/files/:sessionId/:fileName",
+		permission: downloadScanPermission,
+		authOptions: scanAuthOptions,
+		handler: handleGetScanFile,
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/scans/files/:sessionId/:fileName",
+		permission: downloadScanPermission,
+		authOptions: scanAuthOptions,
+		handler: handleGetScanFile,
+	});
 }

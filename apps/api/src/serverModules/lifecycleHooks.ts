@@ -34,6 +34,7 @@ import { FiscalHealthChecker } from "../services/fiscalResilience/index.js";
 import { FiscalQueueRetryWorker } from "../services/hardware/queueModules/fiscalQueueWorker.js";
 import { telegramMultiTenantSupervisor } from "../services/telegram/TelegramMultiTenantSupervisor.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
+import { safeJsonStringify } from "../core/safeJson.js";
 import type { CreateDenteApiAppOptions, HttpErrorLike } from "./types.js";
 
 export const apiTechnicalErrorPattern =
@@ -92,6 +93,11 @@ export function publicApiErrorMessage(error: unknown, statusCode: number): strin
  * Регистрация хуков жизненного цикла Fastify (onRequest, onRoute, setErrorHandler, onSend).
  */
 export function registerLifecycleHooks(app: FastifyInstance): void {
+	app.setReplySerializer((payload) => {
+		if (typeof payload === "string") return payload;
+		return safeJsonStringify(payload);
+	});
+
 	app.addHook("onRequest", async (request, reply) => {
 		const originalSend = reply.send;
 		reply._sendInitiated = false;
@@ -146,6 +152,17 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 		}
 
 		const statusCode = apiErrorStatusCode(error);
+		const candidate = error as { code?: unknown; periodMonth?: unknown } | null | undefined;
+		if (candidate && candidate.code === "AccountingPeriodClosed") {
+			reply.status(409).send({
+				error: "AccountingPeriodClosed",
+				...(typeof candidate.periodMonth === "string"
+					? { periodMonth: candidate.periodMonth }
+					: {}),
+				message: publicApiErrorMessage(error, 409),
+			});
+			return;
+		}
 		reply.status(statusCode).send({
 			error: statusCode >= 500 ? "ServerError" : "RequestError",
 			message: publicApiErrorMessage(error, statusCode),

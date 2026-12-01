@@ -2,10 +2,13 @@ import { dashboardSchema } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import { getDashboardFromDb } from "../../db/dashboardQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -19,10 +22,6 @@ import {
 	appointmentRejectionResponse,
 	sendAppointmentRejection,
 } from "../appointmentErrors.js";
-import {
-	requireScheduleMutationContext,
-	requireScheduleReadContext,
-} from "../scheduleAuthGuard.js";
 
 const clipboardItemMissingMessage =
 	"Запись в буфере не найдена. Обновите список буфера и выберите актуальную строку.";
@@ -59,59 +58,54 @@ const clipboardPasteSchema = z
  * Операции с буфером обмена расписания (копирование, вставка приёма в 1 клик,
  * строгая валидация ресурсов без блокировки интерфейса по Мандату 8e).
  */
+const scheduleClipboardAuthOptions = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 	/**
 	 * Буфер обмена расписания — быстрый перенос приёма на другое время.
 	 */
-	const clipboardMutationOptions = {
-		config: {
-			tenantTxSelfManaged: true,
-		},
-		schema: {
-			description: "Schedule clipboard mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					organizationid: { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
+	const clipboardMutationSchema = {
+		description: "Schedule clipboard mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		headers: {
+			type: "object",
+			properties: {
+				"idempotency-key": { type: "string" },
+				"x-idempotency-key": { type: "string" },
+				organizationid: { type: "string" },
+				"x-organization-id": { type: "string" },
 			},
 		},
 	} as const;
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule/clipboard-items",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireScheduleReadContext(request, reply);
-			if (!context) return reply;
-			const orgId = context.organizationId;
-
-			const items = await withTenantReadCtx(orgId, (tx) =>
-				tx
-					.select({
-						id: scheduleClipboardItems.id,
-						appointmentId: scheduleClipboardItems.appointmentId,
-						patientName: scheduleClipboardItems.patientName,
-						doctorName: scheduleClipboardItems.doctorName,
-						serviceTitle: scheduleClipboardItems.serviceTitle,
-						durationMinutes: scheduleClipboardItems.durationMinutes,
-						clipboardStatus: scheduleClipboardItems.clipboardStatus,
-						copiedAt: scheduleClipboardItems.copiedAt,
-					})
-					.from(scheduleClipboardItems)
-					.where(
-						and(
-							eq(scheduleClipboardItems.organizationId, orgId),
-							eq(scheduleClipboardItems.clipboardStatus, "copied"),
-						),
-					)
-					.orderBy(desc(scheduleClipboardItems.copiedAt))
-					.limit(20),
-			);
+		permission: "schedule.read",
+		authOptions: scheduleClipboardAuthOptions,
+		handler: async ({ tx, organizationId: orgId }) => {
+			const items = await tx
+				.select({
+					id: scheduleClipboardItems.id,
+					appointmentId: scheduleClipboardItems.appointmentId,
+					patientName: scheduleClipboardItems.patientName,
+					doctorName: scheduleClipboardItems.doctorName,
+					serviceTitle: scheduleClipboardItems.serviceTitle,
+					durationMinutes: scheduleClipboardItems.durationMinutes,
+					clipboardStatus: scheduleClipboardItems.clipboardStatus,
+					copiedAt: scheduleClipboardItems.copiedAt,
+				})
+				.from(scheduleClipboardItems)
+				.where(
+					and(
+						eq(scheduleClipboardItems.organizationId, orgId),
+						eq(scheduleClipboardItems.clipboardStatus, "copied"),
+					),
+				)
+				.orderBy(desc(scheduleClipboardItems.copiedAt))
+				.limit(20);
 
 			return items.map((item) => ({
 				...item,
@@ -123,25 +117,23 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 		},
 	});
 
-	app.post("/api/schedule/clipboard-items", clipboardMutationOptions, async (request, reply) => {
-		const context = await requireScheduleMutationContext(
-			request,
-			reply,
-			"schedule clipboard copy",
-		);
-		if (!context) return reply;
-		const orgId = context.organizationId;
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/schedule/clipboard-items",
+		permission: "schedule.write",
+		authOptions: scheduleClipboardAuthOptions,
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsedBody = clipboardCopySchema.safeParse(request.body);
+			if (!parsedBody.success) {
+				reply.code(400);
+				return {
+					code: "ClipboardValidationError",
+					message: clipboardCopyValidationMessage,
+				};
+			}
+			const appointmentId = parsedBody.data.appointmentId.trim();
 
-		const parsedBody = clipboardCopySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.code(400).send({
-				code: "ClipboardValidationError",
-				message: clipboardCopyValidationMessage,
-			});
-		}
-		const appointmentId = parsedBody.data.appointmentId.trim();
-
-		const created = await withTenantWriteCtx(orgId, async (tx) => {
 			const [source] = await tx
 				.select({
 					id: appointments.id,
@@ -175,7 +167,11 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 				.limit(1);
 
 			if (!source) {
-				return { kind: "not_found" as const };
+				reply.code(404);
+				return {
+					code: "AppointmentNotFound",
+					message: appointmentNotFoundMessage,
+				};
 			}
 
 			const startsMs =
@@ -196,7 +192,7 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 					? source.reason.trim()
 					: "Приём";
 
-			const [inserted] = await tx
+			const [createdItem] = await tx
 				.insert(scheduleClipboardItems)
 				.values({
 					organizationId: orgId,
@@ -218,55 +214,43 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 					copiedAt: scheduleClipboardItems.copiedAt,
 				});
 
-			return { kind: "ok" as const, item: inserted };
-		});
-
-		if (created.kind === "not_found") {
-			return reply.code(404).send({
-				code: "AppointmentNotFound",
-				message: appointmentNotFoundMessage,
-			});
-		}
-
-		const createdItem = created.item;
-		if (!createdItem) {
-			return reply
-				.code(500)
-				.send({
+			if (!createdItem) {
+				reply.code(500);
+				return {
 					error: "InternalServerError",
 					message: "Не удалось сохранить элемент в буфер обмена расписания.",
-				});
-		}
+				};
+			}
 
-		return reply.code(201).send({
-			...createdItem,
-			copiedAt:
-				createdItem.copiedAt instanceof Date
-					? createdItem.copiedAt.toISOString()
-					: String(createdItem.copiedAt),
-		});
+			reply.code(201);
+			return {
+				...createdItem,
+				copiedAt:
+					createdItem.copiedAt instanceof Date
+						? createdItem.copiedAt.toISOString()
+						: String(createdItem.copiedAt),
+			};
+		},
 	});
 
-	app.delete("/api/schedule/clipboard-items/:id", clipboardMutationOptions, async (request, reply) => {
-		const context = await requireScheduleMutationContext(
-			request,
-			reply,
-			"schedule clipboard clear",
-		);
-		if (!context) return reply;
-		const orgId = context.organizationId;
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/schedule/clipboard-items/:id",
+		permission: "schedule.write",
+		authOptions: scheduleClipboardAuthOptions,
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsedParams = clipboardParamsSchema.safeParse(request.params);
+			if (!parsedParams.success) {
+				reply.code(400);
+				return {
+					code: "ClipboardRouteValidationError",
+					message: clipboardItemMissingMessage,
+				};
+			}
+			const itemId = parsedParams.data.id.trim();
 
-		const parsedParams = clipboardParamsSchema.safeParse(request.params);
-		if (!parsedParams.success) {
-			return reply.code(400).send({
-				code: "ClipboardRouteValidationError",
-				message: clipboardItemMissingMessage,
-			});
-		}
-		const itemId = parsedParams.data.id.trim();
-
-		const [updated] = await withTenantWriteCtx(orgId, (tx) =>
-			tx
+			const [updated] = await tx
 				.update(scheduleClipboardItems)
 				.set({ clipboardStatus: "cleared" })
 				.where(
@@ -276,31 +260,32 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 						eq(scheduleClipboardItems.clipboardStatus, "copied"),
 					),
 				)
-				.returning({ id: scheduleClipboardItems.id }),
-		);
+				.returning({ id: scheduleClipboardItems.id });
 
-		if (!updated) {
-			return reply.code(404).send({
-				code: "ClipboardItemNotFound",
-				message: clipboardItemMissingMessage,
-			});
-		}
+			if (!updated) {
+				reply.code(404);
+				return {
+					code: "ClipboardItemNotFound",
+					message: clipboardItemMissingMessage,
+				};
+			}
 
-		return reply.code(200).send({ id: updated.id, clipboardStatus: "cleared" });
+			reply.code(200);
+			return { id: updated.id, clipboardStatus: "cleared" };
+		},
 	});
 
-	app.post(
-		"/api/schedule/clipboard-items/:id/paste",
-		clipboardMutationOptions,
-		async (request, reply) => {
-			const context = await requireScheduleMutationContext(
-				request,
-				reply,
-				"schedule clipboard paste",
-			);
-			if (!context) return reply;
-			const orgId = context.organizationId;
-
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/schedule/clipboard-items/:id/paste",
+		permission: "schedule.write",
+		authOptions: scheduleClipboardAuthOptions,
+		schema: clipboardMutationSchema,
+		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
+			const orgId = organizationId;
 			const parsedParams = clipboardParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -326,7 +311,7 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const lookup = await withTenantReadCtx(orgId, async (tx) => {
+			const lookup = await runReadTx(async (tx) => {
 				const [clipItem] = await tx
 					.select({
 						id: scheduleClipboardItems.id,
@@ -434,7 +419,7 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 			const startsAt = new Date(startsMs).toISOString();
 
 			try {
-				const created = await withTenantWriteCtx(orgId, async (tx) => {
+				const created = await runWriteTx(async (tx) => {
 					const newAppt = await createAppointmentInDb(
 						orgId,
 						{
@@ -501,5 +486,5 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 				);
 			}
 		},
-	);
+	});
 }

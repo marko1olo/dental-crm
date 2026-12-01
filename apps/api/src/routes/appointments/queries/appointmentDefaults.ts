@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { chairs, clinics, users } from "../../../db/schema.js";
 import {
@@ -22,6 +22,7 @@ export async function resolveDefaultChairForCreate(
 		.select({ id: chairs.id })
 		.from(chairs)
 		.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)))
+		.orderBy(asc(chairs.name), asc(chairs.id))
 		.limit(1);
 	if (firstActiveChair) {
 		return firstActiveChair.id;
@@ -31,6 +32,7 @@ export async function resolveDefaultChairForCreate(
 		.select({ id: chairs.id })
 		.from(chairs)
 		.where(eq(chairs.organizationId, orgId))
+		.orderBy(asc(chairs.name), asc(chairs.id))
 		.limit(1);
 	if (anyChair) {
 		return anyChair.id;
@@ -40,6 +42,7 @@ export async function resolveDefaultChairForCreate(
 		.select({ id: clinics.id })
 		.from(clinics)
 		.where(eq(clinics.organizationId, orgId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 	if (!clinic) {
 		const [newClinic] = await tx
@@ -73,7 +76,8 @@ export async function resolveDefaultChairForCreate(
 
 /**
  * Резолвит дефолтного активного врача клинической роли для создания записи.
- * Никакого тихого подбора случайного неактивного/неклинического пользователя (Мандат 8e/8n).
+ * Детерминированный порядок (createdAt ASC, id ASC);
+ * без тихого подбора неактивного или неклинического пользователя.
  */
 export async function resolveDefaultDoctorForCreate(
 	tx: DbClientOrTransaction = db,
@@ -89,6 +93,7 @@ export async function resolveDefaultDoctorForCreate(
 				eq(users.role, "doctor"),
 			),
 		)
+		.orderBy(asc(users.createdAt), asc(users.id))
 		.limit(1);
 	if (firstActiveDoctor) {
 		return firstActiveDoctor.id;
@@ -104,12 +109,22 @@ export async function resolveDefaultDoctorForCreate(
 				inArray(users.role, ["head_doctor", "chief_doctor", "owner"]),
 			),
 		)
+		.orderBy(asc(users.createdAt), asc(users.id))
 		.limit(1);
 	if (firstActiveClinicalLead) {
 		return firstActiveClinicalLead.id;
 	}
 
 	return undefined;
+}
+
+function cloneRecordIfObject(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const copy: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		copy[k] = v;
+	}
+	return copy;
 }
 
 /**
@@ -121,10 +136,7 @@ export async function prepareCreateAppointmentRawBody(
 	tx: DbClientOrTransaction = db,
 	explicitTimeZone?: string | null,
 ): Promise<Record<string, unknown> | null> {
-	const rawBody =
-		body && typeof body === "object"
-			? { ...(body as Record<string, unknown>) }
-			: null;
+	const rawBody = cloneRecordIfObject(body);
 
 	if (rawBody) {
 		const zone =
@@ -160,10 +172,7 @@ export async function prepareUpdateAppointmentRawBody(
 	tx: DbClientOrTransaction = db,
 	explicitTimeZone?: string | null,
 ): Promise<Record<string, unknown> | null> {
-	const rawBody =
-		body && typeof body === "object"
-			? { ...(body as Record<string, unknown>) }
-			: null;
+	const rawBody = cloneRecordIfObject(body);
 
 	if (rawBody) {
 		const zone =

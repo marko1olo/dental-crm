@@ -4,50 +4,62 @@ import {
 	sendIntercomPingInputSchema,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	getStaffChannelBySlug,
 	insertStaffMessage,
 	recordIntercomAck,
 } from "../../db/staffChatQuery.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { sendMappedStaffChatError } from "./schemasAndErrors.js";
 
 export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
-	const selfManagedRouteOpts = { config: { tenantTxSelfManaged: true } } as const;
+	const staffChatAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+	const staffChatPermission = {
+		anyOf: ["communications.read", "patients.read"],
+	} as const;
 
 	/**
 	 * POST /api/staff-chat/intercom-ping
 	 * Быстрый вызов с кресла врача (Интерком).
 	 */
-	app.post("/api/staff-chat/intercom-ping", selfManagedRouteOpts, async (request, reply) => {
-		try {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"staff-chat intercom ping",
-			);
-			if (!organizationId) return;
-
-			const identity = getRequestIdentity(request);
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/staff-chat/intercom-ping",
+		permission: staffChatPermission,
+		authOptions: staffChatAuthOptions,
+		idempotency: "optional_header",
+		onHandlerError: (error, reply) => {
+			reply.request.log.error(error);
+			reply.status(500).send({
+				error: "InternalServerError",
+				message: "Ошибка при выполнении вызова интеркома.",
+			});
+			return true;
+		},
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
 			const parsed = sendIntercomPingInputSchema.strict().safeParse(request.body);
 			if (!parsed.success) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Неверные параметры вызова интеркома.",
 					details: parsed.error.issues,
-				});
+				};
 			}
 
 			const preset = INTERCOM_PRESETS[parsed.data.presetKey];
 			if (!preset) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "UnknownPreset",
 					message: "Неизвестный пресет интеркома.",
-				});
+				};
 			}
 
 			let targetSlug = preset.channelSlug;
@@ -70,12 +82,12 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 			}
 			if (parsed.data.orderNumber) formatParams.orderNumber = parsed.data.orderNumber;
 			if (parsed.data.customNote) formatParams.customNote = parsed.data.customNote;
-			const resolvedDocName = parsed.data.doctorName || identity.fullName;
+			const resolvedDocName = parsed.data.doctorName || principal.fullName;
 			if (resolvedDocName) formatParams.doctorName = resolvedDocName;
 
 			const messageText = preset.formatMessage(formatParams);
-			const senderName = identity.fullName || "Интерком клиники";
-			const senderRole = identity.role || "doctor";
+			const senderName = principal.fullName || "Интерком клиники";
+			const senderRole = principal.role || "doctor";
 			let urgency = parsed.data.urgency || preset.defaultUrgency;
 			if (parsed.data.targetAudience === "doctor_sos") {
 				urgency = "critical";
@@ -86,185 +98,171 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 						patientId: parsed.data.patientId,
 						fullName: parsed.data.patientName || "Пациент",
 						cabinetNumber: parsed.data.cabinetNumber || null,
-						doctorName: parsed.data.doctorName || identity.fullName || null,
+						doctorName: parsed.data.doctorName || principal.fullName || null,
 					}
 				: null;
 
-			const createdMessage = await withTenantWriteCtx(organizationId, async (tx) => {
-				const channel = await getStaffChannelBySlug(organizationId, targetSlug, tx);
-				if (!channel) return null;
+			const channel = await getStaffChannelBySlug(organizationId, targetSlug, tx);
+			if (!channel) {
+				reply.code(404);
+				return {
+					error: "ChannelNotFound",
+					message: `Канал интеркома #${targetSlug} не найден.`,
+				};
+			}
 
-				const saved = await insertStaffMessage({
+			const saved = await insertStaffMessage({
+				organizationId,
+				channelId: channel.id,
+				senderUserId: principal.userId,
+				senderName,
+				senderRole,
+				messageType: "intercom_ping",
+				content: messageText,
+				urgency,
+				intercomPreset: preset.key,
+				targetAudience: parsed.data.targetAudience || null,
+				patientAttachment,
+				metadata: {
+					cabinetNumber: parsed.data.cabinetNumber,
+					chairId: parsed.data.chairId,
+					reason: parsed.data.reason,
+					specialtyCategory: parsed.data.specialtyCategory,
+					delayMinutes: parsed.data.delayMinutes,
+					orderNumber: parsed.data.orderNumber,
+					customNote: parsed.data.customNote,
+				},
+				tx,
+			});
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "INTERCOM_PING",
+					payload: {
+						ping: saved,
+						preset: {
+							key: preset.key,
+							label: preset.label,
+							badge: preset.badge,
+							urgency,
+						},
+					},
+				});
+
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "STAFF_CHAT_MESSAGE",
+					payload: saved,
+				});
+
+				void TelegramBotHostingService.dispatchIntercomPingToTelegramStaff({
 					organizationId,
-					channelId: channel.id,
-					senderUserId: identity.userId,
+					messageId: saved.id,
 					senderName,
-					senderRole,
-					messageType: "intercom_ping",
 					content: messageText,
 					urgency,
 					intercomPreset: preset.key,
-					targetAudience: parsed.data.targetAudience || null,
-					patientAttachment,
-					metadata: {
-						cabinetNumber: parsed.data.cabinetNumber,
-						chairId: parsed.data.chairId,
-						reason: parsed.data.reason,
-						specialtyCategory: parsed.data.specialtyCategory,
-						delayMinutes: parsed.data.delayMinutes,
-						orderNumber: parsed.data.orderNumber,
-						customNote: parsed.data.customNote,
-					},
-					tx,
+					targetAudience: parsed.data.targetAudience ?? null,
+				}).catch((tgErr) => {
+					request.log.warn(
+						{ tgErr, messageId: saved.id },
+						"[Telegram] Не удалось отправить интерком-пуш сотрудникам в Telegram",
+					);
 				});
-
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(organizationId, {
-						type: "INTERCOM_PING",
-						payload: {
-							ping: saved,
-							preset: {
-								key: preset.key,
-								label: preset.label,
-								badge: preset.badge,
-								urgency,
-							},
-						},
-					});
-
-					wsBroker.broadcastToOrganization(organizationId, {
-						type: "STAFF_CHAT_MESSAGE",
-						payload: saved,
-					});
-
-					void TelegramBotHostingService.dispatchIntercomPingToTelegramStaff({
-						organizationId,
-						messageId: saved.id,
-						senderName,
-						content: messageText,
-						urgency,
-						intercomPreset: preset.key,
-						targetAudience: parsed.data.targetAudience ?? null,
-					}).catch((tgErr) => {
-						request.log.warn(
-							{ tgErr, messageId: saved.id },
-							"[Telegram] Не удалось отправить интерком-пуш сотрудникам в Telegram",
-						);
-					});
-				});
-
-				return saved;
 			});
 
-			if (!createdMessage) {
-				return reply.code(404).send({
-					error: "ChannelNotFound",
-					message: `Канал интеркома #${targetSlug} не найден.`,
-				});
-			}
-
-			return reply.code(201).send({
-				message: createdMessage,
+			reply.code(201);
+			return {
+				message: saved,
 				preset: preset.key,
 				channelSlug: targetSlug,
-			});
-		} catch (error: unknown) {
-			request.log.error(error);
-			return reply.status(500).send({
-				error: "InternalServerError",
-				message: "Ошибка при выполнении вызова интеркома.",
-			});
-		}
+			};
+		},
 	});
 
 	/**
 	 * POST /api/staff-chat/intercom-ack
 	 * Двустороннее подтверждение вызова интеркома.
 	 */
-	app.post("/api/staff-chat/intercom-ack", selfManagedRouteOpts, async (request, reply) => {
-		try {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"staff-chat intercom ack",
-			);
-			if (!organizationId) return;
-
-			const identity = getRequestIdentity(request);
-			const userId = identity.userId;
-			if (!userId) {
-				return reply.code(400).send({
-					error: "UserRequired",
-					message: "Для подтверждения интерком-вызова требуется сессия сотрудника.",
-				});
-			}
-			const parsed = sendIntercomAckInputSchema.strict().safeParse(request.body);
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Неверный формат подтверждения интеркома.",
-					details: parsed.error.issues,
-				});
-			}
-
-			const staffName = identity.fullName || "Сотрудник";
-			const staffRole = identity.role || "staff";
-
-			const updatedMessage = await withTenantWriteCtx(organizationId, async (tx) => {
-				const ackParams: Parameters<typeof recordIntercomAck>[0] = {
-					organizationId,
-					messageId: parsed.data.messageId,
-					staffId: userId,
-					staffName,
-					staffRole,
-					ackType: parsed.data.ackType,
-					tx,
-					...(parsed.data.customComment !== undefined
-						? { customComment: parsed.data.customComment }
-						: {}),
-				};
-				const updated = await recordIntercomAck(ackParams);
-				if (!updated) return null;
-
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(organizationId, {
-						type: "INTERCOM_ACK",
-						payload: {
-							message: updated,
-							ack: {
-								staffId: userId,
-								staffName,
-								staffRole,
-								ackType: parsed.data.ackType,
-								customComment: parsed.data.customComment,
-							},
-						},
-					});
-
-					wsBroker.broadcastToOrganization(organizationId, {
-						type: "STAFF_CHAT_MESSAGE_UPDATED",
-						payload: updated,
-					});
-				});
-
-				return updated;
-			});
-
-			if (!updatedMessage) {
-				return reply.code(404).send({
-					error: "MessageNotFound",
-					message: "Сообщение интерком-вызова не найдено.",
-				});
-			}
-
-			return { message: updatedMessage };
-		} catch (error: unknown) {
-			return sendMappedStaffChatError(
-				request,
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/staff-chat/intercom-ack",
+		permission: staffChatPermission,
+		authOptions: staffChatAuthOptions,
+		idempotency: "optional_header",
+		onHandlerError: (error, reply) => {
+			sendMappedStaffChatError(
+				reply.request,
 				reply,
 				error,
 				"Ошибка при записи ответа на интерком-вызов.",
 			);
-		}
+			return true;
+		},
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
+			const userId = principal.userId;
+			if (!userId) {
+				reply.code(400);
+				return {
+					error: "UserRequired",
+					message: "Для подтверждения интерком-вызова требуется сессия сотрудника.",
+				};
+			}
+			const parsed = sendIntercomAckInputSchema.strict().safeParse(request.body);
+			if (!parsed.success) {
+				reply.code(400);
+				return {
+					error: "ValidationError",
+					message: "Неверный формат подтверждения интеркома.",
+					details: parsed.error.issues,
+				};
+			}
+
+			const staffName = principal.fullName || "Сотрудник";
+			const staffRole = principal.role || "staff";
+
+			const ackParams: Parameters<typeof recordIntercomAck>[0] = {
+				organizationId,
+				messageId: parsed.data.messageId,
+				staffId: userId,
+				staffName,
+				staffRole,
+				ackType: parsed.data.ackType,
+				tx,
+				...(parsed.data.customComment !== undefined
+					? { customComment: parsed.data.customComment }
+					: {}),
+			};
+			const updatedMessage = await recordIntercomAck(ackParams);
+			if (!updatedMessage) {
+				reply.code(404);
+				return {
+					error: "MessageNotFound",
+					message: "Сообщение интерком-вызова не найдено.",
+				};
+			}
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "INTERCOM_ACK",
+					payload: {
+						message: updatedMessage,
+						ack: {
+							staffId: userId,
+							staffName,
+							staffRole,
+							ackType: parsed.data.ackType,
+							customComment: parsed.data.customComment,
+						},
+					},
+				});
+
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "STAFF_CHAT_MESSAGE_UPDATED",
+					payload: updatedMessage,
+				});
+			});
+
+			return { message: updatedMessage };
+		},
 	});
 }

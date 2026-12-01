@@ -1,6 +1,7 @@
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import { defineWebhookRoute } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	communicationEvents,
 	denteVkBotConfigs,
@@ -20,22 +21,33 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import { type VkWebhookBody, vkWebhookBodySchema, vkWebhookParamsSchema } from "./schemas.js";
 
+function toPlainRecord(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return null;
+	}
+	return Object.fromEntries(Object.entries(value));
+}
+
+function readOptionalStringField(record: Record<string, unknown> | null, key: string): string | undefined {
+	if (!record) return undefined;
+	const value = Reflect.get(record, key);
+	return typeof value === "string" ? value : undefined;
+}
+
 export function registerVkWebhookRoute(server: FastifyInstance): void {
 	/**
 	 * POST /api/public/:organizationId/vk/webhook
 	 * Публичный вебхук Callback API ВКонтакте.
 	 */
-	server.post<{
-		Params: { organizationId: string };
-		Body: VkWebhookBody;
-	}>(
-		"/api/public/:organizationId/vk/webhook",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
+	defineWebhookRoute(server, {
+		method: "POST",
+		path: "/api/public/:organizationId/vk/webhook",
+		handler: async ({ request, reply, runTenantReadTx, runTenantWriteTx }) => {
 			const parsedParams = vkWebhookParamsSchema.safeParse(request.params);
+			const paramsRecord = toPlainRecord(request.params);
 			const organizationId = parsedParams.success
 				? parsedParams.data.organizationId
-				: request.params?.organizationId;
+				: readOptionalStringField(paramsRecord, "organizationId");
 			if (!organizationId || !isValidWebhookOrganizationId(organizationId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -46,17 +58,14 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 			// 1. Поиск настроек клиники под тенант-контекстом; сбой БД никогда не откатывается к env-фоллбэку
 			let clinicConfig: typeof denteVkBotConfigs.$inferSelect | null = null;
 			try {
-				clinicConfig = await withTenantCtx<typeof denteVkBotConfigs.$inferSelect | null>(
-					organizationId,
-					async (tx) => {
-						const [cfg] = await tx
-							.select()
-							.from(denteVkBotConfigs)
-							.where(eq(denteVkBotConfigs.organizationId, organizationId))
-							.limit(1);
-						return cfg ?? null;
-					},
-				);
+				clinicConfig = await runTenantReadTx(organizationId, async (tx) => {
+					const [cfg] = await tx
+						.select()
+						.from(denteVkBotConfigs)
+						.where(eq(denteVkBotConfigs.organizationId, organizationId))
+						.limit(1);
+					return cfg ?? null;
+				});
 			} catch (err) {
 				request.log.error(
 					{ err: safeLogError(err), organizationId },
@@ -69,14 +78,17 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 			}
 
 			// 2. Проверка секретного ключа: если конфиг клиники есть в БД, запрещён откат к глобальным env
-			const rawBody = request.body as unknown;
-			const bodyCandidate =
-				rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
-					? (rawBody as VkWebhookBody)
-					: undefined;
+			const rawBody: unknown = request.body;
+			const rawBodyRecord = toPlainRecord(rawBody);
+			const rawHeaderSecret = request.headers["x-vk-secret"];
+			const headerSecret =
+				typeof rawHeaderSecret === "string"
+					? rawHeaderSecret
+					: Array.isArray(rawHeaderSecret)
+						? rawHeaderSecret[0]
+						: undefined;
 			const incomingSecret =
-				bodyCandidate?.secret ||
-				(request.headers["x-vk-secret"] as string | undefined);
+				readOptionalStringField(rawBodyRecord, "secret") || headerSecret;
 
 			if (clinicConfig) {
 				const configuredSecret = resolveDecryptedWebhookSecret(
@@ -167,7 +179,9 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 				const externalId =
 					rawExternalId && rawExternalId.length > 0 ? rawExternalId : null;
 
-				await withTenantCtx(organizationId, async (tx) => {
+				const rawPayload = rawBodyRecord ?? {};
+
+				await runTenantWriteTx(organizationId, async (tx) => {
 					if (externalId) {
 						const { isReplay } = await persistInboundWebhookEventIfNew(tx, {
 							organizationId,
@@ -175,7 +189,7 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 							externalId,
 							externalChatId: vkId,
 							messageText: text,
-							rawPayload: rawBody as Record<string, unknown>,
+							rawPayload,
 						});
 						if (isReplay) {
 							request.log.info(
@@ -250,7 +264,7 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 							patientId: patient.id,
 							messageText: text,
 							eventKind: "message",
-							rawPayload: rawBody as Record<string, unknown>,
+							rawPayload,
 						});
 					}
 
@@ -294,7 +308,7 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 						messageId: externalId,
 						text,
 						timestamp: Date.now(),
-						rawEvent: rawBody as Record<string, unknown>,
+						rawEvent: rawPayload,
 					});
 				} catch (err) {
 					request.log.warn(
@@ -306,5 +320,5 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 
 			return reply.code(200).send("ok");
 		},
-	);
+	});
 }

@@ -4,6 +4,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	handleImagingImportPreview,
 	handleDicomWebCheck,
@@ -23,34 +24,64 @@ import {
 export { commitImagingImport, KNOWN_VIEWER_CANDIDATES };
 
 export async function registerPacsRoutes(app: FastifyInstance) {
-	const selfManagedRouteConfig = { config: { tenantTxSelfManaged: true } } as const;
+	const pacsAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	};
+	const pacsReadPermission = {
+		anyOf: ["clinical.read", "settings.read", "workstation.read"],
+	} as const;
+	const pacsWritePermission = {
+		anyOf: ["clinical.write", "settings.write", "workstation.write"],
+	} as const;
 
-	app.post("/api/imaging/imports/preview", selfManagedRouteConfig, async (request, reply) => {
-		// organizationId tenant context & Idempotency-Key validation
-		return handleImagingImportPreview(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/imports/preview",
+		permission: pacsReadPermission,
+		authOptions: pacsAuthOptions,
+		handler: ({ request, reply }) => handleImagingImportPreview(request, reply),
 	});
-	app.post("/api/imaging/dicomweb/check", selfManagedRouteConfig, async (request, reply) => {
-		// organizationId tenant context & Idempotency-Key validation
-		return handleDicomWebCheck(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/dicomweb/check",
+		permission: pacsReadPermission,
+		authOptions: pacsAuthOptions,
+		handler: ({ request, reply }) => handleDicomWebCheck(request, reply),
 	});
-	app.post("/api/integrations/dicom-server/ping", selfManagedRouteConfig, async (request, reply) => {
-		// organizationId tenant context & Idempotency-Key validation
-		return handleDicomServerPing(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/integrations/dicom-server/ping",
+		permission: pacsReadPermission,
+		authOptions: pacsAuthOptions,
+		handler: ({ request, reply }) => handleDicomServerPing(request, reply),
 	});
-	app.post("/api/imaging/dicom/viewer-launch-manifest", selfManagedRouteConfig, async (request, reply) => {
-		// organizationId tenant context & Idempotency-Key validation
-		return handleViewerLaunchManifest(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/dicom/viewer-launch-manifest",
+		permission: pacsReadPermission,
+		authOptions: pacsAuthOptions,
+		handler: ({ request, reply }) => handleViewerLaunchManifest(request, reply),
 	});
-	app.post("/api/imaging/launch-external-viewer", selfManagedRouteConfig, async (request, reply) => {
-		// organizationId tenant context & Idempotency-Key validation
-		return handleLaunchExternalViewer(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/launch-external-viewer",
+		permission: pacsWritePermission,
+		authOptions: pacsAuthOptions,
+		handler: ({ request, reply }) => handleLaunchExternalViewer(request, reply),
 	});
-	app.post("/api/imaging/imports/commit", selfManagedRouteConfig, async (request, reply) => {
-		// organizationId tenant context & Idempotency-Key validation
-		return handleImagingImportCommit(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/imports/commit",
+		permission: pacsWritePermission,
+		authOptions: pacsAuthOptions,
+		handler: ({ request, reply }) => handleImagingImportCommit(request, reply),
 	});
-	app.post("/api/imaging/folders/scan-preview", selfManagedRouteConfig, async (request, reply) => {
-		// organizationId tenant context & Idempotency-Key validation
-		return handleFolderScanPreview(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/imaging/folders/scan-preview",
+		permission: pacsReadPermission,
+		authOptions: pacsAuthOptions,
+		handler: ({ request, reply }) => handleFolderScanPreview(request, reply),
 	});
 }

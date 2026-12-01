@@ -236,29 +236,32 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				// [SEV-1] Анатомический гейт: блокировка имплантации в молочные зубы (FDI 51–85)
 				for (const toothNum of targetTeeth) {
 					if (toothNum >= 51 && toothNum <= 85) {
-						return reply.code(422).send({
+						reply.code(422);
+						return {
 							error: "DeciduousToothImplantForbidden",
 							message: `Установка дентального имплантата в область молочного зуба (#${toothNum}) категорически запрещена анатомическим протоколом`,
-						});
+						};
 					}
 				}
 
 				const parsed = createImplantInstallationSchema.safeParse(rawBody);
 				if (!parsed.success) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ImplantInstallationValidationError",
 						message: "Некорректные параметры протокола установки имплантата.",
 						details: parsed.error.format(),
-					});
+					};
 				}
 				const input = parsed.data;
 				const specsToProcess = buildToothSpecsToProcess(input, targetTeeth);
 				const firstSpec = specsToProcess[0];
 				if (!firstSpec) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ImplantInstallationValidationError",
 						message: "Не указан ни один зуб для установки имплантата.",
-					});
+					};
 				}
 				const teethToProcess = specsToProcess.map((s) => s.toothNumberFdi);
 				const targetPatientId = input.patientId;
@@ -287,10 +290,11 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					.limit(1);
 
 				if (!patient) {
-					return reply.code(404).send({
+					reply.code(404);
+					return {
 						error: "PatientNotFound",
 						message: "Пациент не найден в вашей клинике.",
-					});
+					};
 				}
 
 				const explicitSpecs = input.installations ?? input.teethSpecs;
@@ -646,7 +650,8 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				});
 			});
 
-				return reply.code(201).send(responsePayload);
+				reply.code(201);
+				return responsePayload;
 			},
 		});
 	};

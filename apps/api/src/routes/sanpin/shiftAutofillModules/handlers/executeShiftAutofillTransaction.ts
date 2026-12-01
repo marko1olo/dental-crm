@@ -14,6 +14,20 @@ import { executeShiftBactericidalAndClimateLogs } from "./executeShiftSecondaryL
 
 export type DatabaseTransaction = TenantDb;
 
+function readProp(obj: unknown, key: string): unknown {
+	return typeof obj === "object" && obj !== null ? Reflect.get(obj, key) : undefined;
+}
+
+function readNonEmptyString(obj: unknown, key: string): string | undefined {
+	const value = readProp(obj, key);
+	return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function readStringOrFallback(obj: unknown, key: string, fallback: string): string {
+	const value = readProp(obj, key);
+	return typeof value === "string" ? value : fallback;
+}
+
 export interface ShiftAutofillParams {
 	organizationId: string;
 	body: AutofillShiftInput;
@@ -39,57 +53,55 @@ export async function executeShiftAutofillTransaction(
 	// Поддержка пакетного массива смен batchDays (ретроспективное сохранение смен)
 	if (Array.isArray(body.batchDays) && body.batchDays.length > 0) {
 		const workingDays = body.batchDays.filter(
-			(d) => (d as Record<string, unknown>).isWorkingDay !== false,
+			(d) => readProp(d, "isWorkingDay") !== false,
 		);
 		const daysToProcess = workingDays.length > 0 ? workingDays : body.batchDays;
 
 		const psoValues: Array<typeof preSterilizationCleaningLogs.$inferInsert> = daysToProcess.map((d) => {
-			const day = d as Record<string, unknown>;
-			const dayDateStr = typeof day.date === "string" ? day.date : todayStr;
+			const dayDateStr = readStringOrFallback(d, "date", todayStr);
 			const dayTimestamp = new Date(`${dayDateStr}T10:00:00.000Z`);
 			const validTimestamp = Number.isNaN(dayTimestamp.getTime()) ? new Date() : dayTimestamp;
-			const batchCount = Number(day.traysProcessedCount || day.psoBatchCount || 100);
-			const sampleCount = Number(day.psoSampleCount || 3);
+			const batchCount = Number(readProp(d, "traysProcessedCount") || readProp(d, "psoBatchCount") || 100);
+			const sampleCount = Number(readProp(d, "psoSampleCount") || 3);
 			return {
 				organizationId,
 				testType: "both" as const,
 				batchItemCount: batchCount,
 				testedSampleCount: sampleCount,
-				isAzopyramNegative: day.isAzopyramNegative !== false,
-				isPhenolphthaleinNegative: day.isPhenolphthaleinNegative !== false,
-				isBatchApproved: day.isPsoApproved !== false,
-				detergentBrand: (day.psoDetergent as string) || "Биолот 0.5%",
+				isAzopyramNegative: readProp(d, "isAzopyramNegative") !== false,
+				isPhenolphthaleinNegative: readProp(d, "isPhenolphthaleinNegative") !== false,
+				isBatchApproved: readProp(d, "isPsoApproved") !== false,
+				detergentBrand: readNonEmptyString(d, "psoDetergent") ?? "Биолот 0.5%",
 				operatorId,
-				notes: (day.notes as string) || `Ретроспективная смена (${dayDateStr}): клиническая норма`,
+				notes: readNonEmptyString(d, "notes") ?? `Ретроспективная смена (${dayDateStr}): клиническая норма`,
 				timestamp: validTimestamp,
 			};
 		});
 
 		const sterilValues: Array<typeof sterilizationLogs.$inferInsert> = [];
 		for (const d of daysToProcess) {
-			const day = d as Record<string, unknown>;
-			const dayDateStr = typeof day.date === "string" ? day.date : todayStr;
+			const dayDateStr = readStringOrFallback(d, "date", todayStr);
 			const dayTimestamp = new Date(`${dayDateStr}T12:00:00.000Z`);
 			const validTimestamp = Number.isNaN(dayTimestamp.getTime()) ? new Date() : dayTimestamp;
-			const cyclesCount = Math.max(1, Number(day.autoclaveCyclesCount || 1));
+			const cyclesCount = Math.max(1, Number(readProp(d, "autoclaveCyclesCount") || 1));
 			for (let c = 1; c <= cyclesCount; c++) {
 				sterilValues.push({
 					organizationId,
-					deviceName: String(day.sterilizerModelName || body.autoclaveId || "Автоклав Euronda E9 Next (Класс B)"),
+					deviceName: String(readProp(d, "sterilizerModelName") || body.autoclaveId || "Автоклав Euronda E9 Next (Класс B)"),
 					autoclaveId: String(body.autoclaveId || "АК-01"),
 					cycleNumber: c,
 					itemsDescription: String(
-						day.autoclaveRegimeTitle || "Стоматологический инструментарий смены",
+						readProp(d, "autoclaveRegimeTitle") || "Стоматологический инструментарий смены",
 					),
 					packagingType: normalizePackagingType(
-						typeof day.packagingType === "string" ? day.packagingType : "kraft_bag_combined",
+						readStringOrFallback(d, "packagingType", "kraft_bag_combined"),
 					),
-					temperatureCelsius: String(day.autoclaveTemperature || "134"),
-					pressureBar: String(day.autoclavePressure || "2.15"),
-					durationMin: Number(day.autoclaveDuration || 5),
+					temperatureCelsius: String(readProp(d, "autoclaveTemperature") || "134"),
+					pressureBar: String(readProp(d, "autoclavePressure") || "2.15"),
+					durationMin: Number(readProp(d, "autoclaveDuration") || 5),
 					indicatorType: "class5_integrating",
 					cycleMode: "B",
-					passedIndicator: day.points5Passed !== false,
+					passedIndicator: readProp(d, "points5Passed") !== false,
 					status: "passed" as const,
 					barcode: `DNT-STER-${dayDateStr.replace(/-/g, "")}-${c}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
 					operatorId,
@@ -106,8 +118,7 @@ export async function executeShiftAutofillTransaction(
 		);
 
 		for (const d of daysToProcess) {
-			const day = d as Record<string, unknown>;
-			const dayDateStr = typeof day.date === "string" ? day.date : todayStr;
+			const dayDateStr = readStringOrFallback(d, "date", todayStr);
 			await executeShiftBactericidalAndClimateLogs(tx, organizationId, dayDateStr, operatorId);
 		}
 
@@ -122,20 +133,23 @@ export async function executeShiftAutofillTransaction(
 	const psoRows = await tx
 		.insert(preSterilizationCleaningLogs)
 		.values(
-			psoBatches.map((p) => ({
-				organizationId,
-				testType: "both" as const,
-				batchItemCount: Number(p.batchItemCount) || 100,
-				testedSampleCount: Number(p.testedSampleCount) || 3,
-				isAzopyramNegative: true,
-				isPhenolphthaleinNegative: true,
-				isBatchApproved: true,
-				detergentBrand: (p.detergentBrand as string) || "Биолот 0.5%",
-				operatorId,
-				notes: p.instrumentName
-					? `${p.instrumentName} | ${(p.notes as string) || "Автопилот смены: клиническая норма"}`
-					: (p.notes as string) || "Стоматологический инструментарий | Автопилот смены: клиническая норма",
-			})),
+			psoBatches.map((p) => {
+				const notesText = readNonEmptyString(p, "notes") ?? "Автопилот смены: клиническая норма";
+				return {
+					organizationId,
+					testType: "both" as const,
+					batchItemCount: Number(p.batchItemCount) || 100,
+					testedSampleCount: Number(p.testedSampleCount) || 3,
+					isAzopyramNegative: true,
+					isPhenolphthaleinNegative: true,
+					isBatchApproved: true,
+					detergentBrand: readNonEmptyString(p, "detergentBrand") ?? "Биолот 0.5%",
+					operatorId,
+					notes: p.instrumentName
+						? `${p.instrumentName} | ${notesText}`
+						: readNonEmptyString(p, "notes") ?? "Стоматологический инструментарий | Автопилот смены: клиническая норма",
+				};
+			}),
 		)
 		.returning();
 
@@ -152,9 +166,9 @@ export async function executeShiftAutofillTransaction(
 					f.itemsDescriptionRu || f.itemsDescription || f.sterilizedPacksSummary || "Стоматологический инструментарий смены",
 				),
 				packagingType: normalizePackagingType(typeof f.packagingType === "string" ? f.packagingType : undefined),
-				temperatureCelsius: String(f.actualTemperatureCelsius ?? (f as Record<string, unknown>)["temperatureCelsius"] ?? (f as Record<string, unknown>)["temperatureC"] ?? "134"),
+				temperatureCelsius: String(f.actualTemperatureCelsius ?? readProp(f, "temperatureCelsius") ?? readProp(f, "temperatureC") ?? "134"),
 				pressureBar: String(f.actualPressureBar || f.pressureBar || "2.15"),
-				durationMin: Number(f.actualExposureMinutes ?? (f as Record<string, unknown>)["durationMin"] ?? f.exposureMinutes ?? 5),
+				durationMin: Number(f.actualExposureMinutes ?? readProp(f, "durationMin") ?? f.exposureMinutes ?? 5),
 				indicatorType: "class5_integrating",
 				cycleMode: "B",
 				passedIndicator: true,

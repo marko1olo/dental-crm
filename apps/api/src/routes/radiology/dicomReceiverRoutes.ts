@@ -237,6 +237,7 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/radiology/dicom/server/ingest",
 		permission: "public",
+		bodyLimit: 34 * 1024 * 1024,
 		handler: async ({ request, reply }) => {
 		if (!(await requireClinicalMutationAccess(request, reply, "ingest dicom study"))) return;
 

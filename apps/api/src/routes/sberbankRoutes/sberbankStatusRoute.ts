@@ -1,8 +1,7 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId as requireOrganizationContext } from "../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import type { FastifyInstance } from "fastify";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	generatedDocuments,
 	payments,
@@ -10,7 +9,6 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { requirePermission } from "../../security/permissions.js";
 import { SberbankClient } from "../../services/sberbankClient.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
@@ -27,15 +25,17 @@ import {
 import { sberbankStatusFastifySchema, sberbankStatusParamsSchema } from "./types.js";
 
 export async function registerSberbankStatusRoutes(app: FastifyInstance): Promise<void> {
-	app.get(
-		"/api/sberbank/status/:orderId",
-		{
-			...sberbankStatusFastifySchema,
-			config: { tenantTxSelfManaged: true },
-		},
-		async (request, reply) => {
-			const perm = await requirePermission(request, reply, "finance.write");
-			if (!perm) return;
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/sberbank/status/:orderId",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		schema: sberbankStatusFastifySchema.schema,
+		handler: async ({ organizationId, runReadTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
+			const orgId = organizationId;
 			const paramsParsed = sberbankStatusParamsSchema.safeParse(request.params);
 			if (!paramsParsed.success) {
 				return reply.status(400).send({
@@ -45,8 +45,6 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 				});
 			}
 			const { orderId } = paramsParsed.data;
-			const orgId = await requireOrganizationContext(request, reply);
-			if (!orgId) return;
 
 			let client: SberbankClient;
 			try {
@@ -63,7 +61,7 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 				const sberStatus = await client.getOrderStatusExtended(orderId);
 				const mappedStatus = mapSberbankOrderStatus(sberStatus.orderStatus);
 
-				const lookup = await withTenantReadCtx(orgId, async (tx) => {
+				const lookup = await runReadTx(async (tx) => {
 					return findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 				});
 
@@ -93,17 +91,19 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 				});
 			}
 		},
-	);
+	});
 
-	app.post(
-		"/api/sberbank/status/:orderId",
-		{
-			...sberbankStatusFastifySchema,
-			config: { tenantTxSelfManaged: true },
-		},
-		async (request: FastifyRequest, reply: FastifyReply) => {
-			const perm = await requirePermission(request, reply, "finance.write");
-			if (!perm) return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/sberbank/status/:orderId",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		schema: sberbankStatusFastifySchema.schema,
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
+			const orgId = organizationId;
 			const paramsParsed = sberbankStatusParamsSchema.safeParse(request.params);
 			if (!paramsParsed.success) {
 				return reply.status(400).send({
@@ -113,8 +113,6 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 				});
 			}
 			const { orderId } = paramsParsed.data;
-			const orgId = await requireOrganizationContext(request, reply);
-			if (!orgId) return;
 
 			let client: SberbankClient;
 			try {
@@ -131,7 +129,7 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 				const sberStatus = await client.getOrderStatusExtended(orderId);
 				const mappedStatus = mapSberbankOrderStatus(sberStatus.orderStatus);
 
-				return await withTenantWriteCtx(orgId, async (tx) => {
+				return await runWriteTx(async (tx) => {
 					await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 
 					const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
@@ -381,5 +379,5 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 				});
 			}
 		},
-	);
+	});
 }

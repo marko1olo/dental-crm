@@ -6,33 +6,54 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import { z } from "zod";
+import { defineTenantMutation } from "../../../core/routeFactories.js";
+import type { TenantDb } from "../../../db/client.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { recordUsageBodySchema } from "../types.js";
 import { isValidUuid, resolveDbKopecks } from "./guaranteeLetterFormatters.js";
 
-export async function handleRecordGuaranteeLetterUsage(
-	request: FastifyRequest<{ Params: { letterId: string } }>,
-	reply: FastifyReply,
-) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"insurance guarantee letter record usage",
-	);
-	if (!orgId) return;
+const LETTER_USAGE_AUTH_OPTIONS = {
+	requireStaffToken: true,
+} as const;
 
-	const { letterId } = request.params;
+const usageParamsSchema = z.object({
+	letterId: z.string(),
+});
+
+function readStringHeader(value: string | string[] | undefined): string | undefined {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+	return undefined;
+}
+
+function readClientMutationId(body: unknown): string | undefined {
+	if (typeof body !== "object" || body === null || !("clientMutationId" in body)) {
+		return undefined;
+	}
+	return typeof body.clientMutationId === "string" ? body.clientMutationId : undefined;
+}
+
+async function executeRecordGuaranteeLetterUsage(
+	tx: TenantDb,
+	orgId: string,
+	letterId: string,
+	idempotencyKeyFromTx: string | null,
+	request: FastifyRequest,
+	reply: FastifyReply,
+): Promise<unknown> {
 	const parsed = recordUsageBodySchema.safeParse(request.body);
 	if (!parsed.success) {
 		const msg = parsed.error.issues[0]?.message ?? "Укажите корректную сумму списания по ГП.";
-		return reply.code(400).send({
+		reply.code(400).send({
 			error: "ValidationError",
 			message: msg,
 			details: parsed.error.issues,
 		});
+		return;
 	}
 
 	const amountKop = parsed.data.amountKopecks ?? rublesToKopecks(parsed.data.amountRub ?? 0);
@@ -40,21 +61,22 @@ export async function handleRecordGuaranteeLetterUsage(
 	const isUrgentCare = Boolean(parsed.data.isEmergency || parsed.data.hasAcutePain || parsed.data.allowOverdraft);
 
 	// Mandate 8zp/8bo: require Idempotency-Key even if called without global plugin in isolated tests
-	const rawBodyMutationId = (request.body as { clientMutationId?: unknown })?.clientMutationId;
 	const rawIdemKey =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined) ||
-		(typeof rawBodyMutationId === "string" ? rawBodyMutationId : undefined);
+		idempotencyKeyFromTx ??
+		readStringHeader(request.headers["idempotency-key"]) ??
+		readStringHeader(request.headers["x-idempotency-key"]) ??
+		readClientMutationId(request.body);
 	const idempotencyKey =
 		typeof rawIdemKey === "string" && rawIdemKey.trim().length > 0
 			? rawIdemKey.trim()
 			: undefined;
 
 	if (!idempotencyKey) {
-		return reply.code(400).send({
+		reply.code(400).send({
 			error: "IdempotencyKeyRequired",
 			message: "Заголовок Idempotency-Key (UUIDv7) обязателен для списания средств по гарантийному письму (Мандаты 8zp/8bo).",
 		});
+		return;
 	}
 
 	// Mandate 8e: если списание производится для экстренного визита без ГП
@@ -74,225 +96,147 @@ export async function handleRecordGuaranteeLetterUsage(
 		};
 
 		reply.header("Idempotency-Key", idempotencyKey);
-		return reply.code(200).send(emergencyPayload);
+		reply.code(200).send(emergencyPayload);
+		return emergencyPayload;
 	}
 
 	if (!isValidUuid(letterId)) {
-		return reply.code(400).send({
+		reply.code(400).send({
 			error: "ValidationError",
 			message: "Параметр letterId должен быть валидным UUID.",
 		});
+		return;
 	}
 
-	const result = await withTenantWriteCtx(orgId, async (tx) => {
-		const [letter] = await tx
-			.select()
-			.from(dmsGuaranteeLetters)
-			.where(
-				and(
-					eq(dmsGuaranteeLetters.id, letterId),
-					eq(dmsGuaranteeLetters.organizationId, orgId),
-				),
-			)
-			.for("update")
-			.limit(1);
+	const [letter] = await tx
+		.select()
+		.from(dmsGuaranteeLetters)
+		.where(
+			and(
+				eq(dmsGuaranteeLetters.id, letterId),
+				eq(dmsGuaranteeLetters.organizationId, orgId),
+			),
+		)
+		.for("update")
+		.limit(1);
 
-		if (!letter) {
-			if (isUrgentCare) {
-				return {
-					status: 200,
-					data: {
-						success: true,
-						letterId,
-						debitedAmountRub: amountRub,
-						debitedAmountKopecks: amountKop,
-						usedAmountRub: amountRub,
-						usedAmountKopecks: amountKop,
-						remainingCoverageRub: 0,
-						remainingCoverageKopecks: 0,
-						status: "pending_letter",
-						warning: "Требуется досылка гарантийного письма ДМС",
-						isEmergency: true,
-					},
-				};
-			}
-			return {
-				status: 404,
-				error: {
-					error: "LetterNotFound",
-					message: "Гарантийное письмо ДМС не найдено в вашей клинике.",
-				},
+	if (!letter) {
+		if (isUrgentCare) {
+			reply.header("Idempotency-Key", idempotencyKey);
+			const payload = {
+				success: true,
+				letterId,
+				debitedAmountRub: amountRub,
+				debitedAmountKopecks: amountKop,
+				usedAmountRub: amountRub,
+				usedAmountKopecks: amountKop,
+				remainingCoverageRub: 0,
+				remainingCoverageKopecks: 0,
+				status: "pending_letter",
+				warning: "Требуется досылка гарантийного письма ДМС",
+				isEmergency: true,
 			};
+			reply.code(200).send(payload);
+			return payload;
 		}
+		reply.code(404).send({
+			error: "LetterNotFound",
+			message: "Гарантийное письмо ДМС не найдено в вашей клинике.",
+		});
+		return;
+	}
 
-		const existingUsedKop = resolveDbKopecks(letter.usedAmountKopecks, letter.usedAmountRub);
+	const existingUsedKop = resolveDbKopecks(letter.usedAmountKopecks, letter.usedAmountRub);
 
-		if (letter.status === "cancelled") {
-			if (isUrgentCare) {
-				return {
-					status: 200,
-					data: {
-						success: true,
-						letterId: letter.id,
-						debitedAmountRub: amountRub,
-						debitedAmountKopecks: amountKop,
-						usedAmountRub: kopecksToRubles(existingUsedKop),
-						usedAmountKopecks: existingUsedKop,
-						remainingCoverageRub: 0,
-						remainingCoverageKopecks: 0,
-						status: letter.status,
-						warning: "Требуется досылка гарантийного письма ДМС",
-						isEmergency: true,
-					},
-				};
-			}
-			return {
-				status: 400,
-				error: {
-					error: "LetterCancelled",
-					message: "Гарантийное письмо аннулировано и не может быть использовано для списания.",
-				},
+	if (letter.status === "cancelled") {
+		if (isUrgentCare) {
+			reply.header("Idempotency-Key", idempotencyKey);
+			const payload = {
+				success: true,
+				letterId: letter.id,
+				debitedAmountRub: amountRub,
+				debitedAmountKopecks: amountKop,
+				usedAmountRub: kopecksToRubles(existingUsedKop),
+				usedAmountKopecks: existingUsedKop,
+				remainingCoverageRub: 0,
+				remainingCoverageKopecks: 0,
+				status: letter.status,
+				warning: "Требуется досылка гарантийного письма ДМС",
+				isEmergency: true,
 			};
+			reply.code(200).send(payload);
+			return payload;
 		}
+		reply.code(400).send({
+			error: "LetterCancelled",
+			message: "Гарантийное письмо аннулировано и не может быть использовано для списания.",
+		});
+		return;
+	}
 
-		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-		const todayIso = todayDateKeyInTimeZone(clinicTz);
-		if (letter.validFrom && letter.validFrom > todayIso) {
-			if (isUrgentCare) {
-				return {
-					status: 200,
-					data: {
-						success: true,
-						letterId: letter.id,
-						debitedAmountRub: amountRub,
-						debitedAmountKopecks: amountKop,
-						usedAmountRub: kopecksToRubles(existingUsedKop),
-						usedAmountKopecks: existingUsedKop,
-						remainingCoverageRub: 0,
-						remainingCoverageKopecks: 0,
-						status: letter.status,
-						warning: "Требуется досылка гарантийного письма ДМС",
-						isEmergency: true,
-					},
-				};
-			}
-			return {
-				status: 400,
-				error: {
-					error: "LetterNotYetValid",
-					message: `Срок действия гарантийного письма ещё не наступил (${letter.validFrom}).`,
-				},
+	const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+	const todayIso = todayDateKeyInTimeZone(clinicTz);
+	if (letter.validFrom && letter.validFrom > todayIso) {
+		if (isUrgentCare) {
+			reply.header("Idempotency-Key", idempotencyKey);
+			const payload = {
+				success: true,
+				letterId: letter.id,
+				debitedAmountRub: amountRub,
+				debitedAmountKopecks: amountKop,
+				usedAmountRub: kopecksToRubles(existingUsedKop),
+				usedAmountKopecks: existingUsedKop,
+				remainingCoverageRub: 0,
+				remainingCoverageKopecks: 0,
+				status: letter.status,
+				warning: "Требуется досылка гарантийного письма ДМС",
+				isEmergency: true,
 			};
+			reply.code(200).send(payload);
+			return payload;
 		}
+		reply.code(400).send({
+			error: "LetterNotYetValid",
+			message: `Срок действия гарантийного письма ещё не наступил (${letter.validFrom}).`,
+		});
+		return;
+	}
 
-		if (letter.validUntil && letter.validUntil < todayIso) {
-			if (isUrgentCare) {
-				return {
-					status: 200,
-					data: {
-						success: true,
-						letterId: letter.id,
-						debitedAmountRub: amountRub,
-						debitedAmountKopecks: amountKop,
-						usedAmountRub: kopecksToRubles(existingUsedKop),
-						usedAmountKopecks: existingUsedKop,
-						remainingCoverageRub: 0,
-						remainingCoverageKopecks: 0,
-						status: letter.status,
-						warning: "Требуется досылка гарантийного письма ДМС",
-						isEmergency: true,
-					},
-				};
-			}
-			return {
-				status: 400,
-				error: {
-					error: "LetterExpired",
-					message: `Срок действия гарантийного письма истёк (${letter.validUntil}).`,
-				},
+	if (letter.validUntil && letter.validUntil < todayIso) {
+		if (isUrgentCare) {
+			reply.header("Idempotency-Key", idempotencyKey);
+			const payload = {
+				success: true,
+				letterId: letter.id,
+				debitedAmountRub: amountRub,
+				debitedAmountKopecks: amountKop,
+				usedAmountRub: kopecksToRubles(existingUsedKop),
+				usedAmountKopecks: existingUsedKop,
+				remainingCoverageRub: 0,
+				remainingCoverageKopecks: 0,
+				status: letter.status,
+				warning: "Требуется досылка гарантийного письма ДМС",
+				isEmergency: true,
 			};
+			reply.code(200).send(payload);
+			return payload;
 		}
+		reply.code(400).send({
+			error: "LetterExpired",
+			message: `Срок действия гарантийного письма истёк (${letter.validUntil}).`,
+		});
+		return;
+	}
 
-		const maxCoverageKop = resolveDbKopecks(letter.maxCoverageKopecks, letter.maxCoverageRub);
-		const currentUsedKop = existingUsedKop;
-		const remainingBeforeKop = Math.max(0, maxCoverageKop - currentUsedKop);
+	const maxCoverageKop = resolveDbKopecks(letter.maxCoverageKopecks, letter.maxCoverageRub);
+	const currentUsedKop = existingUsedKop;
+	const remainingBeforeKop = Math.max(0, maxCoverageKop - currentUsedKop);
 
-		if (letter.status === "exhausted" || remainingBeforeKop <= 0) {
-			if (isUrgentCare) {
-				// Мандат 8e: при острой боли превышение лимита не блокирует приём
-				const newUsedAmountKop = currentUsedKop + amountKop;
-				const newUsedAmount = kopecksToRubles(newUsedAmountKop);
-				const [updated] = await tx
-					.update(dmsGuaranteeLetters)
-					.set({
-						usedAmountRub: newUsedAmount,
-						usedAmountKopecks: BigInt(newUsedAmountKop),
-						status: "exhausted",
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(dmsGuaranteeLetters.id, letterId),
-							eq(dmsGuaranteeLetters.organizationId, orgId),
-						),
-					)
-					.returning();
-
-				if (!updated) {
-					return {
-						status: 404,
-						error: {
-							error: "guarantee_letter_not_found",
-							message: "Гарантийное письмо не найдено в транзакции",
-						},
-					};
-				}
-
-				return {
-					status: 200,
-					data: {
-						success: true,
-						letterId: updated.id,
-						debitedAmountRub: amountRub,
-						debitedAmountKopecks: amountKop,
-						usedAmountRub: newUsedAmount,
-						usedAmountKopecks: newUsedAmountKop,
-						remainingCoverageRub: 0,
-						remainingCoverageKopecks: 0,
-						status: updated.status,
-						warning: "Требуется досылка гарантийного письма ДМС",
-						isEmergency: true,
-					},
-				};
-			}
-
-			// Mandate 8e: если лимит ГП исчерпан, возвращаем 200 с переносом всей суммы в сооплату пациента
-			return {
-				status: 200,
-				data: {
-					success: true,
-					letterId: letter.id,
-					debitedAmountRub: 0,
-					debitedDmsKopecks: 0,
-					patientCoPayRub: amountRub,
-					patientCoPayKopecks: amountKop,
-					usedAmountRub: kopecksToRubles(currentUsedKop),
-					usedAmountKopecks: currentUsedKop,
-					remainingCoverageRub: 0,
-					remainingCoverageKopecks: 0,
-					status: "exhausted",
-					warning: "Лимит гарантийного письма исчерпан. Сумма перенесена в сооплату пациента.",
-				},
-			};
-		}
-
-		if (amountKop > remainingBeforeKop) {
-			// Мандат 8e (Автономия врача): списываем доступный остаток на СК, остальное — в сооплату пациента
-			const debitedDmsKop = remainingBeforeKop;
-			const patientCoPayKop = amountKop - remainingBeforeKop;
-			const newUsedAmountKop = currentUsedKop + debitedDmsKop;
+	if (letter.status === "exhausted" || remainingBeforeKop <= 0) {
+		if (isUrgentCare) {
+			// При острой боли превышение лимита не блокирует приём
+			const newUsedAmountKop = currentUsedKop + amountKop;
 			const newUsedAmount = kopecksToRubles(newUsedAmountKop);
-
 			const [updated] = await tx
 				.update(dmsGuaranteeLetters)
 				.set({
@@ -310,47 +254,64 @@ export async function handleRecordGuaranteeLetterUsage(
 				.returning();
 
 			if (!updated) {
-				return {
-					status: 404,
-					error: {
-						error: "guarantee_letter_not_found",
-						message: "Гарантийное письмо не найдено в транзакции",
-					},
-				};
+				reply.code(404).send({
+					error: "guarantee_letter_not_found",
+					message: "Гарантийное письмо не найдено в транзакции",
+				});
+				return;
 			}
 
-			return {
-				status: 200,
-				data: {
-					success: true,
-					letterId: updated.id,
-					debitedAmountRub: kopecksToRubles(debitedDmsKop),
-					debitedDmsKopecks: debitedDmsKop,
-					patientCoPayRub: kopecksToRubles(patientCoPayKop),
-					patientCoPayKopecks: patientCoPayKop,
-					usedAmountRub: newUsedAmount,
-					usedAmountKopecks: newUsedAmountKop,
-					remainingCoverageRub: 0,
-					remainingCoverageKopecks: 0,
-					status: "exhausted",
-					warning: "Лимит гарантийного письма исчерпан. Оставшаяся сумма перенесена в сооплату пациента.",
-				},
+			reply.header("Idempotency-Key", idempotencyKey);
+			const payload = {
+				success: true,
+				letterId: updated.id,
+				debitedAmountRub: amountRub,
+				debitedAmountKopecks: amountKop,
+				usedAmountRub: newUsedAmount,
+				usedAmountKopecks: newUsedAmountKop,
+				remainingCoverageRub: 0,
+				remainingCoverageKopecks: 0,
+				status: updated.status,
+				warning: "Требуется досылка гарантийного письма ДМС",
+				isEmergency: true,
 			};
+			reply.code(200).send(payload);
+			return payload;
 		}
 
-		const newUsedAmountKop = currentUsedKop + amountKop;
+		// Если лимит ГП исчерпан, возвращаем 200 с переносом всей суммы в сооплату пациента
+		reply.header("Idempotency-Key", idempotencyKey);
+		const payload = {
+			success: true,
+			letterId: letter.id,
+			debitedAmountRub: 0,
+			debitedDmsKopecks: 0,
+			patientCoPayRub: amountRub,
+			patientCoPayKopecks: amountKop,
+			usedAmountRub: kopecksToRubles(currentUsedKop),
+			usedAmountKopecks: currentUsedKop,
+			remainingCoverageRub: 0,
+			remainingCoverageKopecks: 0,
+			status: "exhausted",
+			warning: "Лимит гарантийного письма исчерпан. Сумма перенесена в сооплату пациента.",
+		};
+		reply.code(200).send(payload);
+		return payload;
+	}
+
+	if (amountKop > remainingBeforeKop) {
+		// Автономия врача: списываем доступный остаток на СК, остальное — в сооплату пациента
+		const debitedDmsKop = remainingBeforeKop;
+		const patientCoPayKop = amountKop - remainingBeforeKop;
+		const newUsedAmountKop = currentUsedKop + debitedDmsKop;
 		const newUsedAmount = kopecksToRubles(newUsedAmountKop);
-		let newStatus = letter.status;
-		if (newUsedAmountKop >= maxCoverageKop) {
-			newStatus = "exhausted";
-		}
 
 		const [updated] = await tx
 			.update(dmsGuaranteeLetters)
 			.set({
 				usedAmountRub: newUsedAmount,
 				usedAmountKopecks: BigInt(newUsedAmountKop),
-				status: newStatus,
+				status: "exhausted",
 				updatedAt: new Date(),
 			})
 			.where(
@@ -362,44 +323,120 @@ export async function handleRecordGuaranteeLetterUsage(
 			.returning();
 
 		if (!updated) {
-			return {
-				status: 404,
-				error: {
-					error: "guarantee_letter_not_found",
-					message: "Гарантийное письмо не найдено в транзакции",
-				},
-			};
+			reply.code(404).send({
+				error: "guarantee_letter_not_found",
+				message: "Гарантийное письмо не найдено в транзакции",
+			});
+			return;
 		}
 
-		const remainingCoverageKop = Math.max(0, maxCoverageKop - newUsedAmountKop);
-
-		return {
-			status: 200,
-			data: {
-				success: true,
-				letterId: updated.id,
-				debitedAmountRub: amountRub,
-				debitedAmountKopecks: amountKop,
-				usedAmountRub: newUsedAmount,
-				usedAmountKopecks: newUsedAmountKop,
-				remainingCoverageRub: kopecksToRubles(remainingCoverageKop),
-				remainingCoverageKopecks: remainingCoverageKop,
-				status: updated.status,
-			},
+		reply.header("Idempotency-Key", idempotencyKey);
+		const payload = {
+			success: true,
+			letterId: updated.id,
+			debitedAmountRub: kopecksToRubles(debitedDmsKop),
+			debitedDmsKopecks: debitedDmsKop,
+			patientCoPayRub: kopecksToRubles(patientCoPayKop),
+			patientCoPayKopecks: patientCoPayKop,
+			usedAmountRub: newUsedAmount,
+			usedAmountKopecks: newUsedAmountKop,
+			remainingCoverageRub: 0,
+			remainingCoverageKopecks: 0,
+			status: "exhausted",
+			warning: "Лимит гарантийного письма исчерпан. Оставшаяся сумма перенесена в сооплату пациента.",
 		};
-	});
-
-	if (result.status !== 200) {
-		return reply.code(result.status).send(result.error);
+		reply.code(200).send(payload);
+		return payload;
 	}
+
+	const newUsedAmountKop = currentUsedKop + amountKop;
+	const newUsedAmount = kopecksToRubles(newUsedAmountKop);
+	let newStatus = letter.status;
+	if (newUsedAmountKop >= maxCoverageKop) {
+		newStatus = "exhausted";
+	}
+
+	const [updated] = await tx
+		.update(dmsGuaranteeLetters)
+		.set({
+			usedAmountRub: newUsedAmount,
+			usedAmountKopecks: BigInt(newUsedAmountKop),
+			status: newStatus,
+			updatedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(dmsGuaranteeLetters.id, letterId),
+				eq(dmsGuaranteeLetters.organizationId, orgId),
+			),
+		)
+		.returning();
+
+	if (!updated) {
+		reply.code(404).send({
+			error: "guarantee_letter_not_found",
+			message: "Гарантийное письмо не найдено в транзакции",
+		});
+		return;
+	}
+
+	const remainingCoverageKop = Math.max(0, maxCoverageKop - newUsedAmountKop);
+
 	reply.header("Idempotency-Key", idempotencyKey);
-	return reply.code(200).send(result.data);
+	const payload = {
+		success: true,
+		letterId: updated.id,
+		debitedAmountRub: amountRub,
+		debitedAmountKopecks: amountKop,
+		usedAmountRub: newUsedAmount,
+		usedAmountKopecks: newUsedAmountKop,
+		remainingCoverageRub: kopecksToRubles(remainingCoverageKop),
+		remainingCoverageKopecks: remainingCoverageKop,
+		status: updated.status,
+	};
+	reply.code(200).send(payload);
+	return payload;
+}
+
+export async function handleRecordGuaranteeLetterUsage(
+	request: FastifyRequest<{ Params: { letterId: string } }>,
+	reply: FastifyReply,
+) {
+	const principal = await requireVerifiedPrincipal(
+		request,
+		reply,
+		"finance.write",
+		LETTER_USAGE_AUTH_OPTIONS,
+	);
+	if (!principal) return;
+	return withTenantWriteCtx(principal.organizationId, (tx) =>
+		executeRecordGuaranteeLetterUsage(
+			tx,
+			principal.organizationId,
+			request.params.letterId,
+			null,
+			request,
+			reply,
+		),
+	);
 }
 
 export function registerGuaranteeLetterUsageRoutes(app: FastifyInstance) {
-	app.post<{ Params: { letterId: string } }>(
-		"/api/insurance/guarantee-letters/:letterId/record-usage",
-		{ config: { tenantTxSelfManaged: true } },
-		handleRecordGuaranteeLetterUsage,
-	);
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/insurance/guarantee-letters/:letterId/record-usage",
+		permission: "finance.write",
+		authOptions: LETTER_USAGE_AUTH_OPTIONS,
+		idempotency: "required_header",
+		paramsSchema: usageParamsSchema,
+		execute: async ({ tx, organizationId, idempotencyKey, params, request, reply }) =>
+			executeRecordGuaranteeLetterUsage(
+				tx,
+				organizationId,
+				params.letterId,
+				idempotencyKey,
+				request,
+				reply,
+			),
+	});
 }

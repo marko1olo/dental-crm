@@ -126,6 +126,12 @@ describe("текст отказа по роли доходит до челове
 			true,
 			"Фильтр гасит даже чистую русскую фразу — правило фильтра ужесточили, и ни один серверный текст до экрана больше не дойдёт.",
 		);
+		const liveMessage = permissionRefusalMessage("doctor", "finance.write");
+		assert.equal(
+			clientKeepsMessage(pattern, liveMessage),
+			true,
+			`Реальный отказ permissionRefusalMessage("${liveMessage}") должен проходить клиентский фильтр без потери.`,
+		);
 	});
 
 	test("ни в одном отказе нет латиницы, ключа роли и ключа права", () => {
@@ -284,12 +290,13 @@ describe("ключ роли и ключ права не подставляютс
 		 * Подстановка здесь превратила бы образец в пустое место и проверка
 		 * перестала бы что-либо доказывать.
 		 */
+		const liveLine = `message: ${JSON.stringify(permissionRefusalMessage("doctor", "finance.write"))},`;
 		const hits = scanLines([
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: образец исходного текста, подстановка здесь недопустима
 			"			message: `Роль «${identity.role}» не имеет права «${permission}».`,",
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: образец исходного текста, подстановка здесь недопустима
 			"    message: `Роль «${identity.role}» не видит выплаты врачам.`",
-			"			message: permissionRefusalMessage(identity.role, permission),",
+			liveLine,
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: образец исходного текста, подстановка здесь недопустима
 			"	 * message: `Роль «${identity.role}» …` — так было раньше",
 		]);

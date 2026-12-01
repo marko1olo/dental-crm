@@ -5,17 +5,15 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../../core/routeFactories.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
-import {
-	requireClinicalMutationAccess,
-	requireResolvedOrganizationId,
-} from "../../../accessGuard.js";
-import { requireMarketingReadAccess } from "../marketingAccessGuard.js";
-import {
-	extractIdempotencyKey,
-	isValidUuid,
-} from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import type { VerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { roleHasPermissionWithOverrides } from "../../../security/permissions.js";
+import { fetchRoleMatrixOverrides } from "../../../security/permissionsModules/permissionGuards.js";
 import {
 	marketingPromoSchema,
 	type StoredMarketingPromo,
@@ -26,79 +24,201 @@ import {
 } from "./marketingPromoDefaults.js";
 import { registerMarketingChannelRoutes } from "./marketingChannelRoutes.js";
 
+const MARKETING_ALLOWED_ROLES = new Set([
+	"owner",
+	"admin",
+	"manager",
+	"director",
+	"chief_doctor",
+	"head_doctor",
+	"marketer",
+	"analyst",
+	"curator",
+	"administrator",
+]);
+
+function asPlainRecord(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+	const out: Record<string, unknown> = {};
+	for (const [key, val] of Object.entries(value)) {
+		out[key] = val;
+	}
+	return out;
+}
+
+function parseStoredPromos(rawPromos: unknown): StoredMarketingPromo[] {
+	if (!Array.isArray(rawPromos)) {
+		return [...DEFAULT_SERVER_MARKETING_PROMOS];
+	}
+	const parsedPromos: StoredMarketingPromo[] = [];
+	for (const item of rawPromos) {
+		const parsed = marketingPromoSchema.safeParse(item);
+		if (parsed.success) {
+			parsedPromos.push(parsed.data);
+		}
+	}
+	return parsedPromos;
+}
+
+async function checkMarketingReadPermission(
+	principal: VerifiedPrincipal,
+	_request: FastifyRequest,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (!principal.userId) return true;
+	const role = principal.role.toLowerCase();
+	if (MARKETING_ALLOWED_ROLES.has(role)) return true;
+
+	const { overrides, clinicMode } = await withTenantReadCtx(
+		principal.organizationId,
+		async (tx) => {
+			const loadedOverrides = await fetchRoleMatrixOverrides(
+				principal.organizationId,
+				tx,
+			);
+			let mode: string | null | undefined = null;
+			if (role === "doctor") {
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, principal.organizationId))
+					.limit(1);
+				mode = orgRow?.clinicMode;
+			}
+			return { overrides: loadedOverrides, clinicMode: mode };
+		},
+	);
+
+	if (roleHasPermissionWithOverrides(role, "analytics.read", overrides)) {
+		return true;
+	}
+	if (
+		role === "doctor" &&
+		(clinicMode === "solo_doctor" || clinicMode === "one_chair")
+	) {
+		return true;
+	}
+
+	reply.code(403).send({
+		error: "PermissionDenied",
+		message: "Недостаточно прав для просмотра маркетинговой аналитики и бюджетов.",
+	});
+	return false;
+}
+
+function checkMarketingWritePermission(principal: VerifiedPrincipal): boolean {
+	if (!principal.userId) return true;
+	const role = principal.role.toLowerCase();
+	if (MARKETING_ALLOWED_ROLES.has(role)) return true;
+	return (
+		roleHasPermissionWithOverrides(role, "clinical.write") ||
+		roleHasPermissionWithOverrides(role, "settings.write") ||
+		roleHasPermissionWithOverrides(role, "communications.write")
+	);
+}
+
+const promoIdParamsSchema = z
+	.object({
+		id: z.string().trim().min(1),
+	})
+	.strict();
+
 const promoStatusUpdateSchema = z
 	.object({
 		status: z.enum(["active", "archived", "paused"]).optional(),
 	})
 	.strict();
 
+function rejectMalformedIdempotencyHeader(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	idempotencyKey: string | null,
+): boolean {
+	const raw =
+		request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+	const hasNonEmpty =
+		typeof raw === "string" ? raw.trim().length > 0 : Array.isArray(raw) && raw.length > 0;
+	if (hasNonEmpty && idempotencyKey === null) {
+		reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7)",
+		});
+		return true;
+	}
+	if (idempotencyKey) {
+		reply.header("Idempotency-Key", idempotencyKey);
+	}
+	return false;
+}
+
 export async function registerMarketingPromosRoutes(app: FastifyInstance) {
-	const selfManagedRouteOpts = { config: { tenantTxSelfManaged: true } } as const;
+	const marketingAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	};
 
 	/**
 	 * GET /api/marketing/promos
 	 * Возвращает список акций и кампаний клиники из PostgreSQL 18.
 	 */
-	app.get("/api/marketing/promos", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireMarketingReadAccess(request, reply, "marketing promos");
-		if (!orgId) return;
-
-		try {
-			const { promos } = await readOrSeedOrganizationPromos(orgId);
-			return reply.code(200).send({
-				success: true,
-				organizationId: orgId,
-				promos,
-			});
-		} catch (err) {
-			request.log.error({ err }, "[Marketing] Failed to load promos from DB");
-			return reply.code(500).send({
-				error: "InternalServerError",
-				message: "Не удалось загрузить акции из базы данных",
-			});
-		}
+	defineTenantQuery(app, {
+		path: "/api/marketing/promos",
+		permission: { customCheck: checkMarketingReadPermission },
+		authOptions: marketingAuthOptions,
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			try {
+				const { promos } = await readOrSeedOrganizationPromos(orgId, tx);
+				return reply.code(200).send({
+					success: true,
+					organizationId: orgId,
+					promos,
+				});
+			} catch (err) {
+				request.log.error({ err }, "[Marketing] Failed to load promos from DB");
+				return reply.code(500).send({
+					error: "InternalServerError",
+					message: "Не удалось загрузить акции из базы данных",
+				});
+			}
+		},
 	});
 
 	/**
 	 * POST /api/marketing/promos
 	 * Создает новую акцию клиники и сохраняет её в PostgreSQL 18.
 	 */
-	app.post("/api/marketing/promos", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
-		const mutAllowed = await requireClinicalMutationAccess(request, reply, "create marketing promo");
-		if (!mutAllowed) return;
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/marketing/promos",
+		permission: { customCheck: checkMarketingWritePermission },
+		authOptions: marketingAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
+			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
+				return;
+			}
 
-		const orgId = await requireResolvedOrganizationId(request, reply, "create marketing promo");
-		if (!orgId) return;
+			const parsed = marketingPromoSchema.safeParse(request.body);
+			if (!parsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры акции",
+					details: parsed.error.issues,
+				});
+			}
 
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7)",
-			});
-		}
-
-		const parsed = marketingPromoSchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры акции",
-				details: parsed.error.issues,
-			});
-		}
-
-		try {
-			const { nextPromos } = await withTenantWriteCtx(orgId, async (tx) => {
+			try {
 				const [org] = await tx
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.for("update");
-				const flags = (org?.workspaceFeatureFlags as Record<string, unknown>) || {};
-				const existingPromos = Array.isArray(flags.marketingPromos)
-					? (flags.marketingPromos as StoredMarketingPromo[])
-					: [...DEFAULT_SERVER_MARKETING_PROMOS];
-				const nextPromos = [parsed.data, ...existingPromos.filter((p) => p.id !== parsed.data.id)];
+				const flags = asPlainRecord(org?.workspaceFeatureFlags);
+				const existingPromos = parseStoredPromos(flags.marketingPromos);
+				const nextPromos = [
+					parsed.data,
+					...existingPromos.filter((p) => p.id !== parsed.data.id),
+				];
 				const updatedFlags = {
 					...flags,
 					marketingPromos: nextPromos,
@@ -109,73 +229,63 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.set({ workspaceFeatureFlags: updatedFlags })
 					.where(eq(organizations.id, orgId));
 
-				return { nextPromos };
-			});
-
-			return reply.code(201).send({
-				success: true,
-				promo: parsed.data,
-				promos: nextPromos,
-			});
-		} catch (err) {
-			request.log.error({ err }, "[Marketing] Failed to save new promo in DB");
-			return reply.code(500).send({
-				error: "InternalServerError",
-				message: "Не удалось сохранить акцию в базе данных",
-			});
-		}
+				return reply.code(201).send({
+					success: true,
+					promo: parsed.data,
+					promos: nextPromos,
+				});
+			} catch (err) {
+				request.log.error({ err }, "[Marketing] Failed to save new promo in DB");
+				return reply.code(500).send({
+					error: "InternalServerError",
+					message: "Не удалось сохранить акцию в базе данных",
+				});
+			}
+		},
 	});
 
 	/**
 	 * PATCH /api/marketing/promos/:id/status
 	 * Переключает статус акции (active / archived / paused) в PostgreSQL 18.
 	 */
-	app.patch("/api/marketing/promos/:id/status", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
-		const mutAllowed = await requireClinicalMutationAccess(request, reply, "toggle marketing promo status");
-		if (!mutAllowed) return;
+	defineTenantMutation(app, {
+		method: "PATCH",
+		path: "/api/marketing/promos/:id/status",
+		permission: { customCheck: checkMarketingWritePermission },
+		authOptions: marketingAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
+			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
+				return;
+			}
 
-		const orgId = await requireResolvedOrganizationId(request, reply, "toggle marketing promo status");
-		if (!orgId) return;
+			const paramsParsed = promoIdParamsSchema.safeParse(request.params ?? {});
+			if (!paramsParsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор акции",
+				});
+			}
+			const { id } = paramsParsed.data;
 
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7)",
-			});
-		}
+			const parsedStatus = promoStatusUpdateSchema.safeParse(request.body ?? {});
+			if (!parsedStatus.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный статус акции",
+					details: parsedStatus.error.issues,
+				});
+			}
+			const body = parsedStatus.data;
 
-		const { id } = request.params as { id: string };
-		if (!id || id.trim().length === 0) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный идентификатор акции",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-		const parsedStatus = promoStatusUpdateSchema.safeParse(request.body ?? {});
-		if (!parsedStatus.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный статус акции",
-				details: parsedStatus.error.issues,
-			});
-		}
-		const body = parsedStatus.data;
-
-		try {
-			const result = await withTenantWriteCtx(orgId, async (tx) => {
+			try {
 				const [org] = await tx
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.for("update");
-				const flags = (org?.workspaceFeatureFlags as Record<string, unknown>) || {};
-				const existingPromos = Array.isArray(flags.marketingPromos)
-					? (flags.marketingPromos as StoredMarketingPromo[])
-					: [...DEFAULT_SERVER_MARKETING_PROMOS];
+				const flags = asPlainRecord(org?.workspaceFeatureFlags);
+				const existingPromos = parseStoredPromos(flags.marketingPromos);
 
 				let updatedPromo: StoredMarketingPromo | null = null;
 				const nextPromos = existingPromos.map((p) => {
@@ -187,7 +297,10 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 				});
 
 				if (!updatedPromo) {
-					return null;
+					return reply.code(404).send({
+						error: "PromoNotFound",
+						message: "Акция не найдена",
+					});
 				}
 
 				const updatedFlags = {
@@ -200,28 +313,19 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.set({ workspaceFeatureFlags: updatedFlags })
 					.where(eq(organizations.id, orgId));
 
-				return { updatedPromo, nextPromos };
-			});
-
-			if (!result) {
-				return reply.code(404).send({
-					error: "PromoNotFound",
-					message: "Акция не найдена",
+				return reply.code(200).send({
+					success: true,
+					promo: updatedPromo,
+					promos: nextPromos,
+				});
+			} catch (err) {
+				request.log.error({ err }, "[Marketing] Failed to toggle promo status in DB");
+				return reply.code(500).send({
+					error: "InternalServerError",
+					message: "Не удалось обновить статус акции в базе данных",
 				});
 			}
-
-			return reply.code(200).send({
-				success: true,
-				promo: result.updatedPromo,
-				promos: result.nextPromos,
-			});
-		} catch (err) {
-			request.log.error({ err }, "[Marketing] Failed to toggle promo status in DB");
-			return reply.code(500).send({
-				error: "InternalServerError",
-				message: "Не удалось обновить статус акции в базе данных",
-			});
-		}
+		},
 	});
 
 	registerMarketingChannelRoutes(app);

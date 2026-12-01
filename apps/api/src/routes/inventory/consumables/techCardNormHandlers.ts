@@ -13,23 +13,31 @@ import {
 	toExactKopecks,
 } from "@dental/shared";
 
-const orgUuidParamsSchema = z.object({
-	organizationId: z.string().uuid(),
-});
+const orgUuidParamsSchema = z
+	.object({
+		organizationId: z.string().uuid(),
+	})
+	.strict();
 
-const orgLinkUuidParamsSchema = z.object({
-	organizationId: z.string().uuid(),
-	linkId: z.string().uuid(),
-});
+const orgLinkUuidParamsSchema = z
+	.object({
+		organizationId: z.string().uuid(),
+		linkId: z.string().uuid(),
+	})
+	.strict();
 
-const orgServiceUuidParamsSchema = z.object({
-	organizationId: z.string().uuid(),
-	serviceId: z.string().uuid(),
-});
+const orgServiceUuidParamsSchema = z
+	.object({
+		organizationId: z.string().uuid(),
+		serviceId: z.string().uuid(),
+	})
+	.strict();
 
-const reorderSuggestionsQuerySchema = z.object({
-	onlyNeedingReorder: z.union([z.boolean(), z.literal("true"), z.literal("false")]).optional(),
-});
+const reorderSuggestionsQuerySchema = z
+	.object({
+		onlyNeedingReorder: z.union([z.boolean(), z.literal("true"), z.literal("false")]).optional(),
+	})
+	.strict();
 import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
 import {
 	inventoryItems,
@@ -275,7 +283,7 @@ export async function registerTechCardNormHandlers(
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const idParsed = z.object({ id: z.string().uuid() }).safeParse(request.params);
+			const idParsed = z.object({ id: z.string().uuid() }).strict().safeParse(request.params);
 			if (!idParsed.success) {
 				return reply.status(400).send({
 					error: "ValidationError",
@@ -365,7 +373,13 @@ export async function registerTechCardNormHandlers(
 		authOptions: INVENTORY_READ_AUTH,
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsedQuery = reorderSuggestionsQuerySchema.safeParse(request.query ?? {});
-			const query = parsedQuery.success ? parsedQuery.data : {};
+			if (!parsedQuery.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: parsedQuery.error.issues[0]?.message ?? "Неверные параметры запроса рекомендаций",
+				});
+			}
+			const query = parsedQuery.data;
 			const onlyNeedingReorder =
 				query.onlyNeedingReorder === "true" ||
 				query.onlyNeedingReorder === true;

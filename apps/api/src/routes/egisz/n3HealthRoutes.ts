@@ -3,13 +3,11 @@
  * Mandate 8b compliant (<= 120 lines). Decomposed into ./n3/
  */
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireClinicalMutationAccess, requireClinicalReadAccess } from "../../accessGuard.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
-import { requireOrganizationId } from "../../security/identity.js";
 import { n3HealthVipnetConfigSchema } from "@dental/shared";
 import { maskSecretToken, n3ConfigUpdateBodySchema, resolveN3HealthConfig } from "./n3/n3Config.js";
 import { registerN3EmkRoutes } from "./n3/n3EmkRoutes.js";
@@ -18,6 +16,11 @@ import { registerN3EventLogAndNsiRoutes } from "./n3/n3EventLogAndNsiRoutes.js";
 
 export { n3ConfigUpdateBodySchema, resolveN3HealthConfig } from "./n3/n3Config.js";
 
+const N3_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export const n3ConfigHeadersSchema = z
 	.object({
 		"idempotency-key": z.string().uuid().optional(),
@@ -25,30 +28,25 @@ export const n3ConfigHeadersSchema = z
 	})
 	.passthrough();
 
-export const n3ConfigRouteOptions = {
-	config: { tenantTxSelfManaged: true },
-	schema: {
-		description: "N3.Health ViPNet config with optional RFC 9562 Idempotency-Key",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-			},
-		},
-	},
-};
+function toPlainRecord(value: unknown): Record<string, unknown> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return {};
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
 
 export async function registerN3HealthRoutes(app: FastifyInstance) {
-	app.get(
-		"/api/egisz/n3health/status",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz n3health status"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
-			const { config, source } = await resolveN3HealthConfig(orgId);
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/egisz/n3health/status",
+		permission: { anyOf: ["egisz.submit", "settings.read"] },
+		authOptions: N3_AUTH_OPTIONS,
+		handler: async ({ tx, organizationId, reply }) => {
+			const { config, source } = await resolveN3HealthConfig(organizationId, tx);
 			if (!config) {
 				return reply.status(200).send({
 					ok: true, configured: false, source, isVipnetChannelActive: false, clinicOid: null,
@@ -66,60 +64,57 @@ export async function registerN3HealthRoutes(app: FastifyInstance) {
 				pixServiceUrl: config.pixServiceUrl, nsiFhirUrl: config.nsiFhirUrl, eventLogApiUrl: config.eventLogApiUrl, timeoutMs: config.timeoutMs,
 			});
 		},
-	);
+	});
 
-	app.post(
-		"/api/egisz/n3health/config",
-		n3ConfigRouteOptions,
-		async (request: FastifyRequest, reply: FastifyReply) => {
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/egisz/n3health/config",
+		permission: "settings.write",
+		authOptions: N3_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, request, reply }) => {
 			const headerValidation = n3ConfigHeadersSchema.safeParse(request.headers);
 			if (!headerValidation.success) {
-				return reply.status(400).send({
+				reply.status(400).send({
 					ok: false,
 					error: "ValidationError",
 					message: "Некорректный формат заголовков (idempotency-key / organizationid).",
 					issues: headerValidation.error.issues,
 				});
+				return;
 			}
-
-			if (!(await requireClinicalMutationAccess(request, reply, "egisz n3health config update"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
 
 			const parsed = n3ConfigUpdateBodySchema.safeParse(request.body);
 			if (!parsed.success) {
-				return reply.status(400).send({ ok: false, error: "ValidationError", message: "Некорректный формат параметров конфигурации N3.Health.", issues: parsed.error.issues });
+				reply.status(400).send({ ok: false, error: "ValidationError", message: "Некорректный формат параметров конфигурации N3.Health.", issues: parsed.error.issues });
+				return;
 			}
 
-			const txResult = await withTenantCtx(orgId, async (tx) => {
-				const orgRows = await tx
-					.select({ flags: schema.organizations.workspaceFeatureFlags })
-					.from(schema.organizations)
-					.where(eq(schema.organizations.id, orgId))
-					.limit(1)
-					.for("update");
-				const existingFlags = (orgRows[0]?.flags ?? {}) as Record<string, unknown>;
-				const existingN3 = (existingFlags.n3HealthVipnetConfig ?? {}) as Record<string, unknown>;
-				const mergedN3Config = { ...existingN3, ...parsed.data };
-				const validation = n3HealthVipnetConfigSchema.safeParse(mergedN3Config);
-				if (!validation.success) {
-					return { ok: false as const, issues: validation.error.issues };
-				}
-
-				const updatedFlags = { ...existingFlags, n3HealthVipnetConfig: validation.data };
-				await tx
-					.update(schema.organizations)
-					.set({ workspaceFeatureFlags: updatedFlags, updatedAt: new Date() })
-					.where(eq(schema.organizations.id, orgId));
-				return { ok: true as const, data: validation.data };
-			});
-
-			if (!txResult.ok) {
-				return reply.status(400).send({ ok: false, error: "InvalidConfig", message: "Неполная конфигурация: требуются authGuid, idLpu, clinicOid и eventLogToken.", issues: txResult.issues });
+			const orgRows = await tx
+				.select({ flags: schema.organizations.workspaceFeatureFlags })
+				.from(schema.organizations)
+				.where(eq(schema.organizations.id, organizationId))
+				.limit(1)
+				.for("update");
+			const existingFlags = toPlainRecord(orgRows[0]?.flags);
+			const existingN3 = toPlainRecord(existingFlags.n3HealthVipnetConfig);
+			const mergedN3Config = { ...existingN3, ...parsed.data };
+			const validation = n3HealthVipnetConfigSchema.safeParse(mergedN3Config);
+			if (!validation.success) {
+				reply.status(400).send({ ok: false, error: "InvalidConfig", message: "Неполная конфигурация: требуются authGuid, idLpu, clinicOid и eventLogToken.", issues: validation.error.issues });
+				return;
 			}
-			return reply.status(200).send({ ok: true, configured: true, message: "Параметры интеграции N3.Health ViPNet успешно сохранены.", clinicOid: txResult.data.clinicOid, idLpu: txResult.data.idLpu });
+
+			const updatedFlags = { ...existingFlags, n3HealthVipnetConfig: validation.data };
+			await tx
+				.update(schema.organizations)
+				.set({ workspaceFeatureFlags: updatedFlags, updatedAt: new Date() })
+				.where(eq(schema.organizations.id, organizationId));
+
+			reply.status(200);
+			return { ok: true, configured: true, message: "Параметры интеграции N3.Health ViPNet успешно сохранены.", clinicOid: validation.data.clinicOid, idLpu: validation.data.idLpu };
 		},
-	);
+	});
 
 	registerN3EmkRoutes(app);
 	registerN3PixRoutes(app);

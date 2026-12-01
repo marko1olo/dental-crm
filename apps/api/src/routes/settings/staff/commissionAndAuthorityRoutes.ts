@@ -8,7 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import {
 	listDoctorCommissionRatesInDb,
@@ -22,6 +22,7 @@ import {
 } from "../../../security/permissions.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
+	extractRouteParam,
 	parseSettingsPayload,
 	requireSettingsAccess,
 	requireSettingsMutationAccess,
@@ -53,6 +54,34 @@ const roleMatrixBodySchema = z
 		),
 	})
 	.strict();
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readFeatureFlagsRecord(raw: unknown): Record<string, unknown> {
+	return isPlainRecord(raw) ? raw : {};
+}
+
+function readRoleMatrixOverrides(
+	raw: unknown,
+): Record<string, Record<string, string | boolean>> {
+	const flags = readFeatureFlagsRecord(raw);
+	const overrides = flags.roleMatrixOverrides;
+	if (!isPlainRecord(overrides)) return {};
+	const parsed: Record<string, Record<string, string | boolean>> = {};
+	for (const [role, perms] of Object.entries(overrides)) {
+		if (!isPlainRecord(perms)) continue;
+		const roleMap: Record<string, string | boolean> = {};
+		for (const [permKey, permVal] of Object.entries(perms)) {
+			if (typeof permVal === "string" || typeof permVal === "boolean") {
+				roleMap[permKey] = permVal;
+			}
+		}
+		parsed[role] = roleMap;
+	}
+	return parsed;
+}
 
 export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
@@ -87,15 +116,15 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
-		const params = request.params as { staffId?: string };
-		if (!params.staffId || !isValidUuid(params.staffId)) {
+		const commissionStaffIdParam = extractRouteParam(request.params, "staffId");
+		if (!commissionStaffIdParam || !isValidUuid(commissionStaffIdParam)) {
 			reply.code(400);
 			return {
 				error: "SettingsRouteValidationError",
 				message: doctorCommissionRouteValidationMessage,
 			};
 		}
-		const staffId = params.staffId;
+		const staffId = commissionStaffIdParam;
 		const input = parseSettingsPayload(updateDoctorCommissionSchema, request.body);
 		if (!input) {
 			reply.code(400);
@@ -117,15 +146,17 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					tx,
 				);
 				try {
-					await recordAuditEventInDb(
-						orgId,
-						{
-							entityType: "doctor_commission",
-							entityId: staffId,
-							action: "STAFF_COMMISSION_UPDATED",
-							actorUserId: getRequestIdentity(request).userId,
-						},
-						tx,
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "doctor_commission",
+								entityId: staffId,
+								action: "STAFF_COMMISSION_UPDATED",
+								actorUserId: getRequestIdentity(request).userId,
+							},
+							spTx,
+						),
 					);
 				} catch (auditErr) {
 					request.log.warn(
@@ -191,15 +222,15 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		);
 		if (!granter) return;
 
-		const params = request.params as { staffId?: string };
-		if (!params.staffId || !isValidUuid(params.staffId)) {
+		const authorityStaffIdParam = extractRouteParam(request.params, "staffId");
+		if (!authorityStaffIdParam || !isValidUuid(authorityStaffIdParam)) {
 			reply.code(400);
 			return {
 				error: "SettingsRouteValidationError",
 				message: staffAuthorityRouteValidationMessage,
 			};
 		}
-		if (params.staffId === granter.userId) {
+		if (authorityStaffIdParam === granter.userId) {
 			reply.code(403);
 			return {
 				error: "StaffAuthoritySelfGrantRejected",
@@ -225,7 +256,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		try {
 			const state = await grantStaffAuthorityInDb(
 				granter.organizationId,
-				params.staffId,
+				authorityStaffIdParam,
 				input,
 			);
 			return staffAuthorityStateSchema.parse(state);
@@ -249,10 +280,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					.where(eq(schema.organizations.id, orgId))
 					.limit(1),
 			);
-			const flags = (org?.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
-			const roleMatrix =
-				(flags.roleMatrixOverrides as Record<string, Record<string, string | boolean>> | null) ??
-				{};
+			const roleMatrix = readRoleMatrixOverrides(org?.workspaceFeatureFlags);
 			return { ok: true, matrix: roleMatrix };
 		},
 	});
@@ -300,8 +328,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 			if (!org) {
 				return false;
 			}
-			const existingFlags =
-				(org.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
+			const existingFlags = readFeatureFlagsRecord(org.workspaceFeatureFlags);
 			await tx
 				.update(schema.organizations)
 				.set({

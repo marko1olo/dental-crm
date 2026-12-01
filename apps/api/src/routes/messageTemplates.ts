@@ -6,10 +6,11 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	requireClinicalMutationContext,
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../accessGuard.js";
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
+import type { TenantDb } from "../db/client.js";
 import {
 	MessageTemplateSecrecyError,
 	createMessageTemplate,
@@ -19,7 +20,6 @@ import {
 	renderMessageTemplate,
 	updateMessageTemplate,
 } from "../services/communications/messageTemplateService.js";
-import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
 
 const templateQuerySchema = z
 	.object({
@@ -39,106 +39,136 @@ const templateIdParamsSchema = z
 	})
 	.strict();
 
-export async function registerMessageTemplateRoutes(app: FastifyInstance) {
-	const selfManagedRouteOpts = { config: { tenantTxSelfManaged: true } } as const;
-
-	app.get("/api/v1/message-templates", selfManagedRouteOpts, async (request, reply) => {
-		if (
-			!(await requireClinicalReadAccess(
-				request,
-				reply,
-				"read message templates",
-			))
-		)
-			return;
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		const query = templateQuerySchema.safeParse(request.query ?? {});
-		if (!query.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры фильтра шаблонов.",
-			});
-		}
-
-		const templates = await getMessageTemplates(orgId, query.data);
-		return reply.send({
-			success: true,
-			data: templates,
-			total: templates.length,
+function rejectMalformedIdempotencyHeader(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	idempotencyKey: string | null,
+): boolean {
+	const raw =
+		request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+	const hasNonEmpty =
+		typeof raw === "string"
+			? raw.trim().length > 0
+			: Array.isArray(raw) && raw.length > 0;
+	if (hasNonEmpty && idempotencyKey === null) {
+		reply.code(400).send({
+			error: "ValidationError",
+			message:
+				"Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
 		});
-	});
+		return true;
+	}
+	if (idempotencyKey) {
+		reply.header("Idempotency-Key", idempotencyKey);
+	}
+	return false;
+}
 
-	app.get("/api/settings/message-templates", selfManagedRouteOpts, async (request, reply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
+export async function registerMessageTemplateRoutes(app: FastifyInstance) {
+	const templateAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	};
+	const readPermission = {
+		anyOf: ["communications.read", "settings.read"],
+	} as const;
+	const writePermission = {
+		anyOf: ["communications.write", "settings.write"],
+	} as const;
 
-		const query = templateQuerySchema.safeParse(request.query ?? {});
-		if (!query.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры фильтра шаблонов.",
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/message-templates",
+		permission: readPermission,
+		authOptions: templateAuthOptions,
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ error: "Unauthorized" });
+			}
+			const orgId = organizationId;
+			const query = templateQuerySchema.safeParse(request.query ?? {});
+			if (!query.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры фильтра шаблонов.",
+				});
+			}
+
+			const templates = await runWriteTx((tx) =>
+				getMessageTemplates(orgId, query.data, tx),
+			);
+			return reply.send({
+				success: true,
+				data: templates,
+				total: templates.length,
 			});
-		}
-
-		const templates = await getMessageTemplates(orgId, query.data);
-		return reply.send(templates);
+		},
 	});
 
-	app.get("/api/v1/message-templates/:id", selfManagedRouteOpts, async (request, reply) => {
-		if (
-			!(await requireClinicalReadAccess(
-				request,
-				reply,
-				"read message template by id",
-			))
-		)
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/settings/message-templates",
+		permission: readPermission,
+		authOptions: templateAuthOptions,
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ error: "Unauthorized" });
+			}
+			const orgId = organizationId;
+			const query = templateQuerySchema.safeParse(request.query ?? {});
+			if (!query.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры фильтра шаблонов.",
+				});
+			}
+
+			const templates = await runWriteTx((tx) =>
+				getMessageTemplates(orgId, query.data, tx),
+			);
+			return reply.send(templates);
+		},
+	});
+
+	defineTenantQuery(app, {
+		path: "/api/v1/message-templates/:id",
+		permission: readPermission,
+		authOptions: templateAuthOptions,
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const paramsParsed = templateIdParamsSchema.safeParse(request.params);
+			if (!paramsParsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Идентификатор шаблона сообщения должен быть валидным UUID.",
+				});
+			}
+			const template = await getMessageTemplateById(
+				orgId,
+				paramsParsed.data.id,
+				tx,
+			);
+
+			if (!template) {
+				return reply.code(404).send({
+					error: "NotFound",
+					message: "Шаблон сообщения не найден в вашей клинике",
+				});
+			}
+
+			return reply.send({ success: true, data: template });
+		},
+	});
+
+	const handleCreateTemplate = async (params: {
+		tx: TenantDb;
+		organizationId: string;
+		idempotencyKey: string | null;
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const { tx, organizationId, idempotencyKey, request, reply } = params;
+		if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
 			return;
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		const paramsParsed = templateIdParamsSchema.safeParse(request.params);
-		if (!paramsParsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Идентификатор шаблона сообщения должен быть валидным UUID.",
-			});
-		}
-		const template = await getMessageTemplateById(orgId, paramsParsed.data.id);
-
-		if (!template) {
-			return reply.code(404).send({
-				error: "NotFound",
-				message: "Шаблон сообщения не найден в вашей клинике",
-			});
-		}
-
-		return reply.send({ success: true, data: template });
-	});
-
-	const handleCreateTemplate = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"create message template",
-		);
-		if (!context) return;
-		const { organizationId } = context;
-
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message:
-					"Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
 		const parsedInput = createMessageTemplateSchema.safeParse(request.body);
@@ -154,6 +184,7 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 			const template = await createMessageTemplate(
 				organizationId,
 				parsedInput.data,
+				tx,
 			);
 			if (request.url.startsWith("/api/settings/")) {
 				return reply.code(201).send(template);
@@ -171,31 +202,47 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 		}
 	};
 
-	app.post("/api/v1/message-templates", selfManagedRouteOpts, handleCreateTemplate);
-	app.post("/api/settings/message-templates", selfManagedRouteOpts, handleCreateTemplate);
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/v1/message-templates",
+		permission: writePermission,
+		authOptions: templateAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
+			handleCreateTemplate({
+				tx,
+				organizationId,
+				idempotencyKey,
+				request,
+				reply,
+			}),
+	});
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/settings/message-templates",
+		permission: writePermission,
+		authOptions: templateAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
+			handleCreateTemplate({
+				tx,
+				organizationId,
+				idempotencyKey,
+				request,
+				reply,
+			}),
+	});
 
-	const handleUpdateTemplate = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"update message template",
-		);
-		if (!context) return;
-		const { organizationId } = context;
-
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message:
-					"Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
+	const handleUpdateTemplate = async (params: {
+		tx: TenantDb;
+		organizationId: string;
+		idempotencyKey: string | null;
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const { tx, organizationId, idempotencyKey, request, reply } = params;
+		if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
+			return;
 		}
 
 		const paramsParsed = templateIdParamsSchema.safeParse(request.params);
@@ -221,6 +268,7 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 				organizationId,
 				id,
 				parsedInput.data,
+				tx,
 			);
 			if (request.url.startsWith("/api/settings/")) {
 				return reply.send(template);
@@ -244,31 +292,47 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 		}
 	};
 
-	app.put("/api/v1/message-templates/:id", selfManagedRouteOpts, handleUpdateTemplate);
-	app.put("/api/settings/message-templates/:id", selfManagedRouteOpts, handleUpdateTemplate);
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/v1/message-templates/:id",
+		permission: writePermission,
+		authOptions: templateAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
+			handleUpdateTemplate({
+				tx,
+				organizationId,
+				idempotencyKey,
+				request,
+				reply,
+			}),
+	});
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/settings/message-templates/:id",
+		permission: writePermission,
+		authOptions: templateAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
+			handleUpdateTemplate({
+				tx,
+				organizationId,
+				idempotencyKey,
+				request,
+				reply,
+			}),
+	});
 
-	const handleDeleteTemplate = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"delete message template",
-		);
-		if (!context) return;
-		const { organizationId } = context;
-
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message:
-					"Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
+	const handleDeleteTemplate = async (params: {
+		tx: TenantDb;
+		organizationId: string;
+		idempotencyKey: string | null;
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const { tx, organizationId, idempotencyKey, request, reply } = params;
+		if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
+			return;
 		}
 
 		const paramsParsed = templateIdParamsSchema.safeParse(request.params);
@@ -280,7 +344,7 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 		}
 
 		try {
-			await deleteMessageTemplate(organizationId, paramsParsed.data.id);
+			await deleteMessageTemplate(organizationId, paramsParsed.data.id, tx);
 			return reply.send({ success: true });
 		} catch (error) {
 			return reply.code(404).send({
@@ -293,34 +357,57 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 		}
 	};
 
-	app.delete("/api/v1/message-templates/:id", selfManagedRouteOpts, handleDeleteTemplate);
-	app.delete("/api/settings/message-templates/:id", selfManagedRouteOpts, handleDeleteTemplate);
-
-	app.post("/api/v1/message-templates/render", selfManagedRouteOpts, async (request, reply) => {
-		if (
-			!(await requireClinicalReadAccess(
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/v1/message-templates/:id",
+		permission: writePermission,
+		authOptions: templateAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
+			handleDeleteTemplate({
+				tx,
+				organizationId,
+				idempotencyKey,
 				request,
 				reply,
-				"render message template",
-			))
-		)
-			return;
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
+			}),
+	});
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/settings/message-templates/:id",
+		permission: writePermission,
+		authOptions: templateAuthOptions,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
+			handleDeleteTemplate({
+				tx,
+				organizationId,
+				idempotencyKey,
+				request,
+				reply,
+			}),
+	});
 
-		const parsedInput = renderMessageTemplateInputSchema.safeParse(
-			request.body,
-		);
-		if (!parsedInput.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры для рендеринга шаблона",
-				details: parsedInput.error.errors,
-			});
-		}
+	defineTenantQuery(app, {
+		method: "POST",
+		path: "/api/v1/message-templates/render",
+		permission: readPermission,
+		authOptions: templateAuthOptions,
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsedInput = renderMessageTemplateInputSchema.safeParse(
+				request.body,
+			);
+			if (!parsedInput.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры для рендеринга шаблона",
+					details: parsedInput.error.errors,
+				});
+			}
 
-		const result = await renderMessageTemplate(orgId, parsedInput.data);
-		return reply.send({ success: true, data: result });
+			const result = await renderMessageTemplate(orgId, parsedInput.data, tx);
+			return reply.send({ success: true, data: result });
+		},
 	});
 }
 

@@ -35,10 +35,11 @@ export function registerInviteRoutes(app: FastifyInstance) {
 		const period = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 
 		if (!(await recallCandidateBelongsTo(organizationId, patientId, tx))) {
-			return reply.code(404).send({
+			reply.code(404);
+			return {
 				error: "PatientNotFound",
 				message: "Пациент не найден в этой клинике.",
-			});
+			};
 		}
 
 		const enqueueRes: EnqueueMessageResult = await enqueueMessage(
@@ -117,14 +118,14 @@ export function registerInviteRoutes(app: FastifyInstance) {
 			}
 		});
 
-		return reply.code(200).send({
+		return {
 			ok: true,
 			outboxId: enqueueRes.outboxId,
 			duplicate: enqueueRes.duplicate,
 			message: enqueueRes.duplicate
 				? "Этого пациента уже приглашали в этом месяце — второе сообщение не отправлено."
 				: "Приглашение поставлено в очередь. Оно уйдёт, если пациент давал согласие на такие сообщения.",
-		});
+		};
 	};
 
 	const inviteAuthOptions = {

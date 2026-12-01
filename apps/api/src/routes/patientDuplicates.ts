@@ -18,12 +18,6 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../accessGuard.js";
-import { getRequestIdentity } from "../security/identity.js";
-import { enforcePermissionWhenStaffKnown } from "../security/permissions.js";
-import {
 	duplicatesForPatient,
 	findDuplicateCandidates,
 	patientBelongsToOrganization,
@@ -76,22 +70,22 @@ function validationError(reply: FastifyReply, message: string) {
 		.send({ error: "PatientDuplicateValidationError", message });
 }
 
+const duplicateAuthOptions = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 	/** Список вероятных дублей по всей картотеке. */
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/duplicates",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"patient duplicates",
-			);
-			if (!context) return;
-			if (!enforcePermissionWhenStaffKnown(request, reply, "patients.read"))
-				return;
-
+		permission: "patients.read",
+		authOptions: duplicateAuthOptions,
+		handler: async ({ organizationId, runReadTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
 			const parsed = listQuerySchema.safeParse(request.query);
 			if (!parsed.success)
 				return validationError(
@@ -104,7 +98,7 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				options.minConfidence = parsed.data.minConfidence;
 			if (parsed.data.limit !== undefined) options.limit = parsed.data.limit;
 
-			return findDuplicateCandidates(context.organizationId, options);
+			return runReadTx(async () => findDuplicateCandidates(organizationId, options));
 		},
 	});
 
@@ -112,33 +106,32 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/duplicates",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"patient duplicates by patient",
-			);
-			if (!context) return;
-			if (!enforcePermissionWhenStaffKnown(request, reply, "patients.read"))
-				return;
-
-			const patientId = (request.params as { patientId?: string }).patientId;
+		permission: "patients.read",
+		authOptions: duplicateAuthOptions,
+		handler: async ({ organizationId, runReadTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
+			const rawPatientId =
+				typeof request.params === "object" && request.params !== null
+					? Reflect.get(request.params, "patientId")
+					: undefined;
+			const patientId = typeof rawPatientId === "string" ? rawPatientId : undefined;
 			if (!patientId || !PATIENT_DUPLICATES_UUID_PATTERN.test(patientId)) {
 				return validationError(reply, "Некорректный идентификатор пациента (ожидается формат UUID).");
 			}
-			if (
-				!(await patientBelongsToOrganization(context.organizationId, patientId))
-			) {
+			const belongs = await runReadTx(async () =>
+				patientBelongsToOrganization(organizationId, patientId),
+			);
+			if (!belongs) {
 				return reply.code(404).send({
 					error: "PatientNotFound",
 					message: "Пациент не найден в этой клинике.",
 				});
 			}
 
-			const candidates = await duplicatesForPatient(
-				context.organizationId,
-				patientId,
+			const candidates = await runReadTx(async () =>
+				duplicatesForPatient(organizationId, patientId),
 			);
 			return { patientId, candidates };
 		},
@@ -151,17 +144,12 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/duplicates/merge",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"patient duplicate merge",
-			);
-			if (!context) return;
-			if (!enforcePermissionWhenStaffKnown(request, reply, "patients.write"))
-				return;
-
+		permission: "patients.write",
+		authOptions: duplicateAuthOptions,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+			if (!organizationId || !principal) {
+				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
 			const parsed = mergeSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return validationError(
@@ -170,14 +158,15 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				);
 			}
 
-			const identity = getRequestIdentity(request);
-			const result = await mergePatients({
-				organizationId: context.organizationId,
-				primaryPatientId: parsed.data.primaryPatientId,
-				duplicatePatientId: parsed.data.duplicatePatientId,
-				performedByUserId: identity.userId ?? null,
-				reason: parsed.data.reason ?? null,
-			});
+			const result = await runWriteTx(async () =>
+				mergePatients({
+					organizationId,
+					primaryPatientId: parsed.data.primaryPatientId,
+					duplicatePatientId: parsed.data.duplicatePatientId,
+					performedByUserId: principal.userId ?? null,
+					reason: parsed.data.reason ?? null,
+				}),
+			);
 
 			if (!result.ok)
 				return reply
@@ -192,53 +181,50 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 		},
 	});
 
-	const duplicateMutationOptions = {
-		config: {
-			tenantTxSelfManaged: true,
-		},
-		schema: {
-			description: "Patient duplicate dismiss with mandatory RFC 9562 Idempotency-Key",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					organizationid: { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
+	const duplicateMutationSchema = {
+		description: "Patient duplicate dismiss with mandatory RFC 9562 Idempotency-Key",
+		headers: {
+			type: "object",
+			properties: {
+				"idempotency-key": { type: "string" },
+				"x-idempotency-key": { type: "string" },
+				organizationid: { type: "string" },
+				"x-organization-id": { type: "string" },
 			},
 		},
 	} as const;
 
 	/** «Это разные люди» — пара больше не предлагается. */
-	app.post("/api/patients/duplicates/dismiss", duplicateMutationOptions, async (request, reply) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"patient duplicate dismiss",
-		);
-		if (!context) return;
-		if (!enforcePermissionWhenStaffKnown(request, reply, "patients.write"))
-			return;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/patients/duplicates/dismiss",
+		permission: "patients.write",
+		authOptions: duplicateAuthOptions,
+		schema: duplicateMutationSchema,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+			if (!organizationId || !principal) {
+				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
+			const parsed = dismissSchema.safeParse(request.body);
+			if (!parsed.success)
+				return validationError(reply, "Укажите две разные карточки.");
 
-		const parsed = dismissSchema.safeParse(request.body);
-		if (!parsed.success)
-			return validationError(reply, "Укажите две разные карточки.");
+			const result = await runWriteTx(async () =>
+				dismissDuplicatePair({
+					organizationId,
+					leftPatientId: parsed.data.leftPatientId,
+					rightPatientId: parsed.data.rightPatientId,
+					performedByUserId: principal.userId ?? null,
+					reason: parsed.data.reason ?? null,
+				}),
+			);
 
-		const identity = getRequestIdentity(request);
-		const result = await dismissDuplicatePair({
-			organizationId: context.organizationId,
-			leftPatientId: parsed.data.leftPatientId,
-			rightPatientId: parsed.data.rightPatientId,
-			performedByUserId: identity.userId ?? null,
-			reason: parsed.data.reason ?? null,
-		});
-
-		if (!result.ok)
-			return validationError(reply, result.reason ?? "Пара не сохранена.");
-		return {
-			ok: true,
-			message: "Пара помечена как разные люди и больше не предлагается.",
-		};
+			if (!result.ok)
+				return validationError(reply, result.reason ?? "Пара не сохранена.");
+			return {
+				ok: true,
+				message: "Пара помечена как разные люди и больше не предлагается.",
+			};
+		},
 	});
 }

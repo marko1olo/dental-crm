@@ -14,6 +14,28 @@ import { patients } from "../../db/schema.js";
 import { imagingStudies } from "../../db/schema/imaging.js";
 import { cephAnalysisSaveSchema, patientParamsSchema } from "./types.js";
 
+function asPlainRecord(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return {};
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
+function asPlainRecordOrNull(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return null;
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
 export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodontics") {
 	/**
 	 * POST /api/orthodontics/:patientId/ceph-analysis
@@ -67,7 +89,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 				}
 			}
 
-			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};
+			const adminProfile = asPlainRecord(patient.administrativeProfile);
 			const nowIso = new Date().toISOString();
 			const studyId = body.id || `ceph-${Date.now()}`;
 
@@ -89,7 +111,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 				savedAt: nowIso,
 			};
 
-			const currentOrtho = (adminProfile.orthodonticProgress as Record<string, unknown>) ?? {};
+			const currentOrtho = asPlainRecord(adminProfile.orthodonticProgress);
 			const existingHistory = Array.isArray(currentOrtho.cephHistory) ? currentOrtho.cephHistory : [];
 			const history = [...existingHistory, studyRecord];
 
@@ -112,7 +134,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 			);
 
 			if (body.imagingStudyId) {
-				const diagnosisObj = body.analysis?.diagnosis as Record<string, unknown> | undefined;
+				const diagnosisObj = asPlainRecordOrNull(body.analysis?.diagnosis);
 				const summaryText =
 					body.analysis?.clinicalProtocolText ||
 					(typeof diagnosisObj?.clinicalProtocolText === "string" ? diagnosisObj.clinicalProtocolText : undefined) ||
@@ -170,9 +192,9 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден" });
 			}
 
-			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};
-			const orthoProgress = (adminProfile.orthodonticProgress as Record<string, unknown>) ?? {};
-			const study = (orthoProgress.cephAnalysis as Record<string, unknown>) ?? (adminProfile.cephAnalysis as Record<string, unknown>) ?? null;
+			const adminProfile = asPlainRecord(patient.administrativeProfile);
+			const orthoProgress = asPlainRecord(adminProfile.orthodonticProgress);
+			const study = asPlainRecordOrNull(orthoProgress.cephAnalysis) ?? asPlainRecordOrNull(adminProfile.cephAnalysis) ?? null;
 
 			return {
 				success: true,

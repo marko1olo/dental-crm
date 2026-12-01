@@ -40,18 +40,20 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 					: "";
 			const toothNumber = Number.parseInt(rawTn, 10);
 			if (!UUID_REGEX.test(id) || Number.isNaN(toothNumber)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "InvalidParameters",
 					message: "Некорректные параметры запроса",
-				});
+				};
 			}
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
 			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
-				});
+				};
 			}
 
 			const isPresent = data.isPresent ?? data.is_present;
@@ -90,10 +92,11 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 				.returning();
 
 			if (!updatedTooth) {
-				return reply.code(404).send({
+				reply.code(404);
+				return {
 					error: "ToothNotFound",
 					message: `Зуб ${toothNumber} не найден в данном осмотре`,
-				});
+				};
 			}
 
 			return { success: true, data: updatedTooth };
@@ -116,22 +119,29 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 		bodySchema: patchTeethPayloadSchema,
 		validationErrorMessage: "Некорректные параметры зубов",
 		execute: async ({ tx, organizationId: orgId, body: parsedData, request: req, reply }) => {
-			const { id } = req.params as { id: string };
+			const rawParams = req.params;
+			const rawId =
+				typeof rawParams === "object" && rawParams !== null
+					? Reflect.get(rawParams, "id")
+					: undefined;
+			const id = typeof rawId === "string" ? rawId : "";
 
 			if (!UUID_REGEX.test(id)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "InvalidSnapshotId",
 					message: "Некорректный идентификатор осмотра",
-				});
+				};
 			}
 
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
 			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
-				});
+				};
 			}
 
 			const rawList = Array.isArray(parsedData)

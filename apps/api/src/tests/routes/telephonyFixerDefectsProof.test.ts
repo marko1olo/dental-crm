@@ -3,6 +3,7 @@ import Fastify from "fastify";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
+import * as net from "node:net";
 import { db } from "../../db/client.js";
 import { communicationEvents, organizations, patients } from "../../db/schema.js";
 import {
@@ -28,12 +29,39 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 		const prevOnline = process.env.PBX_FORCE_ONLINE;
 		const prevAmiSecret = process.env.ASTERISK_AMI_SECRET;
 		const prevAmiHost = process.env.ASTERISK_AMI_HOST;
+		const prevAmiPort = process.env.ASTERISK_AMI_PORT;
 		const prevNodeEnv = process.env.NODE_ENV;
+
+		const amiSockets = new Set<net.Socket>();
+		const mockAmiServer = net.createServer((socket) => {
+			amiSockets.add(socket);
+			socket.once("close", () => amiSockets.delete(socket));
+			socket.write("Asterisk Call Manager/2.10.0\r\n");
+			socket.on("data", (chunk) => {
+				const text = chunk.toString("utf8");
+				if (text.includes("Action: Login")) {
+					socket.write("Response: Success\r\nMessage: Authentication accepted\r\n\r\n");
+				} else if (text.includes("Action: Originate")) {
+					socket.write("Response: Success\r\nMessage: Originate successfully queued\r\n\r\n");
+				} else if (text.includes("Action: Logoff")) {
+					socket.write("Response: Goodbye\r\nMessage: Thanks for all the fish.\r\n\r\n");
+					socket.end();
+				}
+			});
+		});
+
+		await new Promise<void>((resolve, reject) => {
+			mockAmiServer.once("error", reject);
+			mockAmiServer.listen(0, "127.0.0.1", () => resolve());
+		});
+		const amiAddr = mockAmiServer.address();
+		const amiPort = typeof amiAddr === "object" && amiAddr ? amiAddr.port : 5038;
 
 		process.env.NODE_ENV = "test";
 		process.env.PBX_FORCE_ONLINE = "1";
 		process.env.ASTERISK_AMI_SECRET = "test-ami-secret";
 		process.env.ASTERISK_AMI_HOST = "127.0.0.1";
+		process.env.ASTERISK_AMI_PORT = String(amiPort);
 		await TelephonyGatewayService.setForcedFailover(DEMO_SHOWCASE_ORG_ID, false);
 
 		try {
@@ -77,6 +105,8 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 
 			await app.close();
 		} finally {
+			for (const s of amiSockets) s.destroy();
+			await new Promise<void>((resolve) => mockAmiServer.close(() => resolve()));
 			if (prevNodeEnv !== undefined) process.env.NODE_ENV = prevNodeEnv;
 			else delete process.env.NODE_ENV;
 			if (prevOnline !== undefined) process.env.PBX_FORCE_ONLINE = prevOnline;
@@ -85,6 +115,8 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 			else delete process.env.ASTERISK_AMI_SECRET;
 			if (prevAmiHost !== undefined) process.env.ASTERISK_AMI_HOST = prevAmiHost;
 			else delete process.env.ASTERISK_AMI_HOST;
+			if (prevAmiPort !== undefined) process.env.ASTERISK_AMI_PORT = prevAmiPort;
+			else delete process.env.ASTERISK_AMI_PORT;
 		}
 	});
 

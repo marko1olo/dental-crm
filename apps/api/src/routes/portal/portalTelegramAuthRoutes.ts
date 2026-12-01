@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -312,6 +312,7 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 						sub: foundPatient.id,
 						organizationId: orgId,
 						kind: PORTAL_TOKEN_KIND,
+						jti: randomUUID(),
 					},
 					requireAuthTokenSecret(),
 					PORTAL_TOKEN_TTL_SECONDS,

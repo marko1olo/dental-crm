@@ -30,9 +30,11 @@ import {
 
 const EXPORT_BATCH_SIZE = 500;
 
-const exportFormatQuerySchema = z.object({
-	format: z.string().optional(),
-});
+const exportFormatQuerySchema = z
+	.object({
+		format: z.string().optional(),
+	})
+	.strict();
 
 function escapeCsvField(value: unknown): string {
 	if (value === null || value === undefined) return "";

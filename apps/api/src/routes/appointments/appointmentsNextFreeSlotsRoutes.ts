@@ -14,6 +14,9 @@ import {
 	users,
 } from "../../db/schema.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../services/reports/managerReports/timezone.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("appointmentsNextFreeSlots");
 
 const nextFreeSlotsQuerySchema = z
 	.object({
@@ -42,7 +45,8 @@ function resolveSafeTimeZone(rawTimeZone: string | null | undefined): string {
 	try {
 		new Intl.DateTimeFormat("en-US", { timeZone: candidate });
 		return candidate;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), timeZone: candidate }, "Invalid clinic timeZone; falling back to default");
 		return DEFAULT_CLINIC_TIME_ZONE;
 	}
 }

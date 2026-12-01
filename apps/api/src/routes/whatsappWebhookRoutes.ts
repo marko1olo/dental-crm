@@ -10,8 +10,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { namedDevelopmentModeActive } from "../accessGuard.js";
-import { withSuperuserBypass, withTenantCtx } from "../db/rls.js";
+import { defineWebhookRoute, type WebhookRouteContext } from "../core/routeFactories.js";
+import type { TenantDb } from "../db/client.js";
+import { withSuperuserBypass } from "../db/rls.js";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import {
 	denteWhatsappBotConfigs,
@@ -45,6 +47,30 @@ declare module "fastify" {
 	interface FastifyRequest {
 		rawBody?: Buffer | string | undefined;
 	}
+}
+
+function readHeaderString(
+	header: string | string[] | undefined,
+): string | null {
+	if (typeof header === "string") return header;
+	if (Array.isArray(header) && typeof header[0] === "string") return header[0];
+	return null;
+}
+
+function asPlainRecord(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
+function readQueryString(query: unknown, key: string): string | undefined {
+	const rec = asPlainRecord(query);
+	if (!rec) return undefined;
+	const val = rec[key];
+	return typeof val === "string" ? val : undefined;
 }
 
 function configuredWhatsappVerifyToken(): string | null {
@@ -123,10 +149,9 @@ export async function registerWhatsappWebhookRoutes(
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const query = request.query as Record<string, string>;
-		const mode = query["hub.mode"];
-		const token = query["hub.verify_token"];
-		const challenge = query["hub.challenge"];
+		const mode = readQueryString(request.query, "hub.mode");
+		const token = readQueryString(request.query, "hub.verify_token");
+		const challenge = readQueryString(request.query, "hub.challenge");
 
 		if (mode !== "subscribe" || !token || !challenge) {
 			reply.code(400);
@@ -172,7 +197,11 @@ export async function registerWhatsappWebhookRoutes(
 	};
 
 	for (const path of webhookPaths) {
-		app.get(path, { config: { tenantTxSelfManaged: true } }, handleHandshake);
+		defineWebhookRoute(app, {
+			method: "GET",
+			path,
+			handler: ({ request, reply }) => handleHandshake(request, reply),
+		});
 	}
 
 	/**
@@ -183,13 +212,17 @@ export async function registerWhatsappWebhookRoutes(
 			"application/json",
 			{ parseAs: "buffer" },
 			(request, body, done) => {
-				const buf = Buffer.isBuffer(body) ? body : Buffer.from(body as Uint8Array | string);
+				const buf = Buffer.isBuffer(body)
+					? body
+					: typeof body === "string"
+						? Buffer.from(body, "utf8")
+						: Buffer.from(body);
 				request.rawBody = buf;
 				try {
 					const text = buf.toString("utf8");
 					done(null, text.length > 0 ? JSON.parse(text) : {});
-				} catch (err) {
-					done(err as Error, undefined);
+				} catch (err: unknown) {
+					done(err instanceof Error ? err : new Error(String(err)), undefined);
 				}
 			},
 		);
@@ -197,6 +230,7 @@ export async function registerWhatsappWebhookRoutes(
 		const handleInboundPost = async (
 			request: FastifyRequest,
 			reply: FastifyReply,
+			runTenantWriteTx: WebhookRouteContext<undefined, undefined, undefined>["runTenantWriteTx"],
 		) => {
 			const appSecret = configuredWhatsappAppSecret();
 
@@ -222,9 +256,7 @@ export async function registerWhatsappWebhookRoutes(
 							: JSON.stringify(request.body ?? {}),
 						"utf8",
 					);
-				const signature =
-					(request.headers["x-hub-signature-256"] as string | undefined) ??
-					null;
+				const signature = readHeaderString(request.headers["x-hub-signature-256"]);
 
 				if (!isValidWhatsappSignature(rawBody, signature, appSecret)) {
 					reply.code(401);
@@ -238,47 +270,30 @@ export async function registerWhatsappWebhookRoutes(
 			// Immediate ACK to Meta
 			reply.code(200).send({ received: true });
 
-			if (
-				!request.body ||
-				typeof request.body !== "object" ||
-				Array.isArray(request.body)
-			) {
+			const body = asPlainRecord(request.body);
+			if (!body) {
 				return;
 			}
-			const body = request.body as Record<string, unknown>;
 			const entries = Array.isArray(body.entry) ? body.entry : [];
 
 			for (const entry of entries) {
-				if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+				const e = asPlainRecord(entry);
+				if (!e) {
 					continue;
 				}
-				const e = entry as Record<string, unknown>;
-				const changes = Array.isArray(e.changes)
-					? (e.changes as unknown[])
-					: [];
+				const changes = Array.isArray(e.changes) ? e.changes : [];
 
 				for (const change of changes) {
-					if (!change || typeof change !== "object" || Array.isArray(change)) {
+					const c = asPlainRecord(change);
+					if (!c) {
 						continue;
 					}
-					const c = change as Record<string, unknown>;
-					const valueRaw = c.value;
-					if (
-						!valueRaw ||
-						typeof valueRaw !== "object" ||
-						Array.isArray(valueRaw)
-					) {
+					const value = asPlainRecord(c.value);
+					if (!value) {
 						continue;
 					}
-					const value = valueRaw as Record<string, unknown>;
 
-					const metadataRaw = value.metadata;
-					const metadata =
-						metadataRaw &&
-						typeof metadataRaw === "object" &&
-						!Array.isArray(metadataRaw)
-							? (metadataRaw as Record<string, unknown>)
-							: undefined;
+					const metadata = asPlainRecord(value.metadata);
 					const phoneNumberId =
 						typeof metadata?.phone_number_id === "string"
 							? metadata.phone_number_id
@@ -311,9 +326,7 @@ export async function registerWhatsappWebhookRoutes(
 						}
 					}
 
-					const messages = Array.isArray(value.messages)
-						? (value.messages as unknown[])
-						: [];
+					const messages = Array.isArray(value.messages) ? value.messages : [];
 
 					const newEvents: Array<typeof messengerInboundEvents.$inferInsert> = [];
 					const pendingInteractiveActions: Array<{
@@ -321,42 +334,34 @@ export async function registerWhatsappWebhookRoutes(
 						action: ParsedWebhookAction;
 					}> = [];
 
-					await withTenantCtx(inboundOrganizationId, async (tx) => {
+					await runTenantWriteTx(inboundOrganizationId, async (tx: TenantDb) => {
 						for (const msg of messages) {
-							if (!msg || typeof msg !== "object" || Array.isArray(msg)) {
+							const m = asPlainRecord(msg);
+							if (!m) {
 								continue;
 							}
-							const m = msg as Record<string, unknown>;
 							const fromId = typeof m.from === "string" ? m.from : "unknown";
-							const textRaw = m.text;
-							const textObj =
-								textRaw &&
-								typeof textRaw === "object" &&
-								!Array.isArray(textRaw)
-									? (textRaw as Record<string, unknown>)
-									: undefined;
+							const textObj = asPlainRecord(m.text);
 							const textBody =
 								typeof textObj?.body === "string" ? textObj.body : null;
 
-							const interactiveRaw = m.interactive as
-								| Record<string, unknown>
-								| undefined;
-							const buttonReply = interactiveRaw?.button_reply as
-								| { id?: string; title?: string }
-								| undefined;
+							const interactiveRaw = asPlainRecord(m.interactive);
+							const buttonReply = asPlainRecord(interactiveRaw?.button_reply);
+							const buttonReplyId = typeof buttonReply?.id === "string" ? buttonReply.id : undefined;
+							const buttonReplyTitle = typeof buttonReply?.title === "string" ? buttonReply.title : undefined;
 
 							let resolvedBody = textBody;
 							const msgType = typeof m.type === "string" ? m.type : null;
 							if (!resolvedBody && msgType) {
 								if (msgType === "image") {
-									const img = m.image as Record<string, unknown> | undefined;
+									const img = asPlainRecord(m.image);
 									const caption =
 										typeof img?.caption === "string" && img.caption.trim()
 											? ` (${img.caption.trim()})`
 											: "";
 									resolvedBody = `[Фото]${caption}`;
 								} else if (msgType === "document") {
-									const doc = m.document as Record<string, unknown> | undefined;
+									const doc = asPlainRecord(m.document);
 									const filename =
 										typeof doc?.filename === "string" && doc.filename.trim()
 											? ` ${doc.filename.trim()}`
@@ -369,7 +374,7 @@ export async function registerWhatsappWebhookRoutes(
 								} else if (msgType === "audio" || msgType === "voice") {
 									resolvedBody = "[Голосовое сообщение / Аудио]";
 								} else if (msgType === "video") {
-									const vid = m.video as Record<string, unknown> | undefined;
+									const vid = asPlainRecord(m.video);
 									const caption =
 										typeof vid?.caption === "string" && vid.caption.trim()
 											? ` (${vid.caption.trim()})`
@@ -381,8 +386,8 @@ export async function registerWhatsappWebhookRoutes(
 									resolvedBody = "[Геолокация]";
 								} else if (msgType === "contacts") {
 									resolvedBody = "[Контактная карточка]";
-								} else if (buttonReply?.title) {
-									resolvedBody = buttonReply.title;
+								} else if (buttonReplyTitle) {
+									resolvedBody = buttonReplyTitle;
 								}
 							}
 
@@ -461,8 +466,8 @@ export async function registerWhatsappWebhookRoutes(
 							}
 
 							const action = parseIncomingAction(
-								buttonReply?.id,
-								buttonReply?.title || resolvedBody || "",
+								buttonReplyId,
+								buttonReplyTitle || resolvedBody || "",
 								fromId,
 								msgId || "unknown",
 								rawTs ? new Date(rawTs * 1000) : new Date(),
@@ -485,8 +490,8 @@ export async function registerWhatsappWebhookRoutes(
 								externalChatId: fromId,
 								patientId: patientRecord?.id ?? null,
 								messageText: resolvedBody,
-								eventKind: buttonReply?.id ? "command" : "message",
-								rawPayload: m as Record<string, unknown>,
+								eventKind: buttonReplyId ? "command" : "message",
+								rawPayload: m,
 							});
 						}
 
@@ -544,11 +549,12 @@ export async function registerWhatsappWebhookRoutes(
 		};
 
 		for (const path of webhookPaths) {
-			webhookScope.post(
+			defineWebhookRoute(webhookScope, {
+				method: "POST",
 				path,
-				{ config: { tenantTxSelfManaged: true } },
-				handleInboundPost,
-			);
+				handler: ({ request, reply, runTenantWriteTx }) =>
+					handleInboundPost(request, reply, runTenantWriteTx),
+			});
 		}
 	});
 }

@@ -169,6 +169,26 @@ export async function upsertPatientConsents(params: {
 	return params.entries.length;
 }
 
+export function buildOutboxDedupeKey(
+	params: {
+		patientId?: string | null | undefined;
+		recipientAddress?: string | null | undefined;
+		channel: DeliverableChannel;
+		intent: Intent;
+		body: string;
+		dedupeKey?: string | undefined;
+	},
+	nowMs = Date.now(),
+): string {
+	if (params.dedupeKey) return params.dedupeKey;
+	const bodyHash = createHash("sha256")
+		.update(params.body)
+		.digest("hex")
+		.slice(0, 16);
+	const timeBucket = Math.floor(nowMs / 60000);
+	return `manual:${params.patientId ?? params.recipientAddress ?? "anon"}:${params.channel}:${params.intent}:${bodyHash}:${timeBucket}`;
+}
+
 export async function enqueueOutboxMessage(params: {
 	organizationId: string;
 	patientId?: string | null;
@@ -182,14 +202,7 @@ export async function enqueueOutboxMessage(params: {
 	dedupeKey?: string;
 	scheduledAt?: string | null;
 }) {
-	const bodyHash = createHash("sha256")
-		.update(params.body)
-		.digest("hex")
-		.slice(0, 16);
-	const timeBucket = Math.floor(Date.now() / 60000);
-	const dedupeKey =
-		params.dedupeKey ??
-		`manual:${params.patientId ?? params.recipientAddress ?? "anon"}:${params.channel}:${params.intent}:${bodyHash}:${timeBucket}`;
+	const dedupeKey = buildOutboxDedupeKey(params);
 
 	return enqueueMessage({
 		organizationId: params.organizationId,

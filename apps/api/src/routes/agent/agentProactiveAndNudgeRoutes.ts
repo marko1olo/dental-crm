@@ -66,6 +66,23 @@ const PROACTIVE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: false,
 } as const;
 
+function asPlainRecord(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return {};
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
+function readStringArrayProp(record: Record<string, unknown>, key: string): string[] {
+	const raw = record[key];
+	if (!Array.isArray(raw)) return [];
+	return raw.filter((item): item is string => typeof item === "string");
+}
+
 export async function registerAgentProactiveAndNudgeRoutes(
 	server: FastifyInstance,
 ): Promise<void> {
@@ -149,8 +166,8 @@ export async function registerAgentProactiveAndNudgeRoutes(
 					}
 
 					const prefRecord = await getDoctorPreferencesFromDb(organizationId, principal.userId || null, tx);
-					const doctorPrefs = (prefRecord?.preferences || {}) as Record<string, unknown>;
-					const dismissedList = Array.isArray(doctorPrefs.copilotDismissedNudgeIds) ? (doctorPrefs.copilotDismissedNudgeIds as string[]) : [];
+					const doctorPrefs = asPlainRecord(prefRecord?.preferences);
+					const dismissedList = readStringArrayProp(doctorPrefs, "copilotDismissedNudgeIds");
 					const dismissedSet = new Set(dismissedList);
 					const activeNudges = nudges.filter((n) => !dismissedSet.has(n.id));
 
@@ -188,8 +205,8 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				const nudgeId = parsedBody.data.id;
 				try {
 					const prefRecord = await getDoctorPreferencesFromDb(organizationId, principal.userId || null, tx);
-					const doctorPrefs = (prefRecord?.preferences || {}) as Record<string, unknown>;
-					const existingDismissed = Array.isArray(doctorPrefs.copilotDismissedNudgeIds) ? (doctorPrefs.copilotDismissedNudgeIds as string[]) : [];
+					const doctorPrefs = asPlainRecord(prefRecord?.preferences);
+					const existingDismissed = readStringArrayProp(doctorPrefs, "copilotDismissedNudgeIds");
 					if (!existingDismissed.includes(nudgeId)) {
 						await saveDoctorPreferencesInDb(
 							organizationId,
@@ -259,15 +276,13 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						confidenceScore: c.confidenceScore ? Number(c.confidenceScore) : 0.95,
 						actionPrompt: c.actionPrompt || undefined,
 						category: c.category || "chairside_triage",
-						metadata: (c.metadata as Record<string, unknown>) || {},
+						metadata: asPlainRecord(c.metadata),
 						createdAt: c.createdAt.toISOString(),
 					}));
 
 					const prefRecord = await getDoctorPreferencesFromDb(organizationId, principal.userId ?? null, tx);
-					const doctorPrefs = (prefRecord?.preferences ?? {}) as Record<string, unknown>;
-					const dismissedAlerts = Array.isArray(doctorPrefs.copilotDismissedAlertIds)
-						? (doctorPrefs.copilotDismissedAlertIds as string[])
-						: [];
+					const doctorPrefs = asPlainRecord(prefRecord?.preferences);
+					const dismissedAlerts = readStringArrayProp(doctorPrefs, "copilotDismissedAlertIds");
 					const dismissedSet = new Set(dismissedAlerts);
 
 					const allergyFilters = [eq(patientDrugAllergies.organizationId, organizationId)];
@@ -672,10 +687,8 @@ export async function registerAgentProactiveAndNudgeRoutes(
 					}
 
 					const prefRecord = await getDoctorPreferencesFromDb(organizationId, principal.userId ?? null, tx);
-					const doctorPrefs = (prefRecord?.preferences ?? {}) as Record<string, unknown>;
-					const existingAlerts = Array.isArray(doctorPrefs.copilotDismissedAlertIds)
-						? (doctorPrefs.copilotDismissedAlertIds as string[])
-						: [];
+					const doctorPrefs = asPlainRecord(prefRecord?.preferences);
+					const existingAlerts = readStringArrayProp(doctorPrefs, "copilotDismissedAlertIds");
 					if (!existingAlerts.includes(alertId)) {
 						await saveDoctorPreferencesInDb(
 							organizationId,

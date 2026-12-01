@@ -73,26 +73,37 @@ export async function streamDicomPayloadToDisk(
 
 	const MAX_PART_HEADER_BYTES = 64 * 1024;
 	let headersStripped = false;
-	let headerBuffer = Buffer.alloc(0);
+	let headerBuffer: Buffer = Buffer.alloc(0);
 	const multipartStripper = new Transform({
 		transform(chunk: Buffer, _encoding, cb) {
 			bytesWritten += chunk.length;
 			if (bytesWritten > maxBytes) return cb(new Error(`Лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`));
 			if (!headersStripped) {
-				if (headerBuffer.length + chunk.length > MAX_PART_HEADER_BYTES) {
-					return cb(new Error("Заголовки multipart-части превысили лимит 64 КБ"));
-				}
-				headerBuffer = Buffer.concat([headerBuffer, chunk]);
-				const endCrLf = headerBuffer.indexOf("\r\n\r\n");
-				const endLf = headerBuffer.indexOf("\n\n");
-				const headerEnd = endCrLf !== -1 ? endCrLf : endLf;
-				const delimLen = endCrLf !== -1 ? 4 : 2;
-				if (headerEnd !== -1) {
+				const remainingForHeader = MAX_PART_HEADER_BYTES + 4 - headerBuffer.length;
+				const headProbeChunk =
+					chunk.length > remainingForHeader
+						? chunk.subarray(0, Math.max(0, remainingForHeader))
+						: chunk;
+				const combinedHead =
+					headerBuffer.length === 0
+						? headProbeChunk
+						: Buffer.concat([headerBuffer, headProbeChunk]);
+				const endCrLf = combinedHead.indexOf("\r\n\r\n");
+				const endLf = combinedHead.indexOf("\n\n");
+				const hasCrLf = endCrLf !== -1 && (endLf === -1 || endCrLf <= endLf);
+				const headerEnd = hasCrLf ? endCrLf : endLf;
+				const delimLen = hasCrLf ? 4 : 2;
+				if (headerEnd !== -1 && headerEnd <= MAX_PART_HEADER_BYTES) {
 					headersStripped = true;
-					const payload = headerBuffer.subarray(headerEnd + delimLen);
+					const offsetInChunk = headerEnd + delimLen - headerBuffer.length;
+					const payload = chunk.subarray(Math.max(0, offsetInChunk));
 					headerBuffer = Buffer.alloc(0);
 					return payload.length > 0 ? cb(null, payload) : cb();
 				}
+				if (headerBuffer.length + chunk.length > MAX_PART_HEADER_BYTES) {
+					return cb(new Error("Заголовки multipart-части превысили лимит 64 КБ"));
+				}
+				headerBuffer = combinedHead;
 				return cb();
 			}
 			cb(null, chunk);

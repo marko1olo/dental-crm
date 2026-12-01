@@ -10,21 +10,27 @@ import {
 } from "../../services/inventory/fefoStockService.js";
 import { inventoryReceiveBatchBodySchema } from "./types.js";
 
-const batchListQuerySchema = z.object({
-	itemId: z.string().uuid("Некорректный UUID материала").optional(),
-	status: z.enum(["active", "depleted", "expired", "quarantine", "all"]).optional(),
-	warehouseId: z.string().uuid("Некорректный UUID склада").optional(),
-	limit: z.coerce.number().int().min(1).max(1000).optional(),
-	offset: z.coerce.number().int().min(0).max(100_000).optional(),
-});
+const batchListQuerySchema = z
+	.object({
+		itemId: z.string().uuid("Некорректный UUID материала").optional(),
+		status: z.enum(["active", "depleted", "expired", "quarantine", "all"]).optional(),
+		warehouseId: z.string().uuid("Некорректный UUID склада").optional(),
+		limit: z.coerce.number().int().min(1).max(1000).optional(),
+		offset: z.coerce.number().int().min(0).max(100_000).optional(),
+	})
+	.strict();
 
-const expiringBatchesQuerySchema = z.object({
-	daysAhead: z.coerce.number().int().min(0).max(3650).default(30),
-});
+const expiringBatchesQuerySchema = z
+	.object({
+		daysAhead: z.coerce.number().int().min(0).max(3650).default(30),
+	})
+	.strict();
 
-const organizationIdParamSchema = z.object({
-	organizationId: z.string().uuid("Некорректный UUID организации"),
-});
+const organizationIdParamSchema = z
+	.object({
+		organizationId: z.string().uuid("Некорректный UUID организации"),
+	})
+	.strict();
 
 const INVENTORY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
@@ -188,8 +194,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 
 		const data = parsed.data;
 		const identity = getRequestIdentity(request);
-		const userContext = (request as { user?: { id?: string } }).user;
-		const effectiveUserId = identity.userId ?? userContext?.id ?? null;
+		const effectiveUserId = identity.userId ?? null;
 
 		try {
 			const batch = await fefoStockService.receiveBatch(tx, {
@@ -215,10 +220,9 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 				batch,
 			});
 		} catch (error) {
-			(request as { log: { error: (err: unknown, msg: string) => void } }).log.error(
-				error,
-				"Failed to receive batch",
-			);
+			if ("log" in request && request.log && typeof request.log === "object" && "error" in request.log && typeof request.log.error === "function") {
+				request.log.error(error, "Failed to receive batch");
+			}
 			const msg =
 				error instanceof Error
 					? error.message

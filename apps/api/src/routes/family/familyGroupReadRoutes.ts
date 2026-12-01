@@ -129,8 +129,11 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 					)
 					.limit(1),
 			);
-			if (!patient?.familyGroupId) {
-				return reply.code(404).send({ error: "Patient has no family group" });
+			if (!patient) {
+				return reply.code(404).send({ error: "Patient not found" });
+			}
+			if (!patient.familyGroupId) {
+				return { success: true, data: null };
 			}
 
 			const family = await familyGroupForOrganization(patient.familyGroupId, organizationId);

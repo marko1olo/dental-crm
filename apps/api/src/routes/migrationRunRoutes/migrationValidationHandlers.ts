@@ -3,9 +3,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import { migrationRuns } from "../../db/schema.js";
 import {
 	discoverLocalSources,
@@ -21,7 +19,7 @@ import {
 	UploadTooLargeError,
 } from "../../migration/uploadStore.js";
 import { safeLogError } from "../../observability/logger.js";
-import { ADMIN_ROLES, getRequestIdentity } from "../../security/identity.js";
+import { ADMIN_ROLES } from "../../security/identity.js";
 import {
 	decodeHeaderText,
 	dicomInspectSchema,
@@ -29,6 +27,20 @@ import {
 	fail,
 	failSchemaRefusal,
 } from "./types.js";
+
+const MIGRATION_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const ADMIN_ROLE_LIST: readonly string[] = ADMIN_ROLES;
+
+function getNodeErrorCode(err: unknown): string | undefined {
+	if (typeof err !== "object" || err === null || !("code" in err)) {
+		return undefined;
+	}
+	return typeof err.code === "string" ? err.code : undefined;
+}
 
 const BLOCKED_SYSTEM_ROOTS = [
 	"/etc",
@@ -80,7 +92,7 @@ async function resolveSafeMigrationPath(rawPath: string): Promise<string> {
 	try {
 		canonical = await realpath(resolved);
 	} catch (err: unknown) {
-		const code = (err as { code?: string } | null)?.code;
+		const code = getNodeErrorCode(err);
 		if (code && code !== "ENOENT") {
 			throw err;
 		}
@@ -126,16 +138,16 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 	 * Имя файла приходит заголовком x-migration-file-name в процентной кодировке:
 	 * в теле его быть не может, оно целиком занято содержимым.
 	 */
-	app.post(
-		"/api/migration/upload",
-		{ bodyLimit: MAX_UPLOAD_BYTES, config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration upload",
-			);
-			if (!context) return reply;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/migration/upload",
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		bodyLimit: MAX_UPLOAD_BYTES,
+		handler: async ({ organizationId, principal, runReadTx, request, reply }) => {
+			if (!organizationId) {
+				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
+			}
 
 			// Имена приходят в процентной кодировке UTF-8: в заголовке кириллицы быть
 			// не может, а файл «Пациенты.dbf» — обычное дело.
@@ -175,7 +187,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 					});
 				}
 				request.log.warn(
-					{ err: safeLogError(error), organizationId: context.organizationId, fileName: rawFileName },
+					{ err: safeLogError(error), organizationId, fileName: rawFileName },
 					"[migration] Upload stream rejected",
 				);
 				const message =
@@ -199,7 +211,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				});
 			} catch (error) {
 				request.log.warn(
-					{ err: safeLogError(error), organizationId: context.organizationId, fileName: stored.fileName },
+					{ err: safeLogError(error), organizationId, fileName: stored.fileName },
 					"[migration] Unsupported source shape deleted",
 				);
 				await deleteUpload(stored.filePath);
@@ -211,13 +223,13 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const previous = await withTenantReadCtx(context.organizationId, async (tx) =>
+			const previous = await runReadTx(async (tx) =>
 				tx
 					.select({ id: migrationRuns.id, createdAt: migrationRuns.createdAt })
 					.from(migrationRuns)
 					.where(
 						and(
-							eq(migrationRuns.organizationId, context.organizationId),
+							eq(migrationRuns.organizationId, organizationId),
 							eq(migrationRuns.sourceFingerprint, stored.fingerprint),
 						),
 					)
@@ -225,10 +237,9 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 					.limit(1),
 			);
 
-			const identity = getRequestIdentity(request);
 			const run = await createRun({
-				organizationId: context.organizationId,
-				startedByUserId: identity.userId ?? null,
+				organizationId,
+				startedByUserId: principal?.userId ?? null,
 				sourceName: (rawSourceName ?? stored.fileName).slice(0, 200),
 				sourceKind: shape.sourceKind,
 				sourceFingerprint: stored.fingerprint,
@@ -269,7 +280,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				nextStep: "POST /api/migration/:runId/map",
 			};
 		},
-	);
+	});
 
 	/**
 	 * Поиск баз старых систем на диске сервера.
@@ -288,19 +299,16 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/discover",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration discovery",
-			);
-			if (!context) return reply;
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!organizationId) {
+				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
+			}
 
-			const identity = getRequestIdentity(request);
 			if (
-				identity.userId &&
-				!(ADMIN_ROLES as readonly string[]).includes(identity.role ?? "")
+				principal?.userId &&
+				!ADMIN_ROLE_LIST.includes(principal.role ?? "")
 			) {
 				return fail(
 					reply,
@@ -394,7 +402,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				};
 			} catch (error) {
 				request.log.error(
-					{ err: safeLogError(error), organizationId: context.organizationId },
+					{ err: safeLogError(error), organizationId },
 					"[migration] Local source discovery failed",
 				);
 				const message =
@@ -414,19 +422,16 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/dicom/inspect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration dicom inspect",
-			);
-			if (!context) return reply;
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!organizationId) {
+				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
+			}
 
-			const identity = getRequestIdentity(request);
 			if (
-				identity.userId &&
-				!(ADMIN_ROLES as readonly string[]).includes(identity.role ?? "")
+				principal?.userId &&
+				!ADMIN_ROLE_LIST.includes(principal.role ?? "")
 			) {
 				return fail(
 					reply,
@@ -466,7 +471,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				return { filePath: safeFilePath, metadata };
 			} catch (error) {
 				request.log.error(
-					{ err: safeLogError(error), organizationId: context.organizationId, filePath: safeFilePath },
+					{ err: safeLogError(error), organizationId, filePath: safeFilePath },
 					"[migration] DICOM metadata inspection failed",
 				);
 				const message =

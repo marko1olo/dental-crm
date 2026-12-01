@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
@@ -9,7 +10,11 @@ import {
 	patients,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
+import {
+	getRequestIdentity,
+	requireOrganizationId,
+	verifyActiveStaffSession,
+} from "../../security/identity.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { TelegramReferralLoyaltyService } from "../../services/telegram/TelegramReferralLoyaltyService.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
@@ -26,19 +31,35 @@ import {
 const logger = createApiLogger("telegramReferralActionHandlers");
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const telegramAuthContextPayloadSchema = z.object({
-	initData: z.string().optional(),
-	organizationId: z.string().optional(),
-});
+const telegramAuthContextPayloadSchema = z
+	.object({
+		initData: z.string().optional(),
+		organizationId: z.string().optional(),
+	})
+	.strict();
 
-const patientIdParamsSchema = z.object({
-	patientId: z.string().uuid(),
-});
+function pickTelegramAuthContextFields(raw: unknown): { initData?: unknown; organizationId?: unknown } {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return {};
+	}
+	return {
+		initData: "initData" in raw ? raw.initData : undefined,
+		organizationId: "organizationId" in raw ? raw.organizationId : undefined,
+	};
+}
 
-const retentionRadarQuerySchema = z.object({
-	minMonths: z.coerce.number().int().optional(),
-	limit: z.coerce.number().int().optional(),
-});
+const patientIdParamsSchema = z
+	.object({
+		patientId: z.string().uuid(),
+	})
+	.strict();
+
+const retentionRadarQuerySchema = z
+	.object({
+		minMonths: z.coerce.number().int().optional(),
+		limit: z.coerce.number().int().optional(),
+	})
+	.strict();
 
 function extractTelegramUserId(profile: unknown): string | null {
 	if (typeof profile !== "object" || profile === null || Array.isArray(profile)) {
@@ -102,9 +123,19 @@ async function resolveAuthorizedOrg(
 		return null;
 	}
 
-	// A. Авторизованный сотрудник клиники (подписанный JWT)
+	// A. Авторизованный сотрудник клиники (подписанный JWT + активная сессия)
 	const identity = getRequestIdentity(request);
 	if (identity.organizationId && identity.verified) {
+		if (identity.userId) {
+			const sessionActive = await verifyActiveStaffSession(
+				request,
+				reply,
+				identity.organizationId,
+				identity.userId,
+				identity.sessionId,
+			);
+			if (!sessionActive) return null;
+		}
 		if (options?.requiredPatientId) {
 			const ok = await ensurePatientBelongsToOrg(identity.organizationId, options.requiredPatientId, reply);
 			if (!ok) return null;
@@ -139,8 +170,12 @@ async function resolveAuthorizedOrg(
 	}
 
 	// B. Пациент из Telegram WebApp с HMAC-SHA256 подписью
-	const queryPayloadParsed = telegramAuthContextPayloadSchema.safeParse(request.query ?? {});
-	const bodyPayloadParsed = telegramAuthContextPayloadSchema.safeParse(request.body ?? {});
+	const queryPayloadParsed = telegramAuthContextPayloadSchema.safeParse(
+		pickTelegramAuthContextFields(request.query),
+	);
+	const bodyPayloadParsed = telegramAuthContextPayloadSchema.safeParse(
+		pickTelegramAuthContextFields(request.body),
+	);
 	const queryPayload = queryPayloadParsed.success ? queryPayloadParsed.data : {};
 	const bodyPayload = bodyPayloadParsed.success ? bodyPayloadParsed.data : {};
 
@@ -298,6 +333,16 @@ async function resolveAuthorizedOrg(
 	// D. Строгая проверка организации через токен клиники/сотрудника (шлёт 401 при отсутствии)
 	const requiredOrg = requireOrganizationId(request, reply);
 	if (!requiredOrg) return null;
+	if (identity.verified && identity.userId) {
+		const sessionActive = await verifyActiveStaffSession(
+			request,
+			reply,
+			requiredOrg,
+			identity.userId,
+			identity.sessionId,
+		);
+		if (!sessionActive) return null;
+	}
 	if (options?.requiredPatientId) {
 		const ok = await ensurePatientBelongsToOrg(requiredOrg, options.requiredPatientId, reply, deps);
 		if (!ok) return null;
@@ -312,70 +357,79 @@ export async function registerTelegramReferralActionRoutes(
 	app: FastifyInstance,
 	deps?: TelegramLoyaltyRouteDeps,
 ): Promise<void> {
-	const selfManagedRouteOpts = { config: { tenantTxSelfManaged: true } } as const;
-
 	/**
 	 * 5. Персональная реферальная ссылка пациента:
 	 */
-	app.get("/api/telegram/loyalty/referral-link/:patientId", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
-		const parsedParams = patientIdParamsSchema.safeParse(request.params ?? {});
-		if (!parsedParams.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректный идентификатор пациента (ожидается UUID).",
-			});
-		}
-		const { patientId } = parsedParams.data;
-		const auth = await resolveAuthorizedOrg(request, reply, {
-			allowTelegramWebApp: true,
-			requiredPatientId: patientId,
-		}, deps);
-		if (!auth) return;
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/telegram/loyalty/referral-link/:patientId",
+		handler: async ({ request, reply }) => {
+			const parsedParams = patientIdParamsSchema.safeParse(request.params ?? {});
+			if (!parsedParams.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор пациента (ожидается UUID).",
+				});
+			}
+			const { patientId } = parsedParams.data;
+			const auth = await resolveAuthorizedOrg(request, reply, {
+				allowTelegramWebApp: true,
+				requiredPatientId: patientId,
+			}, deps);
+			if (!auth) return;
 
-		const botUsername = process.env.TELEGRAM_BOT_USERNAME || "DenteClinicBot";
-		const linkInfo = TelegramReferralLoyaltyService.generateReferralLink(botUsername, patientId);
-		return reply.send(linkInfo);
+			const botUsername = process.env.TELEGRAM_BOT_USERNAME || "DenteClinicBot";
+			const linkInfo = TelegramReferralLoyaltyService.generateReferralLink(botUsername, patientId);
+			return reply.send(linkInfo);
+		},
 	});
 
 	/**
 	 * 6. Применение реферальной ссылки при входе друга в бот:
 	 */
-	app.post("/api/telegram/loyalty/process-referral", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
-		const parsed = referralProcessSchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры реферала.",
-				details: parsed.error.issues,
-			});
-		}
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/telegram/loyalty/process-referral",
+		handler: async ({ request, reply }) => {
+			const parsed = referralProcessSchema.safeParse(request.body);
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры реферала.",
+					details: parsed.error.issues,
+				});
+			}
 
-		const { organizationId, refereeTelegramChatId, startPayload, refereeProfile } = parsed.data;
-		const auth = await resolveAuthorizedOrg(request, reply, {
-			allowTelegramWebApp: true,
-		}, deps);
-		if (!auth) return;
-		if (auth.organizationId !== organizationId) {
-			return reply.status(403).send({
-				error: "Forbidden",
-				message: "Несоответствие организации в реферальном запросе.",
-			});
-		}
+			const { organizationId, refereeTelegramChatId, startPayload, refereeProfile } = parsed.data;
+			const auth = await resolveAuthorizedOrg(request, reply, {
+				allowTelegramWebApp: true,
+			}, deps);
+			if (!auth) return;
+			if (auth.organizationId !== organizationId) {
+				return reply.status(403).send({
+					error: "Forbidden",
+					message: "Несоответствие организации в реферальном запросе.",
+				});
+			}
 
-		const result = await TelegramReferralLoyaltyService.processReferralStart(
-			auth.organizationId,
-			refereeTelegramChatId,
-			startPayload,
-			refereeProfile,
-		);
+			const result = await TelegramReferralLoyaltyService.processReferralStart(
+				auth.organizationId,
+				refereeTelegramChatId,
+				startPayload,
+				refereeProfile,
+			);
 
-		return reply.send(result);
+			return reply.send(result);
+		},
 	});
 
 	/**
 	 * 7. Радар оттока пациентов (не были 6+ месяцев):
 	 */
-	app.get("/api/telegram/loyalty/retention-radar", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/telegram/loyalty/retention-radar",
+		handler: async ({ request, reply }) => {
 		const auth = await resolveAuthorizedOrg(request, reply, undefined, deps);
 		if (!auth) return;
 
@@ -417,34 +471,38 @@ export async function registerTelegramReferralActionRoutes(
 		});
 
 		return reply.send({ success: true, count: candidates.length, candidates });
+		},
 	});
 
 	/**
 	 * 8. Опрос NPS / индекс лояльности с маршрутизацией отзывов:
 	 */
-	app.post("/api/telegram/loyalty/nps", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
-		const parsed = npsSubmitSchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры NPS.",
-				details: parsed.error.issues,
-			});
-		}
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/telegram/loyalty/nps",
+		handler: async ({ request, reply }) => {
+			const parsed = npsSubmitSchema.safeParse(request.body);
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры NPS.",
+					details: parsed.error.issues,
+				});
+			}
 
-		const { organizationId, appointmentId, score, comment, telegramChatId } = parsed.data;
-		const auth = await resolveAuthorizedOrg(request, reply, {
-			allowTelegramWebApp: true,
-		}, deps);
-		if (!auth) return;
-		if (auth.organizationId !== organizationId) {
-			return reply.status(403).send({
-				error: "Forbidden",
-				message: "Несоответствие организации в NPS-запросе.",
-			});
-		}
+			const { organizationId, appointmentId, score, comment, telegramChatId } = parsed.data;
+			const auth = await resolveAuthorizedOrg(request, reply, {
+				allowTelegramWebApp: true,
+			}, deps);
+			if (!auth) return;
+			if (auth.organizationId !== organizationId) {
+				return reply.status(403).send({
+					error: "Forbidden",
+					message: "Несоответствие организации в NPS-запросе.",
+				});
+			}
 
-		if (auth.tgUserId !== undefined) {
+			if (auth.tgUserId !== undefined) {
 			const tgUserIdStr = String(auth.tgUserId);
 			const chatFp = hashTelegramChatFingerprint(tgUserIdStr);
 			const ownership = await withTenantReadCtx(auth.organizationId, async (tx) => {
@@ -542,28 +600,33 @@ export async function registerTelegramReferralActionRoutes(
 		});
 
 		return reply.send(result);
+		},
 	});
 
 	/**
 	 * 9. Семейный профиль:
 	 */
-	app.get("/api/telegram/family/members/:patientId", selfManagedRouteOpts, async (request: FastifyRequest, reply: FastifyReply) => {
-		const parsedParams = patientIdParamsSchema.safeParse(request.params ?? {});
-		if (!parsedParams.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректный идентификатор пациента (ожидается UUID).",
-			});
-		}
-		const { patientId } = parsedParams.data;
-		const auth = await resolveAuthorizedOrg(request, reply, {
-			allowTelegramWebApp: true,
-			requiredPatientId: patientId,
-		}, deps);
-		if (!auth) return;
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/telegram/family/members/:patientId",
+		handler: async ({ request, reply }) => {
+			const parsedParams = patientIdParamsSchema.safeParse(request.params ?? {});
+			if (!parsedParams.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор пациента (ожидается UUID).",
+				});
+			}
+			const { patientId } = parsedParams.data;
+			const auth = await resolveAuthorizedOrg(request, reply, {
+				allowTelegramWebApp: true,
+				requiredPatientId: patientId,
+			}, deps);
+			if (!auth) return;
 
-		const family = await TelegramReferralLoyaltyService.getFamilyProfile(auth.organizationId, patientId);
-		return reply.send({ success: true, family });
+			const family = await TelegramReferralLoyaltyService.getFamilyProfile(auth.organizationId, patientId);
+			return reply.send({ success: true, family });
+		},
 	});
 
 	/**
@@ -602,6 +665,14 @@ export async function registerTelegramReferralActionRoutes(
 		return reply.send(result);
 	};
 
-	app.post("/api/telegram/family/confirm-booking", selfManagedRouteOpts, handleFamilyConfirm);
-	app.post("/api/telegram/webapp/family/confirm", selfManagedRouteOpts, handleFamilyConfirm);
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/telegram/family/confirm-booking",
+		handler: ({ request, reply }) => handleFamilyConfirm(request, reply),
+	});
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/telegram/webapp/family/confirm",
+		handler: ({ request, reply }) => handleFamilyConfirm(request, reply),
+	});
 }

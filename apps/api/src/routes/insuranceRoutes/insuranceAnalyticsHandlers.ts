@@ -15,8 +15,7 @@ import {
 } from "@dental/shared";
 import { and, eq, gte, isNotNull, isNull, lte, ne, or, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	clinics,
 	dmsGuaranteeLetters,
@@ -39,30 +38,22 @@ function extractSpecialtiesLabel(specialties: unknown): string {
 		.join(", ");
 }
 
+function firstStringEntry(value: unknown): string {
+	if (!Array.isArray(value) || value.length === 0) return "";
+	return typeof value[0] === "string" ? value[0] : "";
+}
+
 export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 	// ─── РЕЕСТР ОКАЗАННЫХ УСЛУГ ДМС (STATUTORY DMS CLAIMS REGISTRY) ───────────
-	app.get<{
-		Querystring: {
-			insurerKey?: string;
-			contractId?: string;
-			patientId?: string;
-			period?: "current_month" | "prev_month" | "quarter" | "custom";
-			periodStart?: string;
-			periodEnd?: string;
-			search?: string;
-			format?: "json" | "xml" | "csv";
-		};
-	}>(
-		"/api/insurance/registry",
-		{ config: { tenantTxSelfManaged: true } },
-		async (request, reply) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"insurance claim registry read",
-			);
-			if (!orgId) return;
-
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/insurance/registry",
+		permission: "finance.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = registryQuerySchema.safeParse(request.query);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -108,13 +99,6 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			const periodEndTs = new Date(`${endDateStr}T23:59:59.999Z`);
 			const matchedInsurer = insurerKey && insurerKey !== "all" ? INSURER_DIRECTORY[insurerKey] : null;
 
-			const {
-				org,
-				clinicRow,
-				contract,
-				lettersWithPatients,
-				treatments,
-			} = await withTenantReadCtx(orgId, async (tx) => {
 			const [foundOrg] = await tx
 				.select()
 				.from(organizations)
@@ -241,14 +225,11 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				.leftJoin(users, eq(users.id, treatmentItems.plannedDoctorUserId))
 				.where(and(...treatmentConditions));
 
-			return {
-				org: foundOrg ?? null,
-				clinicRow: foundClinic ?? null,
-				contract: resolvedContract,
-				lettersWithPatients: foundLetters,
-				treatments: foundTreatments,
-			};
-		});
+			const org = foundOrg ?? null;
+			const clinicRow = foundClinic ?? null;
+			const contract = resolvedContract;
+			const lettersWithPatients = foundLetters;
+			const treatments = foundTreatments;
 
 		// 2. Реальные реквизиты клиники без синтетических заглушек
 		const clinicPhone = clinicRow?.phone || org?.website || "";
@@ -523,10 +504,10 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			const patientPaidRub = kopecksToRubles(patientPaidKop);
 			const dmsCoveredRub = kopecksToRubles(insurerClaimKop);
 
-			const code804n = (letter.approvedServiceCodes as string[])?.[0] || "";
+			const code804n = firstStringEntry(letter.approvedServiceCodes);
 			const serviceName = letter.notes?.trim() || "Оказание стоматологической помощи по гарантийному письму";
-			const toothCode = Number((letter.approvedTeethFdi as string[])?.[0]?.replace(/\D/g, "")) || undefined;
-			const icd10 = (letter.approvedDiagnosisCodes as string[])?.[0] || "";
+			const toothCode = Number(firstStringEntry(letter.approvedTeethFdi).replace(/\D/g, "")) || undefined;
+			const icd10 = firstStringEntry(letter.approvedDiagnosisCodes);
 
 			if (search && search.trim()) {
 				const q = search.trim().toLowerCase();
@@ -630,5 +611,6 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			serviceRecords,
 			totals,
 		});
+		},
 	});
 }

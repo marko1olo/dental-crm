@@ -29,11 +29,13 @@ function formatDateInTimeZone(date: Date, timeZone: string): string {
 	}
 }
 
-const scheduleSlotsQuerySchema = z.object({
-	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
-	chairId: z.string().uuid().optional().or(z.literal("")),
-	doctorId: z.string().uuid().optional().or(z.literal("")),
-});
+const scheduleSlotsQuerySchema = z
+	.object({
+		date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+		chairId: z.string().uuid().optional().or(z.literal("")),
+		doctorId: z.string().uuid().optional().or(z.literal("")),
+	})
+	.strict();
 
 /**
  * Маршруты рабочих мест (кресел) клиники и сетки слотов расписания.

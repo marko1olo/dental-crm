@@ -21,9 +21,16 @@ import { handleEndedEvent } from "./telephonyWebhookEndedService.js";
 import { handleRingingEvent } from "./telephonyWebhookRingingService.js";
 import { escapeLikePattern, telephonyWebhookPayloadSchema } from "./types.js";
 
+export interface TelephonyWebhookHandlerDeps {
+	validateRecordingUrl?:
+		| ((rawUrl: string) => Promise<{ valid: boolean; error?: string; parsedUrl?: URL }>)
+		| undefined;
+}
+
 export async function telephonyWebhookHandler(
 	request: FastifyRequest<{ Params: { organizationId?: string } }>,
 	reply: FastifyReply,
+	deps?: TelephonyWebhookHandlerDeps,
 ) {
 	const rawPayload = request.body;
 	if (rawPayload == null) {
@@ -82,7 +89,8 @@ export async function telephonyWebhookHandler(
 	// SSRF DNS check runs strictly outside PG TX before opening withTenantCtx
 	let preVerifiedRecordingUrl: string | null = null;
 	if (event === "ended" && recordingUrl) {
-		const ssrf = await validateSsrfSafeRecordingUrl(recordingUrl);
+		const validateUrl = deps?.validateRecordingUrl ?? validateSsrfSafeRecordingUrl;
+		const ssrf = await validateUrl(recordingUrl);
 		if (ssrf.valid) {
 			preVerifiedRecordingUrl = recordingUrl;
 		} else {

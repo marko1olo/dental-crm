@@ -30,7 +30,7 @@ export function calculatePrescriptionValidityAndNumber(
 	const expiresAtIso = calculatePrescriptionExpiration(todayKey, validityDaysNum);
 	const expiresAt = new Date(expiresAtIso);
 
-	const year = now.getFullYear();
+	const year = todayKey.slice(0, 4);
 	let prefix = "107-1У";
 	let numPrefix = "RX-107";
 	if (formType === "form_148_1_u_88") {
@@ -46,11 +46,16 @@ export function calculatePrescriptionValidityAndNumber(
 }
 
 export function isAnonymousOmsPatient(patient: PatientRow, patientOmsPolicy?: string | null, benefitCode?: string | null) {
-	const adminProfile = (patient.administrativeProfile || {}) as Record<string, unknown>;
+	const rawProfile = patient.administrativeProfile;
+	const isAdminAnon =
+		typeof rawProfile === "object" &&
+		rawProfile !== null &&
+		"isAnonymous" in rawProfile &&
+		rawProfile.isAnonymous === true;
 	const isAnon =
 		Boolean(patient.fullName?.startsWith("UUID_ANON")) ||
 		Boolean(patient.fullName?.toLowerCase().includes("аноним")) ||
-		adminProfile["isAnonymous"] === true;
+		isAdminAnon;
 	return isAnon && Boolean(patientOmsPolicy || benefitCode);
 }
 

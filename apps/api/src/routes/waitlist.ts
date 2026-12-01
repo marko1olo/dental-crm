@@ -28,18 +28,20 @@ function extractWaitlistMetadata(preferredTimeRanges: unknown): {
 
 	for (const range of preferredTimeRanges) {
 		if (!range || typeof range !== "object") continue;
-		const r = range as Record<string, unknown>;
-		if (typeof r.notes === "string" && r.notes.trim().length > 0) {
-			const trimmed = r.notes.trim();
+		const rawNotes = Reflect.get(range, "notes");
+		const rawUrgency = Reflect.get(range, "urgency");
+		const rawCategory = Reflect.get(range, "treatmentCategory");
+		if (typeof rawNotes === "string" && rawNotes.trim().length > 0) {
+			const trimmed = rawNotes.trim();
 			if (!notesList.includes(trimmed)) {
 				notesList.push(trimmed);
 			}
 		}
-		if (!urgency && typeof r.urgency === "string" && r.urgency.trim().length > 0) {
-			urgency = r.urgency.trim();
+		if (!urgency && typeof rawUrgency === "string" && rawUrgency.trim().length > 0) {
+			urgency = rawUrgency.trim();
 		}
-		if (!treatmentCategory && typeof r.treatmentCategory === "string" && r.treatmentCategory.trim().length > 0) {
-			treatmentCategory = r.treatmentCategory.trim();
+		if (!treatmentCategory && typeof rawCategory === "string" && rawCategory.trim().length > 0) {
+			treatmentCategory = rawCategory.trim();
 		}
 	}
 
@@ -130,10 +132,11 @@ export async function registerWaitlistRoutes(
 			} catch (error: unknown) {
 				const msg = error instanceof Error ? error.message : String(error);
 				request.log.error({ error: msg }, "Ошибка при получении записей листа ожидания");
-				return reply.status(500).send({
+				reply.status(500);
+				return {
 					error: "InternalServerError",
 					message: "Ошибка при получении записей листа ожидания.",
-				});
+				};
 			}
 		},
 	});
@@ -152,10 +155,11 @@ export async function registerWaitlistRoutes(
 			try {
 				const parsed = waitlistCreateSchema.safeParse(request.body);
 				if (!parsed.success) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ValidationError",
 						message: "Проверьте корректность введенных данных листа ожидания.",
-					});
+					};
 				}
 
 				const data = parsed.data;
@@ -223,10 +227,11 @@ export async function registerWaitlistRoutes(
 				}
 
 				if (!patient) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "PatientRequired",
 						message: "Необходимо выбрать пациента или указать ФИО для добавления в лист ожидания.",
-					});
+					};
 				}
 
 				if (data.preferredDoctorId) {
@@ -241,10 +246,11 @@ export async function registerWaitlistRoutes(
 						)
 						.limit(1);
 					if (!doctor) {
-						return reply.code(404).send({
+						reply.code(404);
+						return {
 							error: "DoctorNotFound",
 							message: "Выбранный врач не найден в вашей клинике.",
-						});
+						};
 					}
 				}
 
@@ -296,11 +302,12 @@ export async function registerWaitlistRoutes(
 					.returning();
 
 				if (!newItem) {
-					return reply.code(500).send({
+					reply.code(500);
+					return {
 						error: "WaitlistNotSaved",
 						message:
 							"Пациент не добавлен в лист ожидания: сервер не сохранил запись. Проверьте данные и повторите; если снова не выйдет — сообщите администратору клиники.",
-					});
+					};
 				}
 
 				const meta = extractWaitlistMetadata(newItem.preferredTimeRanges);
@@ -352,14 +359,15 @@ export async function registerWaitlistRoutes(
 					});
 				});
 
-				return reply.send(responseItem);
+				return responseItem;
 			} catch (error: unknown) {
 				const msg = error instanceof Error ? error.message : String(error);
 				request.log.error({ error: msg }, "Ошибка при добавлении пациента в лист ожидания");
-				return reply.status(500).send({
+				reply.status(500);
+				return {
 					error: "InternalServerError",
 					message: "Ошибка при добавлении пациента в лист ожидания.",
-				});
+				};
 			}
 		},
 	});
@@ -378,19 +386,21 @@ export async function registerWaitlistRoutes(
 			try {
 				const parsedParams = waitlistParamsSchema.safeParse(request.params);
 				if (!parsedParams.success) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ValidationError",
 						message: "Некорректный ID записи листа ожидания.",
-					});
+					};
 				}
 				const { id } = parsedParams.data;
 
 				const parsed = waitlistUpdateSchema.safeParse(request.body);
 				if (!parsed.success) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ValidationError",
 						message: "Проверьте параметры обновления листа ожидания.",
-					});
+					};
 				}
 
 				const { notes, urgency, treatmentCategory, preferredTimeRanges, ...restUpdate } = parsed.data;
@@ -407,10 +417,11 @@ export async function registerWaitlistRoutes(
 						)
 						.limit(1);
 					if (!doctor) {
-						return reply.code(404).send({
+						reply.code(404);
+						return {
 							error: "DoctorNotFound",
 							message: "Выбранный врач не найден в вашей клинике.",
-						});
+						};
 					}
 				}
 
@@ -463,10 +474,11 @@ export async function registerWaitlistRoutes(
 					.returning();
 
 				if (!updated) {
-					return reply.code(404).send({
+					reply.code(404);
+					return {
 						error: "WaitlistItemNotFound",
 						message: "Запись листа ожидания не найдена.",
-					});
+					};
 				}
 
 				onTenantTxCommit(() => {
@@ -476,14 +488,15 @@ export async function registerWaitlistRoutes(
 					});
 				});
 
-				return reply.send(updated);
+				return updated;
 			} catch (error: unknown) {
 				const msg = error instanceof Error ? error.message : String(error);
 				request.log.error({ error: msg }, "Ошибка при обновлении записи листа ожидания");
-				return reply.status(500).send({
+				reply.status(500);
+				return {
 					error: "InternalServerError",
 					message: "Ошибка при обновлении записи листа ожидания.",
-				});
+				};
 			}
 		},
 	});
@@ -502,19 +515,21 @@ export async function registerWaitlistRoutes(
 			try {
 				const parsedParams = waitlistParamsSchema.safeParse(request.params);
 				if (!parsedParams.success) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ValidationError",
 						message: "Некорректный ID записи листа ожидания.",
-					});
+					};
 				}
 				const { id } = parsedParams.data;
 
 				const parsed = waitlistStatusSchema.safeParse(request.body);
 				if (!parsed.success) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ValidationError",
 						message: "Некорректный статус записи листа ожидания.",
-					});
+					};
 				}
 
 				const [updated] = await tx
@@ -532,10 +547,11 @@ export async function registerWaitlistRoutes(
 					.returning();
 
 				if (!updated) {
-					return reply.code(404).send({
+					reply.code(404);
+					return {
 						error: "WaitlistItemNotFound",
 						message: "Запись листа ожидания не найдена.",
-					});
+					};
 				}
 
 				onTenantTxCommit(() => {
@@ -545,14 +561,15 @@ export async function registerWaitlistRoutes(
 					});
 				});
 
-				return reply.send(updated);
+				return updated;
 			} catch (error: unknown) {
 				const msg = error instanceof Error ? error.message : String(error);
 				request.log.error({ error: msg }, "Ошибка при обновлении статуса листа ожидания");
-				return reply.status(500).send({
+				reply.status(500);
+				return {
 					error: "InternalServerError",
 					message: "Ошибка при обновлении статуса листа ожидания.",
-				});
+				};
 			}
 		},
 	});
@@ -571,10 +588,11 @@ export async function registerWaitlistRoutes(
 			try {
 				const parsedParams = waitlistParamsSchema.safeParse(request.params);
 				if (!parsedParams.success) {
-					return reply.code(400).send({
+					reply.code(400);
+					return {
 						error: "ValidationError",
 						message: "Некорректный ID записи листа ожидания.",
-					});
+					};
 				}
 				const { id } = parsedParams.data;
 
@@ -589,10 +607,11 @@ export async function registerWaitlistRoutes(
 					.returning();
 
 				if (!deleted) {
-					return reply.code(404).send({
+					reply.code(404);
+					return {
 						error: "WaitlistItemNotFound",
 						message: "Запись листа ожидания не найдена.",
-					});
+					};
 				}
 
 				onTenantTxCommit(() => {
@@ -602,14 +621,15 @@ export async function registerWaitlistRoutes(
 					});
 				});
 
-				return reply.send({ success: true });
+				return { success: true };
 			} catch (error: unknown) {
 				const msg = error instanceof Error ? error.message : String(error);
 				request.log.error({ error: msg }, "Ошибка при удалении записи листа ожидания");
-				return reply.status(500).send({
+				reply.status(500);
+				return {
 					error: "InternalServerError",
 					message: "Ошибка при удалении записи листа ожидания.",
-				});
+				};
 			}
 		},
 	});

@@ -24,6 +24,21 @@ const paramsSchema = z
 
 const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
 
+function readHeaderFirstValue(header: string | string[] | undefined): string | undefined {
+	if (typeof header === "string") return header.split(",")[0]?.trim();
+	if (Array.isArray(header) && typeof header[0] === "string") return header[0].split(",")[0]?.trim();
+	return undefined;
+}
+
+function asPlainRecord(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
 function resolveSafePublicOrigin(request: FastifyRequest, orgWebsite?: string | null): string {
 	if (orgWebsite) {
 		try {
@@ -31,8 +46,8 @@ function resolveSafePublicOrigin(request: FastifyRequest, orgWebsite?: string | 
 			if (parsed.protocol === "http:" || parsed.protocol === "https:") {
 				return parsed.origin;
 			}
-		} catch {
-			// Invalid org.website falls through to configured PUBLIC_APP_URL or sanitized request host
+		} catch (err: unknown) {
+			request.log.debug({ err, orgWebsite }, "[passportRoute] Invalid org.website URL ignored");
 		}
 	}
 
@@ -43,19 +58,19 @@ function resolveSafePublicOrigin(request: FastifyRequest, orgWebsite?: string | 
 			if (parsed.protocol === "http:" || parsed.protocol === "https:") {
 				return parsed.origin;
 			}
-		} catch {
-			// Invalid PUBLIC_APP_URL falls through to sanitized request host
+		} catch (err: unknown) {
+			request.log.debug({ err, configuredOrigin }, "[passportRoute] Invalid PUBLIC_APP_URL ignored");
 		}
 	}
 
 	const trustProxy = process.env.TRUST_PROXY === "1" || process.env.TRUST_PROXY === "true";
 	const rawProto = trustProxy
-		? (request.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0]?.trim()
+		? readHeaderFirstValue(request.headers["x-forwarded-proto"])
 		: request.protocol;
 	const proto = rawProto === "https" ? "https" : "http";
 
 	const forwardedHost = trustProxy
-		? (request.headers["x-forwarded-host"] as string | undefined)?.split(",")[0]?.trim()
+		? readHeaderFirstValue(request.headers["x-forwarded-host"])
 		: undefined;
 	const rawHost = forwardedHost && SAFE_HOST_RE.test(forwardedHost) ? forwardedHost : request.headers.host?.trim();
 	const safeHost = rawHost && SAFE_HOST_RE.test(rawHost) ? rawHost : "localhost:3000";
@@ -155,13 +170,14 @@ export function registerPassportRoute(app: FastifyInstance) {
 		let parsedNotes: Record<string, unknown> = {};
 		try {
 			if (installation.notes && installation.notes.startsWith("{")) {
-				parsedNotes = JSON.parse(installation.notes);
+				const rawParsed: unknown = JSON.parse(installation.notes);
+				parsedNotes = asPlainRecord(rawParsed) ?? {};
 			}
 		} catch (err) {
 			request.log.warn({ err, installationId }, "[passportRoute] Failed to parse legacy JSON notes");
 		}
 
-		const rawFinancials = (installation.financialsJsonb as Record<string, unknown> | null) ?? null;
+		const rawFinancials = asPlainRecord(installation.financialsJsonb);
 		const financialsObj =
 			rawFinancials && "financials" in rawFinancials
 				? rawFinancials.financials
@@ -174,7 +190,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 		const baseSite = resolveSafePublicOrigin(request, org?.website);
 		const qrVerificationUrl = `${baseSite}/#/portal/warranty?cert=${canonicalPassportId}`;
 
-		const adminProf = patient?.administrativeProfile as Record<string, unknown> | null;
+		const adminProf = asPlainRecord(patient?.administrativeProfile);
 		const rawCardNumber = typeof adminProf?.cardNumber === "string" ? adminProf.cardNumber.trim() : "";
 		const patientCardNumber = rawCardNumber || (patient?.id ? `ЭМК-${patient.id.slice(0, 8).toUpperCase()}` : "CARD-01");
 
@@ -214,7 +230,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 			notes:
 				installation.notes && !installation.notes.startsWith("{")
 					? installation.notes
-					: ((parsedNotes.userNotes as string | undefined) ?? null),
+					: (typeof parsedNotes.userNotes === "string" ? parsedNotes.userNotes : null),
 		};
 
 		return reply.send({ success: true, passport: passportData });

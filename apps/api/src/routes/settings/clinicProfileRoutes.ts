@@ -4,10 +4,13 @@ import {
 	updateClinicModeSchema,
 	updateClinicProfileSchema,
 } from "@dental/shared";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	defineStreamRoute,
+	defineTenantQuery,
+	type StreamRouteContext,
+} from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	applyClinicScalePresetInDb,
@@ -20,8 +23,6 @@ import {
 import {
 	clinicProfileMutationRejection,
 	parseSettingsPayload,
-	requireSettingsAccess,
-	requireSettingsMutationAccess,
 } from "./helpers.js";
 import {
 	clinicModeValidationMessage,
@@ -47,56 +48,69 @@ const updateClinicFiscalSettingsSchema = z.object({
 	kkmActive: z.boolean().optional(),
 }).strict();
 
+const settingsReadPermission = {
+	anyOf: ["settings.read", "schedule.read", "clinical.read"],
+} as const;
+
+const settingsReadAuthOptions = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const settingsMutationAuthOptions = {
+	requireStaffToken: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export function registerClinicProfileRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/settings/clinic",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsAccess(request, reply);
-			if (!orgId) return;
-			const settings = await withTenantReadCtx(orgId, async () => getClinicSettingsFromDb(orgId));
+		permission: settingsReadPermission,
+		authOptions: settingsReadAuthOptions,
+		handler: async ({ tx, organizationId: orgId }) => {
+			const settings = await getClinicSettingsFromDb(orgId, tx);
 			return clinicSettingsSchema.parse(settings);
 		},
 	});
 
-	const handleGetClinicProfile = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireSettingsAccess(request, reply);
-		if (!orgId) return;
-		const settings = await withTenantReadCtx(orgId, async () => getClinicSettingsFromDb(orgId));
-		return clinicSettingsSchema.parse(settings).profile;
-	};
-
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/settings/clinic/profile",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetClinicProfile(request, reply),
-	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/settings/clinic-profile",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetClinicProfile(request, reply),
-	});
+	for (const path of ["/api/settings/clinic/profile", "/api/settings/clinic-profile"] as const) {
+		defineTenantQuery(app, {
+			method: "GET",
+			path,
+			permission: settingsReadPermission,
+			authOptions: settingsReadAuthOptions,
+			handler: async ({ tx, organizationId: orgId }) => {
+				const settings = await getClinicSettingsFromDb(orgId, tx);
+				return clinicSettingsSchema.parse(settings).profile;
+			},
+		});
+	}
 
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/settings/clinic/fiscal",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsAccess(request, reply);
-			if (!orgId) return;
-			return withTenantReadCtx(orgId, async () => getClinicFiscalSettingsFromDb(orgId));
+		permission: "settings.read",
+		authOptions: settingsReadAuthOptions,
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				reply.code(401);
+				return { error: "AuthRequired", message: "Требуется авторизация." };
+			}
+			return getClinicFiscalSettingsFromDb(organizationId);
 		},
 	});
 
-	const handleUpdateFiscalSettings = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const orgId = await requireSettingsMutationAccess(request, reply);
-		if (!orgId) return;
+	const handleUpdateFiscalSettings = async ({
+		organizationId,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!organizationId) {
+			reply.code(401);
+			return { error: "AuthRequired", message: "Требуется авторизация." };
+		}
+		const orgId = organizationId;
 		const input = parseSettingsPayload(
 			updateClinicFiscalSettingsSchema,
 			request.body,
@@ -108,29 +122,30 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 				message: "Некорректные параметры налогообложения СНО или кассы 54-ФЗ.",
 			};
 		}
-		return withTenantWriteCtx(orgId, async () => updateClinicFiscalSettingsInDb(orgId, input));
+		return updateClinicFiscalSettingsInDb(orgId, input);
 	};
 
-	defineStreamRoute(app, {
-		method: "PUT",
-		path: "/api/settings/clinic/fiscal",
-		permission: "public",
-		handler: async ({ request, reply }) => handleUpdateFiscalSettings(request, reply),
-	});
-	defineStreamRoute(app, {
-		method: "PATCH",
-		path: "/api/settings/clinic/fiscal",
-		permission: "public",
-		handler: async ({ request, reply }) => handleUpdateFiscalSettings(request, reply),
-	});
+	for (const method of ["PUT", "PATCH"] as const) {
+		defineStreamRoute(app, {
+			method,
+			path: "/api/settings/clinic/fiscal",
+			permission: "settings.write",
+			authOptions: settingsMutationAuthOptions,
+			handler: handleUpdateFiscalSettings,
+		});
+	}
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/settings/clinic/mode",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsMutationAccess(request, reply);
-			if (!orgId) return;
+		permission: "settings.write",
+		authOptions: settingsMutationAuthOptions,
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				reply.code(401);
+				return { error: "AuthRequired", message: "Требуется авторизация." };
+			}
+			const orgId = organizationId;
 			const input = parseSettingsPayload(updateClinicModeSchema, request.body);
 			if (!input) {
 				reply.code(400);
@@ -139,20 +154,25 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 					message: clinicModeValidationMessage,
 				};
 			}
-			const settings = await withTenantWriteCtx(orgId, async () => {
-				await updateClinicModeInDb(orgId, input.mode);
-				return getClinicSettingsFromDb(orgId);
+			const settings = await runWriteTx(async (tx) => {
+				await updateClinicModeInDb(orgId, input.mode, tx);
+				return getClinicSettingsFromDb(orgId, tx);
 			});
 			return clinicSettingsSchema.parse(settings);
 		},
 	});
 
-	const handleApplyScalePreset = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const orgId = await requireSettingsMutationAccess(request, reply);
-		if (!orgId) return;
+	const handleApplyScalePreset = async ({
+		organizationId,
+		runWriteTx,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!organizationId) {
+			reply.code(401);
+			return { error: "AuthRequired", message: "Требуется авторизация." };
+		}
+		const orgId = organizationId;
 		const input = parseSettingsPayload(
 			applyClinicScalePresetSchema,
 			request.body,
@@ -164,33 +184,38 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 				message: clinicScalePresetValidationMessage,
 			};
 		}
-		const settings = await withTenantWriteCtx(orgId, async () =>
+		const settings = await runWriteTx(async (tx) =>
 			applyClinicScalePresetInDb(
 				orgId,
 				input.preset,
 				input.confirmResetExtraChairs,
+				tx,
 			),
 		);
 		return clinicSettingsSchema.parse(settings);
 	};
 
-	defineStreamRoute(app, {
-		method: "PATCH",
-		path: "/api/settings/clinic/scale-preset",
-		permission: "public",
-		handler: async ({ request, reply }) => handleApplyScalePreset(request, reply),
-	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/settings/clinic/scale-preset",
-		permission: "public",
-		handler: async ({ request, reply }) => handleApplyScalePreset(request, reply),
-	});
+	for (const method of ["PATCH", "POST"] as const) {
+		defineStreamRoute(app, {
+			method,
+			path: "/api/settings/clinic/scale-preset",
+			permission: "settings.write",
+			authOptions: settingsMutationAuthOptions,
+			handler: handleApplyScalePreset,
+		});
+	}
 
-	const handleUpdateClinicProfile = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireSettingsMutationAccess(request, reply);
-		if (!orgId) return;
-
+	const handleUpdateClinicProfile = async ({
+		organizationId,
+		runWriteTx,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!organizationId) {
+			reply.code(401);
+			return { error: "AuthRequired", message: "Требуется авторизация." };
+		}
+		const orgId = organizationId;
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			reply.code(400);
@@ -212,9 +237,9 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 			};
 		}
 		try {
-			const settings = await withTenantWriteCtx(orgId, async () => {
-				await updateClinicProfileInDb(orgId, input);
-				return getClinicSettingsFromDb(orgId);
+			const settings = await runWriteTx(async (tx) => {
+				await updateClinicProfileInDb(orgId, input, tx);
+				return getClinicSettingsFromDb(orgId, tx);
 			});
 			return clinicSettingsSchema.parse(settings);
 		} catch (error) {
@@ -222,27 +247,36 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		}
 	};
 
-	const clinicProfileMutationOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description: "Clinic profile mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					organizationid: { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
+	const clinicProfileMutationSchema = {
+		description: "Clinic profile mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		headers: {
+			type: "object",
+			properties: {
+				"idempotency-key": { type: "string" },
+				"x-idempotency-key": { type: "string" },
+				organizationid: { type: "string" },
+				"x-organization-id": { type: "string" },
 			},
 		},
 	} as const;
-	app.put("/api/settings/clinic/profile", clinicProfileMutationOptions, handleUpdateClinicProfile);
-	app.patch("/api/settings/clinic/profile", clinicProfileMutationOptions, handleUpdateClinicProfile);
-	app.post("/api/settings/clinic/profile", clinicProfileMutationOptions, handleUpdateClinicProfile);
-	app.put("/api/settings/clinic-profile", clinicProfileMutationOptions, handleUpdateClinicProfile);
-	app.patch("/api/settings/clinic-profile", clinicProfileMutationOptions, handleUpdateClinicProfile);
-	app.put("/api/settings/clinic", clinicProfileMutationOptions, handleUpdateClinicProfile);
-	app.patch("/api/settings/clinic", clinicProfileMutationOptions, handleUpdateClinicProfile);
-	app.post("/api/settings/clinic", clinicProfileMutationOptions, handleUpdateClinicProfile);
+
+	for (const [method, path] of [
+		["PUT", "/api/settings/clinic/profile"],
+		["PATCH", "/api/settings/clinic/profile"],
+		["POST", "/api/settings/clinic/profile"],
+		["PUT", "/api/settings/clinic-profile"],
+		["PATCH", "/api/settings/clinic-profile"],
+		["PUT", "/api/settings/clinic"],
+		["PATCH", "/api/settings/clinic"],
+		["POST", "/api/settings/clinic"],
+	] as const) {
+		defineStreamRoute(app, {
+			method,
+			path,
+			permission: "settings.write",
+			authOptions: settingsMutationAuthOptions,
+			schema: clinicProfileMutationSchema,
+			handler: handleUpdateClinicProfile,
+		});
+	}
 }

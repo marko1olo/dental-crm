@@ -14,6 +14,7 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { defineWebhookRoute } from "../core/routeFactories.js";
 import {
 	applyReceipts,
 	parseSmscReceipt,
@@ -26,8 +27,7 @@ import {
 function extractSecret(request: FastifyRequest): unknown {
 	const header = request.headers["x-dente-receipt-secret"];
 	if (typeof header === "string") return header;
-	const query = asRecord(request.query);
-	return query?.secret;
+	return readObjectField(request.query, "secret");
 }
 
 function guardReceiptCall(
@@ -71,46 +71,44 @@ function guardReceiptCall(
  * (null/array/string) давал бы TypeError при индексе — как у max/whatsapp:
  * non-object → пустые поля, не 500.
  */
-function asRecord(value: unknown): Record<string, unknown> | undefined {
+function readObjectField(value: unknown, key: string): unknown {
 	if (value && typeof value === "object" && !Array.isArray(value)) {
-		return value as Record<string, unknown>;
+		return Reflect.get(value, key);
 	}
 	return undefined;
 }
 
 /** Тело приходит и как form-urlencoded, и как JSON — берём из обоих. */
 function fieldFrom(request: FastifyRequest, name: string): unknown {
-	const body = asRecord(request.body);
-	if (body && body[name] !== undefined) return body[name];
-	const query = asRecord(request.query);
-	return query?.[name];
+	const bodyField = readObjectField(request.body, name);
+	if (bodyField !== undefined) return bodyField;
+	return readObjectField(request.query, name);
 }
 
 export async function registerCommunicationReceiptRoutes(app: FastifyInstance) {
-	const selfManagedRouteOpts = { config: { tenantTxSelfManaged: true } } as const;
-
 	/**
 	 * SMS.RU присылает параметр `data` со строками `<id>=<код>`; одним запросом
 	 * может прийти несколько квитанций.
 	 */
-	app.post("/api/communications/receipts/smsru", selfManagedRouteOpts, async (request, reply) => {
-		if (!guardReceiptCall(request, reply)) return;
+	defineWebhookRoute(app, {
+		method: "POST",
+		path: "/api/communications/receipts/smsru",
+		verifySignature: (request, reply) => guardReceiptCall(request, reply),
+		handler: async ({ request }) => {
+			const receipts = parseSmsRuReceipts(fieldFrom(request, "data"));
+			if (receipts.length === 0) {
+				// 200, а не ошибка: шлюз при отказе будет повторять запрос, а разбирать
+				// в нём нечего. Пустой разбор — не сбой доставки.
+				return { accepted: 0, note: "Квитанций в запросе не найдено." };
+			}
 
-		const receipts = parseSmsRuReceipts(fieldFrom(request, "data"));
-		if (receipts.length === 0) {
-			// 200, а не ошибка: шлюз при отказе будет повторять запрос, а разбирать
-			// в нём нечего. Пустой разбор — не сбой доставки.
-			return { accepted: 0, note: "Квитанций в запросе не найдено." };
-		}
-
-		const report = await applyReceipts(receipts);
-		return { accepted: receipts.length, ...report };
+			const report = await applyReceipts(receipts);
+			return { accepted: receipts.length, ...report };
+		},
 	});
 
 	/** SMSC присылает по одной квитанции: `id`, `status`, при отказе — `err`. */
-	const handleSmsc = async (request: FastifyRequest, reply: FastifyReply) => {
-		if (!guardReceiptCall(request, reply)) return;
-
+	const handleSmsc = async (request: FastifyRequest) => {
 		const params: Record<string, unknown> = {
 			id: fieldFrom(request, "id"),
 			status: fieldFrom(request, "status"),
@@ -129,8 +127,18 @@ export async function registerCommunicationReceiptRoutes(app: FastifyInstance) {
 
 	// SMSC вызывает обратный адрес методом GET или POST в зависимости от
 	// настройки в личном кабинете, поэтому объявлены оба.
-	app.get("/api/communications/receipts/smsc", selfManagedRouteOpts, handleSmsc);
-	app.post("/api/communications/receipts/smsc", selfManagedRouteOpts, handleSmsc);
+	defineWebhookRoute(app, {
+		method: "GET",
+		path: "/api/communications/receipts/smsc",
+		verifySignature: (request, reply) => guardReceiptCall(request, reply),
+		handler: ({ request }) => handleSmsc(request),
+	});
+	defineWebhookRoute(app, {
+		method: "POST",
+		path: "/api/communications/receipts/smsc",
+		verifySignature: (request, reply) => guardReceiptCall(request, reply),
+		handler: ({ request }) => handleSmsc(request),
+	});
 }
 
 export default registerCommunicationReceiptRoutes;

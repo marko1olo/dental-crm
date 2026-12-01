@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -203,10 +203,20 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 	});
 
 	// ─── SaaS Registration (New Clinic + Owner) ──────────────────────────────────
-	app.post(
-		"/api/auth/register",
-		{ config: { tenantTxSelfManaged: true }, schema: { description: "Clinic registration with mandatory RFC 9562 Idempotency-Key", headers: { type: "object", properties: { "idempotency-key": { type: "string" }, "x-idempotency-key": { type: "string" } } } } },
-		async (request: FastifyRequest, reply: FastifyReply) => {
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/auth/register",
+		schema: {
+			description: "Clinic registration with mandatory RFC 9562 Idempotency-Key",
+			headers: {
+				type: "object",
+				properties: {
+					"idempotency-key": { type: "string" },
+					"x-idempotency-key": { type: "string" },
+				},
+			},
+		},
+		handler: async ({ request, reply }) => {
 			const parsed = registerBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				const message = authSchemaMessage(parsed.error, "Заполните все поля.", [
@@ -432,5 +442,5 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 				demoDataSeeded: withDemoData !== false,
 			});
 		},
-	);
+	});
 }

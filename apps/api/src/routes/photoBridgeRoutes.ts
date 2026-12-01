@@ -470,6 +470,7 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/photo-bridge/upload/:token",
+		bodyLimit: 26 * 1024 * 1024,
 		handler: async ({ request, reply }) => {
 		const paramParse = tokenParamSchema.safeParse(request.params);
 		if (!paramParse.success) {

@@ -27,19 +27,11 @@ const confirmQrBodySchema = z
 	.strict();
 
 async function resolveVerifiedClinicId(
-	request: FastifyRequest,
 	reply: FastifyReply,
 	orgId: string,
 	bodyClinicId?: string | null,
 ): Promise<{ ok: true; clinicId: string | null } | { ok: false }> {
-	const headerClinicId = request.headers["x-clinic-id"];
-	const rawHeaderClinicId =
-		typeof headerClinicId === "string"
-			? headerClinicId
-			: Array.isArray(headerClinicId)
-				? headerClinicId[0]
-				: null;
-	const candidate = (bodyClinicId?.trim() || rawHeaderClinicId?.trim() || "").trim();
+	const candidate = (bodyClinicId?.trim() || "").trim();
 	if (!candidate) {
 		return { ok: true, clinicId: null };
 	}
@@ -95,7 +87,6 @@ export function registerTelegramAccountQrRoutes(app: FastifyInstance) {
 			}
 
 			const resolvedClinic = await resolveVerifiedClinicId(
-				request,
 				reply,
 				orgId,
 				parsed.data.clinicId,
@@ -153,7 +144,6 @@ export function registerTelegramAccountQrRoutes(app: FastifyInstance) {
 			}
 
 			const resolvedClinic = await resolveVerifiedClinicId(
-				request,
 				reply,
 				orgId,
 				parsed.data.clinicId,

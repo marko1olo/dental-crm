@@ -57,8 +57,8 @@ export async function createDenteApiApp(
 		// клиентов. Включается явно, чтобы напрямую доступный API не доверял
 		// подделанному заголовку.
 		trustProxy: process.env.TRUST_PROXY === "1",
-		// Ограничение размера тела запроса: безопасный стриминг КТ и снимков до 1-2 ГБ
-		bodyLimit: Number(process.env.API_BODY_LIMIT_BYTES ?? 1024 * 1024 * 1024),
+		// Защита V8 Heap от OOM: глобальный лимит JSON/raw тела 2 MiB; тяжёлые маршруты (DICOM/импорт/сканы) задают свой route-level bodyLimit.
+		bodyLimit: Number(process.env.API_BODY_LIMIT_BYTES ?? 2 * 1024 * 1024),
 	});
 
 	bindServerLogger(app.log);

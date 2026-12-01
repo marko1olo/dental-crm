@@ -40,6 +40,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		path: "/api/sync/gateway",
 		permission: SYNC_WRITE_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
+		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ principal, organizationId, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "AuthRequired" });
@@ -74,6 +75,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		path: "/api/sync/push",
 		permission: SYNC_WRITE_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
+		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ principal, organizationId, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "AuthRequired" });

@@ -3,7 +3,7 @@ import {
 	documentIngestionResponseSchema,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { requireClinicalMutationContext } from "../accessGuard.js";
+import { defineStreamRoute } from "../core/routeFactories.js";
 import { extractDocument } from "../ingestion/documentExtractor.js";
 
 type IngestionPayloadSchema<T> = {
@@ -27,19 +27,16 @@ function parseIngestionPayload<T>(
 }
 
 export async function registerIngestionRoutes(app: FastifyInstance) {
-	app.post(
-		"/api/ingestion/extract",
-		{
-			bodyLimit: 9 * 1024 * 1024,
-			config: { tenantTxSelfManaged: true },
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/ingestion/extract",
+		permission: { anyOf: ["clinical.write", "settings.write", "patients.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
 		},
-		async (request, reply) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"document ingestion extract",
-			);
-			if (!context) return;
+		bodyLimit: 9 * 1024 * 1024,
+		handler: async ({ request, reply }) => {
 			const input = parseIngestionPayload(
 				documentIngestionRequestSchema,
 				request.body,
@@ -91,5 +88,5 @@ export async function registerIngestionRoutes(app: FastifyInstance) {
 				});
 			}
 		},
-	);
+	});
 }

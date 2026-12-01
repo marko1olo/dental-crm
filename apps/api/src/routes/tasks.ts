@@ -184,16 +184,9 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 		path: "/api/tasks",
 		permission: TASKS_READ_PERMISSION,
 		authOptions: TASKS_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const queryParsed = getTasksQuerySchema.safeParse(request.query ?? {});
-			if (!queryParsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректные параметры фильтрации задач.",
-				});
-			}
-			const query = queryParsed.data;
-
+		querySchema: getTasksQuerySchema,
+		validationErrorMessage: "Некорректные параметры фильтрации задач.",
+		handler: async ({ tx, organizationId: orgId, query }) => {
 			const patientId =
 				query.patientId && UUID_REGEX.test(query.patientId)
 					? query.patientId
@@ -205,25 +198,16 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 			const statusParsed = clinicalTaskStatusSchema.safeParse(query.status);
 			const status = statusParsed.success ? statusParsed.data : undefined;
 
-			try {
-				const filters: {
-					patientId?: string;
-					assignedToId?: string;
-					status?: PatientTaskTicketStatus;
-				} = {};
-				if (patientId) filters.patientId = patientId;
-				if (assignedToId) filters.assignedToId = assignedToId;
-				if (status) filters.status = status;
+			const filters: {
+				patientId?: string;
+				assignedToId?: string;
+				status?: PatientTaskTicketStatus;
+			} = {};
+			if (patientId) filters.patientId = patientId;
+			if (assignedToId) filters.assignedToId = assignedToId;
+			if (status) filters.status = status;
 
-				const tasks = await getAllTaskTicketsFromDb(orgId, filters, tx);
-				return tasks;
-			} catch (error: unknown) {
-				request.log.error(error);
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Не удалось получить список задач.",
-				});
-			}
+			return getAllTaskTicketsFromDb(orgId, filters, tx);
 		},
 	});
 
@@ -236,44 +220,37 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 		permission: TASKS_WRITE_PERMISSION,
 		authOptions: TASKS_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
-			const parsed = createTaskBodySchema.safeParse(request.body ?? {});
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: parsed.error.issues[0]?.message ?? "Ошибка валидации задачи.",
-				});
-			}
-
-			const body = parsed.data;
+		bodySchema: createTaskBodySchema,
+		validationErrorMessage: "Ошибка валидации задачи.",
+		onHandlerError: (err, reply) => {
+			reply.log.error(err);
+			reply.status(500).send({
+				error: "InternalServerError",
+				message: "Не удалось создать задачу.",
+			});
+			return true;
+		},
+		handler: async ({ tx, principal, organizationId: orgId, body, request, reply }) => {
 			// Если assignedToId не передан, берем текущего пользователя (соло-врач автономия)
 			const currentUserId = principal.userId ?? request.user?.id;
 			const effectiveAssignedToId =
 				body.assignedToId ??
 				(currentUserId && UUID_REGEX.test(currentUserId) ? currentUserId : null);
 
-			try {
-				const task = await createPatientTaskTicketInDb(
-					orgId,
-					body.patientId,
-					{
-						title: body.title.trim(),
-						description: body.description?.trim() ?? null,
-						assignedToId: effectiveAssignedToId,
-						priority: body.priority,
-					},
-					tx,
-				);
+			const task = await createPatientTaskTicketInDb(
+				orgId,
+				body.patientId,
+				{
+					title: body.title.trim(),
+					description: body.description?.trim() ?? null,
+					assignedToId: effectiveAssignedToId,
+					priority: body.priority,
+				},
+				tx,
+			);
 
-				reply.code(201);
-				return task;
-			} catch (error: unknown) {
-				request.log.error(error);
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Не удалось создать задачу.",
-				});
-			}
+			reply.code(201);
+			return task;
 		},
 	});
 
@@ -283,48 +260,38 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 	const handleStatusUpdate = async ({
 		tx,
 		organizationId: orgId,
-		request,
+		params,
+		body,
 		reply,
-	}: TenantMutationContext<undefined, undefined, undefined>) => {
-		const paramsParsed = taskIdParamSchema.safeParse(request.params ?? {});
-		if (!paramsParsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Идентификатор задачи должен быть UUID.",
-			});
+	}: TenantMutationContext<
+		typeof taskIdParamSchema,
+		undefined,
+		typeof updateTaskStatusBodySchema
+	>) => {
+		const updated = await setTaskTicketStatusByIdInDb(
+			orgId,
+			params.id,
+			body.status,
+			tx,
+		);
+		if (!updated) {
+			reply.code(404);
+			return {
+				error: "TaskNotFound",
+				message: "Задача не найдена в этой организации.",
+			};
 		}
-		const { id } = paramsParsed.data;
 
-		const parsed = updateTaskStatusBodySchema.safeParse(request.body ?? {});
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Недопустимый статус задачи.",
-			});
-		}
+		return updated;
+	};
 
-		try {
-			const updated = await setTaskTicketStatusByIdInDb(
-				orgId,
-				id,
-				parsed.data.status,
-				tx,
-			);
-			if (!updated) {
-				return reply.code(404).send({
-					error: "TaskNotFound",
-					message: "Задача не найдена в этой организации.",
-				});
-			}
-
-			return updated;
-		} catch (error: unknown) {
-			request.log.error(error);
-			return reply.status(500).send({
-				error: "InternalServerError",
-				message: "Не удалось обновить статус задачи.",
-			});
-		}
+	const onStatusUpdateError = (err: unknown, reply: import("fastify").FastifyReply) => {
+		reply.log.error(err);
+		reply.status(500).send({
+			error: "InternalServerError",
+			message: "Не удалось обновить статус задачи.",
+		});
+		return true;
 	};
 
 	defineTenantMutation(app, {
@@ -333,6 +300,10 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 		permission: TASKS_WRITE_PERMISSION,
 		authOptions: TASKS_AUTH_OPTIONS,
 		idempotency: "optional_header",
+		paramsSchema: taskIdParamSchema,
+		bodySchema: updateTaskStatusBodySchema,
+		validationErrorMessage: "Некорректные параметры обновления статуса задачи.",
+		onHandlerError: onStatusUpdateError,
 		handler: handleStatusUpdate,
 	});
 	defineTenantMutation(app, {
@@ -341,6 +312,10 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 		permission: TASKS_WRITE_PERMISSION,
 		authOptions: TASKS_AUTH_OPTIONS,
 		idempotency: "exempt_idempotent_put_or_delete",
+		paramsSchema: taskIdParamSchema,
+		bodySchema: updateTaskStatusBodySchema,
+		validationErrorMessage: "Некорректные параметры обновления статуса задачи.",
+		onHandlerError: onStatusUpdateError,
 		handler: handleStatusUpdate,
 	});
 
@@ -354,33 +329,27 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 		permission: TASKS_WRITE_PERMISSION,
 		authOptions: TASKS_AUTH_OPTIONS,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const paramsParsed = taskIdParamSchema.safeParse(request.params ?? {});
-			if (!paramsParsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Идентификатор задачи должен быть UUID.",
-				});
+		paramsSchema: taskIdParamSchema,
+		validationErrorMessage: "Идентификатор задачи должен быть UUID.",
+		onHandlerError: (err, reply) => {
+			reply.log.error(err);
+			reply.status(500).send({
+				error: "InternalServerError",
+				message: "Не удалось удалить задачу.",
+			});
+			return true;
+		},
+		handler: async ({ tx, organizationId: orgId, params, reply }) => {
+			const deleted = await deleteTaskTicketByIdInDb(orgId, params.id, tx);
+			if (!deleted) {
+				reply.code(404);
+				return {
+					error: "TaskNotFound",
+					message: "Задача не найдена.",
+				};
 			}
-			const { id } = paramsParsed.data;
 
-			try {
-				const deleted = await deleteTaskTicketByIdInDb(orgId, id, tx);
-				if (!deleted) {
-					return reply.code(404).send({
-						error: "TaskNotFound",
-						message: "Задача не найдена.",
-					});
-				}
-
-				return { success: true, id };
-			} catch (error: unknown) {
-				request.log.error(error);
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Не удалось удалить задачу.",
-				});
-			}
+			return { success: true, id: params.id };
 		},
 	});
 }

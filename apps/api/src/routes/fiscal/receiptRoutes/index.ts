@@ -16,6 +16,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
+import { defineStreamRoute } from "../../../core/routeFactories.js";
 import { handleFiscalValidate } from "./receiptDraftHandlers.js";
 import { handleFiscalReceipt } from "./receiptFiscalizeHandlers.js";
 import {
@@ -35,127 +36,183 @@ import {
 	handleSbpStatus,
 } from "./receiptQueryHandlers.js";
 
+const fiscalAuthOptions = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const fiscalMutationSchema = {
+	description:
+		"Fiscal mutation endpoint with mandatory Idempotency-Key and organizationId isolation",
+	headers: {
+		type: "object",
+		required: ["idempotency-key"],
+		properties: {
+			"idempotency-key": { type: "string" },
+			"x-idempotency-key": { type: "string" },
+			organizationid: { type: "string" },
+			"x-organization-id": { type: "string" },
+		},
+	},
+} as const;
+
+const fiscalTelemetrySchema = {
+	description:
+		"Fiscal telemetry and query endpoint with organizationId isolation",
+	headers: {
+		type: "object",
+		properties: {
+			"idempotency-key": { type: "string" },
+			"x-idempotency-key": { type: "string" },
+			organizationid: { type: "string" },
+			"x-organization-id": { type: "string" },
+		},
+	},
+} as const;
+
 export async function registerFiscalReceiptRoutes(
 	app: FastifyInstance,
 	_opts?: Record<string, unknown>,
 ): Promise<void> {
-	const fiscalMutationOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description:
-				"Fiscal mutation endpoint with mandatory Idempotency-Key and organizationId isolation",
-			headers: {
-				type: "object",
-				required: ["idempotency-key"],
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					"organizationid": { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
-			},
-		},
-	};
-
-	const fiscalTelemetryOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description:
-				"Fiscal telemetry and query endpoint with organizationId isolation",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					"organizationid": { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
-			},
-		},
-	};
-
-	const fiscalReadOptions = { config: { tenantTxSelfManaged: true } };
-
 	// SBP status query & manual confirmation
-	app.get("/api/fiscal/sbp-status", fiscalReadOptions, handleSbpStatus);
-	app.post("/api/fiscal/sbp-status", fiscalTelemetryOptions, async (request, reply) => {
-		// Telemetry & query: organizationId tenant isolation in withTenantCtx db.transaction
-		return handleSbpStatus(request, reply);
-	});
-	app.get("/api/payments/status", fiscalReadOptions, handleSbpStatus);
-	app.post("/api/payments/status", fiscalTelemetryOptions, async (request, reply) => {
-		// Telemetry & query: organizationId tenant isolation in withTenantCtx db.transaction
-		return handleSbpStatus(request, reply);
-	});
+	for (const path of ["/api/fiscal/sbp-status", "/api/payments/status"] as const) {
+		defineStreamRoute(app, {
+			method: "GET",
+			path,
+			permission: "finance.read",
+			authOptions: fiscalAuthOptions,
+			handler: async ({ request, reply }) => handleSbpStatus(request, reply),
+		});
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: fiscalAuthOptions,
+			schema: fiscalTelemetrySchema,
+			handler: async ({ request, reply }) => handleSbpStatus(request, reply),
+		});
+	}
 
 	// Pre-flight validator
-	app.post("/api/fiscal/validate", fiscalTelemetryOptions, async (request, reply) => {
-		// Pre-flight validator: organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalValidate(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/validate",
+		permission: "finance.read",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalTelemetrySchema,
+		handler: async ({ request, reply }) => handleFiscalValidate(request, reply),
 	});
 
-	// Hardware telemetry & connection ping
-	app.get("/api/fiscal/devices/status", fiscalReadOptions, handleKktDeviceStatus);
-	app.post("/api/fiscal/devices/test-connection", fiscalTelemetryOptions, async (request, reply) => {
-		// Hardware ping: organizationId tenant isolation in withTenantCtx db.transaction
-		return handleKktTestConnection(request, reply);
+	// Hardware telemetry & connection ping (KKT hardware I/O strictly outside PG TX)
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/fiscal/devices/status",
+		permission: "finance.read",
+		authOptions: fiscalAuthOptions,
+		handler: async ({ request, reply }) => handleKktDeviceStatus(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/devices/test-connection",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalTelemetrySchema,
+		handler: async ({ request, reply }) => handleKktTestConnection(request, reply),
 	});
 
 	// Fiscal receipt generation & print
-	app.post("/api/fiscal/receipts", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ receipt: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalReceipt(request, reply);
-	});
-	app.post("/api/finance/receipts", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ receipt: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalReceipt(request, reply);
-	});
-	app.post("/api/billing/fiscalize-receipt", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ receipt: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalReceipt(request, reply);
-	});
+	for (const path of [
+		"/api/fiscal/receipts",
+		"/api/finance/receipts",
+		"/api/billing/fiscalize-receipt",
+	] as const) {
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: fiscalAuthOptions,
+			schema: fiscalMutationSchema,
+			handler: async ({ request, reply }) => handleFiscalReceipt(request, reply),
+		});
+	}
 
 	// Fiscal refund generation & print
-	app.post("/api/fiscal/refund", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ refund: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalRefund(request, reply);
-	});
-	app.post("/api/finance/refund", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ refund: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalRefund(request, reply);
-	});
+	for (const path of ["/api/fiscal/refund", "/api/finance/refund"] as const) {
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: fiscalAuthOptions,
+			schema: fiscalMutationSchema,
+			handler: async ({ request, reply }) => handleFiscalRefund(request, reply),
+		});
+	}
 
 	// 54-FZ Correction Receipts (self-initiated & tax authority prescription)
-	app.post("/api/fiscal/correction", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ correction: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalCorrection(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/correction",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ request, reply }) => handleFiscalCorrection(request, reply),
 	});
-	app.post("/api/fiscal/correction/self-calculation", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ correction: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalSelfCorrection(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/correction/self-calculation",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ request, reply }) => handleFiscalSelfCorrection(request, reply),
 	});
-	app.post("/api/fiscal/correction/prescription", fiscalMutationOptions, async (request, reply) => {
-		// 54-FZ correction: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalPrescriptionCorrection(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/correction/prescription",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ request, reply }) => handleFiscalPrescriptionCorrection(request, reply),
 	});
 
 	// Offline buffer queue management & retries
-	app.get("/api/fiscal/queue", fiscalReadOptions, handleFiscalQueueList);
-	app.post("/api/fiscal/queue/:id/retry", fiscalMutationOptions, async (request, reply) => {
-		// Queue retry: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalQueueRetry(request, reply);
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/fiscal/queue",
+		permission: "finance.read",
+		authOptions: fiscalAuthOptions,
+		handler: async ({ request, reply }) => handleFiscalQueueList(request, reply),
 	});
-	app.post("/api/fiscal/queue/retry-all", fiscalMutationOptions, async (request, reply) => {
-		// Queue retry-all: Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalQueueRetryAll(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/queue/:id/retry",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ request, reply }) => handleFiscalQueueRetry(request, reply),
 	});
-	app.post("/api/fiscal/queue/auto-retry/start", fiscalTelemetryOptions, async (request, reply) => {
-		// Auto-retry loop: organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalQueueAutoRetryStart(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/queue/retry-all",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ request, reply }) => handleFiscalQueueRetryAll(request, reply),
 	});
-	app.post("/api/fiscal/queue/auto-retry/stop", fiscalTelemetryOptions, async (request, reply) => {
-		// Auto-retry loop: organizationId tenant isolation in withTenantCtx db.transaction
-		return handleFiscalQueueAutoRetryStop(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/queue/auto-retry/start",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalTelemetrySchema,
+		handler: async ({ request, reply }) => handleFiscalQueueAutoRetryStart(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/queue/auto-retry/stop",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalTelemetrySchema,
+		handler: async ({ request, reply }) => handleFiscalQueueAutoRetryStop(request, reply),
 	});
 }
 

@@ -1,3 +1,4 @@
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	APPOINTMENT_STATUS_ALIASES,
 	DEFAULT_ASSISTANT_PLACEHOLDERS,
@@ -9,6 +10,7 @@ import type {
 	ExistingAppointmentRecord,
 } from "./types.js";
 
+const logger = createApiLogger("appointmentsHelpers");
 export const DEFAULT_SCHEDULE_TIMEZONE = "Europe/Moscow";
 
 export function getTimeZoneOffsetString(
@@ -40,7 +42,8 @@ export function getTimeZoneOffsetString(
 		const offsetHours = String(Math.floor(absMinutes / 60)).padStart(2, "0");
 		const offsetMins = String(absMinutes % 60).padStart(2, "0");
 		return `${sign}${offsetHours}:${offsetMins}`;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), timeZone }, "Invalid timezone offset lookup; falling back to +03:00");
 		return "+03:00";
 	}
 }

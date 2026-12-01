@@ -13,16 +13,18 @@ import {
 	unguardedBypassAllowed,
 } from "../accessGuard.js";
 import {
+	isDevelopmentDemoClinicToken,
+	isDevelopmentDemoStaffToken,
+} from "./bypass.js";
+import {
+	acquireIdempotencyLockInTx,
 	buildIdempotencyMemKey,
-	cleanupOnUncaughtError,
 	deleteInMemoryIdempotencyRecord,
+	finalizeIdempotencyInTx,
 	getInMemoryIdempotencyRecord,
-	isLockStale,
-	persistResponseOrEvictOnFailure,
-	queryDatabaseIdempotencyRecord,
-	reclaimStaleLock,
-	recordInFlightToDatabase,
 	setInMemoryIdempotencyRecord,
+	shouldEvictIdempotencyStatus,
+	STALE_LOCK_THRESHOLD_MS,
 } from "../plugins/idempotencyModules/idempotencyStorageEngine.js";
 import {
 	extractIdempotencyKey,
@@ -31,7 +33,9 @@ import {
 import {
 	handleCachedRecord,
 	sendConflict,
+	sendReplay,
 } from "../plugins/idempotencyModules/idempotencyReplayResponder.js";
+import "../plugins/idempotencyPlugin.js";
 import { DEMO_SHOWCASE_ORG_ID } from "../services/demo/deepDemoSeeder.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import {
@@ -58,6 +62,7 @@ export interface VerifiedPrincipal {
 	role: string;
 	clinicalRole: string | null;
 	canSignMedicalRecords: boolean;
+	isMedicalWorker?: boolean | undefined;
 	fullName: string | null;
 	sessionId: string | null;
 	authMode: "staff_token" | "clinic_token" | "demo_showcase" | "admin_secret";
@@ -74,6 +79,15 @@ export type PermissionRequirement =
 				reply: FastifyReply,
 			) => Promise<boolean> | boolean;
 	  };
+
+/**
+ * Допустимые требования прав для tenant-маршрутов (`defineTenantQuery`, `defineTenantMutation`).
+ * Исключает `"public"` на уровне TypeScript.
+ */
+export type TenantPermissionRequirement = Exclude<
+	PermissionRequirement,
+	"public"
+>;
 
 export interface PrincipalAuthOptions {
 	requireStaffToken?: boolean | undefined;
@@ -98,19 +112,11 @@ function readSingleHeader(
 function hasDemoShowcaseHeaders(request: FastifyRequest): boolean {
 	if (!isDemoShowcaseMode()) return false;
 	const clinic = readSingleHeader(request, "x-dente-clinic-token");
-	if (
-		clinic &&
-		(clinic.startsWith("demo-showcase-token") ||
-			clinic.startsWith("demo-showcase-clinic-token"))
-	) {
+	if (isDevelopmentDemoClinicToken(clinic)) {
 		return true;
 	}
 	const staff = readSingleHeader(request, "x-dente-staff-token");
-	return Boolean(
-		staff &&
-			(staff.startsWith("demo-showcase-staff-token") ||
-				staff.startsWith("demo-token-")),
-	);
+	return isDevelopmentDemoStaffToken(staff);
 }
 
 function hasExplicitValidAdminSecret(request: FastifyRequest): boolean {
@@ -149,10 +155,11 @@ async function checkPermissionRequirement(
 	if (typeof requirement === "object" && "customCheck" in requirement) {
 		let customSent = false;
 		const origSend = reply.send.bind(reply);
-		reply.send = ((...args: Parameters<FastifyReply["send"]>) => {
+		reply.send = (...args: Parameters<typeof origSend>) => {
 			customSent = true;
-			return origSend(...args);
-		}) as FastifyReply["send"];
+			origSend(...args);
+			return reply;
+		};
 		let allowed = false;
 		try {
 			allowed = await requirement.customCheck(principal, request, reply);
@@ -234,6 +241,9 @@ export async function requireVerifiedPrincipal(
 			role: identity.role ?? "doctor",
 			clinicalRole: identity.clinicalRole ?? null,
 			canSignMedicalRecords: identity.canSignMedicalRecords ?? true,
+			...(typeof identity.isMedicalWorker === "boolean"
+				? { isMedicalWorker: identity.isMedicalWorker }
+				: {}),
 			fullName: identity.fullName ?? null,
 			sessionId: identity.sessionId ?? null,
 			authMode: "demo_showcase",
@@ -305,6 +315,9 @@ export async function requireVerifiedPrincipal(
 			role: identity.role ?? "unknown",
 			clinicalRole: identity.clinicalRole ?? null,
 			canSignMedicalRecords: Boolean(identity.canSignMedicalRecords),
+			...(typeof identity.isMedicalWorker === "boolean"
+				? { isMedicalWorker: identity.isMedicalWorker }
+				: {}),
 			fullName: identity.fullName ?? null,
 			sessionId: identity.sessionId ?? null,
 			authMode: "staff_token",
@@ -333,6 +346,9 @@ export async function requireVerifiedPrincipal(
 			role: identity.role ?? "owner",
 			clinicalRole: identity.clinicalRole ?? null,
 			canSignMedicalRecords: Boolean(identity.canSignMedicalRecords),
+			...(typeof identity.isMedicalWorker === "boolean"
+				? { isMedicalWorker: identity.isMedicalWorker }
+				: {}),
 			fullName: identity.fullName ?? null,
 			sessionId: null,
 			authMode: "admin_secret",
@@ -370,6 +386,9 @@ export async function requireVerifiedPrincipal(
 		role: identity.role ?? "clinic",
 		clinicalRole: identity.clinicalRole ?? null,
 		canSignMedicalRecords: Boolean(identity.canSignMedicalRecords),
+		...(typeof identity.isMedicalWorker === "boolean"
+			? { isMedicalWorker: identity.isMedicalWorker }
+			: {}),
 		fullName: identity.fullName ?? null,
 		sessionId: null,
 		authMode: "clinic_token",
@@ -384,6 +403,135 @@ export async function requireVerifiedPrincipal(
 	return permitted ? clinicPrincipal : null;
 }
 
+export interface BufferedReplyTxExecution<TResult> {
+	readonly rawResult: TResult;
+	readonly handlerCalledSend: boolean;
+	readonly hasCapturedPayload: boolean;
+	readonly capturedPayload: unknown;
+}
+
+/**
+ * Выполняет `fn` внутри открытой транзакции БД с двойной защитой:
+ * 1) Буферизует `reply.send(...)`, чтобы HTTP-ответ не ушёл до `COMMIT`/`ROLLBACK`;
+ * 2) Временно экранирует `reply.then` (`FastifyReply.prototype.then`), чтобы возврат
+ *    `return reply.code(400).send(...)` из `async`-обработчика не вызывал 25-секундный
+ *    deadlock через `AsyncFunctionResolve -> eos(reply.raw)` при удерживаемой TX PG18.
+ *
+ * Всегда возвращает plain-обёртку (никогда `reply` напрямую), чтобы внешние
+ * `withTenantReadCtx`/`withTenantWriteCtx` не распаковывали `reply.then` после `finally`.
+ */
+export async function executeWithBufferedReplyInTx<TResult>(
+	reply: FastifyReply,
+	fn: () => Promise<TResult>,
+): Promise<BufferedReplyTxExecution<TResult>> {
+	let handlerCalledSend = false;
+	let hasCapturedPayload = false;
+	let capturedPayload: unknown = undefined;
+
+	const prevSendDescriptor = Object.getOwnPropertyDescriptor(reply, "send");
+	const prevSentDescriptor = Object.getOwnPropertyDescriptor(reply, "sent");
+	const prevThenDescriptor = Object.getOwnPropertyDescriptor(reply, "then");
+	const protoSentGetter = Object.getOwnPropertyDescriptor(
+		Object.getPrototypeOf(reply),
+		"sent",
+	)?.get;
+
+	Object.defineProperty(reply, "send", {
+		value: (...args: unknown[]) => {
+			handlerCalledSend = true;
+			if (args.length > 0) {
+				hasCapturedPayload = true;
+				capturedPayload = args[0];
+			}
+			return reply;
+		},
+		configurable: true,
+		writable: true,
+		enumerable: false,
+	});
+	Object.defineProperty(reply, "sent", {
+		get() {
+			if (handlerCalledSend) return true;
+			return protoSentGetter ? protoSentGetter.call(reply) === true : false;
+		},
+		configurable: true,
+		enumerable: true,
+	});
+	Object.defineProperty(reply, "then", {
+		value: undefined,
+		configurable: true,
+		writable: true,
+		enumerable: false,
+	});
+
+	try {
+		const rawResult = await fn();
+		return {
+			rawResult,
+			handlerCalledSend,
+			hasCapturedPayload,
+			capturedPayload,
+		};
+	} finally {
+		if (prevSendDescriptor) {
+			Object.defineProperty(reply, "send", prevSendDescriptor);
+		} else {
+			Reflect.deleteProperty(reply, "send");
+		}
+		if (prevSentDescriptor) {
+			Object.defineProperty(reply, "sent", prevSentDescriptor);
+		} else {
+			Reflect.deleteProperty(reply, "sent");
+		}
+		if (prevThenDescriptor) {
+			Object.defineProperty(reply, "then", prevThenDescriptor);
+		} else {
+			Reflect.deleteProperty(reply, "then");
+		}
+	}
+}
+
+/**
+ * Отправляет буферизованный результат обработчика строго ПОСЛЕ завершения транзакции БД.
+ * Безопасно игнорирует `rawResult === reply`, исключая попытку JSON-сериализации `FastifyReply`.
+ */
+export function flushBufferedReplyAfterTx<TResult>(
+	reply: FastifyReply,
+	buffered: BufferedReplyTxExecution<TResult>,
+	alreadySent = false,
+): void {
+	if (alreadySent || reply.sent) {
+		return;
+	}
+	if (buffered.handlerCalledSend) {
+		if (buffered.hasCapturedPayload) {
+			reply.send(buffered.capturedPayload);
+		} else {
+			reply.send();
+		}
+		return;
+	}
+	if (buffered.rawResult === reply) {
+		reply.send();
+		return;
+	}
+	if (buffered.rawResult !== undefined) {
+		reply.send(buffered.rawResult);
+	}
+}
+
+async function runDirectMutationWithoutIdempotency<TResult>(
+	organizationId: string,
+	reply: FastifyReply,
+	execute: (tx: TenantDb, idempotencyKey: string | null) => Promise<TResult>,
+): Promise<TResult | undefined> {
+	const buffered = await withTenantWriteCtx(organizationId, (tx) =>
+		executeWithBufferedReplyInTx(reply, () => execute(tx, null)),
+	);
+	flushBufferedReplyAfterTx(reply, buffered);
+	return buffered.rawResult === reply ? undefined : buffered.rawResult;
+}
+
 export interface IdempotentMutationTxParams<TResult> {
 	request: FastifyRequest;
 	reply: FastifyReply;
@@ -393,30 +541,39 @@ export interface IdempotentMutationTxParams<TResult> {
 }
 
 /**
- * Выполняет мутацию внутри `withTenantWriteCtx` с поддержкой идемпотентности
- * (интеграция с глобальным `idempotencyPlugin` либо автономный цикл через
- * `idempotencyStorageEngine` при прямом тестировании маршрутов).
+ * Выполняет мутацию внутри ОДНОЙ транзакции `withTenantWriteCtx` со встроенной
+ * поддержкой идемпотентности (INSERT ON CONFLICT -> execute(tx) -> UPDATE completed / ROLLBACK).
+ * При подключённом `idempotencyPlugin` учитывает его policy (`allowedMethods`, `exemptPaths`,
+ * `headerName`, `retryAfterSeconds`) без дополнительных транзакций и хуков БД.
  */
 export async function executeIdempotentMutationTx<TResult>(
 	params: IdempotentMutationTxParams<TResult>,
 ): Promise<TResult | undefined> {
 	const { request, reply, organizationId, requireHeader, execute } = params;
 
-	// Если глобальный idempotencyPlugin уже захватил in_flight-запись и
-	// повесил onSend/onError хуки, выполняем только ACID-транзакцию.
-	if (request._idempotencyContext) {
-		const activeKey = request._idempotencyContext.idempotencyKey;
-		const result = await withTenantWriteCtx(organizationId, (tx) =>
-			execute(tx, activeKey),
+	const pluginConfig = request.server._denteIdempotencyConfig;
+	if (pluginConfig) {
+		const methodUpper = request.method.toUpperCase();
+		const cleanUrl = request.url.split("?")[0] || request.url;
+		const isExempt = pluginConfig.exemptPaths.some((p) =>
+			typeof p === "string"
+				? cleanUrl === p || cleanUrl.startsWith(p)
+				: p.test(cleanUrl),
 		);
-		if (result !== undefined && !reply.sent) {
-			reply.send(result);
+		if (!pluginConfig.allowedMethods.has(methodUpper) || isExempt) {
+			return runDirectMutationWithoutIdempotency(
+				organizationId,
+				reply,
+				execute,
+			);
 		}
-		return undefined;
 	}
 
-	const rawKey = extractIdempotencyKey(request);
-	if (requireHeader && (!rawKey || !isValidUuid(rawKey))) {
+	const effectiveRequireHeader = requireHeader || Boolean(pluginConfig);
+	const retryAfter = pluginConfig?.retryAfterSeconds ?? 1;
+	const rawKey = extractIdempotencyKey(request, pluginConfig?.headerName);
+
+	if (effectiveRequireHeader && (!rawKey || !isValidUuid(rawKey))) {
 		reply.code(400).send({
 			error: "IdempotencyKeyRequired",
 			message:
@@ -426,13 +583,7 @@ export async function executeIdempotentMutationTx<TResult>(
 	}
 
 	if (!rawKey || !isValidUuid(rawKey)) {
-		const result = await withTenantWriteCtx(organizationId, (tx) =>
-			execute(tx, null),
-		);
-		if (result !== undefined && !reply.sent) {
-			reply.send(result);
-		}
-		return undefined;
+		return runDirectMutationWithoutIdempotency(organizationId, reply, execute);
 	}
 
 	const payloadHash = computePayloadHash(request.body ?? {});
@@ -442,15 +593,16 @@ export async function executeIdempotentMutationTx<TResult>(
 	const memScope = organizationId;
 	const memKey = buildIdempotencyMemKey(memScope, rawKey);
 
+	// Fast-path: BoundedTtlMap check
 	const existingMem = getInMemoryIdempotencyRecord(memKey);
 	if (existingMem) {
 		if (
 			existingMem.action === "in_flight" &&
-			Date.now() - existingMem.createdAt > 60_000
+			Date.now() - existingMem.createdAt > STALE_LOCK_THRESHOLD_MS
 		) {
 			deleteInMemoryIdempotencyRecord(memKey);
 		} else {
-			handleCachedRecord(reply, rawKey, payloadHash, existingMem, 1, () =>
+			handleCachedRecord(reply, rawKey, payloadHash, existingMem, retryAfter, () =>
 				deleteInMemoryIdempotencyRecord(memKey),
 			);
 			return undefined;
@@ -466,65 +618,129 @@ export async function executeIdempotentMutationTx<TResult>(
 		createdAt: Date.now(),
 	});
 
-	if (useDatabase) {
-		const dbRes = await queryDatabaseIdempotencyRecord(organizationId, rawKey);
-		if (dbRes.existingIdemKey) {
-			const record = dbRes.existingIdemKey;
-			if (record.status === "in_flight" && isLockStale(record.lockedAt)) {
-				await reclaimStaleLock(organizationId, rawKey, payloadHash);
-			} else {
-				deleteInMemoryIdempotencyRecord(memKey);
-				handleCachedRecord(reply, rawKey, payloadHash, record, 1);
-				return undefined;
+	type SingleTxOutcome =
+		| {
+				readonly kind: "conflict";
+				readonly reason: "collision" | "in_flight";
+		  }
+		| {
+				readonly kind: "replay";
+				readonly statusCode: number;
+				readonly responseBody: unknown;
+		  }
+		| {
+				readonly kind: "executed";
+				readonly buffered: BufferedReplyTxExecution<TResult>;
+				readonly statusCode: number;
+				readonly parsedJson: Record<string, unknown> | null;
+				readonly evicted: boolean;
+		  };
+
+	const runWithBufferedReply = async (tx: TenantDb): Promise<SingleTxOutcome> => {
+		if (useDatabase) {
+			const lockState = await acquireIdempotencyLockInTx({
+				tx,
+				organizationId,
+				idempotencyKey: rawKey,
+				payloadHash,
+			});
+			if (lockState.kind === "conflict") {
+				return { kind: "conflict", reason: lockState.reason };
 			}
-		} else if (dbRes.existingSyncRecord) {
-			deleteInMemoryIdempotencyRecord(memKey);
-			handleCachedRecord(reply, rawKey, payloadHash, dbRes.existingSyncRecord, 1);
-			return undefined;
+			if (lockState.kind === "replay") {
+				return {
+					kind: "replay",
+					statusCode: lockState.statusCode,
+					responseBody: lockState.responseBody,
+				};
+			}
 		}
 
-		const lockRes = await recordInFlightToDatabase(
-			organizationId,
-			rawKey,
-			payloadHash,
-		);
-		if (!lockRes.success && lockRes.isConflict) {
-			deleteInMemoryIdempotencyRecord(memKey);
-			sendConflict(reply, rawKey, "in_flight", 1);
-			return undefined;
-		}
-	}
-
-	const idemCtx = {
-		idempotencyKey: rawKey,
-		organizationId,
-		memScope,
-		payloadHash,
-		useDatabase,
-	};
-
-	let result: TResult;
-	try {
-		result = await withTenantWriteCtx(organizationId, (tx) =>
+		// Буферизуем reply.send и экранируем reply.then внутри транзакции,
+		// чтобы HTTP-ответ не ушёл до COMMIT/ROLLBACK и не вызвал 25s deadlock.
+		const buffered = await executeWithBufferedReplyInTx(reply, () =>
 			execute(tx, rawKey),
 		);
+
+		const finalPayload = buffered.handlerCalledSend
+			? buffered.hasCapturedPayload
+				? buffered.capturedPayload
+				: undefined
+			: buffered.rawResult === reply
+				? undefined
+				: buffered.rawResult;
+		const statusCode = reply.statusCode || 200;
+		const parsedJson = isJsonRecord(finalPayload) ? finalPayload : null;
+
+		let evicted = shouldEvictIdempotencyStatus(statusCode);
+		if (useDatabase) {
+			const finalizeRes = await finalizeIdempotencyInTx({
+				tx,
+				organizationId,
+				idempotencyKey: rawKey,
+				statusCode,
+				parsedJson,
+			});
+			evicted = finalizeRes.evicted;
+		}
+
+		return {
+			kind: "executed",
+			buffered,
+			statusCode,
+			parsedJson,
+			evicted,
+		};
+	};
+
+	let outcome: SingleTxOutcome;
+	try {
+		outcome = await withTenantWriteCtx(organizationId, runWithBufferedReply);
 	} catch (err) {
-		await cleanupOnUncaughtError(idemCtx);
+		deleteInMemoryIdempotencyRecord(memKey);
 		throw err;
 	}
 
-	const statusCode = reply.statusCode || 200;
-	const parsedJson = isJsonRecord(result) ? result : null;
-
-	await persistResponseOrEvictOnFailure(idemCtx, statusCode, parsedJson, (d, m) =>
-		request.log.error(d, m),
-	);
-
-	if (result !== undefined && !reply.sent) {
-		reply.header("X-Idempotency-Key", rawKey);
-		reply.header("Idempotency-Key", rawKey);
-		reply.send(result);
+	if (outcome.kind === "conflict") {
+		deleteInMemoryIdempotencyRecord(memKey);
+		sendConflict(reply, rawKey, outcome.reason, retryAfter);
+		return undefined;
 	}
 
-	return result;
+	if (outcome.kind === "replay") {
+		setInMemoryIdempotencyRecord(memKey, {
+			idempotencyKey: rawKey,
+			payloadHash,
+			responseStatus: outcome.statusCode,
+			responseJson: isJsonRecord(outcome.responseBody)
+				? outcome.responseBody
+				: null,
+			action: "completed",
+			createdAt: Date.now(),
+		});
+		sendReplay(reply, rawKey, outcome.statusCode, outcome.responseBody);
+		return undefined;
+	}
+
+	if (outcome.evicted) {
+		deleteInMemoryIdempotencyRecord(memKey);
+	} else {
+		setInMemoryIdempotencyRecord(memKey, {
+			idempotencyKey: rawKey,
+			payloadHash,
+			responseStatus: outcome.statusCode,
+			responseJson: outcome.parsedJson,
+			action: "completed",
+			createdAt: Date.now(),
+		});
+	}
+
+	reply.header("X-Idempotency-Key", rawKey);
+	reply.header("Idempotency-Key", rawKey);
+
+	flushBufferedReplyAfterTx(reply, outcome.buffered);
+
+	return outcome.buffered.rawResult === reply
+		? undefined
+		: outcome.buffered.rawResult;
 }

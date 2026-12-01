@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { db } from "../../db/client.js";
 import { organizations, patients, users } from "../../db/schema.js";
 import { registerTasksRoutes } from "../../routes/tasks.js";
@@ -75,6 +76,40 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 	});
 
 	it("1. Tasks CRUD under idempotencyPlugin executes cleanly without false 409 and validates DELETE UUID", async () => {
+		const taskDtoSchema = z.object({
+			id: z.string().uuid(),
+			title: z.string(),
+			status: z.string(),
+		});
+		const errorDtoSchema = z.object({ error: z.string() });
+		const deleteDtoSchema = z.object({ success: z.boolean() });
+
+		// Validation error on POST /api/tasks returns 400 fast (< 500ms, no deadlock)
+		const badPostStart = performance.now();
+		const badPostRes = await app.inject({
+			method: "POST",
+			url: "/api/tasks",
+			headers: {
+				...headers,
+				"idempotency-key": randomUUID(),
+			},
+			payload: { title: "", patientId: "not-a-uuid" },
+		});
+		assert.ok(performance.now() - badPostStart < 500);
+		assert.equal(badPostRes.statusCode, 400);
+		assert.equal(errorDtoSchema.parse(badPostRes.json()).error, "ValidationError");
+
+		// Invalid query param on GET /api/tasks returns 400 fast (< 500ms, no deadlock)
+		const badGetStart = performance.now();
+		const badGetRes = await app.inject({
+			method: "GET",
+			url: "/api/tasks?unknownFilter=1",
+			headers,
+		});
+		assert.ok(performance.now() - badGetStart < 500);
+		assert.equal(badGetRes.statusCode, 400);
+		assert.equal(errorDtoSchema.parse(badGetRes.json()).error, "ValidationError");
+
 		const createKey = randomUUID();
 		const createRes = await app.inject({
 			method: "POST",
@@ -90,7 +125,7 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 			},
 		});
 		assert.equal(createRes.statusCode, 201, `Expected 201, got ${createRes.statusCode}: ${createRes.body}`);
-		const created = createRes.json() as { id: string; title: string; status: string };
+		const created = taskDtoSchema.parse(createRes.json());
 		assert.ok(created.id);
 		assert.equal(created.status, "pending");
 
@@ -110,7 +145,7 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 		});
 		assert.equal(replayRes.statusCode, 201);
 		assert.equal(replayRes.headers["idempotency-replayed"], "true");
-		assert.equal((replayRes.json() as { id: string }).id, created.id);
+		assert.equal(taskDtoSchema.parse(replayRes.json()).id, created.id);
 
 		// PATCH status update executes without false 409
 		const patchRes = await app.inject({
@@ -123,7 +158,20 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 			payload: { status: "completed" },
 		});
 		assert.equal(patchRes.statusCode, 200, `Expected 200 on PATCH, got ${patchRes.statusCode}: ${patchRes.body}`);
-		assert.equal((patchRes.json() as { status: string }).status, "completed");
+		assert.equal(taskDtoSchema.parse(patchRes.json()).status, "completed");
+
+		// PUT missing task returns 404 TaskNotFound fast (< 500ms)
+		const missingPutRes = await app.inject({
+			method: "PUT",
+			url: `/api/tasks/${randomUUID()}`,
+			headers: {
+				...headers,
+				"idempotency-key": randomUUID(),
+			},
+			payload: { status: "completed" },
+		});
+		assert.equal(missingPutRes.statusCode, 404);
+		assert.equal(errorDtoSchema.parse(missingPutRes.json()).error, "TaskNotFound");
 
 		const deleteHeaders = {
 			[CLINIC_TOKEN_HEADER]: headers[CLINIC_TOKEN_HEADER] ?? "",
@@ -140,7 +188,7 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 			},
 		});
 		assert.equal(badDeleteRes.statusCode, 400);
-		assert.equal((badDeleteRes.json() as { error: string }).error, "ValidationError");
+		assert.equal(errorDtoSchema.parse(badDeleteRes.json()).error, "ValidationError");
 
 		// Valid DELETE executes without false 409
 		const deleteRes = await app.inject({
@@ -152,7 +200,7 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 			},
 		});
 		assert.equal(deleteRes.statusCode, 200, `Expected 200 on DELETE, got ${deleteRes.statusCode}: ${deleteRes.body}`);
-		assert.equal((deleteRes.json() as { success: boolean }).success, true);
+		assert.equal(deleteDtoSchema.parse(deleteRes.json()).success, true);
 	});
 
 	it("2. WhatsApp templates sync under idempotencyPlugin executes cleanly without false 409", async () => {
@@ -167,7 +215,7 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 			payload: {},
 		});
 		assert.equal(firstRes.statusCode, 200, `Expected 200, got ${firstRes.statusCode}: ${firstRes.body}`);
-		const firstBody = firstRes.json() as { ok: boolean; count: number };
+		const firstBody = z.object({ ok: z.boolean(), count: z.number() }).parse(firstRes.json());
 		assert.equal(firstBody.ok, true);
 		assert.ok(firstBody.count >= 6);
 

@@ -11,135 +11,53 @@ import {
 	validateStaffSnils,
 } from "@dental/shared";
 import { and, eq, ne } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	type TenantMutationContext,
+} from "../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
-import { assembleStaffProfile, resolveOrganizationId } from "./staffHelpers.js";
+import { asPlainRecord, assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import type { ExtendedHrProfileStorage } from "./types.js";
 
 const staffIdParamsSchema = z.object({
 	staffId: z.string().trim().uuid(),
 });
 
-function asPlainRecord(value: unknown): Record<string, unknown> {
-	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-		const out: Record<string, unknown> = {};
-		for (const [key, entry] of Object.entries(value)) {
-			out[key] = entry;
-		}
-		return out;
+function readStaffIdParam(params: unknown): string | undefined {
+	if (
+		typeof params === "object" &&
+		params !== null &&
+		"staffId" in params &&
+		typeof params.staffId === "string"
+	) {
+		return params.staffId;
 	}
-	return {};
-}
-
-function readOptionalString(record: Record<string, unknown>, key: string): string | undefined {
-	const value = record[key];
-	return typeof value === "string" ? value : undefined;
-}
-
-function readOptionalNullableString(
-	record: Record<string, unknown>,
-	key: string,
-): string | null | undefined {
-	const value = record[key];
-	if (value === null || typeof value === "string") return value;
 	return undefined;
 }
 
-function readOptionalStringArray(
-	record: Record<string, unknown>,
-	key: string,
-): string[] | undefined {
-	const value = record[key];
-	return Array.isArray(value) && value.every((item): item is string => typeof item === "string")
-		? value
-		: undefined;
-}
-
-function readOptionalNumber(record: Record<string, unknown>, key: string): number | undefined {
-	const value = record[key];
-	return typeof value === "number" ? value : undefined;
-}
-
-function extractHrProfile(uiPreferences: unknown): ExtendedHrProfileStorage {
-	const ui = asPlainRecord(uiPreferences);
-	const hr = asPlainRecord(ui.hrProfile);
-	return {
-		inn: readOptionalNullableString(hr, "inn"),
-		medicalBookNumber: readOptionalNullableString(hr, "medicalBookNumber"),
-		medicalBookCheckupDate: readOptionalNullableString(hr, "medicalBookCheckupDate"),
-		minzdravAccreditationDate: readOptionalNullableString(hr, "minzdravAccreditationDate"),
-		minzdravAccreditationSpecialty: readOptionalNullableString(hr, "minzdravAccreditationSpecialty"),
-		clinicalNotes: readOptionalNullableString(hr, "clinicalNotes"),
-		managementNotes: readOptionalNullableString(hr, "managementNotes"),
-		assignedBranches: readOptionalStringArray(hr, "assignedBranches"),
-		assignedCabinetRooms: readOptionalStringArray(hr, "assignedCabinetRooms"),
-		assignedChairIds: readOptionalStringArray(hr, "assignedChairIds"),
-		priceCategory: readOptionalString(hr, "priceCategory"),
-		baseSalaryRub: readOptionalNumber(hr, "baseSalaryRub"),
-		baseSalaryKopecks: readOptionalNumber(hr, "baseSalaryKopecks"),
-		passwordEntropyBits: readOptionalNumber(hr, "passwordEntropyBits"),
-	};
-}
-
-const staffMutationOptions = {
-	config: { tenantTxSelfManaged: true },
-	schema: {
-		description: "Staff mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
-		},
-	},
-} as const;
-
 export async function registerStaffMutationRoutes(app: FastifyInstance) {
-	/**
-	 * Изменение кадровых данных требует ЛИЧНОГО входа сотрудника. Токена
-	 * кабинета (общая стойка ресепшена без входа конкретного человека) для
-	 * мутаций мало: у запроса нет личности, а значит некому отвечать за правку
-	 * чужой карточки, роли или ставки.
-	 */
-	function requirePersonalStaff(
-		auth: { callerUserId: string | null },
-		reply: FastifyReply,
-	): boolean {
-		if (auth.callerUserId) return true;
-		reply.code(401);
-		reply.send({
-			error: "StaffAuthRequired",
-			message:
-				"Изменение карточек сотрудников выполняется от конкретного лица: войдите в кабинет под своей учётной записью.",
-		});
-		return false;
-	}
-
 	/**
 	 * PUT /api/staff/:staffId/profile & PUT /api/staff/:staffId — Сохранение полной расширенной карточки сотрудника
 	 */
-	const updateStaffProfileHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const auth = await resolveOrganizationId(request, reply);
-		if (!auth) return;
-		if (!requirePersonalStaff(auth, reply)) return;
-
-		const parsedParams = staffIdParamsSchema.safeParse(request.params ?? {});
-		if (!parsedParams.success) {
-			reply.code(400);
+	const updateStaffProfileHandler = async (
+		ctx: TenantMutationContext<typeof staffIdParamsSchema, undefined, undefined>,
+	) => {
+		const { tx, principal, organizationId, params, request, reply } = ctx;
+		const callerUserId = principal.userId;
+		if (!callerUserId) {
+			reply.code(401);
 			return {
-				error: "ValidationError",
-				message: "Некорректный идентификатор сотрудника (ожидается UUID).",
+				error: "StaffAuthRequired",
+				message:
+					"Изменение карточек сотрудников выполняется от конкретного лица: войдите в кабинет под своей учётной записью.",
 			};
 		}
-		const params = parsedParams.data;
+
 		const parsed = updateStaffProfileExtendedSchema.safeParse(request.body);
 		if (!parsed.success) {
 			reply.code(400);
@@ -187,7 +105,6 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				data.medicalBookCheckupDate,
 			);
 			if (medBookCheck.status === "expired") {
-				// We allow saving but keep status logged
 				request.log.warn(
 					{ staffId: params.staffId },
 					"Staff medical book expired",
@@ -195,41 +112,34 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			}
 		}
 
-		// 4. Проверка дубликатов по всей организации и загрузка существующей записи в контексте тенанта
-		const { allStaff, existingUser } = await withTenantReadCtx(
-			auth.orgId,
-			async (tx) => {
-				const staffRows = await tx
-					.select({
-						id: schema.users.id,
-						fullName: schema.users.fullName,
-						snils: schema.users.snils,
-						email: schema.users.email,
-						phone: schema.users.phone,
-						uiPreferences: schema.users.uiPreferences,
-					})
-					.from(schema.users)
-					.where(
-						and(
-							eq(schema.users.organizationId, auth.orgId),
-							ne(schema.users.id, params.staffId),
-						),
-					);
+		// 4. Проверка дубликатов по всей организации и загрузка существующей записи в единой TX
+		const allStaff = await tx
+			.select({
+				id: schema.users.id,
+				fullName: schema.users.fullName,
+				snils: schema.users.snils,
+				email: schema.users.email,
+				phone: schema.users.phone,
+				uiPreferences: schema.users.uiPreferences,
+			})
+			.from(schema.users)
+			.where(
+				and(
+					eq(schema.users.organizationId, organizationId),
+					ne(schema.users.id, params.staffId),
+				),
+			);
 
-				const [existing] = await tx
-					.select()
-					.from(schema.users)
-					.where(
-						and(
-							eq(schema.users.id, params.staffId),
-							eq(schema.users.organizationId, auth.orgId),
-						),
-					)
-					.limit(1);
-
-				return { allStaff: staffRows, existingUser: existing };
-			},
-		);
+		const [existingUser] = await tx
+			.select()
+			.from(schema.users)
+			.where(
+				and(
+					eq(schema.users.id, params.staffId),
+					eq(schema.users.organizationId, organizationId),
+				),
+			)
+			.limit(1);
 
 		const staffCandidates: StaffMemberSearchCandidate[] = allStaff.map((u) => {
 			const hr = extractHrProfile(u.uiPreferences);
@@ -273,11 +183,11 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		const existingUiPrefs = asPlainRecord(existingUser.uiPreferences);
 		const existingHr = extractHrProfile(existingUiPrefs);
 
-		const isSelf = Boolean(auth.callerUserId && auth.callerUserId === params.staffId);
-		const hasStaffAuthority = canManageStaffAuthority(auth.callerRole) || auth.callerRole === "owner";
+		const callerRole = principal.role;
+		const isSelf = callerUserId === params.staffId;
+		const hasStaffAuthority = canManageStaffAuthority(callerRole) || callerRole === "owner";
 
-		// Редактирование карточек других сотрудников доступно только руководству
-		if (auth.callerUserId && !isSelf && !hasStaffAuthority) {
+		if (!isSelf && !hasStaffAuthority) {
 			reply.code(403);
 			return {
 				error: "Forbidden",
@@ -331,7 +241,7 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			data.materialCostDeductionPct !== undefined ||
 			data.labCostDeductionPct !== undefined
 		) {
-			if (!hasStaffAuthority && auth.callerRole !== "accountant") {
+			if (!hasStaffAuthority && callerRole !== "accountant") {
 				reply.code(403);
 				return {
 					error: "Forbidden",
@@ -342,7 +252,7 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 
 		let nextManagementNotes = existingHr.managementNotes || null;
 		if (data.managementNotes !== undefined) {
-			if (canEditManagementNotes(auth.callerRole)) {
+			if (canEditManagementNotes(callerRole)) {
 				nextManagementNotes = data.managementNotes;
 			} else if (data.managementNotes !== existingHr.managementNotes) {
 				reply.code(403);
@@ -421,11 +331,22 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			},
 		};
 
+		const isDeactivating = data.active === false && existingUser.isActive !== false;
+		const isRoleChanged = data.role !== undefined && data.role !== existingUser.role;
+		const isActiveChanged = data.active !== undefined && data.active !== existingUser.isActive;
+		const isAuthorityChanged =
+			(data.canSignMedicalRecords !== undefined && Boolean(data.canSignMedicalRecords) !== Boolean(existingUser.canSignMedicalRecords)) ||
+			(data.canManageMoney !== undefined && Boolean(data.canManageMoney) !== Boolean(existingUser.canManageMoney)) ||
+			(data.canManageImports !== undefined && Boolean(data.canManageImports) !== Boolean(existingUser.canManageImports));
+
 		if (data.fullName !== undefined) userUpdates.fullName = data.fullName;
 		if (data.role !== undefined) userUpdates.role = data.role;
 		if (data.phone !== undefined) userUpdates.phone = data.phone;
 		if (data.email !== undefined) userUpdates.email = data.email;
 		if (data.active !== undefined) userUpdates.isActive = data.active;
+		if (isDeactivating || isRoleChanged || isAuthorityChanged) {
+			userUpdates.currentSessionId = null;
+		}
 		if (data.snils !== undefined) userUpdates.snils = snilsToSave;
 		if (data.specialties !== undefined) userUpdates.specialties = data.specialties;
 		if (data.canSignMedicalRecords !== undefined)
@@ -435,188 +356,196 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		if (data.canManageImports !== undefined)
 			userUpdates.canManageImports = data.canManageImports;
 
-		const { updatedUser, comm } = await withTenantWriteCtx(auth.orgId, async (tx) => {
-			await tx
-				.update(schema.users)
-				.set(userUpdates)
-				.where(
-					and(
-						eq(schema.users.id, params.staffId),
-						eq(schema.users.organizationId, auth.orgId),
-					),
+		await tx
+			.update(schema.users)
+			.set(userUpdates)
+			.where(
+				and(
+					eq(schema.users.id, params.staffId),
+					eq(schema.users.organizationId, organizationId),
+				),
+			);
+
+		// Загрузка существующей комиссии врача для расчета дельт и аудита
+		const [existingComm] = await tx
+			.select()
+			.from(schema.doctorCommissions)
+			.where(
+				and(
+					eq(schema.doctorCommissions.organizationId, organizationId),
+					eq(schema.doctorCommissions.userId, params.staffId),
+				),
+			)
+			.limit(1);
+
+		// 9. Обновление комиссии врача в `doctorCommissions`
+		if (
+			data.commissionPct !== undefined ||
+			data.materialCostDeductionPct !== undefined ||
+			data.labCostDeductionPct !== undefined
+		) {
+			const commUpdates: Partial<typeof schema.doctorCommissions.$inferInsert> = {};
+			if (data.commissionPct !== undefined) {
+				commUpdates.commissionPct = String(data.commissionPct);
+				commUpdates.commissionPercent = String(data.commissionPct);
+			}
+			if (data.materialCostDeductionPct !== undefined) {
+				commUpdates.materialCostDeductionPct = String(
+					data.materialCostDeductionPct,
 				);
+			}
+			if (data.labCostDeductionPct !== undefined) {
+				commUpdates.labCostDeductionPct = String(data.labCostDeductionPct);
+			}
 
-			// Загрузка существующей комиссии врача для расчета дельт и аудита
-			const [existingComm] = await tx
-				.select()
-				.from(schema.doctorCommissions)
-				.where(
-					and(
-						eq(schema.doctorCommissions.organizationId, auth.orgId),
-						eq(schema.doctorCommissions.userId, params.staffId),
-					),
-				)
-				.limit(1);
-
-			// 9. Обновление комиссии врача в `doctorCommissions`
-			if (
-				data.commissionPct !== undefined ||
-				data.materialCostDeductionPct !== undefined ||
-				data.labCostDeductionPct !== undefined
-			) {
-				const commUpdates: Partial<typeof schema.doctorCommissions.$inferInsert> = {};
-				if (data.commissionPct !== undefined) {
-					commUpdates.commissionPct = String(data.commissionPct);
-					commUpdates.commissionPercent = String(data.commissionPct);
-				}
-				if (data.materialCostDeductionPct !== undefined) {
-					commUpdates.materialCostDeductionPct = String(
-						data.materialCostDeductionPct,
+			if (existingComm) {
+				await tx
+					.update(schema.doctorCommissions)
+					.set(commUpdates)
+					.where(
+						and(
+							eq(schema.doctorCommissions.organizationId, organizationId),
+							eq(schema.doctorCommissions.userId, params.staffId),
+						),
 					);
-				}
-				if (data.labCostDeductionPct !== undefined) {
-					commUpdates.labCostDeductionPct = String(data.labCostDeductionPct);
-				}
-
-				if (existingComm) {
-					await tx
-						.update(schema.doctorCommissions)
-						.set(commUpdates)
-						.where(
-							and(
-								eq(schema.doctorCommissions.organizationId, auth.orgId),
-								eq(schema.doctorCommissions.userId, params.staffId),
-							),
-						);
-				} else {
-					await tx.insert(schema.doctorCommissions).values({
-						organizationId: auth.orgId,
-						userId: params.staffId,
-						doctorId: params.staffId,
-						commissionPct: String(data.commissionPct ?? 25),
-						commissionPercent: String(data.commissionPct ?? 25),
-						materialCostDeductionPct: String(data.materialCostDeductionPct ?? 0),
-						labCostDeductionPct: String(data.labCostDeductionPct ?? 0),
-						isActive: true,
-					});
-				}
+			} else {
+				await tx.insert(schema.doctorCommissions).values({
+					organizationId,
+					userId: params.staffId,
+					doctorId: params.staffId,
+					commissionPct: String(data.commissionPct ?? 25),
+					commissionPercent: String(data.commissionPct ?? 25),
+					materialCostDeductionPct: String(data.materialCostDeductionPct ?? 0),
+					labCostDeductionPct: String(data.labCostDeductionPct ?? 0),
+					isActive: true,
+				});
 			}
+		}
 
-			// 9.1. Обязательная запись в неизменяемый журнал audit_events [SEC-07]
-			const isRoleChanged = data.role !== undefined && data.role !== existingUser.role;
-			const isSalaryOrCommissionChanged =
-				isBaseSalaryRubChanged ||
-				isBaseSalaryKopecksChanged ||
-				(data.commissionPct !== undefined &&
-					(existingComm?.commissionPct == null ||
-						Number(existingComm.commissionPct) !== Number(data.commissionPct))) ||
-				(data.materialCostDeductionPct !== undefined &&
-					(existingComm?.materialCostDeductionPct == null ||
-						Number(existingComm.materialCostDeductionPct) !== Number(data.materialCostDeductionPct))) ||
-				(data.labCostDeductionPct !== undefined &&
-					(existingComm?.labCostDeductionPct == null ||
-						Number(existingComm.labCostDeductionPct) !== Number(data.labCostDeductionPct)));
-			const isAuthorityChanged =
-				(data.canSignMedicalRecords !== undefined && Boolean(data.canSignMedicalRecords) !== Boolean(existingUser.canSignMedicalRecords)) ||
-				(data.canManageMoney !== undefined && Boolean(data.canManageMoney) !== Boolean(existingUser.canManageMoney)) ||
-				(data.canManageImports !== undefined && Boolean(data.canManageImports) !== Boolean(existingUser.canManageImports));
+		// 9.1. Обязательная запись в неизменяемый журнал audit_events [SEC-07]
+		const isSalaryOrCommissionChanged =
+			isBaseSalaryRubChanged ||
+			isBaseSalaryKopecksChanged ||
+			(data.commissionPct !== undefined &&
+				(existingComm?.commissionPct == null ||
+					Number(existingComm.commissionPct) !== Number(data.commissionPct))) ||
+			(data.materialCostDeductionPct !== undefined &&
+				(existingComm?.materialCostDeductionPct == null ||
+					Number(existingComm.materialCostDeductionPct) !== Number(data.materialCostDeductionPct))) ||
+			(data.labCostDeductionPct !== undefined &&
+				(existingComm?.labCostDeductionPct == null ||
+					Number(existingComm.labCostDeductionPct) !== Number(data.labCostDeductionPct)));
 
-			if (isRoleChanged) {
-				await recordAuditEventInDb(auth.orgId, {
-					entityType: "user",
-					entityId: params.staffId,
-					action: "STAFF_ROLE_CHANGE",
-					actorUserId: auth.callerUserId,
-					reason: JSON.stringify({
-						field: "role",
-						oldValue: existingUser.role,
-						newValue: data.role,
-						targetStaffId: params.staffId,
-						ip: request.ip,
-						timestamp: new Date().toISOString(),
-					}),
-				}, tx);
-			}
+		if (isRoleChanged) {
+			await recordAuditEventInDb(organizationId, {
+				entityType: "user",
+				entityId: params.staffId,
+				action: "STAFF_ROLE_CHANGE",
+				actorUserId: callerUserId,
+				reason: JSON.stringify({
+					field: "role",
+					oldValue: existingUser.role,
+					newValue: data.role,
+					targetStaffId: params.staffId,
+					ip: request.ip,
+					timestamp: new Date().toISOString(),
+				}),
+			}, tx);
+		}
 
-			if (isSalaryOrCommissionChanged) {
-				await recordAuditEventInDb(auth.orgId, {
-					entityType: "user",
-					entityId: params.staffId,
-					action: "STAFF_SALARY_CHANGE",
-					actorUserId: auth.callerUserId,
-					reason: JSON.stringify({
-						field: "salary_and_rates",
-						oldValues: {
-							baseSalaryRub: existingHr.baseSalaryRub || 0,
-							commissionPct: existingComm?.commissionPct ?? null,
-							materialCostDeductionPct: existingComm?.materialCostDeductionPct ?? null,
-							labCostDeductionPct: existingComm?.labCostDeductionPct ?? null,
-						},
-						newValues: {
-							baseSalaryRub: data.baseSalaryRub !== undefined ? data.baseSalaryRub : (existingHr.baseSalaryRub || 0),
-							commissionPct: data.commissionPct !== undefined ? data.commissionPct : (existingComm?.commissionPct ?? null),
-							materialCostDeductionPct: data.materialCostDeductionPct !== undefined ? data.materialCostDeductionPct : (existingComm?.materialCostDeductionPct ?? null),
-							labCostDeductionPct: data.labCostDeductionPct !== undefined ? data.labCostDeductionPct : (existingComm?.labCostDeductionPct ?? null),
-						},
-						targetStaffId: params.staffId,
-						ip: request.ip,
-						timestamp: new Date().toISOString(),
-					}),
-				}, tx);
-			}
+		if (isDeactivating) {
+			await recordAuditEventInDb(organizationId, {
+				entityType: "user",
+				entityId: params.staffId,
+				action: "STAFF_DEACTIVATE",
+				actorUserId: callerUserId,
+				reason: `Деактивация сотрудника ${existingUser.fullName} (${existingUser.role}) через профиль`,
+			}, tx);
+		}
 
-			if (isAuthorityChanged) {
-				await recordAuditEventInDb(auth.orgId, {
-					entityType: "user",
-					entityId: params.staffId,
-					action: "STAFF_AUTHORITY_CHANGE",
-					actorUserId: auth.callerUserId,
-					reason: JSON.stringify({
-						field: "authorities",
-						oldValues: {
-							canSignMedicalRecords: existingUser.canSignMedicalRecords,
-							canManageMoney: existingUser.canManageMoney,
-							canManageImports: existingUser.canManageImports,
-						},
-						newValues: {
-							canSignMedicalRecords: data.canSignMedicalRecords !== undefined ? data.canSignMedicalRecords : existingUser.canSignMedicalRecords,
-							canManageMoney: data.canManageMoney !== undefined ? data.canManageMoney : existingUser.canManageMoney,
-							canManageImports: data.canManageImports !== undefined ? data.canManageImports : existingUser.canManageImports,
-						},
-						targetStaffId: params.staffId,
-						ip: request.ip,
-						timestamp: new Date().toISOString(),
-					}),
-				}, tx);
-			}
+		if (isSalaryOrCommissionChanged) {
+			await recordAuditEventInDb(organizationId, {
+				entityType: "user",
+				entityId: params.staffId,
+				action: "STAFF_SALARY_CHANGE",
+				actorUserId: callerUserId,
+				reason: JSON.stringify({
+					field: "salary_and_rates",
+					oldValues: {
+						baseSalaryRub: existingHr.baseSalaryRub || 0,
+						commissionPct: existingComm?.commissionPct ?? null,
+						materialCostDeductionPct: existingComm?.materialCostDeductionPct ?? null,
+						labCostDeductionPct: existingComm?.labCostDeductionPct ?? null,
+					},
+					newValues: {
+						baseSalaryRub: data.baseSalaryRub !== undefined ? data.baseSalaryRub : (existingHr.baseSalaryRub || 0),
+						commissionPct: data.commissionPct !== undefined ? data.commissionPct : (existingComm?.commissionPct ?? null),
+						materialCostDeductionPct: data.materialCostDeductionPct !== undefined ? data.materialCostDeductionPct : (existingComm?.materialCostDeductionPct ?? null),
+						labCostDeductionPct: data.labCostDeductionPct !== undefined ? data.labCostDeductionPct : (existingComm?.labCostDeductionPct ?? null),
+					},
+					targetStaffId: params.staffId,
+					ip: request.ip,
+					timestamp: new Date().toISOString(),
+				}),
+			}, tx);
+		}
 
-			// 10. Перечитывание и ответ
-			const [freshUser] = await tx
-				.select()
-				.from(schema.users)
-				.where(
-					and(
-						eq(schema.users.id, params.staffId),
-						eq(schema.users.organizationId, auth.orgId),
-					),
-				)
-				.limit(1);
+		if (isAuthorityChanged) {
+			await recordAuditEventInDb(organizationId, {
+				entityType: "user",
+				entityId: params.staffId,
+				action: "STAFF_AUTHORITY_CHANGE",
+				actorUserId: callerUserId,
+				reason: JSON.stringify({
+					field: "authorities",
+					oldValues: {
+						canSignMedicalRecords: existingUser.canSignMedicalRecords,
+						canManageMoney: existingUser.canManageMoney,
+						canManageImports: existingUser.canManageImports,
+					},
+					newValues: {
+						canSignMedicalRecords: data.canSignMedicalRecords !== undefined ? data.canSignMedicalRecords : existingUser.canSignMedicalRecords,
+						canManageMoney: data.canManageMoney !== undefined ? data.canManageMoney : existingUser.canManageMoney,
+						canManageImports: data.canManageImports !== undefined ? data.canManageImports : existingUser.canManageImports,
+					},
+					targetStaffId: params.staffId,
+					ip: request.ip,
+					timestamp: new Date().toISOString(),
+				}),
+			}, tx);
+		}
 
-			const [freshComm] = await tx
-				.select()
-				.from(schema.doctorCommissions)
-				.where(
-					and(
-						eq(schema.doctorCommissions.organizationId, auth.orgId),
-						eq(schema.doctorCommissions.userId, params.staffId),
-					),
-				)
-				.limit(1);
+		// Мгновенная инвалидация кэша активных сессий при смене роли, полномочий или деактивации
+		if (isRoleChanged || isActiveChanged || isAuthorityChanged) {
+			onTenantTxCommit(() => {
+				invalidateStaffSessionCache(params.staffId, organizationId);
+			});
+		}
 
-			return { updatedUser: freshUser, comm: freshComm };
-		});
+		// 10. Перечитывание и ответ
+		const [freshUser] = await tx
+			.select()
+			.from(schema.users)
+			.where(
+				and(
+					eq(schema.users.id, params.staffId),
+					eq(schema.users.organizationId, organizationId),
+				),
+			)
+			.limit(1);
 
-		if (!updatedUser) {
+		const [freshComm] = await tx
+			.select()
+			.from(schema.doctorCommissions)
+			.where(
+				and(
+					eq(schema.doctorCommissions.organizationId, organizationId),
+					eq(schema.doctorCommissions.userId, params.staffId),
+				),
+			)
+			.limit(1);
+
+		if (!freshUser) {
 			reply.code(404);
 			return {
 				error: "StaffNotFound",
@@ -625,56 +554,109 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		}
 
 		return assembleStaffProfile(
-			updatedUser,
-			comm,
-			auth.callerRole,
-			auth.callerUserId,
+			freshUser,
+			freshComm,
+			callerRole,
+			callerUserId,
 		);
 	};
 
-	app.put("/api/staff/:staffId", staffMutationOptions, updateStaffProfileHandler);
-	app.put("/api/staff/:staffId/profile", staffMutationOptions, updateStaffProfileHandler);
+	const staffProfilePermission = {
+		customCheck: (
+			principal: { userId: string | null; role: string },
+			request: { params: unknown },
+			reply: { code: (statusCode: number) => { send: (payload: unknown) => unknown } },
+		) => {
+			if (!principal.userId) {
+				reply.code(401).send({
+					error: "StaffAuthRequired",
+					message:
+						"Изменение карточек сотрудников выполняется от конкретного лица: войдите в кабинет под своей учётной записью.",
+				});
+				return false;
+			}
+			const targetStaffId = readStaffIdParam(request.params);
+			const isSelf = Boolean(targetStaffId && principal.userId === targetStaffId);
+			const hasStaffAuthority = canManageStaffAuthority(principal.role) || principal.role === "owner";
+			return isSelf || hasStaffAuthority;
+		},
+	} as const;
+
+	for (const path of ["/api/staff/:staffId", "/api/staff/:staffId/profile"] as const) {
+		defineTenantMutation(app, {
+			method: "PUT",
+			path,
+			permission: staffProfilePermission,
+			authOptions: {
+				requireStaffToken: true,
+				permissionDeniedCode: "Forbidden",
+				permissionDeniedMessage:
+					"Редактирование карточек других сотрудников доступно только Руководству клиники.",
+			},
+			paramsSchema: staffIdParamsSchema,
+			validationErrorCode: "ValidationError",
+			validationErrorMessage: "Некорректный идентификатор сотрудника (ожидается UUID).",
+			idempotency: "optional_header",
+			handler: updateStaffProfileHandler,
+		});
+	}
 
 	/**
 	 * DELETE /api/staff/:staffId — Мягкая деактивация сотрудника
 	 */
-	app.delete("/api/staff/:staffId", staffMutationOptions, async (request, reply) => {
-		const auth = await resolveOrganizationId(request, reply);
-		if (!auth) return;
-		if (!requirePersonalStaff(auth, reply)) return;
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/staff/:staffId",
+		permission: {
+			customCheck: (principal, _request, reply) => {
+				if (!principal.userId) {
+					reply.code(401).send({
+						error: "StaffAuthRequired",
+						message:
+							"Изменение карточек сотрудников выполняется от конкретного лица: войдите в кабинет под своей учётной записью.",
+					});
+					return false;
+				}
+				return canManageStaffAuthority(principal.role) || principal.role === "owner";
+			},
+		},
+		authOptions: {
+			requireStaffToken: true,
+			permissionDeniedCode: "Forbidden",
+			permissionDeniedMessage: "Деактивация сотрудников доступна только Руководству клиники.",
+		},
+		paramsSchema: staffIdParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный идентификатор сотрудника (ожидается UUID).",
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, organizationId, params, reply }) => {
+			const callerUserId = principal.userId;
+			if (!callerUserId) {
+				reply.code(401);
+				return {
+					error: "StaffAuthRequired",
+					message:
+						"Изменение карточек сотрудников выполняется от конкретного лица: войдите в кабинет под своей учётной записью.",
+				};
+			}
 
-		const parsedParams = staffIdParamsSchema.safeParse(request.params ?? {});
-		if (!parsedParams.success) {
-			reply.code(400);
-			return {
-				error: "ValidationError",
-				message: "Некорректный идентификатор сотрудника (ожидается UUID).",
-			};
-		}
-		const params = parsedParams.data;
-
-		if (!canManageStaffAuthority(auth.callerRole) && auth.callerRole !== "owner") {
-			reply.code(403);
-			return {
-				error: "Forbidden",
-				message: "Деактивация сотрудников доступна только Руководству клиники.",
-			};
-		}
-
-		const result = await withTenantWriteCtx(auth.orgId, async (tx) => {
 			const [user] = await tx
 				.select()
 				.from(schema.users)
 				.where(
 					and(
 						eq(schema.users.id, params.staffId),
-						eq(schema.users.organizationId, auth.orgId),
+						eq(schema.users.organizationId, organizationId),
 					),
 				)
 				.limit(1);
 
 			if (!user) {
-				return { notFound: true as const };
+				reply.code(404);
+				return {
+					error: "StaffNotFound",
+					message: "Сотрудник не найден в этой клинике.",
+				};
 			}
 
 			await tx
@@ -683,67 +665,65 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				.where(
 					and(
 						eq(schema.users.id, params.staffId),
-						eq(schema.users.organizationId, auth.orgId),
+						eq(schema.users.organizationId, organizationId),
 					),
 				);
 
-			await recordAuditEventInDb(auth.orgId, {
+			await recordAuditEventInDb(organizationId, {
 				entityType: "user",
 				entityId: params.staffId,
 				action: "STAFF_DEACTIVATE",
-				actorUserId: auth.callerUserId,
+				actorUserId: callerUserId,
 				reason: `Деактивация сотрудника ${user.fullName} (${user.role})`,
 			}, tx);
-			return { notFound: false as const, user };
-		});
 
-		if (result.notFound) {
-			reply.code(404);
+			onTenantTxCommit(() => {
+				invalidateStaffSessionCache(params.staffId, organizationId);
+			});
+
 			return {
-				error: "StaffNotFound",
-				message: "Сотрудник не найден в этой клинике.",
+				ok: true,
+				id: user.id,
+				fullName: user.fullName,
+				active: false,
+				message: `Сотрудник ${user.fullName} успешно деактивирован.`,
 			};
-		}
-
-		invalidateStaffSessionCache(params.staffId, auth.orgId);
-
-		const { user } = result;
-		return {
-			ok: true,
-			id: user.id,
-			fullName: user.fullName,
-			active: false,
-			message: `Сотрудник ${user.fullName} успешно деактивирован.`,
-		};
+		},
 	});
 
 	/**
 	 * POST /api/staff/:staffId/terminate-session — Принудительное завершение активной сессии
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/staff/:staffId/terminate-session",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const auth = await resolveOrganizationId(request, reply);
-			if (!auth) return;
-			/*
-			 * Завершение чужой сессии — административное действие: оно выкидывает
-			 * коллегу из программы. Кабинетный токен стойки без входа конкретного
-			 * человека это делать не может; самоуправство сотрудника ограничено
-			 * правом управления кадрами (свою сессию завершает владелец токена —
-			 * это выход, а не атака).
-			 */
-			const parsedParams = staffIdParamsSchema.safeParse(request.params ?? {});
-			const rawStaffId =
-				typeof request.params === "object" &&
-				request.params !== null &&
-				"staffId" in request.params &&
-				typeof request.params.staffId === "string"
-					? request.params.staffId
-					: undefined;
-			const isSelf = Boolean(auth.callerUserId && rawStaffId && auth.callerUserId === rawStaffId);
-			if (!auth.callerUserId) {
+		permission: {
+			customCheck: (principal, request, reply) => {
+				if (!principal.userId) {
+					reply.code(401).send({
+						error: "StaffAuthRequired",
+						message:
+							"Завершение сессии сотрудника выполняется от конкретного лица: войдите под своей учётной записью.",
+					});
+					return false;
+				}
+				const rawStaffId = readStaffIdParam(request.params);
+				const isSelf = Boolean(rawStaffId && principal.userId === rawStaffId);
+				return isSelf || canManageStaffAuthority(principal.role) || principal.role === "owner";
+			},
+		},
+		authOptions: {
+			requireStaffToken: true,
+			permissionDeniedCode: "Forbidden",
+			permissionDeniedMessage:
+				"Завершать чужие сессии могут владелец клиники и руководство.",
+		},
+		paramsSchema: staffIdParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный идентификатор сотрудника (ожидается UUID).",
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, organizationId, params, request, reply }) => {
+			if (!principal.userId) {
 				reply.code(401);
 				return {
 					error: "StaffAuthRequired",
@@ -751,53 +731,37 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 						"Завершение сессии сотрудника выполняется от конкретного лица: войдите под своей учётной записью.",
 				};
 			}
-			if (!isSelf && !canManageStaffAuthority(auth.callerRole) && auth.callerRole !== "owner") {
-				reply.code(403);
-				return {
-					error: "Forbidden",
-					message:
-						"Завершать чужие сессии могут владелец клиники и руководство.",
-				};
-			}
 
-			if (!parsedParams.success) {
-				reply.code(400);
-				return {
-					error: "ValidationError",
-					message: "Некорректный идентификатор сотрудника (ожидается UUID).",
-				};
-			}
-			const params = parsedParams.data;
-			await withTenantWriteCtx(auth.orgId, async (tx) => {
-				await tx
-					.update(schema.users)
-					.set({ currentSessionId: null })
-					.where(
-						and(
-							eq(schema.users.id, params.staffId),
-							eq(schema.users.organizationId, auth.orgId),
-						),
-					);
+			await tx
+				.update(schema.users)
+				.set({ currentSessionId: null })
+				.where(
+					and(
+						eq(schema.users.id, params.staffId),
+						eq(schema.users.organizationId, organizationId),
+					),
+				);
 
-				await tx
-					.delete(schema.singleSessionEnforcements)
-					.where(
-						and(
-							eq(schema.singleSessionEnforcements.userId, params.staffId),
-							eq(schema.singleSessionEnforcements.organizationId, auth.orgId),
-						),
-					);
+			await tx
+				.delete(schema.singleSessionEnforcements)
+				.where(
+					and(
+						eq(schema.singleSessionEnforcements.userId, params.staffId),
+						eq(schema.singleSessionEnforcements.organizationId, organizationId),
+					),
+				);
 
-				await recordAuditEventInDb(auth.orgId, {
-					entityType: "user",
-					entityId: params.staffId,
-					action: "STAFF_SESSION_TERMINATE",
-					actorUserId: auth.callerUserId,
-					reason: `Принудительное завершение активной сессии сотрудника (IP: ${request.ip})`,
-				}, tx);
+			await recordAuditEventInDb(organizationId, {
+				entityType: "user",
+				entityId: params.staffId,
+				action: "STAFF_SESSION_TERMINATE",
+				actorUserId: principal.userId,
+				reason: `Принудительное завершение активной сессии сотрудника (IP: ${request.ip})`,
+			}, tx);
+
+			onTenantTxCommit(() => {
+				invalidateStaffSessionCache(params.staffId, organizationId);
 			});
-
-			invalidateStaffSessionCache(params.staffId, auth.orgId);
 
 			return {
 				ok: true,

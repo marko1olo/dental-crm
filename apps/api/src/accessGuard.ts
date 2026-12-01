@@ -21,6 +21,9 @@ export function configuredClinicalMutationSecret(): string | null {
 }
 
 import {
+	isDevelopmentDemoClinicToken,
+	isDevelopmentDemoShowcaseAllowed,
+	isDevelopmentDemoStaffToken,
 	namedDevelopmentModeActive,
 	unguardedBypassAllowed,
 } from "./security/bypass.js";
@@ -28,14 +31,7 @@ import {
 export { namedDevelopmentModeActive, unguardedBypassAllowed };
 
 export function isDemoShowcaseMode(): boolean {
-	if (!namedDevelopmentModeActive()) {
-		return false;
-	}
-	return (
-		unguardedBypassAllowed("DENTE_ALLOW_DEMO_LOGIN") ||
-		process.env.DENTE_DEMO_MODE === "1" ||
-		process.env.DENTE_DEMO_SHOWCASE === "true"
-	);
+	return isDevelopmentDemoShowcaseAllowed();
 }
 
 function clinicalMutationsUnguardedAllowed(): boolean {
@@ -47,18 +43,11 @@ function clinicalReadsUnguardedAllowed(): boolean {
 }
 
 function isDemoShowcaseTokenRequest(request: FastifyRequest): boolean {
-	if (!isDemoShowcaseMode()) {
-		return false;
-	}
 	const clinicHeader = request.headers["x-dente-clinic-token"];
 	const clinicToken = Array.isArray(clinicHeader)
 		? clinicHeader[0]
 		: clinicHeader;
-	if (
-		typeof clinicToken === "string" &&
-		(clinicToken.startsWith("demo-showcase-token") ||
-			clinicToken.startsWith("demo-showcase-clinic-token"))
-	) {
+	if (isDevelopmentDemoClinicToken(clinicToken)) {
 		return true;
 	}
 
@@ -66,15 +55,7 @@ function isDemoShowcaseTokenRequest(request: FastifyRequest): boolean {
 	const staffToken = Array.isArray(staffHeader)
 		? staffHeader[0]
 		: staffHeader;
-	if (
-		typeof staffToken === "string" &&
-		(staffToken.startsWith("demo-showcase-staff-token") ||
-			staffToken.startsWith("demo-token-"))
-	) {
-		return true;
-	}
-
-	return false;
+	return isDevelopmentDemoStaffToken(staffToken);
 }
 
 export async function requireClinicalMutationAccess(
@@ -151,8 +132,6 @@ export async function requireSuperadmin(
 	protectedArea = "superadmin action",
 ): Promise<boolean> {
 	const superadminSecret = configuredSuperadminSecret();
-	const explicitSuperadminSecret =
-		process.env.DENTE_SUPERADMIN_SECRET?.trim() || null;
 	const providedSuperadmin = request.headers["x-dente-superadmin-secret"];
 	const providedAdmin = request.headers[denteAdminSecretHeader];
 	const candidateSecret =
@@ -172,11 +151,16 @@ export async function requireSuperadmin(
 	}
 
 	const identity = getRequestIdentity(request);
-	if (
-		identity.verified &&
-		(identity.role === "superadmin" ||
-			(!explicitSuperadminSecret && identity.role === "owner"))
-	) {
+	if (identity.verified && identity.role === "superadmin") {
+		if (identity.userId) {
+			return await verifyActiveStaffSession(
+				request,
+				reply,
+				identity.organizationId,
+				identity.userId,
+				identity.sessionId,
+			);
+		}
 		return true;
 	}
 

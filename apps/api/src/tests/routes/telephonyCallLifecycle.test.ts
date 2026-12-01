@@ -9,8 +9,13 @@ import { communicationEvents, crmLeads, organizations, patients, uisCallSpeechTr
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { telephonyCallLifecycleRoutes } from "../../routes/telephony/telephonyCallLifecycleHandler.js";
 import { getAudioCachePath } from "../../routes/telephony/telephonyRecordingStreamHandler.js";
-import { telephonyRoutes } from "../../routes/telephony/index.js";
+import { telephonyRoutes, validateSsrfSafeRecordingUrl } from "../../routes/telephony/index.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+
+const mockPublicDnsValidateRecordingUrl = (rawUrl: string) =>
+	validateSsrfSafeRecordingUrl(rawUrl, {
+		dnsLookup: async () => [{ address: "93.184.216.34" }],
+	});
 
 interface BroadcastedMsg {
 	orgId: string;
@@ -319,7 +324,9 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		const testOrgId = DEMO_SHOWCASE_ORG_ID;
 
 		const app = Fastify();
-		await app.register(telephonyRoutes);
+		await app.register(telephonyRoutes, {
+			validateRecordingUrl: mockPublicDnsValidateRecordingUrl,
+		});
 		await app.ready();
 
 		try {
@@ -396,7 +403,9 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		const testOrgId = DEMO_SHOWCASE_ORG_ID;
 
 		const app = Fastify();
-		await app.register(telephonyRoutes);
+		await app.register(telephonyRoutes, {
+			validateRecordingUrl: mockPublicDnsValidateRecordingUrl,
+		});
 		await app.ready();
 
 		try {
@@ -550,7 +559,9 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		const testOrgId = DEMO_SHOWCASE_ORG_ID;
 
 		const app = Fastify();
-		await app.register(telephonyRoutes);
+		await app.register(telephonyRoutes, {
+			validateRecordingUrl: mockPublicDnsValidateRecordingUrl,
+		});
 		await app.ready();
 
 		try {
@@ -1032,6 +1043,47 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			} else {
 				delete process.env.TELEPHONY_WEBHOOK_SECRET;
 			}
+		}
+	});
+
+	test("STRICT ZOD SEAL: /webhook and /sms/webhook reject unknown injection fields with 400", async () => {
+		const prevSecret = process.env.TELEPHONY_WEBHOOK_SECRET;
+		process.env.TELEPHONY_WEBHOOK_SECRET = "test-telephony-secret";
+
+		const app = Fastify();
+		await app.register(telephonyRoutes);
+		await app.ready();
+
+		try {
+			const webhookRes = await app.inject({
+				method: "POST",
+				url: `/${DEMO_SHOWCASE_ORG_ID}/webhook`,
+				headers: { "x-dente-webhook-secret": "test-telephony-secret" },
+				payload: {
+					event: "ringing",
+					from: "+79991234567",
+					to: "+74951112233",
+					organizationId: "a0000000-0000-4000-8000-000000000099",
+					isAdmin: true,
+				},
+			});
+			assert.equal(webhookRes.statusCode, 400);
+
+			const smsRes = await app.inject({
+				method: "POST",
+				url: `/${DEMO_SHOWCASE_ORG_ID}/sms/webhook`,
+				headers: { "x-dente-webhook-secret": "test-telephony-secret" },
+				payload: {
+					from: "+79991234567",
+					message: "Запись подтверждаю",
+					isAdmin: true,
+				},
+			});
+			assert.equal(smsRes.statusCode, 400);
+		} finally {
+			await app.close();
+			if (prevSecret !== undefined) process.env.TELEPHONY_WEBHOOK_SECRET = prevSecret;
+			else delete process.env.TELEPHONY_WEBHOOK_SECRET;
 		}
 	});
 });

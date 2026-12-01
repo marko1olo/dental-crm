@@ -11,7 +11,7 @@ import { telephonyTranscriptSaveHandler } from "./telephonyTranscriptHandler.js"
 import { telephonyMissedCallsHandler } from "./telephonyMissedCallsHandler.js";
 import { telephonyOutboundHandler } from "./telephonyOutboundHandler.js";
 import { telephonySmsHandler } from "./telephonySmsHandler.js";
-import { telephonyWebhookHandler } from "./telephonyWebhookHandler.js";
+import { telephonyWebhookHandler, type TelephonyWebhookHandlerDeps } from "./telephonyWebhookHandler.js";
 
 export * from "./types.js";
 export * from "./telephonyEngine.js";
@@ -36,7 +36,13 @@ export {
 } from "../../services/telephony/telephonySecurity.js";
 export { telephonyOutboxService } from "../../services/telephonyOutboxService.js";
 
-export const telephonyRoutes: FastifyPluginAsync = async (server) => {
+export interface TelephonyRoutesOptions extends TelephonyWebhookHandlerDeps {}
+
+export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async (server, options) => {
+	const webhookDeps: TelephonyWebhookHandlerDeps = {
+		validateRecordingUrl: options.validateRecordingUrl,
+	};
+
 	// Webhooks (SSRF DNS validation & short TX managed inside handler)
 	defineWebhookRoute(server, {
 		method: "POST",
@@ -45,6 +51,7 @@ export const telephonyRoutes: FastifyPluginAsync = async (server) => {
 			telephonyWebhookHandler(
 				request as Parameters<typeof telephonyWebhookHandler>[0],
 				reply,
+				webhookDeps,
 			),
 	});
 	defineWebhookRoute(server, {
@@ -54,6 +61,7 @@ export const telephonyRoutes: FastifyPluginAsync = async (server) => {
 			telephonyWebhookHandler(
 				request as Parameters<typeof telephonyWebhookHandler>[0],
 				reply,
+				webhookDeps,
 			),
 	});
 

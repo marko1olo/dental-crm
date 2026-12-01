@@ -86,14 +86,74 @@ export async function resolveOrganizationId(
 	return null;
 }
 
+export function asPlainRecord(value: unknown): Record<string, unknown> {
+	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(value)) {
+			out[key] = entry;
+		}
+		return out;
+	}
+	return {};
+}
+
+function readOptionalString(record: Record<string, unknown>, key: string): string | undefined {
+	const value = record[key];
+	return typeof value === "string" ? value : undefined;
+}
+
+function readOptionalNullableString(
+	record: Record<string, unknown>,
+	key: string,
+): string | null | undefined {
+	const value = record[key];
+	if (value === null || typeof value === "string") return value;
+	return undefined;
+}
+
+function readOptionalStringArray(
+	record: Record<string, unknown>,
+	key: string,
+): string[] | undefined {
+	const value = record[key];
+	return Array.isArray(value) && value.every((item): item is string => typeof item === "string")
+		? value
+		: undefined;
+}
+
+function readOptionalNumber(record: Record<string, unknown>, key: string): number | undefined {
+	const value = record[key];
+	return typeof value === "number" ? value : undefined;
+}
+
+export function extractHrProfile(uiPreferences: unknown): ExtendedHrProfileStorage {
+	const ui = asPlainRecord(uiPreferences);
+	const hr = asPlainRecord(ui.hrProfile);
+	return {
+		inn: readOptionalNullableString(hr, "inn"),
+		medicalBookNumber: readOptionalNullableString(hr, "medicalBookNumber"),
+		medicalBookCheckupDate: readOptionalNullableString(hr, "medicalBookCheckupDate"),
+		minzdravAccreditationDate: readOptionalNullableString(hr, "minzdravAccreditationDate"),
+		minzdravAccreditationSpecialty: readOptionalNullableString(hr, "minzdravAccreditationSpecialty"),
+		clinicalNotes: readOptionalNullableString(hr, "clinicalNotes"),
+		managementNotes: readOptionalNullableString(hr, "managementNotes"),
+		assignedBranches: readOptionalStringArray(hr, "assignedBranches"),
+		assignedCabinetRooms: readOptionalStringArray(hr, "assignedCabinetRooms"),
+		assignedChairIds: readOptionalStringArray(hr, "assignedChairIds"),
+		priceCategory: readOptionalString(hr, "priceCategory"),
+		baseSalaryRub: readOptionalNumber(hr, "baseSalaryRub"),
+		baseSalaryKopecks: readOptionalNumber(hr, "baseSalaryKopecks"),
+		passwordEntropyBits: readOptionalNumber(hr, "passwordEntropyBits"),
+	};
+}
+
 export function assembleStaffProfile(
 	user: StaffUserRow,
 	commissionRow: StaffCommissionRow,
 	callerRole: string | null,
 	callerUserId?: string | null,
 ): StaffProfileExtended {
-	const uiPrefs = (user.uiPreferences as Record<string, unknown>) || {};
-	const hr = (uiPrefs.hrProfile as ExtendedHrProfileStorage) || {};
+	const hr = extractHrProfile(user.uiPreferences);
 
 	const isSelf = Boolean(callerUserId && callerUserId === user.id);
 	const allowManagementNotes = canViewManagementNotes(callerRole);

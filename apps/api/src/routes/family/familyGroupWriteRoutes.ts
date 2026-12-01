@@ -1,11 +1,13 @@
 import { kopecksToNumericString, parseKopecks } from "@dental/shared";
 import { and, eq, inArray, or } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
+import type { FastifyInstance } from "fastify";
+import {
+	defineTenantMutation,
+	type TenantMutationContext,
+} from "../../core/routeFactories.js";
 import type { db } from "../../db/client.js";
-import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import { familyGroups, patientRelationships, patients } from "../../db/schema.js";
-import { enforcePermissionWhenStaffKnown } from "../../security/permissions.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -14,6 +16,12 @@ import {
 	updateFamilyGroupSchema,
 	updateFamilyPermissionsSchema,
 } from "./familyFinanceTypes.js";
+
+function readParamString(params: unknown, key: string): string | undefined {
+	if (!params || typeof params !== "object") return undefined;
+	const value = Reflect.get(params, key);
+	return typeof value === "string" ? value : undefined;
+}
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type DbOrTx = DatabaseTransaction | typeof db | TenantDb;
@@ -102,80 +110,75 @@ export type ExecuteCreateFamilyGroupResult =
 export async function executeCreateFamilyGroup(params: {
 	organizationId: string;
 	data: CreateFamilyGroupData;
-	txClient?: TenantDb | undefined;
+	txClient: TenantDb;
 }): Promise<ExecuteCreateFamilyGroupResult> {
-	const { organizationId, data, txClient } = params;
+	const { organizationId, data, txClient: tx } = params;
+	if (data.headPatientId) {
+		const [head] = await tx
+			.select({ id: patients.id, familyGroupId: patients.familyGroupId })
+			.from(patients)
+			.where(and(eq(patients.id, data.headPatientId), eq(patients.organizationId, organizationId)))
+			.limit(1);
+		if (!head) return { success: false, status: 403, error: "Forbidden", message: "Пациент не найден в клинике" };
+		if (head.familyGroupId) return { success: false, status: 409, error: "PatientAlreadyInFamily", message: "Пациент уже в другой семье" };
+	}
 
-	const runInTx = async (tx: TenantDb): Promise<ExecuteCreateFamilyGroupResult> => {
-		if (data.headPatientId) {
-			const [head] = await tx
+	if (Array.isArray(data.memberPatientIds) && data.memberPatientIds.length > 0) {
+		const memberIds = Array.from(new Set(data.memberPatientIds.filter((m): m is string => Boolean(m) && m !== data.headPatientId)));
+		if (memberIds.length > 0) {
+			const orgMembers = await tx
 				.select({ id: patients.id, familyGroupId: patients.familyGroupId })
 				.from(patients)
-				.where(and(eq(patients.id, data.headPatientId), eq(patients.organizationId, organizationId)))
-				.limit(1);
-			if (!head) return { success: false, status: 403, error: "Forbidden", message: "Пациент не найден в клинике" };
-			if (head.familyGroupId) return { success: false, status: 409, error: "PatientAlreadyInFamily", message: "Пациент уже в другой семье" };
-		}
-
-		if (Array.isArray(data.memberPatientIds) && data.memberPatientIds.length > 0) {
-			const memberIds = Array.from(new Set(data.memberPatientIds.filter((m): m is string => Boolean(m) && m !== data.headPatientId)));
-			if (memberIds.length > 0) {
-				const orgMembers = await tx
-					.select({ id: patients.id, familyGroupId: patients.familyGroupId })
-					.from(patients)
-					.where(and(inArray(patients.id, memberIds), eq(patients.organizationId, organizationId)));
-				if (orgMembers.length !== memberIds.length) {
-					return {
-						success: false,
-						status: 400,
-						error: "InvalidMemberPatientId",
-						message: "Один или несколько пациентов не найдены в клинике (IDOR защита)",
-					};
-				}
-				const conflicting = orgMembers.find((m) => Boolean(m.familyGroupId));
-				if (conflicting) {
-					return {
-						success: false,
-						status: 409,
-						error: "PatientAlreadyInFamily",
-						message: "Один или несколько выбранных пациентов уже состоят в другой семье",
-					};
-				}
+				.where(and(inArray(patients.id, memberIds), eq(patients.organizationId, organizationId)));
+			if (orgMembers.length !== memberIds.length) {
+				return {
+					success: false,
+					status: 400,
+					error: "InvalidMemberPatientId",
+					message: "Один или несколько пациентов не найдены в клинике (IDOR защита)",
+				};
+			}
+			const conflicting = orgMembers.find((m) => Boolean(m.familyGroupId));
+			if (conflicting) {
+				return {
+					success: false,
+					status: 409,
+					error: "PatientAlreadyInFamily",
+					message: "Один или несколько выбранных пациентов уже состоят в другой семье",
+				};
 			}
 		}
+	}
 
-		const [created] = await tx.insert(familyGroups).values({
-			organizationId,
-			name: data.name,
-			headPatientId: data.headPatientId || null,
-			balance: kopecksToNumericString(0),
-			balanceKopecks: 0,
-		}).returning();
+	const [created] = await tx.insert(familyGroups).values({
+		organizationId,
+		name: data.name,
+		headPatientId: data.headPatientId || null,
+		balance: kopecksToNumericString(0),
+		balanceKopecks: 0,
+	}).returning();
 
-		if (!created) {
-			return { success: false, status: 500, error: "InsertFailed", message: "Не удалось создать семейную группу" };
-		}
+	if (!created) {
+		return { success: false, status: 500, error: "InsertFailed", message: "Не удалось создать семейную группу" };
+	}
 
-		if (data.headPatientId) {
+	if (data.headPatientId) {
+		await tx.update(patients).set({ familyGroupId: created.id, updatedAt: new Date() })
+			.where(and(eq(patients.id, data.headPatientId), eq(patients.organizationId, organizationId)));
+	}
+
+	if (data.headPatientId && Array.isArray(data.memberPatientIds) && data.memberPatientIds.length > 0) {
+		const uniqueMemberIds = Array.from(
+			new Set(data.memberPatientIds.filter((m): m is string => Boolean(m) && m !== data.headPatientId)),
+		);
+		for (const memberId of uniqueMemberIds) {
 			await tx.update(patients).set({ familyGroupId: created.id, updatedAt: new Date() })
-				.where(and(eq(patients.id, data.headPatientId), eq(patients.organizationId, organizationId)));
+				.where(and(eq(patients.id, memberId), eq(patients.organizationId, organizationId)));
+			await ensureFamilyMemberSpendAuthorization(tx, organizationId, data.headPatientId, memberId, true);
 		}
+	}
 
-		if (data.headPatientId && Array.isArray(data.memberPatientIds) && data.memberPatientIds.length > 0) {
-			const uniqueMemberIds = Array.from(
-				new Set(data.memberPatientIds.filter((m): m is string => Boolean(m) && m !== data.headPatientId)),
-			);
-			for (const memberId of uniqueMemberIds) {
-				await tx.update(patients).set({ familyGroupId: created.id, updatedAt: new Date() })
-					.where(and(eq(patients.id, memberId), eq(patients.organizationId, organizationId)));
-				await ensureFamilyMemberSpendAuthorization(tx, organizationId, data.headPatientId, memberId, true);
-			}
-		}
-
-		return { success: true, status: 200, family: created };
-	};
-
-	return txClient ? runInTx(txClient) : withTenantWriteCtx(organizationId, runInTx);
+	return { success: true, status: 200, family: created };
 }
 
 export type ExecuteAddFamilyMemberResult =
@@ -188,100 +191,119 @@ export async function executeAddFamilyMember(params: {
 	patientId: string;
 	canSpendFamilyWallet?: boolean | undefined;
 	relationshipType?: string | undefined;
-	txClient?: TenantDb | undefined;
+	txClient: TenantDb;
 }): Promise<ExecuteAddFamilyMemberResult> {
-	const { organizationId, familyGroupId, patientId, canSpendFamilyWallet = true, relationshipType, txClient } = params;
+	const { organizationId, familyGroupId, patientId, canSpendFamilyWallet = true, relationshipType, txClient: tx } = params;
 
-	const runInTx = async (tx: TenantDb): Promise<ExecuteAddFamilyMemberResult> => {
-		const [family] = await tx.select().from(familyGroups)
-			.where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
-		if (!family) return { success: false, status: 404, body: { error: "FamilyNotFound", message: "Семейная группа не найдена" } };
+	const [family] = await tx.select().from(familyGroups)
+		.where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
+	if (!family) return { success: false, status: 404, body: { error: "FamilyNotFound", message: "Семейная группа не найдена" } };
 
-		const [patient] = await tx.select().from(patients)
-			.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId))).limit(1);
-		if (!patient) return { success: false, status: 404, body: { error: "PatientNotFound", message: "Пациент не найден в клинике" } };
+	const [patient] = await tx.select().from(patients)
+		.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId))).limit(1);
+	if (!patient) return { success: false, status: 404, body: { error: "PatientNotFound", message: "Пациент не найден в клинике" } };
 
-		if (patient.familyGroupId && patient.familyGroupId !== familyGroupId) {
-			return { success: false, status: 409, body: { error: "PatientAlreadyInFamily", message: "Пациент уже состоит в другой семейной группе" } };
-		}
+	if (patient.familyGroupId && patient.familyGroupId !== familyGroupId) {
+		return { success: false, status: 409, body: { error: "PatientAlreadyInFamily", message: "Пациент уже состоит в другой семейной группе" } };
+	}
 
-		await tx.update(patients).set({ familyGroupId, updatedAt: new Date() })
-			.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)));
+	await tx.update(patients).set({ familyGroupId, updatedAt: new Date() })
+		.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)));
 
-		const headId = family.headPatientId || family.primaryPatientId;
-		if (headId && headId !== patientId) {
-			await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, patientId, canSpendFamilyWallet, relationshipType);
-		}
+	const headId = family.headPatientId || family.primaryPatientId;
+	if (headId && headId !== patientId) {
+		await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, patientId, canSpendFamilyWallet, relationshipType);
+	}
 
-		return { success: true, status: 200, body: { success: true, patientId, familyGroupId, canSpendFamilyWallet } };
-	};
-
-	return txClient ? runInTx(txClient) : withTenantWriteCtx(organizationId, runInTx);
+	return { success: true, status: 200, body: { success: true, patientId, familyGroupId, canSpendFamilyWallet } };
 }
 
 export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
-	const selfManagedRouteOpts = { config: { tenantTxSelfManaged: true } } as const;
-
 	// POST /api/finance/family — create a family group
-	app.post("/api/finance/family", selfManagedRouteOpts, async (req, reply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance write");
-		if (!organizationId) return;
-		if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/finance/family",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request: req, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(req);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.code(400);
+				return { error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" };
+			}
 
-		const idempotencyKey = extractIdempotencyKey(req);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({ error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" });
-		}
+			const createParsed = createFamilyGroupSchema.safeParse(req.body);
+			if (!createParsed.success || createParsed.data.name.trim().length === 0) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Проверьте данные: нужно непустое имя." };
+			}
 
-		const createParsed = createFamilyGroupSchema.safeParse(req.body);
-		if (!createParsed.success) {
-			return reply.code(400).send({ error: "ValidationError", message: "Проверьте данные: нужно непустое имя." });
-		}
-		const data = createParsed.data;
+			const result = await executeCreateFamilyGroup({
+				organizationId,
+				data: {
+					...createParsed.data,
+					name: createParsed.data.name.trim(),
+				},
+				txClient: tx,
+			});
+			if (!result.success) {
+				reply.code(result.status);
+				return { error: result.error, message: result.message };
+			}
 
-		const result = await executeCreateFamilyGroup({ organizationId, data });
-		if (!result.success) {
-			return reply.code(result.status).send({ error: result.error, message: result.message });
-		}
-
-		wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_CREATED", payload: result.family });
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-		return result.family;
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_CREATED", payload: result.family });
+			});
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+			return result.family;
+		},
 	});
 
 	// PUT /api/finance/family/:id — update a family group
-	app.put("/api/finance/family/:id", selfManagedRouteOpts, async (req, reply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance write");
-		if (!organizationId) return;
-		if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/finance/family/:id",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request: req, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(req);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.code(400);
+				return { error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" };
+			}
 
-		const idempotencyKey = extractIdempotencyKey(req);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({ error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" });
-		}
+			const id = readParamString(req.params, "id");
+			if (!id || !isValidUuid(id)) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" };
+			}
+			const updateParsed = updateFamilyGroupSchema.safeParse(req.body);
+			if (
+				!updateParsed.success ||
+				(updateParsed.data.name !== undefined && updateParsed.data.name.trim().length === 0)
+			) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Проверьте данные семейной группы." };
+			}
+			const data = updateParsed.data;
 
-		const { id } = req.params as { id: string };
-		if (!isValidUuid(id)) {
-			return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" });
-		}
-		const updateParsed = updateFamilyGroupSchema.safeParse(req.body);
-		if (!updateParsed.success) {
-			return reply.code(400).send({ error: "ValidationError", message: "Проверьте данные семейной группы." });
-		}
-		const data = updateParsed.data;
-
-		const updateResult = await withTenantWriteCtx(organizationId, async (tx) => {
 			if (data.headPatientId) {
 				const [head] = await tx
 					.select({ id: patients.id, familyGroupId: patients.familyGroupId })
 					.from(patients)
 					.where(and(eq(patients.id, data.headPatientId), eq(patients.organizationId, organizationId)))
 					.limit(1);
-				if (!head) return { status: 403 as const, body: { error: "Forbidden", message: "Пациент не найден в клинике" } };
+				if (!head) {
+					reply.code(403);
+					return { error: "Forbidden", message: "Пациент не найден в клинике" };
+				}
 				if (head.familyGroupId && head.familyGroupId !== id) {
-					return { status: 409 as const, body: { error: "PatientAlreadyInFamily", message: "Пациент уже в другой семье" } };
+					reply.code(409);
+					return { error: "PatientAlreadyInFamily", message: "Пациент уже в другой семье" };
 				}
 			}
 
@@ -293,22 +315,18 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 						.from(patients)
 						.where(and(inArray(patients.id, memberIds), eq(patients.organizationId, organizationId)));
 					if (orgMembers.length !== memberIds.length) {
+						reply.code(400);
 						return {
-							status: 400 as const,
-							body: {
-								error: "InvalidMemberPatientId",
-								message: "Один или несколько пациентов не найдены в клинике (IDOR защита)",
-							},
+							error: "InvalidMemberPatientId",
+							message: "Один или несколько пациентов не найдены в клинике (IDOR защита)",
 						};
 					}
 					const conflicting = orgMembers.find((m) => m.familyGroupId && m.familyGroupId !== id);
 					if (conflicting) {
+						reply.code(409);
 						return {
-							status: 409 as const,
-							body: {
-								error: "PatientAlreadyInFamily",
-								message: "Один или несколько пациентов уже состоят в другой семье",
-							},
+							error: "PatientAlreadyInFamily",
+							message: "Один или несколько пациентов уже состоят в другой семье",
 						};
 					}
 				}
@@ -325,7 +343,10 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 				.set(familyUpdates)
 				.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId)))
 				.returning();
-			if (!updated) return { status: 404 as const, body: { error: "Family group not found" } };
+			if (!updated) {
+				reply.code(404);
+				return { error: "Family group not found" };
+			}
 
 			const effectiveHeadId = data.headPatientId || updated.headPatientId;
 
@@ -354,68 +375,82 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 					}
 				}
 			}
-			return { status: 200 as const, body: updated };
-		});
 
-		if (updateResult.status !== 200) {
-			return reply.code(updateResult.status).send(updateResult.body);
-		}
-		wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_UPDATED", payload: updateResult.body });
-		return updateResult.body;
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_UPDATED", payload: updated });
+			});
+			return updated;
+		},
 	});
 
 	// POST /api/finance/family/:id/members — добавить пациента в семью с правами списания
-	app.post("/api/finance/family/:id/members", selfManagedRouteOpts, async (req, reply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family member add");
-		if (!organizationId) return;
-		if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/finance/family/:id/members",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request: req, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(req);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.code(400);
+				return { error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" };
+			}
 
-		const idempotencyKey = extractIdempotencyKey(req);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({ error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" });
-		}
+			const id = readParamString(req.params, "id");
+			if (!id || !isValidUuid(id)) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" };
+			}
+			const parsed = addFamilyMemberSchema.safeParse(req.body);
+			if (!parsed.success) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Некорректный ID пациента для добавления в семью" };
+			}
+			const { patientId, canSpendFamilyWallet, relationshipType } = parsed.data;
 
-		const { id } = req.params as { id: string };
-		if (!isValidUuid(id)) {
-			return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" });
-		}
-		const parsed = addFamilyMemberSchema.safeParse(req.body);
-		if (!parsed.success) {
-			return reply.code(400).send({ error: "ValidationError", message: "Некорректный ID пациента для добавления в семью" });
-		}
-		const { patientId, canSpendFamilyWallet, relationshipType } = parsed.data;
+			const result = await executeAddFamilyMember({
+				organizationId,
+				familyGroupId: id,
+				patientId,
+				canSpendFamilyWallet,
+				relationshipType,
+				txClient: tx,
+			});
 
-		const result = await executeAddFamilyMember({
-			organizationId,
-			familyGroupId: id,
-			patientId,
-			canSpendFamilyWallet,
-			relationshipType,
-		});
-
-		if (result.status === 200) {
-			wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_UPDATED", payload: { id } });
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-		return reply.code(result.status).send(result.body);
+			if (result.status === 200) {
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_UPDATED", payload: { id } });
+				});
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+			reply.code(result.status);
+			return result.body;
+		},
 	});
 
 	// DELETE /api/finance/family/:id/members/:patientId — исключить пациента из семьи
-	app.delete("/api/finance/family/:id/members/:patientId", selfManagedRouteOpts, async (req, reply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family member remove");
-		if (!organizationId) return;
-		if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
-
-		const { id, patientId } = req.params as { id: string; patientId: string };
-		if (!isValidUuid(id) || !isValidUuid(patientId)) {
-			return reply.code(400).send({ error: "ValidationError", message: "Некорректный UUID семейной группы или пациента" });
-		}
-		const result = await withTenantWriteCtx(organizationId, async (tx) => {
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/finance/family/:id/members/:patientId",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request: req, reply }) => {
+			const id = readParamString(req.params, "id");
+			const patientId = readParamString(req.params, "patientId");
+			if (!id || !patientId || !isValidUuid(id) || !isValidUuid(patientId)) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Некорректный UUID семейной группы или пациента" };
+			}
 			const [family] = await tx.select().from(familyGroups)
 				.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
-			if (!family) return { status: 404, body: { error: "FamilyNotFound", message: "Семейная группа не найдена" } };
+			if (!family) {
+				reply.code(404);
+				return { error: "FamilyNotFound", message: "Семейная группа не найдена" };
+			}
 
 			await tx.update(patients).set({ familyGroupId: null, updatedAt: new Date() })
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)));
@@ -500,123 +535,142 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 				}
 			}
 
-			return { status: 200, body: { success: true, removedPatientId: patientId, familyGroupId: id } };
-		});
-
-		if (result.status === 200) {
-			wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_UPDATED", payload: { id, removedMemberId: patientId } });
-		}
-		return reply.code(result.status).send(result.body);
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_UPDATED", payload: { id, removedMemberId: patientId } });
+			});
+			return { success: true, removedPatientId: patientId, familyGroupId: id };
+		},
 	});
 
 	// PATCH /api/finance/family/permissions — сохранение прав списания семейного аванса
-	const updatePermissionsHandler = async (req: FastifyRequest, reply: FastifyReply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family permissions write");
-		if (!organizationId) return;
-		if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
-
-		const params = req.params as { id?: string };
-		if (params.id && !isValidUuid(params.id)) {
-			return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" });
+	const updatePermissionsHandler = async ({
+		tx,
+		organizationId,
+		request: req,
+		reply,
+	}: TenantMutationContext<undefined, undefined, undefined>) => {
+		const paramFamilyId = readParamString(req.params, "id");
+		if (paramFamilyId && !isValidUuid(paramFamilyId)) {
+			reply.code(400);
+			return { error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" };
 		}
 		const parsed = updateFamilyPermissionsSchema.safeParse(req.body);
 		if (!parsed.success) {
-			return reply.code(400).send({ error: "ValidationError", message: "Некорректные параметры прав доступа", details: parsed.error.issues });
+			reply.code(400);
+			return { error: "ValidationError", message: "Некорректные параметры прав доступа", details: parsed.error.issues };
 		}
 		const data = parsed.data;
-		const targetFamilyId = params.id || data.familyGroupId;
+		const targetFamilyId = paramFamilyId || data.familyGroupId;
 
-		const result = await withTenantWriteCtx(organizationId, async (tx) => {
-			let family: typeof familyGroups.$inferSelect | undefined;
-			if (targetFamilyId) {
+		let family: typeof familyGroups.$inferSelect | undefined;
+		if (targetFamilyId) {
+			const [found] = await tx.select().from(familyGroups)
+				.where(and(eq(familyGroups.id, targetFamilyId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
+			family = found;
+		} else if (data.patientId) {
+			const [pat] = await tx.select({ familyGroupId: patients.familyGroupId }).from(patients)
+				.where(and(eq(patients.id, data.patientId), eq(patients.organizationId, organizationId))).limit(1);
+			if (pat?.familyGroupId) {
 				const [found] = await tx.select().from(familyGroups)
-					.where(and(eq(familyGroups.id, targetFamilyId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
+					.where(and(eq(familyGroups.id, pat.familyGroupId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
 				family = found;
-			} else if (data.patientId) {
-				const [pat] = await tx.select({ familyGroupId: patients.familyGroupId }).from(patients)
-					.where(and(eq(patients.id, data.patientId), eq(patients.organizationId, organizationId))).limit(1);
-				if (pat?.familyGroupId) {
-					const [found] = await tx.select().from(familyGroups)
-						.where(and(eq(familyGroups.id, pat.familyGroupId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
-					family = found;
-				}
 			}
-
-			if (!family) {
-				return { status: 404, body: { error: "FamilyNotFound", message: "Семейная группа не найдена" } };
-			}
-
-			const headId = family.headPatientId || family.primaryPatientId || data.patientId;
-			if (!headId) {
-				return { status: 400, body: { error: "MissingHead", message: "В семье не назначен владелец кошелька" } };
-			}
-
-			if (Array.isArray(data.permissions) && data.permissions.length > 0) {
-				for (const item of data.permissions) {
-					if (item.memberId && item.memberId !== headId) {
-						await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, item.memberId, item.canSpendFamilyWallet);
-					}
-				}
-			} else if (data.memberId && typeof data.canSpendFamilyWallet === "boolean") {
-				if (data.memberId !== headId) {
-					await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, data.memberId, data.canSpendFamilyWallet);
-				}
-			}
-
-			return { status: 200, body: { success: true, familyGroupId: family.id, message: "Права распоряжения семейным авансом сохранены" } };
-		});
-
-		if (result.status === 200) {
-			wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_BALANCE_UPDATED", payload: { organizationId, familyGroupId: targetFamilyId } });
 		}
-		return reply.code(result.status).send(result.body);
+
+		if (!family) {
+			reply.code(404);
+			return { error: "FamilyNotFound", message: "Семейная группа не найдена" };
+		}
+
+		const headId = family.headPatientId || family.primaryPatientId || data.patientId;
+		if (!headId) {
+			reply.code(400);
+			return { error: "MissingHead", message: "В семье не назначен владелец кошелька" };
+		}
+
+		if (Array.isArray(data.permissions) && data.permissions.length > 0) {
+			for (const item of data.permissions) {
+				if (item.memberId && item.memberId !== headId) {
+					await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, item.memberId, item.canSpendFamilyWallet);
+				}
+			}
+		} else if (data.memberId && typeof data.canSpendFamilyWallet === "boolean") {
+			if (data.memberId !== headId) {
+				await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, data.memberId, data.canSpendFamilyWallet);
+			}
+		}
+
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_BALANCE_UPDATED", payload: { organizationId, familyGroupId: targetFamilyId } });
+		});
+		return { success: true, familyGroupId: family.id, message: "Права распоряжения семейным авансом сохранены" };
 	};
 
-	app.patch("/api/finance/family/permissions", selfManagedRouteOpts, updatePermissionsHandler);
-	app.patch("/api/finance/family/:id/permissions", selfManagedRouteOpts, updatePermissionsHandler);
+	for (const path of ["/api/finance/family/permissions", "/api/finance/family/:id/permissions"] as const) {
+		defineTenantMutation(app, {
+			method: "PATCH",
+			path,
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
+			idempotency: "optional_header",
+			handler: updatePermissionsHandler,
+		});
+	}
 
 	// DELETE /api/finance/family/:id — delete a family group
-	app.delete("/api/finance/family/:id", selfManagedRouteOpts, async (req, reply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance write");
-		if (!organizationId) return;
-		if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/finance/family/:id",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request: req, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(req);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.code(400);
+				return { error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" };
+			}
 
-		const idempotencyKey = extractIdempotencyKey(req);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({ error: "InvalidIdempotencyKey", message: "Некорректный заголовок Idempotency-Key (ожидается UUID)" });
-		}
-
-		const { id } = req.params as { id: string };
-		if (!isValidUuid(id)) {
-			return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" });
-		}
-		const deleteResult = await withTenantWriteCtx(organizationId, async (tx) => {
+			const id = readParamString(req.params, "id");
+			if (!id || !isValidUuid(id)) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Некорректный идентификатор семейной группы (ожидается UUID)" };
+			}
 			const [family] = await tx
 				.select()
 				.from(familyGroups)
 				.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId)))
 				.for("update");
-			if (!family) return { status: 404, body: { error: "Family group not found" } };
+			if (!family) {
+				reply.code(404);
+				return { error: "Family group not found" };
+			}
 
 			const members = await tx
 				.select({ id: patients.id })
 				.from(patients)
 				.where(and(eq(patients.familyGroupId, id), eq(patients.organizationId, organizationId)))
 				.limit(1);
-			if (members.length > 0) return { status: 400, body: { error: "Cannot delete family group with members" } };
+			if (members.length > 0) {
+				reply.code(400);
+				return { error: "Cannot delete family group with members" };
+			}
 
 			const balanceKopecks = Number(family.balanceKopecks != null ? family.balanceKopecks : parseKopecks(family.balance));
 			if (balanceKopecks !== 0) {
-				return { status: 409, body: { error: "FamilyWalletNotEmpty", message: `На кошельке ${kopecksToNumericString(balanceKopecks)} ₽. Удалить нельзя.` } };
+				reply.code(409);
+				return { error: "FamilyWalletNotEmpty", message: `На кошельке ${kopecksToNumericString(balanceKopecks)} ₽. Удалить нельзя.` };
 			}
 			const [deleted] = await tx.delete(familyGroups).where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId))).returning({ id: familyGroups.id });
-			if (!deleted) return { status: 404, body: { error: "Family group not found" } };
-			return { status: 200, body: { success: true } };
-		});
+			if (!deleted) {
+				reply.code(404);
+				return { error: "Family group not found" };
+			}
 
-		if (deleteResult.status === 200) {
-			wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_DELETED", payload: { id } });
-		}
-		return reply.code(deleteResult.status).send(deleteResult.body);
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_DELETED", payload: { id } });
+			});
+			return { success: true };
+		},
 	});
 }

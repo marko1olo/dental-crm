@@ -56,3 +56,60 @@ export function unguardedBypassAllowed(
 		namedDevelopmentModeActive() && process.env[flagEnvironmentVariable] === "1"
 	);
 }
+
+/**
+ * Синтетические dev/test-секреты администратора.
+ * Разрешены ИСКЛЮЧИТЕЛЬНО при явно названном NODE_ENV ("development" | "test").
+ * В production (или при незаданном NODE_ENV) всегда возвращают false.
+ */
+const DEVELOPMENT_ONLY_SYNTHETIC_ADMIN_SECRETS: ReadonlySet<string> = new Set([
+	"dente-local-dev-secret",
+	"dev-secret",
+	"synthetic-clinical-secret",
+	"synthetic-schedule-secret",
+	"test_secret_or_allow",
+]);
+
+export function isDevelopmentSyntheticAdminSecret(
+	candidateSecret: string | null | undefined,
+): boolean {
+	if (!namedDevelopmentModeActive() || !candidateSecret) {
+		return false;
+	}
+	return DEVELOPMENT_ONLY_SYNTHETIC_ADMIN_SECRETS.has(candidateSecret);
+}
+
+export function isDevelopmentDemoShowcaseAllowed(): boolean {
+	if (!namedDevelopmentModeActive()) {
+		return false;
+	}
+	return (
+		unguardedBypassAllowed("DENTE_ALLOW_DEMO_LOGIN") ||
+		process.env.DENTE_DEMO_MODE === "1" ||
+		process.env.DENTE_DEMO_SHOWCASE === "true"
+	);
+}
+
+export function isDevelopmentDemoClinicToken(
+	token: string | null | undefined,
+): boolean {
+	if (!isDevelopmentDemoShowcaseAllowed() || typeof token !== "string") {
+		return false;
+	}
+	return (
+		token.startsWith("demo-showcase-token") ||
+		token.startsWith("demo-showcase-clinic-token")
+	);
+}
+
+export function isDevelopmentDemoStaffToken(
+	token: string | null | undefined,
+): boolean {
+	if (!isDevelopmentDemoShowcaseAllowed() || typeof token !== "string") {
+		return false;
+	}
+	return (
+		token.startsWith("demo-showcase-staff-token") ||
+		token.startsWith("demo-token-")
+	);
+}

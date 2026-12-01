@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { definePublicRoute, defineStreamRoute, defineWebhookRoute } from "../../core/routeFactories.js";
 import { handleGenerateQr, handleVerifyPayload } from "./handlers/sbpQrRouteHandlers.js";
 import { handleGetSbpStatus } from "./handlers/sbpStatusRouteHandler.js";
@@ -11,28 +11,52 @@ export {
 	handleGetSbpStatus,
 };
 
+function isSbpStatusRequest(
+	req: FastifyRequest,
+): req is FastifyRequest<{ Params: { id: string } }> {
+	return (
+		typeof req.params === "object" &&
+		req.params !== null &&
+		"id" in req.params &&
+		typeof Reflect.get(req.params, "id") === "string"
+	);
+}
+
+const sbpAuthOptions = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 /**
  * Registers all SBP routes on Fastify instance.
  */
 export function registerSbpRoutes(app: FastifyInstance): void {
-	const sbpQrRouteOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description:
-				"SBP dynamic QR generation with mandatory RFC 9562 Idempotency-Key and organizationId isolation",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-				},
+	const sbpQrSchema = {
+		description:
+			"SBP dynamic QR generation with mandatory RFC 9562 Idempotency-Key and organizationId isolation",
+		headers: {
+			type: "object",
+			properties: {
+				"idempotency-key": { type: "string" },
+				"x-idempotency-key": { type: "string" },
 			},
 		},
-	};
+	} as const;
 
-	app.post("/api/billing/sbp/generate-qr", sbpQrRouteOptions, handleGenerateQr);
-	app.post("/api/sbp/generate-qr", sbpQrRouteOptions, handleGenerateQr);
-	app.post("/api/sbp/create-qr", sbpQrRouteOptions, handleGenerateQr);
+	for (const path of [
+		"/api/billing/sbp/generate-qr",
+		"/api/sbp/generate-qr",
+		"/api/sbp/create-qr",
+	] as const) {
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: sbpAuthOptions,
+			schema: sbpQrSchema,
+			handler: async ({ request, reply }) => handleGenerateQr(request, reply),
+		});
+	}
 
 	definePublicRoute(app, {
 		method: "POST",
@@ -56,18 +80,21 @@ export function registerSbpRoutes(app: FastifyInstance): void {
 		handler: async ({ request, reply }) => handleSbpWebhook(request, reply),
 	});
 
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/billing/sbp/status/:id",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleGetSbpStatus(request as Parameters<typeof handleGetSbpStatus>[0], reply),
-	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/sbp/status/:id",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleGetSbpStatus(request as Parameters<typeof handleGetSbpStatus>[0], reply),
-	});
+	for (const path of ["/api/billing/sbp/status/:id", "/api/sbp/status/:id"] as const) {
+		defineStreamRoute(app, {
+			method: "GET",
+			path,
+			permission: "finance.read",
+			authOptions: sbpAuthOptions,
+			handler: async ({ request, reply }) => {
+				if (!isSbpStatusRequest(request)) {
+					return reply.status(400).send({
+						error: "MissingOperationId",
+						message: "Идентификатор операции не указан.",
+					});
+				}
+				return handleGetSbpStatus(request, reply);
+			},
+		});
+	}
 }

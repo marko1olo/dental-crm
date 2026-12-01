@@ -8,7 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
-import { assembleStaffProfile, resolveOrganizationId } from "./staffHelpers.js";
+import { assembleStaffProfile, extractHrProfile, resolveOrganizationId } from "./staffHelpers.js";
 import { evaluatePasswordBodySchema, staffCandidateSchema } from "./staffSchemas.js";
 import type { ExtendedHrProfileStorage, StaffSessionTelemetry } from "./types.js";
 
@@ -161,8 +161,7 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 			);
 
 			const candidateList: StaffMemberSearchCandidate[] = staffRows.map((u) => {
-				const ui = (u.uiPreferences as Record<string, unknown>) || {};
-				const hr = (ui.hrProfile as ExtendedHrProfileStorage) || {};
+				const hr = extractHrProfile(u.uiPreferences);
 				return {
 					id: u.id,
 					fullName: u.fullName,

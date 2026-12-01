@@ -2,7 +2,7 @@ import { escapeHtml } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
-import { type TenantDb, withSavepoint, withTenantWriteCtx } from "../db/rls.js";
+import { type TenantDb, onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../db/rls.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
 	appointments,
@@ -133,7 +133,13 @@ export async function registerPublicAppointmentActionRoutes(
 			);
 		}
 
-		const rawCode = (request.params as { code?: string }).code ?? "";
+		const rawCode =
+			request.params &&
+			typeof request.params === "object" &&
+			"code" in request.params &&
+			typeof request.params.code === "string"
+				? request.params.code
+				: "";
 		const resolved = await resolveActionCode(rawCode);
 		if (!resolved || resolved.expired) {
 			return sendPage(
@@ -151,7 +157,12 @@ export async function registerPublicAppointmentActionRoutes(
 		};
 		const expectedAction = resolved.action;
 
-		return withTenantWriteCtx(payload.organizationId, async (tx) => {
+		const outcome = await withTenantWriteCtx<{
+			statusCode: number;
+			title: string;
+			message: string;
+			tone: "ok" | "warn" | "error";
+		}>(payload.organizationId, async (tx) => {
 			const [appointment] = await tx
 				.select({
 					id: appointments.id,
@@ -171,13 +182,12 @@ export async function registerPublicAppointmentActionRoutes(
 
 			const title = await clinicTitle(tx, payload.organizationId);
 			if (!appointment) {
-				return sendPage(
-					reply,
-					404,
+				return {
+					statusCode: 404,
 					title,
-					"Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
-					"error",
-				);
+					message: "Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
+					tone: "error",
+				};
 			}
 
 			const [clinic] = await tx
@@ -192,33 +202,30 @@ export async function registerPublicAppointmentActionRoutes(
 			);
 
 			if (appointment.startsAt.getTime() < Date.now()) {
-				return sendPage(
-					reply,
-					409,
+				return {
+					statusCode: 409,
 					title,
-					`Приём ${moment} уже прошёл. Чтобы записаться снова, позвоните в клинику.`,
-					"warn",
-				);
+					message: `Приём ${moment} уже прошёл. Чтобы записаться снова, позвоните в клинику.`,
+					tone: "warn",
+				};
 			}
 
 			if (expectedAction === "confirm") {
 				if (appointment.status === "confirmed") {
-					return sendPage(
-						reply,
-						200,
+					return {
+						statusCode: 200,
 						title,
-						`Приём ${moment} уже подтверждён. Ждём вас.`,
-						"ok",
-					);
+						message: `Приём ${moment} уже подтверждён. Ждём вас.`,
+						tone: "ok",
+					};
 				}
 				if (appointment.status !== "planned") {
-					return sendPage(
-						reply,
-						409,
+					return {
+						statusCode: 409,
 						title,
-						`Приём ${moment} уже нельзя подтвердить: его статус изменила клиника. Позвоните нам.`,
-						"warn",
-					);
+						message: `Приём ${moment} уже нельзя подтвердить: его статус изменила клиника. Позвоните нам.`,
+						tone: "warn",
+					};
 				}
 
 				const [confirmed] = await tx
@@ -232,13 +239,12 @@ export async function registerPublicAppointmentActionRoutes(
 					)
 					.returning({ id: appointments.id });
 				if (!confirmed) {
-					return sendPage(
-						reply,
-						404,
+					return {
+						statusCode: 404,
 						title,
-						"Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
-						"error",
-					);
+						message: "Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
+						tone: "error",
+					};
 				}
 				await markActionCodeUsed(
 					resolved.code,
@@ -246,31 +252,31 @@ export async function registerPublicAppointmentActionRoutes(
 					payload.organizationId,
 					tx,
 				);
-				wsBroker.broadcastToOrganization(payload.organizationId, {
-					type: "APPOINTMENT_UPDATED",
-					payload: {
-						appointmentId: appointment.id,
-						source: "patient_confirmation",
-					},
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(payload.organizationId, {
+						type: "APPOINTMENT_UPDATED",
+						payload: {
+							appointmentId: appointment.id,
+							source: "patient_confirmation",
+						},
+					});
 				});
-				return sendPage(
-					reply,
-					200,
+				return {
+					statusCode: 200,
 					title,
-					`Спасибо! Приём ${moment} подтверждён. Ждём вас.`,
-					"ok",
-				);
+					message: `Спасибо! Приём ${moment} подтверждён. Ждём вас.`,
+					tone: "ok",
+				};
 			}
 
 			if (expectedAction === "reschedule") {
 				if (appointment.status === "cancelled") {
-					return sendPage(
-						reply,
-						200,
+					return {
+						statusCode: 200,
 						title,
-						`Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
-						"ok",
-					);
+						message: `Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
+						tone: "ok",
+					};
 				}
 
 				const updatedComment = appointment.comment
@@ -326,43 +332,42 @@ export async function registerPublicAppointmentActionRoutes(
 					tx,
 				);
 
-				wsBroker.broadcastToOrganization(payload.organizationId, {
-					type: "APPOINTMENT_UPDATED",
-					payload: {
-						appointmentId: appointment.id,
-						source: "patient_reschedule_request",
-					},
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(payload.organizationId, {
+						type: "APPOINTMENT_UPDATED",
+						payload: {
+							appointmentId: appointment.id,
+							source: "patient_reschedule_request",
+						},
+					});
 				});
 
-				return sendPage(
-					reply,
-					200,
+				return {
+					statusCode: 200,
 					title,
-					`Запрос на перенос приёма ${moment} принят. Администратор свяжется с вами для согласования нового удобного времени.`,
-					"ok",
-				);
+					message: `Запрос на перенос приёма ${moment} принят. Администратор свяжется с вами для согласования нового удобного времени.`,
+					tone: "ok",
+				};
 			}
 
 			if (appointment.status === "cancelled") {
-				return sendPage(
-					reply,
-					200,
+				return {
+					statusCode: 200,
 					title,
-					`Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
-					"ok",
-				);
+					message: `Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
+					tone: "ok",
+				};
 			}
 			if (
 				appointment.status !== "planned" &&
 				appointment.status !== "confirmed"
 			) {
-				return sendPage(
-					reply,
-					409,
+				return {
+					statusCode: 409,
 					title,
-					`Приём ${moment} уже нельзя отменить по ссылке. Позвоните в клинику.`,
-					"warn",
-				);
+					message: `Приём ${moment} уже нельзя отменить по ссылке. Позвоните в клинику.`,
+					tone: "warn",
+				};
 			}
 
 			const cancelled = await withSavepoint(tx, async (spTx) => {
@@ -413,13 +418,12 @@ export async function registerPublicAppointmentActionRoutes(
 			});
 
 			if (!cancelled) {
-				return sendPage(
-					reply,
-					404,
+				return {
+					statusCode: 404,
 					title,
-					"Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
-					"error",
-				);
+					message: "Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
+					tone: "error",
+				};
 			}
 			await markActionCodeUsed(
 				resolved.code,
@@ -435,22 +439,31 @@ export async function registerPublicAppointmentActionRoutes(
 				tx,
 			);
 
-			wsBroker.broadcastToOrganization(payload.organizationId, {
-				type: "APPOINTMENT_UPDATED",
-				payload: {
-					appointmentId: appointment.id,
-					source: "patient_cancellation",
-				},
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(payload.organizationId, {
+					type: "APPOINTMENT_UPDATED",
+					payload: {
+						appointmentId: appointment.id,
+						source: "patient_cancellation",
+					},
+				});
 			});
 
-			return sendPage(
-				reply,
-				200,
+			return {
+				statusCode: 200,
 				title,
-				`Приём ${moment} отменён. Мы получили ваш отказ; при необходимости администратор свяжется с вами для переноса.`,
-				"ok",
-			);
+				message: `Приём ${moment} отменён. Мы получили ваш отказ; при необходимости администратор свяжется с вами для переноса.`,
+				tone: "ok",
+			};
 		});
+
+		return sendPage(
+			reply,
+			outcome.statusCode,
+			outcome.title,
+			outcome.message,
+			outcome.tone,
+		);
 	};
 
 	definePublicRoute(app, {
