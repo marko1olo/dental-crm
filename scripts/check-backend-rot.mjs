@@ -4,27 +4,34 @@
  *
  * AST-инквизитор скрытой гнили бэкенда (`apps/api/src`, `packages/shared/src`).
  * Ловит то, что компилятор `tsc` не видит:
- *   - вызов глобального `db.*` внутри `tx` (self-deadlock узкого пула PG18),
- *   - внешний `fetch()` / `readFileSync` внутри открытой PG-транзакции,
- *   - `SET session_replication_role` (`42501` в бою на PG18),
- *   - `FOR UPDATE` без `ORDER BY` (дедлоки `40P01`),
- *   - `.toISOString().slice(0, 10)` в роутах/сервисах (сдвиг дат по UTC),
- *   - `NODE_ENV === "test"` обходы авторизации/токенов в боевом коде,
- *   - неограниченные `select().from(...)` без `.where`/`.limit` в роутах.
- *
- * ПО УМОЛЧАНИЮ — ЖЁСТКИЙ РЕЖИМ: при любом дефекте падает с Exit Code 1 и печатает
- * подробный комментарий каждому работнику, почему это брак и как чинить по уму!
+ *   - 14 строгих базовых правил (строго 0 дефектов: self-deadlock `db.*` в `tx`, I/O внутри TX,
+ *     `session_replication_role`, `FOR UPDATE` без `ORDER BY`, UTC-сдвиг дат, `NODE_ENV==='test'`,
+ *     безлимитные SELECT, SQLi интерполяция, `fetch` без `AbortSignal`, `setInterval` без `.unref()`,
+ *     float `*100`/`/100`, `INNER JOIN` в деньгах, безлимитный `Map`/`Set`, ложный `200` после rollback);
+ *   - 5 правил глубокого аудита (Ratchet через `scripts/config/backend-rot-baseline.json`: не растут вверх
+ *     и монотонно выжигаются до 0: post-commit WS/SMS/TG/KKT внутри TX, прямое чтение `x-organization-id`/
+ *     `x-clinic-id`, тихий `.limit(1)` автоподбор сущности, незапечатанные Zod-схемы без `.strict()`,
+ *     `Math.max(0, ...)` на балансе/выплате, скрывающий перенос отрицательного долга).
  *
  * Использование:
- *   node scripts/check-backend-rot.mjs                # Строгий прогон (Exit 1 при > 0 дефектов)
- *   node scripts/check-backend-rot.mjs --list <rule>  # Все срабатывания по одному правилу
- *   node scripts/check-backend-rot.mjs --report-only  # Только сводка (без exit 1, для обзора)
+ *   node scripts/check-backend-rot.mjs                  # Базовые 14 = строго 0; 5 новых <= baseline (ratchet)
+ *   node scripts/check-backend-rot.mjs --strict         # Строгий 0 для ВСЕХ 19 правил
+ *   node scripts/check-backend-rot.mjs --ratchet        # Сверка + автоматическая затяжка потолков вниз
+ *   node scripts/check-backend-rot.mjs --write-baseline # Зафиксировать актуальный срез потолков для 5 миграционных правил
+ *   node scripts/check-backend-rot.mjs --list <rule>    # Все срабатывания [ФАЙЛ:СТРОКА] с подробным разбором
+ *   node scripts/check-backend-rot.mjs --report-only    # Только сводка (без exit 1, для ручной разведки)
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BACKEND_ROT_GUIDANCE, BACKEND_ROT_RULE_KEYS, scanBackendRotAst } from "./lib/backend-rot-rules.mjs";
+import {
+	BACKEND_ROT_BASE_RULE_KEYS,
+	BACKEND_ROT_GUIDANCE,
+	BACKEND_ROT_MIGRATION_RULE_KEYS,
+	BACKEND_ROT_RULE_KEYS,
+	scanBackendRotAst,
+} from "./lib/backend-rot-rules.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -33,6 +40,8 @@ const repoRoot = resolve(__dirname, "..");
 
 const SCAN_DIRS = [join(repoRoot, "apps", "api", "src"), join(repoRoot, "packages", "shared", "src")];
 const SKIP_DIRS = new Set(["node_modules", "dist", "__tests__", "tests", "scratch", "seeds", "migrations"]);
+const BASELINE_PATH = join(__dirname, "config", "backend-rot-baseline.json");
+const MIGRATION_RULE_SET = new Set(BACKEND_ROT_MIGRATION_RULE_KEYS);
 
 function collectBackendFiles(dir) {
 	const results = [];
@@ -64,9 +73,67 @@ export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) 
 	return { scannedFiles: files.length, counts, findings };
 }
 
+function buildBaselineLimits(counts) {
+	const limits = {};
+	for (const rule of BACKEND_ROT_BASE_RULE_KEYS) {
+		limits[rule] = 0;
+	}
+	for (const rule of BACKEND_ROT_MIGRATION_RULE_KEYS) {
+		limits[rule] = counts[rule] || 0;
+	}
+	return limits;
+}
+
+export function evaluateBackendRotRatchet(counts, baselineLimits, options = {}) {
+	const isStrict = Boolean(options.isStrict);
+	const isRatchetMode = Boolean(options.isRatchetMode);
+	const noTighten = Boolean(options.noTighten);
+	const nextLimits = { ...(baselineLimits || {}) };
+	const regressions = [];
+	const tightened = [];
+	let baseDebt = 0;
+	let migrationDebt = 0;
+
+	const getRuleLimit = (rule) => {
+		if (!MIGRATION_RULE_SET.has(rule)) return 0;
+		return isStrict ? 0 : (baselineLimits?.[rule] ?? 0);
+	};
+
+	for (const rule of BACKEND_ROT_RULE_KEYS) {
+		const actual = counts[rule] || 0;
+		const limit = getRuleLimit(rule);
+		if (MIGRATION_RULE_SET.has(rule)) {
+			migrationDebt += actual;
+		} else {
+			baseDebt += actual;
+		}
+
+		if (actual > limit) {
+			regressions.push({ rule, actual, limit });
+		} else if (isRatchetMode && MIGRATION_RULE_SET.has(rule) && actual < limit && !noTighten) {
+			nextLimits[rule] = actual;
+			tightened.push({ rule, prev: limit, actual });
+		}
+	}
+
+	return {
+		ok: regressions.length === 0,
+		regressions,
+		tightened,
+		nextLimits,
+		baseDebt,
+		migrationDebt,
+		getRuleLimit,
+	};
+}
+
 function main() {
 	const args = process.argv.slice(2);
 	const reportOnly = args.includes("--report-only");
+	const isStrict = args.includes("--strict") || args.includes("--migration-strict");
+	const isRatchetMode = args.includes("--ratchet");
+	const writeBaseline = args.includes("--write-baseline");
+	const noTighten = args.includes("--no-tighten");
 	const listIdx = args.indexOf("--list");
 	const listRule = listIdx >= 0 ? args[listIdx + 1] : null;
 
@@ -77,41 +144,100 @@ function main() {
 	if (listRule) {
 		const matching = scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== BACKEND ROT FINDINGS: ${listRule} (${matching.length}) ===`);
-		console.log(`ПОЧЕМУ ЭТО БРАК: ${BACKEND_ROT_GUIDANCE[listRule] || ""}\n`);
+		console.log(`РАЗБОР И РЕЦЕПТ ФИКСА: ${BACKEND_ROT_GUIDANCE[listRule] || ""}\n`);
 		for (const f of matching) {
 			console.log(`  - ${f.file}:${f.line} -> ${f.snippet}`);
 		}
 		return;
 	}
 
-	let total = 0;
+	if (writeBaseline) {
+		mkdirSync(dirname(BASELINE_PATH), { recursive: true });
+		const payload = {
+			version: 1,
+			description:
+				"DENTE Backend AST Rot Ratchet (14 base rules strictly 0; 5 deep-audit migration rules only decrease toward 0).",
+			updatedAt: new Date().toISOString(),
+			limits: buildBaselineLimits(scan.counts),
+		};
+		writeFileSync(BASELINE_PATH, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+		console.log(`✅ Baseline written to ${relative(repoRoot, BASELINE_PATH)} (${elapsedSec}s):`);
+		console.log(payload.limits);
+		return;
+	}
+
+	let baseline = { limits: Object.fromEntries(BACKEND_ROT_RULE_KEYS.map((k) => [k, 0])) };
+	if (existsSync(BASELINE_PATH)) {
+		baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
+	}
+
+	const evaluation = evaluateBackendRotRatchet(scan.counts, baseline.limits, {
+		isStrict,
+		isRatchetMode,
+		noTighten,
+	});
+	const { regressions, tightened, nextLimits, migrationDebt, getRuleLimit: ruleLimit } = evaluation;
+
+	if (tightened.length > 0 && existsSync(BASELINE_PATH)) {
+		baseline.limits = nextLimits;
+		baseline.updatedAt = new Date().toISOString();
+		writeFileSync(BASELINE_PATH, `${JSON.stringify(baseline, null, 2)}\n`, "utf8");
+	}
+
 	console.log(`\n================================================================`);
 	console.log(`DENTE CRM — BACKEND AST ROT INQUISITION (PG18 / TX / AUTH / TZ)`);
 	console.log(`================================================================`);
 	console.log(`Scanned TypeScript files: ${scan.scannedFiles} | Time: ${elapsedSec}s`);
 	for (const rule of BACKEND_ROT_RULE_KEYS) {
-		const count = scan.counts[rule] || 0;
-		total += count;
-		console.log(`  ${rule.padEnd(32)} ${count === 0 ? "✅ 0" : `❌ ${count}`}`);
+		const actual = scan.counts[rule] || 0;
+		const limit = ruleLimit(rule);
+		const tag =
+			actual > limit
+				? `❌ REGRESS (${actual}/${limit})`
+				: actual === 0
+					? "✅ 0"
+					: `⚠️ ${actual}/${limit}`;
+		console.log(`  ${rule.padEnd(36)} ${tag}`);
 	}
 	console.log(`================================================================`);
 
-	if (total > 0) {
-		console.error(`\n🚨 СТОП! В БЭКЕНДЕ ВСКРЫТО ${total} СКРЫТЫХ БАГОВ И МИН ЗАМЕДЛЕННОГО ДЕЙСТВИЯ:\n`);
-		for (const f of scan.findings.slice(0, 40)) {
+	if (tightened.length > 0) {
+		console.log(
+			`🔒 Backend Rot Ratchet tightened (${tightened.map((t) => `${t.rule}: ${t.prev}->${t.actual}`).join(", ")})`,
+		);
+	}
+
+	if (regressions.length > 0) {
+		const regRules = new Set(regressions.map((r) => r.rule));
+		const regFindings = scan.findings.filter((f) => regRules.has(f.rule));
+		console.error(
+			`\n🚨 СТОП! В БЭКЕНДЕ ПРОБИТ ПОТОЛОК ГНИЛИ: ${regFindings.length} СРАБАТЫВАНИЙ В ${regressions.length} ПРАВИЛАХ (${regressions.map((r) => `${r.rule}: ${r.actual}>${r.limit}`).join(", ")}):\n`,
+		);
+		for (const f of regFindings.slice(0, 40)) {
 			console.error(`  ✗ ${f.file}:${f.line} [${f.rule}]`);
-			console.error(`    КОММЕНТАРИЙ РАБОТНИКУ: ${f.message}`);
+			console.error(`    ДИАГНОЗ И РЕЦЕПТ: ${f.message}`);
 			console.error(`    Код: ${f.snippet}\n`);
 		}
-		if (scan.findings.length > 40) {
-			console.error(`  ... и ещё ${scan.findings.length - 40} срабатываний. Смотри всё: node scripts/check-backend-rot.mjs --list <rule>\n`);
+		if (regFindings.length > 40) {
+			console.error(
+				`  ... и ещё ${regFindings.length - 40} срабатываний. Смотри всё: node scripts/check-backend-rot.mjs --list <rule>\n`,
+			);
 		}
 		printFailureManifesto("BACKEND_ROT_INQUISITION", {
-			details: `Найдено ${total} архитектурных дефектов в ${scan.scannedFiles} файлах бэкенда. Никаких костылей — исправляй корень транзакций, таймзон и БД-запросов!`,
+			details: `Пробиты лимиты: ${regressions.map((r) => `${r.rule} (${r.actual} > ${r.limit})`).join("; ")} в ${scan.scannedFiles} файлах бэкенда. Запрещено подкручивать baseline вверх — чини корень!`,
 		});
 		if (!reportOnly) process.exit(1);
+	} else if (migrationDebt > 0) {
+		console.log(
+			`\n🧹 BOY-SCOUT BACKEND MANDATE: 14 базовых правил = 0, но в легаси-коде остаётся ${migrationDebt} ед. долга по новым правилам глубокого аудита.`,
+		);
+		console.log(
+			`   Смотри координаты [ФАЙЛ:СТРОКА]: node scripts/check-backend-rot.mjs --list <rule> и затягивай потолок (--ratchet)!\n`,
+		);
 	} else {
-		console.log(`\n✅ [BACKEND ROT OK] Все ${scan.scannedFiles} файлов бэкенда прошли строгий AST-допрос чисто.\n`);
+		console.log(
+			`\n✅ [BACKEND ROT OK] Все ${scan.scannedFiles} файлов бэкенда прошли строгий AST-допрос чисто (0 базовых и 0 миграционных дефектов).\n`,
+		);
 	}
 }
 

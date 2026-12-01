@@ -2,13 +2,13 @@
  * Bounded Map with optional TTL and byte-budget eviction (FIFO/LRU-by-refresh).
  * Uses Map insertion order: `get()` can optionally refresh recency (`touchOnGet`).
  */
-export interface BoundedTtlMapOptions<V> {
+export interface BoundedTtlMapOptions<V, K = unknown> {
   maxEntries: number;
   ttlMs?: number | undefined;
   maxBytes?: number | undefined;
   sizeOf?: ((value: V) => number) | undefined;
   touchOnGet?: boolean | undefined;
-  onEvict?: ((key: unknown, value: V, reason: "ttl" | "capacity" | "bytes" | "clear") => void) | undefined;
+  onEvict?: ((key: K, value: V, reason: "ttl" | "capacity" | "bytes" | "clear") => void) | undefined;
 }
 
 interface EntryWrapper<V> {
@@ -29,16 +29,14 @@ export class BoundedTtlMap<K, V> {
     | undefined;
   private totalBytes = 0;
 
-  constructor(options: BoundedTtlMapOptions<V>) {
+  constructor(options: BoundedTtlMapOptions<V, K>) {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries));
     this.ttlMs = options.ttlMs !== undefined && options.ttlMs > 0 ? options.ttlMs : undefined;
     this.maxBytes =
       options.maxBytes !== undefined && options.maxBytes > 0 ? options.maxBytes : undefined;
     this.sizeOf = options.sizeOf;
     this.touchOnGet = options.touchOnGet ?? true;
-    this.onEvict = options.onEvict as
-      | ((key: K, value: V, reason: "ttl" | "capacity" | "bytes" | "clear") => void)
-      | undefined;
+    this.onEvict = options.onEvict;
   }
 
   get size(): number {
@@ -129,7 +127,7 @@ export class BoundedTtlMap<K, V> {
   }
 
   pruneExpired(now = Date.now()): number {
-    if (this.ttlMs === undefined && this.store.size === 0) return 0;
+    if (this.store.size === 0) return 0;
     let removed = 0;
     for (const [k, entry] of this.store.entries()) {
       if (entry.expiresAt > 0 && now >= entry.expiresAt) {
@@ -161,6 +159,10 @@ export class BoundedTtlMap<K, V> {
   keys(): K[] {
     this.pruneExpired();
     return Array.from(this.store.keys());
+  }
+
+  [Symbol.iterator](): IterableIterator<[K, V]> {
+    return this.entries().values();
   }
 
   private deleteEntry(

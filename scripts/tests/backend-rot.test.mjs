@@ -1,26 +1,45 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { BACKEND_ROT_RULE_KEYS, scanBackendRotAst } from "../lib/backend-rot-rules.mjs";
+import {
+	BACKEND_ROT_BASE_RULE_KEYS,
+	BACKEND_ROT_GUIDANCE,
+	BACKEND_ROT_MIGRATION_RULE_KEYS,
+	BACKEND_ROT_RULE_KEYS,
+	scanBackendRotAst,
+} from "../lib/backend-rot-rules.mjs";
+import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
 
-test("Backend AST rot inquisitor catches tx->global db, fetch inside tx, replica role, unsorted FOR UPDATE, UTC slice, test-env bypass, unbounded select", () => {
+test("Backend AST rot inquisitor catches all 19 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
 	const rottenApiRoute = `
 		export function registerBadRoutes(app) {
-			app.get("/api/patients/bad", async () => {
+			app.get("/api/patients/bad", async (request) => {
+				const orgSpoof = request.headers["x-organization-id"];
 				const rows = await db.select().from(patients);
-				return rows;
+				const randomPatient = await db.select().from(patients).where(eq(patients.organizationId, orgSpoof)).limit(1);
+				return { rows, randomPatient };
 			});
 		}
-		export async function runBrokenTx(patientId: string) {
+
+		const badMutationBodySchema = z.object({
+			patientId: z.string().uuid(),
+		});
+
+		export async function runBrokenTx(patientId: string, orgId: string) {
 			return db.transaction(async (tx) => {
 				const rows = await db.select().from(patients);
 				await tx.execute("SELECT * FROM invoices WHERE patient_id = '1' FOR UPDATE");
 				await tx.execute(sql.raw(\`SELECT * FROM invoices WHERE id = '\${patientId}'\`));
 				await fetch("https://example.org/hook");
+				wsBroker.broadcastToOrganization(orgId, { type: "PHANTOM_EVENT" });
 				if (process.env.NODE_ENV === "test") return { ok: true };
 				return rows;
 			});
 		}
+
 		export function brokenDateKey(d: Date) {
 			return d.toISOString().slice(0, 10);
 		}
@@ -29,6 +48,9 @@ test("Backend AST rot inquisitor catches tx->global db, fetch inside tx, replica
 		}
 		export function computeBrokenKop(amountRub: number) {
 			return amountRub * 100;
+		}
+		export function computeBrokenPayout(payout: number) {
+			return Math.max(0, payout);
 		}
 		export function brokenPayrollQuery(tx: any) {
 			return tx.select().from(payments).innerJoin(visits, eq(payments.visitId, visits.id));
@@ -48,21 +70,100 @@ test("Backend AST rot inquisitor catches tx->global db, fetch inside tx, replica
 	const findings = scanBackendRotAst("apps/api/src/routes/payroll/badRoute.ts", rottenApiRoute);
 	const rules = new Set(findings.map((f) => f.rule));
 	for (const expected of BACKEND_ROT_RULE_KEYS) {
-		assert.ok(rules.has(expected), `Backend AST inquisitor missed rot rule: ${expected}. Found: ${[...rules].join(", ")}`);
+		assert.ok(
+			rules.has(expected),
+			`Backend AST inquisitor missed rot rule: ${expected}. Found: ${[...rules].join(", ")}`,
+		);
+	}
+
+	for (const rule of BACKEND_ROT_RULE_KEYS) {
+		const guidance = BACKEND_ROT_GUIDANCE[rule] ?? "";
+		assert.ok(
+			guidance.includes("[ЧТО НАРУШЕНО]") &&
+				guidance.includes("[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ]") &&
+				guidance.includes("[КАК ЧИНИТЬ]"),
+			`Guidance for rule "${rule}" must contain structured Russian explanation [ЧТО НАРУШЕНО] -> [ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] -> [КАК ЧИНИТЬ]. Got: ${guidance}`,
+		);
 	}
 });
 
-test("Backend AST rot inquisitor produces ZERO false positives on clean tx, timed fetch outside tx, unref timer, ORDER BY FOR UPDATE and clinicTimezone formatting", () => {
+test("Backend AST rot inquisitor catches post_commit_side_effect_inside_tx across defineTenantMutation, SMS, Telegram, and KKT", () => {
+	const rottenSideEffects = `
+		export function registerRottenMutations(app) {
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad-side-effect",
+				permission: "finance.write",
+				bodySchema: z.object({ phone: z.string() }).strict(),
+				handler: async ({ tx, organizationId, body }) => {
+					await sendSms(body.phone, "Оплачено", organizationId);
+					await sendTelegramTextMessage({ chatId: "1", text: "Оплачено" });
+					await LanKktDriverService.printFiscalReceipt({ totalKopecks: 100 });
+					return { ok: true };
+				},
+			});
+		}
+	`;
+	const findings = scanBackendRotAst(
+		"apps/api/src/routes/cashbox/rottenSideEffect.ts",
+		rottenSideEffects,
+	);
+	const hits = findings.filter((f) => f.rule === "post_commit_side_effect_inside_tx");
+	assert.equal(hits.length, 3, `Expected 3 side-effect hits inside defineTenantMutation TX, got ${hits.length}`);
+});
+
+test("Backend AST rot inquisitor produces ZERO false positives on clean code (onTenantTxCommit, strict Zod, paired debt clamp, ID-scoped limit(1))", () => {
 	const cleanApiService = `
-		export async function cleanService(patientId: string) {
+		const cleanBodySchema = z.object({
+			patientId: z.string().uuid(),
+			clinicId: z.string().uuid().optional(),
+		}).strict();
+
+		const cleanWebhookPayloadSchema = z.object({
+			event: z.string(),
+		}).passthrough();
+
+		export const routeSchemaMeta = {
+			headers: {
+				type: "object",
+				properties: {
+					"x-organization-id": { type: "string" },
+				},
+			},
+		};
+
+		export async function cleanService(orgId: string, patientId: string, requestIdHeader: string) {
 			const meta = await fetch("https://api.example.org/ping", { signal: AbortSignal.timeout(5000) });
 			const t = setInterval(() => {}, 60000);
 			t.unref();
-			return db.transaction(async (tx) => {
+			const result = await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.execute("SELECT id FROM invoices WHERE patient_id = $1 ORDER BY id ASC FOR UPDATE");
-				return tx.select().from(patients).where(eq(patients.id, patientId)).limit(20);
+				const [patient] = await tx
+					.select()
+					.from(patients)
+					.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
+					.limit(1);
+				const [firstDoctor] = await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(eq(users.organizationId, orgId))
+					.orderBy(asc(users.createdAt), asc(users.id))
+					.limit(1);
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(orgId, { type: "PATIENT_UPDATED", payload: { patientId } });
+				});
+				return { patient, firstDoctor, meta, requestIdHeader };
 			});
+			wsBroker.broadcastToOrganization(orgId, { type: "AFTER_COMMIT_OK" });
+			return result;
 		}
+
+		export function computeSignedPayrollSplit(signedNetBalanceKop: number) {
+			const negativeCarryOverKop = signedNetBalanceKop < 0 ? -signedNetBalanceKop : 0;
+			const mainPayoutKop = Math.max(0, signedNetBalanceKop);
+			return { mainPayoutKop, negativeCarryOverKop };
+		}
+
 		export function computeLegitPercentages(grossMarginKop: number, revenueKop: number) {
 			const pct1 = (grossMarginKop / revenueKop) * 100;
 			const pct2 = Math.round((Number(grossMarginKop) * 100) / Number(revenueKop));
@@ -72,5 +173,74 @@ test("Backend AST rot inquisitor produces ZERO false positives on clean tx, time
 	`;
 
 	const findings = scanBackendRotAst("apps/api/src/routes/billing/cleanRoute.ts", cleanApiService);
-	assert.deepEqual(findings, [], `Unexpected false positives: ${JSON.stringify(findings)}`);
+	assert.deepEqual(findings, [], `Unexpected false positives: ${JSON.stringify(findings, null, 2)}`);
+});
+
+test("scanBackendRotTree scans temp workspace accurately across base and migration rules", () => {
+	const tmpDir = mkdtempSync(join(tmpdir(), "dente-rot-tree-"));
+	try {
+		const routeDir = join(tmpDir, "apps", "api", "src", "routes");
+		const sharedDir = join(tmpDir, "packages", "shared", "src");
+		mkdirSync(routeDir, { recursive: true });
+		mkdirSync(sharedDir, { recursive: true });
+		writeFileSync(
+			join(routeDir, "sample.ts"),
+			`
+			export const badBodySchema = z.object({ x: z.string() });
+			export function readHeader(request: any) { return request.headers["x-clinic-id"]; }
+			`,
+			"utf8",
+		);
+		const scan = scanBackendRotTree([routeDir, sharedDir], tmpDir);
+		assert.equal(scan.scannedFiles, 1);
+		assert.equal(scan.counts.unsealed_mutation_zod_schema, 1);
+		assert.equal(scan.counts.unvalidated_org_header_in_prod, 1);
+		for (const baseRule of BACKEND_ROT_BASE_RULE_KEYS) {
+			assert.equal(scan.counts[baseRule], 0);
+		}
+		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 5);
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migration rules, and tightens downwards", () => {
+	const baseLimits = {
+		...Object.fromEntries(BACKEND_ROT_BASE_RULE_KEYS.map((k) => [k, 0])),
+		post_commit_side_effect_inside_tx: 10,
+		unvalidated_org_header_in_prod: 2,
+		silent_limit_one_entity_fallback: 3,
+		unsealed_mutation_zod_schema: 14,
+		zero_clamp_hides_negative_balance: 4,
+	};
+
+	// 1. Regression on base rule even if baseline was tampered > 0
+	const tamperedLimits = { ...baseLimits, tx_calls_global_db: 99 };
+	const baseReg = evaluateBackendRotRatchet({ ...baseLimits, tx_calls_global_db: 1 }, tamperedLimits);
+	assert.equal(baseReg.ok, false, "Базовое правило обязано быть строго 0 даже при подкрученном baseline");
+	assert.equal(baseReg.regressions[0]?.rule, "tx_calls_global_db");
+
+	// 2. Regression on migration rule above ceiling
+	const migReg = evaluateBackendRotRatchet(
+		{ ...baseLimits, unsealed_mutation_zod_schema: 15 },
+		baseLimits,
+	);
+	assert.equal(migReg.ok, false);
+	assert.deepEqual(migReg.regressions, [{ rule: "unsealed_mutation_zod_schema", actual: 15, limit: 14 }]);
+
+	// 3. Tightening downwards in ratchet mode
+	const tightened = evaluateBackendRotRatchet(
+		{ ...baseLimits, unsealed_mutation_zod_schema: 11, unvalidated_org_header_in_prod: 0 },
+		baseLimits,
+		{ isRatchetMode: true },
+	);
+	assert.equal(tightened.ok, true);
+	assert.equal(tightened.nextLimits.unsealed_mutation_zod_schema, 11);
+	assert.equal(tightened.nextLimits.unvalidated_org_header_in_prod, 0);
+	assert.equal(tightened.tightened.length, 2);
+
+	// 4. Strict mode forces 0 on migration rules too
+	const strictFail = evaluateBackendRotRatchet(baseLimits, baseLimits, { isStrict: true });
+	assert.equal(strictFail.ok, false);
+	assert.equal(strictFail.regressions.length, 5);
 });

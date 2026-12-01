@@ -3,9 +3,10 @@ import type { VendorProfile } from "../types.js";
 export const identProfile: VendorProfile = {
 	code: "ident",
 	title: "IDENT",
-	note: "Российская стоматологическая система; выгрузка обычно в XLSX либо в DBF из старых версий.",
+	note: "Российская стоматологическая система на Microsoft SQL Server (.mdf/.bak, WPF-клиент + IDENT.Xray); выгрузка через Read-Only MS SQL или отчёты XLSX/CSV.",
 	tableHints: {
 		patient: [
+			"persons",
 			"patient",
 			"patients",
 			"пациент",
@@ -13,15 +14,58 @@ export const identProfile: VendorProfile = {
 			"klient",
 			"клиенты",
 		],
-		appointment: ["priem", "приемы", "raspisanie", "расписание", "visit"],
-		payment: ["oplata", "оплаты", "platezh", "платежи", "kassa", "касса"],
-		service: ["uslugi", "услуги", "price", "прайс", "nomenklatura", "номенклатура", "прейскурант"],
-		visit: ["priem", "приемы", "ambulatory", "амбулаторная", "карта", "дневник", "осмотр"],
+		doctor: ["doctors", "staff", "employees", "врачи", "сотрудники"],
+		appointment: [
+			"receptions",
+			"ident_tickets",
+			"ident_intervals",
+			"priem",
+			"приемы",
+			"raspisanie",
+			"расписание",
+			"visit",
+		],
+		payment: [
+			"bills",
+			"payments",
+			"oplata",
+			"оплаты",
+			"platezh",
+			"платежи",
+			"kassa",
+			"касса",
+		],
+		service: [
+			"orders",
+			"services",
+			"uslugi",
+			"услуги",
+			"price",
+			"прайс",
+			"nomenklatura",
+			"номенклатура",
+			"прейскурант",
+		],
+		visit: [
+			"receptions",
+			"orders",
+			"priem",
+			"приемы",
+			"ambulatory",
+			"амбулаторная",
+			"карта",
+			"дневник",
+			"осмотр",
+		],
 	},
 	rules: {
 		patient: [
 			{
 				columns: [
+					"idpatient",
+					"patientid",
+					"idperson",
+					"personid",
 					"kod",
 					"код",
 					"id",
@@ -30,6 +74,7 @@ export const identProfile: VendorProfile = {
 					"код пациента",
 					"номер карты",
 					"nomerkarty",
+					"cardnumber",
 				],
 				targetField: "patient.externalId",
 			},
@@ -41,6 +86,7 @@ export const identProfile: VendorProfile = {
 					"pacient",
 					"пациент",
 					"полное имя",
+					"fullname",
 				],
 				targetField: "patient.fullName",
 			},
@@ -70,6 +116,7 @@ export const identProfile: VendorProfile = {
 			},
 			{
 				columns: [
+					"mobilephone",
 					"telefon",
 					"телефон",
 					"phone",
@@ -81,6 +128,8 @@ export const identProfile: VendorProfile = {
 			},
 			{
 				columns: [
+					"homephone",
+					"workphone",
 					"telefon2",
 					"телефон2",
 					"доптелефон",
@@ -108,17 +157,43 @@ export const identProfile: VendorProfile = {
 					"комментарий",
 					"note",
 					"notes",
+					"comment",
 				],
 				targetField: "patient.notes",
 			},
 		],
+		doctor: [
+			{
+				columns: ["iddoctor", "doctorid", "idperson", "personid", "kod", "id"],
+				targetField: "doctor.externalId",
+			},
+			{
+				columns: ["fio", "фио", "fullname", "vrach", "врач", "doctor"],
+				targetField: "doctor.fullName",
+			},
+			{
+				columns: ["specialty", "speciality", "специальность", "должность"],
+				targetField: "doctor.specialty",
+			},
+			{
+				columns: ["phone", "mobilephone", "телефон"],
+				targetField: "doctor.phone",
+			},
+			{
+				columns: ["email", "почта"],
+				targetField: "doctor.email",
+			},
+		],
 		appointment: [
 			{
-				columns: ["kod", "код", "id"],
+				columns: ["idreception", "receptionid", "kod", "код", "id"],
 				targetField: "appointment.externalId",
 			},
 			{
 				columns: [
+					"idpatient",
+					"patientid",
+					"idperson",
 					"kodpacienta",
 					"код пациента",
 					"idpat",
@@ -128,11 +203,21 @@ export const identProfile: VendorProfile = {
 				targetField: "appointment.patientRef",
 			},
 			{
-				columns: ["vrach", "врач", "doctor", "kodvracha", "код врача"],
+				columns: [
+					"iddoctor",
+					"doctorid",
+					"vrach",
+					"врач",
+					"doctor",
+					"kodvracha",
+					"код врача",
+				],
 				targetField: "appointment.doctorRef",
 			},
 			{
 				columns: [
+					"planstart",
+					"factstart",
 					"datapriema",
 					"дата приема",
 					"data",
@@ -144,7 +229,7 @@ export const identProfile: VendorProfile = {
 				targetField: "appointment.startsAt",
 			},
 			{
-				columns: ["konec", "конец", "окончание", "enddate"],
+				columns: ["planend", "factend", "konec", "конец", "окончание", "enddate"],
 				targetField: "appointment.endsAt",
 			},
 			{
@@ -165,21 +250,57 @@ export const identProfile: VendorProfile = {
 			},
 		],
 		payment: [
-			{ columns: ["kod", "код", "id"], targetField: "payment.externalId" },
 			{
-				columns: ["kodpacienta", "код пациента", "pacient", "пациент"],
+				columns: ["idpayment", "paymentid", "idbill", "billid", "kod", "код", "id"],
+				targetField: "payment.externalId",
+			},
+			{
+				columns: [
+					"idpatient",
+					"patientid",
+					"idperson",
+					"kodpacienta",
+					"код пациента",
+					"pacient",
+					"пациент",
+				],
 				targetField: "payment.patientRef",
 			},
 			{
-				columns: ["summa", "сумма", "amount", "оплачено", "koplate"],
+				columns: ["idreception", "receptionid", "idorder", "orderid"],
+				targetField: "payment.visitRef",
+			},
+			{
+				columns: [
+					"paymentsum",
+					"paysum",
+					"billsum",
+					"sum",
+					"paid",
+					"summa",
+					"сумма",
+					"amount",
+					"оплачено",
+					"koplate",
+				],
 				targetField: "payment.amountRub",
 			},
 			{
-				columns: ["dataoplaty", "дата оплаты", "data", "дата"],
+				columns: [
+					"paydate",
+					"paiddate",
+					"billdate",
+					"dataoplaty",
+					"дата оплаты",
+					"data",
+					"дата",
+				],
 				targetField: "payment.paidAt",
 			},
 			{
 				columns: [
+					"paymenttype",
+					"paytype",
 					"vidoplaty",
 					"вид оплаты",
 					"sposob",
@@ -189,7 +310,7 @@ export const identProfile: VendorProfile = {
 				targetField: "payment.method",
 			},
 			{
-				columns: ["primechanie", "примечание", "коммент", "назначение"],
+				columns: ["primechanie", "примечание", "коммент", "назначение", "comment"],
 				targetField: "payment.note",
 			},
 		],

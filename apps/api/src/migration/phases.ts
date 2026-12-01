@@ -6,6 +6,7 @@ import {
 	type MigrationReconciliationReport,
 	type MigrationTargetField,
 	migrationEntityKindTitles,
+	toExactKopecks,
 } from "@dental/shared";
 import { maskValueShape, profileTable } from "./columnProfile.js";
 import { naturalKeyFor } from "./recordResolution.js";
@@ -28,6 +29,11 @@ import {
 	STAGING_PAGE_SIZE,
 	updateRun,
 } from "./runStore.js";
+import {
+	extractPersistedSourceMoneyKopecks,
+	StreamingSourceMoneyAccumulator,
+	type StreamingSourceMoneyMeta,
+} from "./sourceMoney.js";
 import {
 	detectSourceShape,
 	type SourceShape,
@@ -316,10 +322,26 @@ export async function mapRunPhase(
 // Фаза 2: укладка в стейджинг потоком
 // ---------------------------------------------------------------------------
 
+export interface MigrationMappingSnapshotWithStreamingMoney
+	extends MigrationMappingSnapshot {
+	streamingSourceMoney?: StreamingSourceMoneyMeta | undefined;
+}
+
 export interface StagePhaseResult {
 	sourceRows: number;
 	stagedRows: number;
 	quarantinedRows: number;
+	sourceMoneyTotalKopecks: bigint | null;
+}
+
+function readOptionalString(value: unknown): string | undefined {
+	return typeof value === "string" ? value : undefined;
+}
+
+function readOptionalNumber(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isFinite(value)
+		? value
+		: undefined;
 }
 
 /**
@@ -351,12 +373,18 @@ export async function stageRunPhase(
 		fileName: run.uploadFileName ?? run.sourceName,
 		byteSize: run.sourceBytes ?? 0,
 		forcedKind: undefined,
+		...(mapping.sourceTable ? { preferredTable: mapping.sourceTable } : {}),
 	});
 
 	const profiles = profileTable(shape.columns, shape.sampleRows);
 	const dateHints = new Map<string, DateFormatHint>(
 		profiles.map((profile) => [profile.name, profile.dateHint]),
 	);
+
+	const amountColumn =
+		mapping.columns.find((col) => col.targetField === "payment.amountRub")
+			?.sourceColumn ?? null;
+	const moneyAccumulator = new StreamingSourceMoneyAccumulator(amountColumn);
 
 	let sourceRows = 0;
 
@@ -366,6 +394,8 @@ export async function stageRunPhase(
 		shape,
 		batchRows: STAGE_BATCH_ROWS,
 	})) {
+		moneyAccumulator.addBatch(batch.columns, batch.rows);
+
 		const staged = await stageRows({
 			runId: context.runId,
 			organizationId: context.organizationId,
@@ -386,20 +416,21 @@ export async function stageRunPhase(
 			naturalKeyOf: (transformed) => {
 				// В бизнес-ключ идёт только календарная часть: правка времени в старой
 				// системе между выгрузками не должна давать другой ключ.
-				const rawDate = (transformed.values.date ??
-					transformed.values.paidAt ??
-					transformed.values.startsAt) as string | undefined;
+				const rawDate =
+					readOptionalString(transformed.values.date) ??
+					readOptionalString(transformed.values.paidAt) ??
+					readOptionalString(transformed.values.startsAt);
 				return naturalKeyFor(mapping.entityKind, {
-					externalId: transformed.values.externalId as string | undefined,
-					fullName: (transformed.values.fullName ?? transformed.values.name) as
-						| string
-						| undefined,
-					phone: transformed.values.phone as string | undefined,
-					birthDate: transformed.values.birthDate as string | undefined,
+					externalId: readOptionalString(transformed.values.externalId),
+					fullName:
+						readOptionalString(transformed.values.fullName) ??
+						readOptionalString(transformed.values.name),
+					phone: readOptionalString(transformed.values.phone),
+					birthDate: readOptionalString(transformed.values.birthDate),
 					date: rawDate ? dateOnlyPart(rawDate) : undefined,
-					amountRub: transformed.values.amountRub as number | undefined,
-					patientKey: transformed.values.patientRef as string | undefined,
-					toothCode: transformed.values.toothCode as string | undefined,
+					amountRub: readOptionalNumber(transformed.values.amountRub),
+					patientKey: readOptionalString(transformed.values.patientRef),
+					toothCode: readOptionalString(transformed.values.toothCode),
 				});
 			},
 		});
@@ -423,6 +454,22 @@ export async function stageRunPhase(
 		);
 	}
 
+	const moneySummary = moneyAccumulator.finalize();
+	const updatedWarnings = [...mapping.warnings];
+	if (moneySummary.meta.unreadableCells > 0 && moneySummary.meta.amountColumn) {
+		const warning =
+			`В колонке сумм «${moneySummary.meta.amountColumn}» ${moneySummary.meta.unreadableCells} знач. не распознано как сумма; точная денежная сверка невозможна.`;
+		if (!updatedWarnings.includes(warning)) {
+			updatedWarnings.push(warning);
+		}
+	}
+
+	const updatedMapping: MigrationMappingSnapshotWithStreamingMoney = {
+		...mapping,
+		warnings: updatedWarnings,
+		streamingSourceMoney: moneySummary.meta,
+	};
+
 	const counts = await countStagingByStatus(
 		context.runId,
 		context.organizationId,
@@ -431,6 +478,7 @@ export async function stageRunPhase(
 	await updateRun(context.runId, context.organizationId, {
 		status: "validated",
 		phase: `Уложено ${counts.total} строк, готово к загрузке ${counts.ready}`,
+		mappingJson: updatedMapping,
 		sourceRows,
 		stagedRows: counts.total,
 		quarantinedRows: counts.quarantined,
@@ -442,6 +490,7 @@ export async function stageRunPhase(
 		sourceRows,
 		stagedRows: counts.total,
 		quarantinedRows: counts.quarantined,
+		sourceMoneyTotalKopecks: moneySummary.totalKopecks,
 	};
 }
 
@@ -609,41 +658,27 @@ export async function finishRunPhase(context: {
 	runId: string;
 	organizationId: string;
 	dryRun: boolean;
+	sourceMoneyTotalKopecks?: bigint | number | null | undefined;
 }): Promise<MigrationReconciliationReport> {
 	const counts = await countStagingByStatus(
 		context.runId,
 		context.organizationId,
 	);
 	const run = await findRun(context.runId, context.organizationId);
+	const resolvedSourceMoneyKopecks =
+		context.sourceMoneyTotalKopecks !== undefined
+			? context.sourceMoneyTotalKopecks === null
+				? null
+				: toExactKopecks(context.sourceMoneyTotalKopecks)
+			: extractPersistedSourceMoneyKopecks(run);
 
 	const reconciliation = await reconcileRun({
 		runId: context.runId,
 		organizationId: context.organizationId,
 		// Точка отсчёта — число строк, прочитанных разбором и записанных в прогон.
 		sourceRowsParsed: run?.sourceRows ?? counts.total,
-		/*
-		 * НЕ ОПРЕДЕЛЯЕТСЯ, и это единственный честный ответ на потоковом пути.
-		 *
-		 * БЫЛО: `sourceMoneyTotalKopecks: await stagedMoneyKopecks(runId)`. Эта
-		 * функция суммирует normalized_json.amountKopecks по стейджингу — то есть
-		 * РОВНО ТО ЖЕ ЧИСЛО, которое сверка считает своей второй стороной
-		 * (moneyTotals().stagedKopecks в reconcile.ts). Проверка
-		 * money_parse_completeness_kopecks сравнивала стейджинг сам с собой:
-		 * разность тождественно 0, passed всегда true, и акт переноса печатал
-		 * «Сумма платежей источника … разобрана полностью, копейка в копейку» как
-		 * доказательство. Докстринг reconcile.ts запрещает именно это: «если бы она
-		 * проверяла числа, которые сама же загрузка и посчитала, она подтверждала бы
-		 * не перенос, а внутреннюю непротиворечивость собственной арифметики».
-		 *
-		 * Независимой суммы источника у потокового пути СЕГОДНЯ НЕТ: stageRunPhase
-		 * укладывает строки через streamSourceRows и нигде не считает сумму по
-		 * исходным значениям до нормализации (в одноразовом пути её считает
-		 * sourceMoneyTotalFromRows в engine.ts). Пока её не считают, точки отсчёта не
-		 * существует, и подставлять вместо неё стейджинг нельзя: неизвестное обязано
-		 * остаться неизвестным. Сверка при null пропускает проверку 5.1, а акт
-		 * печатает «не определяется» вместо выдуманного «сошлось».
-		 */
-		sourceMoneyTotalKopecks: null,
+		// Независимая сумма, накопленная потоковым счётчиком по сырым ячейкам источника до трансформации.
+		sourceMoneyTotalKopecks: resolvedSourceMoneyKopecks,
 		dryRun: context.dryRun,
 	});
 

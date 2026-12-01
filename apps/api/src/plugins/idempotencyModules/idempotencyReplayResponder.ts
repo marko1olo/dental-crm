@@ -59,10 +59,11 @@ export function sendReplay(
 	if (
 		responseBody &&
 		typeof responseBody === "object" &&
-		"replayed" in (responseBody as Record<string, unknown>)
+		!Array.isArray(responseBody) &&
+		"replayed" in responseBody
 	) {
 		replayedBody = {
-			...(responseBody as Record<string, unknown>),
+			...responseBody,
 			replayed: true,
 		};
 		if (replayedStatus === 201) {
@@ -82,10 +83,10 @@ export function sendReplay(
 
 export interface GenericIdempotencyRecord {
 	payloadHash: string | null;
-	status?: string | undefined;
-	action?: string | undefined;
-	responseCode?: number | undefined;
-	responseStatus?: number | undefined;
+	status?: string | null | undefined;
+	action?: string | null | undefined;
+	responseCode?: number | null | undefined;
+	responseStatus?: number | null | undefined;
 	responseBody?: unknown;
 	responseJson?: unknown;
 	lockedAt?: Date | string | null | undefined;

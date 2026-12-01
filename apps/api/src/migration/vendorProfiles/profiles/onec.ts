@@ -3,27 +3,54 @@ import type { VendorProfile } from "../types.js";
 export const onecMedicineProfile: VendorProfile = {
 	code: "1c_medicine",
 	title: "1С:Медицина",
-	note: "Выгрузка из 1С; имена колонок русские, часто с префиксом справочника.",
+	note: "Платформа 1С:Предприятие 8.3 (OData JSON/Atom XML, CommerceML/EnterpriseData XML и табличные отчёты XLSX/CSV); фильтрация DeletionMark eq false и нулевых GUID.",
 	tableHints: {
-		patient: ["физическиелица", "пациенты", "справочникпациенты"],
-		payment: ["документыоплата", "чеки", "поступлениеденег"],
-		service: ["номенклатура", "услуги", "справочникноменклатура", "прайслист"],
-		visit: ["приемы", "медицинскиекарты", "осмотры", "документыприем"],
+		patient: [
+			"catalogфизическиелица",
+			"catalogпациенты",
+			"физическиелица",
+			"пациенты",
+			"справочникпациенты",
+		],
+		doctor: ["catalogсотрудники", "сотрудники", "врачи"],
+		payment: [
+			"documentприходныйкассовыйордер",
+			"документыоплата",
+			"чеки",
+			"поступлениеденег",
+		],
+		service: [
+			"catalogноменклатура",
+			"номенклатура",
+			"услуги",
+			"справочникноменклатура",
+			"прайслист",
+		],
+		visit: [
+			"documentприемпациента",
+			"documentоказаниеуслуг",
+			"приемы",
+			"медицинскиекарты",
+			"осмотры",
+			"документыприем",
+		],
 	},
 	rules: {
 		patient: [
 			{
 				columns: [
+					"refkey",
 					"код",
 					"кодфизлица",
 					"уникальныйидентификатор",
 					"guid",
 					"ссылка",
+					"code",
 				],
 				targetField: "patient.externalId",
 			},
 			{
-				columns: ["наименование", "фио", "физическоелицо", "полноеимя"],
+				columns: ["description", "наименование", "фио", "физическоелицо", "полноеимя"],
 				targetField: "patient.fullName",
 			},
 			{ columns: ["фамилия"], targetField: "patient.lastName" },

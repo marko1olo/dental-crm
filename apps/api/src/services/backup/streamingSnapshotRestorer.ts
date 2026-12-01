@@ -144,31 +144,36 @@ async function clearExistingTenantDataReverseOrder(
 	}
 
 	// Удаляем строго в обратном топологическом порядке FK DAG (от листьев к корням)
-	for (const tableMeta of [...dag.orderedTables].reverse()) {
-		if (tableMeta.sqlName === "organizations") continue;
-		if (tableMeta.isAppendOnly || nonDeletableTables.has(tableMeta.sqlName)) {
-			continue;
+	await pgClient.query("SELECT set_config('app.dente_dr_restore', 'on', true)");
+	try {
+		for (const tableMeta of [...dag.orderedTables].reverse()) {
+			if (tableMeta.sqlName === "organizations") continue;
+			if (tableMeta.isAppendOnly || nonDeletableTables.has(tableMeta.sqlName)) {
+				continue;
+			}
+			if (tableMeta.sqlName === "users") {
+				// audit_events.actor_user_id -> users.id (без ON DELETE) для WORM-журнала:
+				// сохраняем пользователей, на которых ссылается неизменяемый аудит,
+				// а их поля затем обновятся из бэкапа через ON CONFLICT DO UPDATE.
+				await pgClient.query(
+					`DELETE FROM "public"."users" AS u WHERE u."organization_id" = $1 AND NOT EXISTS (SELECT 1 FROM "public"."audit_events" AS ae WHERE ae."actor_user_id" = u."id")`,
+					[expectedOrganizationId],
+				);
+				continue;
+			}
+			if (tableMeta.kind === "TENANT_OWNED_DIRECT") {
+				await pgClient.query(
+					`DELETE FROM "public".${quoteIdent(tableMeta.sqlName)} WHERE "organization_id" = $1`,
+					[expectedOrganizationId],
+				);
+			} else {
+				await pgClient.query(tableMeta.buildDeleteChildSql(), [
+					expectedOrganizationId,
+				]);
+			}
 		}
-		if (tableMeta.sqlName === "users") {
-			// audit_events.actor_user_id -> users.id (без ON DELETE) для WORM-журнала:
-			// сохраняем пользователей, на которых ссылается неизменяемый аудит,
-			// а их поля затем обновятся из бэкапа через ON CONFLICT DO UPDATE.
-			await pgClient.query(
-				`DELETE FROM "public"."users" AS u WHERE u."organization_id" = $1 AND NOT EXISTS (SELECT 1 FROM "public"."audit_events" AS ae WHERE ae."actor_user_id" = u."id")`,
-				[expectedOrganizationId],
-			);
-			continue;
-		}
-		if (tableMeta.kind === "TENANT_OWNED_DIRECT") {
-			await pgClient.query(
-				`DELETE FROM "public".${quoteIdent(tableMeta.sqlName)} WHERE "organization_id" = $1`,
-				[expectedOrganizationId],
-			);
-		} else {
-			await pgClient.query(tableMeta.buildDeleteChildSql(), [
-				expectedOrganizationId,
-			]);
-		}
+	} finally {
+		await pgClient.query("SELECT set_config('app.dente_dr_restore', 'off', true)");
 	}
 }
 
@@ -310,6 +315,83 @@ export interface StreamingSnapshotSourceHandle {
  * Потоково восстанавливает уже расшифрованный поток NDJSON формата `DENTETB2`
  * в открытую или новую транзакцию PostgreSQL 18 (куча V8 < 25 МБ).
  */
+async function queryLivePgMigrationState(pgClient: pg.Client): Promise<{
+	readonly hasLedger: boolean;
+	readonly headName: string | null;
+	readonly headNumber: number | null;
+	readonly appliedNames: ReadonlySet<string>;
+}> {
+	const regRes = await pgClient.query<{ reg: string | null }>(
+		"SELECT to_regclass('public._dente_migrations')::text AS reg",
+	);
+	if (!regRes.rows[0]?.reg) {
+		return {
+			hasLedger: false,
+			headName: null,
+			headNumber: null,
+			appliedNames: new Set<string>(),
+		};
+	}
+
+	const migRes = await pgClient.query<{ name: string }>(
+		"SELECT name FROM _dente_migrations ORDER BY applied_at DESC, name DESC",
+	);
+	const appliedNames = new Set(migRes.rows.map((row) => row.name));
+	const headName = migRes.rows[0]?.name ?? null;
+	let headNumber: number | null = null;
+	for (const row of migRes.rows) {
+		const numMatch = /^(\d+)/.exec(row.name);
+		if (numMatch?.[1]) {
+			const parsed = Number.parseInt(numMatch[1], 10);
+			if (
+				Number.isFinite(parsed) &&
+				(headNumber === null || parsed > headNumber)
+			) {
+				headNumber = parsed;
+			}
+		}
+	}
+	return { hasLedger: true, headName, headNumber, appliedNames };
+}
+
+function validateArchiveMigrationHead(
+	archiveMigrationHead: string | undefined,
+	dbState: {
+		readonly hasLedger: boolean;
+		readonly headName: string | null;
+		readonly headNumber: number | null;
+		readonly appliedNames: ReadonlySet<string>;
+	},
+): void {
+	if (
+		!dbState.hasLedger ||
+		!archiveMigrationHead ||
+		archiveMigrationHead === "unknown"
+	) {
+		return;
+	}
+	if (dbState.appliedNames.has(archiveMigrationHead)) {
+		return;
+	}
+	const archiveNumMatch = /^(\d+)/.exec(archiveMigrationHead);
+	if (archiveNumMatch?.[1] && dbState.headNumber !== null) {
+		const archiveNum = Number.parseInt(archiveNumMatch[1], 10);
+		if (Number.isFinite(archiveNum) && archiveNum > dbState.headNumber) {
+			throw new Error(
+				`Incompatible backup archive: migrationHead=${archiveMigrationHead} (migration #${archiveNum}) is newer than current database migrationHead=${dbState.headName ?? "none"} (migration #${dbState.headNumber})`,
+			);
+		}
+	}
+	if (
+		dbState.headName !== null &&
+		archiveMigrationHead.localeCompare(dbState.headName) > 0
+	) {
+		throw new Error(
+			`Incompatible backup archive: migrationHead=${archiveMigrationHead} is newer than current database migrationHead=${dbState.headName}`,
+		);
+	}
+}
+
 export async function restoreNdjsonSnapshotStreamToPg(params: {
 	readonly inputStream?: Readable | undefined;
 	readonly openInputStream?: (() => StreamingSnapshotSourceHandle) | undefined;
@@ -331,28 +413,17 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 	let restoredRows = 0;
 	let headerSeen = false;
 	let footerSeen = false;
+	let txStarted = false;
 	let openedHandle: StreamingSnapshotSourceHandle | null = null;
 
-	const [liveFks, nonDeletableTables] = await Promise.all([
+	const [liveFks, nonDeletableTables, migrationState] = await Promise.all([
 		queryLivePgForeignKeys(pgClient),
 		queryNonDeletableTables(pgClient),
+		queryLivePgMigrationState(pgClient),
 	]);
 	const dag = buildSchemaBackupDag(liveFks);
 
-	await pgClient.query("BEGIN");
 	try {
-		await pgClient.query(
-			"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
-			[expectedOrganizationId],
-		);
-
-		await clearExistingTenantDataReverseOrder(
-			pgClient,
-			dag,
-			expectedOrganizationId,
-			nonDeletableTables,
-		);
-
 		openedHandle = params.openInputStream
 			? params.openInputStream()
 			: params.inputStream
@@ -404,7 +475,23 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 							`Tenant mismatch in archive: header=${frame.organizationId}, expected=${expectedOrganizationId}`,
 						);
 					}
+					// Валидируем migrationHead СТРОГО ДО BEGIN и DELETE существующих данных тенанта.
+					validateArchiveMigrationHead(frame.migrationHead, migrationState);
 					headerSeen = true;
+
+					await pgClient.query("BEGIN");
+					txStarted = true;
+					await pgClient.query(
+						"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+						[expectedOrganizationId],
+					);
+
+					await clearExistingTenantDataReverseOrder(
+						pgClient,
+						dag,
+						expectedOrganizationId,
+						nonDeletableTables,
+					);
 				} else if (frame.kind === "table_begin") {
 					if (!headerSeen) {
 						throw new Error("Corrupted snapshot: table_begin appeared before header");
@@ -479,7 +566,7 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 			await verifyCompleted();
 		}
 
-		if (!headerSeen || !footerSeen) {
+		if (!headerSeen || !footerSeen || !txStarted) {
 			throw new Error(
 				"Incomplete backup stream: missing DENTETB2 header or footer before COMMIT",
 			);
@@ -497,15 +584,18 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 		);
 
 		await pgClient.query("COMMIT");
+		txStarted = false;
 		return { restoredTables, restoredRows };
 	} catch (err) {
-		try {
-			await pgClient.query("ROLLBACK");
-		} catch (rbErr) {
-			logger.warn(
-				{ err: safeLogError(rbErr), expectedOrganizationId },
-				"Ошибка отката транзакции восстановления DENTETB2",
-			);
+		if (txStarted) {
+			try {
+				await pgClient.query("ROLLBACK");
+			} catch (rbErr) {
+				logger.warn(
+					{ err: safeLogError(rbErr), expectedOrganizationId },
+					"Ошибка отката транзакции восстановления DENTETB2",
+				);
+			}
 		}
 		throw err;
 	} finally {
@@ -821,7 +911,7 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 	await pgClient.query("BEGIN");
 	try {
 		await pgClient.query(
-			"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+			"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
 			[snapshotOrgId],
 		);
 

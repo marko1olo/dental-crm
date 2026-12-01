@@ -88,21 +88,20 @@ export function extractIdempotencyKey(
 		}
 	}
 
+function readNonEmptyStringField(obj: object, field: string): string | null {
+	const value: unknown = Reflect.get(obj, field);
+	return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 	// Fallback to request body fields (idempotencyKey or clientMutationId)
 	if (request.body && typeof request.body === "object") {
-		const b = request.body as Record<string, unknown>;
-		if (typeof b.idempotencyKey === "string" && b.idempotencyKey.trim()) {
-			return b.idempotencyKey.trim();
-		}
-		if (typeof b.idempotency_key === "string" && b.idempotency_key.trim()) {
-			return b.idempotency_key.trim();
-		}
-		if (typeof b.clientMutationId === "string" && b.clientMutationId.trim()) {
-			return b.clientMutationId.trim();
-		}
-		if (typeof b.client_mutation_id === "string" && b.client_mutation_id.trim()) {
-			return b.client_mutation_id.trim();
-		}
+		const bodyObj = request.body;
+		return (
+			readNonEmptyStringField(bodyObj, "idempotencyKey") ??
+			readNonEmptyStringField(bodyObj, "idempotency_key") ??
+			readNonEmptyStringField(bodyObj, "clientMutationId") ??
+			readNonEmptyStringField(bodyObj, "client_mutation_id")
+		);
 	}
 
 	return null;
@@ -110,8 +109,9 @@ export function extractIdempotencyKey(
 
 export function extractPgErrorCode(error: unknown): string | null {
 	if (!error || typeof error !== "object") return null;
-	const candidate = error as { code?: unknown; cause?: unknown };
-	if (typeof candidate.code === "string") return candidate.code;
-	if (candidate.cause) return extractPgErrorCode(candidate.cause);
+	const code: unknown = Reflect.get(error, "code");
+	if (typeof code === "string") return code;
+	const cause: unknown = Reflect.get(error, "cause");
+	if (cause) return extractPgErrorCode(cause);
 	return null;
 }

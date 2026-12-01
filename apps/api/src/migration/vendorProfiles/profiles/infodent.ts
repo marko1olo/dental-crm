@@ -2,52 +2,80 @@ import type { VendorProfile } from "../types.js";
 
 export const infodentProfile: VendorProfile = {
 	code: "infodent",
-	title: "Инфодент / Infodent",
-	note: "Система на FoxPro; данные лежат в DBF-таблицах, текст обычно в cp866.",
+	title: "Инфодент / Инфоклиника",
+	note: "Российская МИС на Firebird / InterBase (.fdb/.gdb/.fbk) в кодировке WIN1251 (таблицы CLIENTS, TREAT, CLHIST, JPRICE, SCHET, KASSA) либо выгрузки отчётов FastReport в XLSX/CSV (CP1251).",
 	tableHints: {
-		patient: ["pacient", "patient", "kart", "karta", "klient"],
-		visit: ["priem", "lechenie", "visit"],
-		payment: ["oplata", "kassa", "schet"],
-		service: ["usl", "uslugi", "price", "cen", "nomenkl"],
+		patient: ["clients", "pacient", "patient", "kart", "karta", "klient"],
+		doctor: ["doctor", "doctors", "врачи"],
+		appointment: ["schedule", "sched", "wlist", "raspisanie"],
+		visit: ["treat", "clhist", "priem", "lechenie", "visit"],
+		payment: ["schet", "kassa", "payments", "oplata"],
+		service: ["jprice", "usl", "uslugi", "price", "cen", "nomenkl"],
+		tooth_state: ["tformula", "dformula", "formula"],
 	},
 	rules: {
 		patient: [
 			{
-				columns: ["nkart", "nomkart", "kod", "id", "idpac", "npac"],
+				columns: [
+					"pcode",
+					"nkart",
+					"nomkart",
+					"nomerkarty",
+					"kod",
+					"id",
+					"idpac",
+					"npac",
+					"kodpacienta",
+				],
 				targetField: "patient.externalId",
 			},
 			{
-				columns: ["fio", "fam_io", "pacient", "nazvanie"],
+				columns: ["fio", "fam_io", "pacient", "nazvanie", "fullname"],
 				targetField: "patient.fullName",
 			},
 			{
-				columns: ["fam", "familia", "familiya"],
+				columns: ["fam", "familia", "familiya", "lastname", "surname"],
 				targetField: "patient.lastName",
 			},
-			{ columns: ["im", "imya"], targetField: "patient.firstName" },
+			{ columns: ["im", "imya", "firstname"], targetField: "patient.firstName" },
 			{
-				columns: ["ot", "otch", "otchestvo"],
+				columns: ["ot", "otch", "otchestvo", "midname", "middlename"],
 				targetField: "patient.middleName",
 			},
 			{
-				columns: ["drojd", "ddr", "datar", "datarojd", "birth"],
+				columns: ["bdate", "drojd", "ddr", "datar", "datarojd", "datarojdeniya", "birth", "birthdate"],
 				targetField: "patient.birthDate",
 			},
 			{
-				columns: ["tel", "telef", "telefon", "mobil"],
+				columns: ["tel", "telef", "telefon", "mobil", "mobtel", "phone1", "phone"],
 				targetField: "patient.phone",
 			},
 			{
-				columns: ["tel2", "teldom", "telrab"],
+				columns: ["tel2", "teldom", "telrab", "phone2", "domtel", "rabtel"],
 				targetField: "patient.secondaryPhone",
 			},
-			{ columns: ["pol", "sex"], targetField: "patient.gender" },
-			{ columns: ["adres", "adr"], targetField: "patient.address" },
-			{ columns: ["prim", "primech", "zamet"], targetField: "patient.notes" },
+			{ columns: ["email", "epochta"], targetField: "patient.email" },
+			{ columns: ["pol", "sex", "gender"], targetField: "patient.gender" },
+			{ columns: ["adres", "adr", "address"], targetField: "patient.address" },
+			{ columns: ["prim", "primech", "primechanie", "zamet", "comment"], targetField: "patient.notes" },
+		],
+		doctor: [
+			{
+				columns: ["dcode", "kodvracha", "idvrach", "vrachid", "id", "kod"],
+				targetField: "doctor.externalId",
+			},
+			{
+				columns: ["fio", "vrach", "doctor", "fiovracha", "fullname"],
+				targetField: "doctor.fullName",
+			},
+			{
+				columns: ["spec", "specialty", "специальность", "должность"],
+				targetField: "doctor.specialty",
+			},
 		],
 		service: [
 			{
-				columns: ["kod", "id", "nom", "artikul"],
+				columns: ["schid", "jpriceid", "kod", "id", "nom", "artikul"],
 				targetField: "service.externalId",
 			},
 			{
@@ -63,24 +91,59 @@ export const infodentProfile: VendorProfile = {
 					"kod",
 					"код",
 					"code",
+					"artikul",
 				],
 				targetField: "service.code",
 			},
 			{
-				columns: ["nazv", "nazvanie", "naim", "usluga", "name"],
+				columns: ["nazv", "nazvanie", "naim", "naimenovanie", "usluga", "name"],
 				targetField: "service.name",
 			},
 			{
-				columns: ["cena", "stoim", "summa", "price"],
+				columns: ["cena", "stoim", "stoimost", "summa", "price", "tarif"],
 				targetField: "service.priceRub",
 			},
 		],
+		appointment: [
+			{
+				columns: ["shedid", "schedid", "id", "kod"],
+				targetField: "appointment.externalId",
+			},
+			{
+				columns: ["pcode", "nkart", "idpac", "kodpac"],
+				targetField: "appointment.patientRef",
+			},
+			{
+				columns: ["dcode", "kodvracha", "idvrach", "vrach"],
+				targetField: "appointment.doctorRef",
+			},
+			{
+				columns: ["workdate", "startdatetime", "datapriema", "data"],
+				targetField: "appointment.startsAt",
+			},
+			{
+				columns: ["enddatetime", "konec"],
+				targetField: "appointment.endsAt",
+			},
+			{
+				columns: ["dlit", "duration"],
+				targetField: "appointment.durationMinutes",
+			},
+			{
+				columns: ["status", "sostoyanie"],
+				targetField: "appointment.status",
+			},
+			{
+				columns: ["prim", "comment"],
+				targetField: "appointment.comment",
+			},
+		],
 		visit: [
-			{ columns: ["id", "kod", "nom", "npriem"], targetField: "visit.externalId" },
-			{ columns: ["nkart", "npac", "idpac", "kodpac"], targetField: "visit.patientRef" },
-			{ columns: ["data", "datpriem", "dat"], targetField: "visit.date" },
-			{ columns: ["zhalob", "zhaloby"], targetField: "visit.complaint" },
-			{ columns: ["anamn", "anamnez"], targetField: "visit.anamnesis" },
+			{ columns: ["treatcode", "idpriem", "id", "kod", "nom", "npriem"], targetField: "visit.externalId" },
+			{ columns: ["pcode", "nkart", "npac", "idpac", "kodpac"], targetField: "visit.patientRef" },
+			{ columns: ["treatdate", "data", "datpriem", "datapriema", "dat"], targetField: "visit.date" },
+			{ columns: ["zhalob", "zhaloby", "complaint"], targetField: "visit.complaint" },
+			{ columns: ["anamn", "anamnez", "anamnesis"], targetField: "visit.anamnesis" },
 			{ columns: ["status", "stat", "osmotr"], targetField: "visit.objectiveStatus" },
 			{
 				columns: [
@@ -96,24 +159,34 @@ export const infodentProfile: VendorProfile = {
 				],
 				targetField: "visit.diagnosis",
 			},
-			{ columns: ["lech", "lechenie", "plan"], targetField: "visit.treatmentPlan" },
+			{ columns: ["lech", "lechenie", "plan", "clhist"], targetField: "visit.treatmentPlan" },
 			{ columns: ["rekom", "rekomend", "itog"], targetField: "visit.doctorSummary" },
 		],
 		payment: [
-			{ columns: ["kod", "id", "nom"], targetField: "payment.externalId" },
+			{ columns: ["schetid", "kassaid", "kod", "id", "nom"], targetField: "payment.externalId" },
 			{
-				columns: ["nkart", "npac", "idpac", "kodpac"],
+				columns: ["pcode", "nkart", "npac", "idpac", "kodpac"],
 				targetField: "payment.patientRef",
 			},
 			{
-				columns: ["summa", "sum", "cena", "itogo"],
+				columns: ["treatcode", "idpriem"],
+				targetField: "payment.visitRef",
+			},
+			{
+				columns: ["summa", "sum", "cena", "itogo", "amount"],
 				targetField: "payment.amountRub",
 			},
 			{
-				columns: ["data", "datopl", "dataopl"],
+				columns: ["data", "datopl", "dataopl", "dataoplaty", "paydate"],
 				targetField: "payment.paidAt",
 			},
-			{ columns: ["vid", "vidopl", "sposob"], targetField: "payment.method" },
+			{ columns: ["vid", "vidopl", "sposob", "kassa"], targetField: "payment.method" },
+			{ columns: ["prim", "primech", "comment"], targetField: "payment.note" },
+		],
+		tooth_state: [
+			{ columns: ["pcode", "nkart", "idpac"], targetField: "toothState.patientRef" },
+			{ columns: ["toothnum", "tooth_num", "zub", "tooth"], targetField: "toothState.toothCode" },
+			{ columns: ["statecode", "state_code", "sostoyanie", "diagnoz"], targetField: "toothState.condition" },
 		],
 	},
 };

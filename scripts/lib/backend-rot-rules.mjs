@@ -13,12 +13,20 @@
  *   - `sql.raw(...)` / `query(...)` с интерполяцией `${...}` или `+` (SQLi / краш),
  *   - внешний `fetch()` в API/демонах без `signal:` (таймаута AbortSignal),
  *   - `setInterval()` без `.unref()` (зависание graceful shutdown и тестов),
- *   - float-умножения/деления `* 100` / `/ 100` / `* 0.01` на деньгах вне `money.ts`.
+ *   - float-умножения/деления `* 100` / `/ 100` / `* 0.01` на деньгах вне `money.ts`,
+ *   - `.innerJoin(visits/appointments)` в деньгах/ЗП (теряет авансы и возвраты без визита),
+ *   - модульные `new Map()` / `new Set()` без `BoundedTtlMap` (утечка RAM на 4 ГБ ОЗУ),
+ *   - `try { await db.transaction(...) } catch { return { ok: true } }` (ложный 200 после ROLLBACK),
+ *   - [NEW] WS/SMS/Telegram/ККТ сайд-эффекты внутри открытой TX до `onTenantTxCommit`,
+ *   - [NEW] прямое чтение `x-organization-id` / `x-clinic-id` / `x-dente-org` из `request.headers` (BOLA),
+ *   - [NEW] подозрительный `.limit(1)` подбора пациента/услуги/врача без ID/кода/сортировки,
+ *   - [NEW] незапечатанные Zod-схемы `Body`/`Query`/`Payload` без `.strict()`,
+ *   - [NEW] `Math.max(0, ...)` на балансах/долгах/выплатах (скрывает отрицательный перенос долга).
  */
 
 import ts from "typescript";
 
-export const BACKEND_ROT_RULE_KEYS = [
+export const BACKEND_ROT_BASE_RULE_KEYS = [
 	"tx_calls_global_db",
 	"network_or_sync_io_inside_tx",
 	"replica_session_role",
@@ -35,40 +43,115 @@ export const BACKEND_ROT_RULE_KEYS = [
 	"unhandled_tx_savepoint_fake_200",
 ];
 
+/**
+ * Новые правила глубокого аудита (Ratchet: не растут вверх, монотонно зачищаются до 0).
+ */
+export const BACKEND_ROT_MIGRATION_RULE_KEYS = [
+	"post_commit_side_effect_inside_tx",
+	"unvalidated_org_header_in_prod",
+	"silent_limit_one_entity_fallback",
+	"unsealed_mutation_zod_schema",
+	"zero_clamp_hides_negative_balance",
+];
+
+export const BACKEND_ROT_RULE_KEYS = [
+	...BACKEND_ROT_BASE_RULE_KEYS,
+	...BACKEND_ROT_MIGRATION_RULE_KEYS,
+];
+
 export const BACKEND_ROT_GUIDANCE = {
 	tx_calls_global_db:
-		"Внутри функции/транзакции с параметром `tx` вызван глобальный `db.*`! На узком пуле PG18 (5-10 коннектов под HDD) это гарантированный self-deadlock. Передавай и используй строго `tx.*`!",
+		"[ЧТО НАРУШЕНО] Внутри функции/транзакции с параметром `tx` вызван глобальный `db.*`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] На узком пуле PG18 (5-10 коннектов под 5400 RPM HDD) открытие второго соединения внутри удерживаемой TX гарантирует self-deadlock и зависание всей клиники. -> " +
+		"[КАК ЧИНИТЬ] Передавай и используй строго локальный хендл `tx.*` во всех вызовах внутри транзакции.",
 	network_or_sync_io_inside_tx:
-		"Внутри открытой транзакции PG (`db.transaction`/`withTenantWriteCtx`/`withTenantReadCtx`) торчит внешний `fetch()` или синхронный `readFileSync`! При подвисании LLM/ОФД/бота коннект PG висит мёртвым грузом и кладёт всю клинику. Выноси сетевой I/O и файлы наружу (короткие `runReadTx`/`runWriteTx`).",
+		"[ЧТО НАРУШЕНО] Внутри открытой PG-транзакции (`db.transaction`/`withTenantWriteCtx`/`withTenantReadCtx`) выполняется внешний `fetch()` или синхронный `readFileSync()`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] При задержке LLM/ОФД/Telegram коннект PG18 висит открытым и удерживает строчные блокировки, выедая весь пул (5 слотов) и роняя кассу с расписанием. -> " +
+		"[КАК ЧИНИТЬ] Переведи маршрут на `defineStreamRoute` с короткими `runReadTx()` / `runWriteTx()` строго ДО и ПОСЛЕ сетевого/файлового I/O.",
 	replica_session_role:
-		"`SET session_replication_role = 'replica'` падает с `42501 permission denied` под боевой ролью PostgreSQL 18 (не superuser)! Для DR-восстановления используй топологический порядок таблиц и 2-проходные `deferredNullableColumns`.",
+		"[ЧТО НАРУШЕНО] В SQL-строке используется `SET session_replication_role = 'replica'`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] В боевой PG18 роль приложения не является `SUPERUSER`, поэтому команда мгновенно падает с `42501 permission denied`, срывая DR-восстановление клиники. -> " +
+		"[КАК ЧИНИТЬ] Используй топологический порядок таблиц из `schemaBackupRegistry.ts` и 2-проходные `deferredNullableColumns`.",
 	for_update_without_order:
-		"SQL `SELECT ... FOR UPDATE` без `ORDER BY` вызывает взаимоблокировки (`40P01 deadlock detected`) при параллельной работе двух кабинетов. Добавь детерминированный `ORDER BY id ASC` перед `FOR UPDATE`.",
+		"[ЧТО НАРУШЕНО] Блокировка `SELECT ... FOR UPDATE` написана без `ORDER BY`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] При одновременной записи/оплате из двух кабинетов строки блокируются в разном порядке, вызывая `40P01 deadlock detected` и откат чека/записи. -> " +
+		"[КАК ЧИНИТЬ] Добавь детерминированный `ORDER BY id ASC` строго перед `FOR UPDATE`.",
 	utc_date_slice_shift:
-		"`.toISOString().slice(0, 10)` (или `.split('T')[0]`) сдвигает даты клиник РФ (+03..+12) на прошлые сутки около полуночи! Форматируй даты расписания/кассы строго в `clinicTimezone` клиники.",
+		"[ЧТО НАРУШЕНО] Использование `.toISOString().slice(0, 10)` или `.split('T')[0]` в роуте/сервисе. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] В часовых поясах РФ (+03..+12, например Владивосток +10) ночные/утренние записи, смены кассы и Z-отчёты сдвигаются на прошлые сутки по UTC! -> " +
+		"[КАК ЧИНИТЬ] Форматируй календарные ключи строго в `clinics.timezone` через `formatDateIsoInTimeZone` из `@dental/shared`.",
 	node_env_test_bypass_in_prod:
-		"Боевой роут/сервис/демон проверяет `NODE_ENV === 'test'` для обхода проверки токенов/подписей/BOLA! Вне тестов любые обходы запрещены: используй явный DI при регистрации роута.",
+		"[ЧТО НАРУШЕНО] Боевой роут/сервис/демон проверяет `process.env.NODE_ENV === 'test'` для обхода проверки токена, подписи или BOLA. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Смешивает тестовый бэкдор с продакшен-кодом; малейший сбой env или сборки открывает неаутентифицированный доступ к медкартам и кассе. -> " +
+		"[КАК ЧИНИТЬ] Удали `NODE_ENV === 'test'` из боевого кода и внедряй тестовые транспорты/секреты строго через явный DI при регистрации роута.",
 	unbounded_select_in_route:
-		"В API-роуте таблица с десятками тысяч записей выбирается без `.where(...)` И без `.limit(...)`! На сервере клиники с 4 ГБ ОЗУ это роняет процесс или тормозит интерфейс. Внедри `.limit()` и keyset-пагинацию.",
+		"[ЧТО НАРУШЕНО] В роуте массовая таблица (patients/appointments/invoices/payments/visits/...) выбирается без `.where(...)` и без `.limit(...)`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] За 1-5 лет работы клиники таблица вырастает до 150 000+ строк; выборка без лимита вызывает OOM на 4 ГБ ОЗУ и убивает процесс Node.js. -> " +
+		"[КАК ЧИНИТЬ] Обязательно фильтруй по тенанту (`.where`) и добавляй keyset-пагинацию + `.limit(...)`.",
 	raw_sql_string_interpolation:
-		"Динамическая конкатенация `+` или `${...}` внутри `sql.raw()`/`pool.query()`/`client.query()` вместо параметров `$1` / `sql`! Риск SQL-инъекции и падений синтаксиса.",
+		"[ЧТО НАРУШЕНО] Динамическая интерполяция `${...}` или конкатенация `+` внутри `sql.raw()` / `pool.query()` / `client.query()`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Прямая дыра SQL-инъекции (утечка базы ПДн по 152-ФЗ, уничтожение таблиц) или падение синтаксиса на кавычках в ФИО пациента. -> " +
+		"[КАК ЧИНИТЬ] Используй строго параметризованный `sql` тег Drizzle или позиционные параметры `$1, $2`.",
 	missing_fetch_timeout_abort_signal:
-		"Внешний `fetch(...)` без `signal` (например `AbortSignal.timeout(10_000)` или `controller.signal`)! Если внешний сервис повиснет, запрос Fastify зависнет навсегда и выест пул.",
+		"[ЧТО НАРУШЕНО] Внешний вызов `fetch(...)` без `signal` (`AbortSignal.timeout(...)` или `controller.signal`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] При падении или «зависании» внешнего шлюза (ЕГИСЗ, МДЛП, Сбер, Telegram, LLM) обработчик Fastify зависает навечно и исчерпывает сокеты/память. -> " +
+		"[КАК ЧИНИТЬ] Передавай `{ signal: AbortSignal.timeout(10_000) }` (или явный `AbortController` с очисткой в `finally`).",
 	set_interval_without_unref:
-		"Фоновый `setInterval(...)` не вызывает `.unref()`! Процесс API или тесты будут висеть на завершении до таймаута ОС.",
+		"[ЧТО НАРУШЕНО] Фоновый `setInterval(...)` не вызывает `.unref()`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Активный таймер удерживает Node.js event loop, из-за чего ломается graceful shutdown сервера и зависают автотесты до убийства по SIGKILL. -> " +
+		"[КАК ЧИНИТЬ] Сохрани handle таймера и вызови `timer.unref()` (плюс `clearInterval` при остановке).",
 	floating_point_money_in_domain:
-		"Ручной IEEE-754 float-пересчёт денег (`* 100` / `/ 100` / `* 0.01`) в финансовом/биллинговом домене! Используй целочисленные `*Kopecks` и `@dental/shared` `money.ts`.",
+		"[ЧТО НАРУШЕНО] Ручная IEEE-754 float-арифметика денег (`* 100` / `/ 100` / `* 0.01`) в финансовом домене. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Погрешность float (0.1 + 0.2 !== 0.3) рвёт баланс кассы, даёт копеечные расхождения в чеках 54-ФЗ и актах 1С/ДМС. -> " +
+		"[КАК ЧИНИТЬ] Храни и считай всё в целочисленных `*Kopecks` (`BIGINT`) через функции `@dental/shared/src/money.ts` (`rublesToKopecks`, `kopecksToNumericString`, `percentageOfKopecks`).",
 	inner_join_drops_optional_visit:
-		"В финансовом/зарплатном расчёте стоит `.innerJoin(visits/appointments)`! При авансе или возврате без привязанного визита `INNER JOIN` молча выбрасывает деньги врача/клиники из отчёта — меняй на `.leftJoin(...)`!",
+		"[ЧТО НАРУШЕНО] В финансовом/зарплатном расчёте стоит `.innerJoin(visits)` или `.innerJoin(appointments)`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Авансы, возвраты без визита или прямые чеки теряют связь при `INNER JOIN` и молча выпадают из расчёта зарплаты врача и отчёта P&L. -> " +
+		"[КАК ЧИНИТЬ] Замени `.innerJoin(...)` на `.leftJoin(...)` с корректной обработкой `null`.",
 	unbounded_memory_cache:
-		"Глобальный модульный `new Map()` / `new Set()` на уровне модуля в бэкенде без `BoundedTtlMap` (LRU + TTL)! На сервере с 4 ГБ ОЗУ это гарантированная утечка памяти за недели аптайма.",
+		"[ЧТО НАРУШЕНО] Модульный `new Map()` / `new Set()` на уровне файла без ограничения размера и TTL (`BoundedTtlMap`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] На локальном ПК с 4 ГБ ОЗУ за недели аптайма кэш бесконтрольно раздувает V8 heap и роняет сервер клиники по OOM. -> " +
+		"[КАК ЧИНИТЬ] Замени на `new BoundedTtlMap({ maxEntries, ttlMs })` из `apps/api/src/lib/boundedTtlMap.ts`.",
 	unhandled_tx_savepoint_fake_200:
-		"Перехват ошибки снаружи `db.transaction()`/`withTenantWriteCtx()` с возвратом `{ ok: true }` или `reply.send()` без статуса ошибки! PostgreSQL уже откатил транзакцию — отдавать клиенту 200 OK категорически запрещено.",
+		"[ЧТО НАРУШЕНО] Перехват ошибки снаружи `db.transaction()` / `withTenantWriteCtx()` с возвратом `{ ok: true }` или `reply.send()`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] PostgreSQL уже откатил транзакцию! Возврат 200 OK обманывает врача/кассира, что оплата или протокол сохранены, хотя в БД данных нет. -> " +
+		"[КАК ЧИНИТЬ] Оборачивай опциональные подшаги строго в `withSavepoint(tx, ...)` ВНУТРИ родительской транзакции; внешнюю ошибку TX отдавай как `4xx/5xx`.",
+
+	post_commit_side_effect_inside_tx:
+		"[ЧТО НАРУШЕНО] Вызов WebSocket broadcast (`wsBroker.*`), SMS (`sendSms*`), Telegram (`sendTelegram*`) или печати чека ККТ (`printFiscalReceipt`) прямо внутри открытой транзакции PG (`db.transaction`, `withTenantWriteCtx`, `defineTenantMutation`, функции с `tx`) без обёртки `onTenantTxCommit`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Если транзакция откатится на следующем шаге или пойдёт на retry при `40P01`/`40001`, клиенты получат фантомный WebSocket-сигнал, пациенту улетит ложная SMS/Telegram, а ККТ пробьёт призрачный фискальный чек при пустой БД! Плюс внешний сетевой вызов держит коннект PG18 на HDD. -> " +
+		"[КАК ЧИНИТЬ] Шаг 1: оберни WS/инвалидацию строго в `onTenantTxCommit(() => { ... })` из `db/rls.ts`. Шаг 2: сетевые вызовы SMS/Telegram/ККТ вынеси полностью наружу ПОСЛЕ завершения `withTenantWriteCtx()` / `runWriteTx()`.",
+
+	unvalidated_org_header_in_prod:
+		"[ЧТО НАРУШЕНО] Прямое чтение недоверенного HTTP-заголовка `request.headers['x-organization-id']` / `'x-clinic-id'` / `'x-dente-org'` в боевом роуте/сервисе мимо подписанного токена (`unifiedAuthPerimeter` / `identity.ts`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Классическая BOLA/IDOR-дыра: злоумышленник подставляет чужой UUID в заголовок `x-organization-id` и читает/меняет медкарты, финансы и настройки чужой клиники в обход токена и 152-ФЗ! -> " +
+		"[КАК ЧИНИТЬ] Шаг 1: удали чтение `request.headers['x-organization-id'/'x-clinic-id'/'x-dente-org']` из роута/сервиса. Шаг 2: бери `organizationId` строго из `principal.organizationId` (`defineTenantQuery`/`defineTenantMutation`) или `requireVerifiedPrincipal`, а филиал `clinicId` сверяй в БД по `organizationId`.",
+
+	silent_limit_one_entity_fallback:
+		"[ЧТО НАРУШЕНО] Подозрительный запрос `.from(patients | users | serviceCatalogItems | services)...limit(1)` без явного фильтра по ID/коду/телефону/логину (и без `orderBy` для выбора единственной записи). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Тихий автоподбор `.limit(1)` при отсутствующем ID молча привязывает CITO-тревогу, рецепт, приём или платёж к ПЕРВОМУ ПОПАВШЕМУСЯ пациенту, врачу или услуге в клинике! Это прямая клиническая и финансовая катастрофа. -> " +
+		"[КАК ЧИНИТЬ] Шаг 1: убери слепой `.limit(1)` без идентификатора. Шаг 2: требуй явный `patientId`/`doctorId`/`serviceId` или возвращай честный `404` / `null` / Empty State (а для дефолта соло-врача фиксируй детерминированный `orderBy(asc(...))` и явный доменный профиль).",
+
+	unsealed_mutation_zod_schema:
+		"[ЧТО НАРУШЕНО] Zod-схема запроса/мутации (`*BodySchema`, `*QuerySchema`, `*PayloadSchema`, `bodySchema`, `querySchema`) объявлена через `z.object({...})` без `.strict()`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Без `.strict()` Zod по умолчанию тихо отбрасывает лишние поля или пропускает их при смене режима: клиент может слать `organizationId`, `isAdmin`, `priceKopecks: 1`, `role: 'owner'` или опечатанные ключи (`amountKop` вместо `amountKopecks`) и получать `200 OK`, маскируя рассинхрон контракта! -> " +
+		"[КАК ЧИНИТЬ] Шаг 1: добавь `.strict()` в конец цепочки `z.object({...}).strict()`. Шаг 2: для легитимных внешних вебхуков с произвольным payload явно задокументируй `.passthrough()` или перечисли точный белый список полей с `.strict()`.",
+
+	zero_clamp_hides_negative_balance:
+		"[ЧТО НАРУШЕНО] В финансовом/зарплатном/балансовом модуле используется `Math.max(0, ...)` поверх вычисляемого баланса, выплаты, долга или переноса (`balance`, `payout`, `debt`, `carryOver`, `netKop`) без учёта отрицательного остатка. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] При возврате оплаты в следующем периоде у врача возникает отрицательный баланс (долг клинике). `Math.max(0, payout)` молча превращает минус в `0 ₽` и прощает долг, разрушая леджер ЗП IDENT и баланс семьи/депозита! -> " +
+		"[КАК ЧИНИТЬ] Шаг 1: убери слепой `Math.max(0, ...)` и храни честный знаковый `signedBalanceKopecks` / `priorDebtCarryOverKop`. Шаг 2: для выплаты «на руки» явно разделяй `mainPayoutKop = Math.max(0, signed)` и `negativeCarryOverKop = signed < 0 ? -signed : 0`, либо бросай ошибку недостаточности средств до обновления баланса.",
 };
 
 function hasTxParameter(node) {
 	if (!("parameters" in node) || !Array.isArray(node.parameters)) return false;
-	return node.parameters.some((p) => ts.isIdentifier(p.name) && p.name.text === "tx");
+	return node.parameters.some((p) => {
+		if (ts.isIdentifier(p.name) && p.name.text === "tx") return true;
+		if (ts.isObjectBindingPattern(p.name)) {
+			return p.name.elements.some((el) => ts.isIdentifier(el.name) && el.name.text === "tx");
+		}
+		return false;
+	});
 }
 
 function getChainText(expr) {
@@ -87,8 +170,12 @@ function getSqlStringLiteralText(node) {
 
 const MULTI_ROW_TABLES_RE = /\b(?:patients|appointments|invoices|payments|labOrders|dentalLabOrders|visits|auditLogs|smsMessages|telephonyCalls)\b/;
 const TX_WRAPPER_NAMES = new Set(["transaction", "withTenantWriteCtx", "withTenantReadCtx", "runReadTx", "runWriteTx"]);
+const STRICT_TX_MUTATION_WRAPPERS = new Set(["transaction", "withTenantWriteCtx", "withTenantCtx", "runWriteTx", "withSavepoint", "executeIdempotentMutationTx"]);
+const POST_COMMIT_SAFE_NAMES = new Set(["onTenantTxCommit", "runDetachedInTenantCtx"]);
 const MONEY_DOMAIN_PATH_RE = /\/(?:billing|payroll|payments|cashbox|invoices|finance|lab)\//i;
+const BALANCE_CLAMP_DOMAIN_PATH_RE = /\/(?:payroll|balance|ledger|settlement|wallet|refund|cashbox|finance|billing|money)\//i;
 const MONEY_VAR_RE = /(?:rub|kop|kopecks|price|amount|total|pay|sum|balance|fee|salary|cash|cost|advance|refund|revenue|cents)/i;
+const ORG_HEADER_AUTH_EXEMPT_RE = /\/security\/(?:identity|unifiedAuthPerimeter|accessGuard|bypass)|(?:^|\/)accessGuard\.ts$|(?:^|\/)corsAndSecurity\.ts$/;
 
 function insideFn(node) {
 	let p = node.parent;
@@ -97,6 +184,19 @@ function insideFn(node) {
 		p = p.parent;
 	}
 	return false;
+}
+
+function getEnclosingFunctionText(node, sf, outermost = false) {
+	let p = node.parent;
+	let matched = null;
+	while (p) {
+		if (ts.isFunctionDeclaration(p) || ts.isFunctionExpression(p) || ts.isArrowFunction(p) || ts.isMethodDeclaration(p)) {
+			matched = p;
+			if (!outermost) break;
+		}
+		p = p.parent;
+	}
+	return matched ? matched.getText(sf) : sf.getText();
 }
 
 /**
@@ -109,6 +209,10 @@ export function scanBackendRotAst(filePath, content) {
 	const isRouteOrService = /\/(?:routes|services|daemons|ai|integrations|security)\//.test(normPath);
 	const isRouteFile = /\/routes\//.test(normPath);
 	const isMoneyDomain = MONEY_DOMAIN_PATH_RE.test(normPath) && !/(?:money|kopecks)[^/]*\.[cm]?[jt]s$/i.test(normPath);
+	const isBalanceClampDomain = BALANCE_CLAMP_DOMAIN_PATH_RE.test(normPath) && !/(?:money|kopecks)[^/]*\.[cm]?[jt]s$/i.test(normPath);
+	const isOrgHeaderExempt = ORG_HEADER_AUTH_EXEMPT_RE.test(normPath);
+	const isDemoSeederFile = /\/services\/demo\/|SeedDb\.ts$/i.test(normPath);
+	const fullFileText = sf.getText();
 
 	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
 	const push = (rule, pos, snippet, customMsg) => {
@@ -149,13 +253,44 @@ export function scanBackendRotAst(filePath, content) {
 					? callee.text
 					: "";
 
-			if (TX_WRAPPER_NAMES.has(methodName)) {
+			if (POST_COMMIT_SAFE_NAMES.has(methodName)) {
+				for (const arg of node.arguments) {
+					visit(arg, {
+						...nextCtx,
+						insideTxScope: false,
+						insideTxWrapper: false,
+						insideMutationTxWrapper: false,
+						insidePostCommitCallback: true,
+					});
+				}
+				visit(callee, nextCtx);
+				return;
+			}
+
+			if (TX_WRAPPER_NAMES.has(methodName) || STRICT_TX_MUTATION_WRAPPERS.has(methodName)) {
+				const isMutationWrapper = STRICT_TX_MUTATION_WRAPPERS.has(methodName);
 				for (const arg of node.arguments) {
 					if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
-						visit(arg, { ...nextCtx, insideTxWrapper: true });
+						visit(arg, {
+							...nextCtx,
+							insideTxWrapper: true,
+							insideMutationTxWrapper: nextCtx.insideMutationTxWrapper || isMutationWrapper,
+						});
 					} else {
 						visit(arg, nextCtx);
 					}
+				}
+				visit(callee, nextCtx);
+				return;
+			}
+
+			if (methodName === "defineTenantMutation") {
+				for (const arg of node.arguments) {
+					visit(arg, {
+						...nextCtx,
+						insideTxWrapper: true,
+						insideMutationTxWrapper: true,
+					});
 				}
 				visit(callee, nextCtx);
 				return;
@@ -171,6 +306,18 @@ export function scanBackendRotAst(filePath, content) {
 				/^(?:select|insert|update|delete|execute|query)$/.test(callee.name.text)
 			) {
 				push("tx_calls_global_db", node.getStart(sf), getChainText(callee));
+			}
+
+			// 1b. [NEW] Post-commit side effects (WS broadcast / SMS / Telegram / KKT print) inside open PG transaction without onTenantTxCommit
+			if ((nextCtx.insideTxScope || nextCtx.insideMutationTxWrapper) && !nextCtx.insidePostCommitCallback) {
+				const calleeTxt = getChainText(callee);
+				if (
+					/\bwsBroker\s*\.\s*(?:broadcastToOrganization|broadcastToAll|sendToUser|sendToChannel)\b/.test(calleeTxt) ||
+					/^(?:sendSms|sendSmsViaUis|sendTelegramTextMessage|sendTelegramPhotoMessage|printFiscalReceipt)$/.test(methodName) ||
+					/\bLanKktDriverService\s*\.\s*printFiscalReceipt\b/.test(calleeTxt)
+				) {
+					push("post_commit_side_effect_inside_tx", node.getStart(sf), getChainText(node));
+				}
 			}
 
 			// 2. External fetch() or sync readFileSync() inside open PG transaction wrapper
@@ -278,6 +425,72 @@ export function scanBackendRotAst(filePath, content) {
 					}
 				}
 			}
+
+			// 4c. [NEW] Suspicious `.limit(1)` picking random patient/user/service without entity identifier filter
+			if (
+				/\/(?:routes|services)\//.test(normPath) &&
+				!isDemoSeederFile &&
+				ts.isPropertyAccessExpression(callee) &&
+				callee.name.text === "limit" &&
+				node.arguments.length === 1 &&
+				node.arguments[0].getText(sf).trim() === "1"
+			) {
+				const fullChain = getChainText(node);
+				const fromMatch = fullChain.match(/\.from\s*\(\s*(patients|users|serviceCatalogItems|services)\s*\)/);
+				if (fromMatch) {
+					const table = fromMatch[1];
+					const hasOrderBy = /\.orderBy\s*\(/.test(fullChain);
+					const whereMatch = fullChain.match(/\.where\s*\(([\s\S]*?)\)\s*(?:\.orderBy|\.for|\.limit|$)/);
+					const whereTxt = whereMatch ? whereMatch[1] : "";
+					const idPattern = /\b(?:id|patientId|userId|doctorId|serviceId|code|phone|email|login|slug|token|externalId|telegramId|chatId|fullName|name|title|article|inn|snils|ilike|like|inArray|sql)\b/i;
+					let hasEntityIdentifier = idPattern.test(whereTxt);
+					if (!hasEntityIdentifier && whereTxt) {
+						const outerFnTxt = getEnclosingFunctionText(node, sf, true);
+						const tableFilterRe = new RegExp(
+							`\\b(?:eq|ne|ilike|like|inArray)\\s*\\(\\s*${table}\\.(?:id|email|login|phone|code|slug|token|externalId|telegramId|chatId|fullName|name|title|article|inn|snils)\\b`,
+							"i",
+						);
+						if (tableFilterRe.test(outerFnTxt)) {
+							hasEntityIdentifier = true;
+						}
+					}
+					if (!hasEntityIdentifier && (!hasOrderBy || table === "patients" || table === "serviceCatalogItems" || table === "services")) {
+						push("silent_limit_one_entity_fallback", node.getStart(sf), fullChain);
+					}
+				}
+			}
+
+			// 4d. [NEW] `Math.max(0, balanceOrPayout)` in finance/payroll hiding negative carry-over debt
+			if (
+				isBalanceClampDomain &&
+				ts.isPropertyAccessExpression(callee) &&
+				callee.name.text === "max" &&
+				ts.isIdentifier(callee.expression) &&
+				callee.expression.text === "Math" &&
+				node.arguments.length === 2 &&
+				node.arguments[0].getText(sf).trim() === "0"
+			) {
+				const arg2Node = node.arguments[1];
+				const arg2 = getChainText(arg2Node);
+				const insideMin =
+					node.parent &&
+					ts.isCallExpression(node.parent) &&
+					getChainText(node.parent.expression) === "Math.min";
+				const isBalanceOrPayoutExpr = /(?:balance|balKop|debt|payout|carryOver|wallet|netPay|netBalance|signedNet)/i.test(arg2);
+				const isNegativeMagnitude = /^\s*-\s*/.test(arg2);
+				const isInputClamp = /\?\?/.test(arg2) && /(?:Math\.round|rublesToKopecks|rubToKopecks)/.test(arg2);
+				if (!insideMin && isBalanceOrPayoutExpr && !isNegativeMagnitude && !isInputClamp) {
+					const fnTxt = getEnclosingFunctionText(node, sf, false);
+					const escapedArg = arg2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+					const hasPairedNegativeSplit = new RegExp(`Math\\.max\\(\\s*0\\s*,\\s*-\\s*${escapedArg}\\s*\\)`).test(fullFileText);
+					const hasNegativePreservation =
+						hasPairedNegativeSplit ||
+						/negativeCarryOver|<\s*0\s*\?\s*-/i.test(fnTxt);
+					if (!hasNegativePreservation) {
+						push("zero_clamp_hides_negative_balance", node.getStart(sf), getChainText(node));
+					}
+				}
+			}
 		}
 
 		// 5. SQL template / string invariants (`session_replication_role`, `FOR UPDATE` without `ORDER BY`)
@@ -299,6 +512,47 @@ export function scanBackendRotAst(filePath, content) {
 			const txt = getChainText(node);
 			if (/process\s*\.\s*env\s*\.\s*NODE_ENV/.test(txt) && /["'`]test["'`]/.test(txt)) {
 				push("node_env_test_bypass_in_prod", node.getStart(sf), txt);
+			}
+		}
+
+		// 6b. [NEW] Direct reading of untrusted org/clinic headers in production routes/services
+		if (
+			isRouteOrService &&
+			!isOrgHeaderExempt &&
+			ts.isElementAccessExpression(node) &&
+			node.argumentExpression &&
+			ts.isStringLiteralLike(node.argumentExpression)
+		) {
+			const hdr = node.argumentExpression.text.toLowerCase();
+			const baseTxt = getChainText(node.expression);
+			if (
+				(hdr === "x-organization-id" || hdr === "x-clinic-id" || hdr === "x-dente-org") &&
+				/\.headers\b|^headers$/.test(baseTxt)
+			) {
+				push("unvalidated_org_header_in_prod", node.getStart(sf), getChainText(node));
+			}
+		}
+
+		// 6c. [NEW] Unsealed Zod request schemas (`Body`/`Query`/`Payload` without `.strict()`)
+		if (
+			ts.isVariableDeclaration(node) &&
+			ts.isIdentifier(node.name) &&
+			/(?:Body|Query|Payload|Input)Schema$/i.test(node.name.text) &&
+			node.initializer
+		) {
+			const initTxt = getChainText(node.initializer);
+			if (/\bz\.object\s*\(/.test(initTxt) && !/\.\s*(?:strict|passthrough|catchall)\s*\(/.test(initTxt)) {
+				push("unsealed_mutation_zod_schema", node.getStart(sf), `${node.name.text} = ${initTxt}`);
+			}
+		}
+		if (
+			ts.isPropertyAssignment(node) &&
+			ts.isIdentifier(node.name) &&
+			/^(?:bodySchema|querySchema)$/.test(node.name.text)
+		) {
+			const initTxt = getChainText(node.initializer);
+			if (/\bz\.object\s*\(/.test(initTxt) && !/\.\s*(?:strict|passthrough|catchall)\s*\(/.test(initTxt)) {
+				push("unsealed_mutation_zod_schema", node.getStart(sf), `${node.name.text}: ${initTxt}`);
 			}
 		}
 
@@ -374,6 +628,12 @@ export function scanBackendRotAst(filePath, content) {
 		ts.forEachChild(node, (child) => visit(child, nextCtx));
 	}
 
-	visit(sf, { insideTxScope: false, insideTxWrapper: false, dbShadowed: false });
+	visit(sf, {
+		insideTxScope: false,
+		insideTxWrapper: false,
+		insideMutationTxWrapper: false,
+		insidePostCommitCallback: false,
+		dbShadowed: false,
+	});
 	return findings;
 }

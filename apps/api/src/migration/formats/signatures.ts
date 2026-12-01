@@ -176,7 +176,7 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 				readable: false,
 				version: isPlausibleOds ? `ODS ${odsVersion}` : null,
 				guidance:
-					"На этом формате работает IDENT и часть систем на его основе. Выгрузка делается штатно: установите Firebird ISQL или IBExpert, подключитесь к файлу базы и выполните выгрузку таблиц пациентов, приёмов и платежей в CSV. Пароль по умолчанию у IDENT обычно SYSDBA/masterkey — уточните у администратора клиники.",
+					"На этом формате Firebird/InterBase работают Инфодент (Инфоклиника), Dental4Windows и ArchiMed+ (кодировка WIN1251). Для переноса сделайте онлайн-бэкап через gbak (.fbk) или подключитесь по Read-Only через Firebird ISQL / IBExpert с CHARSET=WIN1251 и выгрузите таблицы (CLIENTS, TREAT, JPRICE, SCHET, KASSA) в CSV (UTF-8).",
 				confidence: isPlausibleOds ? 0.9 : 0.5,
 			};
 		}
@@ -198,7 +198,7 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 			readable: false,
 			version: null,
 			guidance:
-				"Восстановите копию на любом экземпляре SQL Server (RESTORE DATABASE) и выгрузите нужные таблицы в CSV мастером экспорта SSMS. На этом формате работает DentalPRO и ряд систем на MS SQL.",
+				"На Microsoft SQL Server работают IDENT и МЕДИАЛОГ (таблицы Persons, Patients, Receptions, Orders, Bills, Payments). Восстановите копию на локальном SQL Server Express / LocalDB (RESTORE DATABASE) или подключитесь Read-Only коннектором Electron и выгрузите таблицы в CSV/XLSX.",
 			confidence: 0.9,
 		};
 	}
@@ -228,7 +228,7 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 			readable: false,
 			version: null,
 			guidance:
-				"Файл данных нельзя прочитать в отрыве от сервера. Подключите базу к SQL Server (sp_attach_db) либо восстановите из резервной копии, затем выгрузите таблицы в CSV мастером экспорта SSMS.",
+				"Файл данных MS SQL (IDENT, МЕДИАЛОГ) нельзя прочитать в отрыве от сервера. Подключите базу к SQL Server Express / LocalDB (sp_attach_db) либо восстановите из .bak, затем выгрузите таблицы в CSV/XLSX или используйте Read-Only коннектор Electron.",
 			confidence: mdfMarker ? 0.9 : 0.6,
 		};
 	}
@@ -317,7 +317,7 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		};
 	}
 
-	// ---- ZIP-контейнеры: книги Excel и обычные архивы.
+	// ---- ZIP-контейнеры: книги Excel/ODS и архивы-пакеты выгрузок.
 	if (
 		matches(head, 0, [0x50, 0x4b, 0x03, 0x04]) ||
 		matches(head, 0, [0x50, 0x4b, 0x05, 0x06])
@@ -328,15 +328,14 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		const ooxml =
 			asText.includes("[Content_Types].xml") ||
 			asText.includes("xl/") ||
-			asText.includes("word/");
+			asText.includes("word/") ||
+			asText.includes("opendocument.spreadsheet");
 		return {
 			id: ooxml ? "zip_ooxml" : "zip_archive",
-			title: ooxml ? "Книга Excel или документ Office" : "Архив ZIP",
-			readable: ooxml,
+			title: ooxml ? "Книга Excel или документ Office" : "Архив ZIP (пакет таблиц)",
+			readable: true,
 			version: null,
-			guidance: ooxml
-				? null
-				: "Распакуйте архив и загрузите файлы по отдельности: движок читает таблицы, а не архивы целиком.",
+			guidance: null,
 			confidence: 0.9,
 		};
 	}
@@ -408,17 +407,20 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		};
 	}
 	if (
-		/\b(INSERT\s+INTO|CREATE\s+TABLE|COPY\s+\w+\s+FROM\s+stdin)\b/i.test(
+		/\b(INSERT\s+INTO|CREATE\s+TABLE|COPY\s+(?:["`]?\w+["`]?\.)?["`]?\w+["`]?\s*(?:\([^)]*\)\s*)?FROM\s+stdin)\b/i.test(
 			trimmed,
 		)
 	) {
 		return {
 			id: "sql_dump",
 			title: "Дамп базы данных (SQL)",
-			readable: false,
-			version: null,
-			guidance:
-				"Восстановите дамп в PostgreSQL или MySQL и выгрузите таблицы в CSV. Разбирать дамп текстом небезопасно: строки с кавычками и переводами строк ломаются молча, а это поля «Жалобы» и «Анамнез».",
+			readable: true,
+			version: /COPY\s+.+FROM\s+stdin/i.test(trimmed)
+				? "PostgreSQL"
+				: /ENGINE\s*=|LOCK\s+TABLES|MySQL/i.test(trimmed)
+					? "MySQL/MariaDB"
+					: null,
+			guidance: null,
 			confidence: 0.9,
 		};
 	}
@@ -464,6 +466,8 @@ const _READABLE_FORMATS: ReadonlySet<SourceFormatId> = new Set<SourceFormatId>([
 	"dbf",
 	"sqlite",
 	"zip_ooxml",
+	"zip_archive",
+	"sql_dump",
 	"json",
 	"xml",
 	"delimited",

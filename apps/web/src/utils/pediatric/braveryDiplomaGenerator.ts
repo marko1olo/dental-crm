@@ -19,7 +19,18 @@ import {
 	getCachedClinicDashboard,
 	getCachedClinicProfile,
 } from "../../services/offline/offlineStorage.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import { isDemoShowcaseMode } from "../demoModeEngine.js";
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readStringField(record: unknown, key: string): string | undefined {
+	if (!isPlainRecord(record)) return undefined;
+	const value = record[key];
+	return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
 
 export interface BraveryDiplomaData {
 	diplomaNumber: string;
@@ -59,9 +70,9 @@ function getStorage(): Storage | null {
 			return globalThis.localStorage;
 		}
 	} catch (err) {
-		if (typeof console !== "undefined" && typeof console.warn === "function") {
-			console.warn("[braveryDiplomaGenerator] localStorage unavailable", err);
-		}
+		clientLogger.warn("[braveryDiplomaGenerator] localStorage unavailable", {
+			error: String(err),
+		});
 	}
 	return null;
 }
@@ -110,13 +121,9 @@ export function resolveBraveryDiplomaRequisites(
 
 	if (!resolvedDoctorName || isGenericPlaceholder(resolvedDoctorName, isDemo)) {
 		try {
-			let cachedStaff = getCachedActiveStaffUser() as {
-				fullName?: string;
-				name?: string;
-				specialization?: string;
-			} | null;
+			let cachedStaff: unknown = getCachedActiveStaffUser();
 
-			if (!cachedStaff) {
+			if (!isPlainRecord(cachedStaff)) {
 				const storage = getStorage();
 				if (storage) {
 					const raw =
@@ -128,13 +135,17 @@ export function resolveBraveryDiplomaRequisites(
 				}
 			}
 
-			const rawDoctorName = cachedStaff?.fullName || cachedStaff?.name;
+			const rawDoctorName =
+				readStringField(cachedStaff, "fullName") ||
+				readStringField(cachedStaff, "name");
 			if (rawDoctorName) {
-				resolvedDoctorName = rawDoctorName.trim();
+				resolvedDoctorName = rawDoctorName;
 				isDoctorFromLiveSession = true;
 			}
-		} catch {
-			// storage inaccessible
+		} catch (err) {
+			clientLogger.warn("[braveryDiplomaGenerator] Failed to read cached staff user", {
+				error: String(err),
+			});
 		}
 	}
 
@@ -153,12 +164,9 @@ export function resolveBraveryDiplomaRequisites(
 	if (!resolvedClinicName || isGenericPlaceholder(resolvedClinicName, isDemo)) {
 		try {
 			const cachedDashboard = getCachedClinicDashboard();
-			let cachedProfile = getCachedClinicProfile() as {
-				clinicName?: string;
-				name?: string;
-			} | null;
+			let cachedProfile: unknown = getCachedClinicProfile();
 
-			if (!cachedProfile) {
+			if (!isPlainRecord(cachedProfile)) {
 				const storage = getStorage();
 				if (storage) {
 					const raw =
@@ -171,37 +179,25 @@ export function resolveBraveryDiplomaRequisites(
 				}
 			}
 
-			const profileRecord = cachedDashboard?.clinicSettings?.profile as
-				| Record<string, unknown>
-				| undefined;
-			const orgRecord = (cachedDashboard as Record<string, unknown> | undefined)
-				?.organization as Record<string, unknown> | undefined;
-			const cachedProfileRecord = cachedProfile as
-				| Record<string, unknown>
-				| null
-				| undefined;
+			const profileRecord = cachedDashboard?.clinicSettings?.profile;
+			const dashboardObject: unknown = cachedDashboard;
+			const orgRecord = isPlainRecord(dashboardObject) ? dashboardObject.organization : undefined;
 
 			const liveClinicName =
-				(typeof profileRecord?.clinicName === "string"
-					? profileRecord.clinicName
-					: undefined) ||
-				(typeof profileRecord?.name === "string"
-					? profileRecord.name
-					: undefined) ||
-				(typeof orgRecord?.name === "string" ? orgRecord.name : undefined) ||
-				(typeof cachedProfileRecord?.clinicName === "string"
-					? cachedProfileRecord.clinicName
-					: undefined) ||
-				(typeof cachedProfileRecord?.name === "string"
-					? cachedProfileRecord.name
-					: undefined);
+				readStringField(profileRecord, "clinicName") ||
+				readStringField(profileRecord, "name") ||
+				readStringField(orgRecord, "name") ||
+				readStringField(cachedProfile, "clinicName") ||
+				readStringField(cachedProfile, "name");
 
-			if (liveClinicName && typeof liveClinicName === "string" && liveClinicName.trim()) {
-				resolvedClinicName = liveClinicName.trim();
+			if (liveClinicName) {
+				resolvedClinicName = liveClinicName;
 				isClinicFromLiveSession = true;
 			}
-		} catch {
-			// storage inaccessible
+		} catch (err) {
+			clientLogger.warn("[braveryDiplomaGenerator] Failed to read cached clinic profile", {
+				error: String(err),
+			});
 		}
 	}
 

@@ -1,4 +1,131 @@
+import { toExactKopecks } from "@dental/shared";
+import { z } from "zod";
 import { normalizeMoneyValue } from "./valueNormalize.js";
+
+export const streamingSourceMoneyMetaSchema = z.object({
+	sourceMoneyTotalKopecks: z.string().regex(/^-?\d+$/).nullable(),
+	unreadableCells: z.number().int().nonnegative(),
+	parsedCells: z.number().int().nonnegative(),
+	amountColumn: z.string().nullable(),
+});
+export type StreamingSourceMoneyMeta = z.infer<
+	typeof streamingSourceMoneyMetaSchema
+>;
+
+const runPersistedMoneySchema = z.object({
+	sourceMoneyTotalKopecks: z
+		.union([z.bigint(), z.number().int(), z.string().regex(/^-?\d+$/)])
+		.nullable()
+		.optional(),
+	mappingJson: z
+		.object({
+			streamingSourceMoney: streamingSourceMoneyMetaSchema.optional(),
+		})
+		.nullable()
+		.optional(),
+});
+
+/**
+ * Разбирает денежную ячейку источника в точные копейки как `bigint` без float.
+ */
+export function parseSignedMoneyKopecksBigInt(
+	raw: string | null | undefined,
+): { value: bigint | null; issue: string | null } {
+	const parsed = normalizeMoneyValue(raw);
+	if (parsed.value === null) {
+		return { value: null, issue: parsed.issue };
+	}
+	return { value: BigInt(parsed.value), issue: null };
+}
+
+/**
+ * Потоковый инкрементальный счётчик суммы источника (`BigInt` копейки) для воркера.
+ * Считается до трансформации/карантина по сырым ячейкам источника, чтобы сверка
+ * `money_parse_completeness_kopecks` оставалась независимой от стейджинга.
+ */
+export class StreamingSourceMoneyAccumulator {
+	private totalKopecks = 0n;
+	private unreadableCells = 0;
+	private parsedCells = 0;
+	readonly amountColumn: string | null;
+
+	constructor(amountColumn: string | null) {
+		this.amountColumn = amountColumn;
+	}
+
+	addCell(raw: string | null | undefined): void {
+		if (this.amountColumn === null) return;
+		const parsed = parseSignedMoneyKopecksBigInt(raw);
+		if (parsed.value === null) {
+			if (parsed.issue !== null) this.unreadableCells += 1;
+			return;
+		}
+		this.totalKopecks += parsed.value;
+		this.parsedCells += 1;
+	}
+
+	addBatch(
+		columns: readonly string[],
+		rows: readonly (readonly string[])[],
+	): void {
+		if (this.amountColumn === null) return;
+		const colIndex = columns.indexOf(this.amountColumn);
+		if (colIndex === -1) return;
+		for (const row of rows) {
+			this.addCell(row[colIndex]);
+		}
+	}
+
+	finalize(): {
+		totalKopecks: bigint | null;
+		meta: StreamingSourceMoneyMeta;
+	} {
+		const isValidTotal =
+			this.amountColumn !== null &&
+			this.unreadableCells === 0 &&
+			this.parsedCells > 0;
+		const totalKopecks = isValidTotal ? this.totalKopecks : null;
+		return {
+			totalKopecks,
+			meta: {
+				sourceMoneyTotalKopecks:
+					totalKopecks === null ? null : totalKopecks.toString(),
+				unreadableCells: this.unreadableCells,
+				parsedCells: this.parsedCells,
+				amountColumn: this.amountColumn,
+			},
+		};
+	}
+}
+
+/**
+ * Извлекает сохранённую на стадии укладки сумму источника (`bigint | null`).
+ * Поддерживает как будущую колонку БД `sourceMoneyTotalKopecks` (M1-DDL), так и
+ * метаданные `mappingJson.streamingSourceMoney`.
+ */
+export function extractPersistedSourceMoneyBigInt(run: unknown): bigint | null {
+	const parsed = runPersistedMoneySchema.safeParse(run);
+	if (!parsed.success) return null;
+
+	const direct = parsed.data.sourceMoneyTotalKopecks;
+	if (direct !== undefined && direct !== null) {
+		return typeof direct === "bigint" ? direct : BigInt(direct);
+	}
+
+	const fromMeta =
+		parsed.data.mappingJson?.streamingSourceMoney?.sourceMoneyTotalKopecks;
+	if (fromMeta === undefined || fromMeta === null) return null;
+	return BigInt(fromMeta);
+}
+
+/**
+ * То же значение, приведённое через `toExactKopecks` для передачи в `reconcileRun`.
+ */
+export function extractPersistedSourceMoneyKopecks(run: unknown): number | null {
+	const big = extractPersistedSourceMoneyBigInt(run);
+	if (big === null) return null;
+	return toExactKopecks(big);
+}
 
 /**
  * Сумма платежей источника в копейках — либо честное «не определяется».

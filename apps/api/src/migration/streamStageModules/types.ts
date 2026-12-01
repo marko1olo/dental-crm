@@ -27,7 +27,21 @@ export interface SourceShape {
 	/** true — формат читается потоком; false — только целиком. */
 	streamable: boolean;
 	/**
-	 * Таблицы базы, если источник — база с несколькими таблицами (SQLite).
+	 * Уточнённый формат контейнера/файла для потоковой маршрутизации без readFileSync.
+	 */
+	containerFormat?:
+		| "zip_archive"
+		| "sql_dump"
+		| "ods"
+		| "xlsx"
+		| "json"
+		| "xml"
+		| "sqlite"
+		| "dbf"
+		| "delimited"
+		| undefined;
+	/**
+	 * Таблицы базы, если источник — база с несколькими таблицами (SQLite / SQL / ZIP / XLSX / ODS).
 	 * Пусто для одиночных таблиц и текстовых выгрузок.
 	 */
 	availableTables?: Array<{ name: string; rowCount: number; columns: number }>;

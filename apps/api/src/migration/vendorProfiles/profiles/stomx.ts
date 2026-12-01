@@ -3,13 +3,22 @@ import type { VendorProfile } from "../types.js";
 export const stomxProfile: VendorProfile = {
 	code: "stomx",
 	title: "StomX",
-	note: "Российская облачная стоматологическая система; выгрузка через отчёты и экспорт в XLSX/CSV.",
+	note: "Российская облачная платформа (Яндекс.Облако) с десктопным клиентом Electron + Angular; выгрузка через REST API (JSON), отчёты XLSX/CSV и локальные пути КТ (outpatient_kt_dir).",
 	tableHints: {
 		patient: ["clients", "patients", "пациенты", "клиенты"],
-		service: ["pricelist", "services", "услуги", "прайс", "номенклатура"],
-		appointment: ["appointments", "записи", "расписание", "визиты"],
-		visit: ["visits", "outpatient", "приемы", "дневник", "осмотры"],
-		payment: ["invoices", "payments", "оплаты", "чеки", "касса"],
+		doctor: ["doctors", "users", "врачи", "сотрудники"],
+		service: ["pricelist", "services", "procedures", "услуги", "прайс", "номенклатура"],
+		appointment: [
+			"appointments",
+			"plannedappointments",
+			"realappointments",
+			"записи",
+			"расписание",
+			"визиты",
+		],
+		visit: ["visits", "outpatient", "medplans", "приемы", "дневник", "осмотры"],
+		payment: ["invoices", "payments", "cashoperations", "оплаты", "чеки", "касса"],
+		tooth_state: ["toothformula", "outpatientteeth", "зубы", "формула"],
 	},
 	rules: {
 		patient: [
@@ -276,6 +285,24 @@ export const stomxProfile: VendorProfile = {
 			{
 				columns: ["comment", "note", "комментарий", "назначение"],
 				targetField: "payment.note",
+			},
+		],
+		tooth_state: [
+			{
+				columns: ["client_id", "patient_id", "пациент", "клиент"],
+				targetField: "toothState.patientRef",
+			},
+			{
+				columns: ["tooth_id", "tooth", "tooth_number", "зуб", "номерзуба"],
+				targetField: "toothState.toothCode",
+			},
+			{
+				columns: ["defect_id", "condition", "status", "состояние"],
+				targetField: "toothState.condition",
+			},
+			{
+				columns: ["comment", "note", "комментарий"],
+				targetField: "toothState.note",
 			},
 		],
 	},

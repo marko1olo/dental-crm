@@ -574,16 +574,17 @@ describe("выбор разбора по содержимому источник
 		assert.equal(parsed.totalRows, 2);
 	});
 
-	test("дамп SQL опознаётся и отклоняется, а не разбирается вслепую", async () => {
-		await assert.rejects(
-			() =>
-				parseSource({
-					sourceName: "backup.sql",
-					rawText:
-						"-- MySQL dump\nCREATE TABLE patients (id int);\nINSERT INTO patients VALUES (1,'Иванов');",
-				}),
-			/дамп базы данных/,
-		);
+	test("дамп SQL опознаётся и потоково разбирается лексером без исполнения DDL", async () => {
+		const parsed = await parseSource({
+			sourceName: "backup.sql",
+			rawText:
+				"-- MySQL dump\nCREATE TABLE patients (id int, fio varchar(120));\nINSERT INTO patients VALUES (1,'Иванов');",
+		});
+		assert.equal(parsed.sourceKind, "sql_dump");
+		assert.equal(parsed.tables[0]?.name, "patients");
+		assert.deepEqual(parsed.tables[0]?.columns, ["id", "fio"]);
+		assert.deepEqual(parsed.tables[0]?.rows, [["1", "Иванов"]]);
+		assert.equal(parsed.totalRows, 1);
 	});
 
 	test("книга Excel разбирается по листам с сохранением позиций колонок", async () => {

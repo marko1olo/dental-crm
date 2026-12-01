@@ -9,8 +9,8 @@
  *   - Guarantees zero unhandled promise rejections / zero crashes in Fastify.
  */
 
-import type pg from "pg";
-import { pool } from "./client.js";
+import pg from "pg";
+import { pool, requireDatabaseUrl } from "./client.js";
 
 export type PoolHealthStatus =
 	| "healthy"
@@ -34,21 +34,36 @@ export interface PoolHealthReport {
 	};
 }
 
+export interface EmergencyWatchdogClient {
+	connect(): Promise<unknown>;
+	query<TRow extends pg.QueryResultRow = pg.QueryResultRow>(
+		sql: string,
+		params?: unknown[],
+	): Promise<{ rows: TRow[] }>;
+	end(): Promise<void>;
+}
+
 export interface PoolWatchdogOptions {
 	/** Check interval in milliseconds. Defaults to 10,000ms (10s). */
-	intervalMs?: number;
+	intervalMs?: number | undefined;
 	/** Timeout for non-blocking health probe in milliseconds. Defaults to 3,000ms. */
-	probeTimeoutMs?: number;
+	probeTimeoutMs?: number | undefined;
 	/** Threshold in seconds to terminate hung transactions in 'idle in transaction' state. Defaults to 30s. Set 0 to disable. */
-	maxIdleTransactionSeconds?: number;
+	maxIdleTransactionSeconds?: number | undefined;
 	/** Target pg.Pool instance. Defaults to the singleton application pool. */
-	targetPool?: pg.Pool;
+	targetPool?: pg.Pool | undefined;
+	/** Explicit PostgreSQL connection string for out-of-band emergency client when pool is saturated. */
+	connectionString?: string | undefined;
+	/** Optional factory for emergency out-of-band pg.Client (useful for testing pool saturation). */
+	createEmergencyClient?: (() => EmergencyWatchdogClient) | undefined;
 	/** Optional structured logger. */
-	logger?: {
-		info(...args: unknown[]): void;
-		warn(...args: unknown[]): void;
-		error(...args: unknown[]): void;
-	};
+	logger?:
+		| {
+				info(...args: unknown[]): void;
+				warn(...args: unknown[]): void;
+				error(...args: unknown[]): void;
+		  }
+		| undefined;
 }
 
 interface PgClientConnectionStream {
@@ -65,19 +80,36 @@ interface PgClientInternals {
 }
 
 interface PgPoolInternals {
-	readonly _idle?: readonly (PgClientInternals | { readonly client?: PgClientInternals } | null | undefined)[];
-	readonly _clients?: readonly (PgClientInternals | null | undefined)[];
-	readonly _remove?: (client: unknown) => void;
-	readonly totalCount?: number;
-	readonly idleCount?: number;
-	readonly waitingCount?: number;
-	readonly [key: string]: unknown;
+	readonly _idle: readonly unknown[] | undefined;
+	readonly _clients: readonly unknown[] | undefined;
+	readonly _remove: ((client: unknown) => void) | undefined;
+	readonly totalCount: number;
+	readonly idleCount: number;
+	readonly waitingCount: number;
 }
 
-type InspectablePgPool = pg.Pool & PgPoolInternals;
+function isPgClientInternals(value: unknown): value is PgClientInternals {
+	return typeof value === "object" && value !== null;
+}
 
-function asInspectablePool(pool: pg.Pool): InspectablePgPool {
-	return pool as InspectablePgPool;
+function getPoolInternals(target: pg.Pool): PgPoolInternals {
+	const rawIdle: unknown = Reflect.get(target, "_idle");
+	const rawClients: unknown = Reflect.get(target, "_clients");
+	const rawRemove: unknown = Reflect.get(target, "_remove");
+	return {
+		_idle: Array.isArray(rawIdle) ? rawIdle : undefined,
+		_clients: Array.isArray(rawClients) ? rawClients : undefined,
+		_remove:
+			typeof rawRemove === "function"
+				? (client: unknown) => {
+						Reflect.apply(rawRemove, target, [client]);
+					}
+				: undefined,
+		totalCount: typeof target.totalCount === "number" ? target.totalCount : 0,
+		idleCount: typeof target.idleCount === "number" ? target.idleCount : 0,
+		waitingCount:
+			typeof target.waitingCount === "number" ? target.waitingCount : 0,
+	};
 }
 
 class ConnectionPoolWatchdog {
@@ -86,6 +118,10 @@ class ConnectionPoolWatchdog {
 	private intervalMs: number;
 	private probeTimeoutMs: number;
 	private maxIdleTransactionSeconds: number;
+	private connectionString: string | undefined;
+	private createEmergencyClient:
+		| (() => EmergencyWatchdogClient)
+		| undefined;
 	private logger?: PoolWatchdogOptions["logger"];
 
 	private status: PoolHealthStatus = "healthy";
@@ -104,6 +140,8 @@ class ConnectionPoolWatchdog {
 		this.probeTimeoutMs = options.probeTimeoutMs ?? 3_000;
 		this.maxIdleTransactionSeconds =
 			options.maxIdleTransactionSeconds ?? 30;
+		this.connectionString = options.connectionString;
+		this.createEmergencyClient = options.createEmergencyClient;
 		this.logger = options.logger;
 	}
 
@@ -188,6 +226,12 @@ class ConnectionPoolWatchdog {
 				`[PoolWatchdog] Database health probe failed (${errorMessage}). Initiating self-healing pool drain...`,
 			);
 
+			// If the pool itself is congested (waitingCount > 0), probe timeout likely came from exhausted connections.
+			// Use the out-of-band emergency pg.Client to inspect and terminate hung idle-in-transaction backends.
+			if (this.maxIdleTransactionSeconds > 0 && this.targetPool.waitingCount > 0) {
+				await this.terminateHungIdleTransactions();
+			}
+
 			// Self-heal: drain dead sockets
 			const drainResult = this.drainDeadSockets();
 			this.totalDrainedSockets += drainResult.drainedCount;
@@ -238,7 +282,7 @@ class ConnectionPoolWatchdog {
 	}
 
 	private evictPoolClient(
-		p: InspectablePgPool,
+		p: PgPoolInternals,
 		client: PgClientInternals,
 		fallbackStream?: PgClientConnectionStream,
 	): void {
@@ -269,17 +313,20 @@ class ConnectionPoolWatchdog {
 	 */
 	public drainDeadSockets(): { drainedCount: number } {
 		let drained = 0;
-		const p = asInspectablePool(this.targetPool);
+		const p = getPoolInternals(this.targetPool);
 
 		try {
 			// 1. Evict all idle connections that might have closed or hung
 			if (Array.isArray(p._idle)) {
 				const idleItems = [...p._idle];
 				for (const item of idleItems) {
-					const client = item?.client ?? item;
-					if (client) {
+					const rawClient =
+						isPgClientInternals(item) && "client" in item
+							? item.client
+							: item;
+					if (isPgClientInternals(rawClient)) {
 						drained++;
-						this.evictPoolClient(p, client);
+						this.evictPoolClient(p, rawClient);
 					}
 				}
 			}
@@ -287,17 +334,19 @@ class ConnectionPoolWatchdog {
 			// 2. Inspect active clients for dead or unwritable network streams
 			if (Array.isArray(p._clients)) {
 				const clientItems = [...p._clients];
-				for (const client of clientItems) {
-					const stream = client?.connection?.stream;
+				for (const rawClient of clientItems) {
+					if (!isPgClientInternals(rawClient)) {
+						continue;
+					}
+					const stream = rawClient.connection?.stream;
 					if (
-						client &&
 						stream &&
 						(stream.destroyed ||
 							!stream.writable ||
 							!stream.readable)
 					) {
 						drained++;
-						this.evictPoolClient(p, client, stream);
+						this.evictPoolClient(p, rawClient, stream);
 					}
 				}
 			}
@@ -311,9 +360,57 @@ class ConnectionPoolWatchdog {
 		return { drainedCount: drained };
 	}
 
+	private async queryWithOptionalEmergencyClient<
+		TRow extends pg.QueryResultRow,
+	>(
+		useEmergencyClient: boolean,
+		runWithClient: (client: {
+			query<R extends pg.QueryResultRow>(
+				sql: string,
+				params?: readonly unknown[],
+			): Promise<{ rows: R[] }>;
+		}) => Promise<TRow>,
+	): Promise<TRow> {
+		if (!useEmergencyClient) {
+			return await runWithClient(this.targetPool);
+		}
+
+		const emergencyClient: EmergencyWatchdogClient =
+			this.createEmergencyClient?.() ??
+			new pg.Client({
+				connectionString: this.connectionString ?? requireDatabaseUrl(),
+				connectionTimeoutMillis: Math.min(this.probeTimeoutMs, 5_000),
+			});
+
+		await emergencyClient.connect();
+		try {
+			return await runWithClient({
+				query: <R extends pg.QueryResultRow>(
+					sql: string,
+					params?: readonly unknown[],
+				) =>
+					emergencyClient.query<R>(
+						sql,
+						params ? [...params] : undefined,
+					),
+			});
+		} finally {
+			try {
+				await emergencyClient.end();
+			} catch (endErr: unknown) {
+				this.logger?.warn?.(
+					{ error: endErr },
+					"[PoolWatchdog] Failed to close short-lived emergency pg.Client.",
+				);
+			}
+		}
+	}
+
 	/**
 	 * Scans pg_stat_activity for backends in 'idle in transaction' exceeding the threshold
 	 * and actively terminates them via pg_terminate_backend to prevent pool lockouts.
+	 * When targetPool already has queued waiters (waitingCount > 0), executes via a
+	 * dedicated short-lived pg.Client instead of queueing behind the saturated pool.
 	 */
 	public async terminateHungIdleTransactions(
 		maxIdleSeconds?: number,
@@ -322,52 +419,59 @@ class ConnectionPoolWatchdog {
 		if (threshold <= 0) return { terminatedCount: 0, pids: [] };
 
 		const terminatedPids: number[] = [];
+		const useEmergencyClient = this.targetPool.waitingCount > 0;
 
 		try {
-			// Find hung backends in 'idle in transaction' older than threshold
-			const { rows } = await this.targetPool.query<{
-				pid: number;
-				idle_seconds: number;
-				query: string;
-			}>(
-				`SELECT pid,
-						EXTRACT(EPOCH FROM (clock_timestamp() - state_change))::int AS idle_seconds,
-						query
-				 FROM pg_stat_activity
-				 WHERE state = 'idle in transaction'
-				   AND datname = current_database()
-				   AND pid <> pg_backend_pid()
-				   AND state_change < clock_timestamp() - ($1 || ' seconds')::interval`,
-				[threshold],
-			);
+			await this.queryWithOptionalEmergencyClient(
+				useEmergencyClient,
+				async (client) => {
+					const { rows } = await client.query<{
+						pid: number;
+						idle_seconds: number;
+						query: string;
+					}>(
+						`SELECT pid,
+								EXTRACT(EPOCH FROM (clock_timestamp() - state_change))::int AS idle_seconds,
+								query
+						 FROM pg_stat_activity
+						 WHERE state = 'idle in transaction'
+						   AND datname = current_database()
+						   AND pid <> pg_backend_pid()
+						   AND state_change < clock_timestamp() - ($1 || ' seconds')::interval`,
+						[threshold],
+					);
 
-			for (const row of rows) {
-				try {
-					await this.targetPool.query(
-						"SELECT pg_terminate_backend($1)",
-						[row.pid],
-					);
-					terminatedPids.push(row.pid);
-					this.totalTerminatedHungTransactions++;
-					this.logger?.warn?.(
-						{
-							pid: row.pid,
-							idleSeconds: row.idle_seconds,
-							query: row.query,
-						},
-						`[PoolWatchdog] Terminated hung backend in 'idle in transaction' (pid=${row.pid}, idle=${row.idle_seconds}s).`,
-					);
-				} catch (termErr) {
-					this.logger?.error?.(
-						{ pid: row.pid, error: termErr },
-						`[PoolWatchdog] Failed to terminate hung backend pid=${row.pid}.`,
-					);
-				}
-			}
+					for (const row of rows) {
+						try {
+							await client.query(
+								"SELECT pg_terminate_backend($1)",
+								[row.pid],
+							);
+							terminatedPids.push(row.pid);
+							this.totalTerminatedHungTransactions++;
+							this.logger?.warn?.(
+								{
+									pid: row.pid,
+									idleSeconds: row.idle_seconds,
+									query: row.query,
+									usedEmergencyClient: useEmergencyClient,
+								},
+								`[PoolWatchdog] Terminated hung backend in 'idle in transaction' (pid=${row.pid}, idle=${row.idle_seconds}s).`,
+							);
+						} catch (termErr) {
+							this.logger?.error?.(
+								{ pid: row.pid, error: termErr },
+								`[PoolWatchdog] Failed to terminate hung backend pid=${row.pid}.`,
+							);
+						}
+					}
+					return { ok: true };
+				},
+			);
 		} catch (scanErr) {
 			// If pg_stat_activity is unqueryable or permissions are restricted, log and proceed non-destructively
 			this.logger?.error?.(
-				{ error: scanErr },
+				{ error: scanErr, usedEmergencyClient: useEmergencyClient },
 				"[PoolWatchdog] Failed to scan pg_stat_activity for hung idle transactions.",
 			);
 		}
@@ -382,7 +486,7 @@ class ConnectionPoolWatchdog {
 	 * Returns current health telemetry snapshot.
 	 */
 	public getHealthReport(): PoolHealthReport {
-		const p = asInspectablePool(this.targetPool);
+		const p = getPoolInternals(this.targetPool);
 		return {
 			status: this.status,
 			lastCheckAt: this.lastCheckAt,
@@ -394,10 +498,9 @@ class ConnectionPoolWatchdog {
 			totalTerminatedHungTransactions:
 				this.totalTerminatedHungTransactions,
 			metrics: {
-				totalCount: typeof p.totalCount === "number" ? p.totalCount : 0,
-				idleCount: typeof p.idleCount === "number" ? p.idleCount : 0,
-				waitingCount:
-					typeof p.waitingCount === "number" ? p.waitingCount : 0,
+				totalCount: p.totalCount,
+				idleCount: p.idleCount,
+				waitingCount: p.waitingCount,
 			},
 		};
 	}

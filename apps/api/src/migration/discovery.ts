@@ -12,6 +12,9 @@ import {
 	type SourceFormatId,
 } from "./formats/signatures.js";
 import { inspectSqlite } from "./formats/sqlite.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const logger = createApiLogger("migrationDiscovery");
 
 /**
  * Поиск баз старых систем на диске.
@@ -326,6 +329,15 @@ export interface DiscoveryOptions {
  * старые системы ставятся в корень (C:\IDENT) или в Program Files, и именно
  * туда стоит смотреть в первую очередь.
  */
+async function tryProbeHead(filePath: string, bytes: number): Promise<Buffer | null> {
+	try {
+		return await probeHead(filePath, bytes);
+	} catch (err) {
+		logger.debug({ err: safeLogError(err), filePath }, "[migrationDiscovery] Failed to probe file head");
+		return null;
+	}
+}
+
 async function defaultRoots(): Promise<string[]> {
 	const configuredRaw = process.env.DENTAL_MIGRATION_ALLOWED_ROOTS?.trim();
 	if (configuredRaw) {
@@ -343,8 +355,8 @@ async function defaultRoots(): Promise<string[]> {
 	try {
 		const info = await stat(safeDefaultDir);
 		if (info.isDirectory()) return [safeDefaultDir];
-	} catch {
-		// Каталог источников по умолчанию ещё не создан.
+	} catch (err) {
+		logger.debug({ err: safeLogError(err), safeDefaultDir }, "[migrationDiscovery] Default migration directory not accessible");
 	}
 	return [];
 }
@@ -406,8 +418,9 @@ export async function discoverLocalSources(
 		try {
 			entries = await readdir(item.directory, { withFileTypes: true });
 			directoriesScanned += 1;
-		} catch {
+		} catch (err) {
 			// Нет доступа либо каталог исчез — обычное дело при обходе диска.
+			logger.debug({ err: safeLogError(err), directory: item.directory }, "[migrationDiscovery] Skipping unreadable directory");
 			continue;
 		}
 
@@ -431,7 +444,8 @@ export async function discoverLocalSources(
 			let info: Stats;
 			try {
 				info = await stat(fullPath);
-			} catch {
+			} catch (err) {
+				logger.debug({ err: safeLogError(err), filePath: fullPath }, "[migrationDiscovery] Skipping unreadable file stat");
 				continue;
 			}
 			if (info.size < MIN_CANDIDATE_BYTES) continue;
@@ -448,26 +462,19 @@ export async function discoverLocalSources(
 					continue;
 				}
 				// Первый файл каталога проверяем по содержимому, остальные — по имени.
-				try {
-					const head = await probeHead(fullPath, 200);
-					if (looksLikeDicom(head)) {
-						imagingByDirectory.set(item.directory, {
-							count: 1,
-							sample: [entry.name],
-						});
-						continue;
-					}
-				} catch {
+				const dicomHead = await tryProbeHead(fullPath, 200);
+				if (!dicomHead) continue;
+				if (looksLikeDicom(dicomHead)) {
+					imagingByDirectory.set(item.directory, {
+						count: 1,
+						sample: [entry.name],
+					});
 					continue;
 				}
 			}
 
-			let head: Buffer;
-			try {
-				head = await probeHead(fullPath, PROBE_BYTES);
-			} catch {
-				continue;
-			}
+			const head = await tryProbeHead(fullPath, PROBE_BYTES);
+			if (!head) continue;
 
 			const format = identifyFormat(head, entry.name);
 			// Неопознанное не показываем: список из тысячи «формат не опознан»

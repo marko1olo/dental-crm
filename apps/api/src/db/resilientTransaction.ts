@@ -30,6 +30,7 @@ export type { TenantDb, TenantTransaction };
 export const RETRYABLE_PG_CODES = new Set<string>([
 	"40001", // serialization_failure
 	"40P01", // deadlock_detected
+	"55P03", // lock_not_available
 	"08006", // connection_failure
 	"57P01", // admin_shutdown
 ]);
@@ -79,12 +80,16 @@ interface PgErrorLike {
 	driverError?: { code?: unknown };
 }
 
+function isPgErrorLike(value: unknown): value is PgErrorLike {
+	return typeof value === "object" && value !== null;
+}
+
 /**
  * Extracts standard PostgreSQL error code from an error or driver error hierarchy.
  */
 export function getPgErrorCode(error: unknown): string | undefined {
-	if (!error || typeof error !== "object") return undefined;
-	const err = error as PgErrorLike;
+	if (!isPgErrorLike(error)) return undefined;
+	const err = error;
 	const code =
 		typeof err.code === "string"
 			? err.code
@@ -109,7 +114,7 @@ export function isRetryablePgError(error: unknown): boolean {
 		return true;
 	}
 
-	const err = typeof error === "object" ? (error as PgErrorLike) : null;
+	const err = isPgErrorLike(error) ? error : null;
 	const message = typeof err?.message === "string" ? err.message.toLowerCase() : "";
 	const errCode = typeof err?.code === "string" ? err.code : undefined;
 
@@ -117,6 +122,9 @@ export function isRetryablePgError(error: unknown): boolean {
 		message.includes("deadlock detected") ||
 		message.includes("could not serialize access") ||
 		message.includes("serialization failure") ||
+		message.includes("lock timeout") ||
+		message.includes("canceling statement due to lock timeout") ||
+		message.includes("lock not available") ||
 		message.includes("connection terminated") ||
 		message.includes("admin shutdown") ||
 		message.includes("terminating connection due to administrator command") ||

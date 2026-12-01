@@ -1,10 +1,12 @@
 /**
- * idempotencyStorageEngine.ts — High-Performance In-Memory & PostgreSQL Dual Storage Engine (Layer 2).
+ * idempotencyStorageEngine.ts — Bounded In-Memory & Single-TX PostgreSQL Storage Engine (Layer 2).
  */
 
-import { and, eq, lt } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
-import { idempotencyKeys, syncIdempotencyRecords } from "../../db/schema.js";
+import { and, eq, lt, sql } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
+import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { idempotencyKeys } from "../../db/schema.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { extractPgErrorCode } from "./idempotencyHeaderParser.js";
 import type { IdempotencyContext, InMemoryRecord } from "./idempotencyTypes.js";
@@ -13,12 +15,19 @@ const logger = createApiLogger("idempotencyStorageEngine");
 
 /** 60-second threshold for zombie in-flight locks (Crash Recovery) */
 export const STALE_LOCK_THRESHOLD_MS = 60_000;
-/** 24-hour TTL for completed in-memory idempotency cache entries */
+/** 24-hour TTL for completed in-memory and DB idempotency records */
 export const IN_MEMORY_COMPLETED_TTL_MS = 24 * 60 * 60 * 1000;
+export const IDEMPOTENCY_DB_TTL_MS = 24 * 60 * 60 * 1000;
 /** Bounded LRU capacity to prevent unbounded memory growth */
 export const MAX_IN_MEMORY_CACHE_SIZE = 10_000;
+/** Maximum batch size for periodic DB TTL eviction */
+export const IDEMPOTENCY_PURGE_MAX_BATCH_SIZE = 1_000;
+/** Default periodic cleanup cadence in production server processes */
+export const IDEMPOTENCY_PURGE_INTERVAL_MS = 15 * 60 * 1000;
 
-export function isLockStale(lockedAt: Date | string | number | null | undefined): boolean {
+export function isLockStale(
+	lockedAt: Date | string | number | null | undefined,
+): boolean {
 	if (!lockedAt) return false;
 	const lockTime = new Date(lockedAt).getTime();
 	if (Number.isNaN(lockTime)) return false;
@@ -36,10 +45,17 @@ export function shouldEvictIdempotencyStatus(statusCode: number): boolean {
 	);
 }
 
-// Bounded LRU + TTL fallback map for unauthenticated or intra-process fast-path deduplication
-const inMemoryIdempotencyCache = new Map<string, InMemoryRecord>();
+// Bounded TTL + LRU cache for intra-process fast-path deduplication
+const inMemoryIdempotencyCache = new BoundedTtlMap<string, InMemoryRecord>({
+	maxEntries: MAX_IN_MEMORY_CACHE_SIZE,
+	ttlMs: IN_MEMORY_COMPLETED_TTL_MS,
+	touchOnGet: true,
+});
 
-export function buildIdempotencyMemKey(memScope: string, idempotencyKey: string): string {
+export function buildIdempotencyMemKey(
+	memScope: string,
+	idempotencyKey: string,
+): string {
 	return `${memScope}:${idempotencyKey}`;
 }
 
@@ -47,7 +63,13 @@ export function clearInMemoryIdempotencyCache(): void {
 	inMemoryIdempotencyCache.clear();
 }
 
-export function getInMemoryIdempotencyRecord(memKey: string): InMemoryRecord | undefined {
+export function getInMemoryIdempotencyCacheSize(): number {
+	return inMemoryIdempotencyCache.size;
+}
+
+export function getInMemoryIdempotencyRecord(
+	memKey: string,
+): InMemoryRecord | undefined {
 	const existing = inMemoryIdempotencyCache.get(memKey);
 	if (!existing) return undefined;
 
@@ -60,22 +82,18 @@ export function getInMemoryIdempotencyRecord(memKey: string): InMemoryRecord | u
 		return undefined;
 	}
 
-	// Refresh LRU recency
-	inMemoryIdempotencyCache.delete(memKey);
-	inMemoryIdempotencyCache.set(memKey, existing);
 	return existing;
 }
 
-export function setInMemoryIdempotencyRecord(memKey: string, record: InMemoryRecord): void {
-	if (inMemoryIdempotencyCache.has(memKey)) {
-		inMemoryIdempotencyCache.delete(memKey);
-	}
-	inMemoryIdempotencyCache.set(memKey, record);
-	while (inMemoryIdempotencyCache.size > MAX_IN_MEMORY_CACHE_SIZE) {
-		const oldestKey = inMemoryIdempotencyCache.keys().next().value;
-		if (oldestKey === undefined) break;
-		inMemoryIdempotencyCache.delete(oldestKey);
-	}
+export function setInMemoryIdempotencyRecord(
+	memKey: string,
+	record: InMemoryRecord,
+): void {
+	const ttlMs =
+		record.action === "in_flight"
+			? STALE_LOCK_THRESHOLD_MS
+			: IN_MEMORY_COMPLETED_TTL_MS;
+	inMemoryIdempotencyCache.set(memKey, record, ttlMs);
 }
 
 export function deleteInMemoryIdempotencyRecord(memKey: string): void {
@@ -84,18 +102,16 @@ export function deleteInMemoryIdempotencyRecord(memKey: string): void {
 
 export interface DatabaseLookupResult {
 	existingIdemKey?: typeof idempotencyKeys.$inferSelect | undefined;
-	existingSyncRecord?: typeof syncIdempotencyRecords.$inferSelect | undefined;
 }
 
 /**
- * Queries both idempotencyKeys and syncIdempotencyRecords under tenant RLS.
+ * Queries idempotency_keys under tenant RLS.
  */
 export async function queryDatabaseIdempotencyRecord(
 	tenantId: string,
 	idempotencyKey: string,
 ): Promise<DatabaseLookupResult> {
 	let existingIdemKey: typeof idempotencyKeys.$inferSelect | undefined;
-	let existingSyncRecord: typeof syncIdempotencyRecords.$inferSelect | undefined;
 
 	await withTenantCtx(tenantId, async (tx) => {
 		const [foundKey] = await tx
@@ -109,23 +125,148 @@ export async function queryDatabaseIdempotencyRecord(
 			)
 			.limit(1);
 		existingIdemKey = foundKey;
-
-		if (!existingIdemKey) {
-			const [foundSync] = await tx
-				.select()
-				.from(syncIdempotencyRecords)
-				.where(
-					and(
-						eq(syncIdempotencyRecords.organizationId, tenantId),
-						eq(syncIdempotencyRecords.idempotencyKey, idempotencyKey),
-					),
-				)
-				.limit(1);
-			existingSyncRecord = foundSync;
-		}
 	});
 
-	return { existingIdemKey, existingSyncRecord };
+	return { existingIdemKey };
+}
+
+export type SingleTxAcquireResult =
+	| { readonly kind: "acquired" }
+	| { readonly kind: "conflict"; readonly reason: "collision" | "in_flight" }
+	| {
+			readonly kind: "replay";
+			readonly statusCode: number;
+			readonly responseBody: unknown;
+	  };
+
+/**
+ * Acquires an in-flight lock or resolves an existing replay/conflict strictly inside
+ * an already-opened tenant write transaction (single ACID transaction path).
+ */
+export async function acquireIdempotencyLockInTx(params: {
+	readonly tx: TenantDb;
+	readonly organizationId: string;
+	readonly idempotencyKey: string;
+	readonly payloadHash: string;
+}): Promise<SingleTxAcquireResult> {
+	const { tx, organizationId, idempotencyKey, payloadHash } = params;
+
+	const inserted = await tx
+		.insert(idempotencyKeys)
+		.values({
+			clinicId: organizationId,
+			key: idempotencyKey,
+			status: "in_flight",
+			payloadHash,
+			responseCode: 0,
+			responseBody: null,
+			lockedAt: new Date(),
+		})
+		.onConflictDoNothing({
+			target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+		})
+		.returning({ id: idempotencyKeys.id });
+
+	if (inserted.length > 0) {
+		return { kind: "acquired" };
+	}
+
+	const [existing] = await tx
+		.select()
+		.from(idempotencyKeys)
+		.where(
+			and(
+				eq(idempotencyKeys.clinicId, organizationId),
+				eq(idempotencyKeys.key, idempotencyKey),
+			),
+		)
+		.limit(1);
+
+	if (!existing) {
+		await tx.insert(idempotencyKeys).values({
+			clinicId: organizationId,
+			key: idempotencyKey,
+			status: "in_flight",
+			payloadHash,
+			responseCode: 0,
+			responseBody: null,
+			lockedAt: new Date(),
+		});
+		return { kind: "acquired" };
+	}
+
+	if (existing.payloadHash && existing.payloadHash !== payloadHash) {
+		return { kind: "conflict", reason: "collision" };
+	}
+
+	if (existing.status === "in_flight") {
+		if (isLockStale(existing.lockedAt)) {
+			await tx
+				.update(idempotencyKeys)
+				.set({
+					status: "in_flight",
+					payloadHash,
+					responseCode: 0,
+					responseBody: null,
+					lockedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(idempotencyKeys.clinicId, organizationId),
+						eq(idempotencyKeys.key, idempotencyKey),
+					),
+				);
+			return { kind: "acquired" };
+		}
+		return { kind: "conflict", reason: "in_flight" };
+	}
+
+	return {
+		kind: "replay",
+		statusCode: existing.responseCode ?? 200,
+		responseBody: existing.responseBody ?? null,
+	};
+}
+
+/**
+ * Updates idempotency_keys to completed (or deletes transient error rows) inside the same PG transaction.
+ */
+export async function finalizeIdempotencyInTx(params: {
+	readonly tx: TenantDb;
+	readonly organizationId: string;
+	readonly idempotencyKey: string;
+	readonly statusCode: number;
+	readonly parsedJson: Record<string, unknown> | null;
+}): Promise<{ readonly evicted: boolean }> {
+	const { tx, organizationId, idempotencyKey, statusCode, parsedJson } = params;
+
+	if (shouldEvictIdempotencyStatus(statusCode)) {
+		await tx
+			.delete(idempotencyKeys)
+			.where(
+				and(
+					eq(idempotencyKeys.clinicId, organizationId),
+					eq(idempotencyKeys.key, idempotencyKey),
+				),
+			);
+		return { evicted: true };
+	}
+
+	await tx
+		.update(idempotencyKeys)
+		.set({
+			responseCode: statusCode,
+			responseBody: parsedJson,
+			status: "completed",
+			lockedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(idempotencyKeys.clinicId, organizationId),
+				eq(idempotencyKeys.key, idempotencyKey),
+			),
+		);
+	return { evicted: false };
 }
 
 export type InsertInFlightResult =
@@ -165,45 +306,16 @@ export async function reclaimStaleLock(
 			)
 			.returning();
 
-		const firstUpdated = updatedRows[0];
-		if (firstUpdated) {
+		if (updatedRows[0]) {
 			reclaimed = true;
 		}
 	});
-
-	if (reclaimed) {
-		try {
-			await withTenantCtx(tenantId, async (tx) => {
-				await tx
-					.update(syncIdempotencyRecords)
-					.set({
-						action: "in_flight",
-						payloadHash,
-						responseStatus: 0,
-						responseJson: null,
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(syncIdempotencyRecords.organizationId, tenantId),
-							eq(syncIdempotencyRecords.idempotencyKey, idempotencyKey),
-						),
-					);
-			});
-		} catch (syncErr) {
-			logger.debug(
-				{ err: safeLogError(syncErr), tenantId, idempotencyKey },
-				"Sync compatibility table stale-lock reclaim skipped",
-			);
-		}
-	}
 
 	return reclaimed;
 }
 
 /**
- * Records in-flight row in PostgreSQL idempotency_keys with race condition protection
- * and zombie lock auto-reclaim.
+ * Records in-flight row in PostgreSQL idempotency_keys for legacy non-factory routes.
  */
 export async function recordInFlightToDatabase(
 	tenantId: string,
@@ -223,27 +335,6 @@ export async function recordInFlightToDatabase(
 			});
 		});
 
-		// Dual-persist to syncIdempotencyRecords for sync compatibility in independent transaction
-		try {
-			await withTenantCtx(tenantId, async (tx) => {
-				await tx.insert(syncIdempotencyRecords).values({
-					organizationId: tenantId,
-					idempotencyKey,
-					payloadHash,
-					entityKind: "payment" as const,
-					entityId: idempotencyKey,
-					action: "in_flight",
-					responseStatus: 0,
-					responseJson: null,
-				});
-			});
-		} catch (syncInsertErr) {
-			logger.debug(
-				{ err: safeLogError(syncInsertErr), tenantId, idempotencyKey },
-				"Sync compatibility table in-flight insert skipped",
-			);
-		}
-
 		return { success: true };
 	} catch (insertErr: unknown) {
 		const pgCode = extractPgErrorCode(insertErr);
@@ -254,9 +345,12 @@ export async function recordInFlightToDatabase(
 			errStr.includes("unique constraint") ||
 			errStr.includes("idempotency_keys_clinic_key_idx")
 		) {
-			// Check if the conflicting row is a zombie in-flight lock (> 60s) and reclaim it!
 			try {
-				const reclaimed = await reclaimStaleLock(tenantId, idempotencyKey, payloadHash);
+				const reclaimed = await reclaimStaleLock(
+					tenantId,
+					idempotencyKey,
+					payloadHash,
+				);
 				if (reclaimed) {
 					return { success: true };
 				}
@@ -273,7 +367,7 @@ export async function recordInFlightToDatabase(
 }
 
 /**
- * Records completed response in database tables under tenant RLS.
+ * Records completed response in idempotency_keys under tenant RLS (for legacy plugin-hooked routes).
  */
 export async function recordCompletedToDatabase(
 	organizationId: string,
@@ -297,34 +391,10 @@ export async function recordCompletedToDatabase(
 				),
 			);
 	});
-
-	try {
-		await withTenantCtx(organizationId, async (tx) => {
-			await tx
-				.update(syncIdempotencyRecords)
-				.set({
-					responseStatus: statusCode,
-					responseJson: parsedJson,
-					action: "completed",
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(syncIdempotencyRecords.organizationId, organizationId),
-						eq(syncIdempotencyRecords.idempotencyKey, idempotencyKey),
-					),
-				);
-		});
-	} catch (syncCompleteErr) {
-		logger.debug(
-			{ err: safeLogError(syncCompleteErr), organizationId, idempotencyKey },
-			"Sync compatibility table completion update skipped",
-		);
-	}
 }
 
 /**
- * Removes in-flight or failed record from database tables so subsequent retries are allowed.
+ * Removes in-flight or failed record from idempotency_keys so subsequent retries are allowed.
  */
 export async function evictDatabaseIdempotencyRecord(
 	organizationId: string,
@@ -340,28 +410,10 @@ export async function evictDatabaseIdempotencyRecord(
 				),
 			);
 	});
-
-	try {
-		await withTenantCtx(organizationId, async (tx) => {
-			await tx
-				.delete(syncIdempotencyRecords)
-				.where(
-					and(
-						eq(syncIdempotencyRecords.organizationId, organizationId),
-						eq(syncIdempotencyRecords.idempotencyKey, idempotencyKey),
-					),
-				);
-		});
-	} catch (syncEvictErr) {
-		logger.debug(
-			{ err: safeLogError(syncEvictErr), organizationId, idempotencyKey },
-			"Sync compatibility table eviction skipped",
-		);
-	}
 }
 
 /**
- * Persists final HTTP response or evicts in-flight record on 5xx server failure.
+ * Persists final HTTP response or evicts in-flight record on transient error status.
  */
 export async function persistResponseOrEvictOnFailure(
 	ctx: IdempotencyContext,
@@ -369,8 +421,17 @@ export async function persistResponseOrEvictOnFailure(
 	parsedJson: Record<string, unknown> | null,
 	logError?: (details: Record<string, unknown>, msg: string) => void,
 ): Promise<void> {
-	const { idempotencyKey, organizationId, memScope, payloadHash, useDatabase } = ctx;
-	const memKey = buildIdempotencyMemKey(memScope ?? organizationId ?? "unscoped", idempotencyKey);
+	const {
+		idempotencyKey,
+		organizationId,
+		memScope,
+		payloadHash,
+		useDatabase,
+	} = ctx;
+	const memKey = buildIdempotencyMemKey(
+		memScope ?? organizationId ?? "unscoped",
+		idempotencyKey,
+	);
 	const evict = shouldEvictIdempotencyStatus(statusCode);
 
 	if (evict) {
@@ -416,7 +477,10 @@ export async function cleanupOnUncaughtError(
 	ctx: IdempotencyContext,
 ): Promise<void> {
 	const { idempotencyKey, organizationId, memScope, useDatabase } = ctx;
-	const memKey = buildIdempotencyMemKey(memScope ?? organizationId ?? "unscoped", idempotencyKey);
+	const memKey = buildIdempotencyMemKey(
+		memScope ?? organizationId ?? "unscoped",
+		idempotencyKey,
+	);
 	deleteInMemoryIdempotencyRecord(memKey);
 
 	if (useDatabase && organizationId) {
@@ -429,4 +493,53 @@ export async function cleanupOnUncaughtError(
 			);
 		}
 	}
+}
+
+export interface PurgeExpiredIdempotencyKeysOptions {
+	readonly ttlMs?: number | undefined;
+	readonly batchSize?: number | undefined;
+	readonly organizationId?: string | undefined;
+	readonly now?: Date | undefined;
+}
+
+/**
+ * Deletes expired idempotency_keys rows in bounded batches (<= 1,000 rows per call)
+ * using SKIP LOCKED to avoid table lock contention on PostgreSQL 18.
+ */
+export async function purgeExpiredIdempotencyKeysBatch(
+	options: PurgeExpiredIdempotencyKeysOptions = {},
+): Promise<number> {
+	const ttlMs = Math.max(1_000, options.ttlMs ?? IDEMPOTENCY_DB_TTL_MS);
+	const batchSize = Math.min(
+		IDEMPOTENCY_PURGE_MAX_BATCH_SIZE,
+		Math.max(1, Math.trunc(options.batchSize ?? IDEMPOTENCY_PURGE_MAX_BATCH_SIZE)),
+	);
+	const nowMs = options.now ? options.now.getTime() : Date.now();
+	const cutoff = new Date(nowMs - ttlMs);
+
+	const tenantFilter = options.organizationId
+		? sql` AND clinic_id = ${options.organizationId}`
+		: sql``;
+
+	const runBatchDelete = async (tx: TenantDb): Promise<number> => {
+		const res = await tx.execute(sql`
+			WITH expired AS (
+				SELECT id
+				FROM idempotency_keys
+				WHERE locked_at < ${cutoff}${tenantFilter}
+				ORDER BY locked_at ASC
+				LIMIT ${batchSize}
+				FOR UPDATE SKIP LOCKED
+			)
+			DELETE FROM idempotency_keys AS target
+			USING expired
+			WHERE target.id = expired.id
+		`);
+		return typeof res.rowCount === "number" ? res.rowCount : 0;
+	};
+
+	if (options.organizationId) {
+		return await withTenantCtx(options.organizationId, runBatchDelete);
+	}
+	return await withSuperuserBypass(runBatchDelete);
 }

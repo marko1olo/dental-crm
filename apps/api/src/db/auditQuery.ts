@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { AuditEvent } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
-import { db } from "./client.js";
-import type { TenantDb } from "./rls.js";
+import { tenantAlsStorage, transactionStorage } from "./client.js";
+import { type TenantDb, withTenantWriteCtx } from "./rls.js";
 import { auditEvents } from "./schema.js";
+
+export type AuditInsertExecutor = Pick<TenantDb, "insert">;
 
 const logger = createApiLogger("auditQuery");
 
@@ -34,7 +36,7 @@ export async function recordAuditEventInDb(
 		reason?: string | null | undefined;
 		actorUserId?: string | null | undefined;
 	},
-	tx?: TenantDb,
+	tx?: AuditInsertExecutor,
 ): Promise<AuditEvent> {
 	const emergencyRecord = () =>
 		JSON.stringify({
@@ -47,10 +49,10 @@ export async function recordAuditEventInDb(
 			occurredAt: new Date().toISOString(),
 		});
 
-	const executor = tx ?? db;
-	let event: typeof auditEvents.$inferSelect | undefined;
-	try {
-		[event] = await executor
+	const insertWith = async (
+		executor: AuditInsertExecutor,
+	): Promise<typeof auditEvents.$inferSelect | undefined> => {
+		const [row] = await executor
 			.insert(auditEvents)
 			.values({
 				id: randomUUID(),
@@ -62,6 +64,22 @@ export async function recordAuditEventInDb(
 				reason: input.reason ?? null,
 			})
 			.returning();
+		return row;
+	};
+
+	const alsStore = tenantAlsStorage.getStore();
+	const activeExecutor: AuditInsertExecutor | undefined =
+		tx ??
+		(alsStore?.organizationId === organizationId ? alsStore.tx : undefined) ??
+		(!alsStore ? transactionStorage.getStore() : undefined);
+
+	let event: typeof auditEvents.$inferSelect | undefined;
+	try {
+		event = activeExecutor
+			? await insertWith(activeExecutor)
+			: await withTenantWriteCtx(organizationId, async (innerTx) =>
+					insertWith(innerTx),
+				);
 	} catch (error) {
 		logger.error(
 			{
@@ -89,7 +107,7 @@ export async function recordAuditEventInDb(
 		throw new Error("Failed to insert audit event");
 	}
 
-	return {
+	const result: AuditEvent = {
 		id: event.id,
 		organizationId: event.organizationId,
 		actorUserId: event.actorUserId,
@@ -98,5 +116,6 @@ export async function recordAuditEventInDb(
 		action: event.action,
 		reason: event.reason,
 		createdAt: event.createdAt.toISOString(),
-	} as AuditEvent;
+	};
+	return result;
 }

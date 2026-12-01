@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
-import { StringDecoder } from "node:string_decoder";
+import { TextDecoder } from "node:util";
 
-const MAX_SINGLE_ELEMENT_XML_CHARS = 2 * 1024 * 1024;
+const MAX_SINGLE_ELEMENT_XML_CHARS = 4 * 1024 * 1024;
 const EVENT_LOOP_YIELD_EVERY = 250;
 
 export interface XmlElementChunk {
@@ -39,19 +39,83 @@ function findTagOpenEnd(text: string, fromIdx: number): number {
 }
 
 /**
+ * Находит закрывающий `</tagName>`, пропуская CDATA-секции и комментарии `<!-- ... -->`.
+ */
+function findClosingTag(
+	text: string,
+	fromIdx: number,
+	closeToken: string,
+	openToken: string,
+): number {
+	let pos = fromIdx;
+	let nestedDepth = 0;
+
+	while (pos < text.length) {
+		const ltIdx = text.indexOf("<", pos);
+		if (ltIdx === -1) return -1;
+
+		if (text.startsWith("<![CDATA[", ltIdx)) {
+			const cdataEnd = text.indexOf("]]>", ltIdx + 9);
+			if (cdataEnd === -1) return -1;
+			pos = cdataEnd + 3;
+			continue;
+		}
+
+		if (text.startsWith("<!--", ltIdx)) {
+			const commentEnd = text.indexOf("-->", ltIdx + 4);
+			if (commentEnd === -1) return -1;
+			pos = commentEnd + 3;
+			continue;
+		}
+
+		if (text.startsWith(closeToken, ltIdx)) {
+			if (nestedDepth === 0) return ltIdx;
+			nestedDepth -= 1;
+			pos = ltIdx + closeToken.length;
+			continue;
+		}
+
+		if (text.startsWith(openToken, ltIdx)) {
+			const afterNameIdx = ltIdx + openToken.length;
+			if (afterNameIdx < text.length && isTagNameBoundaryChar(text.charCodeAt(afterNameIdx))) {
+				const tagEnd = findTagOpenEnd(text, afterNameIdx);
+				if (tagEnd === -1) return -1;
+				if (text.charCodeAt(tagEnd - 1) !== 47 /* '/' */) {
+					nestedDepth += 1;
+				}
+				pos = tagEnd + 1;
+				continue;
+			}
+		}
+
+		pos = ltIdx + 1;
+	}
+
+	return -1;
+}
+
+/**
  * Потоковый конечно-автоматный сканер XML-элементов `<tagName ...>...</tagName>`
  * поверх Node.js Readable-потока без буферизации всего XML-файла в памяти и без RegExp.
+ * Игнорирует комментарии, DOCTYPE/XXE и корректно пропускает `</tag>` внутри CDATA.
  * Уступает управление Event Loop (`setImmediate`) каждые 250 элементов, чтобы
  * тяжёлый импорт 150+ МБ таблиц не замораживал HTTP-запросы клиники.
  */
 export async function* streamXmlTagElements(
 	xmlStream: Readable,
 	tagName: string,
+	encoding = "utf-8",
 ): AsyncGenerator<XmlElementChunk, void, undefined> {
-	const decoder = new StringDecoder("utf8");
+	let decoder: TextDecoder;
+	try {
+		decoder = new TextDecoder(encoding, { fatal: false });
+	} catch {
+		decoder = new TextDecoder("utf-8", { fatal: false });
+	}
+
 	const openToken = `<${tagName}`;
 	const closeToken = `</${tagName}>`;
-	const keepTailChars = Math.max(8, openToken.length + 2);
+	const keepTailChars = Math.max(12, openToken.length + 4);
 
 	let carry = "";
 	let yieldedSinceYield = 0;
@@ -67,6 +131,29 @@ export async function* streamXmlTagElements(
 					carry = "";
 				}
 				break;
+			}
+
+			// Если открывающий тег попал внутрь комментария до него — пропустим комментарий
+			const commentIdx = carry.indexOf("<!--", searchFrom);
+			if (commentIdx !== -1 && commentIdx < openIdx) {
+				const commentEnd = carry.indexOf("-->", commentIdx + 4);
+				if (commentEnd === -1) {
+					carry = isEof ? "" : carry.slice(commentIdx);
+					break;
+				}
+				searchFrom = commentEnd + 3;
+				continue;
+			}
+
+			const cdataIdx = carry.indexOf("<![CDATA[", searchFrom);
+			if (cdataIdx !== -1 && cdataIdx < openIdx) {
+				const cdataEnd = carry.indexOf("]]>", cdataIdx + 9);
+				if (cdataEnd === -1) {
+					carry = isEof ? "" : carry.slice(cdataIdx);
+					break;
+				}
+				searchFrom = cdataEnd + 3;
+				continue;
 			}
 
 			const afterNameIdx = openIdx + openToken.length;
@@ -86,7 +173,7 @@ export async function* streamXmlTagElements(
 				carry = carry.slice(openIdx);
 				if (carry.length > MAX_SINGLE_ELEMENT_XML_CHARS) {
 					throw new Error(
-						`Malformed XML: single <${tagName}> open tag exceeds 2 MB safety ceiling`,
+						`Malformed XML: single <${tagName}> open tag exceeds safety ceiling`,
 					);
 				}
 				if (isEof) carry = "";
@@ -107,12 +194,12 @@ export async function* streamXmlTagElements(
 				continue;
 			}
 
-			const closeIdx = carry.indexOf(closeToken, tagCloseIdx + 1);
+			const closeIdx = findClosingTag(carry, tagCloseIdx + 1, closeToken, openToken);
 			if (closeIdx === -1) {
 				carry = carry.slice(openIdx);
 				if (carry.length > MAX_SINGLE_ELEMENT_XML_CHARS) {
 					throw new Error(
-						`Malformed XML: single <${tagName}> element exceeds 2 MB safety ceiling`,
+						`Malformed XML: single <${tagName}> element exceeds safety ceiling`,
 					);
 				}
 				if (isEof) carry = "";
@@ -135,11 +222,14 @@ export async function* streamXmlTagElements(
 		carry +=
 			typeof rawChunk === "string"
 				? rawChunk
-				: decoder.write(Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk));
+				: decoder.decode(
+						Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk),
+						{ stream: true },
+					);
 		yield* drainBuffer(false);
 	}
 
-	const tail = decoder.end();
+	const tail = decoder.decode();
 	if (tail) {
 		carry += tail;
 	}

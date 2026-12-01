@@ -358,9 +358,15 @@ async function executeTenantEncryptedBackup(
 			};
 		}
 
-		// Записываем 16-байтный AES-GCM AuthTag строго в хвост файла (EOF-16 .. EOF)
+		// Записываем 16-байтный AES-GCM AuthTag строго в хвост файла (EOF-16 .. EOF) и делаем fsync до rename.
 		const authTag = cipher.getAuthTag();
-		await fsp.appendFile(partPath, authTag);
+		const fh = await fsp.open(partPath, "a");
+		try {
+			await fh.writeFile(authTag);
+			await fh.sync();
+		} finally {
+			await fh.close();
+		}
 		await fsp.rename(partPath, finalPath);
 
 		logger.info(

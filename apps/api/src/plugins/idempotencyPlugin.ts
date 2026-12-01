@@ -2,17 +2,12 @@
  * idempotencyPlugin.ts — Fastify Universal Idempotency & Tenant Shield Guard Plugin.
  *
  * Enforces exactly-once execution for ALL mutating HTTP requests (POST, PUT, PATCH, DELETE):
- *   1. Requires valid UUIDv7 Idempotency-Key (via X-Idempotency-Key/Idempotency-Key headers
- *      or body idempotencyKey/clientMutationId) for all mutating operations unless in exemptPaths.
- *   2. Rejects missing or non-UUIDv7 keys with 400 Bad Request ({ error: "IdempotencyKeyRequired" }).
- *   3. Computes canonical SHA-256 payload hash via computePayloadHash(@dental/shared).
- *   4. Queries `idempotency_keys` table in PostgreSQL 18 under tenant RLS context.
- *   5. If key exists & completed: returns cached HTTP response code and body immediately
- *      without executing the route handler!
- *   6. If key is in-flight: returns 409 Conflict with `Retry-After: 1` header.
- *   7. Auto-reclaims zombie in-flight locks (> 60 seconds) on node crashes.
- *   8. If key is new: records in-flight state and payload hash, allows handler to execute,
- *      and saves the final response in `idempotency_keys` in onSend hook.
+ *   - For `defineTenantMutation` routes (`routeFactoryKind === "tenant_mutation"`), exposes
+ *     plugin policy via `fastify._denteIdempotencyConfig` so `executeIdempotentMutationTx`
+ *     performs idempotency locking, payload hash checking, business mutation, and completion
+ *     persistence inside a single PostgreSQL transaction.
+ *   - For legacy `app.post`/`defineStreamRoute` mutations without `tenant_mutation`, guards via
+ *     `preHandler` / `onSend` / `onError` against `BoundedTtlMap` and `idempotency_keys`.
  */
 
 import { computePayloadHash } from "@dental/shared";
@@ -23,8 +18,7 @@ import type {
 	FastifyRequest,
 } from "fastify";
 import fp from "fastify-plugin";
-import type { IdempotencyKeyRecord } from "../db/schema/idempotency.js";
-import type { SyncIdempotencyRecord } from "../db/schema/sync.js";
+import { isAutomatedRun } from "../env/requiredEnv.js";
 import {
 	extractIdempotencyKey,
 	extractPgErrorCode,
@@ -32,32 +26,43 @@ import {
 	isValidUuid,
 } from "./idempotencyModules/idempotencyHeaderParser.js";
 import {
+	type GenericIdempotencyRecord,
+	handleCachedRecord,
+	sendConflict,
+} from "./idempotencyModules/idempotencyReplayResponder.js";
+import {
 	buildIdempotencyMemKey,
 	cleanupOnUncaughtError,
 	clearInMemoryIdempotencyCache,
 	deleteInMemoryIdempotencyRecord,
 	getInMemoryIdempotencyRecord,
+	IDEMPOTENCY_DB_TTL_MS,
+	IDEMPOTENCY_PURGE_INTERVAL_MS,
+	IDEMPOTENCY_PURGE_MAX_BATCH_SIZE,
 	isLockStale,
 	persistResponseOrEvictOnFailure,
+	purgeExpiredIdempotencyKeysBatch,
 	queryDatabaseIdempotencyRecord,
 	reclaimStaleLock,
 	recordInFlightToDatabase,
 	setInMemoryIdempotencyRecord,
 	STALE_LOCK_THRESHOLD_MS,
 } from "./idempotencyModules/idempotencyStorageEngine.js";
-import {
-	type GenericIdempotencyRecord,
-	handleCachedRecord,
-	sendConflict,
-} from "./idempotencyModules/idempotencyReplayResponder.js";
-import type {
-	IdempotencyContext,
-	InMemoryRecord,
-} from "./idempotencyModules/idempotencyTypes.js";
+import type { IdempotencyContext } from "./idempotencyModules/idempotencyTypes.js";
+
+export interface RegisteredIdempotencyConfig {
+	readonly headerName: string | undefined;
+	readonly allowedMethods: ReadonlySet<string>;
+	readonly retryAfterSeconds: number;
+	readonly exemptPaths: ReadonlyArray<string | RegExp>;
+}
 
 declare module "fastify" {
 	interface FastifyRequest {
 		_idempotencyContext?: IdempotencyContext | undefined;
+	}
+	interface FastifyInstance {
+		_denteIdempotencyConfig?: RegisteredIdempotencyConfig | undefined;
 	}
 }
 
@@ -113,10 +118,23 @@ export {
 	extractIdempotencyKey,
 	extractPgErrorCode,
 	clearInMemoryIdempotencyCache,
+	purgeExpiredIdempotencyKeysBatch,
 	reclaimStaleLock,
 	isLockStale,
 	STALE_LOCK_THRESHOLD_MS,
 };
+
+function isPlainJsonRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isTenantMutationFactoryRoute(request: FastifyRequest): boolean {
+	const routeConfig: unknown = request.routeOptions?.config;
+	if (typeof routeConfig !== "object" || routeConfig === null) {
+		return false;
+	}
+	return Reflect.get(routeConfig, "routeFactoryKind") === "tenant_mutation";
+}
 
 const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = async (
 	fastify: FastifyInstance,
@@ -136,10 +154,46 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 		...(options.exemptPaths ?? []),
 	];
 
-	// 1. PRE-HANDLER HOOK
+	const registeredConfig: RegisteredIdempotencyConfig = {
+		headerName,
+		allowedMethods,
+		retryAfterSeconds: retryAfter,
+		exemptPaths,
+	};
+	if (!fastify.hasDecorator("_denteIdempotencyConfig")) {
+		fastify.decorate("_denteIdempotencyConfig", registeredConfig);
+	} else {
+		fastify._denteIdempotencyConfig = registeredConfig;
+	}
+
+	// Periodic bounded batch purge of expired idempotency_keys in production runtime
+	if (!isAutomatedRun() && process.env.DENTAL_STATE_PERSISTENCE !== "off") {
+		const purgeTimer = setInterval(() => {
+			void purgeExpiredIdempotencyKeysBatch({
+				ttlMs: IDEMPOTENCY_DB_TTL_MS,
+				batchSize: IDEMPOTENCY_PURGE_MAX_BATCH_SIZE,
+			}).catch((purgeErr: unknown) => {
+				fastify.log.warn(
+					{ err: purgeErr },
+					"[IdempotencyPlugin] Periodic TTL purge of expired idempotency_keys failed",
+				);
+			});
+		}, IDEMPOTENCY_PURGE_INTERVAL_MS);
+		purgeTimer.unref();
+
+		fastify.addHook("onClose", async () => {
+			clearInterval(purgeTimer);
+		});
+	}
+
+	// 1. PRE-HANDLER HOOK (legacy / non-tenant_mutation routes only)
 	fastify.addHook(
 		"preHandler",
 		async (request: FastifyRequest, reply: FastifyReply) => {
+			if (isTenantMutationFactoryRoute(request)) {
+				return;
+			}
+
 			if (!allowedMethods.has(request.method.toUpperCase())) {
 				return;
 			}
@@ -170,8 +224,9 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 				tenantId !== null &&
 				isValidUuid(tenantId);
 
-			// Step 1: In-Memory Fast-Path Lock & Deduplication
-			const memScope = tenantId ?? `unscoped:${request.method.toUpperCase()}:${url}`;
+			// Step 1: Bounded In-Memory Fast-Path Lock & Deduplication
+			const memScope =
+				tenantId ?? `unscoped:${request.method.toUpperCase()}:${url}`;
 			const memKey = buildIdempotencyMemKey(memScope, idempotencyKey);
 			const existingMem = getInMemoryIdempotencyRecord(memKey);
 
@@ -180,7 +235,6 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 					existingMem.action === "in_flight" &&
 					Date.now() - existingMem.createdAt > STALE_LOCK_THRESHOLD_MS
 				) {
-					// In-memory lock is stale (> 60s), evict it and allow re-acquisition!
 					deleteInMemoryIdempotencyRecord(memKey);
 				} else {
 					return handleCachedRecord(
@@ -194,7 +248,6 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 				}
 			}
 
-			// Optimistically set in-flight in memory to prevent concurrent intra-process double execution
 			setInMemoryIdempotencyRecord(memKey, {
 				idempotencyKey,
 				payloadHash,
@@ -205,17 +258,14 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 			});
 
 			if (useDatabase && tenantId) {
-				// PostgreSQL Database Path under Tenant RLS
-				let existingIdemKey: IdempotencyKeyRecord | undefined;
-				let existingSyncRecord: SyncIdempotencyRecord | undefined;
+				let foundDbRecord: GenericIdempotencyRecord | undefined;
 
 				try {
 					const dbRes = await queryDatabaseIdempotencyRecord(
 						tenantId,
 						idempotencyKey,
 					);
-					existingIdemKey = dbRes.existingIdemKey;
-					existingSyncRecord = dbRes.existingSyncRecord;
+					foundDbRecord = dbRes.existingIdemKey;
 				} catch (dbReadErr) {
 					request.log.warn(
 						{ error: dbReadErr, idempotencyKey },
@@ -223,11 +273,10 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 					);
 				}
 
-				// Check for zombie in-flight lock in DB (> 60 seconds) and auto-reclaim
 				if (
-					existingIdemKey &&
-					existingIdemKey.status === "in_flight" &&
-					isLockStale(existingIdemKey.lockedAt)
+					foundDbRecord &&
+					foundDbRecord.status === "in_flight" &&
+					isLockStale(foundDbRecord.lockedAt)
 				) {
 					const reclaimed = await reclaimStaleLock(
 						tenantId,
@@ -250,10 +299,6 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 					}
 				}
 
-				const foundDbRecord = (existingIdemKey ?? existingSyncRecord) as
-					| GenericIdempotencyRecord
-					| undefined;
-
 				if (foundDbRecord) {
 					return handleCachedRecord(
 						reply,
@@ -267,7 +312,9 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 								idempotencyKey,
 								payloadHash,
 								responseStatus: replayedStatus,
-								responseJson: replayedBody as Record<string, unknown> | null,
+								responseJson: isPlainJsonRecord(replayedBody)
+									? replayedBody
+									: null,
 								action: "completed",
 								createdAt: Date.now(),
 							});
@@ -275,7 +322,6 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 					);
 				}
 
-				// Key is new: record in-flight row in PostgreSQL (fail-closed if persistence unavailable)
 				const inFlightRes = await recordInFlightToDatabase(
 					tenantId,
 					idempotencyKey,
@@ -294,17 +340,18 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 					if (pgCode === "23503") {
 						return reply.code(400).send({
 							error: "InvalidOrganization",
-							message: "Указанная организация не найдена для фиксации ключа идемпотентности.",
+							message:
+								"Указанная организация не найдена для фиксации ключа идемпотентности.",
 						});
 					}
 					return reply.code(503).send({
 						error: "IdempotencyStoreUnavailable",
-						message: "Хранилище идемпотентности временно недоступно. Повторите запрос позже.",
+						message:
+							"Хранилище идемпотентности временно недоступно. Повторите запрос позже.",
 					});
 				}
 			}
 
-			// Store idempotency context on request
 			request._idempotencyContext = {
 				idempotencyKey,
 				organizationId: tenantId,
@@ -315,7 +362,7 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 		},
 	);
 
-	// 2. ON-SEND HOOK: Save completed response or clean up on failure
+	// 2. ON-SEND HOOK (legacy / non-tenant_mutation routes only)
 	fastify.addHook(
 		"onSend",
 		async (
@@ -323,8 +370,11 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 			reply: FastifyReply,
 			payload: unknown,
 		) => {
-			const ctx = request._idempotencyContext;
+			if (isTenantMutationFactoryRoute(request)) {
+				return payload;
+			}
 
+			const ctx = request._idempotencyContext;
 			if (!ctx) {
 				return payload;
 			}
@@ -332,12 +382,17 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 			let parsedJson: Record<string, unknown> | null = null;
 			if (typeof payload === "string" && payload.trim()) {
 				try {
-					parsedJson = JSON.parse(payload);
-				} catch {
+					const parsed: unknown = JSON.parse(payload);
+					parsedJson = isPlainJsonRecord(parsed) ? parsed : { data: parsed };
+				} catch (parseErr: unknown) {
+					request.log.debug(
+						{ err: parseErr, idempotencyKey: ctx.idempotencyKey },
+						"[IdempotencyPlugin] Non-JSON string response stored as text wrapper",
+					);
 					parsedJson = { text: payload };
 				}
-			} else if (payload && typeof payload === "object") {
-				parsedJson = payload as Record<string, unknown>;
+			} else if (isPlainJsonRecord(payload)) {
+				parsedJson = payload;
 			}
 
 			await persistResponseOrEvictOnFailure(
@@ -353,7 +408,7 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 		},
 	);
 
-	// 3. ON-ERROR HOOK: Evict in-flight record on uncaught exception
+	// 3. ON-ERROR HOOK (legacy / non-tenant_mutation routes only)
 	fastify.addHook(
 		"onError",
 		async (
@@ -361,8 +416,11 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 			_reply: FastifyReply,
 			_error: Error,
 		) => {
-			const ctx = request._idempotencyContext;
+			if (isTenantMutationFactoryRoute(request)) {
+				return;
+			}
 
+			const ctx = request._idempotencyContext;
 			if (!ctx) return;
 			await cleanupOnUncaughtError(ctx);
 		},

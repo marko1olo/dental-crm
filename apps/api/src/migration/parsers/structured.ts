@@ -1,5 +1,27 @@
+import { createReadStream } from "node:fs";
+import { open } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { TextDecoder } from "node:util";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { detectEncoding, normalizeDecodedText } from "../encoding.js";
+import { streamXmlTagElements } from "./streamingXmlRowScanner.js";
+
+const logger = createApiLogger("migrationStructuredParser");
+
+function createSafeTextDecoder(encoding: string): TextDecoder {
+	try {
+		return new TextDecoder(encoding, { fatal: false });
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), encoding },
+			"[structured] Unsupported text encoding, falling back to utf-8",
+		);
+		return new TextDecoder("utf-8", { fatal: false });
+	}
+}
+
 /**
- * Разбор структурированных выгрузок: JSON, JSONL и XML.
+ * Разбор структурированных выгрузок: JSON, JSONL/NDJSON и XML (потоково и в буфере).
  *
  * Такие выгрузки отдают API чужих CRM и браузерные экспорты. Задача — привести
  * дерево к плоской таблице «колонка → значение», не потеряв вложенность: путь
@@ -15,8 +37,30 @@ export interface StructuredParseResult {
 	warnings: string[];
 }
 
+export interface StructuredStreamBatch {
+	columns: string[];
+	rows: string[][];
+	recordPath: string;
+	firstRowNumber: number;
+	warnings: string[];
+}
+
+export interface StreamStructuredOptions {
+	readonly encoding?: string | undefined;
+	readonly batchRows?: number | undefined;
+	readonly maxRows?: number | undefined;
+	readonly recordTagName?: string | undefined;
+}
+
 /** Глубина, дальше которой вложенность не разворачивается. */
 const MAX_FLATTEN_DEPTH = 6;
+const DEFAULT_STREAM_BATCH_ROWS = 250;
+const HEAD_PROBE_BYTES = 512 * 1024;
+const MAX_SINGLE_RECORD_CHARS = 4 * 1024 * 1024;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 /**
  * Разворачивает объект в плоские пары «путь → значение».
@@ -63,19 +107,17 @@ function flattenValue(
 			);
 			return;
 		}
-		// Массив объектов: сохраняем целиком, разбор — задача второго проходa.
+		// Массив объектов: сохраняем целиком, разбор — задача второго прохода.
 		target.set(prefix || "value", JSON.stringify(value));
 		return;
 	}
 
-	if (typeof value === "object") {
+	if (isPlainRecord(value)) {
 		if (depth >= MAX_FLATTEN_DEPTH) {
 			target.set(prefix || "value", JSON.stringify(value));
 			return;
 		}
-		for (const [key, nested] of Object.entries(
-			value as Record<string, unknown>,
-		)) {
+		for (const [key, nested] of Object.entries(value)) {
 			flattenValue(
 				nested,
 				prefix ? `${prefix}.${key}` : key,
@@ -102,10 +144,7 @@ function findRecordArray(root: unknown): { records: unknown[]; path: string } {
 	const visit = (value: unknown, path: string, depth: number): void => {
 		if (depth > MAX_FLATTEN_DEPTH) return;
 		if (Array.isArray(value)) {
-			const objectItems = value.filter(
-				(item) =>
-					item !== null && typeof item === "object" && !Array.isArray(item),
-			);
+			const objectItems = value.filter((item) => isPlainRecord(item));
 			if (objectItems.length > best.records.length) {
 				best = { records: value, path };
 			}
@@ -115,10 +154,8 @@ function findRecordArray(root: unknown): { records: unknown[]; path: string } {
 			}
 			return;
 		}
-		if (value !== null && typeof value === "object") {
-			for (const [key, nested] of Object.entries(
-				value as Record<string, unknown>,
-			)) {
+		if (isPlainRecord(value)) {
+			for (const [key, nested] of Object.entries(value)) {
 				visit(nested, path ? `${path}.${key}` : key, depth + 1);
 			}
 		}
@@ -146,11 +183,7 @@ function recordsToTable(records: unknown[]): {
 	let skippedPrimitives = 0;
 
 	for (const record of records) {
-		if (
-			record === null ||
-			typeof record !== "object" ||
-			Array.isArray(record)
-		) {
+		if (!isPlainRecord(record)) {
 			skippedPrimitives += 1;
 			// Простое значение вместо записи: сохраняем в единственную колонку.
 			const map = new Map<string, string>();
@@ -213,7 +246,8 @@ export function parseJsonSource(text: string): StructuredParseResult {
 		lines.forEach((line, index) => {
 			try {
 				records.push(JSON.parse(line));
-			} catch {
+			} catch (err: unknown) {
+				void err;
 				// Одна битая строка не должна ронять разбор остальных 100 000.
 				brokenLines.push(index + 1);
 			}
@@ -270,6 +304,569 @@ export function parseJsonSource(text: string): StructuredParseResult {
 		recordPath: found.path,
 		warnings: [...warnings, ...table.warnings],
 	};
+}
+
+// ---------------------------------------------------------------------------
+// Потоковый JSON / NDJSON парсер (O(batchRows) памяти)
+// ---------------------------------------------------------------------------
+
+async function openTextChunkSource(
+	source: string | Buffer | Readable,
+	forcedEncoding?: string,
+): Promise<{
+	encoding: string;
+	stream: Readable;
+	headBuffer: Buffer | null;
+}> {
+	if (typeof source === "string") {
+		let encoding = forcedEncoding;
+		let headBuffer: Buffer | null = null;
+		if (!encoding) {
+			const handle = await open(source, "r");
+			try {
+				const buf = Buffer.alloc(HEAD_PROBE_BYTES);
+				const { bytesRead } = await handle.read(buf, 0, HEAD_PROBE_BYTES, 0);
+				headBuffer = buf.subarray(0, bytesRead);
+				encoding = detectEncoding(headBuffer).encoding;
+			} finally {
+				await handle.close();
+			}
+		}
+		return {
+			encoding: encoding ?? "utf-8",
+			stream: createReadStream(source, { highWaterMark: 256 * 1024 }),
+			headBuffer,
+		};
+	}
+
+	if (Buffer.isBuffer(source)) {
+		const head = source.subarray(0, Math.min(source.byteLength, HEAD_PROBE_BYTES));
+		const encoding = forcedEncoding ?? detectEncoding(head).encoding;
+		return {
+			encoding,
+			stream: Readable.from(source),
+			headBuffer: head,
+		};
+	}
+
+	return {
+		encoding: forcedEncoding ?? "utf-8",
+		stream: source,
+		headBuffer: null,
+	};
+}
+
+class StreamingJsonObjectArrayExtractor {
+	private mode: "detect_root" | "root_array" | "object_search" | "in_record_array" | "done" =
+		"detect_root";
+	private inString = false;
+	private escaped = false;
+	private currentString = "";
+	private readingKey = false;
+	private lastKey: string | null = null;
+	private expectValueForKey = false;
+	private keyStack: Array<string | null> = [];
+	private objectDepth = 0;
+	private skipArrayDepth = 0;
+	private awaitFirstArrayItem = false;
+	private recordStartOffset: number | null = null;
+	private recordBraceDepth = 0;
+	private arrayPath = "";
+	private buffer = "";
+
+	get detectedRecordPath(): string {
+		return this.arrayPath;
+	}
+
+	push(chunk: string, isEof: boolean): string[] {
+		this.buffer += chunk;
+		const extracted: string[] = [];
+		let consumeUntil = 0;
+
+		for (let i = 0; i < this.buffer.length; i += 1) {
+			if (this.mode === "done") break;
+			const ch = this.buffer[i] ?? "";
+
+			if (this.mode === "in_record_array") {
+				if (this.inString) {
+					if (this.escaped) {
+						this.escaped = false;
+					} else if (ch === "\\") {
+						this.escaped = true;
+					} else if (ch === '"') {
+						this.inString = false;
+					}
+					continue;
+				}
+				if (ch === '"') {
+					this.inString = true;
+					continue;
+				}
+				if (this.recordStartOffset === null) {
+					if (/\s|,/.test(ch)) {
+						consumeUntil = i + 1;
+						continue;
+					}
+					if (ch === "{") {
+						this.recordStartOffset = i;
+						this.recordBraceDepth = 1;
+						continue;
+					}
+					if (ch === "]") {
+						this.mode = "done";
+						consumeUntil = i + 1;
+						break;
+					}
+					consumeUntil = i + 1;
+					continue;
+				}
+
+				if (ch === "{") {
+					this.recordBraceDepth += 1;
+				} else if (ch === "}") {
+					this.recordBraceDepth -= 1;
+					if (this.recordBraceDepth === 0) {
+						extracted.push(this.buffer.slice(this.recordStartOffset, i + 1));
+						this.recordStartOffset = null;
+						consumeUntil = i + 1;
+					}
+				}
+				continue;
+			}
+
+			if (this.inString) {
+				if (this.escaped) {
+					this.escaped = false;
+					if (this.readingKey) this.currentString += ch;
+				} else if (ch === "\\") {
+					this.escaped = true;
+					if (this.readingKey) this.currentString += ch;
+				} else if (ch === '"') {
+					this.inString = false;
+					if (this.readingKey) {
+						this.lastKey = this.currentString;
+						this.readingKey = false;
+					}
+				} else if (this.readingKey) {
+					this.currentString += ch;
+				}
+				continue;
+			}
+
+			if (/\s/.test(ch)) {
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			if (this.mode === "detect_root") {
+				if (ch === "[") {
+					this.mode = "in_record_array";
+					this.arrayPath = "";
+					consumeUntil = i + 1;
+					continue;
+				}
+				if (ch === "{") {
+					this.mode = "object_search";
+					this.objectDepth = 1;
+					this.keyStack.push(null);
+					consumeUntil = i + 1;
+					continue;
+				}
+			}
+
+			if (this.skipArrayDepth > 0) {
+				if (ch === '"') {
+					this.inString = true;
+					this.readingKey = false;
+				} else if (ch === "[") {
+					this.skipArrayDepth += 1;
+				} else if (ch === "]") {
+					this.skipArrayDepth -= 1;
+				}
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			if (this.awaitFirstArrayItem) {
+				if (ch === "{") {
+					// Это массив объектов! Переключаемся в потоковый режим извлечения
+					this.awaitFirstArrayItem = false;
+					this.mode = "in_record_array";
+					this.arrayPath = this.keyStack
+						.filter((k): k is string => Boolean(k))
+						.join(".");
+					this.recordStartOffset = i;
+					this.recordBraceDepth = 1;
+					continue;
+				}
+				if (ch === "]") {
+					// Пустой массив []
+					this.awaitFirstArrayItem = false;
+					this.keyStack.pop();
+					this.expectValueForKey = false;
+					consumeUntil = i + 1;
+					continue;
+				}
+				// Массив примитивов — пропускаем его целиком
+				this.awaitFirstArrayItem = false;
+				this.skipArrayDepth = 1;
+				this.keyStack.pop();
+				this.expectValueForKey = false;
+				if (ch === '"') {
+					this.inString = true;
+					this.readingKey = false;
+				} else if (ch === "[") {
+					this.skipArrayDepth = 2;
+				}
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			if (ch === '"') {
+				this.inString = true;
+				this.readingKey = !this.expectValueForKey;
+				this.currentString = "";
+				continue;
+			}
+
+			if (ch === ":") {
+				this.expectValueForKey = true;
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			if (ch === "[") {
+				if (this.expectValueForKey && this.lastKey !== null) {
+					this.keyStack.push(this.lastKey);
+					this.lastKey = null;
+					this.expectValueForKey = false;
+					this.awaitFirstArrayItem = true;
+				} else {
+					this.skipArrayDepth = 1;
+				}
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			if (ch === "{") {
+				this.objectDepth += 1;
+				this.keyStack.push(this.expectValueForKey ? this.lastKey : null);
+				this.lastKey = null;
+				this.expectValueForKey = false;
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			if (ch === "}") {
+				if (this.objectDepth > 0) this.objectDepth -= 1;
+				if (this.keyStack.length > 0) this.keyStack.pop();
+				this.expectValueForKey = false;
+				this.lastKey = null;
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			if (ch === ",") {
+				this.expectValueForKey = false;
+				this.lastKey = null;
+				consumeUntil = i + 1;
+				continue;
+			}
+
+			consumeUntil = i + 1;
+		}
+
+		if (this.recordStartOffset !== null) {
+			this.buffer = this.buffer.slice(this.recordStartOffset);
+			this.recordStartOffset = 0;
+			if (this.buffer.length > MAX_SINGLE_RECORD_CHARS) {
+				throw new Error("Отдельная запись JSON превышает безопасный предел 4 МБ.");
+			}
+		} else if (consumeUntil > 0) {
+			this.buffer = this.buffer.slice(consumeUntil);
+		}
+
+		if (isEof) {
+			this.buffer = "";
+		}
+
+		return extracted;
+	}
+}
+
+/**
+ * Потоковый парсер JSON-массивов, обёрток API (`{ data: { patients: [...] } }`) и NDJSON/JSONL
+ * без загрузки файла целиком в строку или JSON.parse на весь файл.
+ */
+export async function* streamJsonSourceBatches(
+	source: string | Buffer | Readable,
+	options?: StreamStructuredOptions,
+): AsyncGenerator<StructuredStreamBatch, void, undefined> {
+	const batchRows = Math.max(
+		1,
+		Math.min(options?.batchRows ?? DEFAULT_STREAM_BATCH_ROWS, 1000),
+	);
+	const maxRows = options?.maxRows ?? Number.POSITIVE_INFINITY;
+
+	const { encoding, stream } = await openTextChunkSource(source, options?.encoding);
+	const decoder = createSafeTextDecoder(encoding);
+
+	const columnOrder: string[] = [];
+	const seenColumns = new Set<string>();
+	let pendingMaps: Map<string, string>[] = [];
+	let emittedRows = 0;
+	let recordPath = "";
+	let detectedMode: "unknown" | "jsonl" | "json" = "unknown";
+	let jsonlCarry = "";
+	let brokenJsonlCount = 0;
+	let firstBrokenJsonlLine: number | null = null;
+	let jsonlLineNumber = 0;
+	const extractor = new StreamingJsonObjectArrayExtractor();
+	let firstChunk = true;
+	let smallSingleObjectBuffer = "";
+	let sawAnyRecord = false;
+
+	const flushBatch = (extraWarnings: string[]): StructuredStreamBatch | null => {
+		if (pendingMaps.length === 0) return null;
+		const rows = pendingMaps.map((map) =>
+			columnOrder.map((col) => map.get(col) ?? ""),
+		);
+		const firstRowNumber = emittedRows + 1;
+		emittedRows += rows.length;
+		pendingMaps = [];
+		return {
+			columns: [...columnOrder],
+			rows,
+			recordPath,
+			firstRowNumber,
+			warnings: extraWarnings,
+		};
+	};
+
+	const pushParsedObject = (obj: unknown): void => {
+		if (emittedRows + pendingMaps.length >= maxRows) return;
+		const map = new Map<string, string>();
+		if (isPlainRecord(obj)) {
+			flattenValue(obj, "", map);
+		} else {
+			flattenValue(obj, "value", map);
+		}
+		for (const key of map.keys()) {
+			if (!seenColumns.has(key)) {
+				seenColumns.add(key);
+				columnOrder.push(key);
+			}
+		}
+		pendingMaps.push(map);
+		sawAnyRecord = true;
+	};
+
+	const processJsonlLines = async function* (
+		text: string,
+		isEof: boolean,
+	): AsyncGenerator<StructuredStreamBatch, void, undefined> {
+		jsonlCarry += text;
+		for (;;) {
+			const nlIdx = jsonlCarry.indexOf("\n");
+			if (nlIdx === -1) {
+				if (!isEof) break;
+				const tail = jsonlCarry.trim();
+				jsonlCarry = "";
+				if (tail) {
+					jsonlLineNumber += 1;
+					try {
+						pushParsedObject(JSON.parse(tail));
+					} catch (err: unknown) {
+						logger.debug(
+							{ err: safeLogError(err), lineNumber: jsonlLineNumber },
+							"[structured] Invalid JSONL line skipped",
+						);
+						brokenJsonlCount += 1;
+						if (firstBrokenJsonlLine === null) {
+							firstBrokenJsonlLine = jsonlLineNumber;
+						}
+					}
+				}
+				break;
+			}
+			const line = jsonlCarry.slice(0, nlIdx).trim();
+			jsonlCarry = jsonlCarry.slice(nlIdx + 1);
+			if (!line) continue;
+			jsonlLineNumber += 1;
+			try {
+				pushParsedObject(JSON.parse(line));
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), lineNumber: jsonlLineNumber },
+					"[structured] Invalid JSONL line skipped",
+				);
+				brokenJsonlCount += 1;
+				if (firstBrokenJsonlLine === null) {
+					firstBrokenJsonlLine = jsonlLineNumber;
+				}
+			}
+
+			if (pendingMaps.length >= batchRows) {
+				const batch = flushBatch([]);
+				if (batch) {
+					yield batch;
+					await new Promise<void>((resolve) => setImmediate(resolve));
+				}
+			}
+			if (emittedRows + pendingMaps.length >= maxRows) break;
+		}
+	};
+
+	try {
+		for await (const rawChunk of stream) {
+			const buf = Buffer.isBuffer(rawChunk)
+				? rawChunk
+				: Buffer.from(String(rawChunk));
+			let text = decoder.decode(buf, { stream: true });
+			if (firstChunk) {
+				text = normalizeDecodedText(text);
+				firstChunk = false;
+			} else {
+				text = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+			}
+
+			if (detectedMode === "unknown") {
+				smallSingleObjectBuffer += text;
+				const trimmed = smallSingleObjectBuffer.trimStart();
+				if (!trimmed) continue;
+
+				if (trimmed.startsWith("[")) {
+					detectedMode = "json";
+					text = smallSingleObjectBuffer;
+					smallSingleObjectBuffer = "";
+				} else if (trimmed.startsWith("{")) {
+					const nlIdx = trimmed.indexOf("\n");
+					if (nlIdx !== -1) {
+						const firstLine = trimmed.slice(0, nlIdx).trim();
+						const rest = trimmed.slice(nlIdx + 1).trimStart();
+						if (firstLine.endsWith("}") && rest.startsWith("{")) {
+							detectedMode = "jsonl";
+							text = smallSingleObjectBuffer;
+							smallSingleObjectBuffer = "";
+						} else if (rest.length > 0 || trimmed.length > 4096) {
+							detectedMode = "json";
+							text = smallSingleObjectBuffer;
+							smallSingleObjectBuffer = "";
+						} else {
+							continue;
+						}
+					} else if (trimmed.length > 4096) {
+						detectedMode = "json";
+						text = smallSingleObjectBuffer;
+						smallSingleObjectBuffer = "";
+					} else {
+						continue;
+					}
+				} else {
+					detectedMode = "json";
+					text = smallSingleObjectBuffer;
+					smallSingleObjectBuffer = "";
+				}
+			}
+
+			if (detectedMode === "jsonl") {
+				yield* processJsonlLines(text, false);
+				if (emittedRows + pendingMaps.length >= maxRows) break;
+				continue;
+			}
+
+			if (!sawAnyRecord && smallSingleObjectBuffer.length < MAX_SINGLE_RECORD_CHARS) {
+				// Копим только если это маленький одиночный объект без массива; иначе сбрасываем
+				if (smallSingleObjectBuffer.length + text.length < 512 * 1024) {
+					smallSingleObjectBuffer += text;
+				}
+			}
+
+			const rawObjects = extractor.push(text, false);
+			recordPath = extractor.detectedRecordPath;
+			for (const rawObj of rawObjects) {
+				smallSingleObjectBuffer = "";
+				try {
+					pushParsedObject(JSON.parse(rawObj));
+				} catch (err: unknown) {
+					throw new Error(
+						`JSON не разобран: ${err instanceof Error ? err.message : "ошибка синтаксиса"}.`,
+					);
+				}
+				if (pendingMaps.length >= batchRows) {
+					const batch = flushBatch([]);
+					if (batch) {
+						yield batch;
+						await new Promise<void>((resolve) => setImmediate(resolve));
+					}
+				}
+				if (emittedRows + pendingMaps.length >= maxRows) break;
+			}
+			if (emittedRows + pendingMaps.length >= maxRows) break;
+		}
+
+		const tailText = decoder.decode().replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+		if (detectedMode === "unknown" && (smallSingleObjectBuffer || tailText)) {
+			const combined = (smallSingleObjectBuffer + tailText).trim();
+			if (combined) {
+				const parsed = parseJsonSource(combined);
+				recordPath = parsed.recordPath;
+				for (let idx = 0; idx < parsed.rows.length; idx += batchRows) {
+					const rows = parsed.rows.slice(idx, idx + batchRows);
+					yield {
+						columns: parsed.columns,
+						rows,
+						recordPath: parsed.recordPath,
+						firstRowNumber: idx + 1,
+						warnings: idx === 0 ? parsed.warnings : [],
+					};
+				}
+				return;
+			}
+		} else if (detectedMode === "jsonl") {
+			yield* processJsonlLines(tailText, true);
+		} else if (detectedMode === "json") {
+			const rawObjects = extractor.push(tailText, true);
+			recordPath = extractor.detectedRecordPath;
+			for (const rawObj of rawObjects) {
+				pushParsedObject(JSON.parse(rawObj));
+				if (pendingMaps.length >= batchRows) {
+					const batch = flushBatch([]);
+					if (batch) yield batch;
+				}
+			}
+			if (!sawAnyRecord && smallSingleObjectBuffer.trim()) {
+				const parsed = parseJsonSource(smallSingleObjectBuffer + tailText);
+				recordPath = parsed.recordPath;
+				for (let idx = 0; idx < parsed.rows.length; idx += batchRows) {
+					yield {
+						columns: parsed.columns,
+						rows: parsed.rows.slice(idx, idx + batchRows),
+						recordPath: parsed.recordPath,
+						firstRowNumber: idx + 1,
+						warnings: idx === 0 ? parsed.warnings : [],
+					};
+				}
+				return;
+			}
+		}
+
+		const warnings: string[] = [];
+		if (brokenJsonlCount > 0) {
+			warnings.push(
+				`${brokenJsonlCount} строк(и) JSONL не разобраны (первая — строка ${firstBrokenJsonlLine ?? 1}). Остальные записи прочитаны.`,
+			);
+		}
+		if (recordPath) {
+			warnings.push(`Записи найдены по пути «${recordPath}».`);
+		}
+		const tailBatch = flushBatch(warnings);
+		if (tailBatch) yield tailBatch;
+	} finally {
+		if (!stream.destroyed) {
+			stream.destroy();
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -485,4 +1082,243 @@ export function parseXmlSource(text: string): StructuredParseResult {
 		recordPath: best.path,
 		warnings,
 	};
+}
+
+/**
+ * Определяет повторяющийся тег записи по первым 512 КБ XML без построения полного дерева всего файла.
+ */
+function detectRepeatingXmlTag(headXml: string): {
+	tagName: string | null;
+	recordPath: string;
+	hasDoctype: boolean;
+} {
+	const hasDoctype = /<!DOCTYPE/i.test(headXml);
+	const cleaned = headXml
+		.replace(/<\?xml[\s\S]*?\?>/g, "")
+		.replace(/<!--[\s\S]*?-->/g, "")
+		.replace(/<!DOCTYPE[\s\S]*?(\[[\s\S]*?\])?\s*>/gi, "")
+		.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
+
+	const stack: string[] = [];
+	const counts = new Map<string, { count: number; tag: string; path: string }>();
+	const tagPattern = /<\/?([A-Za-z_\p{L}][\w.:\-\p{L}]*)(?:\s[^>]*)?(\/?)>/gu;
+	let match: RegExpExecArray | null;
+
+	while ((match = tagPattern.exec(cleaned)) !== null) {
+		const raw = match[0];
+		const name = match[1] ?? "";
+		if (!name) continue;
+		const isClosing = raw.startsWith("</");
+		const selfClosing = match[2] === "/";
+
+		if (isClosing) {
+			const idx = stack.lastIndexOf(name);
+			if (idx >= 0) stack.length = idx;
+			continue;
+		}
+
+		// Считаем повторяющиеся элементы на уровне >= 1 (дети контейнера или корня)
+		if (stack.length >= 1 && stack.length <= MAX_FLATTEN_DEPTH) {
+			const path = `${stack.join("/")}/${name}`;
+			const existing = counts.get(path);
+			if (existing) {
+				existing.count += 1;
+			} else {
+				counts.set(path, { count: 1, tag: name, path });
+			}
+		}
+
+		if (!selfClosing) {
+			stack.push(name);
+		}
+	}
+
+	let best: { count: number; tag: string; path: string } | null = null;
+	for (const candidate of counts.values()) {
+		if (!best || candidate.count > best.count) {
+			best = candidate;
+		}
+	}
+
+	if (!best || best.count < 2) {
+		return { tagName: null, recordPath: best?.path ?? "", hasDoctype };
+	}
+	return { tagName: best.tag, recordPath: best.path, hasDoctype };
+}
+
+/**
+ * Потоковый парсер XML через `streamXmlTagElements` без `readFileSync` на весь файл.
+ */
+export async function* streamXmlSourceBatches(
+	source: string | Buffer | Readable,
+	options?: StreamStructuredOptions,
+): AsyncGenerator<StructuredStreamBatch, void, undefined> {
+	const batchRows = Math.max(
+		1,
+		Math.min(options?.batchRows ?? DEFAULT_STREAM_BATCH_ROWS, 1000),
+	);
+	const maxRows = options?.maxRows ?? Number.POSITIVE_INFINITY;
+
+	const { encoding, stream, headBuffer } = await openTextChunkSource(
+		source,
+		options?.encoding,
+	);
+
+	let recordTag = options?.recordTagName ?? null;
+	let recordPath = recordTag ?? "";
+	let hasDoctype = false;
+	let replayStream = stream;
+
+	if (!recordTag) {
+		if (headBuffer) {
+			const headDecoder = createSafeTextDecoder(encoding);
+			const headText = normalizeDecodedText(headDecoder.decode(headBuffer));
+			const detected = detectRepeatingXmlTag(headText);
+			recordTag = detected.tagName;
+			recordPath = detected.recordPath;
+			hasDoctype = detected.hasDoctype;
+		} else {
+			// Для внешнего Readable читаем только префикс до 512 КБ, затем склеиваем обратно в поток
+			const probeChunks: Buffer[] = [];
+			let probeBytes = 0;
+			const iterator = stream[Symbol.asyncIterator]();
+			let exhausted = false;
+			while (probeBytes < HEAD_PROBE_BYTES) {
+				const step = await iterator.next();
+				if (step.done) {
+					exhausted = true;
+					break;
+				}
+				const buf = Buffer.isBuffer(step.value)
+					? step.value
+					: Buffer.from(String(step.value));
+				probeChunks.push(buf);
+				probeBytes += buf.byteLength;
+			}
+			const combinedHead = Buffer.concat(probeChunks, probeBytes);
+			const detectedEncoding = options?.encoding ?? detectEncoding(combinedHead).encoding;
+			const headText = normalizeDecodedText(
+				new TextDecoder(detectedEncoding, { fatal: false }).decode(combinedHead),
+			);
+			const detected = detectRepeatingXmlTag(headText);
+			recordTag = detected.tagName;
+			recordPath = detected.recordPath;
+			hasDoctype = detected.hasDoctype;
+
+			replayStream = Readable.from(
+				(async function* () {
+					if (combinedHead.byteLength > 0) yield combinedHead;
+					if (!exhausted) {
+						for (;;) {
+							const step = await iterator.next();
+							if (step.done) break;
+							yield step.value;
+						}
+					}
+				})(),
+			);
+		}
+	}
+
+	const warnings: string[] = [];
+	if (hasDoctype) {
+		warnings.push(
+			"Объявление DOCTYPE пропущено: внешние сущности XML не обрабатываются из соображений безопасности.",
+		);
+	}
+
+	if (!recordTag) {
+		// Фолбэк только для одиночной маленькой записи (без повторяющихся элементов)
+		const chunks: Buffer[] = [];
+		let total = 0;
+		for await (const rawChunk of replayStream) {
+			const buf = Buffer.isBuffer(rawChunk)
+				? rawChunk
+				: Buffer.from(String(rawChunk));
+			total += buf.byteLength;
+			if (total > MAX_SINGLE_RECORD_CHARS) {
+				throw new Error(
+					"XML не содержит повторяющихся элементов записей и превышает лимит одиночного документа.",
+				);
+			}
+			chunks.push(buf);
+		}
+		const fullText = new TextDecoder(encoding, { fatal: false }).decode(
+			Buffer.concat(chunks, total),
+		);
+		const parsed = parseXmlSource(fullText);
+		for (let idx = 0; idx < parsed.rows.length; idx += batchRows) {
+			yield {
+				columns: parsed.columns,
+				rows: parsed.rows.slice(idx, idx + batchRows),
+				recordPath: parsed.recordPath,
+				firstRowNumber: idx + 1,
+				warnings: idx === 0 ? parsed.warnings : [],
+			};
+		}
+		return;
+	}
+
+	const columnOrder: string[] = [];
+	const seenColumns = new Set<string>();
+	let pendingMaps: Map<string, string>[] = [];
+	let emittedRows = 0;
+	let firstBatch = true;
+
+	const flushBatch = (isLast: boolean): StructuredStreamBatch | null => {
+		if (pendingMaps.length === 0) return null;
+		const rows = pendingMaps.map((map) =>
+			columnOrder.map((col) => map.get(col) ?? ""),
+		);
+		const firstRowNumber = emittedRows + 1;
+		emittedRows += rows.length;
+		pendingMaps = [];
+		const batchWarnings = firstBatch ? [...warnings] : [];
+		firstBatch = false;
+		if (isLast && recordPath) {
+			batchWarnings.push(`Записи найдены по пути «${recordPath}».`);
+		}
+		return {
+			columns: [...columnOrder],
+			rows,
+			recordPath,
+			firstRowNumber,
+			warnings: batchWarnings,
+		};
+	};
+
+	try {
+		for await (const element of streamXmlTagElements(
+			replayStream,
+			recordTag,
+			encoding,
+		)) {
+			if (emittedRows + pendingMaps.length >= maxRows) break;
+			const snippet = `<${recordTag}${element.attrs}>${element.innerXml}</${recordTag}>`;
+			const { root } = parseXmlTree(snippet);
+			if (!root) continue;
+
+			const map = new Map<string, string>();
+			xmlNodeToRecord(root, "", map);
+			for (const key of map.keys()) {
+				if (!seenColumns.has(key)) {
+					seenColumns.add(key);
+					columnOrder.push(key);
+				}
+			}
+			pendingMaps.push(map);
+
+			if (pendingMaps.length >= batchRows) {
+				const batch = flushBatch(false);
+				if (batch) yield batch;
+			}
+		}
+
+		const tail = flushBatch(true);
+		if (tail) yield tail;
+	} finally {
+		if (!replayStream.destroyed) {
+			replayStream.destroy();
+		}
+	}
 }

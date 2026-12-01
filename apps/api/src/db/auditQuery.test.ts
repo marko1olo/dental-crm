@@ -1,8 +1,7 @@
 import assert from "node:assert";
-import { afterEach, describe, mock, test } from "node:test";
+import { describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
-import { recordAuditEventInDb } from "./auditQuery.js";
-import { db } from "./client.js";
+import { type AuditInsertExecutor, recordAuditEventInDb } from "./auditQuery.js";
 import { auditEvents, organizations, users } from "./schema.js";
 import {
 	fixtureUuid,
@@ -11,37 +10,45 @@ import {
 	withFixtureTenant,
 } from "../tests/support/fixtureOrganizations.js";
 
-describe("recordAuditEventInDb", () => {
-	afterEach(() => {
-		mock.restoreAll();
-	});
+function createInsertExecutor(
+	returningRows: Array<typeof auditEvents.$inferSelect>,
+): AuditInsertExecutor {
+	return {
+		insert: (() => ({
+			values: () => ({
+				returning: async () => returningRows,
+			}),
+		})) as unknown as AuditInsertExecutor["insert"],
+	};
+}
 
+describe("recordAuditEventInDb", () => {
 	test("successfully inserts and returns an audit event with all fields", async () => {
 		const mockDate = new Date("2024-01-01T00:00:00.000Z");
-		mock.method(db, "insert", () => ({
-			values: () => ({
-				returning: async () => [
-					{
-						id: "test-id",
-						organizationId: "org-1",
-						actorUserId: "user-1",
-						entityType: "patient",
-						entityId: "patient-1",
-						action: "create",
-						reason: "test reason",
-						createdAt: mockDate,
-					},
-				],
-			}),
-		}));
+		const mockTx = createInsertExecutor([
+			{
+				id: "test-id",
+				organizationId: "org-1",
+				actorUserId: "user-1",
+				entityType: "patient",
+				entityId: "patient-1",
+				action: "create",
+				reason: "test reason",
+				createdAt: mockDate,
+			},
+		]);
 
-		const result = await recordAuditEventInDb("org-1", {
-			entityType: "patient",
-			entityId: "patient-1",
-			action: "create",
-			reason: "test reason",
-			actorUserId: "user-1",
-		});
+		const result = await recordAuditEventInDb(
+			"org-1",
+			{
+				entityType: "patient",
+				entityId: "patient-1",
+				action: "create",
+				reason: "test reason",
+				actorUserId: "user-1",
+			},
+			mockTx,
+		);
 
 		assert.strictEqual(result.id, "test-id");
 		assert.strictEqual(result.organizationId, "org-1");
@@ -55,28 +62,28 @@ describe("recordAuditEventInDb", () => {
 
 	test("successfully inserts with minimal required fields", async () => {
 		const mockDate = new Date("2024-01-01T00:00:00.000Z");
-		mock.method(db, "insert", () => ({
-			values: () => ({
-				returning: async () => [
-					{
-						id: "test-id-2",
-						organizationId: "org-2",
-						actorUserId: null,
-						entityType: "document",
-						entityId: "doc-1",
-						action: "update",
-						reason: null,
-						createdAt: mockDate,
-					},
-				],
-			}),
-		}));
+		const mockTx = createInsertExecutor([
+			{
+				id: "test-id-2",
+				organizationId: "org-2",
+				actorUserId: null,
+				entityType: "document",
+				entityId: "doc-1",
+				action: "update",
+				reason: null,
+				createdAt: mockDate,
+			},
+		]);
 
-		const result = await recordAuditEventInDb("org-2", {
-			entityType: "document",
-			entityId: "doc-1",
-			action: "update",
-		});
+		const result = await recordAuditEventInDb(
+			"org-2",
+			{
+				entityType: "document",
+				entityId: "doc-1",
+				action: "update",
+			},
+			mockTx,
+		);
 
 		assert.strictEqual(result.id, "test-id-2");
 		assert.strictEqual(result.organizationId, "org-2");
@@ -89,19 +96,19 @@ describe("recordAuditEventInDb", () => {
 	});
 
 	test("throws an error if insert returns empty array", async () => {
-		mock.method(db, "insert", () => ({
-			values: () => ({
-				returning: async () => [],
-			}),
-		}));
+		const mockTx = createInsertExecutor([]);
 
 		await assert.rejects(
 			async () => {
-				await recordAuditEventInDb("org-1", {
-					entityType: "patient",
-					entityId: "patient-1",
-					action: "create",
-				});
+				await recordAuditEventInDb(
+					"org-1",
+					{
+						entityType: "patient",
+						entityId: "patient-1",
+						action: "create",
+					},
+					mockTx,
+				);
 			},
 			(err: Error) => {
 				assert.strictEqual(err.message, "Failed to insert audit event");

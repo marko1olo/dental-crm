@@ -1,4 +1,5 @@
 import yauzl from "yauzl";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	ByteLimitTransform,
 	iterateZipEntries,
@@ -7,6 +8,8 @@ import {
 	ZipBombLimitError,
 } from "../../ingestion/docExtractor/zipReader.js";
 import { streamXmlTagElements } from "./streamingXmlRowScanner.js";
+
+const logger = createApiLogger("migrationSpreadsheetParser");
 
 /**
  * Чтение книг Excel (.xlsx) и OpenDocument (.ods) в виде строк с колонками
@@ -455,10 +458,15 @@ export async function* streamXlsxSheetBatches(
 					`Архив книги Excel: zip_read_error:${zipErr instanceof Error ? zipErr.message : "corrupted_zip"}.`,
 				);
 			} finally {
-				try {
-					zipfile?.close();
-				} catch {
-					// yauzl уже закрыт
+				if (zipfile) {
+					try {
+						zipfile.close();
+					} catch (closeErr: unknown) {
+						logger.debug(
+							{ err: safeLogError(closeErr) },
+							"[spreadsheet] ZipFile already closed",
+						);
+					}
 				}
 			}
 		}
@@ -735,6 +743,171 @@ export async function parseOds(
 		);
 	}
 	return { sheets, warnings: formattedWarnings };
+}
+
+/**
+ * Потоковое чтение листов OpenDocument (.ods) через yauzl + streamXmlTagElements
+ * без накопления всех строк таблицы в оперативной памяти.
+ */
+export async function* streamOdsSheetBatches(
+	source: Buffer | string,
+	options?: {
+		readonly batchRows?: number | undefined;
+		readonly maxRowsPerSheet?: number | undefined;
+		readonly sheetIndex?: number | undefined;
+	},
+): AsyncGenerator<StreamedXlsxBatch, void, undefined> {
+	const batchRows = Math.max(1, Math.min(options?.batchRows ?? 250, 1000));
+	const maxRowsPerSheet = options?.maxRowsPerSheet ?? Number.POSITIVE_INFINITY;
+	const targetSheetIndex = options?.sheetIndex;
+
+	if (Buffer.isBuffer(source) && source.length < 22) return;
+
+	let zipfile: yauzl.ZipFile | undefined;
+	const sharedBudget = { used: 0, maxTotal: MAX_ODS_CONTENT_BYTES * 2 };
+
+	try {
+		zipfile = Buffer.isBuffer(source)
+			? await yauzl.fromBufferPromise(source, { lazyEntries: true })
+			: await yauzl.openPromise(source, { lazyEntries: true });
+
+		for await (const entry of zipfile.eachEntry()) {
+			const name = entry.fileName.replace(/\\/g, "/");
+			if (!/(?:^|\/)content\.xml$/.test(name)) continue;
+			if (entry.isEncrypted()) break;
+
+			const rawStream = await zipfile.openReadStreamPromise(entry);
+			const limiter = new ByteLimitTransform(MAX_ODS_CONTENT_BYTES, sharedBudget);
+			rawStream.on("error", (err) => limiter.destroy(err));
+			limiter.on("close", () => {
+				if (!rawStream.destroyed) rawStream.destroy();
+			});
+			const stream = rawStream.pipe(limiter);
+
+			let currentSheetIndex = 0;
+			for await (const tableEl of streamXmlTagElements(stream, "table:table")) {
+				const sIdx = currentSheetIndex;
+				currentSheetIndex += 1;
+				if (targetSheetIndex !== undefined && sIdx !== targetSheetIndex) {
+					continue;
+				}
+				const sheetName = xmlDecodeEntities(
+					/table:name="([^"]*)"/.exec(tableEl.attrs)?.[1] ?? `Лист ${sIdx + 1}`,
+				);
+
+				let columns: string[] = [];
+				let headerCaptured = false;
+				let pendingRows: string[][] = [];
+				let width = 0;
+				let totalDataRows = 0;
+				let emittedAny = false;
+
+				const flushPending = (): StreamedXlsxBatch | null => {
+					if (!headerCaptured && pendingRows.length > 0) {
+						columns = pendingRows.shift() ?? [];
+						headerCaptured = true;
+					}
+					if (pendingRows.length === 0) return null;
+					const rows = pendingRows.map((r) =>
+						r.length === width
+							? r
+							: [...r, ...Array<string>(Math.max(0, width - r.length)).fill("")],
+					);
+					const firstRowNumber = totalDataRows + 2;
+					totalDataRows += rows.length;
+					pendingRows = [];
+					return {
+						sheetName,
+						sheetIndex: sIdx,
+						columns:
+							columns.length === width
+								? columns
+								: [...columns, ...Array<string>(Math.max(0, width - columns.length)).fill("")],
+						rows,
+						firstRowNumber,
+						warnings: !emittedAny ? [] : [],
+					};
+				};
+
+				for (const rowMatch of tableEl.innerXml.matchAll(
+					/<table:table-row\b([^>]*)>([\s\S]*?)<\/table:table-row>|<table:table-row\b([^>]*)\/>/g,
+				)) {
+					if (totalDataRows + pendingRows.length >= maxRowsPerSheet + 1) break;
+					const rowAttributes = rowMatch[1] ?? rowMatch[3] ?? "";
+					const rowBody = rowMatch[2] ?? "";
+					const rawRowRepeat = Number(
+						/table:number-rows-repeated="(\d+)"/.exec(rowAttributes)?.[1] ?? "1",
+					);
+					const rowRepeat = Math.min(rawRowRepeat, 10_000);
+
+					const cells: string[] = [];
+					for (const cellMatch of rowBody.matchAll(
+						/<table:table-cell\b([^>]*)>([\s\S]*?)<\/table:table-cell>|<table:table-cell\b([^>]*)\/>/g,
+					)) {
+						const attributes = cellMatch[1] ?? cellMatch[3] ?? "";
+						const cellBody = cellMatch[2] ?? "";
+						const repeat = Math.min(
+							Number(
+								/table:number-columns-repeated="(\d+)"/.exec(attributes)?.[1] ?? "1",
+							),
+							4096,
+						);
+						const dateValue = /office:date-value="([^"]*)"/.exec(attributes)?.[1];
+						const numberValue = /office:value="([^"]*)"/.exec(attributes)?.[1];
+						const text = Array.from(
+							cellBody.matchAll(/<text:p\b[^>]*>([\s\S]*?)<\/text:p>/g),
+						)
+							.map((match) =>
+								xmlDecodeEntities((match[1] ?? "").replace(/<[^>]*>/g, "")),
+							)
+							.join("\n");
+						const value = dateValue
+							? dateValue.slice(0, 10)
+							: text !== ""
+								? text
+								: (numberValue ?? "");
+						for (let idx = 0; idx < repeat; idx += 1) cells.push(value);
+					}
+					while (cells.length > 0 && cells[cells.length - 1] === "") cells.pop();
+					if (cells.length === 0) continue;
+					if (cells.length > width) width = cells.length;
+
+					for (let idx = 0; idx < rowRepeat; idx += 1) {
+						pendingRows.push([...cells]);
+						const dataPending = headerCaptured
+							? pendingRows.length
+							: Math.max(0, pendingRows.length - 1);
+						if (dataPending >= batchRows) {
+							const batch = flushPending();
+							if (batch) {
+								emittedAny = true;
+								yield batch;
+							}
+						}
+						if (totalDataRows + pendingRows.length >= maxRowsPerSheet + 1) break;
+					}
+				}
+
+				const tailBatch = flushPending();
+				if (tailBatch) {
+					emittedAny = true;
+					yield tailBatch;
+				}
+			}
+			break;
+		}
+	} finally {
+		if (zipfile) {
+			try {
+				zipfile.close();
+			} catch (closeErr: unknown) {
+				logger.debug(
+					{ err: safeLogError(closeErr) },
+					"[spreadsheet] ODS ZipFile already closed",
+				);
+			}
+		}
+	}
 }
 
 /** Признак ZIP-контейнера OpenXML/OpenDocument. */

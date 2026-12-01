@@ -18,9 +18,27 @@ import {
 	EXIF_ORIENTATIONS,
 	type ExifImageMetadata,
 	type ExifOrientation,
-	isHeicFileNameOrMime,
 	isHeicOrHeifBuffer,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("serverHeicDecoder");
+
+function toValidExifOrientation(raw: number | undefined): ExifOrientation {
+	switch (raw) {
+		case EXIF_ORIENTATIONS.NORMAL:
+		case EXIF_ORIENTATIONS.FLIP_HORIZONTAL:
+		case EXIF_ORIENTATIONS.ROTATE_180:
+		case EXIF_ORIENTATIONS.FLIP_VERTICAL:
+		case EXIF_ORIENTATIONS.TRANSPOSE:
+		case EXIF_ORIENTATIONS.ROTATE_90_CW:
+		case EXIF_ORIENTATIONS.TRANSVERSE:
+		case EXIF_ORIENTATIONS.ROTATE_270_CW:
+			return raw;
+		default:
+			return EXIF_ORIENTATIONS.NORMAL;
+	}
+}
 
 export interface ServerHeicDecodeOptions {
 	targetFormat?: "webp" | "jpeg" | "png";
@@ -93,18 +111,18 @@ export async function decodeServerHeicImage(
 
 		let colorSpace: ColorSpace = COLOR_SPACES.SRGB;
 		let hasWideGamutP3 = false;
+		const detectedSpace = String(metadata.space ?? "").toLowerCase();
 
 		if (
-			(metadata.space as string) === "display-p3" ||
-			(metadata.space as string) === "dci-p3" ||
+			detectedSpace === "display-p3" ||
+			detectedSpace === "dci-p3" ||
 			(metadata.icc && metadata.icc.length > 0)
 		) {
 			colorSpace = COLOR_SPACES.DISPLAY_P3;
 			hasWideGamutP3 = true;
 		}
 
-		const orientation = (metadata.orientation ||
-			EXIF_ORIENTATIONS.NORMAL) as ExifOrientation;
+		const orientation = toValidExifOrientation(metadata.orientation);
 
 		// Rotate according to EXIF and resize within maxDimension bounding box
 		let pipeline = sharp(inputBuffer, { failOn: "none" })
@@ -170,8 +188,13 @@ export async function decodeServerHeicImage(
 						captureTimestampIso = parsedDate.toISOString();
 					}
 				}
-			} catch {
-				// Fallback
+			} catch (exifErr) {
+				const exifErrMsg = exifErr instanceof Error ? exifErr.message : String(exifErr);
+				logger.warn(
+					{ err: safeLogError(exifErr) },
+					"Не удалось разобрать EXIF-теги изображения",
+				);
+				warnings.push(`Не удалось разобрать EXIF-теги изображения: ${exifErrMsg}`);
 			}
 		}
 

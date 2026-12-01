@@ -1,4 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("migrationSqlite");
 
 /**
  * Чтение баз SQLite.
@@ -66,6 +69,89 @@ function openReadOnly(filePath: string): DatabaseSync {
 	return new DatabaseSync(filePath, { readOnly: true });
 }
 
+export const SQLITE_MAX_BATCH_ROWS = 250;
+const ROWID_ALIAS = "__dente_rowid__";
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readStringProp(record: unknown, key: string): string | null {
+	if (!isPlainRecord(record)) return null;
+	const value = record[key];
+	return typeof value === "string" ? value : null;
+}
+
+function readRowIdValue(value: unknown): number | bigint | null {
+	if (typeof value === "number" && Number.isInteger(value)) return value;
+	if (typeof value === "bigint") return value;
+	return null;
+}
+
+function readColumnNames(database: DatabaseSync, tableName: string): string[] {
+	const info = database
+		.prepare(`pragma table_info(${quoteIdentifier(tableName)})`)
+		.all();
+	const columns: string[] = [];
+	for (const row of info) {
+		const name = readStringProp(row, "name");
+		if (name !== null) columns.push(name);
+	}
+	return columns;
+}
+
+function formatSqliteCell(value: unknown): string {
+	if (value === null || value === undefined) return "";
+	if (typeof value === "string") return value;
+	if (typeof value === "number" || typeof value === "bigint") {
+		return String(value);
+	}
+	if (value instanceof Uint8Array) {
+		/**
+		 * BLOB может быть и текстом в чужой кодировке, и картинкой. Если
+		 * это похоже на текст — отдаём как текст, иначе честно пишем, что
+		 * это двоичные данные, а не подсовываем их в поле «Комментарий».
+		 */
+		const asText = Buffer.from(value).toString("utf8");
+		const printable = asText.replace(
+			/[^\p{L}\p{N}\p{P}\p{Z}\n\r\t]/gu,
+			"",
+		).length;
+		if (value.byteLength > 0 && asText.length > 0 && printable / asText.length > 0.9) {
+			return asText;
+		}
+		return `[двоичные данные, ${value.byteLength} байт]`;
+	}
+	return String(value);
+}
+
+function mapSqliteRows(
+	records: readonly unknown[],
+	columns: readonly string[],
+): string[][] {
+	return records.map((record) => {
+		const rowRecord = isPlainRecord(record) ? record : {};
+		return columns.map((column) => formatSqliteCell(rowRecord[column]));
+	});
+}
+
+function tableSupportsRowId(database: DatabaseSync, tableName: string): boolean {
+	try {
+		database
+			.prepare(
+				`select rowid as ${ROWID_ALIAS} from ${quoteIdentifier(tableName)} where rowid > ? order by rowid asc limit 1`,
+			)
+			.get(0);
+		return true;
+	} catch (err: unknown) {
+		logger.debug(
+			{ err: safeLogError(err), tableName },
+			"[sqlite] Table does not expose rowid; falling back to cursor iterate()",
+		);
+		return false;
+	}
+}
+
 /** Перечисляет таблицы базы с числом строк и колонками. */
 export function inspectSqlite(filePath: string): SqliteInspection {
 	const warnings: string[] = [];
@@ -78,19 +164,18 @@ export function inspectSqlite(filePath: string): SqliteInspection {
 			.prepare(
 				"select name from sqlite_master where type in ('table','view') order by name",
 			)
-			.all() as Array<{ name: string }>;
+			.all();
 
 		const tables: SqliteTableInfo[] = [];
 
-		for (const { name } of tableRows) {
+		for (const row of tableRows) {
+			const name = readStringProp(row, "name");
+			if (!name) continue;
 			let columns: string[] = [];
 			let rowCount = 0;
 
 			try {
-				const info = database
-					.prepare(`pragma table_info(${quoteIdentifier(name)})`)
-					.all() as Array<{ name: string }>;
-				columns = info.map((column) => column.name);
+				columns = readColumnNames(database, name);
 			} catch (error) {
 				warnings.push(
 					`Не удалось прочитать состав колонок таблицы «${name}»: ${error instanceof Error ? error.message : String(error)}`,
@@ -101,8 +186,12 @@ export function inspectSqlite(filePath: string): SqliteInspection {
 			try {
 				const counted = database
 					.prepare(`select count(*) as n from ${quoteIdentifier(name)}`)
-					.get() as { n: number | bigint } | undefined;
-				rowCount = Number(counted?.n ?? 0);
+					.get();
+				const countValue = isPlainRecord(counted) ? counted["n"] : 0;
+				rowCount =
+					typeof countValue === "number" || typeof countValue === "bigint"
+						? Number(countValue)
+						: 0;
 			} catch (error) {
 				/**
 				 * Повреждённая таблица не должна прятать остальные. Помечаем нулём и
@@ -165,71 +254,73 @@ export function rankTablesByRelevance(
 }
 
 /**
- * Читает строки таблицы партиями.
+ * Читает строки таблицы партиями строго без OFFSET (O(N) вместо O(N^2) на 5400 RPM HDD).
  *
- * Курсор организован через LIMIT/OFFSET по rowid: на больших таблицах это
- * дешевле, чем читать всё в память, а порядок по rowid стабилен между вызовами,
- * то есть партии не перемешаются и строка не пропадёт.
- *
- * Значения приводятся к строкам, потому что дальше их разбирают нормализаторы
- * движка — те же самые, что для CSV и DBF. Двоичные значения (BLOB) не
- * превращаются в мусорный текст, а заменяются пометкой с размером: тащить
- * содержимое снимка в текстовое поле бессмысленно.
+ * Основной путь: keyset-курсор `WHERE rowid > ? ORDER BY rowid ASC LIMIT ?` батчами
+ * `<= 250` строк. Для таблиц `WITHOUT ROWID` или `VIEW` используется ленивый итератор
+ * `StatementSync.iterate()` без загрузки всей таблицы в оперативную память.
  */
 export async function* streamSqliteTable(
 	filePath: string,
 	tableName: string,
-	batchRows = 1000,
+	batchRows = SQLITE_MAX_BATCH_ROWS,
 ): AsyncGenerator<{ columns: string[]; rows: string[][] }> {
 	const database = openReadOnly(filePath);
+	const effectiveBatchRows = Math.max(
+		1,
+		Math.min(Math.floor(batchRows), SQLITE_MAX_BATCH_ROWS),
+	);
 
 	try {
-		const info = database
-			.prepare(`pragma table_info(${quoteIdentifier(tableName)})`)
-			.all() as Array<{ name: string }>;
-		const columns = info.map((column) => column.name);
+		const columns = readColumnNames(database, tableName);
 		if (columns.length === 0) return;
 
-		const select = database.prepare(
-			`select * from ${quoteIdentifier(tableName)} limit ? offset ?`,
-		);
+		const quotedTable = quoteIdentifier(tableName);
 
-		let offset = 0;
-		for (;;) {
-			const chunk = select.all(batchRows, offset) as Array<
-				Record<string, unknown>
-			>;
-			if (chunk.length === 0) break;
+		if (tableSupportsRowId(database, tableName)) {
+			const minRow = database
+				.prepare(`select min(rowid) as min_id from ${quotedTable}`)
+				.get();
+			const rawMinId = isPlainRecord(minRow) ? minRow["min_id"] : null;
+			const minRowId = readRowIdValue(rawMinId);
+			if (minRowId === null) return;
 
-			const rows = chunk.map((record) =>
-				columns.map((column) => {
-					const value = record[column];
-					if (value === null || value === undefined) return "";
-					if (typeof value === "string") return value;
-					if (typeof value === "number" || typeof value === "bigint")
-						return String(value);
-					if (value instanceof Uint8Array) {
-						/**
-						 * BLOB может быть и текстом в чужой кодировке, и картинкой. Если
-						 * это похоже на текст — отдаём как текст, иначе честно пишем, что
-						 * это двоичные данные, а не подсовываем их в поле «Комментарий».
-						 */
-						const asText = Buffer.from(value).toString("utf8");
-						const printable = asText.replace(
-							/[^\p{L}\p{N}\p{P}\p{Z}\n\r\t]/gu,
-							"",
-						).length;
-						if (value.byteLength > 0 && printable / asText.length > 0.9)
-							return asText;
-						return `[двоичные данные, ${value.byteLength} байт]`;
-					}
-					return String(value);
-				}),
+			let cursorRowId: number | bigint =
+				typeof minRowId === "bigint" ? minRowId - 1n : minRowId - 1;
+
+			const keysetSelect = database.prepare(
+				`select rowid as ${ROWID_ALIAS}, * from ${quotedTable} where rowid > ? order by rowid asc limit ?`,
 			);
 
-			yield { columns, rows };
-			offset += chunk.length;
-			if (chunk.length < batchRows) break;
+			for (;;) {
+				const chunk = keysetSelect.all(cursorRowId, effectiveBatchRows);
+				if (chunk.length === 0) break;
+
+				const lastRecord = chunk[chunk.length - 1];
+				const nextCursor = isPlainRecord(lastRecord)
+					? readRowIdValue(lastRecord[ROWID_ALIAS])
+					: null;
+				if (nextCursor === null) break;
+
+				yield { columns, rows: mapSqliteRows(chunk, columns) };
+				cursorRowId = nextCursor;
+				if (chunk.length < effectiveBatchRows) break;
+			}
+			return;
+		}
+
+		// Fallback для WITHOUT ROWID и VIEW: потоковый курсор без OFFSET и без .all() в RAM.
+		const selectAll = database.prepare(`select * from ${quotedTable}`);
+		let pending: unknown[] = [];
+		for (const record of selectAll.iterate()) {
+			pending.push(record);
+			if (pending.length >= effectiveBatchRows) {
+				yield { columns, rows: mapSqliteRows(pending, columns) };
+				pending = [];
+			}
+		}
+		if (pending.length > 0) {
+			yield { columns, rows: mapSqliteRows(pending, columns) };
 		}
 	} finally {
 		database.close();
@@ -244,25 +335,24 @@ export function readSqliteSample(
 ): { columns: string[]; rows: string[][] } {
 	const database = openReadOnly(filePath);
 	try {
-		const info = database
-			.prepare(`pragma table_info(${quoteIdentifier(tableName)})`)
-			.all() as Array<{ name: string }>;
-		const columns = info.map((column) => column.name);
+		const columns = readColumnNames(database, tableName);
 		if (columns.length === 0) return { columns: [], rows: [] };
 
 		const records = database
 			.prepare(`select * from ${quoteIdentifier(tableName)} limit ?`)
-			.all(limit) as Array<Record<string, unknown>>;
+			.all(limit);
 
-		const rows = records.map((record) =>
-			columns.map((column) => {
-				const value = record[column];
+		const rows = records.map((record) => {
+			const rowRecord = isPlainRecord(record) ? record : {};
+			return columns.map((column) => {
+				const value = rowRecord[column];
 				if (value === null || value === undefined) return "";
-				if (value instanceof Uint8Array)
+				if (value instanceof Uint8Array) {
 					return `[двоичные данные, ${value.byteLength} байт]`;
+				}
 				return String(value);
-			}),
-		);
+			});
+		});
 
 		return { columns, rows };
 	} finally {

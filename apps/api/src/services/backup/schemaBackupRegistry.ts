@@ -775,7 +775,7 @@ export function buildSchemaBackupDag(
 					.map((c) => `${quoteIdent(c.sqlName)} = EXCLUDED.${quoteIdent(c.sqlName)}`)
 					.join(", ");
 				const conflictClause = conflictCols
-					? !isAppendOnly && updateAssignments.length > 0
+					? !isAppendOnly && sqlName !== "cash_operations" && updateAssignments.length > 0
 						? ` ON CONFLICT (${conflictCols}) DO UPDATE SET ${updateAssignments}`
 						: ` ON CONFLICT (${conflictCols}) DO NOTHING`
 					: "";

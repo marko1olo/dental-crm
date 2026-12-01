@@ -3,7 +3,11 @@ import { unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { MigrationSourceKind } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { decodeSourceBuffer, normalizeDecodedText } from "../encoding.js";
+import { streamZipArchiveEntries } from "../formats/archiveUnpacker.js";
+import { identifyFormat } from "../formats/signatures.js";
+import { streamSqlDumpBatches } from "../formats/sqlDumpLexer.js";
 import {
 	inspectSqlite,
 	rankTablesByRelevance,
@@ -13,6 +17,8 @@ import { looksLikeDbf, parseDbf } from "./dbf.js";
 import { parseDelimited } from "./delimited.js";
 import { looksLikeZipContainer, parseOds, parseXlsx } from "./spreadsheet.js";
 import { parseJsonSource, parseXmlSource } from "./structured.js";
+
+const logger = createApiLogger("migrationParsersIndex");
 
 /**
  * Единая точка входа разбора источника.
@@ -79,17 +85,15 @@ function looksLikeXml(text: string): boolean {
 }
 
 /**
- * Похож ли текст на дамп SQL. Такие файлы содержат данные, но извлекать их
- * регулярными выражениями по INSERT — путь к тихой порче: экранирование строк
- * в дампах MySQL, PostgreSQL и MSSQL различается, а внутри значений бывают и
- * кавычки, и переводы строк. Честнее опознать формат и сказать оператору,
- * что нужен другой путь, чем сделать вид, что разобрали.
+ * Опознаёт текст как SQL-дамп (MySQL/MariaDB, PostgreSQL COPY, MSSQL/SQLite)
+ * для безопасного потокового лексера (sqlDumpLexer) без исполнения DDL.
  */
 function looksLikeSqlDump(text: string): boolean {
 	const head = text.slice(0, 8192).toUpperCase();
 	return (
-		/INSERT\s+INTO/.test(head) ||
-		/CREATE\s+TABLE/.test(head) ||
+		/INSERT\s+(?:IGNORE\s+)?INTO/.test(head) ||
+		/CREATE\s+(?:TEMPORARY\s+)?TABLE/.test(head) ||
+		/COPY\s+.+?\s+FROM\s+STDIN/.test(head) ||
 		/^--\s/.test(head)
 	);
 }
@@ -170,8 +174,11 @@ function readSqliteAsTable(
 	} finally {
 		try {
 			unlinkSync(temporaryPath);
-		} catch {
-			// Файл мог не создаться — это не повод ронять разбор.
+		} catch (unlinkErr: unknown) {
+			logger.debug(
+				{ err: safeLogError(unlinkErr), temporaryPath },
+				"[migrationParsersIndex] Failed to remove temporary SQLite buffer file",
+			);
 		}
 	}
 }
@@ -252,6 +259,49 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 			const isOds =
 				extension === "ods" ||
 				buffer.includes(Buffer.from("opendocument.spreadsheet"));
+			const format = identifyFormat(
+				buffer.subarray(0, Math.min(buffer.byteLength, 8192)),
+				input.sourceName,
+			);
+
+			if (format.id === "zip_archive" && !isOds) {
+				const archiveTables: ParsedTable[] = [];
+				await streamZipArchiveEntries(buffer, async (entry) => {
+					const head = await entry.readHead(4096);
+					const innerFormat = identifyFormat(head, entry.baseName);
+					if (!innerFormat.readable || innerFormat.id === "zip_archive") {
+						warnings.push(
+							`Файл «${entry.entryName}» в архиве пропущен (${innerFormat.title}).`,
+						);
+						return;
+					}
+					const entryStream = await entry.openStream();
+					const chunks: Buffer[] = [];
+					let total = 0;
+					for await (const chunk of entryStream) {
+						const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+						total += buf.byteLength;
+						chunks.push(buf);
+					}
+					const innerParsed = await parseSource({
+						sourceName: entry.entryName,
+						content: Buffer.concat(chunks, total),
+					});
+					warnings.push(...innerParsed.warnings);
+					archiveTables.push(...innerParsed.tables);
+				});
+
+				return {
+					sourceKind: "api",
+					tables: archiveTables,
+					detectedEncoding: "utf-8",
+					encodingConfidence: 1,
+					delimiter: null,
+					warnings,
+					totalRows: archiveTables.reduce((sum, t) => sum + t.rows.length, 0),
+				};
+			}
+
 			const result = isOds ? await parseOds(buffer) : await parseXlsx(buffer);
 
 			if (result.sheets.length > 0) {
@@ -373,16 +423,47 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 	}
 
 	if (kind === "sql_dump") {
-		/**
-		 * Дамп опознан, но не разбирается. Это осознанный отказ: вытаскивать
-		 * значения из INSERT регулярным выражением значит тихо ломать строки с
-		 * экранированными кавычками и переводами строк — то есть именно поля
-		 * «Жалобы» и «Анамнез». Правильный путь — восстановить дамп в базу и
-		 * выгрузить таблицы, и об этом надо сказать прямо.
-		 */
-		throw new Error(
-			"Файл опознан как дамп базы данных (SQL). Разбирать дамп текстом небезопасно: строки с кавычками и переводами строк ломаются молча. Восстановите дамп в PostgreSQL или MySQL и выгрузите нужные таблицы в CSV, XLSX или DBF — эти форматы переносятся полностью.",
+		const byTable = new Map<
+			string,
+			{ columns: string[]; rows: string[][] }
+		>();
+		for await (const batch of streamSqlDumpBatches(Buffer.from(text, "utf8"), {
+			encoding: "utf-8",
+			batchRows: 250,
+		})) {
+			const existing = byTable.get(batch.tableName);
+			if (!existing) {
+				byTable.set(batch.tableName, {
+					columns: batch.columns,
+					rows: [...batch.rows],
+				});
+			} else {
+				existing.rows.push(...batch.rows);
+			}
+		}
+
+		const tables: ParsedTable[] = [...byTable.entries()].map(
+			([tableName, data]) => ({
+				name: tableName,
+				columns: data.columns,
+				rows: data.rows,
+				suspectRowNumbers: findSuspectRows(data.rows, []),
+			}),
 		);
+		if (tables.length === 0) {
+			warnings.push(
+				"В SQL-дампе не найдено строк INSERT INTO или COPY FROM stdin.",
+			);
+		}
+		return {
+			sourceKind: "sql_dump",
+			tables,
+			detectedEncoding,
+			encodingConfidence,
+			delimiter: null,
+			warnings,
+			totalRows: tables.reduce((sum, table) => sum + table.rows.length, 0),
+		};
 	}
 
 	if (kind === "free_text") {
