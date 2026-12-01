@@ -7,6 +7,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { extractTransformParams } from "../../ClinicalImageViewer";
+import { computeViewerImageStyle } from "../../viewerImageStyle";
+import { DENTAL_RADIOGRAPHY_PRESETS, clampZoom } from "../../rvgViewer/rvgPresetsAndKernels";
 
 describe("ClinicalImageViewer — Transforms & Diagnostic Contrast Presets", () => {
 	describe("Transform Extraction and Coordinate Mapping", () => {
@@ -42,27 +44,31 @@ describe("ClinicalImageViewer — Transforms & Diagnostic Contrast Presets", () 
 	});
 
 	describe("Window/Level & Radiological Contrast Presets", () => {
-		it("provides standard diagnostic presets with exact clinical filters", () => {
-			const PRESETS = {
-				standard: { brightness: 100, contrast: 100, invert: false },
-				bone: { brightness: 110, contrast: 145, invert: false },
-				endo: { brightness: 115, contrast: 160, invert: false },
-				periapical: { brightness: 105, contrast: 150, invert: false },
-				invert: { brightness: 100, contrast: 100, invert: true },
-			};
+		it("provides standard diagnostic presets with exact clinical filters and zoom clamping", () => {
+			const invertPreset = DENTAL_RADIOGRAPHY_PRESETS.find((p) => p.id === "negative_cracks");
+			const endoPreset = DENTAL_RADIOGRAPHY_PRESETS.find((p) => p.id === "endo_apex");
+			const bonePreset = DENTAL_RADIOGRAPHY_PRESETS.find((p) => p.id === "bone_structure");
 
-			assert.strictEqual(PRESETS.invert.invert, true);
-			assert.ok(PRESETS.endo.contrast >= 150);
-			assert.ok(PRESETS.bone.contrast >= 140);
+			assert.strictEqual(invertPreset?.invert, true);
+			assert.strictEqual(endoPreset?.windowWidth, 1500);
+			assert.strictEqual(bonePreset?.windowWidth, 2000);
+			assert.strictEqual(clampZoom(0.01), 0.2);
+			assert.strictEqual(clampZoom(25), 16);
 		});
 
-		it("generates correct CSS filter string for inverted radiological view", () => {
-			const brightness = 105;
-			const contrast = 130;
-			const invert = true;
+		it("generates correct CSS filter and transform strings for inverted radiological view", () => {
+			const style = computeViewerImageStyle({
+				brightness: 1.05,
+				contrast: 1.3,
+				inverted: true,
+				pan: { x: 10, y: -20 },
+				zoom: 1.5,
+				rotationDeg: 90,
+				flipHorizontal: true,
+			});
 
-			const filter = `brightness(${brightness}%) contrast(${contrast}%)${invert ? " invert(1)" : ""}`;
-			assert.strictEqual(filter, "brightness(105%) contrast(130%) invert(1)");
+			assert.strictEqual(style.filter, "brightness(1.05) contrast(1.3) invert(1)");
+			assert.strictEqual(style.transform, "translate(10px, -20px) scale(1.5) rotate(90deg) scaleX(-1)");
 		});
 	});
 });

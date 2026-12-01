@@ -40,8 +40,26 @@ describe("AudioWorkletProcessor: Source & Constants", () => {
 	});
 
 	it("generates non-empty blob URL when Blob is available", () => {
-		const url = getAudioWorkletBlobUrl();
-		assert.strictEqual(typeof url, "string");
+		const origWindow = (globalThis as { window?: unknown }).window;
+		const origCreateObjectUrl = URL.createObjectURL;
+		let createdBlobSize = 0;
+		try {
+			Object.assign(globalThis, { window: globalThis });
+			URL.createObjectURL = ((blob: Blob) => {
+				createdBlobSize = blob.size;
+				return "blob:https://dente.local/dental-worklet-test";
+			}) as typeof URL.createObjectURL;
+			const url = getAudioWorkletBlobUrl();
+			assert.strictEqual(url.startsWith("blob:"), true);
+			assert.strictEqual(createdBlobSize > 100, true);
+		} finally {
+			URL.createObjectURL = origCreateObjectUrl;
+			if (origWindow === undefined) {
+				delete (globalThis as { window?: unknown }).window;
+			} else {
+				Object.assign(globalThis, { window: origWindow });
+			}
+		}
 	});
 });
 
@@ -63,12 +81,12 @@ describe("AudioStreamManager: Dental Filters, VAD & WAV Header", () => {
 			},
 		});
 
-		assert.strictEqual(typeof manager.exportCombinedInt16Array, "function");
-		assert.strictEqual(typeof manager.exportWavBlob, "function");
-		assert.strictEqual(typeof manager.getAudioLevel, "function");
-		assert.strictEqual(typeof manager.start, "function");
-		assert.strictEqual(typeof manager.stop, "function");
-		assert.strictEqual(typeof manager.dispose, "function");
+		assert.strictEqual(manager.isRunning, false);
+		assert.strictEqual(manager.isPaused, false);
+		assert.strictEqual(manager.isSpeaking, false);
+		assert.strictEqual(manager.getAnalyserNode(), null);
+		assert.strictEqual(manager.getAudioLevel(), 0);
+		assert.strictEqual(manager.exportCombinedInt16Array().length, 0);
 	});
 
 	it("correctly combines multiple Int16Array PCM chunks into a contiguous buffer", () => {
@@ -151,12 +169,18 @@ describe("AudioStreamManager: Dental Filters, VAD & WAV Header", () => {
 
 	it("gracefully disposes all resources without leaking nodes or throwing errors", () => {
 		const manager = new AudioStreamManager();
-		assert.doesNotThrow(() => {
-			manager.pause();
-			manager.resume();
-			manager.stop();
-			manager.dispose();
-		});
+		manager.isRunning = true;
+		manager.pause();
+		assert.strictEqual(manager.isPaused, true);
+		manager.resume();
+		assert.strictEqual(manager.isPaused, false);
+		const stoppedSamples = manager.stop();
+		assert.strictEqual(stoppedSamples.length, 0);
+		manager.dispose();
+		assert.strictEqual(manager.isRunning, false);
+		assert.strictEqual(manager.isSpeaking, false);
+		assert.strictEqual(manager.getAnalyserNode(), null);
+		assert.strictEqual(manager.getAudioLevel(), 0);
 	});
 
 	it("VAD: prevents duplicate silence timeout callbacks during prolonged silence", async () => {
@@ -174,16 +198,16 @@ describe("AudioStreamManager: Dental Filters, VAD & WAV Header", () => {
 			},
 		});
 
-		(manager as any).isRunning = true;
+		manager.isRunning = true;
 		const speechChunk = new Int16Array(100);
 		// Speech start
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.05);
-		assert.strictEqual((manager as any).isSpeaking, true);
+		manager.handleIncomingPcmChunk(speechChunk, 0.05);
+		assert.strictEqual(manager.isSpeaking, true);
 
 		// Silence chunk 1 - triggers timer
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.001);
+		manager.handleIncomingPcmChunk(speechChunk, 0.001);
 		// Silence chunk 2 - should NOT start another timer
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.001);
+		manager.handleIncomingPcmChunk(speechChunk, 0.001);
 
 		// Wait for timer
 		await new Promise((resolve) => setTimeout(resolve, 80));
@@ -191,7 +215,7 @@ describe("AudioStreamManager: Dental Filters, VAD & WAV Header", () => {
 		assert.strictEqual(silenceCount, 1, "Must only fire silence timeout once");
 
 		// Another silence chunk after timeout fired - must not trigger again until new speech
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.001);
+		manager.handleIncomingPcmChunk(speechChunk, 0.001);
 		await new Promise((resolve) => setTimeout(resolve, 80));
 
 		assert.strictEqual(silenceCount, 1, "Must not fire duplicate silence callback");
@@ -213,10 +237,10 @@ describe("AudioStreamManager: Dental Filters, VAD & WAV Header", () => {
 			},
 		});
 
-		(manager as any).isRunning = true;
+		manager.isRunning = true;
 		const speechChunk = new Int16Array(100);
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.05);
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.001);
+		manager.handleIncomingPcmChunk(speechChunk, 0.05);
+		manager.handleIncomingPcmChunk(speechChunk, 0.001);
 
 		// Stop immediately
 		manager.stop();
@@ -240,17 +264,17 @@ describe("AudioStreamManager: Dental Filters, VAD & WAV Header", () => {
 			},
 		});
 
-		(manager as any).isRunning = true;
+		manager.isRunning = true;
 		// Initialize speech
 		const speechChunk = new Int16Array(100);
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.05);
+		manager.handleIncomingPcmChunk(speechChunk, 0.05);
 
 		// Simulate large sample count beyond 9_600_000
-		(manager as any).totalSessionSamples = 9_600_001;
-		(manager as any).handleIncomingPcmChunk(speechChunk, 0.05);
+		manager.totalSessionSamples = 9_600_001;
+		manager.handleIncomingPcmChunk(speechChunk, 0.05);
 
 		assert.strictEqual(flushedReason, "flushed", "Must auto-flush on sample ceiling breach");
-		assert.strictEqual((manager as any).totalSessionSamples, 0, "Buffer samples must reset to 0");
+		assert.strictEqual(manager.totalSessionSamples, 0, "Buffer samples must reset to 0");
 		manager.dispose();
 	});
 
@@ -263,10 +287,10 @@ describe("AudioStreamManager: Dental Filters, VAD & WAV Header", () => {
 				closeCalled = true;
 			},
 		};
-		(manager as any).audioContext = mockCtx;
+		Object.assign(manager, { audioContext: mockCtx });
 
 		manager.dispose();
-		assert.strictEqual((manager as any).audioContext, null, "audioContext must be immediately nulled");
+		assert.strictEqual(manager.audioContext, null, "audioContext must be immediately nulled");
 		assert.strictEqual(closeCalled, true, "ctx.close() must be called");
 	});
 });

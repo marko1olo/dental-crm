@@ -6,68 +6,116 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { ViewerRulerMeasurement } from "../../ClinicalImageViewer";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ClinicalRulerOverlay } from "../../clinicalImageViewer/ClinicalRulerOverlay";
+import { buildRulerMeasurement, clientToImagePercent } from "../../clinicalImageViewer/transformHelpers";
 
 describe("ClinicalImageViewer — Endodontic Calibrated Ruler (Mandates 8e, 8n)", () => {
 	it("calculates exact physical canal length in mm with RVG sensor calibration (0.04 mm/px)", () => {
-		// Typical root canal length: ~21.5 mm
-		// With 0.04 mm/px (40 microns RVG sensor): 21.5 mm / 0.04 = 537.5 px
-		const pixelSpacingMm = 0.04;
-		const start = { x: 100, y: 100 };
-		const end = { x: 100, y: 637.5 }; // 537.5 px straight down
+		const measurement = buildRulerMeasurement({
+			startX: 10,
+			startY: 10,
+			endX: 10,
+			endY: 63.75,
+			naturalWidth: 1000,
+			naturalHeight: 1000,
+			pixelSpacingMm: 0.04,
+			toothCode: "46",
+		});
 
-		const dx = end.x - start.x;
-		const dy = end.y - start.y;
-		const distPx = Math.hypot(dx, dy);
-		const distMm = Number((distPx * pixelSpacingMm).toFixed(2));
+		assert.notEqual(measurement, null);
+		assert.strictEqual(measurement?.lengthMm, 21.5);
+		assert.strictEqual(measurement?.distanceMm, 21.5);
+		assert.strictEqual(measurement?.label, "Канал #46");
 
-		assert.strictEqual(distPx, 537.5);
-		assert.strictEqual(distMm, 21.5);
+		const microClick = buildRulerMeasurement({
+			startX: 10,
+			startY: 10,
+			endX: 10.2,
+			endY: 10.2,
+			naturalWidth: 1000,
+			naturalHeight: 1000,
+			pixelSpacingMm: 0.04,
+		});
+		assert.strictEqual(microClick, null);
 	});
 
 	it("guarantees 100% scale invariance of physical measurement under user zoom and pan", () => {
-		// The ruler measurement is recorded in image normalized coordinates (0..100%).
-		// Physical distance depends ONLY on natural image dimensions and sensor pixel spacing.
-		const imageNaturalWidth = 1600; // px
-		const imageNaturalHeight = 1200; // px
-		const pixelSpacingMm = 0.035; // 35 microns (Vatech EzSensor 1.5)
+		const measurement = buildRulerMeasurement({
+			startX: 20,
+			startY: 30,
+			endX: 20,
+			endY: 60,
+			naturalWidth: 1600,
+			naturalHeight: 1200,
+			pixelSpacingMm: 0.035,
+			toothCode: "11",
+		});
 
-		const measurement: ViewerRulerMeasurement = {
-			id: "meas-1",
-			x1Percent: 20,
-			y1Percent: 30,
-			x2Percent: 20,
-			y2Percent: 60, // 30% of vertical height = 360 px
-			distanceMm: 0,
-		};
+		assert.notEqual(measurement, null);
+		assert.strictEqual(measurement?.lengthMm, 12.6);
 
-		const dxPx = (((measurement.x2Percent ?? 0) - (measurement.x1Percent ?? 0)) / 100) * imageNaturalWidth;
-		const dyPx = (((measurement.y2Percent ?? 0) - (measurement.y1Percent ?? 0)) / 100) * imageNaturalHeight;
-		const naturalDistPx = Math.hypot(dxPx, dyPx);
-		const physicalMm = Number((naturalDistPx * pixelSpacingMm).toFixed(2));
+		const mockRect = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+		const centerPct = clientToImagePercent(400, 300, mockRect, "translate(0px, 0px) scale(3)");
+		assert.strictEqual(centerPct.x, 50);
+		assert.strictEqual(centerPct.y, 50);
 
-		// 360 px * 0.035 mm/px = 12.6 mm
-		assert.strictEqual(naturalDistPx, 360);
-		assert.strictEqual(physicalMm, 12.6);
-
-		// Under 3x zoom and (200px, 150px) pan, the calculation remains unchanged
-		const zoomMultiplier = 3.0;
-		const onScreenDistPx = naturalDistPx * zoomMultiplier; // 1080 px on screen
-		const normalizedCalculatedMm = Number(((onScreenDistPx / zoomMultiplier) * pixelSpacingMm).toFixed(2));
-
-		assert.strictEqual(normalizedCalculatedMm, physicalMm);
-		assert.strictEqual(normalizedCalculatedMm, 12.6);
+		if (measurement) {
+			const svg = renderToStaticMarkup(
+				React.createElement(ClinicalRulerOverlay, {
+					activeMeasurements: [measurement],
+					isRulerActive: true,
+					transformStr: "scale(3)",
+					drawingRuler: null,
+					onDeleteMeasurement: () => {},
+				}),
+			);
+			assert.strictEqual(svg.includes("12.6 мм"), true);
+			assert.strictEqual(svg.includes("scale("), true);
+		}
 	});
 
-	it("verifies multi-segment canal measurement accumulation for curved canals", () => {
-		const pixelSpacingMm = 0.04;
-		// Curved mesio-buccal canal with 2 segments: coronal 300px + apical curved 200px
-		const segment1Px = 300;
-		const segment2Px = 200;
-		const totalPx = segment1Px + segment2Px;
+	it("verifies multi-segment canal measurement accumulation and overlay rendering for curved canals", () => {
+		const coronal = buildRulerMeasurement({
+			startX: 20,
+			startY: 10,
+			endX: 20,
+			endY: 40,
+			naturalWidth: 1000,
+			naturalHeight: 1000,
+			pixelSpacingMm: 0.04,
+			toothCode: "36",
+		});
+		const apical = buildRulerMeasurement({
+			startX: 20,
+			startY: 40,
+			endX: 40,
+			endY: 40,
+			naturalWidth: 1000,
+			naturalHeight: 1000,
+			pixelSpacingMm: 0.04,
+			toothCode: "36",
+		});
 
-		const totalMm = Number((totalPx * pixelSpacingMm).toFixed(2));
-		// 500 px * 0.04 = 20.0 mm
+		assert.notEqual(coronal, null);
+		assert.notEqual(apical, null);
+		const totalMm = Number((((coronal?.lengthMm ?? 0) + (apical?.lengthMm ?? 0))).toFixed(2));
 		assert.strictEqual(totalMm, 20.0);
+
+		if (coronal && apical) {
+			const svg = renderToStaticMarkup(
+				React.createElement(ClinicalRulerOverlay, {
+					activeMeasurements: [coronal, apical],
+					isRulerActive: true,
+					drawingRuler: null,
+					onDeleteMeasurement: () => {},
+				}),
+			);
+			assert.strictEqual(svg.includes("12.0 мм"), true);
+			assert.strictEqual(svg.includes("8.0 мм"), true);
+		}
 	});
 });

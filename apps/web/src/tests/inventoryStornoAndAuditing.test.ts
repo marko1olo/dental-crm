@@ -13,6 +13,11 @@ import {
 	getServiceBomMaterials,
 	type ServiceBomMaterial,
 } from "../components/visit/ChairsideBillingItemRow.js";
+import {
+	ConsumablesBatchWriteoffModal,
+	ConsumablesDeductionModal,
+} from "../components/inventory/ConsumablesBatchWriteoffModal.js";
+import { WarehouseInventoryTab } from "../components/inventory/WarehouseInventoryTab.js";
 
 describe("Automated BOM Deduction and Automatic Storno on Service Removal (Mandates 8e, 8n, 8v, 8z)", () => {
 	it("getServiceBomMaterials корректно резолвит материалы по кодам 804н и клиническим правилам", () => {
@@ -28,9 +33,13 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 
 		// Умножение количества (quantity = 2)
 		const cariesMaterialsX2 = getServiceBomMaterials("A16.07.002", "Лечение кариеса", 2);
-		const compX1 = cariesMaterials.find((m) => m.name.toLowerCase().includes("композит"))!;
-		const compX2 = cariesMaterialsX2.find((m) => m.name.toLowerCase().includes("композит"))!;
-		assert.equal(compX2.quantity, Number((compX1.quantity * 2).toFixed(2)));
+		const compX1 = cariesMaterials.find((m) => m.name.toLowerCase().includes("композит"));
+		const compX2 = cariesMaterialsX2.find((m) => m.name.toLowerCase().includes("композит"));
+		assert.notEqual(compX1, undefined);
+		assert.notEqual(compX2, undefined);
+		if (compX1 && compX2) {
+			assert.equal(compX2.quantity, Number((compX1.quantity * 2).toFixed(2)));
+		}
 
 		// Анестезия (B01.003.004.004)
 		const anesMaterials = getServiceBomMaterials("B01.003.004.004", "Анестезия инфильтрационная", 1);
@@ -107,7 +116,11 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 	});
 
 	it("Удаление услуги инициирует автоматическое сторно с возвратом материалов на склад", () => {
-		let stornoItem: any = null;
+		interface StornoItemSnapshot {
+			readonly id: string;
+			readonly serviceId: string;
+		}
+		let stornoItem: StornoItemSnapshot | null = null;
 		let stornoMaterials: ServiceBomMaterial[] = [];
 		let serviceRemovedId: string | null = null;
 
@@ -122,7 +135,7 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 		};
 
 		// Эмулируем обработчик сторно при удалении услуги
-		const handleStorno = (item: any, materials: ServiceBomMaterial[]) => {
+		const handleStorno = (item: StornoItemSnapshot, materials: ServiceBomMaterial[]) => {
 			stornoItem = item;
 			stornoMaterials = materials;
 		};
@@ -208,11 +221,42 @@ describe("Billing1CExportModal & Kopeck-Exact Formatting", () => {
 });
 
 describe("SSOT Unification & Facade Parity (Mandates 8e, 8n, 8s, 8zh)", () => {
-	it("ConsumablesDeductionModal и WarehouseInventoryTab экспортируются из components/inventory как канонический SSOT", async () => {
-		const inventoryModal = await import("../components/inventory/ConsumablesBatchWriteoffModal.js");
-		const inventoryTab = await import("../components/inventory/WarehouseInventoryTab.js");
+	it("ConsumablesDeductionModal и WarehouseInventoryTab рендерятся как канонический SSOT", () => {
+		assert.equal(ConsumablesDeductionModal, ConsumablesBatchWriteoffModal);
 
-		assert.ok(inventoryModal.ConsumablesDeductionModal, "ConsumablesDeductionModal должен экспортироваться из components/inventory");
-		assert.ok(inventoryTab.WarehouseInventoryTab, "WarehouseInventoryTab должен экспортироваться из components/inventory");
+		const closedHtml = renderToStaticMarkup(
+			createElement(ConsumablesDeductionModal, {
+				isOpen: false,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(closedHtml, "");
+
+		const openHtml = renderToStaticMarkup(
+			createElement(ConsumablesDeductionModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Пациент Складской",
+				initialServices: [
+					{
+						id: "srv-1",
+						serviceCode: "A16.07.002",
+						serviceTitle: "Лечение кариеса",
+						toothNumber: 16,
+					},
+				],
+			}),
+		);
+		assert.equal(openHtml.includes('data-testid="consumables-deduction-modal"'), true);
+		assert.equal(openHtml.includes("Пациент Складской"), true);
+		assert.equal(openHtml.includes("Списать материалы в наряд"), true);
+
+		const tabHtml = renderToStaticMarkup(
+			createElement(WarehouseInventoryTab, {
+				organizationId: "org-1",
+				items: [],
+			}),
+		);
+		assert.equal(tabHtml.includes('data-testid="warehouse-inventory-tab"'), true);
 	});
 });

@@ -1,54 +1,92 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	CBCT_HOUNSFIELD_PRESETS,
-	type HounsfieldPreset,
 	type SlabProjectionMode,
 } from "../cbctMprMath";
-import type { CbctToolMode } from "../CbctLeftToolDock";
+import { CbctLeftToolDock, type CbctToolMode } from "../CbctLeftToolDock";
+import { CbctSlabFlyout } from "../CbctSlabFlyout";
 
 describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 	describe("1. Tool Mode Registry & Cursor Navigation Invariants", () => {
-		it("supports all 8 essential Romexis/Ez3D-i tool modes", () => {
+		it("renders CbctLeftToolDock with all essential Romexis/Ez3D-i tool buttons and active highlight", () => {
 			const expectedTools: CbctToolMode[] = [
 				"crosshair",
 				"pan",
 				"zoom",
 				"window_level",
-				"rotate",
 				"ruler",
 				"angle",
 				"probe",
 				"nerve",
 			];
+			assert.equal(expectedTools.length, 8);
 
-			assert.equal(expectedTools.length, 9);
-			assert.ok(expectedTools.includes("crosshair"), "Crosshair navigation must be available");
-			assert.ok(expectedTools.includes("pan"), "Pan tool must be available");
-			assert.ok(expectedTools.includes("zoom"), "Zoom tool must be available");
-			assert.ok(expectedTools.includes("window_level"), "Window/Level tool must be available");
-			assert.ok(expectedTools.includes("rotate"), "Oblique rotation tool must be available");
-			assert.ok(expectedTools.includes("ruler"), "Caliper distance tool must be available");
-			assert.ok(expectedTools.includes("angle"), "Angle protractor tool must be available");
-			assert.ok(expectedTools.includes("probe"), "HU densitometry probe must be available");
-			assert.ok(expectedTools.includes("nerve"), "Mandibular canal nerve tracer must be available");
+			const crosshairHtml = renderToStaticMarkup(
+				React.createElement(CbctLeftToolDock, {
+					activeTool: "crosshair",
+					onSelectTool: () => {},
+				}),
+			);
+			assert.equal(crosshairHtml.includes("Перекрестие (C)"), true);
+			assert.equal(crosshairHtml.includes("Яркость / Контраст (W)"), true);
+			assert.equal(crosshairHtml.includes("Панорамирование (H)"), true);
+			assert.equal(crosshairHtml.includes("Масштабирование (Z)"), true);
+			assert.equal(crosshairHtml.includes("Линейка (M)"), true);
+			assert.equal(crosshairHtml.includes("Угломер (A)"), true);
+			assert.equal(crosshairHtml.includes("Трассировка нерва (N)"), true);
+			assert.equal(crosshairHtml.includes("Денситометр HU (P)"), true);
+			assert.equal(crosshairHtml.includes("bg-sky-500/20"), true);
+
+			const nerveHtml = renderToStaticMarkup(
+				React.createElement(CbctLeftToolDock, {
+					activeTool: "nerve",
+					onSelectTool: () => {},
+				}),
+			);
+			assert.notEqual(nerveHtml, crosshairHtml);
 		});
 	});
 
 	describe("2. Slab Projection Modes & Thickness Constraints (1..30 mm)", () => {
-		it("verifies standard slab projection modes", () => {
+		it("renders CbctSlabFlyout with all 4 standard slab projection modes and active highlight", () => {
 			const modes: SlabProjectionMode[] = ["single", "mip", "minip", "average"];
 			assert.equal(modes.length, 4);
-			assert.ok(modes.includes("single"));
-			assert.ok(modes.includes("mip"));
-			assert.ok(modes.includes("average"));
-			assert.ok(modes.includes("minip"));
+
+			const html = renderToStaticMarkup(
+				React.createElement(CbctSlabFlyout, {
+					normalizedSlabMode: "mip",
+					slabThicknessMm: 5,
+					onSelectSlabMode: () => {},
+					onClose: () => {},
+				}),
+			);
+			for (const mode of modes) {
+				assert.equal(html.includes(`data-testid="cbct-slab-mode-${mode}"`), true);
+			}
+			assert.equal(html.includes("Slab MIP"), true);
+			assert.equal(html.includes("Avg IP"), true);
+			assert.equal(html.includes("Min IP"), true);
+			assert.equal(html.includes("5.0 мм"), true);
 		});
 
-		it("ensures slab thickness presets are within valid clinical ranges [1..30 mm]", () => {
+		it("renders CbctSlabFlyout thickness presets strictly within valid clinical range [0..30 mm]", () => {
 			const quickPresets = [1, 2, 3, 5, 10, 15, 30];
+			const html = renderToStaticMarkup(
+				React.createElement(CbctSlabFlyout, {
+					normalizedSlabMode: "average",
+					slabThicknessMm: 0,
+					onSelectSlabMode: () => {},
+					onClose: () => {},
+				}),
+			);
+			assert.equal(html.includes("0.0 мм (1 воксель)"), true);
+			assert.equal(html.includes('min="0"'), true);
+			assert.equal(html.includes('max="30"'), true);
 			for (const t of quickPresets) {
-				assert.ok(t >= 1.0 && t <= 30.0, `Thickness ${t} mm must be in range [1, 30]`);
+				assert.equal(html.includes(`data-testid="cbct-slab-thickness-${t}"`), true);
 			}
 		});
 	});

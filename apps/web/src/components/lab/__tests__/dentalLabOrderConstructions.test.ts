@@ -7,6 +7,7 @@ import {
 	CONTACT_TIGHTNESS_OPTIONS,
 	SURFACE_TEXTURE_OPTIONS,
 	LAB_ORDER_STAGES,
+	isJawWideConstruction,
 } from "../labMath";
 
 describe("DentalLabOrderModal — Prosthetic Construction Types", () => {
@@ -24,11 +25,16 @@ describe("DentalLabOrderModal — Prosthetic Construction Types", () => {
 	});
 
 	test("Каждая конструкция имеет понятное русскоязычное название, описание, категорию и иконку", () => {
+		const allowedCategories = new Set(["Несъемное", "Эстетика", "Микропротезирование", "Имплантология", "Съемное", "Каппы"]);
+		const uniqueIds = new Set(CONSTRUCTION_TYPES.map((item) => item.id));
+		assert.equal(uniqueIds.size, CONSTRUCTION_TYPES.length);
+		assert.equal(isJawWideConstruction("all_on_arch"), true);
+		assert.equal(isJawWideConstruction("single_crown"), false);
 		for (const item of CONSTRUCTION_TYPES) {
-			assert.ok(item.name.length > 0, "Имя конструкции не должно быть пустым");
-			assert.ok(item.desc.length > 0, "Описание конструкции не должно быть пустым");
-			assert.ok(item.icon.length > 0, "Иконка должна присутствовать");
-			assert.ok(item.category.length > 0, "Категория должна присутствовать");
+			assert.equal(item.name.trim().length > 0, true);
+			assert.equal(item.desc.trim().length > 0, true);
+			assert.equal(item.icon.trim().length > 0, true);
+			assert.equal(allowedCategories.has(item.category), true, `Unexpected category ${item.category}`);
 		}
 	});
 });
@@ -46,11 +52,15 @@ describe("DentalLabOrderModal — Dental Lab CAD/CAM Materials", () => {
 	});
 
 	test("Каждый материал снабжен категорией и прочностными характеристиками", () => {
+		const allowedTiers = new Set(["Эконом", "Стандарт", "Эстетик", "Премиум"]);
+		const uniqueMatIds = new Set(LAB_MATERIALS.map((m) => m.id));
+		assert.equal(uniqueMatIds.size, LAB_MATERIALS.length);
 		for (const mat of LAB_MATERIALS) {
-			assert.ok(mat.name.length > 0);
-			assert.ok(mat.desc.length > 0);
-			assert.ok(mat.tag.length > 0);
-			assert.ok(mat.category.length > 0);
+			assert.equal(mat.name.trim().length > 0, true);
+			assert.equal(mat.desc.trim().length > 0, true);
+			assert.equal(mat.tag.trim().length > 0, true);
+			assert.equal(mat.baseCostKopecks, mat.unitCostRub * 100);
+			assert.equal(allowedTiers.has(mat.costTier), true, `Unexpected tier ${mat.costTier}`);
 		}
 	});
 });

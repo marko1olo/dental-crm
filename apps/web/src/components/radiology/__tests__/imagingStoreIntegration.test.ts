@@ -22,17 +22,32 @@ describe("ImagingStore Decomposed Architecture Integration Suite (Wave 24)", () 
 
 	describe("Gate 1: Export Parity & Slice Architecture", () => {
 		it("provides useImagingStore with full Zustand API", () => {
-			assert.equal(typeof useImagingStore, "function");
-			assert.equal(typeof useImagingStore.getState, "function");
-			assert.equal(typeof useImagingStore.setState, "function");
-			assert.equal(typeof useImagingStore.subscribe, "function");
+			assert.equal(useImagingStore.getState().selectedImagingStudyId, null);
+			let observedStudyId: string | null = null;
+			const unsub = useImagingStore.subscribe((state) => {
+				observedStudyId = state.selectedImagingStudyId;
+			});
+			useImagingStore.setState({ selectedImagingStudyId: "study-test-1" });
+			assert.equal(useImagingStore.getState().selectedImagingStudyId, "study-test-1");
+			assert.equal(observedStudyId, "study-test-1");
+			useImagingStore.getState().reset();
+			assert.equal(useImagingStore.getState().selectedImagingStudyId, null);
+			unsub();
 		});
 
 		it("exports modular slice creators as pure state creators", () => {
-			assert.equal(typeof createSliceNavigationSlice, "function");
-			assert.equal(typeof createMeasurementsSlice, "function");
-			assert.equal(typeof createFilterSettingsSlice, "function");
-			assert.equal(typeof createDicomWorkstationSlice, "function");
+			const noopSet = (() => {}) as Parameters<typeof createSliceNavigationSlice>[0];
+			const noopGet = (() => useImagingStore.getState()) as Parameters<typeof createSliceNavigationSlice>[1];
+			const dummyApi = {} as Parameters<typeof createSliceNavigationSlice>[2];
+			const navSlice = createSliceNavigationSlice(noopSet, noopGet, dummyApi);
+			const measSlice = createMeasurementsSlice(noopSet, noopGet, dummyApi);
+			const filterSlice = createFilterSettingsSlice(noopSet, noopGet, dummyApi);
+			const wsSlice = createDicomWorkstationSlice(noopSet, noopGet, dummyApi);
+
+			assert.equal(navSlice.mprProjection, "axial");
+			assert.equal(measSlice.imagingViewerActiveTool, "window_level");
+			assert.equal(filterSlice.mprWindowPreset, "bone");
+			assert.equal(wsSlice.imagingFolderPath, "C:\\Images");
 		});
 
 		it("exposes default initial states for all clinical domains", () => {

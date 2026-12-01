@@ -279,23 +279,25 @@ describe("Subagent 4: 20 Deciduous Teeth (FDI 51-85) Protocols", () => {
 describe("Subagent 4: Pediatric Anesthesia Somatic Contraindications & Allergies", () => {
 	it("identifies Articaine contraindication for child with Articaine allergy", () => {
 		const somaticProfile: Partial<SomaticRiskProfile> = { hasArticaineAllergy: true };
-		const isArticaineContraindicated = Boolean(
-			somaticProfile.hasArticaineAllergy ||
-			somaticProfile.hasSulfiteAllergy,
-		);
-		expect(isArticaineContraindicated).toBe(true);
+		const check = checkPediatricAnesthesiaContraindications(somaticProfile as SomaticRiskProfile);
+		assert.equal(check.isArticaineContraindicated, true);
+		assert.equal(check.isMepivacaineContraindicated, false);
 	});
 
 	it("identifies Articaine contraindication for child with Sulfite allergy or Asthma", () => {
 		const asthmaProfile: Partial<SomaticRiskProfile> = { hasBronchialAsthma: true };
 		const sulfiteProfile: Partial<SomaticRiskProfile> = { hasSulfiteAllergy: true };
-		expect(Boolean(asthmaProfile.hasBronchialAsthma)).toBe(true);
-		expect(Boolean(sulfiteProfile.hasSulfiteAllergy)).toBe(true);
+		const asthmaCheck = checkPediatricAnesthesiaContraindications(asthmaProfile as SomaticRiskProfile);
+		const sulfiteCheck = checkPediatricAnesthesiaContraindications(sulfiteProfile as SomaticRiskProfile);
+		assert.equal(asthmaCheck.isArticaineContraindicated, true);
+		assert.equal(sulfiteCheck.isArticaineContraindicated, true);
 	});
 
 	it("identifies Mepivacaine contraindication for child with Mepivacaine allergy", () => {
 		const mepiProfile: Partial<SomaticRiskProfile> = { hasMepivacaineAllergy: true };
-		expect(Boolean(mepiProfile.hasMepivacaineAllergy)).toBe(true);
+		const check = checkPediatricAnesthesiaContraindications(mepiProfile as SomaticRiskProfile);
+		assert.equal(check.isMepivacaineContraindicated, true);
+		assert.equal(check.isArticaineContraindicated, false);
 	});
 
 	it("detects anesthetic allergies via typed checkPediatricAnesthesiaContraindications without regex parsing", () => {

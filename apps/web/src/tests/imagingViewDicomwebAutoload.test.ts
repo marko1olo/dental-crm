@@ -1,106 +1,184 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-
-const getWebRoot = () =>
-	fs.existsSync(path.resolve(process.cwd(), "apps/web"))
-		? path.resolve(process.cwd(), "apps/web")
-		: process.cwd();
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ImagingCbctActiveCard } from "../views/imagingViewModules/ImagingCbctActiveCard";
+import { useImagingDicomweb } from "../views/imagingViewModules/useImagingDicomweb";
+import { ImagingStudyThumbnail } from "../ImagingView";
+import { DicomArchiveUploader } from "../components/dicom/DicomArchiveUploader";
 
 describe("ImagingView DICOMweb WADO-RS Autoload & BUG-009 Stubs Cleanup", () => {
-	const sourcePath = path.resolve(getWebRoot(), "src/ImagingView.tsx");
-	const modulesDir = path.resolve(getWebRoot(), "src/views/imagingViewModules");
-	let source = fs.readFileSync(sourcePath, "utf-8");
-	if (fs.existsSync(modulesDir)) {
-		const moduleFiles = fs.readdirSync(modulesDir).filter((f) => f.endsWith(".ts") || f.endsWith(".tsx"));
-		for (const mf of moduleFiles) {
-			source += "\n" + fs.readFileSync(path.resolve(modulesDir, mf), "utf-8");
+	it("renders ImagingCbctActiveCard without legacy BUG-009 stubs or Cornerstone3DViewer", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(ImagingCbctActiveCard, {
+				selectedImagingStudy: {
+					id: "study-cbct-1",
+					title: "КЛКТ верхней и нижней челюсти",
+					kind: "cbct",
+					source: "pacs",
+					createdAt: "2026-10-01T10:00:00Z",
+				},
+				localImageIds: [],
+				isDicomwebLoading: false,
+				dicomwebLoadProgress: null,
+				onOpenCbctStudio: () => {},
+				onLoadFromDicomweb: () => {},
+				onImagesLoaded: () => {},
+			}),
+		);
+
+		assert.equal(html.includes('data-testid="cbct-study-active-card"'), true);
+		assert.equal(html.includes('data-testid="btn-open-cbct-studio"'), true);
+		assert.equal(html.includes('data-testid="btn-load-dicomweb-pacs"'), true);
+		assert.equal(html.includes("imaging-cbct-hint"), false);
+		assert.equal(html.includes("Срезы формируются по адресу"), false);
+		assert.equal(html.includes("Cornerstone3DViewer"), false);
+		assert.equal(html.includes("CbctMprWorkspace"), false);
+	});
+
+	it("renders slice readiness counter and loading progress in ImagingCbctActiveCard", () => {
+		const loadingHtml = renderToStaticMarkup(
+			React.createElement(ImagingCbctActiveCard, {
+				selectedImagingStudy: null,
+				localImageIds: [],
+				isDicomwebLoading: true,
+				dicomwebLoadProgress: "Загрузка метаданных серии WADO-RS...",
+				onOpenCbctStudio: () => {},
+				onLoadFromDicomweb: () => {},
+				onImagesLoaded: () => {},
+			}),
+		);
+		assert.equal(loadingHtml.includes("Загрузка метаданных серии WADO-RS..."), true);
+
+		const readyHtml = renderToStaticMarkup(
+			React.createElement(ImagingCbctActiveCard, {
+				selectedImagingStudy: null,
+				localImageIds: ["wadouri:/s1", "wadouri:/s2"],
+				isDicomwebLoading: false,
+				dicomwebLoadProgress: null,
+				onOpenCbctStudio: () => {},
+				onLoadFromDicomweb: () => {},
+				onImagesLoaded: () => {},
+			}),
+		);
+		assert.equal(readyHtml.includes("Готово к просмотру: 2 срезов"), true);
+	});
+
+	it("renders DicomArchiveUploader dropzone inside ImagingCbctActiveCard and standalone", () => {
+		const uploaderHtml = renderToStaticMarkup(
+			React.createElement(DicomArchiveUploader, {
+				onImagesLoaded: () => {},
+			}),
+		);
+		assert.equal(uploaderHtml.length > 50, true);
+		assert.equal(uploaderHtml.includes("DICOM"), true);
+
+		const thumbHtml = renderToStaticMarkup(
+			React.createElement(ImagingStudyThumbnail, {
+				study: {
+					id: "study-1",
+					title: "Прицельный 36",
+					kind: "rvg",
+					source: "sensor",
+					createdAt: "2026-10-01T10:00:00Z",
+				},
+			}),
+		);
+		assert.equal(thumbHtml.includes('title="Прицельный 36"'), true);
+	});
+
+	it("builds DICOM PS3.18 wadouri: instance URLs via useImagingDicomweb handleLoadFromDicomweb", async () => {
+		let capturedHook: ReturnType<typeof useImagingDicomweb> | null = null;
+		const loadedBatches: string[][] = [];
+
+		function HookHarness() {
+			capturedHook = useImagingDicomweb({
+				selectedImagingStudy: {
+					id: "cbct-study-99",
+					title: "КЛКТ",
+					kind: "cbct",
+					source: "pacs",
+					createdAt: "2026-10-01T10:00:00Z",
+					dicomStudyUid: "1.2.840.100",
+					dicomSeriesUid: "1.2.840.200",
+				},
+				activePatientId: "pat-99",
+				authHeaders: { Authorization: "Bearer test-token" },
+				localImageIds: [],
+				setLocalImageIds: (ids) => {
+					loadedBatches.push(ids);
+				},
+			});
+			return React.createElement("div", null, String(capturedHook.isDicomwebLoading));
 		}
-	}
 
-	it("verifies BUG-009 old instruction stubs ('imaging-cbct-hint', 'Срезы формируются по адресу') are completely purged", () => {
-		assert.equal(
-			source.includes("imaging-cbct-hint"),
-			false,
-			"Outdated imaging-cbct-hint class and dashed commentary box must be completely purged",
-		);
-		assert.equal(
-			source.includes("Подключение DICOMweb WADO-RS активно. Срезы КЛКТ формируются по адресу"),
-			false,
-			"Outdated developer instructional commentary must be purged from clinical production UI",
-		);
+		renderToStaticMarkup(React.createElement(HookHarness));
+		assert.notEqual(capturedHook, null);
+
+		const originalFetch = globalThis.fetch;
+		const requestedUrls: string[] = [];
+		try {
+			globalThis.fetch = (async (input: string | URL | Request) => {
+				const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+				requestedUrls.push(url);
+				return new Response(
+					JSON.stringify([
+						{ "00080018": { Value: ["1.2.840.300.1"] } },
+						{ "00080018": { Value: ["1.2.840.300.2"] } },
+					]),
+					{ status: 200, headers: { "Content-Type": "application/dicom+json" } },
+				);
+			}) as typeof fetch;
+
+			await (capturedHook as ReturnType<typeof useImagingDicomweb> | null)?.handleLoadFromDicomweb({ silentOnError: true });
+
+			assert.equal(requestedUrls.length, 1);
+			assert.equal(
+				requestedUrls[0]?.includes("/api/dicomweb/studies/1.2.840.100/series/1.2.840.200/metadata"),
+				true,
+			);
+			assert.deepEqual(loadedBatches, [[
+				"wadouri:/api/dicomweb/studies/1.2.840.100/series/1.2.840.200/instances/1.2.840.300.1",
+				"wadouri:/api/dicomweb/studies/1.2.840.100/series/1.2.840.200/instances/1.2.840.300.2",
+			]]);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 
-	it("verifies active CBCT study card includes 1-click launch buttons with data-testid attributes", () => {
-		assert.ok(
-			source.includes('data-testid="cbct-study-active-card"'),
-			"Must render cbct-study-active-card container",
-		);
-		assert.ok(
-			source.includes('data-testid="btn-open-cbct-studio"'),
-			"Must include 1-click 3D Romexis Studio button (btn-open-cbct-studio)",
-		);
-		assert.ok(
-			source.includes('data-testid="btn-load-dicomweb-pacs"'),
-			"Must include PACS WADO-RS manual trigger button (btn-load-dicomweb-pacs)",
-		);
-	});
+	it("handles DICOMweb metadata HTTP 500 gracefully without throwing when silentOnError is true", async () => {
+		let capturedHook: ReturnType<typeof useImagingDicomweb> | null = null;
+		const loadedBatches: string[][] = [];
 
-	it("verifies legacy Cornerstone3DViewer and CbctMprWorkspace are completely purged from ImagingView", () => {
-		assert.equal(
-			source.includes("Cornerstone3DViewer"),
-			false,
-			"Cornerstone3DViewer must be completely excised from ImagingView",
-		);
-		assert.equal(
-			source.includes("CbctMprWorkspace"),
-			false,
-			"CbctMprWorkspace must be completely excised from ImagingView",
-		);
-	});
+		function HookHarness() {
+			capturedHook = useImagingDicomweb({
+				selectedImagingStudy: {
+					id: "cbct-study-err",
+					title: "КЛКТ",
+					kind: "cbct",
+					source: "pacs",
+					createdAt: "2026-10-01T10:00:00Z",
+					dicomStudyUid: "1.2.840.100",
+					dicomSeriesUid: "1.2.840.200",
+				},
+				activePatientId: "pat-99",
+				authHeaders: {},
+				localImageIds: [],
+				setLocalImageIds: (ids) => {
+					loadedBatches.push(ids);
+				},
+			});
+			return React.createElement("div");
+		}
 
-	it("verifies handleLoadFromDicomweb supports silentOnError option and graceful fallback", () => {
-		assert.ok(
-			source.includes("handleLoadFromDicomweb = useCallback(async (options?: { silentOnError?: boolean })"),
-			"handleLoadFromDicomweb must accept optional silentOnError flag",
-		);
-		assert.ok(
-			source.includes("if (!options?.silentOnError)"),
-			"Errors must only trigger error toast if silentOnError is not set",
-		);
-	});
-
-	it("verifies automatic PACS WADO-RS autoload useEffect is registered for CBCT studies", () => {
-		assert.ok(
-			source.includes("// Autoload DICOMweb WADO-RS when a CBCT study with PACS linkage is selected"),
-			"Autoload hook commentary must be present",
-		);
-		assert.ok(
-			source.includes("if (!selectedImagingStudy || selectedImagingStudy.kind !== \"cbct\") return;"),
-			"Autoload must target only cbct studies",
-		);
-		assert.ok(
-			source.includes("handleLoadFromDicomweb({ silentOnError: true });"),
-			"Autoload must execute with silentOnError: true to protect offline/unlinked clinic flow",
-		);
-	});
-
-	it("verifies WADO-RS DICOM instance URI constructor conforms to DICOM PS3.18 standards", () => {
-		assert.ok(
-			source.includes("wadoUrl = `${apiBase}/api/dicomweb/studies/${encodeURIComponent(studyUid)}/series/${encodeURIComponent(seriesUid)}/instances/${encodeURIComponent(sopUid)}`"),
-			"WADO-RS endpoint must follow standard studies/{studyUid}/series/{seriesUid}/instances/{sopUid}",
-		);
-		assert.ok(
-			source.includes('wadoImageIds.push(`wadouri:${wadoUrl}`)'),
-			"WADO instances must be wrapped in wadouri: scheme for Cornerstone DICOM Image Loader",
-		);
-	});
-
-	it("verifies intuitive clean DicomArchiveUploader dropzone is rendered for CBCT studies", () => {
-		assert.ok(
-			source.includes("<DicomArchiveUploader") && source.includes("onImagesLoaded="),
-			"DicomArchiveUploader must be cleanly integrated without visual clutter",
-		);
+		renderToStaticMarkup(React.createElement(HookHarness));
+		const originalFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = (async () => new Response("Internal Error", { status: 500 })) as typeof fetch;
+			await (capturedHook as ReturnType<typeof useImagingDicomweb> | null)?.handleLoadFromDicomweb({ silentOnError: true });
+			assert.deepEqual(loadedBatches, []);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 });

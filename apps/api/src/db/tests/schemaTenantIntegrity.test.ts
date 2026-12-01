@@ -21,14 +21,16 @@ describe("Drizzle Schema & Multi-Tenant Architecture Integrity (4-Tier Scale)", 
 
 	test("Tier 2 (Small Clinic): multi-chair, multi-doctor scheduling and cash operations", () => {
 		const chairCols = getTableColumns(schema.chairs);
-		assert.ok(chairCols.clinicId, "chairs.clinicId must exist");
-		assert.ok(chairCols.isActive, "chairs.isActive must exist");
+		assert.strictEqual(chairCols.clinicId.notNull, true, "chairs.clinicId must be NOT NULL");
+		assert.strictEqual(chairCols.isActive.notNull, true, "chairs.isActive must be NOT NULL");
+		assert.strictEqual(chairCols.name.notNull, true, "chairs.name must be NOT NULL");
 
 		const cashOpCols = getTableColumns(schema.cashOperations);
-		assert.ok(cashOpCols.cashBoxId, "cashOperations.cashBoxId must exist");
-		assert.ok(cashOpCols.amountRub, "cashOperations.amountRub must exist");
-		assert.ok(cashOpCols.balanceBeforeRub, "cashOperations.balanceBeforeRub must exist");
-		assert.ok(cashOpCols.balanceAfterRub, "cashOperations.balanceAfterRub must exist");
+		assert.strictEqual(cashOpCols.cashBoxId.notNull, true, "cashOperations.cashBoxId must be NOT NULL");
+		assert.strictEqual(cashOpCols.amountKopecks.notNull, true, "cashOperations.amountKopecks must be NOT NULL");
+		assert.strictEqual(cashOpCols.balanceBeforeKopecks.notNull, true, "cashOperations.balanceBeforeKopecks must be NOT NULL");
+		assert.strictEqual(cashOpCols.balanceAfterKopecks.notNull, true, "cashOperations.balanceAfterKopecks must be NOT NULL");
+		assert.strictEqual("amountRub" in cashOpCols, false, "legacy float amountRub column must be absent");
 	});
 
 	test("Tier 3 (Network / Multi-Branch): strict organizationId scoping across all clinical and financial entities", () => {

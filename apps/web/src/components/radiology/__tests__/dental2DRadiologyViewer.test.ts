@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ClinicalRulerOverlay } from "../../imaging/clinicalImageViewer/ClinicalRulerOverlay";
 import {
 	ALL_FDI_TEETH,
 	CLINICAL_2D_WL_PRESETS,
 	DEFAULT_MODALITY_PIXEL_SPACING,
 	FDI_QUADRANTS,
+	UNSHARP_MASK_KERNEL_3X3,
 	VATECH_DEVICE_CALIBRATION_PRESETS,
 	VATECH_EZDENT_IP_MODES,
+	apply2DSpatialConvolution,
 	calculateCursorCenteredZoom,
 	calculatePhysicalDistanceMm,
 	calculateUnsharpMaskWeights,
+	calculateWindowLevelContrast,
 	calibrateSpatialScale,
 	formatDistanceMm,
 	isValidFdiTooth,
@@ -200,15 +206,24 @@ describe("Dental 2D Radiology Engine — Clean Outpatient Tests", () => {
 		});
 
 		it("proves badge counter-scale prevents text ballooning at high zoom", () => {
-			const zoomFactors = [1.0, 1.5, 2.0, 3.0, 4.0];
-			for (const zoom of zoomFactors) {
-				const badgeCounterScale = 1 / Math.max(0.2, zoom);
-				const effectiveScreenScale = zoom * badgeCounterScale;
-				assert.equal(
-					Math.round(effectiveScreenScale * 100) / 100,
-					1.0,
-					`Effective badge scale at zoom ${zoom}x must remain exactly 1.0`,
+			for (const [zoom, expectedScale] of [
+				[1.0, "scale(1)"],
+				[2.0, "scale(0.5)"],
+				[4.0, "scale(0.25)"],
+			] as const) {
+				const html = renderToStaticMarkup(
+					React.createElement(ClinicalRulerOverlay, {
+						activeMeasurements: [
+							{ id: "r-zoom", startX: 10, startY: 20, endX: 40, endY: 20, lengthMm: 12.4 },
+						],
+						isRulerActive: true,
+						transformStr: `translate(0px, 0px) scale(${zoom})`,
+						drawingRuler: null,
+						onDeleteMeasurement: () => {},
+					}),
 				);
+				assert.equal(html.includes(expectedScale), true, `Expected counter-scale ${expectedScale} at zoom ${zoom}x`);
+				assert.equal(html.includes("12.4 мм"), true);
 			}
 		});
 	});
@@ -251,29 +266,56 @@ describe("Dental 2D Radiology Engine — Clean Outpatient Tests", () => {
 		});
 
 		it("validates 3x3 unsharp mask Laplacian edge enhancement math on GPU", () => {
-			// Center pixel 0.5 with surrounding edge contrast
-			const center = 0.5;
-			const n = 0.2, s = 0.8, w = 0.3, e = 0.7;
-			const laplacian = (n + s + w + e) - 4.0 * center;
-			assert.equal(laplacian, 0.0); // uniform gradient balance
+			const width = 3;
+			const height = 3;
+			const edgeInput = new Uint8ClampedArray([
+				200, 200, 200, 255, 200, 200, 200, 255, 200, 200, 200, 255,
+				200, 200, 200, 255,  50,  50,  50, 255, 200, 200, 200, 255,
+				200, 200, 200, 255, 200, 200, 200, 255, 200, 200, 200, 255,
+			]);
+			const enhanced = apply2DSpatialConvolution(edgeInput, width, height, UNSHARP_MASK_KERNEL_3X3);
+			const centerIdx = (1 * width + 1) * 4;
+			assert.equal(enhanced[centerIdx], 0);
 
-			// High-frequency detail / apical edge
-			const edgeCenter = 0.2;
-			const edgeNeighbors = 0.8;
-			const edgeLaplacian = 4.0 * edgeNeighbors - 4.0 * edgeCenter; // 3.2 - 0.8 = 2.4
-			const sharpness = 60.0;
-			const weight = (sharpness / 100.0) * 1.6;
-			const enhanced = edgeCenter - weight * -edgeLaplacian; // boosted edge
-			assert.ok(enhanced > edgeCenter, "Unsharp mask must enhance high-frequency edge transition");
+			const brightCenterInput = new Uint8ClampedArray([
+				50, 50, 50, 255,  50,  50,  50, 255, 50, 50, 50, 255,
+				50, 50, 50, 255, 100, 100, 100, 255, 50, 50, 50, 255,
+				50, 50, 50, 255,  50,  50,  50, 255, 50, 50, 50, 255,
+			]);
+			const sharpened = apply2DSpatialConvolution(brightCenterInput, width, height, UNSHARP_MASK_KERNEL_3X3);
+			assert.equal(sharpened[centerIdx], 255);
+			const weights = calculateUnsharpMaskWeights("ip8_caries_hc");
+			assert.equal(weights.laplacianWeight, 1.6);
 		});
 
 		it("verifies negative inversion mapping is mathematically exact (1.0 - color)", () => {
-			const testLevels = [0.0, 0.25, 0.5, 0.75, 1.0];
-			for (const val of testLevels) {
-				const inverted = 1.0 - val;
-				const restored = 1.0 - inverted;
-				assert.equal(restored, val);
-			}
+			let lastFilter = "";
+			const mockCanvas = {
+				width: 100,
+				height: 100,
+				getContext: (type: string) => {
+					if (type !== "2d") return null;
+					const ctx = {
+						clearRect: () => {},
+						drawImage: () => {
+							lastFilter = ctx.filter;
+						},
+						filter: "none",
+					};
+					return ctx;
+				},
+			} as unknown as HTMLCanvasElement;
+			const renderer = createRvgGlRenderer(mockCanvas);
+			assert.notEqual(renderer, null);
+			assert.equal(renderer?.updateImage({ width: 100, height: 100 } as HTMLImageElement), true);
+			assert.equal(renderer?.render({ brightness: 100, contrast: 125, sharpness: 0, invert: true }), true);
+			assert.equal(lastFilter.includes("invert(100%)"), true);
+			assert.equal(renderer?.render({ brightness: 100, contrast: 100, sharpness: 0, invert: false }), true);
+			assert.equal(lastFilter.includes("invert(100%)"), false);
+			const negPreset = CLINICAL_2D_WL_PRESETS.find((p) => p.id === "negative_invert");
+			assert.equal(negPreset?.invert, true);
+			assert.deepEqual(calculateWindowLevelContrast(100, 0), { contrastFactor: 1, brightnessOffset: 1 });
+			renderer?.dispose();
 		});
 	});
 

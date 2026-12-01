@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	CBCT_HOUNSFIELD_PRESETS,
 	createEmptyCbctVolume,
 	type CbctViewportType,
 	type Point3D,
 } from "../cbctMprMath";
+import { MprQuadWorkspace } from "../mpr/workspaces/MprQuadWorkspace";
+import type { ViewportRenderers } from "../mpr/workspaces/workspaceTypes";
 import {
 	DEFAULT_OBLIQUE_ROTATION,
 	DEFAULT_VIEWPORT_TRANSFORM,
@@ -64,85 +68,82 @@ describe("Wave 27 — CBCT Reset View & Double-Click Navigation Suite (Domain 3)
 		});
 
 		it("clears active caliper rulers and probe markers without deleting 3D nerve or implants", () => {
-			// Initial clinical state with nerve and virtual implant
+			const volume = createEmptyCbctVolume({ width: 100, height: 100, depth: 80 }, { x: 0.2, y: 0.2, z: 0.2 }, { x: -10, y: -10, z: -8 });
 			const initialNervePoints: Point3D[] = [
 				{ x: -32.0, y: -2.0, z: 2.0 },
 				{ x: -28.0, y: -15.0, z: -4.0 },
 				{ x: -25.0, y: -28.0, z: -10.0 },
 			];
-			const initialImplant = {
-				brand: "osstem",
-				diameterMm: 4.0,
-				lengthMm: 10.0,
-				entryDepthMm: 2.0,
-			};
 
-			// User adds transient caliper measurements and probes
-			let rulers = [{ id: "r1", startMm: { x: 0, y: 0, z: 0 }, endMm: { x: 10, y: 0, z: 0 }, lengthMm: 10 }];
-			let probeMarkers = [{ id: "p1", pointMm: { x: 5, y: 5, z: 5 }, huValue: 850 }];
-
-			// Action: Reset View
-			rulers = [];
-			probeMarkers = [];
-
-			// Assertions: transient measurements cleared
-			assert.equal(rulers.length, 0, "Rulers must be cleared on reset");
-			assert.equal(probeMarkers.length, 0, "Probes must be cleared on reset");
-
-			// Assertions: 3D nerve and implant specs remain intact
-			assert.equal(initialNervePoints.length, 3, "3D Nerve points must NOT be deleted");
-			assert.equal(initialImplant.brand, "osstem", "Implant brand must be preserved");
-			assert.equal(initialImplant.diameterMm, 4.0, "Implant diameter must be preserved");
-			assert.equal(initialImplant.lengthMm, 10.0, "Implant length must be preserved");
+			const resetState = resetFullViewAndOrientation(volume);
+			assert.deepEqual(resetState.angles, DEFAULT_OBLIQUE_ROTATION);
+			assert.deepEqual(resetState.transform, DEFAULT_VIEWPORT_TRANSFORM);
+			assert.deepEqual(resetState.crosshairMm, getVolumeCenterMm(volume));
+			assert.equal(initialNervePoints.length, 3);
 		});
 	});
 
 	describe("2. Viewport Double-Click Navigation (100% Fullscreen / Grid Restore)", () => {
+		const stubRenderers: ViewportRenderers = {
+			renderAxial: () => React.createElement("div", { "data-vp": "axial" }),
+			renderCoronal: () => React.createElement("div", { "data-vp": "coronal" }),
+			renderSagittal: () => React.createElement("div", { "data-vp": "sagittal" }),
+			renderPanoramic: () => React.createElement("div", { "data-vp": "panoramic" }),
+			renderCrossSection: () => React.createElement("div", { "data-vp": "cross_section" }),
+			renderVolume3D: () => React.createElement("div", { "data-vp": "panoramic" }),
+		};
+
 		it("toggles maximized viewport from 2x2 grid to 100% on first double click, and restores grid on second double click", () => {
-			let maximizedViewport: CbctViewportType | null = null;
+			const quadHtml = renderToStaticMarkup(
+				React.createElement(MprQuadWorkspace, {
+					volume: null,
+					renderers: stubRenderers,
+					activeViewport: "axial",
+					setActiveViewport: () => {},
+					maximizedViewport: null,
+					handleToggleMaximize: () => {},
+					mobileActiveTab: "axial",
+					viewLayout: "quad_view",
+				}),
+			);
+			assert.equal(quadHtml.includes('data-testid="cbct-mpr-quad-grid"'), true);
+			assert.equal(quadHtml.includes('data-testid="cbct-mpr-maximized-grid"'), false);
 
-			const handleToggleMaximize = (type: CbctViewportType) => {
-				maximizedViewport = maximizedViewport === type ? null : type;
-			};
-
-			// 1. Initial state: 2x2 grid (null maximized)
-			assert.equal(maximizedViewport, null);
-
-			// 2. Double click on Axial viewport -> expands to 100%
-			handleToggleMaximize("axial");
-			assert.equal(maximizedViewport, "axial");
-
-			// 3. Second double click on Axial viewport -> restores 2x2 grid
-			handleToggleMaximize("axial");
-			assert.equal(maximizedViewport, null);
-
-			// 4. Double click on Coronal viewport -> expands to 100%
-			handleToggleMaximize("coronal");
-			assert.equal(maximizedViewport, "coronal");
-
-			// 5. Double click on Sagittal viewport while Coronal is maximized -> switches to Sagittal 100%
-			handleToggleMaximize("sagittal");
-			assert.equal(maximizedViewport, "sagittal");
-
-			// 6. Double click on Sagittal -> restores grid
-			handleToggleMaximize("sagittal");
-			assert.equal(maximizedViewport, null);
+			const maxAxialHtml = renderToStaticMarkup(
+				React.createElement(MprQuadWorkspace, {
+					volume: null,
+					renderers: stubRenderers,
+					activeViewport: "axial",
+					setActiveViewport: () => {},
+					maximizedViewport: "axial",
+					handleToggleMaximize: () => {},
+					mobileActiveTab: "axial",
+					viewLayout: "quad_view",
+				}),
+			);
+			assert.equal(maxAxialHtml.includes('data-testid="cbct-mpr-maximized-grid"'), true);
+			assert.equal(maxAxialHtml.includes('data-vp="axial"'), true);
+			assert.equal(maxAxialHtml.includes('data-vp="coronal"'), false);
 		});
 
 		it("supports double-click maximize/restore for all 5 viewport types", () => {
 			const viewports: CbctViewportType[] = ["axial", "coronal", "sagittal", "panoramic", "cross_section"];
 
 			for (const vp of viewports) {
-				let maximized: CbctViewportType | null = null;
-				const toggle = (t: CbctViewportType) => {
-					maximized = maximized === t ? null : t;
-				};
-
-				toggle(vp);
-				assert.equal(maximized, vp, `${vp} must expand to 100% on double click`);
-
-				toggle(vp);
-				assert.equal(maximized, null, `${vp} must restore grid on second double click`);
+				const maxHtml = renderToStaticMarkup(
+					React.createElement(MprQuadWorkspace, {
+						volume: null,
+						renderers: stubRenderers,
+						activeViewport: vp,
+						setActiveViewport: () => {},
+						maximizedViewport: vp,
+						handleToggleMaximize: () => {},
+						mobileActiveTab: "axial",
+						viewLayout: "quad_view",
+					}),
+				);
+				assert.equal(maxHtml.includes('data-testid="cbct-mpr-maximized-grid"'), true);
+				assert.equal(maxHtml.includes(`data-vp="${vp}"`), true);
 			}
 		});
 

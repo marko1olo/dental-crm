@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import Fastify from "fastify";
+import {
+	DEFAULT_IDEMPOTENCY_EXEMPT_PATHS,
+	idempotencyPlugin,
+} from "../../plugins/idempotencyPlugin.js";
 import { registerSanpinSterilizationRoutes } from "../../routes/sanpin/sterilizationRoutes.js";
 
 describe("SanPiN Sterilization SSOT Route Aliases & Red Team Verification", () => {
@@ -16,7 +20,7 @@ describe("SanPiN Sterilization SSOT Route Aliases & Red Team Verification", () =
 		await app.close();
 	});
 
-	it("verifies all SanPiN mutating endpoints are covered by Idempotency-Key enforcement regexes", () => {
+	it("enforces Idempotency-Key across all SanPiN mutating paths via real idempotencyPlugin", async () => {
 		const sanpinIdempotentPaths = [
 			"/api/sanpin/sterilization/quick-norm",
 			"/api/sanpin/sterilization/quick-norm-cycle",
@@ -37,16 +41,32 @@ describe("SanPiN Sterilization SSOT Route Aliases & Red Team Verification", () =
 			"/api/registers/cleaning/autopilot-month",
 		];
 
-		const patterns = [
-			/^\/api\/sanpin\/sterilization(?:-cycles)?\/(?:quick-norm|quick-norm-cycle|shift-batch|batch|cycles|pso\/quick-norm)/,
-			/^\/api\/sanpin\/(?:shift-autofill|month-autofill)/,
-			/^\/api\/registers\/(?:autofill-shift|autofill-month|sanpin\/shift-close)/,
-			/^\/api\/registers\/(?:bactericidal\/(?:shift-autopilot|open-morning-shift|close-evening-shift)|medical-waste\/quick-shift-bundle|cleaning\/autopilot-month)/,
-		];
-
 		for (const path of sanpinIdempotentPaths) {
-			const isCovered = patterns.some((re) => re.test(path));
-			assert.equal(isCovered, true, `Path ${path} must be protected by Idempotency-Key enforcement regex`);
+			const isExempt = DEFAULT_IDEMPOTENCY_EXEMPT_PATHS.some((re) => re.test(path));
+			assert.equal(isExempt, false, `Path ${path} must NOT be exempt from Idempotency-Key`);
+		}
+
+		const app = Fastify({ logger: false });
+		await app.register(idempotencyPlugin);
+		for (const path of sanpinIdempotentPaths) {
+			app.post(path, async () => ({ ok: true }));
+		}
+		await app.ready();
+
+		try {
+			const missingKeyRes = await app.inject({
+				method: "POST",
+				url: "/api/sanpin/sterilization/quick-norm",
+				payload: {},
+			});
+			assert.equal(missingKeyRes.statusCode, 400);
+			const body: unknown = missingKeyRes.json();
+			assert.equal(typeof body === "object" && body !== null && "error" in body, true);
+			if (typeof body === "object" && body !== null && "error" in body) {
+				assert.equal(body.error, "IdempotencyKeyRequired");
+			}
+		} finally {
+			await app.close();
 		}
 	});
 });

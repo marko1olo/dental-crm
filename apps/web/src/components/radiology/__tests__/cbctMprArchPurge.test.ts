@@ -213,20 +213,14 @@ describe("CBCT Mandate 8l: Dental Arch MPR Purge & OPTG Binding", () => {
 		const archStrokes = ctx.calls.filter(
 			(c) => c.method === "stroke" && typeof c.strokeStyle === "string" && c.strokeStyle.includes("168, 85, 247"),
 		);
-
-		assert.ok(
-			archStrokes.length > 0,
-			"Purple dental arch spline must be rendered on axial canvas when in panoramic mode with showDentalArch === true",
-		);
-
 		const archFills = ctx.calls.filter(
 			(c) => c.method === "fill" && typeof c.fillStyle === "string" && c.fillStyle.includes("168, 85, 247"),
 		);
+		const arcCalls = ctx.calls.filter((c) => c.method === "arc");
 
-		assert.ok(
-			archFills.length > 0,
-			"Purple dental arch anchors must be rendered on axial canvas in panoramic mode",
-		);
+		assert.notEqual(archStrokes.length, 0, "Purple dental arch spline must be rendered on axial canvas");
+		assert.notEqual(archFills.length, 0, "Purple dental arch anchors must be rendered on axial canvas");
+		assert.equal(arcCalls.length >= DEFAULT_MANDIBULAR_ARCH_ANCHORS.length, true);
 	});
 
 	it("suppresses dental arch on axial canvas when showDentalArch is false in panoramic mode", () => {
@@ -262,10 +256,9 @@ describe("CBCT Mandate 8l: Dental Arch MPR Purge & OPTG Binding", () => {
 		const crossSectionStrokes = ctx.calls.filter(
 			(c) => c.method === "stroke" && c.strokeStyle === ROMEXIS_COLORS.crossSection,
 		);
+		const lineToCalls = ctx.calls.filter((c) => c.method === "lineTo");
 
-		assert.ok(
-			crossSectionStrokes.length > 0,
-			"Cross-section indicator ray must be rendered on axial canvas in panoramic mode",
-		);
+		assert.notEqual(crossSectionStrokes.length, 0, "Cross-section indicator ray must be rendered");
+		assert.notEqual(lineToCalls.length, 0, "Cross-section ray must draw line segments");
 	});
 });

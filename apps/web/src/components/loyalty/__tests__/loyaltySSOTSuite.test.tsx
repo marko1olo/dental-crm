@@ -45,10 +45,30 @@ describe("DENTE Dental Loyalty, Family Balance & Certificates SSOT Suite", () =>
 	// 1. MANDATE 8aq & SSOT: CANONICAL EXPORTS & ROUTE RESOLVER
 	// =========================================================================
 	describe("1. Mandate 8aq — Canonical Exports & Route Resolver", () => {
-		it("exports LoyaltyStudioModal and WorkspaceStudioOverlayHost as React components", () => {
-			assert.equal(typeof LoyaltyStudioModal, "function");
-			assert.equal(typeof WorkspaceStudioOverlayHost, "function");
-			assert.ok(GIFT_CERTIFICATE_CATALOG.length > 0);
+		it("renders LoyaltyStudioModal empty/closed states, mounts WorkspaceStudioOverlayHost cleanly, and exposes certificate catalog", () => {
+			const emptyHtml = renderToStaticMarkup(
+				React.createElement(LoyaltyStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
+			assert.equal(emptyHtml.includes("loyalty-studio-modal"), true);
+			assert.equal(emptyHtml.includes("Пациент не выбран"), true);
+
+			const closedHtml = renderToStaticMarkup(
+				React.createElement(LoyaltyStudioModal, {
+					isOpen: false,
+					onClose: () => {},
+					patientId: "pat-loyalty-1",
+				}),
+			);
+			assert.equal(closedHtml, "");
+
+			const hostHtml = renderToStaticMarkup(React.createElement(WorkspaceStudioOverlayHost));
+			assert.equal(hostHtml, "");
+
+			assert.equal(GIFT_CERTIFICATE_CATALOG[0]?.id, "cert_3k");
+			assert.equal(GIFT_CERTIFICATE_CATALOG[0]?.nominalKop, 300000);
 		});
 
 		it("routes #loyalty via resolveClinicRoute without standalone launcher", () => {

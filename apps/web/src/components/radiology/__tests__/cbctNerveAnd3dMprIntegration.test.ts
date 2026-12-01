@@ -253,6 +253,9 @@ describe("Red Team Layer 2: Mandibular Nerve & 3D MPR Cross-Section Integration"
 		});
 
 		it("renders 3D vector overlay without throwing on mock 2D canvas context", () => {
+			let strokeCount = 0;
+			let arcCount = 0;
+			const texts: string[] = [];
 			const mockCtx = {
 				canvas: { width: 512, height: 512 },
 				save: () => {},
@@ -260,15 +263,21 @@ describe("Red Team Layer 2: Mandibular Nerve & 3D MPR Cross-Section Integration"
 				beginPath: () => {},
 				moveTo: () => {},
 				lineTo: () => {},
-				arc: () => {},
+				arc: () => {
+					arcCount++;
+				},
 				rect: () => {},
 				roundRect: () => {},
 				fill: () => {},
-				stroke: () => {},
+				stroke: () => {
+					strokeCount++;
+				},
 				closePath: () => {},
 				setLineDash: () => {},
 				measureText: () => ({ width: 40 }),
-				fillText: () => {},
+				fillText: (text: string) => {
+					texts.push(text);
+				},
 			} as unknown as CanvasRenderingContext2D;
 
 			const implant3D = calculateImplant3DWorldPose(
@@ -281,27 +290,31 @@ describe("Red Team Layer 2: Mandibular Nerve & 3D MPR Cross-Section Integration"
 				{ x: 0, y: 1 },
 			);
 
-			assert.doesNotThrow(() => {
-				drawVolume3DOverlay(mockCtx, {
-					volume,
-					yaw: 30,
-					pitch: 12,
-					zoom: 1.0,
-					pan: { x: 0, y: 0 },
-					width: 512,
-					height: 512,
-					nervePoints: [{ x: 10, y: 12, z: 8 }, { x: 15, y: 14, z: 10 }],
-					interpolatedNerve3D: [{ x: 10, y: 12, z: 8 }, { x: 12, y: 13, z: 9 }, { x: 15, y: 14, z: 10 }],
-					implant3DWorld: implant3D,
-					nerveAuditResult: { isDangerous: false, isWarning: false, netClearanceToCanalWallMm: 3.2 },
-				});
+			drawVolume3DOverlay(mockCtx, {
+				volume,
+				yaw: 30,
+				pitch: 12,
+				zoom: 1.0,
+				pan: { x: 0, y: 0 },
+				width: 512,
+				height: 512,
+				nervePoints: [{ x: 10, y: 12, z: 8 }, { x: 15, y: 14, z: 10 }],
+				interpolatedNerve3D: [{ x: 10, y: 12, z: 8 }, { x: 12, y: 13, z: 9 }, { x: 15, y: 14, z: 10 }],
+				implant3DWorld: implant3D,
+				nerveAuditResult: { isDangerous: false, isWarning: false, netClearanceToCanalWallMm: 3.2 },
 			});
+			assert.notEqual(strokeCount, 0);
+			assert.notEqual(arcCount, 0);
+			assert.notEqual(texts.length, 0);
 		});
 	});
 
 	// ─── 5. CROSS-SECTION OVERLAY IN ALL VIEW MODES ───────────────────────────
 	describe("5. Cross-Section Overlay Mandibular Canal Visibility", () => {
 		it("renders mandibular canal in both implant and non-implant (panoramic) modes", () => {
+			let arcCount = 0;
+			let strokeCount = 0;
+			const renderedTexts: string[] = [];
 			const mockCtx = {
 				canvas: { width: 400, height: 400 },
 				save: () => {},
@@ -312,16 +325,22 @@ describe("Red Team Layer 2: Mandibular Nerve & 3D MPR Cross-Section Integration"
 				beginPath: () => {},
 				moveTo: () => {},
 				lineTo: () => {},
-				arc: () => {},
+				arc: () => {
+					arcCount++;
+				},
 				rect: () => {},
 				roundRect: () => {},
 				fill: () => {},
-				stroke: () => {},
+				stroke: () => {
+					strokeCount++;
+				},
 				fillRect: () => {},
 				closePath: () => {},
 				setLineDash: () => {},
 				measureText: () => ({ width: 30 }),
-				fillText: () => {},
+				fillText: (text: string) => {
+					renderedTexts.push(text);
+				},
 			} as unknown as CanvasRenderingContext2D;
 
 			const mockCrossSection = {
@@ -346,57 +365,58 @@ describe("Red Team Layer 2: Mandibular Nerve & 3D MPR Cross-Section Integration"
 				safetyMarginMm: 2.0,
 			};
 
-			// Panoramic mode test (non-implant)
-			assert.doesNotThrow(() => {
-				drawCrossSectionOverlay(mockCtx, {
-					activeCrossSection: mockCrossSection,
-					transform: { panX: 0, panY: 0, zoom: 1.0 },
-					studioMode: "panoramic",
-					currentCanal: canal,
-					currentImplantPose: {
-						entryPoint: { x: 0, y: 2.0 },
-						angulationDeg: 0,
-						implantSpec: STANDARD_IMPLANT_CATALOG[0]!,
-					},
-					currentImplantSpec: STANDARD_IMPLANT_CATALOG[0]!,
-					nerveAuditResult: {
-						isDangerous: false,
-						isWarning: false,
-						netClearanceToCanalWallMm: 3.5,
-						clinicalMessageRu: "Безопасно",
-					},
-					selectedMeasurement: null,
-					hoveredImplantPart: null,
-					dragImplantPart: null,
-					invertColors: false,
-				});
+			drawCrossSectionOverlay(mockCtx, {
+				activeCrossSection: mockCrossSection,
+				transform: { panX: 0, panY: 0, zoom: 1.0 },
+				studioMode: "panoramic",
+				currentCanal: canal,
+				currentImplantPose: {
+					entryPoint: { x: 0, y: 2.0 },
+					angulationDeg: 0,
+					implantSpec: STANDARD_IMPLANT_CATALOG[0]!,
+				},
+				currentImplantSpec: STANDARD_IMPLANT_CATALOG[0]!,
+				nerveAuditResult: {
+					isDangerous: false,
+					isWarning: false,
+					netClearanceToCanalWallMm: 3.5,
+					clinicalMessageRu: "Безопасно",
+				},
+				selectedMeasurement: null,
+				hoveredImplantPart: null,
+				dragImplantPart: null,
+				invertColors: false,
 			});
+			const panoArcs = arcCount;
+			const panoStrokes = strokeCount;
+			assert.notEqual(panoArcs, 0);
+			assert.notEqual(panoStrokes, 0);
 
-			// Implant mode test
-			assert.doesNotThrow(() => {
-				drawCrossSectionOverlay(mockCtx, {
-					activeCrossSection: mockCrossSection,
-					transform: { panX: 0, panY: 0, zoom: 1.0 },
-					studioMode: "implant",
-					currentCanal: canal,
-					currentImplantPose: {
-						entryPoint: { x: 0, y: 2.0 },
-						angulationDeg: 0,
-						implantSpec: STANDARD_IMPLANT_CATALOG[0]!,
-					},
-					currentImplantSpec: STANDARD_IMPLANT_CATALOG[0]!,
-					nerveAuditResult: {
-						isDangerous: true,
-						isWarning: false,
-						netClearanceToCanalWallMm: 1.0,
-						clinicalMessageRu: "Опасность",
-					},
-					selectedMeasurement: null,
-					hoveredImplantPart: null,
-					dragImplantPart: null,
-					invertColors: false,
-				});
+			drawCrossSectionOverlay(mockCtx, {
+				activeCrossSection: mockCrossSection,
+				transform: { panX: 0, panY: 0, zoom: 1.0 },
+				studioMode: "implant",
+				currentCanal: canal,
+				currentImplantPose: {
+					entryPoint: { x: 0, y: 2.0 },
+					angulationDeg: 0,
+					implantSpec: STANDARD_IMPLANT_CATALOG[0]!,
+				},
+				currentImplantSpec: STANDARD_IMPLANT_CATALOG[0]!,
+				nerveAuditResult: {
+					isDangerous: true,
+					isWarning: false,
+					netClearanceToCanalWallMm: 1.0,
+					clinicalMessageRu: "Опасность",
+				},
+				selectedMeasurement: null,
+				hoveredImplantPart: null,
+				dragImplantPart: null,
+				invertColors: false,
 			});
+			assert.equal(arcCount > panoArcs, true);
+			assert.equal(strokeCount > panoStrokes, true);
+			assert.notEqual(renderedTexts.length, 0);
 		});
 	});
 });

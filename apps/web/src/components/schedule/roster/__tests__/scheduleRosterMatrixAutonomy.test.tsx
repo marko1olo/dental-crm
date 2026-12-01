@@ -16,6 +16,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
 import { registerHooks } from "node:module";
+import { applyCellShiftPreset } from "../rosterDateUtils";
 
 if (typeof registerHooks === "function") {
 	try {
@@ -39,7 +40,6 @@ if (typeof registerHooks === "function") {
 const {
 	DoctorShiftRosterModal,
 	DoctorRosterMatrix,
-	applyCellShiftPreset,
 } = await import("../DoctorShiftRosterModal");
 
 import type {

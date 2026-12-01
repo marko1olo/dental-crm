@@ -45,6 +45,8 @@ import {
 	CBCT_HOUNSFIELD_PRESETS,
 	createEmptyCbctVolume,
 	get16BitLut,
+	slicePxToScreenPx,
+	worldMmToSlicePx,
 } from "../cbctMprMath";
 import { computeGlCrossSectionCoordinates } from "../mpr/webgl/CbctVolumeGlContext";
 import { handleWorkerMessage } from "../mpr/cbctSliceWorker";
@@ -66,22 +68,41 @@ describe("CBCT Red Team Romexis Parity: Dental Arch & Reslice Engine", () => {
 			assert.ok(max.totalArcLengthMm > mand.totalArcLengthMm, "Maxillary dental arch arc length should exceed mandibular");
 		});
 
-		it("hit-tests control points within 24px diameter (12-14px radius)", () => {
+		it("hit-tests control points within 24px diameter (12-14px radius) and rejects distant pointers", () => {
 			const volume = createEmptyCbctVolume(100, 100, 80, 0.4, 0);
 			const curve = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible");
+			const targetAnchor = curve.anchors[7];
+			assert.notEqual(targetAnchor, undefined);
+			if (!targetAnchor) return;
 
-			// Compute expected screen position
+			const slicePx = worldMmToSlicePx(
+				{ x: targetAnchor.positionMm.x, y: targetAnchor.positionMm.y, z: 0 },
+				"axial",
+				volume,
+			);
+			const expectedScreen = slicePxToScreenPx(slicePx, { panX: 0, panY: 0, zoom: 1.0 });
+
 			const hit = hitTestDentalArchControlPoint(
-				{ x: 50, y: 50 }, // Arbitrary pointer
+				{ x: expectedScreen.x + 5, y: expectedScreen.y - 5 },
 				curve,
 				volume,
 				{ panX: 0, panY: 0, zoom: 1.0 },
-				200, // Large radius to guarantee a hit
+				12,
 				0,
 			);
-			assert.ok(hit !== null, "Hit test with generous radius must find anchor");
-			assert.equal(typeof hit.index, "number");
-			assert.ok(hit.anchor.toothFdi.length > 0);
+			assert.equal(hit?.index, 7);
+			assert.equal(hit?.anchor.toothFdi, targetAnchor.toothFdi);
+			assert.equal((hit?.distancePx ?? 99) <= 12, true);
+
+			const miss = hitTestDentalArchControlPoint(
+				{ x: -9999, y: -9999 },
+				curve,
+				volume,
+				{ panX: 0, panY: 0, zoom: 1.0 },
+				12,
+				0,
+			);
+			assert.equal(miss, null);
 		});
 
 		it("modifying an anchor updates spline points and recalculates total arc length", () => {
@@ -545,7 +566,7 @@ describe("CBCT Red Team Romexis Parity: Dental Arch & Reslice Engine", () => {
 			const cache = new Map<string, typeof volume>();
 			cache.set(volume.id, volume);
 
-			let receivedOutbound: any = null;
+			let receivedOutbound: unknown = null;
 			let receivedTransfer: Transferable[] | undefined = undefined;
 
 			handleWorkerMessage(
@@ -563,14 +584,15 @@ describe("CBCT Red Team Romexis Parity: Dental Arch & Reslice Engine", () => {
 				cache,
 			);
 
-			assert.ok(receivedOutbound, "Worker must produce outbound response");
-			const out = receivedOutbound as any;
-			assert.equal(out.type, "CROSS_SECTION_SERIES_RENDERED");
-			assert.equal(out.requestId, 42);
-			assert.ok(Array.isArray(out.slices) && out.slices.length > 5);
-			const transferList = receivedTransfer as Transferable[] | undefined;
-			assert.ok(Array.isArray(transferList) && transferList.length > 5, "Must pass Transferable array buffers");
-			assert.equal(transferList!.length, out.slices.length);
+			assert.equal(typeof receivedOutbound === "object" && receivedOutbound !== null, true);
+			if (typeof receivedOutbound === "object" && receivedOutbound !== null) {
+				const out = receivedOutbound as { type?: string; requestId?: number; slices?: unknown[] };
+				assert.equal(out.type, "CROSS_SECTION_SERIES_RENDERED");
+				assert.equal(out.requestId, 42);
+				assert.equal(Array.isArray(out.slices) && out.slices.length > 5, true);
+				assert.equal(Array.isArray(receivedTransfer), true);
+				assert.equal(receivedTransfer?.length, out.slices?.length);
+			}
 		});
 
 		it("executes CbctWorkerBridge requestCrossSectionSeries in fallback mode with zero UI errors", async () => {

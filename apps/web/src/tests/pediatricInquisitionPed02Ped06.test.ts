@@ -24,25 +24,39 @@ import {
 	computeCanonicalOhiS,
 } from "../components/hygiene/hygieneCatalogData";
 import { calculateDmft } from "../components/odontogram/clinical/dmftIndices";
+import { toothDataToGate0Flags } from "../components/odontogram/gate0/gate0ToothFlagsConverter";
+import {
+	applyUpdatedStatesToTeeth,
+	mergeTeethWithLocalCache,
+} from "../components/odontogram/syncModules/odontogramIndexedDbSync";
+import type { ToothData } from "../components/odontogram/ToothChart";
 
 describe("Red Team Pediatric & Hygiene Inquisition (PED-02..PED-06)", () => {
 	it("[PED-02]: physiological root resorption stage coexists with caries/pulpitis without resetting crown", () => {
-		// Mock primary tooth 54 with Caries
-		const toothNumber = 54;
-		const initialState = "Caries";
-		let currentState = initialState;
-		let resorptionStage = 0;
-
-		const handleResorptionSelect = (state: string, stage: number) => {
-			currentState = state; // Should remain initial state, not forced to "Healthy"
-			resorptionStage = stage;
+		const primaryTooth54: ToothData = {
+			toothNumber: 54,
+			state: "Caries",
+			surfaces: ["O"],
+			rootResorptionStage: 50,
+			updatedAt: "2026-10-01T12:00:00.000Z",
 		};
 
-		// Apply Resorption II (50%)
-		handleResorptionSelect(currentState, 50);
+		const flags = toothDataToGate0Flags(primaryTooth54);
+		assert.equal(flags.missing, false);
+		assert.equal(flags.caries, true, "Crown caries layer must be preserved alongside root resorption");
+		assert.equal(flags.periapicalCondition, "resorption");
+		assert.equal(flags.rootResorptionStage, 50, "Root resorption stage must be 50%");
 
-		assert.equal(currentState, "Caries", "Crown pathology must be preserved!");
-		assert.equal(resorptionStage, 50, "Root resorption stage must be 50%");
+		const updatedTeeth = applyUpdatedStatesToTeeth([primaryTooth54], [54], "Pulpitis");
+		assert.equal(updatedTeeth[0]?.state, "Pulpitis", "Crown pathology transition must keep Pulpitis");
+		assert.equal(updatedTeeth[0]?.rootResorptionStage, 50, "Transition must preserve root resorption stage");
+
+		const merged = mergeTeethWithLocalCache(
+			[primaryTooth54],
+			[{ toothNumber: 54, state: "Caries", updatedAt: "2026-10-01T10:00:00.000Z" }],
+		);
+		assert.equal(merged[0]?.state, "Caries");
+		assert.equal(merged[0]?.rootResorptionStage, 50);
 	});
 
 	it("[PED-03]: physical succession of primary tooth 51 activates permanent successor 11", () => {

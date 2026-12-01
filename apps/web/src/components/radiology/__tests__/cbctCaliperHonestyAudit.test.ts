@@ -189,7 +189,23 @@ describe("Wave 28 Domain 2 — Alveolar Ridge Honesty & Zero-Falsification Audit
 		};
 
 		it("handles exportPdfImplantReport safely with unmeasured ridge without error", () => {
-			assert.doesNotThrow(() => {
+			let printedHtml = "";
+			let docClosed = false;
+			const origOpen = window.open;
+			window.open = (() => ({
+				document: {
+					open() {},
+					write(html: string) {
+						printedHtml += html;
+					},
+					close() {
+						docClosed = true;
+					},
+				},
+				focus() {},
+				print() {},
+			})) as unknown as typeof window.open;
+			try {
 				exportPdfImplantReport({
 					targetTooth: 36,
 					currentImplantPose: TEST_IMPLANT_POSE,
@@ -210,11 +226,32 @@ describe("Wave 28 Domain 2 — Alveolar Ridge Honesty & Zero-Falsification Audit
 						clinicalMessageRu: "Безопасная зона",
 					},
 				});
-			});
+				assert.equal(docClosed, true);
+				assert.equal(printedHtml.includes("Аудит Пациент"), true);
+				assert.equal(printedHtml.includes("Не измерялась (—)"), true);
+			} finally {
+				window.open = origOpen;
+			}
 		});
 
 		it("handles exportPdfImplantReport with activeCaliper measurement", () => {
-			assert.doesNotThrow(() => {
+			let printedHtml = "";
+			let docClosed = false;
+			const origOpen = window.open;
+			window.open = (() => ({
+				document: {
+					open() {},
+					write(html: string) {
+						printedHtml += html;
+					},
+					close() {
+						docClosed = true;
+					},
+				},
+				focus() {},
+				print() {},
+			})) as unknown as typeof window.open;
+			try {
 				exportPdfImplantReport({
 					targetTooth: 36,
 					currentImplantPose: TEST_IMPLANT_POSE,
@@ -236,7 +273,12 @@ describe("Wave 28 Domain 2 — Alveolar Ridge Honesty & Zero-Falsification Audit
 					},
 					activeCaliper: MOCK_CALIPER,
 				});
-			});
+				assert.equal(docClosed, true);
+				assert.equal(printedHtml.includes("13.5 мм"), true);
+				assert.equal(printedHtml.includes("6.8 мм"), true);
+			} finally {
+				window.open = origOpen;
+			}
 		});
 	});
 

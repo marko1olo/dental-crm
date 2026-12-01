@@ -376,7 +376,7 @@ describe("Statutory Dental Laboratory Work Order & Tracking Studio Suite (Canoni
 	});
 
 	describe("11. Shade Fidelity & Anatomical Optics Presets (VITA Classical, Bleach, 3D-Master, Translucency, Stump ND1-ND9)", () => {
-		it("accurately preserves VITA Classical, Bleach, and 3D-Master shades with stump preparation", () => {
+		it("accurately preserves VITA Classical, Bleach, and 3D-Master shades with stump preparation through mapper", () => {
 			const orderClassical: DentalLabOrderData = {
 				id: "ztl-shade-1",
 				orderNumber: "ЗТЛ-SHADE-1",
@@ -396,9 +396,12 @@ describe("Statutory Dental Laboratory Work Order & Tracking Studio Suite (Canoni
 				priceRub: 18000,
 			};
 
-			assert.equal(orderClassical.colorVita, "A2");
-			assert.equal(orderClassical.shadeStump, "ND2");
-			assert.equal(orderClassical.translucency, "HT");
+			const wfClassical = mapRawApiOrderToWorkflowOrder(orderClassical, 0, "pat-1", "Орлов Виктор");
+			assert.equal(wfClassical.shadeCode, "A2");
+			assert.equal(wfClassical.shadeSystem, "classical");
+			assert.equal(wfClassical.stumpShadeCode, "ND2");
+			assert.equal(wfClassical.translucency, "HT");
+			assert.equal(wfClassical.financials.patientPriceTotalKopecks, 1800000);
 
 			const order3d: DentalLabOrderData = {
 				id: "ztl-shade-2",
@@ -421,14 +424,15 @@ describe("Statutory Dental Laboratory Work Order & Tracking Studio Suite (Canoni
 				priceRub: 22000,
 			};
 
-			assert.equal(order3d.colorVita, "2M2");
-			assert.equal(order3d.shadeSystem, "3d_master");
-			assert.equal(order3d.translucency, "UTML");
-			assert.equal(order3d.mamelons, true);
-			assert.equal(order3d.opalescence, true);
+			const wf3d = mapRawApiOrderToWorkflowOrder(order3d, 1, "pat-2", "Орлова Анна");
+			assert.equal(wf3d.shadeCode, "2M2");
+			assert.equal(wf3d.shadeSystem, "3d_master");
+			assert.equal(wf3d.stumpShadeCode, "ND1");
+			assert.equal(wf3d.translucency, "MT");
+			assert.equal(wf3d.financials.patientPriceTotalKopecks, 2200000);
 		});
 
-		it("preserves bleach shades and multi-zone stratification specifications", () => {
+		it("preserves bleach shades and multi-tooth split pricing across partial delivery", () => {
 			const orderBleach: DentalLabOrderData = {
 				id: "ztl-shade-3",
 				orderNumber: "ЗТЛ-SHADE-3",
@@ -440,15 +444,19 @@ describe("Statutory Dental Laboratory Work Order & Tracking Studio Suite (Canoni
 				material: "emax_press",
 				colorVita: "BL2",
 				shadeSystem: "bleach",
+				toothFdi: "12, 11, 21, 22",
 				teeth: [12, 11, 21, 22],
 				selectedTeeth: [12, 11, 21, 22],
 				patientPriceKopecks: 8000000,
 				priceRub: 80000,
 			};
 
-			assert.equal(orderBleach.colorVita, "BL2");
-			assert.equal(orderBleach.shadeSystem, "bleach");
-			assert.equal(orderBleach.teeth?.length, 4);
+			const wfBleach = mapRawApiOrderToWorkflowOrder(orderBleach, 2, "pat-3", "Соколова Екатерина");
+			assert.equal(wfBleach.shadeCode, "BL2");
+			assert.equal(wfBleach.shadeSystem, "bleach");
+			assert.deepEqual(wfBleach.selectedTeeth, [12, 11, 21, 22]);
+			assert.equal(wfBleach.financials.unitsCount, 4);
+			assert.equal(wfBleach.financials.patientPriceTotalKopecks, 8000000);
 		});
 	});
 

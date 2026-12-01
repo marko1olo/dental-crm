@@ -39,7 +39,9 @@ export function useImagingDicomweb({
 		setIsDicomwebLoading(true);
 		setDicomwebLoadProgress("Подключение к DICOMweb WADO-RS...");
 		try {
-			const apiBase = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+			const apiBase = (typeof import.meta !== "undefined" && import.meta.env && typeof import.meta.env.VITE_API_URL === "string"
+				? import.meta.env.VITE_API_URL
+				: "").replace(/\/+$/, "");
 			let studyUid = (selectedImagingStudy.dicomStudyUid ?? selectedImagingStudy.studyInstanceUid ?? selectedImagingStudy.studyUid) ?? undefined;
 			let seriesUid = (selectedImagingStudy.dicomSeriesUid ?? selectedImagingStudy.seriesInstanceUid ?? selectedImagingStudy.seriesUid) ?? undefined;
 

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { AuditTrailHubModal } from '../AuditTrailHubModal';
+import { getInitialAuditTrailDemoData } from '../auditTrail/tamperProofHashChain';
 import {
 	mapRawToAuditEntryParams,
 	formatAuditDateTime,
@@ -14,8 +17,28 @@ import {
 } from '../auditTrailHubModalModules/auditConstants';
 
 describe('AuditTrailHubModal Decomposed Module Parity', () => {
-	it('exports AuditTrailHubModal as a valid functional component', () => {
-		assert.strictEqual(typeof AuditTrailHubModal, 'function');
+	it('renders AuditTrailHubModal closed and open states with real cryptographic audit entries', () => {
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(AuditTrailHubModal, {
+				isOpen: false,
+				onClose: () => {},
+			}),
+		);
+		assert.strictEqual(closedHtml, '');
+
+		const entries = getInitialAuditTrailDemoData();
+		const openHtml = renderToStaticMarkup(
+			React.createElement(AuditTrailHubModal, {
+				isOpen: true,
+				onClose: () => {},
+				initialEntries: entries,
+			}),
+		);
+		assert.strictEqual(openHtml.includes('audit-modal-container'), true);
+		assert.strictEqual(openHtml.includes('Журнал аудита доступа и безопасности ПДн'), true);
+		assert.strictEqual(openHtml.includes('Безопасность персональных данных'), true);
+		assert.strictEqual(openHtml.includes('Смирнов А. В.'), true);
+		assert.strictEqual(openHtml.includes('Калашников Дмитрий Михайлович'), true);
 	});
 
 	it('maps raw audit events accurately to 152-FZ parameters', () => {

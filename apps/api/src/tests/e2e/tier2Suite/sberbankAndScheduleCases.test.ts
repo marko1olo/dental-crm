@@ -9,7 +9,11 @@ import {
 	sberbankTransactions,
 	visits,
 } from "../../../db/schema.js";
-import { verifySberbankChecksum } from "../../../routes/sberbankRoutes/index.js";
+import {
+	registerSberbankWebhookRoutes,
+	verifySberbankChecksum,
+} from "../../../routes/sberbankRoutes/index.js";
+import { createTenantTestApp } from "../../support/tenantTestApp.js";
 import {
 	fixtureUuid,
 	withFixtureTenant,
@@ -51,7 +55,15 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(verified, true);
 		});
 
-		it("4.2 rejects webhook missing checksum with 400 Bad Request or 401 Unauthorized", async () => {
+		it("4.2 rejects webhook missing checksum with 400 MissingChecksum", async () => {
+			assert.equal(
+				verifySberbankChecksum(
+					{ orderId: "sber-missing-checksum", status: "success", amount: "100000" },
+					SBER_SECRET,
+					"",
+				),
+				false,
+			);
 			const res = await ctx.app.inject({
 				method: "POST",
 				url: "/api/sberbank/webhook",
@@ -61,7 +73,12 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					amount: "100000",
 				},
 			});
-			assert.ok(res.statusCode === 400 || res.statusCode === 401);
+			assert.equal(res.statusCode, 400);
+			const body: unknown = res.json();
+			assert.equal(typeof body === "object" && body !== null && "error" in body, true);
+			if (typeof body === "object" && body !== null && "error" in body) {
+				assert.equal(body.error, "MissingChecksum");
+			}
 		});
 
 		it("4.3 handles failed payment status without creating positive paid payment record", async (context) => {
@@ -73,7 +90,7 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					orderId,
-					amountKopecks: 200000n,
+					amountKopecks: 200000,
 					status: "pending",
 				});
 			});
@@ -122,7 +139,7 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					orderId,
-					amountKopecks: 150000n,
+					amountKopecks: 150000,
 					status: "pending",
 				});
 			});
@@ -141,12 +158,26 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(foreignTx.length, 0);
 		});
 
-		it("4.5 rejects non-POST HTTP methods to webhook route with 404 or 405", async () => {
+		it("4.5 rejects non-POST HTTP methods to webhook route with 404", async () => {
 			const res = await ctx.app.inject({
 				method: "GET",
 				url: "/api/sberbank/webhook",
 			});
-			assert.ok(res.statusCode === 404 || res.statusCode === 405);
+			assert.equal(res.statusCode, 404);
+
+			const isolatedApp = createTenantTestApp();
+			try {
+				await registerSberbankWebhookRoutes(isolatedApp);
+				await isolatedApp.ready();
+				const putRes = await isolatedApp.inject({
+					method: "PUT",
+					url: "/api/sberbank/webhook",
+					payload: { orderId: "sber-put-test", status: "success" },
+				});
+				assert.equal(putRes.statusCode, 404);
+			} finally {
+				await isolatedApp.close();
+			}
 		});
 	});
 
