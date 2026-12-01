@@ -586,10 +586,10 @@ if (staleDebt.length > 0) {
 
 if (ranked.length > 0 || rankedLight.length > 0) {
 	console.error(
-		"\nКак закрывать. Объявить токен в канонической палитре\n" +
-			'  apps/web/src/styles/dente-redesign.css — блоки :root/[data-theme="light"],\n' +
-			'  [data-theme="dark"], [data-theme="night"], чтобы значение было во всех трёх темах,\n' +
-			"или псевдонимом к существующему токену в apps/web/src/styles/token-aliases.css,\n" +
+		"\nКак закрывать. Объявить токен в каноническом SSOT\n" +
+			'  apps/web/src/styles/layers/01-tokens.css — блоки :root, :root[data-theme="light"],\n' +
+			'  :root[data-theme="dark"], :root[data-theme="night"], чтобы значение было во всех темах,\n' +
+			"или добавить семантический алиас в :root этого же файла,\n" +
 			"либо, если имя лишнее, заменить его на существующий токен по месту использования.\n" +
 			"Запас `var(--x, значение)` закрывает конкретное вхождение, но не остальные:\n" +
 			"проверка считает запас по каждому месту отдельно, потому что так работает и CSS.\n" +

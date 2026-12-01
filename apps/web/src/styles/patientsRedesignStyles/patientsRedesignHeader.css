@@ -78,12 +78,12 @@
 	display: inline-flex; align-items: center; justify-content: center;
 	gap: 6px; height: 36px; min-height: 36px; padding: 0 0.875rem;
 	font-weight: 600; font-size: 0.8125rem; border-radius: 12px;
-	white-space: nowrap; background: var(--primary); color: var(--paper);
+	white-space: nowrap; background: var(--primary); color: #ffffff;
 	transition: all 0.15s ease;
 }
 
 .patients-new-patient-btn:hover {
-	background: var(--primary-strong);
+	background: var(--primary-hover);
 }
 
 /* Dark and High Contrast Theme Invariants */

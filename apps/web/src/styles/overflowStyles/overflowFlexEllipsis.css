@@ -41,6 +41,22 @@
 	padding-left: 38px !important;
 }
 
+@media (max-width: 768px) {
+	/* Мобильный Thumb Zone: гарантированный таргет >= 44px для фильтров пайплайна (Apple HIG 8ze) */
+	.dente-search-wrap .pipeline-search-input,
+	[data-testid="pipeline-doctor-filter-select"],
+	[data-testid="pipeline-stage-filter-reset"] {
+		min-height: 44px !important;
+		height: 44px !important;
+	}
+
+	/* На мобильном пайплайне (<= 768px) скрываем плавающий FAB ИИ, чтобы не перекрывать empty-state CTA и карточки */
+	body:has([data-testid="pipeline-mobile-floating-thumb-bar"]) .copilot-trigger-btn,
+	body:has([data-testid="pipeline-global-empty-state"]) .copilot-trigger-btn {
+		display: none !important;
+	}
+}
+
 .truncate-cell,
 .flex-ellipsis {
 	min-width: 0;

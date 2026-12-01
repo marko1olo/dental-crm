@@ -3,12 +3,16 @@
    Desktop Master-Detail grid, panel containers and widget layout.
    ========================================================================== */
 
-.patients-panel {
+.patients-panel,
+#patients.patients-panel {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	padding: 8px 16px 24px 16px;
-	background: var(--bg);
+	padding: 0 0 80px 0;
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
 	min-height: 100vh;
 	color: var(--ink);
 	scroll-margin-top: 68px;

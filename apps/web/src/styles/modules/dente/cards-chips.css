@@ -88,7 +88,7 @@
 }
 [data-theme="dark"] .clickable-card svg,
 [data-theme="night"] .clickable-card svg {
-	color: var(--teal);
+	color: var(--teal-text, var(--teal-2, #2dd4bf));
 }
 .tile-meta {
 	font-size: 12px;

@@ -547,7 +547,7 @@ function wcagContrastRatio(hex1, hex2) {
 
 function extractCssThemeVars(cssText, blockMarker) {
 	const idx = cssText.indexOf(blockMarker);
-	assert.ok(idx >= 0, `Не найден блок темы ${blockMarker} в dente/tokens.css`);
+	assert.ok(idx >= 0, `Не найден блок темы ${blockMarker} в layers/01-tokens.css`);
 	const openBrace = cssText.indexOf("{", idx);
 	const closeBrace = cssText.indexOf("}", openBrace);
 	const block = cssText.slice(openBrace + 1, closeBrace);
@@ -558,8 +558,8 @@ function extractCssThemeVars(cssText, blockMarker) {
 	return vars;
 }
 
-test("Математический WCAG 2.1 контроль палитры tokens.css (Light и Dark темы)", () => {
-	const tokensPath = join(stylesDirectory, "modules", "dente", "tokens.css");
+test("Математический WCAG 2.1 контроль палитры 01-tokens.css (Light и Dark темы)", () => {
+	const tokensPath = join(stylesDirectory, "layers", "01-tokens.css");
 	const css = readFileSync(tokensPath, "utf8");
 	const light = extractCssThemeVars(css, ':root[data-theme="light"]');
 	const dark = extractCssThemeVars(css, ':root[data-theme="dark"]');
@@ -587,9 +587,9 @@ test("Математический WCAG 2.1 контроль палитры toke
 		);
 	}
 
-	const darkTealOnWhiteCr = wcagContrastRatio(dark["--teal"], "#ffffff");
+	const darkAccentTextOnWhiteCr = wcagContrastRatio(dark["--accent-text"], "#ffffff");
 	assert.ok(
-		darkTealOnWhiteCr < 4.5,
-		`Dark --teal (${dark["--teal"]}) даёт CR=${darkTealOnWhiteCr.toFixed(2)} с #ffffff — именно поэтому bg-[var(--teal)] на кнопках запрещён в DENTE!`,
+		darkAccentTextOnWhiteCr < 4.5,
+		`Dark --accent-text (${dark["--accent-text"]}) даёт CR=${darkAccentTextOnWhiteCr.toFixed(2)} с #ffffff — именно поэтому неоновый циан запрещён как фон кнопок в DENTE!`,
 	);
 });

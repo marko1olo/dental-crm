@@ -186,7 +186,7 @@ function checkCssFile(filePath) {
 	const relPath = relative(repoRoot, filePath).replace(/\\/g, "/");
 
 	// Canonical definitions themselves are exempt from self-linting
-	if (relPath.endsWith("canonicalButtons.css") || relPath.endsWith("token-aliases.css")) {
+	if (relPath.endsWith("canonicalButtons.css") || relPath.endsWith("layers/01-tokens.css")) {
 		return violations;
 	}
 

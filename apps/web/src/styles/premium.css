@@ -4,9 +4,6 @@
  * Apple iOS / macOS HIG Surfaces & Glassmorphism
  */
 
-@import "./premiumStyles/premiumThemeOverrides.css";
-@import "./premiumStyles/premiumThemePastels.css";
-@import "./premiumStyles/premiumThemeDeepPalettes.css";
 @import "./premiumStyles/premiumGlassAndGradients.css";
 @import "./premiumStyles/premiumBordersAndShadows.css";
 @import "./premiumStyles/premiumCardSurfaces.css";

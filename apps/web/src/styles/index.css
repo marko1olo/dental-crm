@@ -1,0 +1,54 @@
+/* ==========================================================================
+   DENTE CRM — CANONICAL 6-LAYER CSS DAG ENTRY (apps/web/src/styles/index.css)
+   Compliance: Wave F2-A, Design System 1.0, Mandates 8am, 8ze, 8al, 8t
+   Cascade priority (lowest -> highest):
+     1. tokens      — Single SSOT color/spacing/z-index tokens & 10 themes
+     2. base        — Resets, box-sizing, typography, reduced-motion, low-spec
+     3. legacy      — Remaining transitional domain & view stylesheets
+     4. components  — UI Kit primitives & DataViz Chart System 1.0 tokens
+     5. utilities   — Tailwind v4 utility classes (strictly above legacy)
+     6. overrides   — Contrast, overflow, touch (<=768px), dark/print/low-spec
+   ========================================================================== */
+
+@layer tokens, base, legacy, components, utilities, overrides;
+
+/* ── 1. TOKENS ────────────────────────────────────────────────────────────── */
+@import "./layers/01-tokens.css" layer(tokens);
+
+/* ── 2. BASE ──────────────────────────────────────────────────────────────── */
+@import "./layers/02-base.css";
+
+/* ── 3. LEGACY TRANSITIONAL STYLESHEETS ──────────────────────────────────── */
+@import "./main.css" layer(legacy);
+@import "./shadow-analyst.css" layer(legacy);
+@import "./modules/patients.css" layer(legacy);
+@import "./patients-redesign.css" layer(legacy);
+@import "./premium.css" layer(legacy);
+@import "./dente-redesign.css" layer(legacy);
+@import "./modules/header.css" layer(legacy);
+@import "./modules/documents.css" layer(legacy);
+@import "../styles.css" layer(legacy);
+@import "./modules/mobile-touch.css" layer(legacy);
+@import "./modules/mobile-inventory.css" layer(legacy);
+@import "./modules/mobile-doctor-payout.css" layer(legacy);
+@import "./dente-operations.css" layer(legacy);
+@import "./themes.css" layer(legacy);
+@import "./onboarding-wizard.css" layer(legacy);
+@import "./guided-tour.css" layer(legacy);
+
+/* ── 4. COMPONENTS (UI KIT & DATAVIZ) ─────────────────────────────────────── */
+@import "../components/ui/uiPrimitives.css" layer(components);
+@import "../components/ui/charts/chartsTokens.css" layer(components);
+@import "../components/schedule/roster/doctorShiftRoster.css" layer(components);
+@import "../components/schedule/chairSchedule.css" layer(components);
+@import "../components/catalog/pricelist/servicePricelist.css" layer(components);
+
+/* ── 5. UTILITIES (TAILWIND v4) ───────────────────────────────────────────── */
+@import "./tailwind.css";
+
+/* ── 6. OVERRIDES (CONTRAST, OVERFLOW, TOUCH, LOW-SPEC, PRINT IMMUNITY) ─── */
+@import "./touch-targets.css" layer(overrides);
+@import "./overflow-fixes.css" layer(overrides);
+@import "./contrast-fixes.css" layer(overrides);
+@import "./theme-overrides.css" layer(overrides);
+@import "./low-spec-hardware.css" layer(overrides);

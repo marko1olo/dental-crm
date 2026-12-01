@@ -63,7 +63,7 @@ html.dark .sidebar .nav-item:hover,
 html.dark .sidebar .nav-item.active,
 .dark .sidebar .nav-item.active {
 	background: var(--teal-soft, rgba(45, 212, 191, 0.16)) !important;
-	color: var(--teal, #2dd4bf) !important;
+	color: var(--teal-text, var(--teal-2, #2dd4bf)) !important;
 }
 
 .brand-mark {
@@ -144,7 +144,7 @@ html.dark .sidebar .nav-item.active,
 }
 [data-theme="dark"] .nav-item.active,
 [data-theme="night"] .nav-item.active {
-	color: var(--teal);
+	color: var(--teal-text, var(--teal-2, #2dd4bf));
 }
 .nav-item svg {
 	width: 19px;
@@ -238,7 +238,7 @@ html.dark .sidebar .nav-item:hover .nav-copy small,
 [data-theme="night"] .sidebar .nav-item.active .nav-copy small,
 html.dark .sidebar .nav-item.active .nav-copy small,
 .dark .sidebar .nav-item.active .nav-copy small {
-	color: var(--teal, #2dd4bf) !important;
+	color: var(--teal-text, var(--teal-2, #2dd4bf)) !important;
 }
 
 /* Компактная клиническая плотность на экранах высотой <= 960px */

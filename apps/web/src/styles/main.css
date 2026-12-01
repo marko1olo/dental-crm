@@ -1,5 +1,3 @@
-@import './tokens.css';
-@import "./base.css";
 @import "./auth.css";
 @import "./components.css";
 @import "./modules/modals.css";
@@ -17,7 +15,6 @@
 @import "../components/copilot/actionStyles/actionConfirm.css";
 @import "../components/inventory/writeoff/clinicalWriteoff.css";
 @import "../components/visit/VisitAnamnesisTab.css";
-@import "../components/radiology/mobileRadiology.css";
 @import "./modules/boot-state.css";
 @import "./modules/legacy-shell.css";
 @import "./modules/workspace-continuity.css";
@@ -27,11 +24,6 @@
 @import "../components/payroll/doctorPayroll.css";
 @import "./modules/shift-dashboard.css";
 @import "./modules/imaging-viewer.css";
-@import "./modules/imaging-mpr.css";
-@import "./modules/ct-planning.css";
-@import "./modules/dicom-capabilities.css";
-@import "./modules/dicom-workstation.css";
-@import "./modules/mpr-crosshairs.css";
 @import "./modules/protocol-rules.css";
 @import "./modules/pricelist-recognition.css";
 @import "./modules/speech-gateway.css";

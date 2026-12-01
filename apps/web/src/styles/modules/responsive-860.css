@@ -344,41 +344,39 @@
 	}
 
 	.finance-summary-grid {
-		display: grid !important;
-		grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-		gap: 4px !important;
-		padding: 6px !important;
-		margin-bottom: 6px !important;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+		padding: 0;
+		margin-bottom: 8px;
 	}
 
 	.finance-summary-grid article {
-		min-height: 48px !important;
-		max-height: none !important;
-		padding: 4px 6px !important;
-		gap: 1px !important;
+		min-height: 64px;
+		max-height: none;
+		padding: 10px 12px;
+		gap: 4px;
 	}
 
 	.finance-summary-grid span {
-		font-size: 10px !important;
-		line-height: 1.1 !important;
+		font-size: 12px;
+		line-height: 1.35;
 	}
 
 	.finance-summary-grid strong {
-		font-size: 14px !important;
-		line-height: 1.15 !important;
+		font-size: 16px;
+		line-height: 1.25;
 	}
 
 	.finance-summary-grid p {
-		font-size: 9.5px !important;
-		line-height: 1.25 !important;
-		white-space: normal !important;
-		word-break: break-word !important;
-		overflow: hidden !important;
-		text-overflow: clip !important;
+		font-size: 12px;
+		line-height: 1.35;
+		white-space: normal;
+		word-break: break-word;
 	}
 
 	.finance-summary-grid .finance-tax-deduction-card {
-		padding-bottom: 4px !important;
+		padding-bottom: 10px;
 	}
 
 	/* PaymentCapture mobile above-the-fold squeeze (T.A.R.S. Mandate 8p & 8c Hot Path) */

@@ -13,7 +13,7 @@
 	border-top: 1px solid var(--line);
 	padding: 8px 10px;
 	padding-bottom: max(12px, env(safe-area-inset-bottom, 14px));
-	z-index: 100001;
+	z-index: 35;
 	box-sizing: border-box;
 	display: flex;
 	align-items: center;
@@ -21,7 +21,7 @@
 	overflow-x: clip;
 }
 
-body:has(.dente-mobile-tab-bar) .mobile-inventory-bottom-bar {
+body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-inventory-bottom-bar {
 	bottom: calc(56px + env(safe-area-inset-bottom, 0px));
 	padding-bottom: 8px;
 }

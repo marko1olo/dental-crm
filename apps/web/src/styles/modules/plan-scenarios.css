@@ -87,39 +87,50 @@
 
 .finance-empty-state {
 	align-items: center;
-	background: var(--paper-strong);
-	border: 1px solid var(--line);
-	border-left: 5px solid var(--teal);
+	background: transparent;
+	border: none;
+	border-left: none;
 	border-radius: 8px;
 	color: var(--ink);
-	display: grid;
-	gap: 10px;
-	grid-template-columns: auto minmax(0, 1fr);
-	min-height: 88px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	text-align: center;
+	gap: 8px;
+	min-height: 80px;
 	min-width: 0;
 	max-width: 100%;
-	padding: 12px;
+	padding: 16px 12px;
+}
+
+.service-catalog-strip > .finance-empty-state {
+	grid-column: 1 / -1;
+	background: var(--paper);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	padding: 20px 16px;
 }
 
 .finance-empty-state svg {
 	color: var(--teal);
 	height: 20px;
 	width: 20px;
+	flex-shrink: 0;
 }
 
 .finance-empty-state p {
 	color: var(--muted);
 	font-size: 13px;
-	font-weight: 600;
+	font-weight: 500;
+	line-height: 1.4;
 	margin: 0;
 	min-width: 0;
+	max-width: 48ch;
 	overflow-wrap: anywhere;
 }
 
 .finance-empty-state .text-button {
 	color: var(--teal);
-	grid-column: 2;
-	justify-self: start;
 }
 
 .clinical-rule-panel {

@@ -295,7 +295,7 @@ html.dark .document-package-item-sub {
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark)
 	.text-\[var\(--primary\)\]:not(.bg-\[var\(--primary\)\]) {
-	color: var(--teal, #2dd4bf) !important;
+	color: var(--teal-text, var(--teal-2, #2dd4bf)) !important;
 }
 
 /* DENTE Palette chair high contrast override for Olive badge (WCAG AAA) */

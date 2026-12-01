@@ -46,21 +46,21 @@
 
 .visit-subtab-btn.active {
 	background: var(--paper, #ffffff);
-	color: var(--primary, #0d9488);
+	color: var(--ink, #111827);
 	font-weight: 600;
-	border: 1.5px solid var(--primary, #0d9488);
-	box-shadow: inset 0 -2px 0 var(--primary, #0d9488), 0 1px 2px rgba(13, 148, 136, 0.1);
+	border: 1.5px solid var(--primary, #0f766e);
+	box-shadow: inset 0 -2px 0 var(--primary, #0f766e), 0 1px 2px rgba(15, 118, 110, 0.1);
 }
 
 .visit-subtab-btn.active:hover {
 	background: var(--paper, #ffffff);
-	border: 1.5px solid var(--primary, #0d9488);
-	box-shadow: inset 0 -2px 0 var(--primary, #0d9488), 0 1px 4px rgba(13, 148, 136, 0.15);
+	border: 1.5px solid var(--primary, #0f766e);
+	box-shadow: inset 0 -2px 0 var(--primary, #0f766e), 0 1px 4px rgba(15, 118, 110, 0.15);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="ocean"], [data-theme="emerald"], html.dark) .visit-subtab-btn {
 	background: transparent;
-	color: var(--ink-muted, var(--muted, #94a3b8));
+	color: var(--ink-muted, var(--muted, #cbd5e1));
 	border: 1px solid transparent;
 }
 
@@ -72,15 +72,15 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="ocean"], [data-theme="emerald"], html.dark) .visit-subtab-btn.active {
-	background: var(--paper, #1e293b);
-	color: var(--primary, #14b8a6);
+	background: var(--paper-strong, #13201e);
+	color: var(--ink, #f8fafc);
 	font-weight: 600;
-	border: 1.5px solid var(--primary, #14b8a6);
-	box-shadow: inset 0 -2px 0 var(--primary, #14b8a6), 0 1px 4px rgba(0, 0, 0, 0.4);
+	border: 1.5px solid var(--primary, #0f766e);
+	box-shadow: inset 0 -2px 0 var(--primary, #0f766e), 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="ocean"], [data-theme="emerald"], html.dark) .visit-subtab-btn.active:hover {
-	background: var(--paper, #1e293b);
-	border: 1.5px solid var(--primary, #14b8a6);
-	box-shadow: inset 0 -2px 0 var(--primary, #14b8a6), 0 1px 6px rgba(0, 0, 0, 0.5);
+	background: var(--paper-strong, #13201e);
+	border: 1.5px solid var(--primary, #0f766e);
+	box-shadow: inset 0 -2px 0 var(--primary, #0f766e), 0 1px 6px rgba(0, 0, 0, 0.5);
 }

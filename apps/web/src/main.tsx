@@ -14,36 +14,7 @@ import { useThemeStore } from "./store/themeStore";
 import { parseCbctStudioRoute, parseCephStudioRoute } from "./utils/runtimeRouter";
 import { logger } from "./utils/logger";
 
-import "./styles/tailwind.css";
-import "./styles/main.css";
-import "./styles/shadow-analyst.css";
-import "./styles/modules/patients.css";
-import "./styles/patients-redesign.css";
-import "./styles/premium.css";
-import "./styles/dente-redesign.css";
-import "./styles/modules/header.css";
-import "./styles/modules/documents.css";
-import "./styles.css";
-import "./styles/token-aliases.css";
-import "./styles/touch-targets.css";
-import "./styles/modules/mobile-touch.css";
-import "./styles/modules/mobile-inventory.css";
-import "./styles/modules/mobile-doctor-payout.css";
-import "./styles/overflow-fixes.css";
-import "./styles/contrast-fixes.css";
-import "./styles/dente-operations.css";
-import "./styles/themes.css";
-import "./styles/theme-overrides.css";
-import "./components/schedule/roster/doctorShiftRoster.css";
-import "./components/schedule/chairSchedule.css";
-import "./components/catalog/pricelist/servicePricelist.css";
-import "./components/sanpin/sanpin.css";
-import "./components/radiology/rvgCapture.css";
-import "./components/radiology/hotFolderIntake.css";
-import "./components/radiology/tuner/cbctTunerStyles.css";
-import "./styles/low-spec-hardware.css";
-import "./styles/onboarding-wizard.css";
-import "./styles/guided-tour.css";
+import "./styles/index.css";
 
 const AppShell = lazyWithRetry(() => import("./AppShell").then((m) => ({ default: m.AppShell })));
 

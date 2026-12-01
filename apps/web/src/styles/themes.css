@@ -1,16 +1,101 @@
 /* ==========================================================================
-   DENTE CRM — CANONICAL THEMES RE-EXPORT & ATMOSPHERIC BRIDGE (themes.css)
-   ==========================================================================
-   Authority: .agents/DESIGNER_VISUAL_INQUISITION_BIBLE.md & THE_HAMMER_MASTER_PROMPT.md
-   
-   Re-exports the 10 DENTE themes, atmospheric backgrounds, and glass elevation
-   tokens from theme.css, and guarantees unified surface and shadow tokens.
+   DENTE CRM — ATMOSPHERIC SURFACE & GLASS ELEVATION LAYER (themes.css)
+   Folded from legacy theme.css into the 6-layer CSS DAG (Packet F2-A).
+   Tokens (--mesh-bg, --card-glass, etc.) live in styles/layers/01-tokens.css.
    ========================================================================== */
 
-@import "../theme.css";
+.app-shell.dente-redesign,
+.webkit-grid-shell {
+	position: relative;
+	z-index: 1;
+	background: transparent;
+	background-color: transparent;
+	background-image: none;
+	transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
 
-:root {
-	--shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+.app-shell.dente-redesign .workspace,
+.webkit-shell-content {
+	background: transparent;
+}
+
+.topbar,
+.workspace-topbar,
+.webkit-shell-header {
+	background: var(--header-glass);
+	backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
+	-webkit-backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
+	border-bottom: 1px solid var(--glass-border);
+	box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.08);
+	transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar,
+.workspace-sidebar,
+.webkit-shell-sidebar {
+	background: var(--sidebar-glass);
+	backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
+	-webkit-backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
+	border-right: 1px solid var(--glass-border);
+	box-shadow: var(--glass-shadow);
+	transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.panel,
+.card,
+.section-card,
+.workspace-section,
+.schedule-panel,
+.patients-panel,
+.documents-panel,
+.visit-zone,
+.imaging-zone,
+.finance-zone,
+.marketing-zone,
+.settings-zone {
+	background: var(--card-glass);
+	backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
+	-webkit-backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
+	border: 1px solid var(--glass-border);
+	box-shadow: var(--glass-shadow);
+	border-radius: 14px;
+	color: var(--ink);
+	transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.schedule-cell,
+.schedule-slot-cell {
+	background: transparent;
+	transition: background-color 0.15s ease;
+}
+
+.schedule-cell-btn,
+.schedule-slot-empty,
+.schedule-empty-btn,
+.schedule-empty-slot-btn,
+.time-slot-empty,
+button[data-testid^="btn-slot-"] {
+	background-color: var(--slot-empty-bg);
+	border: 1px dashed var(--slot-empty-border);
+	color: var(--muted);
+	border-radius: 8px;
+	font-weight: 500;
+	transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+}
+
+.schedule-cell-btn:hover,
+.schedule-slot-empty:hover,
+.schedule-empty-btn:hover,
+.schedule-empty-slot-btn:hover,
+.time-slot-empty:hover,
+button[data-testid^="btn-slot-"]:hover {
+	background-color: var(--slot-hover-bg);
+	border-color: var(--teal);
+	border-style: solid;
+	color: var(--accent-text, var(--teal-text));
+	box-shadow: 0 0 12px var(--teal-soft);
 }
 
 :is(
@@ -22,5 +107,82 @@
 	[data-theme="cyber_xray"],
 	html.dark
 ) {
-	--shadow-lg: 0 16px 36px -6px rgba(0, 0, 0, 0.55), 0 0 1px var(--line);
+	:is(.bg-white, .bg-white\/80, .bg-white\/90, .bg-white\/95, [class*="bg-white"]):not(.premium-doc-sheet *):not(.print-paper-sheet *):not([data-paper-sheet] *):not(.emr043-a4-sheet *) {
+		background-color: var(--paper-strong);
+		color: var(--ink);
+	}
+
+	.modal-content,
+	.modal-panel,
+	.dialog-content,
+	.popover-content,
+	.dropdown-menu,
+	.context-menu {
+		background-color: var(--paper-strong);
+		color: var(--ink);
+		border-color: var(--line-strong);
+	}
+
+	input:not([type="checkbox"]):not([type="radio"]),
+	select,
+	textarea {
+		background-color: var(--paper-strong);
+		color: var(--ink);
+		border-color: var(--line);
+	}
+
+	input::placeholder,
+	textarea::placeholder {
+		color: var(--muted);
+		opacity: 0.8;
+	}
+
+	table,
+	thead,
+	tbody,
+	tr,
+	th,
+	td {
+		border-color: var(--line);
+	}
+
+	th {
+		background-color: var(--paper-strong);
+		color: var(--ink-2);
+	}
+
+	tr:hover td {
+		background-color: var(--teal-surface);
+	}
+
+	.chip,
+	.badge,
+	.tag {
+		border-color: var(--line);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.app-shell.dente-redesign,
+	.webkit-grid-shell,
+	.topbar,
+	.sidebar,
+	.panel,
+	.card,
+	.dente-ambient-orb-top,
+	.dente-ambient-orb-bottom {
+		animation: none;
+		transition: none;
+	}
+}
+
+[data-low-spec-tier="true"] .app-shell.dente-redesign,
+[data-low-spec-tier="true"] .panel,
+[data-low-spec-tier="true"] .card,
+[data-low-spec-tier="true"] .topbar,
+[data-low-spec-tier="true"] .sidebar,
+[data-low-spec-tier="true"] .dente-theme-background-layer {
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	box-shadow: none;
 }

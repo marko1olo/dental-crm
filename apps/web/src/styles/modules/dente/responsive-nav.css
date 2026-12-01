@@ -211,7 +211,7 @@
 	}
 	[data-theme="dark"] .dnt-bottom-nav a.active,
 	[data-theme="night"] .dnt-bottom-nav a.active {
-		color: var(--teal);
+		color: var(--teal-text, var(--teal-2, #2dd4bf));
 	}
 	/* НИЖНИЙ ОТСТУП ЗАДАЁТСЯ РОВНО ОДИН РАЗ — колонке контента (см. §17).
      Здесь он НЕ задаётся второй раз, здесь снимается ЧУЖАЯ компенсация низа,

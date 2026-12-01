@@ -10,7 +10,7 @@
 	overscroll-behavior-x: contain;
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none !important;
-	padding: 8px 16px 8px 14px;
+	padding: 4px 12px;
 	margin: 0;
 	background: var(--paper);
 	width: 100%;
@@ -22,8 +22,8 @@
 }
 
 .mobile-inventory-chip {
-	height: 36px;
-	min-height: 36px;
+	height: 44px;
+	min-height: 44px;
 	min-width: 44px;
 	padding: 0 12px;
 	border-radius: 9999px;
@@ -56,17 +56,19 @@
 }
 
 .mobile-inventory-chip.active {
-	background: var(--teal) !important;
-	color: var(--on-teal, #ffffff) !important;
-	border-color: var(--teal) !important;
+	background: var(--teal-surface, rgba(13, 148, 136, 0.12)) !important;
+	color: var(--teal-text, var(--primary)) !important;
+	border-color: var(--primary, #0f766e) !important;
 	font-weight: 600;
-	box-shadow: 0 2px 6px rgba(20, 184, 166, 0.25);
+	box-shadow: none;
 }
 
 .mobile-inventory-chip-count {
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 700;
-	background: rgba(0, 0, 0, 0.08);
+	font-variant-numeric: tabular-nums;
+	background: var(--paper);
+	color: var(--ink-muted, var(--muted));
 	padding: 1px 6px;
 	border-radius: 9999px;
 	line-height: 1.2;
@@ -74,6 +76,6 @@
 }
 
 .mobile-inventory-chip.active .mobile-inventory-chip-count {
-	background: rgba(255, 255, 255, 0.25);
-	color: var(--on-teal, #ffffff);
+	background: var(--teal-soft, rgba(13, 148, 136, 0.18));
+	color: var(--teal-text, var(--primary));
 }

@@ -181,7 +181,7 @@
 }
 [data-theme="dark"] .status-flow-step.done,
 [data-theme="night"] .status-flow-step.done {
-	color: var(--teal);
+	color: var(--teal-text, var(--teal-2, #2dd4bf));
 }
 .status-flow-arrow {
 	color: var(--line-strong, #cbd5e1);
