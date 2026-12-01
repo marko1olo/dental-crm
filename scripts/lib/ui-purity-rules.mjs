@@ -71,6 +71,17 @@ export const UI_PURITY_RULE_KEYS = [
 	"browser_blocking_dialog",
 ];
 
+/**
+ * Migration ceilings (Wave F2-C): start at current codebase count and strictly ratchet down to 0
+ * as screens migrate onto @/components/ui primitives (`DenteButton`, `DenteVirtualTable`).
+ */
+export const UI_KIT_MIGRATION_RULE_KEYS = [
+	"raw_button_outside_ui_kit",
+	"raw_table_outside_ui_kit",
+];
+
+export const ALL_UI_PURITY_RULE_KEYS = [...UI_PURITY_RULE_KEYS, ...UI_KIT_MIGRATION_RULE_KEYS];
+
 function extractStaticStringsFromExpr(node, out = []) {
 	if (!node) return out;
 	if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -149,6 +160,12 @@ function collectJsxTextInside(elementNode) {
 export function scanTsxUiPurity(filePath, content) {
 	const scriptKind = filePath.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TSX;
 	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, scriptKind);
+	const normalizedPath = filePath.replace(/\\/g, "/");
+	const trackUiKitMigration =
+		normalizedPath.includes("/") &&
+		!/\.(?:test|spec)\.[jt]sx?$/i.test(normalizedPath) &&
+		!/(?:^|\/)components\/ui(?:\/|$)/.test(normalizedPath) &&
+		!/(?:^|\/)styles(?:\/|$)/.test(normalizedPath);
 	const findings = [];
 
 	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
@@ -201,6 +218,27 @@ export function scanTsxUiPurity(filePath, content) {
 				insideSegmented: ctx.insideSegmented || roleVal === "tablist" || /\b(?:dente-segmented-bar|segmented)\b/.test(classValue),
 				insidePrintSheet: ctx.insidePrintSheet || /\bprint-paper-sheet\b/.test(classValue),
 			};
+
+			// 0. Stage 2.3 UI Kit Migration Ratchet (raw <button> / <table> outside components/ui)
+			if (trackUiKitMigration && !nextCtx.insidePrintSheet) {
+				if (tagName === "button") {
+					push(
+						"raw_button_outside_ui_kit",
+						opening.getStart(sf),
+						"<button>",
+						classValue || "<button>",
+						"Сырой HTML <button> вне UI Kit. Замени на <DenteButton> из @/components/ui (Волна F2-C).",
+					);
+				} else if (tagName === "table") {
+					push(
+						"raw_table_outside_ui_kit",
+						opening.getStart(sf),
+						"<table>",
+						classValue || "<table>",
+						"Сырая HTML <table> вне UI Kit. Замени на <DenteVirtualTable> / список карточек из @/components/ui (Волна F2-C).",
+					);
+				}
+			}
 
 			// 1. Circus or Neon hex colors on interactive buttons
 			if (isInteractiveButton && classValue) {

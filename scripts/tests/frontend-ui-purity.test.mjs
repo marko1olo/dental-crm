@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { scanWebUiTree } from "../check-ui-purity.mjs";
-import { scanCssUiPurity, scanTsxUiPurity, UI_PURITY_RULE_KEYS } from "../lib/ui-purity-rules.mjs";
+import { ALL_UI_PURITY_RULE_KEYS, scanCssUiPurity, scanTsxUiPurity } from "../lib/ui-purity-rules.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..", "..");
@@ -135,13 +135,35 @@ test("TSX AST detector catches uppercase labels, hardcoded bg-white cards, segme
 	assert.ok(rules.has("browser_blocking_dialog"), "Must catch blocking window.confirm/alert dialogs");
 });
 
+test("UI Kit migration ratchet catches raw <button> and <table> in apps/web modules while sparing components/ui primitives and print sheets", () => {
+	const moduleSrc = `
+		import React from "react";
+		export function LegacyScheduleCard() {
+			return (
+				<div>
+					<table><tbody><tr><td>Слот</td></tr></tbody></table>
+					<button type="button">Записать</button>
+					<div className="print-paper-sheet"><table><tbody><tr><td>Печать</td></tr></tbody></table></div>
+				</div>
+			);
+		}
+	`;
+	const legacyHits = scanTsxUiPurity("apps/web/src/components/schedule/LegacyScheduleCard.tsx", moduleSrc);
+	const legacyRules = legacyHits.map((h) => h.rule);
+	assert.equal(legacyRules.filter((r) => r === "raw_button_outside_ui_kit").length, 1, "Must count raw <button> outside components/ui");
+	assert.equal(legacyRules.filter((r) => r === "raw_table_outside_ui_kit").length, 1, "Must count raw <table> outside components/ui and print sheet");
+
+	const uiKitHits = scanTsxUiPurity("apps/web/src/components/ui/DenteButton.tsx", `<button type="button">OK</button>`);
+	assert.equal(uiKitHits.length, 0, "Must ignore raw primitives implemented inside components/ui");
+});
+
 test("Live apps/web/src tree adheres strictly to ui-purity-baseline.json ceilings with zero regressions", () => {
 	assert.ok(existsSync(baselinePath), "Missing scripts/config/ui-purity-baseline.json");
 	const baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
 	const scan = scanWebUiTree();
 
 	const violations = [];
-	for (const rule of UI_PURITY_RULE_KEYS) {
+	for (const rule of ALL_UI_PURITY_RULE_KEYS) {
 		const actual = scan.counts[rule] || 0;
 		const limit = baseline.limits?.[rule] ?? 0;
 		if (actual > limit) {

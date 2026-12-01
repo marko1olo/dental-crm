@@ -58,7 +58,7 @@ flowchart TD
    - Критик классифицирует каждый дефект: это проблема **общей дизайн-системы** (`FOUNDATION`: токен, `canonicalButtons.css`, `AppTopBar`, глобальный CSS инпутов/модалок) или **локального компонента** (`DOMAIN_LOCAL`).
    - В Фазе 3А работает **строго 1 `Foundation Fixer`** ДО запуска доменных фиксеров. Он чинит корень проблемы в дизайн-системе, чтобы 5 доменных фиксеров не плодили 50 локальных `!important`-костылей и не перезаписывали общие CSS-файлы друг друга.
 2. **Двойное зрение критика (PNG + DOM X-Ray `.metrics.json`):**
-   - Коллектор для каждого скриншота снимает PNG **и** запускает `dom-xray-probe.mjs` прямо в браузере, сохраняя рядом `.metrics.json` с точными координатами и текстами: `horizontalOverflowPx`, `topChromeHeightPx`, `clippedTexts`, `undersizedTargets`, `primaryCtaCount`, `allCapsViolations`, `inputIconOverlaps`, `rawMachineLeaks`, `darkModeWhiteBlobs`, `overlappingControls`, `consoleErrors`.
+   - Коллектор для каждого скриншота снимает PNG **и** запускает `dom-xray-probe.mjs` прямо в браузере, сохраняя рядом `.metrics.json` с точными координатами и текстами: `horizontalOverflowPx`, `topChromeHeightPx`, `clippedTexts`, `containerOverflowControls`, `textCollisions`, `typographyBloat`, `styleBloat`, `undersizedTargets`, `primaryCtaCount`, `allCapsViolations`, `inputIconOverlaps`, `rawMachineLeaks`, `darkModeWhiteBlobs`, `overlappingControls`, `consoleErrors`.
    - Критик обязан проверить **оба источника** — это исключает и галлюцинации, и пропуск «мелочей на 2px».
 3. **Атомарная сохранность каждого мелкого дефекта (`DEFECT_LEDGER.json`):**
    - Ни один косяк не теряется в пересказах: каждый дефект имеет стабильный сквозной ID `VAP-R{N}-{XXXX}`, привязку к зоне экрана, DOM-селектор, `[ФАЙЛ:СТРОКА]`, конкретное наблюдение и дизайнерское решение.
@@ -80,14 +80,14 @@ flowchart TD
 ## 4. 9 ОСЕЙ КРИТИКИ (ЧТО ИМЕННО ИЩЕТ КРИТИК)
 
 1. **Ось 1 — Вертикальный бюджет шапок:** Суммарная высота верхних полос ≤ 160–180px на ПК (≤ 110px на мобайле). Никаких 3–5 этажей.
-2. **Ось 2 — Геометрическая сетка, воздух и клиппинг:** Зазоры ≥ 6–8px, `padding-left ≥ 38px` у инпутов с иконкой, 0px горизонтального скролла, ноль `...` обрубков, ноль наездов элементов и полых «пустых брюх» карточек.
+2. **Ось 2 — Геометрическая сетка, воздух, клиппинг и налезание текста:** Зазоры ≥ 6–8px, `padding-left ≥ 38px` у инпутов с иконкой, 0px горизонтального скролла, ноль вылетов кнопок за границы карточек (`containerOverflowControls`), ноль `...` обрубков (включая подписи внутри кнопок-шаблонов), ноль налезания текстовых узлов (`textCollisions`) и полых «пустых брюх».
 3. **Ось 3 — Сырые утечки и локализация:** Ноль UUID, `undefined`, `NaN`, `[object Object]`, `--` двойных дефисов, `snake_case`, ISO-дат `YYYY-MM-DD`, форматирование денег через `money.ts` (`tabular-nums`).
 4. **Ось 4 — Когерентность состояний и 0px шума для нормы:** Никаких фейковых `0 ₽`, дублей аллергий в 3 местах, мёртвых Empty States без действия и спам-плашек «В норме» на каждой строке.
 5. **Ось 5 — Иерархия действий (1 Primary CTA):** Ровно 1 акцентная кнопка на видимый экран. Ноль дублей одинаковых кнопок в шапке и футере, ноль светофоров и градиентов, единая матрица высот (`36px` desktop / `44px+` mobile) и скруглений.
 6. **Ось 6 — Токенизация тем и световая гигиена:** В Dark Mode — 0 слепящих белых пятен/дропдаунов (`lum > 205`), в Light Mode — контраст текста ≥ 4.5:1, всё через `var(--paper)`, `var(--ink)`, `var(--line)`.
 7. **Ось 7 — Сенсорная эргономика (Fitts & Apple HIG):** Тач-таргеты на 390×844 строго ≥ 44×44px, на ПК ≥ 28–32px, Primary CTA на мобайле в нижней трети (thumb zone), Bottom Sheets с drag handle, никаких плавающих FAB поверх таблиц.
 8. **Ось 8 — Чистота терминологии и UPPERCASE BAN:** Строго `Sentence case` на кнопках, табах и чипах. Ноль советского канцелярита (`043/у`, `804н` в UI-контролах), ноль дев-сленга (`в 1 клик`, `Мандат 8e`, `Soft Negative Stock`), ноль эмодзи в медкартах и актах.
-9. **Ось 9 — Эстетика Figma (Squint Test 3 сек + Portfolio Test):** Общая визуальная тишина (80% нейтральной базы), визуальный ритм (8px сетка), сбалансированность шапки (без 600px дыр посередине), тактильные отграниченные тайлы вместо блеклых призраков, профессиональное сравнение с уровнем Linear / Apple / Stripe.
+9. **Ось 9 — Эстетика Figma, сдержанная типографика и бан на «Style Cancer»:** Строго ≤3 ступеней шрифта в карточке (0 микрошрифта `<11px`, 0 гигантских подзаголовков и слипшегося `line-height < 1.15`, ≤9 размеров шрифта на экран), ноль нагромождения стилей (0 вложенных рамок 3+ уровней и радужного конфетти `>=4` ярких плиток в одной карточке), Visual Quiet 80/20 на уровне Linear / Apple / Stripe.
 
 Подробнейшая матрица `[БРАК]` vs `[ЭТАЛОН]` — в [`references/CRITIQUE_RUBRIC.md`](references/CRITIQUE_RUBRIC.md).
 
@@ -139,7 +139,7 @@ docs/audits/visual-pipeline/              ← Отслеживается в git!
    ```
 
 ### Запуск каждого раунда (`N = 1..4`)
-1. **Фаза 1 (Сбор):** Запустить `capture_full_audit.mjs --round N` (или разбить на 2–3 коллектора по `--group views`, `--group overlays`, `--group modals,portals,empty`). Проверить `capture_manifest.json` (`blankCount === 0`, `duplicateCount === 0`).
+1. **Фаза 1 (Сбор по ВСЕМ целям без урезания до 5 экранов):** Полный конвейер охватывает **ВСЕ группы `SCREEN_TARGETS`** (`views` + `overlays` + `modals` + `portals` + `empty` — все ~70 целей / ~280 4-State кадров; дробить при необходимости батчами через `--group views`, `--group overlays`, `--group modals,portals,empty`, а не обрубать список после первых 5–8 экранов!). Проверить `capture_manifest.json` (`blankCount === 0`, `duplicateCount === 0`).
 2. **Фаза 2 (Критика):** Оркестратор нарезает цели из `capture_manifest.json` на микро-пачки по **3–5 целей (12–20 PNG + их `.metrics.json`)** и запускает критиков волнами по 4–6 субагентов (`TypeName: "self"`, `Model: "inherit"`). Каждый критик пишет `.json` + `.md` в `artifacts/visual-audit/round_{N}/verdicts/`.
 3. **Агрегация:** Оркестратор запускает:
    ```powershell
@@ -148,12 +148,12 @@ docs/audits/visual-pipeline/              ← Отслеживается в git!
    Скрипт валидирует качество всех вердиктов и формирует `FOUNDATION_batch.md` + `{domain}_batch.md`.
 4. **Фаза 3A (Foundation Fixer):** Сначала 1 субагент закрывает `FOUNDATION_batch.md`, прогоняет машинные гейты и коммитит.
 5. **Фаза 3B (Domain Fixers):** Волнами ≤ 4 параллельных субагента разбирают доменные батчи (`schedule`, `patients`, `finance`, `visit`, `odontogram`, `settings`, `documents`, `imaging`, `warehouse`, `portal` и др.) с Claim Lock и замером `tsc` ДО/ПОСЛЕ. После завершения каждого батча — пофайловый коммит и обновление статусов в `DEFECT_LEDGER.json`.
-6. **Фаза 4 (Верификация):** Повторный сбор в `round_{N+1}` + запуск:
+6. **Фаза 4 (Верификация Round 2+ и стык с `F2-C`):** Повторный сбор в `round_{N+1}` (сначала `001..008`, затем расширение на **все ~70 целей `SCREEN_TARGETS`** через `check:ui-xray --all`) + запуск:
    ```powershell
    node .agents/skills/visual-audit-pipeline/scripts/verify_round_diff.mjs --prev N --curr (N+1)
    ```
-   + перепроверка критиками всех экранов, где были фиксы или регрессии.
-7. **Критерий выхода из цикла:** После раунда `N` в `DEFECT_LEDGER.json`: `P0 === 0`, `P1 === 0`, `P2 <= 5`, `regressions === 0` по `verify_round_diff.mjs`.
+   + перепроверка критиками всех экранов, где были фиксы или регрессии. Обязательная интеграция с [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md): ни один экран волны `F2-C` (перенос на `components/ui/`) не принимается без свежего `check:ui-xray` и 4-State PNG.
+7. **Критерий выхода из цикла:** После финальной приёмки по всем группам `SCREEN_TARGETS` в `DEFECT_LEDGER.json`: `P0 === 0`, `P1 === 0`, `P2 <= 5`, `regressions === 0` по `verify_round_diff.mjs` и `check:ui-xray --all` = `0`.
 
 ---
 

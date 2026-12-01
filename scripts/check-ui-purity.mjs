@@ -22,7 +22,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
-import { scanCssUiPurity, scanTsxUiPurity, UI_PURITY_RULE_KEYS } from "./lib/ui-purity-rules.mjs";
+import {
+	ALL_UI_PURITY_RULE_KEYS,
+	scanCssUiPurity,
+	scanTsxUiPurity,
+	UI_KIT_MIGRATION_RULE_KEYS,
+} from "./lib/ui-purity-rules.mjs";
+
+const MIGRATION_RULE_SET = new Set(UI_KIT_MIGRATION_RULE_KEYS);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -84,7 +91,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 		findings.push(...scanCssUiPurity(rel, content));
 	}
 
-	const counts = Object.fromEntries(UI_PURITY_RULE_KEYS.map((k) => [k, 0]));
+	const counts = Object.fromEntries(ALL_UI_PURITY_RULE_KEYS.map((k) => [k, 0]));
 	for (const item of findings) {
 		counts[item.rule] = (counts[item.rule] || 0) + 1;
 	}
@@ -101,6 +108,7 @@ function main() {
 	const args = process.argv.slice(2);
 	const isRatchetMode = args.includes("--ratchet");
 	const isStrict = !isRatchetMode || args.includes("--strict");
+	const isMigrationStrict = args.includes("--migration-strict");
 	const writeBaseline = args.includes("--write-baseline");
 	const noTighten = args.includes("--no-tighten");
 	const listIdx = args.indexOf("--list");
@@ -114,7 +122,7 @@ function main() {
 		mkdirSync(dirname(baselinePath), { recursive: true });
 		const payload = {
 			version: 1,
-			description: "DENTE Frontend UI Purity Ratchet (0-tolerance rules stay 0; remaining limits only fall).",
+			description: "DENTE Frontend UI Purity & UI Kit Migration Ratchet (purity stays 0; UI Kit migration ceilings only fall).",
 			updatedAt: new Date().toISOString(),
 			limits: scan.counts,
 		};
@@ -124,7 +132,7 @@ function main() {
 		return;
 	}
 
-	let baseline = { limits: Object.fromEntries(UI_PURITY_RULE_KEYS.map((k) => [k, 0])) };
+	let baseline = { limits: Object.fromEntries(ALL_UI_PURITY_RULE_KEYS.map((k) => [k, 0])) };
 	if (existsSync(baselinePath)) {
 		baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
 	}
@@ -143,9 +151,16 @@ function main() {
 	const tightened = [];
 	let totalDebt = 0;
 
-	for (const rule of UI_PURITY_RULE_KEYS) {
+	const ruleLimit = (rule) => {
+		if (MIGRATION_RULE_SET.has(rule)) {
+			return isMigrationStrict ? 0 : (baseline.limits?.[rule] ?? 0);
+		}
+		return isStrict ? 0 : (baseline.limits?.[rule] ?? 0);
+	};
+
+	for (const rule of ALL_UI_PURITY_RULE_KEYS) {
 		const actual = scan.counts[rule] || 0;
-		const limit = isStrict ? 0 : (baseline.limits?.[rule] ?? 0);
+		const limit = ruleLimit(rule);
 		totalDebt += actual;
 		if (actual > limit) {
 			regressions.push({ rule, actual, limit });
@@ -164,9 +179,9 @@ function main() {
 	console.log(`DENTE CRM — FRONTEND AST UI PURITY & COPY RATCHET`);
 	console.log(`================================================================`);
 	console.log(`Scanned TSX/JSX: ${scan.scannedTsx} | CSS: ${scan.scannedCss} | Time: ${elapsedSec}s`);
-	for (const rule of UI_PURITY_RULE_KEYS) {
+	for (const rule of ALL_UI_PURITY_RULE_KEYS) {
 		const actual = scan.counts[rule] || 0;
-		const limit = isStrict ? 0 : (baseline.limits?.[rule] ?? 0);
+		const limit = ruleLimit(rule);
 		const tag = actual > limit ? "❌ REGRESS" : actual === 0 ? "✅ 0" : `⚠️ ${actual}/${limit}`;
 		console.log(`  ${rule.padEnd(26)} ${tag}`);
 	}
@@ -196,8 +211,8 @@ function main() {
 	}
 
 	if (totalDebt > 0) {
-		console.log(`\n🧹 BOY-SCOUT FRONTEND MANDATE: остался визуальный техдолг (${totalDebt} ед.).`);
-		console.log(`   Попутно при правке любого TSX/CSS замени bg-[var(--teal)] -> bg-[var(--primary)] text-white и dark:bg-slate-800 -> var(--paper)!`);
+		console.log(`\n🧹 BOY-SCOUT FRONTEND MANDATE: остался UI Kit миграционный долг (${totalDebt} ед. — сырые <button>/<table>).`);
+		console.log(`   Переноси кнопки и таблицы на @/components/ui (DenteButton / DenteVirtualTable) и закручивай потолок (--ratchet)!`);
 		console.log(`   Детали по правилу: node scripts/check-ui-purity.mjs --list <rule>\n`);
 	} else {
 		console.log(`\n✅ [UI PURITY OK] 0 фронтенд-дефектов во всём дереве.\n`);
