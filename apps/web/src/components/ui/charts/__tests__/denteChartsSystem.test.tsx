@@ -1,0 +1,324 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+	DenteAreaChart,
+	DenteBarChart,
+	DenteChartCard,
+	DenteChartTooltip,
+	DenteComposedPnlChart,
+	DenteDonutChart,
+	DenteFunnelChart,
+	DenteHeatmapGrid,
+	DenteProportionBar,
+	DenteRechartsTooltipAdapter,
+	DenteSparkline,
+	formatAxisKopecks,
+	formatChartKopecks,
+	readIsLowSpecChartMode,
+} from "../index";
+import {
+	DenteAreaChartInner,
+	DenteBarChartInner,
+	DenteComposedPnlChartInner,
+	DenteDonutChartInner,
+} from "../DenteRechartsImpl";
+
+function captureConsoleErrors(fn: () => void): string[] {
+	const errors: string[] = [];
+	const origError = console.error;
+	console.error = (...args: unknown[]) => {
+		errors.push(args.map((a) => String(a)).join(" "));
+	};
+	try {
+		fn();
+	} finally {
+		console.error = origError;
+	}
+	return errors;
+}
+
+function extractSvgIds(html: string): string[] {
+	return [...html.matchAll(/<(?:linearGradient|clipPath|radialGradient)\b[^>]*\bid="([^"]+)"/gi)]
+		.map((m) => m[1] ?? "")
+		.filter(Boolean);
+}
+
+function assertCleanChartMarkup(html: string, contextName: string): void {
+	const visibleText = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+	assert.equal(
+		/(?:043\/у|804н|54-ФЗ|257\/у)/i.test(visibleText),
+		false,
+		`[${contextName}] Регуляторные коды в UI: ${visibleText.slice(0, 160)}`,
+	);
+	assert.equal(
+		/(?:в\s*1\s*клик|1-клик|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност)/i.test(visibleText),
+		false,
+		`[${contextName}] Дев-жаргон в UI: ${visibleText.slice(0, 160)}`,
+	);
+
+	const classMatches = [...html.matchAll(/\bclass="([^"]*)"/gi)].map((m) => m[1] ?? "");
+	for (const cls of classMatches) {
+		assert.equal(
+			/\bbg-\[var\(--teal(?:,[^\]/]+)?\)\](?!\/)/.test(cls),
+			false,
+			`[${contextName}] Запрещённый фон bg-[var(--teal)]: ${cls}`,
+		);
+		assert.equal(
+			/(?:bg-\[#(?:1e293b|334155|0f172a|2dd4bf)\]|bg-slate-(?:800|900)|bg-white(?![/\w-])|bg-gradient-to-)/.test(cls),
+			false,
+			`[${contextName}] Запрещённый класс цвета/градиента: ${cls}`,
+		);
+		assert.equal(
+			/\buppercase\b/.test(cls),
+			false,
+			`[${contextName}] Запрещённый uppercase: ${cls}`,
+		);
+	}
+}
+
+test("Chart money formatters format BIGINT kopecks accurately without float division", () => {
+	assert.equal(formatChartKopecks(150050n), "1\u00a0500,50\u00a0₽");
+	assert.equal(formatChartKopecks(150500n, { showKopecks: true }), "1\u00a0505,00\u00a0₽");
+	assert.equal(formatChartKopecks(150500, { showKopecks: false }), "1\u00a0505\u00a0₽");
+	assert.equal(formatChartKopecks(null), "—");
+	assert.equal(formatChartKopecks(undefined), "—");
+	assert.equal(formatChartKopecks(Number.NaN), "—");
+
+	assert.equal(formatAxisKopecks(0n), "0");
+	assert.equal(formatAxisKopecks(25_000_000n), "250К\u00a0₽");
+	assert.equal(formatAxisKopecks(150_000_000n), "1,5М\u00a0₽");
+	assert.equal(formatAxisKopecks(-50_000n), "−500\u00a0₽");
+
+	const tooltipHtml = renderToStaticMarkup(
+		React.createElement(DenteChartTooltip, {
+			title: "18 ноября",
+			items: [
+				{ key: "rev", label: "Факт выручки", valueKopecks: 150050n },
+				{ key: "zero", label: "Возвраты", valueKopecks: 0n },
+				{ key: "missing", label: "Прогноз", valueKopecks: null },
+			],
+		}),
+	);
+	assert.ok(tooltipHtml.includes("1\u00a0500,50\u00a0₽"), `Expected 1 500,50 ₽ in tooltip: ${tooltipHtml}`);
+	assert.ok(tooltipHtml.includes("0\u00a0₽"));
+	assert.ok(tooltipHtml.includes("—"));
+
+	const adapterHtml = renderToStaticMarkup(
+		React.createElement(DenteRechartsTooltipAdapter, {
+			active: true,
+			label: "19 ноября",
+			valueMode: "kopecks",
+			payload: [{ dataKey: "fact", name: "Выручка", value: 150050, color: "var(--chart-series-1)" }],
+		}),
+	);
+	assert.ok(adapterHtml.includes("1\u00a0500,50\u00a0₽"));
+});
+
+test("DenteSparkline isolates SVG gradient IDs across multiple instances and degrades gracefully on 0–1 points", () => {
+	const consoleErrors = captureConsoleErrors(() => {
+		const html = renderToStaticMarkup(
+			React.createElement(
+				"div",
+				null,
+				React.createElement(DenteSparkline, { values: [120, 150, 140, 190, 210], ariaLabel: "Спарклайн 1" }),
+				React.createElement(DenteSparkline, { values: [80, 95, 110, 105, 130], ariaLabel: "Спарклайн 2" }),
+				React.createElement(DenteSparkline, { values: [100, 100, 100], ariaLabel: "Плоский тренд" }),
+				React.createElement(DenteSparkline, { values: [42], ariaLabel: "Одна точка" }),
+				React.createElement(DenteSparkline, { values: [], ariaLabel: "Пусто" }),
+			),
+		);
+
+		assertCleanChartMarkup(html, "DenteSparkline");
+		const ids = extractSvgIds(html);
+		assert.equal(ids.length, 3, "Three filled sparklines should produce 3 linearGradient ids");
+		assert.equal(new Set(ids).size, ids.length, `Duplicate SVG gradient IDs detected: ${ids.join(", ")}`);
+		for (const id of ids) {
+			assert.ok(html.includes(`url(#${id})`), `Missing url(#${id}) reference`);
+		}
+		assert.ok(html.includes('aria-label="Пусто: нет данных"'));
+		assert.ok(html.includes("<circle"));
+	});
+	assert.equal(consoleErrors.length, 0, `Unexpected console.error: ${consoleErrors.join(" | ")}`);
+});
+
+test("DenteProportionBar, DenteFunnelChart, DenteHeatmapGrid, and DenteChartCard render all states cleanly", () => {
+	const consoleErrors = captureConsoleErrors(() => {
+		const html = renderToStaticMarkup(
+			React.createElement(
+				"div",
+				null,
+				React.createElement(DenteChartCard, {
+					title: "Выручка клиники",
+					subtitle: "Итоги за текущий месяц",
+					primaryMetricKopecks: 150050n,
+					showKopecks: true,
+					delta: { valuePct: 12.4, comparisonLabel: "к прошлому месяцу" },
+					period: "month",
+					onPeriodChange: () => {},
+					legend: [
+						{ key: "fact", label: "Факт", colorVar: "var(--chart-series-1)" },
+						{ key: "plan", label: "План", colorVar: "var(--chart-series-3)" },
+					],
+					onToggleSeries: () => {},
+					children: React.createElement(DenteProportionBar, {
+						onSelectSegment: () => {},
+						segments: [
+							{ key: "card", label: "Карта", amountKopecks: 950_000_00n },
+							{ key: "sbp", label: "СБП", amountKopecks: 450_000_00n },
+							{ key: "cash", label: "Наличные", amountKopecks: 100_000_00n },
+							{ key: "deposit", label: "Депозит", amountKopecks: 0n },
+						],
+					}),
+				}),
+				React.createElement(DenteFunnelChart, {
+					onStageSelect: () => {},
+					stages: [
+						{ key: "created", label: "Составлено", count: 40, amountKopecks: 2_400_000_00n },
+						{ key: "presented", label: "Презентовано", count: 30, amountKopecks: 1_900_000_00n },
+						{ key: "approved", label: "Согласовано", count: 12, amountKopecks: 820_000_00n },
+					],
+				}),
+				React.createElement(DenteHeatmapGrid, {
+					mode: "occupancy",
+					onCellSelect: () => {},
+					cells: [
+						{ dayIndex: 0, hour: 9, valuePct: 45, occupiedCount: 1, capacityCount: 2 },
+						{ dayIndex: 1, hour: 11, valuePct: 92, occupiedCount: 3, capacityCount: 3 },
+					],
+				}),
+				React.createElement(DenteChartCard, {
+					title: "Загрузка",
+					loading: true,
+					children: React.createElement("div", null, "Скрыто"),
+				}),
+				React.createElement(DenteChartCard, {
+					title: "Пустой график",
+					isEmpty: true,
+					emptyState: {
+						title: "График появится после первых приёмов",
+						description: "Добавьте оплаченный визит, чтобы увидеть динамику.",
+						actionLabel: "Открыть расписание",
+						onAction: () => {},
+					},
+					children: React.createElement("div", null, "Скрыто"),
+				}),
+			),
+		);
+
+		assertCleanChartMarkup(html, "ChartCardAndZeroDepCharts");
+		assert.ok(html.includes("1\u00a0500,50\u00a0₽"), "Card KPI must render exact kopecks");
+		assert.ok(html.includes("+12,4%"));
+		assert.ok(html.includes("Зона потерь"), "Funnel step <50% conversion must mark bottleneck");
+		assert.ok(html.includes('role="grid"') && html.includes('role="gridcell"'));
+		assert.ok(html.includes("dente-skeleton"));
+		assert.ok(html.includes("График появится после первых приёмов"));
+		// Ensure segmented period buttons never use Primary CTA bg-[var(--primary)]
+		assert.equal(/role="tab"[^>]*bg-\[var\(--primary\)\]/.test(html), false);
+	});
+	assert.equal(consoleErrors.length, 0, `Unexpected console.error: ${consoleErrors.join(" | ")}`);
+});
+
+test("Recharts wrappers isolate gradient IDs across 2+ charts and disable animations in .low-spec-mode", () => {
+	const areaData = [
+		{ day: "1 ноя", fact: 12_000_000, prev: 10_500_000 },
+		{ day: "8 ноя", fact: 18_500_000, prev: 14_000_000 },
+		{ day: "15 ноя", fact: 15_200_000, prev: 16_000_000 },
+	];
+
+	const consoleErrors = captureConsoleErrors(() => {
+		const html = renderToStaticMarkup(
+			React.createElement(
+				"div",
+				null,
+				React.createElement(DenteAreaChartInner, {
+					data: areaData,
+					xKey: "day",
+					disableAnimation: true,
+					series: [
+						{ dataKey: "fact", label: "Факт" },
+						{ dataKey: "prev", label: "Прошлый период", dashed: true },
+					],
+				}),
+				React.createElement(DenteAreaChartInner, {
+					data: areaData,
+					xKey: "day",
+					disableAnimation: true,
+					series: [{ dataKey: "fact", label: "Повторная серия" }],
+				}),
+				React.createElement(DenteBarChartInner, {
+					data: [
+						{ chair: "Кресло 1", occupancy: 78 },
+						{ chair: "Кресло 2", occupancy: 64 },
+					],
+					xKey: "chair",
+					layout: "vertical",
+					valueMode: "percent",
+					disableAnimation: true,
+					series: [{ dataKey: "occupancy", label: "Загрузка" }],
+				}),
+				React.createElement(DenteComposedPnlChartInner, {
+					data: [
+						{ month: "Окт", net: 42_000_000, cum: 42_000_000 },
+						{ month: "Ноя", net: 51_500_000, cum: 93_500_000 },
+					],
+					xKey: "month",
+					disableAnimation: true,
+					bars: [{ dataKey: "net", label: "Чистая прибыль" }],
+					lines: [{ dataKey: "cum", label: "Накопительно" }],
+				}),
+				React.createElement(DenteDonutChartInner, {
+					disableAnimation: true,
+					centerLabel: "Всего",
+					data: [
+						{ key: "card", label: "Карта", valueKopecks: 150050 },
+						{ key: "sbp", label: "СБП", valueKopecks: 200000 },
+					],
+				}),
+				React.createElement(DenteAreaChart, {
+					data: areaData,
+					xKey: "day",
+					series: [{ dataKey: "fact", label: "Факт" }],
+				}),
+				React.createElement(DenteBarChart, {
+					data: areaData,
+					xKey: "day",
+					series: [{ dataKey: "fact", label: "Факт" }],
+				}),
+				React.createElement(DenteComposedPnlChart, {
+					data: areaData,
+					xKey: "day",
+					bars: [{ dataKey: "fact", label: "Факт" }],
+				}),
+				React.createElement(DenteDonutChart, {
+					data: [{ key: "card", label: "Карта", valueKopecks: 100000 }],
+				}),
+			),
+		);
+
+		assertCleanChartMarkup(html, "RechartsWrappers");
+		assert.ok(html.includes("recharts-wrapper"), "Area/Bar/Composed wrappers must mount Recharts containers");
+		assert.ok(html.includes("3\u00a0500,50\u00a0₽"), `Donut center should render 3 500,50 ₽: ${html}`);
+	});
+	assert.equal(consoleErrors.length, 0, `Unexpected console.error: ${consoleErrors.join(" | ")}`);
+
+	// Verify .low-spec-mode detection helper activates instant non-animated chart mode
+	const prevDoc = globalThis.document;
+	try {
+		const fakeRoot = {
+			classList: { contains: (cls: string) => cls === "low-spec-mode" },
+			getAttribute: () => null,
+		};
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: { documentElement: fakeRoot },
+		});
+		assert.equal(readIsLowSpecChartMode(), true);
+	} finally {
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: prevDoc,
+		});
+	}
+});

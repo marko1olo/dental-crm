@@ -1,46 +1,18 @@
 /**
  * apiAuthFetch.ts — единая точка подстановки токенов авторизации в запросы к API
- * с оптимизацией in-memory кэширования заголовков и защитой от HDD thrashing.
+ * с in-memory кэшированием токенов и LAN-origin (0 мс в hot-path без чтения localStorage),
+ * строгим приоритетом staffToken || clinicToken, единым Idempotency-Key и AbortSignal.timeout.
  *
- * ЗАЧЕМ ЭТО НУЖНО
- * В приложении около сотни прямых вызовов `fetch("/api/...")`, и подавляющее
- * большинство не передавало ни одного заголовка авторизации. Сервер поэтому был
- * вынужден определять клинику по заголовку `x-organization-id`, который присылает
- * сам клиент, — то есть кто угодно мог подставить UUID чужой клиники и получить
- * доступ к её карточкам пациентов.
- *
- * Чтобы закрыть дыру на сервере, не переписывая все вызовы, здесь один раз
- * оборачивается глобальный `fetch`: любой запрос к своему `/api/` автоматически
- * получает токен кабинета и токен сотрудника.
- *
- * ОПТИМИЗАЦИЯ ПРОТИВ HDD THRASHING:
- * В старой версии на КАЖДЫЙ fetch вызывался синхронный `safeLocalStorageGetItem`
- * дважды (clinicToken и staffToken). На медленных механических дисках (5400 RPM)
- * это приводило к постоянным блокировкам основного потока.
- * Теперь токены хранятся в оперативной памяти модуля (0 мс доступ),
- * обновляются по событиям StorageEvent (межвкладочная синхронизация) и не дергают диск.
- *
- * КЭШИРОВАНИЕ СПРАВОЧНИКОВ:
- * Запросы к регламентным справочникам (804н, МКБ-10, прейскуранты, структура клиники)
- * обслуживаются через apiCacheEngine в оперативной памяти, а мутирующие запросы
- * (POST/PUT/PATCH/DELETE) автоматически сбрасывают соответствующий кэш.
- *
- * Установка вызывается один раз в main.tsx до рендера приложения.
+ * Кэширование справочников вынесено из транспортного слоя в React Query
+ * (apps/web/src/lib/query/ + idbQueryPersister.ts).
  */
 
 import { generateUuidV7 } from "@dental/shared";
 import type {} from "../native/mobile/types";
-import {
-	createResponseFromCachedEntry,
-	getCachedApiResponse,
-	headersToRecord,
-	isCacheableCatalogUrl,
-	normalizeApiUrl,
-	notifyApiMutation,
-	readCatalogFromPersistentStorage,
-	setCachedApiResponse,
-} from "./apiCacheEngine";
+import { parseJsonEnvelope, type JsonValidator } from "./apiResponseHandler";
 import { isDemoRuntimeContext } from "./denteRequestHeaders";
+import { createCombinedAbortSignal } from "./query/useClinicQuery";
+import { resilientFetch } from "./resilience/apiClientResilience";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
@@ -50,8 +22,8 @@ import {
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "./safeLocalStorage";
-import { resilientFetch } from "./resilience/apiClientResilience";
 import { isLocalOrLanHostname } from "../utils/networkConnectivity";
+import { clientLogger } from "../services/logging/clientLogger";
 import {
 	STORAGE_KEY_ACTIVE_BASE_URL,
 	STORAGE_KEY_LAN_SERVER,
@@ -59,55 +31,83 @@ import {
 
 const CLINIC_TOKEN_STORAGE_KEY = DENTE_CLINIC_TOKEN_KEY;
 const STAFF_TOKEN_STORAGE_KEY = DENTE_STAFF_TOKEN_KEY;
+const DEMO_SHOWCASE_STORAGE_KEY = "dente_demo_showcase";
 const CLINIC_TOKEN_HEADER = "x-dente-clinic-token";
 const STAFF_TOKEN_HEADER = "x-dente-staff-token";
-const IDEMPOTENCY_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
+const IDEMPOTENCY_UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEFAULT_API_FETCH_TIMEOUT_MS = 30_000;
 const INSTALLED_FLAG = "__denteApiAuthFetchInstalled";
 
 /** Публичные маршруты, которым токен не нужен (и не должен утекать наружу). */
-const PUBLIC_API_PREFIXES = [
-	"/api/public/",
-	"/api/portal/",
-	"/api/auth/",
-] as const;
+const PUBLIC_API_PREFIXES = ["/api/public/", "/api/portal/", "/api/auth/"] as const;
 
 // ---------------------------------------------------------------------------
-// IN-MEMORY TOKEN CACHE (ZERO-DISK IN HOT PATH)
+// IN-MEMORY AUTH & ORIGIN CACHE (ZERO-DISK IN HOT PATH)
 // ---------------------------------------------------------------------------
 
 let cachedClinicToken: string | null = null;
 let cachedStaffToken: string | null = null;
-let tokenCacheInitialized = false;
-let storageListenerAttached = false;
+let cachedActiveBaseUrl: string | null = null;
+let cachedLanServerUrl: string | null = null;
+let cachedDemoShowcaseFlag: string | null = null;
+let cacheInitialized = false;
+let storageListenersAttached = false;
 
-/**
- * Инициализирует кэш токенов в оперативной памяти один раз из localStorage.
- */
-function initTokenCache(): void {
-	if (tokenCacheInitialized) return;
+function readTrimmedFromStorage(key: string): string | null {
+	const raw = safeLocalStorageGetItem(key);
+	const trimmed = raw?.trim();
+	return trimmed ? trimmed : null;
+}
 
-	cachedClinicToken = safeLocalStorageGetItem(CLINIC_TOKEN_STORAGE_KEY)?.trim() || null;
-	cachedStaffToken = safeLocalStorageGetItem(STAFF_TOKEN_STORAGE_KEY)?.trim() || null;
-	tokenCacheInitialized = true;
+function hydrateInMemoryAuthAndOriginCache(): void {
+	cachedClinicToken = readTrimmedFromStorage(CLINIC_TOKEN_STORAGE_KEY);
+	cachedStaffToken = readTrimmedFromStorage(STAFF_TOKEN_STORAGE_KEY);
+	cachedActiveBaseUrl = readTrimmedFromStorage(STORAGE_KEY_ACTIVE_BASE_URL);
+	cachedLanServerUrl = readTrimmedFromStorage(STORAGE_KEY_LAN_SERVER);
+	cachedDemoShowcaseFlag = readTrimmedFromStorage(DEMO_SHOWCASE_STORAGE_KEY);
+	cacheInitialized = true;
+}
+
+function initAuthAndOriginCache(): void {
+	if (!cacheInitialized) {
+		hydrateInMemoryAuthAndOriginCache();
+	}
 
 	if (
 		typeof window !== "undefined" &&
 		typeof window.addEventListener === "function" &&
-		!storageListenerAttached
+		!storageListenersAttached
 	) {
-		storageListenerAttached = true;
+		storageListenersAttached = true;
+
 		window.addEventListener("storage", (event: StorageEvent) => {
+			const nextVal = event.newValue?.trim() || null;
 			if (event.key === CLINIC_TOKEN_STORAGE_KEY) {
-				cachedClinicToken = event.newValue?.trim() || null;
+				cachedClinicToken = nextVal;
 			} else if (event.key === STAFF_TOKEN_STORAGE_KEY) {
-				cachedStaffToken = event.newValue?.trim() || null;
+				cachedStaffToken = nextVal;
+			} else if (event.key === STORAGE_KEY_ACTIVE_BASE_URL) {
+				cachedActiveBaseUrl = nextVal;
+			} else if (event.key === STORAGE_KEY_LAN_SERVER) {
+				cachedLanServerUrl = nextVal;
+			} else if (event.key === DEMO_SHOWCASE_STORAGE_KEY) {
+				cachedDemoShowcaseFlag = nextVal;
 			} else if (event.key === null) {
-				// Вызов localStorage.clear() очищает все токены
 				cachedClinicToken = null;
 				cachedStaffToken = null;
+				cachedActiveBaseUrl = null;
+				cachedLanServerUrl = null;
+				cachedDemoShowcaseFlag = null;
 			}
 		});
+
+		const onAuthOrLanChange = () => {
+			hydrateInMemoryAuthAndOriginCache();
+		};
+		window.addEventListener("dente:auth-changed", onAuthOrLanChange);
+		window.addEventListener("dente-auth-changed", onAuthOrLanChange);
+		window.addEventListener("dente:lan-changed", onAuthOrLanChange);
 	}
 }
 
@@ -118,10 +118,10 @@ interface DenteAuthWindow {
 }
 
 /**
- * Возвращает токен из оперативной памяти (0 мс, без вызова localStorage.getItem).
+ * Возвращает токен из оперативной памяти (0 мс, без обращения к localStorage.getItem).
  */
 function readToken(key: string): string | null {
-	initTokenCache();
+	initAuthAndOriginCache();
 	if (typeof window !== "undefined") {
 		const win = window as Window & DenteAuthWindow;
 		if (key === CLINIC_TOKEN_STORAGE_KEY) {
@@ -144,30 +144,29 @@ function readToken(key: string): string | null {
 			return cachedStaffToken ?? (readDenteStaffToken() || null);
 		}
 	}
-	const value = safeLocalStorageGetItem(key);
-	return value?.trim() ? value : null;
+	return null;
 }
 
 /**
  * Принудительно обновляет токены в оперативной памяти без повторного чтения диска.
  */
 export function setCachedAuthTokens(tokens: {
-	clinicToken?: string | null;
-	staffToken?: string | null;
+	clinicToken?: string | null | undefined;
+	staffToken?: string | null | undefined;
 }): void {
-	initTokenCache();
+	initAuthAndOriginCache();
 	if (tokens.clinicToken !== undefined) {
 		cachedClinicToken = tokens.clinicToken?.trim() || null;
-		if (tokens.clinicToken) {
-			safeLocalStorageSetItem(CLINIC_TOKEN_STORAGE_KEY, tokens.clinicToken);
+		if (cachedClinicToken) {
+			safeLocalStorageSetItem(CLINIC_TOKEN_STORAGE_KEY, cachedClinicToken);
 		} else {
 			safeLocalStorageRemoveItem(CLINIC_TOKEN_STORAGE_KEY);
 		}
 	}
 	if (tokens.staffToken !== undefined) {
 		cachedStaffToken = tokens.staffToken?.trim() || null;
-		if (tokens.staffToken) {
-			safeLocalStorageSetItem(STAFF_TOKEN_STORAGE_KEY, tokens.staffToken);
+		if (cachedStaffToken) {
+			safeLocalStorageSetItem(STAFF_TOKEN_STORAGE_KEY, cachedStaffToken);
 		} else {
 			safeLocalStorageRemoveItem(STAFF_TOKEN_STORAGE_KEY);
 		}
@@ -178,7 +177,7 @@ export function setCachedAuthTokens(tokens: {
  * Очищает закэшированные в памяти токены (например, при выходе из кабинета).
  */
 export function clearCachedAuthTokens(): void {
-	initTokenCache();
+	initAuthAndOriginCache();
 	cachedClinicToken = null;
 	cachedStaffToken = null;
 	safeLocalStorageRemoveItem(CLINIC_TOKEN_STORAGE_KEY);
@@ -192,7 +191,7 @@ export function getCachedAuthTokens(): {
 	clinicToken: string | null;
 	staffToken: string | null;
 } {
-	initTokenCache();
+	initAuthAndOriginCache();
 	return {
 		clinicToken: cachedClinicToken,
 		staffToken: cachedStaffToken,
@@ -200,12 +199,17 @@ export function getCachedAuthTokens(): {
 }
 
 /**
- * Принудительно перечитывает токены из хранилища (если они были изменены сторонним кодом).
+ * Принудительно перечитывает токены и LAN-настройки из хранилища в оперативную память.
  */
 export function syncAuthTokensFromStorage(): void {
-	cachedClinicToken = safeLocalStorageGetItem(CLINIC_TOKEN_STORAGE_KEY)?.trim() || null;
-	cachedStaffToken = safeLocalStorageGetItem(STAFF_TOKEN_STORAGE_KEY)?.trim() || null;
-	tokenCacheInitialized = true;
+	hydrateInMemoryAuthAndOriginCache();
+	if (
+		typeof window !== "undefined" &&
+		typeof window.addEventListener === "function" &&
+		!storageListenersAttached
+	) {
+		initAuthAndOriginCache();
+	}
 }
 
 function requestUrlOf(input: RequestInfo | URL): string {
@@ -215,13 +219,16 @@ function requestUrlOf(input: RequestInfo | URL): string {
 }
 
 export function resolveConfiguredLanBaseOrigin(): string | null {
-	const activeBase = safeLocalStorageGetItem(STORAGE_KEY_ACTIVE_BASE_URL)?.trim();
-	if (activeBase && activeBase !== "/api" && /^https?:\/\//i.test(activeBase)) {
-		return activeBase.replace(/\/api\/?$/, "");
+	initAuthAndOriginCache();
+	if (
+		cachedActiveBaseUrl &&
+		cachedActiveBaseUrl !== "/api" &&
+		/^https?:\/\//i.test(cachedActiveBaseUrl)
+	) {
+		return cachedActiveBaseUrl.replace(/\/api\/?$/, "");
 	}
-	const discoveredServer = safeLocalStorageGetItem(STORAGE_KEY_LAN_SERVER)?.trim();
-	if (discoveredServer && /^https?:\/\//i.test(discoveredServer)) {
-		return discoveredServer.replace(/\/+$/, "");
+	if (cachedLanServerUrl && /^https?:\/\//i.test(cachedLanServerUrl)) {
+		return cachedLanServerUrl.replace(/\/+$/, "");
 	}
 	if (typeof window !== "undefined" && window.location?.search) {
 		const paramServer = new URLSearchParams(window.location.search).get("clinic_server");
@@ -252,7 +259,9 @@ function rewriteRelativeApiInput(
 			nextInput: input instanceof Request ? new Request(input, { headers }) : input,
 		};
 	}
-	const activeBase = safeLocalStorageGetItem(STORAGE_KEY_ACTIVE_BASE_URL)?.trim();
+
+	initAuthAndOriginCache();
+	const activeBase = cachedActiveBaseUrl;
 	const useConfiguredOrigin =
 		isNativeWebViewOrigin() ||
 		(Boolean(activeBase) && activeBase !== "/api" && /^https?:\/\//i.test(activeBase || ""));
@@ -274,7 +283,14 @@ function rewriteRelativeApiInput(
 
 	const rewrittenUrl = `${lanOrigin}${rawUrl}`;
 	if (input instanceof Request) {
-		return { url: rewrittenUrl, nextInput: new Request(rewrittenUrl, { method: input.method, headers, body: input.body }) };
+		return {
+			url: rewrittenUrl,
+			nextInput: new Request(rewrittenUrl, {
+				method: input.method,
+				headers,
+				body: input.body,
+			}),
+		};
 	}
 	return { url: rewrittenUrl, nextInput: rewrittenUrl };
 }
@@ -309,7 +325,15 @@ export function shouldAttachApiAuth(rawUrl: string): boolean {
 			return false;
 		}
 		pathname = parsed.pathname;
-	} catch {
+	} catch (error: unknown) {
+		clientLogger.debug(
+			"Skipped token injection for non-standard URL",
+			{
+				rawUrl,
+				error: error instanceof Error ? error.message : String(error),
+			},
+			{ module: "apiAuthFetch" },
+		);
 		return false;
 	}
 
@@ -317,62 +341,65 @@ export function shouldAttachApiAuth(rawUrl: string): boolean {
 	return !PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-// Пул параллельных запросов справочников в полете (дедупликация)
-const catalogInFlight = new Map<string, Promise<Response>>();
-const revalidatingCatalogUrls = new Set<string>();
-
-function scheduleBackgroundCatalogRevalidation(
-	rawUrl: string,
-	requestInput: RequestInfo | URL,
-	requestInit: RequestInit | undefined,
-	originalFetchFn: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
-): void {
-	const normalizedKey = normalizeApiUrl(rawUrl);
-	if (revalidatingCatalogUrls.has(normalizedKey)) return;
-	if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-
-	revalidatingCatalogUrls.add(normalizedKey);
-
-	const executeRevalidation = async () => {
-		try {
-			const response = await originalFetchFn(requestInput, requestInit);
-			if (response.ok) {
-				const contentType = response.headers.get("content-type") || "";
-				if (contentType.includes("application/json")) {
-					const json = await response.json();
-					setCachedApiResponse(normalizedKey, json, {
-						status: response.status,
-						statusText: response.statusText,
-						headers: headersToRecord(response.headers),
-					});
-				} else {
-					const text = await response.text();
-					setCachedApiResponse(normalizedKey, text, {
-						status: response.status,
-						statusText: response.statusText,
-						headers: headersToRecord(response.headers),
-					});
-				}
-				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-					window.dispatchEvent(
-						new CustomEvent("dente:catalog-updated", {
-							detail: { url: normalizedKey },
-						}),
-					);
-				}
-			}
-		} catch {
-			// Background revalidation is non-blocking and silent
-		} finally {
-			revalidatingCatalogUrls.delete(normalizedKey);
-		}
-	};
-
-	if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-		window.requestIdleCallback(() => void executeRevalidation(), { timeout: 3000 });
-	} else {
-		setTimeout(() => void executeRevalidation(), 500);
+function isDemoActiveFromCacheOrUrl(): boolean {
+	initAuthAndOriginCache();
+	if (cachedDemoShowcaseFlag === "true") {
+		return true;
 	}
+	return isDemoRuntimeContext();
+}
+
+function extractBodyIdempotencyKey(body: BodyInit | null | undefined): string | null {
+	if (typeof body !== "string" || !body.trim().startsWith("{")) {
+		return null;
+	}
+	try {
+		const parsed: unknown = JSON.parse(body);
+		if (typeof parsed !== "object" || parsed === null) {
+			return null;
+		}
+		const idempotencyKeyRaw = Reflect.get(parsed, "idempotencyKey");
+		const clientMutationIdRaw = Reflect.get(parsed, "clientMutationId");
+		const candidate =
+			typeof idempotencyKeyRaw === "string"
+				? idempotencyKeyRaw.trim()
+				: typeof clientMutationIdRaw === "string"
+					? clientMutationIdRaw.trim()
+					: "";
+		return candidate && IDEMPOTENCY_UUID_PATTERN.test(candidate) ? candidate : null;
+	} catch (error: unknown) {
+		clientLogger.debug(
+			"Skipped idempotency key extraction for non-JSON body",
+			{ error: error instanceof Error ? error.message : String(error) },
+			{ module: "apiAuthFetch" },
+		);
+		return null;
+	}
+}
+
+/**
+ * Возвращает существующий валидный Idempotency-Key из заголовков/тела
+ * либо создаёт новый UUIDv7 один раз перед передачей в resilientFetch.
+ */
+function ensureStableMutationIdempotencyKey(
+	headers: Headers,
+	init: RequestInit | undefined,
+): string {
+	const headerXIdem = headers.get("x-idempotency-key")?.trim();
+	const headerIdem = headers.get("idempotency-key")?.trim();
+	const existingValidUuid =
+		(headerXIdem && IDEMPOTENCY_UUID_PATTERN.test(headerXIdem) ? headerXIdem : null) ||
+		(headerIdem && IDEMPOTENCY_UUID_PATTERN.test(headerIdem) ? headerIdem : null) ||
+		extractBodyIdempotencyKey(init?.body);
+
+	const resolvedUuid = existingValidUuid ?? generateUuidV7();
+	if (!headerIdem || !IDEMPOTENCY_UUID_PATTERN.test(headerIdem)) {
+		headers.set("Idempotency-Key", resolvedUuid);
+	}
+	if (!headerXIdem || !IDEMPOTENCY_UUID_PATTERN.test(headerXIdem)) {
+		headers.set("X-Idempotency-Key", resolvedUuid);
+	}
+	return resolvedUuid;
 }
 
 export function installApiAuthFetch(): void {
@@ -381,19 +408,20 @@ export function installApiAuthFetch(): void {
 	if (globalWindow[INSTALLED_FLAG]) return;
 	globalWindow[INSTALLED_FLAG] = true;
 
-	const originalFetch = window.fetch ? window.fetch.bind(window) : globalThis.fetch.bind(globalThis);
+	initAuthAndOriginCache();
+
+	const originalFetch = window.fetch
+		? window.fetch.bind(window)
+		: globalThis.fetch.bind(globalThis);
 
 	window.fetch = async (
 		input: RequestInfo | URL,
 		init?: RequestInit,
 	): Promise<Response> => {
 		const rawUrl = requestUrlOf(input);
-		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-
-		// Мутации (POST/PUT/PATCH/DELETE) автоматически сбрасывают затронутые справочники в кэше
-		if (method !== "GET" && method !== "HEAD") {
-			notifyApiMutation(rawUrl, method);
-		}
+		const method = (
+			init?.method ?? (input instanceof Request ? input.method : "GET")
+		).toUpperCase();
 
 		if (!shouldAttachApiAuth(rawUrl)) {
 			return originalFetch(input, init);
@@ -401,19 +429,22 @@ export function installApiAuthFetch(): void {
 
 		const rawClinicToken = readToken(CLINIC_TOKEN_STORAGE_KEY);
 		const rawStaffToken = readToken(STAFF_TOKEN_STORAGE_KEY);
-		const inDemoContext = isDemoRuntimeContext();
+		const inDemoContext = isDemoActiveFromCacheOrUrl();
 		const useDemoFallback =
 			inDemoContext ||
 			Boolean(rawClinicToken?.startsWith("demo-")) ||
 			Boolean(rawStaffToken?.startsWith("demo-"));
 		const clinicToken = inDemoContext
-			? (rawClinicToken?.startsWith("demo-") ? rawClinicToken : "demo-showcase-token-owner")
-			: (rawClinicToken || (useDemoFallback ? "demo-showcase-token-owner" : null));
+			? rawClinicToken?.startsWith("demo-")
+				? rawClinicToken
+				: "demo-showcase-token-owner"
+			: rawClinicToken || (useDemoFallback ? "demo-showcase-token-owner" : null);
 		const staffToken = inDemoContext
-			? (rawStaffToken?.startsWith("demo-") ? rawStaffToken : "demo-showcase-staff-token-owner")
-			: (rawStaffToken || (useDemoFallback ? "demo-showcase-staff-token-owner" : null));
+			? rawStaffToken?.startsWith("demo-")
+				? rawStaffToken
+				: "demo-showcase-staff-token-owner"
+			: rawStaffToken || (useDemoFallback ? "demo-showcase-staff-token-owner" : null);
 
-		// Формируем заголовки авторизации без лишней нагрузки на сборщик мусора
 		const headers = new Headers(
 			init?.headers ?? (input instanceof Request ? input.headers : undefined),
 		);
@@ -423,140 +454,81 @@ export function installApiAuthFetch(): void {
 		if (staffToken && !headers.has(STAFF_TOKEN_HEADER)) {
 			headers.set(STAFF_TOKEN_HEADER, staffToken);
 		}
+
+		// Строгий приоритет staffToken || clinicToken в Authorization
 		const bearerToken = staffToken || clinicToken;
-		if (bearerToken && !headers.has("authorization")) {
-			headers.set("Authorization", `Bearer ${bearerToken}`);
+		if (bearerToken) {
+			const currentAuth = headers.get("authorization");
+			if (
+				!currentAuth ||
+				(staffToken && clinicToken && currentAuth === `Bearer ${clinicToken}`)
+			) {
+				headers.set("Authorization", `Bearer ${bearerToken}`);
+			}
 		}
 
-		// Поддержка идемпотентности (строго валидный UUIDv7 в Idempotency-Key / X-Idempotency-Key)
-		if (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE") {
-			const headerXIdem = headers.get("x-idempotency-key")?.trim();
-			const headerIdem = headers.get("idempotency-key")?.trim();
-			let validUuid =
-				(headerXIdem && IDEMPOTENCY_UUID_PATTERN.test(headerXIdem) ? headerXIdem : null) ||
-				(headerIdem && IDEMPOTENCY_UUID_PATTERN.test(headerIdem) ? headerIdem : null);
-
-			if (!validUuid && init?.body && typeof init.body === "string") {
-				try {
-					const parsed = JSON.parse(init.body) as {
-						idempotencyKey?: unknown;
-						clientMutationId?: unknown;
-					};
-					const candidate =
-						typeof parsed?.idempotencyKey === "string"
-							? parsed.idempotencyKey.trim()
-							: typeof parsed?.clientMutationId === "string"
-								? parsed.clientMutationId.trim()
-								: "";
-					if (candidate && IDEMPOTENCY_UUID_PATTERN.test(candidate)) {
-						validUuid = candidate;
-					}
-				} catch {
-					// Body is not JSON, ignore
-				}
-			}
-
-			if (!validUuid) {
-				validUuid = generateUuidV7();
-			}
-			if (!headerIdem || !IDEMPOTENCY_UUID_PATTERN.test(headerIdem)) {
-				headers.set("Idempotency-Key", validUuid);
-			}
-			if (!headerXIdem || !IDEMPOTENCY_UUID_PATTERN.test(headerXIdem)) {
-				headers.set("X-Idempotency-Key", validUuid);
-			}
+		// Стабильный UUIDv7 Idempotency-Key (переиспользуется на всех ретраях)
+		let mutationIdempotencyKey: string | undefined;
+		if (
+			method === "POST" ||
+			method === "PUT" ||
+			method === "PATCH" ||
+			method === "DELETE"
+		) {
+			mutationIdempotencyKey = ensureStableMutationIdempotencyKey(headers, init);
 		}
 
 		const rewritten = rewriteRelativeApiInput(input, rawUrl, headers);
-		const requestInput = rewritten.nextInput;
-		const effectiveRawUrl = rewritten.url;
-		const requestInit = input instanceof Request && !init ? undefined : { ...(init ?? {}), headers };
+		const externalSignal =
+			init?.signal ?? (input instanceof Request ? input.signal : undefined);
+		const { signal, cleanup } = createCombinedAbortSignal(
+			externalSignal,
+			DEFAULT_API_FETCH_TIMEOUT_MS,
+		);
 
-		// Проверяем кэш для безопасных GET-запросов регламентных справочников
-		const cacheControl = init?.cache ?? (input instanceof Request ? input.cache : undefined);
-		const bypassCache = cacheControl === "no-store" || cacheControl === "no-cache";
-
-		if (method === "GET" && !bypassCache && isCacheableCatalogUrl(effectiveRawUrl, method)) {
-			const cached = getCachedApiResponse(effectiveRawUrl);
-			if (cached) {
-				// True Stale-While-Revalidate: return 0ms cached response immediately,
-				// and revalidate in background idle if older than 60s
-				if (Date.now() - cached.timestamp > 60_000) {
-					scheduleBackgroundCatalogRevalidation(effectiveRawUrl, requestInput, requestInit, originalFetch);
-				}
-				return createResponseFromCachedEntry(cached);
-			}
-
-			// Если в оперативной памяти промах (например, после открытия вкладки),
-			// проверяем persistent IndexedDB кэш (0 мс сетевых затрат)
-			const persistent = await readCatalogFromPersistentStorage(effectiveRawUrl);
-			if (persistent) {
-				setCachedApiResponse(effectiveRawUrl, persistent.data, {
-					status: persistent.status,
-					statusText: persistent.statusText,
-					headers: persistent.headers,
-					ttlMs: persistent.ttlMs,
-				});
-				if (Date.now() - persistent.timestamp > 60_000) {
-					scheduleBackgroundCatalogRevalidation(effectiveRawUrl, requestInput, requestInit, originalFetch);
-				}
-				return createResponseFromCachedEntry(persistent);
-			}
-
-			// Защита от Cache Stampede: если такой же справочник уже загружается — ждем его
-			const normalizedKey = normalizeApiUrl(effectiveRawUrl);
-			const inFlight = catalogInFlight.get(normalizedKey);
-			if (inFlight) {
-				const sharedResponse = await inFlight;
-				return sharedResponse.clone();
-			}
+		try {
+			const requestInit: RequestInit = {
+				...(init ?? {}),
+				headers,
+				signal,
+			};
+			return await resilientFetch(rewritten.nextInput, requestInit, {
+				fetchFn: originalFetch,
+				...(mutationIdempotencyKey !== undefined
+					? { idempotencyKey: mutationIdempotencyKey }
+					: {}),
+			});
+		} finally {
+			cleanup();
 		}
-
-		// Если это кэшируемый справочник — оборачиваем запрос для кэширования ответа в RAM
-		if (method === "GET" && !bypassCache && isCacheableCatalogUrl(effectiveRawUrl, method)) {
-			const normalizedKey = normalizeApiUrl(effectiveRawUrl);
-
-			const fetchOperation = (async () => {
-				const response = await resilientFetch(requestInput, requestInit, { fetchFn: originalFetch });
-				if (response.ok) {
-					try {
-						const cloneForCache = response.clone();
-						const contentType = cloneForCache.headers.get("content-type") || "";
-						if (contentType.includes("application/json")) {
-							const json = await cloneForCache.json();
-							setCachedApiResponse(normalizedKey, json, {
-								status: cloneForCache.status,
-								statusText: cloneForCache.statusText,
-								headers: headersToRecord(cloneForCache.headers),
-							});
-						} else {
-							const text = await cloneForCache.text();
-							setCachedApiResponse(normalizedKey, text, {
-								status: cloneForCache.status,
-								statusText: cloneForCache.statusText,
-								headers: headersToRecord(cloneForCache.headers),
-							});
-						}
-					} catch {
-						// Не блокируем основной ответ при ошибке парсинга кэша
-					}
-				}
-				return response;
-			})();
-
-			catalogInFlight.set(normalizedKey, fetchOperation);
-
-			try {
-				const result = await fetchOperation;
-				return result;
-			} finally {
-				catalogInFlight.delete(normalizedKey);
-			}
-		}
-
-		if (input instanceof Request && !init) {
-			return resilientFetch(requestInput, undefined, { fetchFn: originalFetch });
-		}
-		return resilientFetch(requestInput, requestInit, { fetchFn: originalFetch });
 	};
+}
+
+/**
+ * Типизированный транспортный помощник поверх fetch + unwrapApiEnvelope + валидатор.
+ * Гарантирует проверку res.ok и отсутствие слепых кастов.
+ */
+export async function fetchApiJson<T>(
+	input: RequestInfo | URL,
+	validator: JsonValidator<T>,
+	init?: RequestInit,
+	fallbackMessage = "Ошибка выполнения запроса к API",
+): Promise<T> {
+	const fetchImpl =
+		typeof window !== "undefined" && typeof window.fetch === "function"
+			? window.fetch.bind(window)
+			: globalThis.fetch;
+	const { signal, cleanup } = createCombinedAbortSignal(
+		init?.signal,
+		DEFAULT_API_FETCH_TIMEOUT_MS,
+	);
+	try {
+		const res = await fetchImpl(input, {
+			...(init ?? {}),
+			signal,
+		});
+		return await parseJsonEnvelope(res, validator, fallbackMessage);
+	} finally {
+		cleanup();
+	}
 }

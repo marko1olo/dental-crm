@@ -1,0 +1,120 @@
+/**
+ * apps/web/src/lib/query/clinicQueryKeys.ts
+ *
+ * Иерархическая фабрика ключей React Query для DENTE CRM (Пакет F1-A).
+ * Строгая структура ["clinic", orgId, domain, ...] исключает кросс-клиническую
+ * утечку кэша и обеспечивает гранулярную инвалидацию без вызова loadDashboard().
+ */
+
+import {
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	resolveActiveOfflineOrgScope,
+} from "../../services/offline/storage/constants.js";
+
+export interface PatientsListQueryFilters {
+	readonly q?: string | undefined;
+	readonly segment?: string | undefined;
+	readonly cursor?: string | undefined;
+}
+
+export const clinicQueryKeys = {
+	all: ["clinic"] as const,
+	orgScope: (orgId: string) => ["clinic", orgId] as const,
+	bootstrap: (orgId: string) => ["clinic", orgId, "bootstrap"] as const,
+	schedule: {
+		all: (orgId: string) => ["clinic", orgId, "schedule"] as const,
+		range: (orgId: string, fromIso: string, toIso: string, doctorId?: string) =>
+			[
+				"clinic",
+				orgId,
+				"schedule",
+				"range",
+				{ fromIso, toIso, doctorId: doctorId ?? "all" },
+			] as const,
+	},
+	patients: {
+		all: (orgId: string) => ["clinic", orgId, "patients"] as const,
+		list: (orgId: string, filters: PatientsListQueryFilters = {}) =>
+			[
+				"clinic",
+				orgId,
+				"patients",
+				"list",
+				{
+					...(filters.q !== undefined ? { q: filters.q } : {}),
+					...(filters.segment !== undefined ? { segment: filters.segment } : {}),
+					...(filters.cursor !== undefined ? { cursor: filters.cursor } : {}),
+				},
+			] as const,
+		detail: (orgId: string, patientId: string) =>
+			["clinic", orgId, "patients", "detail", patientId] as const,
+		timeline: (orgId: string, patientId: string) =>
+			["clinic", orgId, "patients", "timeline", patientId] as const,
+	},
+	visit: {
+		all: (orgId: string) => ["clinic", orgId, "visit"] as const,
+		detail: (orgId: string, visitId: string) =>
+			["clinic", orgId, "visit", visitId] as const,
+		odontogram: (orgId: string, patientId: string) =>
+			["clinic", orgId, "odontogram", patientId] as const,
+	},
+	billing: {
+		all: (orgId: string) => ["clinic", orgId, "billing"] as const,
+		patientLedger: (orgId: string, patientId: string) =>
+			["clinic", orgId, "billing", "ledger", patientId] as const,
+		cashShift: (orgId: string, branchId: string) =>
+			["clinic", orgId, "billing", "shift", branchId] as const,
+	},
+	catalogs: {
+		all: (orgId: string) => ["clinic", orgId, "catalog"] as const,
+		services: (orgId: string) => ["clinic", orgId, "catalog", "services"] as const,
+		icd10: () => ["clinic", "static", "icd10"] as const,
+		templates: (orgId: string) => ["clinic", orgId, "catalog", "templates"] as const,
+	},
+} as const;
+
+/**
+ * Разрешает активный идентификатор клиники для ключа кэша.
+ * Никогда не подставляет общий небезопасный "default" идентификатор.
+ */
+export function resolveActiveClinicQueryOrgId(explicitOrgId?: string | null): string {
+	return resolveActiveOfflineOrgScope(explicitOrgId);
+}
+
+/**
+ * Извлекает orgId из иерархического ключа формата ["clinic", orgId, ...].
+ * Для общих статических справочников ["clinic", "static", ...] возвращает "static".
+ */
+export function extractOrgIdFromClinicQueryKey(queryKey: readonly unknown[]): string | null {
+	if (queryKey.length < 2) return null;
+	if (queryKey[0] !== "clinic") return null;
+	const candidate = queryKey[1];
+	return typeof candidate === "string" && candidate.trim() !== "" ? candidate : null;
+}
+
+/**
+ * Проверяет, подлежит ли ключ кэша сохранению в локальное IDB-хранилище между сессиями
+ * (допустимы только schedule.range, catalogs.* и bootstrap).
+ */
+export function isPersistableClinicQueryKey(queryKey: readonly unknown[]): boolean {
+	if (queryKey[0] !== "clinic") return false;
+	const scope = queryKey[1];
+	const domain = queryKey[2];
+
+	if (scope === "static" && domain === "icd10") {
+		return true;
+	}
+	if (typeof scope !== "string" || scope === "" || scope === UNSCOPED_OFFLINE_ORG_SCOPE) {
+		return false;
+	}
+	if (domain === "bootstrap") {
+		return true;
+	}
+	if (domain === "catalog") {
+		return true;
+	}
+	if (domain === "schedule" && queryKey[3] === "range") {
+		return true;
+	}
+	return false;
+}

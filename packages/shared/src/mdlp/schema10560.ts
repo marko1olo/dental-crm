@@ -183,29 +183,31 @@ export function parseMdlpSchema10560Xml(xml: string): MdlpDisposalParams {
 	const docDateMatch = xml.match(/<doc_date>([^<]+)<\/doc_date>/);
 	const withdrawalTypeMatch = xml.match(/<withdrawal_type>([^<]+)<\/withdrawal_type>/);
 
-	const subjectId = subjectMatch ? subjectMatch[1]!.trim() : "";
-	const operationDate = opDateMatch ? opDateMatch[1]!.trim() : new Date().toISOString();
-	const docNum = docNumMatch ? docNumMatch[1]!.trim() : "";
-	let docDate = docDateMatch ? docDateMatch[1]!.trim() : "";
+	const subjectId = subjectMatch?.[1]?.trim() ?? "";
+	const operationDate = opDateMatch?.[1]?.trim() ?? new Date().toISOString();
+	const docNum = docNumMatch?.[1]?.trim() ?? "";
+	let docDate = docDateMatch?.[1]?.trim() ?? "";
 	const ruDateMatch = docDate.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
 	if (ruDateMatch) {
 		const [, d, m, y] = ruDateMatch;
 		docDate = `${y}-${m}-${d}`;
 	}
-	const withdrawalType = withdrawalTypeMatch ? Number.parseInt(withdrawalTypeMatch[1]!.trim(), 10) : 13;
+	const withdrawalTypeRaw = withdrawalTypeMatch?.[1]?.trim();
+	const withdrawalType = withdrawalTypeRaw ? Number.parseInt(withdrawalTypeRaw, 10) : 13;
 
 	const items: MdlpDisposalItem[] = [];
 	const unionRegex = /<union>([\s\S]*?)<\/union>/g;
 	let match: RegExpExecArray | null;
 
 	while ((match = unionRegex.exec(xml)) !== null) {
-		const block = match[1]!;
+		const block = match[1] ?? "";
 		const sgtinMatch = block.match(/<sgtin>([^<]+)<\/sgtin>/);
 		const costMatch = block.match(/<cost>([^<]+)<\/cost>/);
 
-		if (sgtinMatch) {
-			const sgtin = sgtinMatch[1]!.trim();
-			const costRub = costMatch ? Number.parseFloat(costMatch[1]!.trim()) : undefined;
+		const sgtin = sgtinMatch?.[1]?.trim() ?? "";
+		if (sgtin) {
+			const costRaw = costMatch?.[1]?.trim();
+			const costRub = costRaw ? Number.parseFloat(costRaw) : undefined;
 			const gtin = sgtin.slice(0, 14);
 			const serialNumber = sgtin.slice(14);
 
@@ -213,7 +215,7 @@ export function parseMdlpSchema10560Xml(xml: string): MdlpDisposalParams {
 				sgtin,
 				gtin,
 				serialNumber,
-				costRub: Number.isNaN(costRub) ? undefined : costRub,
+				costRub: costRub !== undefined && !Number.isNaN(costRub) ? costRub : undefined,
 			});
 		}
 	}

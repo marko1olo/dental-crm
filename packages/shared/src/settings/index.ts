@@ -1,0 +1,12 @@
+export * from "./registryTypes.js";
+export * from "./registryDefinitions.js";
+export * from "./registrySearch.js";
+export { profileSettings } from "./domains/profile.js";
+export { clinicBranchesSettings } from "./domains/clinicBranches.js";
+export { scheduleChairsSettings } from "./domains/scheduleChairs.js";
+export { clinicalEmrSettings } from "./domains/clinicalEmr.js";
+export { financeCashboxSettings } from "./domains/financeCashbox.js";
+export { hardwareLanSettings } from "./domains/hardwareLan.js";
+export { integrationsChannelsSettings } from "./domains/integrationsChannels.js";
+export { aiVoiceSettings } from "./domains/aiVoice.js";
+export { dataBackupSecuritySettings } from "./domains/dataBackupSecurity.js";

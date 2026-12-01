@@ -44,6 +44,7 @@
     "check:env-contract": "node --import tsx scripts/check-env-contract.mjs",
     "check:guarded-headers": "node --max-old-space-size=2048 scripts/check-guarded-route-headers.mjs",
     "check:route-callers": "node --max-old-space-size=2048 scripts/check-route-callers.mjs",
+    "check:route-factories": "node --max-old-space-size=1024 scripts/check-route-factories.mjs",
     "check:fetch-response": "node --max-old-space-size=2048 scripts/check-fetch-response-guard.mjs",
     "check:stub-overrides": "node --max-old-space-size=2048 scripts/check-applogic-stub-overrides.mjs",
     "check:test-safety": "node --max-old-space-size=2048 scripts/check-test-safety.mjs",

@@ -1,0 +1,358 @@
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+import { FOCUSABLE_ELEMENTS_SELECTOR, trapTabKey } from "../../hooks/useModalA11y";
+import { triggerHaptic } from "../../native/mobile";
+import { pushModalBackHandler } from "../../native/mobile/modalBackStack";
+import { DenteButton } from "./DenteButton";
+import "./uiPrimitives.css";
+
+export type ResponsiveModalSize = "sm" | "md" | "lg" | "xl" | "studio";
+
+export interface ResponsiveModalPrimaryAction {
+	readonly label: string;
+	readonly onClick: () => void;
+	readonly loading?: boolean | undefined;
+	readonly variant?: "primary" | "destructive" | undefined;
+}
+
+export interface ResponsiveModalSurfaceProps {
+	readonly open: boolean;
+	readonly onClose: () => void;
+	readonly title: string;
+	readonly subtitle?: string | undefined;
+	readonly size?: ResponsiveModalSize | undefined;
+	readonly mobilePresentation?: "bottom-sheet" | "fullscreen-sheet" | undefined;
+	readonly headerActions?: React.ReactNode | undefined;
+	readonly footer?: React.ReactNode | undefined;
+	readonly cancelLabel?: string | undefined;
+	readonly primaryAction?: ResponsiveModalPrimaryAction | undefined;
+	readonly dirty?: boolean | undefined;
+	readonly onSaveDraft?: (() => void) | undefined;
+	readonly closeOnBackdrop?: boolean | undefined;
+	readonly backHandlerId?: string | undefined;
+	readonly onRegisterBackHandler?:
+		| ((id: string, handler: () => boolean | void) => () => void)
+		| undefined;
+	readonly testId?: string | undefined;
+	readonly children: React.ReactNode;
+}
+
+const SIZE_CLASSES: Readonly<Record<ResponsiveModalSize, string>> = {
+	sm: "max-w-[440px]",
+	md: "max-w-[560px]",
+	lg: "max-w-[760px]",
+	xl: "max-w-[980px]",
+	studio: "max-w-[92vw]",
+};
+
+/**
+ * Unified responsive modal & mobile BottomSheet surface (Mandates 8d, 8al, 8ze).
+ * Guarantees: createPortal(..., document.body), z-[var(--z-studio,100)],
+ * unique useId() aria-labelledby, focus-trap + focus restoration, Escape + Android back stack,
+ * strictly ONE [X] close button in DOM, and native mobile BottomSheet swipe-to-dismiss.
+ */
+export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
+	open,
+	onClose,
+	title,
+	subtitle,
+	size = "md",
+	mobilePresentation = "bottom-sheet",
+	headerActions,
+	footer,
+	cancelLabel = "Отмена",
+	primaryAction,
+	dirty = false,
+	onSaveDraft,
+	closeOnBackdrop = true,
+	backHandlerId,
+	onRegisterBackHandler,
+	testId = "dente-modal-surface",
+	children,
+}) => {
+	const titleId = useId();
+	const subtitleId = useId();
+	const autoBackId = useId();
+	const effectiveBackId = backHandlerId || `dente-modal-${autoBackId}`;
+
+	const surfaceRef = useRef<HTMLDivElement | null>(null);
+	const previousActiveRef = useRef<HTMLElement | null>(null);
+	const touchStartYRef = useRef<number | null>(null);
+	const touchDeltaYRef = useRef(0);
+	const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
+
+	const requestClose = useCallback(() => {
+		if (dirty && !showDirtyConfirm) {
+			setShowDirtyConfirm(true);
+			return;
+		}
+		setShowDirtyConfirm(false);
+		onClose();
+	}, [dirty, showDirtyConfirm, onClose]);
+
+	useEffect(() => {
+		if (!open) {
+			setShowDirtyConfirm(false);
+			return;
+		}
+
+		previousActiveRef.current =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		triggerHaptic("selection");
+
+		const prevOverflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+
+		const focusTimer = window.setTimeout(() => {
+			const surface = surfaceRef.current;
+			if (!surface) return;
+			const firstFocusable = surface.querySelector<HTMLElement>(FOCUSABLE_ELEMENTS_SELECTOR);
+			if (firstFocusable) {
+				firstFocusable.focus();
+			} else {
+				surface.focus();
+			}
+		}, 16);
+
+		return () => {
+			window.clearTimeout(focusTimer);
+			document.body.style.overflow = prevOverflow;
+			const prev = previousActiveRef.current;
+			if (prev && prev.isConnected) {
+				prev.focus();
+			}
+		};
+	}, [open]);
+
+	useEffect(() => {
+		if (!open) return;
+
+		const unregisterBack = onRegisterBackHandler
+			? onRegisterBackHandler(effectiveBackId, () => {
+					if (document.querySelector(".dente-popover-panel")) return false;
+					requestClose();
+					return true;
+				})
+			: pushModalBackHandler(effectiveBackId, () => {
+					if (document.querySelector(".dente-popover-panel")) return false;
+					requestClose();
+					return true;
+				});
+
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				if (document.querySelector(".dente-popover-panel")) return;
+				event.preventDefault();
+				event.stopPropagation();
+				requestClose();
+				return;
+			}
+			if (event.key === "Tab" && surfaceRef.current) {
+				trapTabKey(event, surfaceRef.current, document.activeElement);
+			}
+		};
+
+		window.addEventListener("keydown", handleKeyDown, false);
+		return () => {
+			unregisterBack();
+			window.removeEventListener("keydown", handleKeyDown, false);
+		};
+	}, [open, effectiveBackId, onRegisterBackHandler, requestClose]);
+
+	const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+		touchStartYRef.current = event.touches[0]?.clientY ?? null;
+		touchDeltaYRef.current = 0;
+	};
+
+	const handleTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+		if (touchStartYRef.current === null || !surfaceRef.current) return;
+		const y = event.touches[0]?.clientY ?? 0;
+		const delta = y - touchStartYRef.current;
+		if (delta > 0) {
+			touchDeltaYRef.current = delta;
+			surfaceRef.current.style.transform = `translateY(${delta}px)`;
+		}
+	};
+
+	const handleTouchEnd = () => {
+		const surface = surfaceRef.current;
+		if (surface) {
+			if (touchDeltaYRef.current > 96) {
+				surface.style.transform = "";
+				triggerHaptic("light");
+				requestClose();
+			} else {
+				surface.style.transform = "translateY(0px)";
+				surface.style.transition = "transform 180ms cubic-bezier(0.32, 0.72, 0, 1)";
+				window.setTimeout(() => {
+					if (surfaceRef.current) {
+						surfaceRef.current.style.transition = "";
+						surfaceRef.current.style.transform = "";
+					}
+				}, 180);
+			}
+		}
+		touchStartYRef.current = null;
+		touchDeltaYRef.current = 0;
+	};
+
+	if (!open) return null;
+
+	const hasFooter = showDirtyConfirm || Boolean(footer) || Boolean(primaryAction);
+
+	const modalTree = (
+		<div
+			data-testid={`${testId}-backdrop`}
+			role="presentation"
+			onClick={() => {
+				if (closeOnBackdrop) requestClose();
+			}}
+			className={[
+				"dente-modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-[2px]",
+				"flex items-center justify-center p-4",
+				"max-md:items-end max-md:p-0",
+			].join(" ")}
+		>
+			<div
+				ref={surfaceRef}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby={titleId}
+				aria-describedby={subtitle ? subtitleId : undefined}
+				tabIndex={-1}
+				data-testid={testId}
+				data-dente-modal-surface="true"
+				onClick={(event) => event.stopPropagation()}
+				className={[
+					"dente-modal-surface box-border relative w-full flex flex-col overflow-hidden",
+					"rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xl",
+					"max-h-[88dvh] max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none",
+					"max-md:pb-[env(safe-area-inset-bottom,0px)]",
+					mobilePresentation === "fullscreen-sheet"
+						? "max-md:h-[94dvh] max-md:max-h-[94dvh]"
+						: "max-md:max-h-[90dvh]",
+					SIZE_CLASSES[size],
+				].join(" ")}
+			>
+				{/* Mobile swipe drag handle */}
+				<div
+					aria-hidden="true"
+					onTouchStart={handleTouchStart}
+					onTouchMove={handleTouchMove}
+					onTouchEnd={handleTouchEnd}
+					className="hidden max-md:flex justify-center pt-3 pb-1 shrink-0 touch-pan-y cursor-grab"
+				>
+					<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong)] pointer-events-none" />
+				</div>
+
+				{/* Single-row modal header with strictly ONE [X] close button */}
+				<div className="h-14 px-6 border-b border-[var(--line)] shrink-0 flex items-center justify-between gap-3 max-md:px-4">
+					<div className="min-w-0 flex-1 order-1">
+						<h2
+							id={titleId}
+							className="m-0 text-base font-semibold leading-snug text-[var(--ink)] truncate"
+						>
+							{title}
+						</h2>
+						{subtitle ? (
+							<p
+								id={subtitleId}
+								className="m-0 text-xs leading-4 text-[var(--ink-muted)] truncate"
+							>
+								{subtitle}
+							</p>
+						) : null}
+					</div>
+
+					<div className="flex items-center gap-2 shrink-0 order-2">
+						{headerActions}
+						<button
+							type="button"
+							aria-label="Закрыть"
+							data-testid={`${testId}-close-btn`}
+							onClick={requestClose}
+							className="dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+						>
+							<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+						</button>
+					</div>
+				</div>
+
+				{/* Scrollable modal body */}
+				<div className="p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4">
+					{children}
+				</div>
+
+				{/* Standard h-16 footer: Cancel on the left of single Primary CTA */}
+				{hasFooter ? (
+					<div className="modal-footer min-h-[64px] px-6 py-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center justify-end gap-3 shrink-0 max-md:px-4">
+						{showDirtyConfirm ? (
+							<div className="flex flex-wrap items-center justify-between gap-2 w-full min-w-0">
+								<span className="text-xs font-medium text-[var(--warn-fg)]">
+									Есть несохранённые изменения
+								</span>
+								<div className="flex items-center gap-2 shrink-0">
+									<DenteButton
+										variant="secondary"
+										size="md"
+										onClick={() => {
+											setShowDirtyConfirm(false);
+											onClose();
+										}}
+									>
+										Выйти без сохранения
+									</DenteButton>
+									{onSaveDraft ? (
+										<DenteButton
+											variant="primary"
+											size="md"
+											onClick={() => {
+												onSaveDraft();
+												setShowDirtyConfirm(false);
+											}}
+										>
+											Сохранить
+										</DenteButton>
+									) : (
+										<DenteButton
+											variant="primary"
+											size="md"
+											onClick={() => setShowDirtyConfirm(false)}
+										>
+											Вернуться
+										</DenteButton>
+									)}
+								</div>
+							</div>
+						) : footer ? (
+							footer
+						) : primaryAction ? (
+							<>
+								<DenteButton
+									variant="secondary"
+									size="md"
+									onClick={requestClose}
+								>
+									{cancelLabel}
+								</DenteButton>
+								<DenteButton
+									variant={primaryAction.variant ?? "primary"}
+									size="md"
+									loading={primaryAction.loading}
+									onClick={primaryAction.onClick}
+								>
+									{primaryAction.label}
+								</DenteButton>
+							</>
+						) : null}
+					</div>
+				) : null}
+			</div>
+		</div>
+	);
+
+	return typeof document !== "undefined"
+		? createPortal(modalTree, document.body)
+		: modalTree;
+};

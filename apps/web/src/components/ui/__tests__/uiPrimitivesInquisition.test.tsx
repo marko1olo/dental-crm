@@ -1,0 +1,376 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Plus, Search, ShieldAlert } from "lucide-react";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteDrawer,
+	DenteEmptyState,
+	DenteInput,
+	DenteMoney,
+	DentePopover,
+	DenteSegmented,
+	DenteSelect,
+	DenteSkeleton,
+	DenteStatusBanner,
+	DenteTextarea,
+	DenteVirtualTable,
+	ResponsiveModalSurface,
+} from "../index";
+import {
+	clearModalBackStack,
+	getModalBackStackDepth,
+	handleHardwareBackAction,
+	pushModalBackHandler,
+} from "../../../native/mobile/modalBackStack";
+
+function assertCleanRenderedHtml(html: string, contextName: string, maxPrimaryCtas = 1): void {
+	const visibleText = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+	assert.equal(
+		/(?:043\/у|804н|54-ФЗ|257\/у)/i.test(visibleText),
+		false,
+		`[${contextName}] Регуляторные коды утекли в UI: ${visibleText.slice(0, 180)}`,
+	);
+	assert.equal(
+		/(?:в\s*1\s*клик|1-клик|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност)/i.test(visibleText),
+		false,
+		`[${contextName}] Утечка дев-жаргона в UI: ${visibleText.slice(0, 180)}`,
+	);
+	assert.equal(
+		/[А-Яа-яЁё]+\s+&\s+[А-Яа-яЁё]+/.test(visibleText),
+		false,
+		`[${contextName}] Англицизм '&' вместо «и»`,
+	);
+
+	const classMatches = [...html.matchAll(/\bclass="([^"]*)"/gi)].map((m) => m[1] || "");
+	for (const cls of classMatches) {
+		assert.equal(
+			/\bbg-\[var\(--teal(?:,[^\]/]+)?\)\](?!\/)/.test(cls),
+			false,
+			`[${contextName}] Запрещённый фон bg-[var(--teal)] в классе: ${cls}`,
+		);
+		assert.equal(
+			/(?:bg-\[#(?:1e293b|334155|0f172a|2dd4bf)\]|bg-slate-(?:800|900)|bg-white(?![/\w-])|bg-gradient-to-)/.test(cls),
+			false,
+			`[${contextName}] Запрещённый цвет/градиент в классе: ${cls}`,
+		);
+		assert.equal(
+			/\buppercase\b/.test(cls),
+			false,
+			`[${contextName}] Запрещённый класс uppercase в UI: ${cls}`,
+		);
+		assert.equal(
+			/\bz-\[(?:[3-9]\d{2,}|1\d{3,})\]/.test(cls),
+			false,
+			`[${contextName}] Запрещённый z-[300+] в классе: ${cls}`,
+		);
+		assert.equal(
+			/pointer:coarse/i.test(cls),
+			false,
+			`[${contextName}] Запрещённый pointer:coarse в классе: ${cls}`,
+		);
+	}
+
+	const buttonMatches = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)];
+	let primaryCount = 0;
+	for (const [, attrs = "", inner = ""] of buttonMatches) {
+		const clsMatch = attrs.match(/\bclass="([^"]*)"/i);
+		const cls = clsMatch ? clsMatch[1] || "" : "";
+		if (cls.includes("bg-[var(--primary)]")) {
+			primaryCount++;
+		}
+		const txt = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+		assert.equal(
+			/(?:^|\s)(?:->|=>)(?:\s|$)|\s>\s/.test(txt),
+			false,
+			`[${contextName}] ASCII-стрелка в тексте кнопки: ${txt}`,
+		);
+	}
+	assert.ok(
+		primaryCount <= maxPrimaryCtas,
+		`[${contextName}] Превышен лимит Primary CTA: ${primaryCount} > ${maxPrimaryCtas}`,
+	);
+}
+
+test("DenteButton enforces Primary token, mobile 44px max-md targets, and clinicalAutonomy unlock", () => {
+	const primaryHtml = renderToStaticMarkup(
+		React.createElement(DenteButton, {
+			variant: "primary",
+			disabled: true,
+			leftIcon: React.createElement(Plus),
+			children: "Сохранить приём",
+		}),
+	);
+	assertCleanRenderedHtml(primaryHtml, "DenteButton.primary", 1);
+	assert.ok(primaryHtml.includes("bg-[var(--primary)]"), "Primary must use var(--primary)");
+	assert.ok(primaryHtml.includes("text-white"), "Primary must have white text");
+	assert.ok(primaryHtml.includes("max-md:min-h-[44px]"), "Mobile target >= 44px required");
+	assert.equal(
+		/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(primaryHtml),
+		false,
+		"Mandate 8e: clinicalAutonomy keeps Primary CTA unlocked",
+	);
+
+	const disabledSecondaryHtml = renderToStaticMarkup(
+		React.createElement(DenteButton, {
+			variant: "secondary",
+			disabled: true,
+			children: "Вторичная",
+		}),
+	);
+	assert.equal(
+		/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(disabledSecondaryHtml),
+		true,
+		"Secondary button respects explicit disabled prop",
+	);
+
+	const variantsHtml = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(DenteButton, { variant: "secondary", size: "sm", children: "Отмена" }),
+			React.createElement(DenteButton, { variant: "ghost", size: "md", children: "Сбросить" }),
+			React.createElement(DenteButton, { variant: "destructive", size: "md", children: "Удалить" }),
+			React.createElement(DenteButton, { variant: "destructive-ghost", size: "lg", children: "Аннулировать" }),
+		),
+	);
+	assertCleanRenderedHtml(variantsHtml, "DenteButton.variants", 0);
+	assert.ok(variantsHtml.includes("max-md:h-[52px]"), "lg size uses 52px sticky mobile CTA");
+});
+
+test("DenteMoney formats integer/bigint kopecks strictly and renders em-dash for null/undefined/NaN", () => {
+	const nullHtml = renderToStaticMarkup(React.createElement(DenteMoney, { kopecks: null }));
+	const undefHtml = renderToStaticMarkup(React.createElement(DenteMoney, { kopecks: undefined }));
+	const nanHtml = renderToStaticMarkup(React.createElement(DenteMoney, { kopecks: Number.NaN }));
+	assert.ok(nullHtml.includes("—") && !nullHtml.includes("0"), "null must render '—', never 0 ₽");
+	assert.ok(undefHtml.includes("—") && !undefHtml.includes("0"), "undefined must render '—'");
+	assert.ok(nanHtml.includes("—") && !nanHtml.includes("0"), "NaN must render '—'");
+
+	const exactHtml = renderToStaticMarkup(
+		React.createElement(DenteMoney, {
+			kopecks: 150050,
+			showKopecks: true,
+			showSign: true,
+			size: "hero",
+			emphasize: "positive",
+		}),
+	);
+	assert.ok(exactHtml.includes("+1\u00a0500,50\u00a0₽"), `Unexpected money format: ${exactHtml}`);
+	assert.ok(exactHtml.includes("dente-money"), "Must include .dente-money class");
+	assert.ok(exactHtml.includes("tabular-nums"), "Must enforce tabular-nums");
+
+	const bigintHtml = renderToStaticMarkup(
+		React.createElement(DenteMoney, { kopecks: 250000n, emphasize: "debt" }),
+	);
+	assert.ok(bigintHtml.includes("2\u00a0500\u00a0₽"), `Unexpected bigint format: ${bigintHtml}`);
+});
+
+test("ResponsiveModalSurface isolates two instances via useId, renders 1 [X] button, and integrates Android back stack", () => {
+	const html = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(ResponsiveModalSurface, {
+				open: true,
+				onClose: () => {},
+				title: "Оформление счёта",
+				subtitle: "Иванова Мария",
+				primaryAction: { label: "Принять оплату", onClick: () => {} },
+				children: React.createElement("p", null, "Сумма к оплате"),
+			}),
+			React.createElement(ResponsiveModalSurface, {
+				open: true,
+				onClose: () => {},
+				title: "План лечения",
+				children: React.createElement("p", null, "Этапы"),
+			}),
+		),
+	);
+
+	assertCleanRenderedHtml(html, "ResponsiveModalSurface", 1);
+
+	const labelledByIds = [...html.matchAll(/aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
+	assert.equal(labelledByIds.length, 2);
+	assert.notEqual(labelledByIds[0], labelledByIds[1], "Two modals must have unique useId aria-labelledby");
+
+	const closeBtns = html.match(/aria-label="Закрыть"/g) ?? [];
+	assert.equal(closeBtns.length, 2, "Each modal has strictly 1 [X] close button");
+	assert.equal(/>Закрыть<\/button>/i.test(html), false, "Must never render duplicate text 'Закрыть' button");
+	assert.ok(html.includes("Отмена") && html.includes("Принять оплату"));
+	assert.ok(html.includes("max-md:rounded-t-[24px]"), "Mobile BottomSheet radius required");
+
+	// Verify LIFO Android back stack integration
+	clearModalBackStack();
+	let closedOrder: string[] = [];
+	const unsub1 = pushModalBackHandler("modal-base", () => {
+		closedOrder.push("base");
+		return true;
+	}, 10);
+	const unsub2 = pushModalBackHandler("modal-top", () => {
+		closedOrder.push("top");
+		return true;
+	}, 20);
+	assert.equal(getModalBackStackDepth(), 2);
+	assert.equal(handleHardwareBackAction(), true);
+	assert.deepEqual(closedOrder, ["top"]);
+	assert.equal(handleHardwareBackAction(), true);
+	assert.deepEqual(closedOrder, ["top", "base"]);
+	assert.equal(handleHardwareBackAction(), false);
+	unsub1();
+	unsub2();
+	clearModalBackStack();
+});
+
+test("DenteSegmented, DenteInput, DenteTextarea, DenteSelect, DentePopover render cleanly without Primary tab abuse", () => {
+	const html = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(DenteSegmented, {
+				value: "optimum",
+				onChange: () => {},
+				options: [
+					{ value: "economy", label: "Эконом", count: 2 },
+					{ value: "optimum", label: "Оптимум", count: 3 },
+					{ value: "premium", label: "Премиум", count: 1 },
+				],
+			}),
+			React.createElement(DenteInput, {
+				label: "Поиск пациента",
+				placeholder: "ФИО или телефон",
+				value: "Иванова",
+				onChange: () => {},
+				onClear: () => {},
+				leftIcon: React.createElement(Search),
+				voiceContext: "patient-search",
+				onVoiceTrigger: () => {},
+			}),
+			React.createElement(DenteTextarea, {
+				label: "Дневник приёма",
+				value: "Жалобы отсутствуют",
+				onChange: () => {},
+				onVoiceInsert: () => {},
+			}),
+			React.createElement(DenteSelect, {
+				label: "Врач",
+				value: "doc-1",
+				onChange: () => {},
+				options: [
+					{ value: "doc-1", label: "Орлов А. В." },
+					{ value: "doc-2", label: "Соколова Е. П." },
+				],
+			}),
+			React.createElement(DentePopover, {
+				trigger: React.createElement(DenteButton, { variant: "secondary", children: "Фильтры" }),
+				children: React.createElement("div", null, "Контент поповера"),
+			}),
+		),
+	);
+
+	assertCleanRenderedHtml(html, "FormAndNavigationPrimitives", 0);
+	assert.ok(html.includes('role="tablist"') && html.includes('role="tab"'));
+	assert.ok(html.includes("pl-10"), "Input with leftIcon must have pl-10 to prevent icon-text overlap");
+	assert.ok(html.includes('aria-label="Голосовой ввод"'));
+	assert.ok(html.includes('aria-label="Очистить поле"'));
+	assert.ok(html.includes('aria-haspopup="listbox"'));
+});
+
+test("DenteBadge, DenteCard, DenteEmptyState, DenteSkeleton, DenteDrawer, DenteStatusBanner enforce layout and zero-noise", () => {
+	const silentBannerHtml = renderToStaticMarkup(
+		React.createElement(DenteStatusBanner, {
+			tone: "allergy",
+			message: null,
+		}),
+	);
+	assert.equal(silentBannerHtml, "", "Normal state (null message) must render 0px (empty)");
+
+	const html = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(DenteStatusBanner, {
+				tone: "allergy",
+				message: "Аллергия на лидокаин",
+				detail: "Подтверждено пациентом",
+			}),
+			React.createElement(DenteCard, {
+				title: "Сводка визита",
+				subtitle: "Текущий приём у кресла",
+				headerActions: React.createElement(DenteBadge, {
+					tone: "success",
+					dot: true,
+					children: "Оплачен",
+				}),
+				children: React.createElement(DenteSkeleton, { variant: "line", lines: 2 }),
+			}),
+			React.createElement(DenteEmptyState, {
+				icon: React.createElement(ShieldAlert),
+				title: "Записей пока нет",
+				description: "Создайте первый визит в расписании клиники.",
+				actionLabel: "Открыть расписание",
+				onAction: () => {},
+			}),
+			React.createElement(DenteDrawer, {
+				open: true,
+				embedded: true,
+				onClose: () => {},
+				title: "Шаблоны карты",
+				children: React.createElement("div", null, "Физиологическая норма"),
+			}),
+		),
+	);
+
+	assertCleanRenderedHtml(html, "SurfaceAndStatusPrimitives", 0);
+	assert.ok(html.includes("Аллергия на лидокаин"));
+	assert.ok(html.includes("dente-skeleton"));
+	assert.ok(html.includes("w-10 h-10"), "EmptyState icon must be w-10 h-10");
+	assert.ok(html.includes("width:380px"), "Embedded drawer defaults to 380px width");
+});
+
+test("DenteVirtualTable keeps <= 35 DOM <tr> rows for 10,000 items and never puts Primary CTAs in rows", () => {
+	const tenThousandRows = Array.from({ length: 10_000 }, (_, i) => ({
+		id: `row-${i + 1}`,
+		patient: `Пациент №${i + 1}`,
+		amountKopecks: (i + 1) * 15000,
+	}));
+
+	const html = renderToStaticMarkup(
+		React.createElement(DenteVirtualTable, {
+			rows: tenThousandRows,
+			getRowKey: (r) => r.id,
+			rowHeightPx: 48,
+			containerHeightPx: 480,
+			columns: [
+				{
+					key: "patient",
+					header: "Пациент",
+					render: (r) => r.patient,
+				},
+				{
+					key: "amount",
+					header: "Сумма",
+					align: "right",
+					render: (r) => React.createElement(DenteMoney, { kopecks: r.amountKopecks }),
+				},
+				{
+					key: "action",
+					header: "Действие",
+					align: "right",
+					render: () => React.createElement(DenteButton, { variant: "secondary", size: "sm", children: "Открыть" }),
+				},
+			],
+		}),
+	);
+
+	assertCleanRenderedHtml(html, "DenteVirtualTable", 0);
+
+	const tbodyMatch = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i);
+	assert.ok(tbodyMatch, "Must render <tbody>");
+	const trMatches = tbodyMatch[1]?.match(/<tr\b/gi) ?? [];
+	assert.ok(trMatches.length > 0 && trMatches.length <= 35, `Expected 1..35 <tr> rows for 10,000 items, got ${trMatches.length}`);
+	assert.ok(html.includes('role="list"'), "Must include mobile Apple HIG GroupedList container");
+});

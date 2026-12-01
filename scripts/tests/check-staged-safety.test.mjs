@@ -414,6 +414,10 @@ test("frontend UI purity diff guards catch solid var(--teal) buttons, slate-800 
 	assert.ok(hits("apps/web/src/components/Card.tsx", `<div className="bg-[#1e293b] p-4">`).includes("ANTI_BLIND_BLUE_DARK_CARD"));
 	assert.ok(hits("apps/web/src/components/Card.tsx", `<div className="dark:bg-slate-800 p-4">`).includes("ANTI_BLIND_BLUE_DARK_CARD"));
 	assert.ok(hits("apps/web/src/components/Doc.tsx", `<span>Форма 043/у в IndexedDB</span>`).includes("ANTI_BLIND_DEV_JARGON"));
+	assert.deepEqual(
+		hits("apps/web/src/lib/query/idbQueryPersister.ts", `if ("indexedDB" in globalThis && window.indexedDB) return globalThis.indexedDB;`),
+		[],
+	);
 	assert.ok(hits("apps/web/src/components/Bar.tsx", `<button className="[@media(pointer:coarse)]:h-12">`).includes("ANTI_BLIND_GLOBAL_POINTER_COARSE"));
 	assert.deepEqual(hits("scripts/lib/helper.mjs", `console.log("ok");`), []);
 	assert.deepEqual(hits(".agents/skills/visual-audit-pipeline/scripts/probe.mjs", `const re = /043\\/у|indexeddb/;`), []);

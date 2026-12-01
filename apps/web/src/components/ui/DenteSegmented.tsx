@@ -1,0 +1,140 @@
+import React, { useRef } from "react";
+import "./uiPrimitives.css";
+
+export interface DenteSegmentedOption<T extends string> {
+	readonly value: T;
+	readonly label: string;
+	readonly icon?: React.ReactNode | undefined;
+	readonly count?: number | undefined;
+	readonly disabled?: boolean | undefined;
+}
+
+export interface DenteSegmentedProps<T extends string> {
+	readonly options: readonly DenteSegmentedOption<T>[];
+	readonly value: T;
+	readonly onChange: (value: T) => void;
+	readonly size?: "sm" | "md" | undefined;
+	readonly fullWidth?: boolean | undefined;
+	readonly ariaLabel?: string | undefined;
+	readonly className?: string | undefined;
+}
+
+/**
+ * Apple-style Segmented Control.
+ * Uses neutral elevated pill (`bg-[var(--paper)] shadow-xs`) on `bg-[var(--paper-soft)]`
+ * and never competes with the screen's single Primary CTA.
+ */
+export function DenteSegmented<T extends string>({
+	options,
+	value,
+	onChange,
+	size = "md",
+	fullWidth = false,
+	ariaLabel = "Переключатель режимов",
+	className = "",
+}: DenteSegmentedProps<T>): React.ReactElement {
+	const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+		const enabledIndices = options
+			.map((opt, idx) => (opt.disabled ? -1 : idx))
+			.filter((idx) => idx >= 0);
+
+		if (enabledIndices.length === 0) return;
+
+		const currentPos = enabledIndices.indexOf(currentIndex);
+		let nextIndex: number | undefined;
+
+		if (event.key === "ArrowRight") {
+			nextIndex = enabledIndices[(currentPos + 1) % enabledIndices.length];
+		} else if (event.key === "ArrowLeft") {
+			nextIndex = enabledIndices[(currentPos - 1 + enabledIndices.length) % enabledIndices.length];
+		} else if (event.key === "Home") {
+			nextIndex = enabledIndices[0];
+		} else if (event.key === "End") {
+			nextIndex = enabledIndices[enabledIndices.length - 1];
+		}
+
+		if (nextIndex === undefined) return;
+		const nextOption = options[nextIndex];
+		if (!nextOption) return;
+
+		event.preventDefault();
+		onChange(nextOption.value);
+		tabRefs.current[nextIndex]?.focus();
+	};
+
+	const tabSizeClass =
+		size === "sm"
+			? "h-7 min-h-[28px] px-2.5 text-xs max-md:min-h-[44px] max-md:h-11 max-md:px-3"
+			: "h-8 min-h-[32px] px-3 text-[13px] max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm";
+
+	return (
+		<div
+			role="tablist"
+			aria-label={ariaLabel}
+			className={[
+				"dente-segmented-bar box-border p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]",
+				"items-center gap-1 max-w-full overflow-x-auto",
+				fullWidth ? "flex w-full" : "inline-flex",
+				className,
+			]
+				.filter(Boolean)
+				.join(" ")}
+		>
+			{options.map((opt, index) => {
+				const isActive = opt.value === value;
+				return (
+					<button
+						key={opt.value}
+						ref={(el) => {
+							tabRefs.current[index] = el;
+						}}
+						type="button"
+						role="tab"
+						aria-selected={isActive}
+						tabIndex={isActive ? 0 : -1}
+						disabled={opt.disabled}
+						onClick={() => {
+							if (!opt.disabled) onChange(opt.value);
+						}}
+						onKeyDown={(e) => handleKeyDown(e, index)}
+						className={[
+							"dente-ui-control appearance-none border-0 font-[inherit] inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap shrink-0 cursor-pointer",
+							"transition-colors duration-150 disabled:opacity-45 disabled:cursor-not-allowed",
+							fullWidth ? "flex-1 min-w-0" : "",
+							tabSizeClass,
+							isActive
+								? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
+								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]",
+						]
+							.filter(Boolean)
+							.join(" ")}
+					>
+						{opt.icon ? (
+							<span
+								aria-hidden="true"
+								className="inline-flex items-center justify-center shrink-0 [&>svg]:w-4 [&>svg]:h-4 [&>svg]:shrink-0 text-current"
+							>
+								{opt.icon}
+							</span>
+						) : null}
+						<span>{opt.label}</span>
+						{opt.count !== undefined ? (
+							<span
+								className={[
+									"inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-mono tabular-nums",
+									isActive
+										? "bg-[var(--paper-soft)] text-[var(--ink)]"
+										: "bg-[var(--paper)]/60 text-[var(--ink-muted)]",
+								].join(" ")}
+							>
+								{opt.count}
+							</span>
+						) : null}
+					</button>
+				);
+			})}
+		</div>
+	);
+}

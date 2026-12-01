@@ -279,6 +279,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	{
 		rule: "ANTI_BLIND_DEV_JARGON",
 		regex: /(?:1[- ]клик|Мандат 8[a-z]+|modeFit|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|804н|54-ФЗ|257\/у|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
+		skipIfLine: (line) => /\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line),
 		severity: "HIGH",
 		title: "Утечка ТЗ, номеров приказов, дев-жаргона или зашитых артикулов в UI",
 		message: "Запрещено тащить в UI '1 клик', 'indexeddb', 'копеечную точность', '043/у', '804н', '54-ФЗ' или зашитые артикулы ('TS3S3510S', 'Articaini')! Пиши живым клиническим русским языком.",
@@ -428,7 +429,11 @@ function checkContiguousAddedBlock(block, file, violations) {
 
 	for (const p of FORBIDDEN_DIFF_PATTERNS) {
 		if (p.onlyExt && !p.onlyExt.test(file)) continue;
-		const subject = p.onlyCode ? blockCodeOnly : fullBlockCode;
+		const filtered = p.skipIfLine ? block.filter((b) => !p.skipIfLine(b.code)) : block;
+		if (filtered.length <= 1) continue;
+		const subject = p.onlyCode
+			? filtered.map((b) => codeOnly(b.code)).join("\n")
+			: filtered.map((b) => b.code).join("\n");
 		if (p.regex.test(subject)) {
 			const alreadyCaught = violations.some(
 				(v) => v.file === file && v.pattern.rule === p.rule && block.some((b) => b.lineNum === v.lineNum),
@@ -512,6 +517,7 @@ export function analyzeDiff(diffText) {
 
 			for (const p of FORBIDDEN_DIFF_PATTERNS) {
 				if (p.onlyExt && !p.onlyExt.test(currentFile)) continue;
+				if (p.skipIfLine && p.skipIfLine(addedCode)) continue;
 				const subject = p.onlyCode ? codeOnly(addedCode) : addedCode;
 				if (p.regex.test(subject)) {
 					violations.push({

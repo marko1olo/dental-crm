@@ -1,0 +1,590 @@
+import React, { useId } from "react";
+import {
+	Area,
+	AreaChart,
+	Bar,
+	BarChart,
+	CartesianGrid,
+	Cell,
+	ComposedChart,
+	Line,
+	Pie,
+	PieChart,
+	ReferenceLine,
+	ResponsiveContainer,
+	Tooltip,
+	XAxis,
+	YAxis,
+} from "recharts";
+import { DenteMoney } from "../DenteMoney";
+import {
+	DenteRechartsTooltipAdapter,
+	type RechartsTooltipPayloadEntry,
+} from "./DenteChartTooltip";
+import {
+	formatAxisKopecks,
+	formatChartPercent,
+	resolveSeriesColor,
+} from "./chartFormatting";
+import "./chartsTokens.css";
+
+export type ChartDatumValue = string | number | boolean | null | undefined;
+export type ChartDataRow = Readonly<Record<string, ChartDatumValue>>;
+
+export interface ChartSeriesSpec {
+	readonly dataKey: string;
+	readonly label: string;
+	readonly color?: string | undefined;
+	readonly dashed?: boolean | undefined;
+	readonly stackId?: string | undefined;
+}
+
+export interface DenteAreaChartProps {
+	readonly data: readonly ChartDataRow[];
+	readonly xKey: string;
+	readonly series: readonly ChartSeriesSpec[];
+	readonly height?: number | undefined;
+	readonly valueMode?: "kopecks" | "number" | "percent" | undefined;
+	readonly showKopecks?: boolean | undefined;
+	readonly targetValue?: number | undefined;
+	readonly targetLabel?: string | undefined;
+	readonly disableAnimation?: boolean | undefined;
+	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
+	readonly className?: string | undefined;
+}
+
+export interface DenteBarChartProps {
+	readonly data: readonly ChartDataRow[];
+	readonly xKey: string;
+	readonly series: readonly ChartSeriesSpec[];
+	readonly layout?: "horizontal" | "vertical" | undefined;
+	readonly height?: number | undefined;
+	readonly valueMode?: "kopecks" | "number" | "percent" | undefined;
+	readonly showKopecks?: boolean | undefined;
+	readonly referenceValue?: number | undefined;
+	readonly referenceLabel?: string | undefined;
+	readonly disableAnimation?: boolean | undefined;
+	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
+	readonly className?: string | undefined;
+}
+
+export interface DenteComposedPnlChartProps {
+	readonly data: readonly ChartDataRow[];
+	readonly xKey: string;
+	readonly bars: readonly ChartSeriesSpec[];
+	readonly lines?: readonly ChartSeriesSpec[] | undefined;
+	readonly height?: number | undefined;
+	readonly valueMode?: "kopecks" | "number" | "percent" | undefined;
+	readonly showKopecks?: boolean | undefined;
+	readonly showZeroLine?: boolean | undefined;
+	readonly targetValue?: number | undefined;
+	readonly disableAnimation?: boolean | undefined;
+	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
+	readonly className?: string | undefined;
+}
+
+export interface DenteDonutDatum {
+	readonly key: string;
+	readonly label: string;
+	readonly valueKopecks: number;
+	readonly color?: string | undefined;
+}
+
+export interface DenteDonutChartProps {
+	readonly data: readonly DenteDonutDatum[];
+	readonly centerLabel?: string | undefined;
+	readonly centerKopecks?: number | bigint | null | undefined;
+	readonly showKopecks?: boolean | undefined;
+	readonly height?: number | undefined;
+	readonly disableAnimation?: boolean | undefined;
+	readonly className?: string | undefined;
+}
+
+function toHiddenSet(hiddenKeys?: ReadonlySet<string> | readonly string[]): ReadonlySet<string> {
+	if (!hiddenKeys) return new Set();
+	return hiddenKeys instanceof Set ? hiddenKeys : new Set(hiddenKeys);
+}
+
+function formatTickByMode(
+	rawValue: string | number,
+	valueMode: "kopecks" | "number" | "percent",
+): string {
+	const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
+	if (!Number.isFinite(num)) return String(rawValue);
+	if (valueMode === "kopecks") return formatAxisKopecks(num);
+	if (valueMode === "percent") return formatChartPercent(num);
+	return num.toLocaleString("ru-RU");
+}
+
+function resolveMutableData(data: readonly ChartDataRow[]): ChartDataRow[] {
+	return [...data];
+}
+
+function mapTooltipPayload(
+	payload: readonly {
+		readonly dataKey?: unknown;
+		readonly name?: string | number | undefined;
+		readonly value?: number | string | readonly (number | string)[] | undefined;
+		readonly color?: string | undefined;
+	}[] | undefined,
+): readonly RechartsTooltipPayloadEntry[] | undefined {
+	if (!payload) return undefined;
+	return payload.map((entry) => ({
+		dataKey:
+			typeof entry.dataKey === "string" || typeof entry.dataKey === "number"
+				? entry.dataKey
+				: undefined,
+		name: entry.name,
+		value: entry.value,
+		color: entry.color,
+	}));
+}
+
+export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
+	data,
+	xKey,
+	series,
+	height = 240,
+	valueMode = "kopecks",
+	showKopecks = false,
+	targetValue,
+	targetLabel,
+	disableAnimation = false,
+	hiddenKeys,
+	className = "",
+}) => {
+	const uid = useId().replace(/:/g, "");
+	const hidden = toHiddenSet(hiddenKeys);
+	const chartData = resolveMutableData(data);
+
+	return (
+		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
+			<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 480, height }}>
+				<AreaChart data={chartData} margin={{ top: 14, right: 12, left: 0, bottom: 4 }}>
+					<defs>
+						{series.map((s, idx) => {
+							const color = resolveSeriesColor(idx, s.color);
+							return (
+								<linearGradient
+									key={s.dataKey}
+									id={`${uid}-area-${idx}`}
+									x1="0"
+									y1="0"
+									x2="0"
+									y2="1"
+								>
+									<stop offset="0%" stopColor={color} stopOpacity={0.22} />
+									<stop offset="100%" stopColor={color} stopOpacity={0} />
+								</linearGradient>
+							);
+						})}
+					</defs>
+					<CartesianGrid
+						vertical={false}
+						stroke="var(--chart-grid)"
+						strokeDasharray="3 3"
+					/>
+					<XAxis
+						dataKey={xKey}
+						axisLine={false}
+						tickLine={false}
+						tickMargin={6}
+						minTickGap={24}
+						interval="preserveStartEnd"
+						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+					/>
+					<YAxis
+						axisLine={false}
+						tickLine={false}
+						tickMargin={6}
+						width={60}
+						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+						tickFormatter={(val) => formatTickByMode(val, valueMode)}
+					/>
+					<Tooltip
+						isAnimationActive={!disableAnimation}
+						animationDuration={140}
+						cursor={{ stroke: "var(--line-strong)", strokeDasharray: "3 3" }}
+						content={(props) => (
+							<DenteRechartsTooltipAdapter
+								active={props.active}
+								label={props.label}
+								payload={mapTooltipPayload(props.payload)}
+								valueMode={valueMode}
+								showKopecks={showKopecks}
+							/>
+						)}
+					/>
+					{targetValue !== undefined ? (
+						<ReferenceLine
+							y={targetValue}
+							stroke="var(--chart-series-3)"
+							strokeDasharray="4 4"
+							{...(targetLabel
+								? {
+										label: {
+											value: targetLabel,
+											position: "insideTopLeft",
+											fill: "var(--chart-axis)",
+											fontSize: 11,
+										},
+									}
+								: {})}
+						/>
+					) : null}
+					{series.map((s, idx) => {
+						if (hidden.has(s.dataKey)) return null;
+						const color = resolveSeriesColor(idx, s.color);
+						return (
+							<Area
+								key={s.dataKey}
+								type="monotone"
+								dataKey={s.dataKey}
+								name={s.label}
+								stroke={color}
+								strokeWidth={2}
+								{...(s.dashed ? { strokeDasharray: "5 4" } : {})}
+								fill={s.dashed ? "transparent" : `url(#${uid}-area-${idx})`}
+								isAnimationActive={!disableAnimation}
+								animationDuration={220}
+								dot={false}
+								activeDot={{ r: 4, strokeWidth: 1.5, stroke: "var(--paper)" }}
+							/>
+						);
+					})}
+				</AreaChart>
+			</ResponsiveContainer>
+		</div>
+	);
+};
+
+export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
+	data,
+	xKey,
+	series,
+	layout = "horizontal",
+	height = 240,
+	valueMode = "kopecks",
+	showKopecks = false,
+	referenceValue,
+	referenceLabel,
+	disableAnimation = false,
+	hiddenKeys,
+	className = "",
+}) => {
+	const hidden = toHiddenSet(hiddenKeys);
+	const chartData = resolveMutableData(data);
+	const isVerticalBars = layout === "vertical";
+
+	return (
+		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
+			<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 480, height }}>
+				<BarChart
+					data={chartData}
+					layout={layout}
+					margin={{ top: 20, right: 16, left: isVerticalBars ? 8 : 0, bottom: 4 }}
+				>
+					<CartesianGrid
+						horizontal={!isVerticalBars}
+						vertical={isVerticalBars}
+						stroke="var(--chart-grid)"
+						strokeDasharray="3 3"
+					/>
+					{isVerticalBars ? (
+						<>
+							<XAxis
+								type="number"
+								axisLine={false}
+								tickLine={false}
+								tickMargin={6}
+								tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+								tickFormatter={(val) => formatTickByMode(val, valueMode)}
+							/>
+							<YAxis
+								type="category"
+								dataKey={xKey}
+								axisLine={false}
+								tickLine={false}
+								width={90}
+								tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+							/>
+						</>
+					) : (
+						<>
+							<XAxis
+								dataKey={xKey}
+								axisLine={false}
+								tickLine={false}
+								tickMargin={6}
+								minTickGap={20}
+								interval="preserveStartEnd"
+								tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+							/>
+							<YAxis
+								axisLine={false}
+								tickLine={false}
+								tickMargin={6}
+								width={60}
+								tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+								tickFormatter={(val) => formatTickByMode(val, valueMode)}
+							/>
+						</>
+					)}
+					<Tooltip
+						isAnimationActive={!disableAnimation}
+						animationDuration={140}
+						cursor={{ fill: "var(--paper-soft)", opacity: 0.6 }}
+						content={(props) => (
+							<DenteRechartsTooltipAdapter
+								active={props.active}
+								label={props.label}
+								payload={mapTooltipPayload(props.payload)}
+								valueMode={valueMode}
+								showKopecks={showKopecks}
+							/>
+						)}
+					/>
+					{referenceValue !== undefined ? (
+						<ReferenceLine
+							{...(isVerticalBars ? { x: referenceValue } : { y: referenceValue })}
+							stroke="var(--chart-positive)"
+							strokeDasharray="4 4"
+							{...(referenceLabel
+								? {
+										label: {
+											value: referenceLabel,
+											position: isVerticalBars ? "top" : "insideTopRight",
+											fill: "var(--chart-positive)",
+											fontSize: 11,
+										},
+									}
+								: {})}
+						/>
+					) : null}
+					{series.map((s, idx) => {
+						if (hidden.has(s.dataKey)) return null;
+						const color = resolveSeriesColor(idx, s.color);
+						return (
+							<Bar
+								key={s.dataKey}
+								dataKey={s.dataKey}
+								name={s.label}
+								{...(s.stackId !== undefined ? { stackId: s.stackId } : {})}
+								fill={color}
+								radius={isVerticalBars ? [0, 4, 4, 0] : [4, 4, 0, 0]}
+								maxBarSize={28}
+								isAnimationActive={!disableAnimation}
+								animationDuration={220}
+							/>
+						);
+					})}
+				</BarChart>
+			</ResponsiveContainer>
+		</div>
+	);
+};
+
+export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = ({
+	data,
+	xKey,
+	bars,
+	lines = [],
+	height = 250,
+	valueMode = "kopecks",
+	showKopecks = false,
+	showZeroLine = true,
+	targetValue,
+	disableAnimation = false,
+	hiddenKeys,
+	className = "",
+}) => {
+	const hidden = toHiddenSet(hiddenKeys);
+	const chartData = resolveMutableData(data);
+
+	return (
+		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
+			<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 480, height }}>
+				<ComposedChart data={chartData} margin={{ top: 14, right: 12, left: 0, bottom: 4 }}>
+					<CartesianGrid
+						vertical={false}
+						stroke="var(--chart-grid)"
+						strokeDasharray="3 3"
+					/>
+					<XAxis
+						dataKey={xKey}
+						axisLine={false}
+						tickLine={false}
+						tickMargin={6}
+						minTickGap={20}
+						interval="preserveStartEnd"
+						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+					/>
+					<YAxis
+						axisLine={false}
+						tickLine={false}
+						tickMargin={6}
+						width={60}
+						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+						tickFormatter={(val) => formatTickByMode(val, valueMode)}
+					/>
+					<Tooltip
+						isAnimationActive={!disableAnimation}
+						animationDuration={140}
+						cursor={{ fill: "var(--paper-soft)", opacity: 0.5 }}
+						content={(props) => (
+							<DenteRechartsTooltipAdapter
+								active={props.active}
+								label={props.label}
+								payload={mapTooltipPayload(props.payload)}
+								valueMode={valueMode}
+								showKopecks={showKopecks}
+							/>
+						)}
+					/>
+					{showZeroLine ? (
+						<ReferenceLine y={0} stroke="var(--line-strong)" />
+					) : null}
+					{targetValue !== undefined ? (
+						<ReferenceLine
+							y={targetValue}
+							stroke="var(--chart-series-3)"
+							strokeDasharray="4 4"
+						/>
+					) : null}
+					{bars.map((s, idx) => {
+						if (hidden.has(s.dataKey)) return null;
+						const color = resolveSeriesColor(idx, s.color);
+						return (
+							<Bar
+								key={s.dataKey}
+								dataKey={s.dataKey}
+								name={s.label}
+								{...(s.stackId !== undefined ? { stackId: s.stackId } : {})}
+								fill={color}
+								radius={[4, 4, 0, 0]}
+								maxBarSize={26}
+								isAnimationActive={!disableAnimation}
+								animationDuration={220}
+							/>
+						);
+					})}
+					{lines.map((s, idx) => {
+						if (hidden.has(s.dataKey)) return null;
+						const color = resolveSeriesColor(bars.length + idx, s.color);
+						return (
+							<Line
+								key={s.dataKey}
+								type="monotone"
+								dataKey={s.dataKey}
+								name={s.label}
+								stroke={color}
+								strokeWidth={2}
+								{...(s.dashed ? { strokeDasharray: "5 4" } : {})}
+								dot={false}
+								activeDot={{ r: 4, strokeWidth: 1.5, stroke: "var(--paper)" }}
+								isAnimationActive={!disableAnimation}
+								animationDuration={220}
+							/>
+						);
+					})}
+				</ComposedChart>
+			</ResponsiveContainer>
+		</div>
+	);
+};
+
+export const DenteDonutChartInner: React.FC<DenteDonutChartProps> = ({
+	data,
+	centerLabel = "Итого",
+	centerKopecks,
+	showKopecks = false,
+	height = 220,
+	disableAnimation = false,
+	className = "",
+}) => {
+	const computedTotal = data.reduce(
+		(acc, item) => acc + (Number.isFinite(item.valueKopecks) ? Math.max(0, item.valueKopecks) : 0),
+		0,
+	);
+	const displayCenterKopecks = centerKopecks !== undefined ? centerKopecks : computedTotal;
+	const positiveData = data.filter((item) => item.valueKopecks > 0);
+	const chartData = positiveData.map((item, idx) => ({
+		...item,
+		resolvedColor: resolveSeriesColor(idx, item.color),
+	}));
+
+	return (
+		<div className={`space-y-3 min-w-0 max-w-full ${className}`}>
+			<div style={{ height }} className="relative w-full min-w-0">
+				<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 280, height }}>
+					<PieChart>
+						<Pie
+							data={chartData}
+							dataKey="valueKopecks"
+							nameKey="label"
+							cx="50%"
+							cy="50%"
+							innerRadius="62%"
+							outerRadius="88%"
+							paddingAngle={chartData.length > 1 ? 2 : 0}
+							stroke="none"
+							isAnimationActive={!disableAnimation}
+							animationBegin={0}
+							animationDuration={180}
+						>
+							{chartData.map((entry) => (
+								<Cell key={entry.key} fill={entry.resolvedColor} />
+							))}
+						</Pie>
+						<Tooltip
+							isAnimationActive={!disableAnimation}
+							content={(props) => (
+								<DenteRechartsTooltipAdapter
+									active={props.active}
+									payload={mapTooltipPayload(props.payload)}
+									valueMode="kopecks"
+									showKopecks={showKopecks}
+								/>
+							)}
+						/>
+					</PieChart>
+				</ResponsiveContainer>
+				<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+					<span className="text-xs leading-4 text-[var(--ink-muted)]">{centerLabel}</span>
+					<DenteMoney
+						kopecks={displayCenterKopecks}
+						showKopecks={showKopecks}
+						size="md"
+						align="right"
+						className="mt-0.5 !text-center"
+					/>
+				</div>
+			</div>
+
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
+				{data.map((item, idx) => (
+					<div
+						key={item.key}
+						className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)]/70 min-w-0"
+					>
+						<span className="inline-flex items-center gap-2 min-w-0">
+							<span
+								aria-hidden="true"
+								className="w-2 h-2 rounded-full shrink-0"
+								style={{ backgroundColor: resolveSeriesColor(idx, item.color) }}
+							/>
+							<span className="text-xs font-medium text-[var(--ink-2)] truncate">
+								{item.label}
+							</span>
+						</span>
+						<DenteMoney
+							kopecks={item.valueKopecks}
+							showKopecks={showKopecks}
+							size="xs"
+						/>
+					</div>
+				))}
+			</div>
+		</div>
+	);
+};

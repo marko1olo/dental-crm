@@ -1,0 +1,239 @@
+/* ==========================================================================
+   DENTE CRM — UI Primitives Layer (`@layer components`)
+   Compliance: F2-B Primitives-First UI Kit, Mandates 8am, 8ze, 8al, 8t
+   - 0 unlayered `.flex-1`/`.hidden`/`.flex`/`.block` overrides
+   - 0 global `@media (pointer: coarse)` (mobile 44px strictly under max-width: 768px or html.mobile-touch-shell)
+   - GPU-only animations disabled on .low-spec-mode and prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+	--z-sticky: 20;
+	--z-topbar: 30;
+	--z-popover: 40;
+	--z-sheet: 50;
+	--z-studio: 100;
+	--z-modal-popover: 150;
+	--z-toast: 200;
+}
+
+@layer components {
+	.dente-money {
+		font-variant-numeric: tabular-nums lining-nums;
+	}
+
+	.dente-ui-btn {
+		touch-action: manipulation;
+		user-select: none;
+		transition:
+			background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			transform 90ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.dente-ui-btn:active:not(:disabled) {
+		transform: scale(0.985);
+	}
+
+	.dente-ui-btn:focus-visible,
+	.dente-ui-control:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+	}
+
+	.dente-ui-card {
+		min-width: 0;
+		background: var(--paper);
+		border: 1px solid var(--line);
+		color: var(--ink);
+	}
+
+	.dente-modal-backdrop {
+		z-index: var(--z-studio, 100);
+		animation: denteUiFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	}
+
+	.dente-modal-surface {
+		animation: denteUiModalIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	}
+
+	.dente-drawer-backdrop {
+		z-index: var(--z-sheet, 50);
+		animation: denteUiFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	}
+
+	.dente-drawer-panel {
+		animation: denteUiDrawerRightIn 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+	}
+
+	.dente-drawer-panel--left {
+		animation: denteUiDrawerLeftIn 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+	}
+
+	.dente-popover-panel {
+		z-index: var(--z-popover, 40);
+		animation: denteUiPopoverIn 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	}
+
+	.dente-popover-panel--in-modal {
+		z-index: var(--z-modal-popover, 150);
+	}
+
+	.dente-skeleton {
+		position: relative;
+		overflow: hidden;
+		background: var(--paper-soft);
+	}
+
+	.dente-skeleton::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		transform: translateX(-100%);
+		background: linear-gradient(
+			90deg,
+			transparent 0%,
+			rgba(148, 163, 184, 0.14) 50%,
+			transparent 100%
+		);
+		animation: denteUiShimmer 1.4s ease-in-out infinite;
+	}
+
+	@media (max-width: 768px) {
+		.dente-modal-surface {
+			animation: denteUiSheetUp 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+		}
+
+		.dente-drawer-panel,
+		.dente-drawer-panel--left {
+			animation: denteUiSheetUp 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+		}
+	}
+
+	html.mobile-touch-shell .dente-ui-btn {
+		min-height: 44px;
+		height: 44px;
+		border-radius: 0.75rem;
+	}
+
+	html.mobile-touch-shell .dente-ui-btn--icon-only {
+		min-width: 44px;
+	}
+
+	html.mobile-touch-shell .dente-ui-touch-target {
+		min-height: 44px;
+		min-width: 44px;
+	}
+
+	html.low-spec-mode .dente-skeleton::after,
+	.low-spec-mode .dente-skeleton::after {
+		animation: none;
+		display: none;
+	}
+
+	html.low-spec-mode .dente-modal-backdrop,
+	html.low-spec-mode .dente-modal-surface,
+	html.low-spec-mode .dente-drawer-backdrop,
+	html.low-spec-mode .dente-drawer-panel,
+	html.low-spec-mode .dente-drawer-panel--left,
+	html.low-spec-mode .dente-popover-panel,
+	.low-spec-mode .dente-modal-backdrop,
+	.low-spec-mode .dente-modal-surface,
+	.low-spec-mode .dente-drawer-backdrop,
+	.low-spec-mode .dente-drawer-panel,
+	.low-spec-mode .dente-drawer-panel--left,
+	.low-spec-mode .dente-popover-panel {
+		animation-duration: 0.001ms;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dente-skeleton::after {
+			animation: none;
+			display: none;
+		}
+		.dente-ui-btn,
+		.dente-modal-backdrop,
+		.dente-modal-surface,
+		.dente-drawer-backdrop,
+		.dente-drawer-panel,
+		.dente-drawer-panel--left,
+		.dente-popover-panel {
+			animation-duration: 0.001ms;
+			transition-duration: 0.001ms;
+		}
+	}
+}
+
+@keyframes denteUiFadeIn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes denteUiModalIn {
+	from {
+		opacity: 0;
+		transform: scale(0.97) translateY(4px);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1) translateY(0);
+	}
+}
+
+@keyframes denteUiSheetUp {
+	from {
+		opacity: 0;
+		transform: translateY(100%);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes denteUiDrawerRightIn {
+	from {
+		opacity: 0;
+		transform: translateX(24px);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes denteUiDrawerLeftIn {
+	from {
+		opacity: 0;
+		transform: translateX(-24px);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes denteUiPopoverIn {
+	from {
+		opacity: 0;
+		transform: translateY(-4px) scale(0.98);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes denteUiShimmer {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(100%);
+	}
+}

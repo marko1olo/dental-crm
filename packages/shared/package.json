@@ -185,6 +185,11 @@
 			"types": "./dist/clinical/bundles/index.d.ts",
 			"import": "./dist/clinical/bundles/index.js",
 			"default": "./dist/clinical/bundles/index.js"
+		},
+		"./settings": {
+			"types": "./dist/settings/index.d.ts",
+			"import": "./dist/settings/index.js",
+			"default": "./dist/settings/index.js"
 		}
 	},
 	"scripts": {

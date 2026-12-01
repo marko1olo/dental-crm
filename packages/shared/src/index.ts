@@ -327,4 +327,5 @@ export {
 	VALID_FDI_TOOTH_NUMBERS,
 } from "./schemas/installmentAndLabOrderSchemas.js";
 export * from "./navigation/workspaceRoutes.js";
+export * from "./settings/index.js";
 

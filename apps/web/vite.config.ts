@@ -388,14 +388,16 @@ export default defineConfig({
 					if (normalizedId.includes("/node_modules/fuse.js"))
 						return "search-vendor";
 					if (
+						normalizedId.endsWith("/apps/web/src/components/ui/charts/DenteRechartsImpl.tsx") ||
 						normalizedId.includes("/node_modules/recharts") ||
 						normalizedId.includes("/node_modules/victory-vendor") ||
+						normalizedId.includes("/node_modules/d3-") ||
 						normalizedId.includes("/node_modules/chart.js") ||
 						normalizedId.includes("/node_modules/chartjs") ||
 						normalizedId.includes("/node_modules/echarts") ||
 						normalizedId.includes("/node_modules/apexcharts")
 					)
-						return "charts-vendor";
+						return "chunk-analytics-charts";
 					// Изоляция ORM и DB-клиентов при возможном импорте из общих схем
 					if (
 						normalizedId.includes("/node_modules/drizzle-orm") ||

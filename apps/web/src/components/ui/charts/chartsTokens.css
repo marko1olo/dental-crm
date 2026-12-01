@@ -1,0 +1,123 @@
+/* ==========================================================================
+   DENTE Chart System 1.0 — Semantic DataViz Tokens & Surfaces
+   Compliance: Packet F9-A (§8.2.2), Mandates 8am, 8ar, 8t
+   - Balanced 5-series clinical palette (Noble Teal base, zero circus rainbow)
+   - Zero #1e293b / #334155 blue dark cards; zero neon button fills
+   - Instant degradation on .low-spec-mode and prefers-reduced-motion
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"],
+[data-theme="light"] {
+	--chart-series-1: #0d9488;
+	--chart-series-2: #2563eb;
+	--chart-series-3: #6366f1;
+	--chart-series-4: #d97706;
+	--chart-series-5: #64748b;
+
+	--chart-positive: #059669;
+	--chart-negative: #e11d48;
+
+	--chart-grid: rgba(15, 23, 22, 0.08);
+	--chart-axis: #475569;
+
+	--chart-area-top: rgba(13, 148, 136, 0.22);
+	--chart-area-bottom: rgba(13, 148, 136, 0);
+
+	--chart-heat-0: #f1f5f4;
+	--chart-heat-1: #ccfbf1;
+	--chart-heat-2: #5eead4;
+	--chart-heat-3: #14b8a6;
+	--chart-heat-4: #0f766e;
+	--chart-heat-overload: #d97706;
+
+	--chart-delta-pos-bg: rgba(5, 150, 105, 0.12);
+	--chart-delta-pos-fg: #047857;
+	--chart-delta-neg-bg: rgba(225, 29, 72, 0.12);
+	--chart-delta-neg-fg: #be123c;
+
+	--chart-tooltip-shadow:
+		0 12px 32px -8px rgba(15, 23, 22, 0.14),
+		0 2px 6px rgba(15, 23, 22, 0.06);
+}
+
+:root[data-theme="dark"],
+[data-theme="dark"],
+:root[data-theme="night"],
+[data-theme="night"],
+:root[data-theme="oled"],
+[data-theme="oled"],
+.dark {
+	--chart-series-1: #2dd4bf;
+	--chart-series-2: #60a5fa;
+	--chart-series-3: #818cf8;
+	--chart-series-4: #fbbf24;
+	--chart-series-5: #94a3b8;
+
+	--chart-positive: #34d399;
+	--chart-negative: #fb7185;
+
+	--chart-grid: rgba(255, 255, 255, 0.08);
+	--chart-axis: #9cb0ab;
+
+	--chart-area-top: rgba(45, 212, 191, 0.22);
+	--chart-area-bottom: rgba(45, 212, 191, 0);
+
+	--chart-heat-0: #16211f;
+	--chart-heat-1: #133834;
+	--chart-heat-2: #115e59;
+	--chart-heat-3: #0d9488;
+	--chart-heat-4: #2dd4bf;
+	--chart-heat-overload: #fbbf24;
+
+	--chart-delta-pos-bg: rgba(52, 211, 153, 0.16);
+	--chart-delta-pos-fg: #34d399;
+	--chart-delta-neg-bg: rgba(251, 113, 133, 0.16);
+	--chart-delta-neg-fg: #fb7185;
+
+	--chart-tooltip-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.65);
+}
+
+@layer components {
+	.dente-chart-tooltip-surface {
+		z-index: var(--z-popover, 40);
+		background: color-mix(in srgb, var(--paper-strong) 94%, transparent);
+		border: 1px solid var(--line);
+		box-shadow: var(--chart-tooltip-shadow);
+		backdrop-filter: blur(10px);
+	}
+
+	html.low-spec-mode .dente-chart-tooltip-surface,
+	.low-spec-mode .dente-chart-tooltip-surface {
+		background: var(--paper-strong);
+		backdrop-filter: none;
+	}
+
+	.dente-chart-grid-cell {
+		transition:
+			transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			box-shadow 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.dente-chart-grid-cell:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 1px;
+		z-index: 2;
+	}
+
+	html.low-spec-mode .dente-chart-grid-cell,
+	.low-spec-mode .dente-chart-grid-cell,
+	html.low-spec-mode .dente-chart-svg *,
+	.low-spec-mode .dente-chart-svg * {
+		transition-duration: 0.001ms;
+		animation-duration: 0.001ms;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dente-chart-grid-cell,
+		.dente-chart-svg * {
+			transition-duration: 0.001ms;
+			animation-duration: 0.001ms;
+		}
+	}
+}
