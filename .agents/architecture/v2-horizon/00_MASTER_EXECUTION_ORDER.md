@@ -67,7 +67,7 @@ flowchart TD
    - Добить **`B3-B`** (`DDL 0309`, `ROT-015` Эшелон 2 до `0 *_rub` в БД, `accounting_periods`, append-only `cash_operations`, `LedgerIntegrityReconciler`, вынос `BigInt.prototype.toJSON`, `timeseries[]` & `my-earnings?range=30d` для `F9-B`).
    - Добить **`S1-DDL + S1-B`** (`DDL 0310`, `KeyRing v1:<kid>:...`, `ClinicSecretVaultService`, 4-скоуповый каскад и Undo) + **`M1-DDL + M1-Routes`** (`DDL 0311`).
 2. **Фронтенд (строгий порядок без CSS-конфликтов):**
-   - ✅ **`F2-A`** (6-слойный `styles/index.css`, 1 `01-tokens.css`, снос 30 CSS-импортов и `tokens.css`/`aliases.css`/`theme.css`/`dente-preview.css`) + **`F1-B`** (1 `ModalOrchestrator` + снос 5 хостов + 79 селекторов Zustand) + **`F1-C`** (1 Outbox v5 + `ConflictResolutionSheet`).
+   - ✅ **`F2-A`** (6-слойный `styles/index.css`, 1 `01-tokens.css`, снос 30 CSS-импортов и `tokens.css`/`aliases.css`/`theme.css`/`dente-preview.css`) + **`F1-B`** (1 `ModalOrchestrator` + снос 5 хостов + 79 селекторов Zustand) + ✅ **`F1-C`** (1 Outbox v5 + `ConflictResolutionSheet`).
    - **`F2-C` (Срез 1 → Срез 2 → Срез 3):** перевод `6 227` сырых `<button>` и `99` `<table>` по **всем ~70 экранам** на `DenteButton`, `DenteMoney`, `DenteVirtualTable`, `ResponsiveModalSurface`, `DenteEmptyState` с обязательной затяжкой `--ratchet` до `0` и **4-State PNG + `check:ui-xray` на каждом шаге**!
 
 ### ЭШЕЛОН 2 — Продуктовая система, Комплаенс 152-ФЗ, Настройки и Мигратор (Tier 2)

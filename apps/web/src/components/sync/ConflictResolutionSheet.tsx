@@ -1,0 +1,616 @@
+/**
+ * ConflictResolutionSheet.tsx — DENTE CRM Interactive 409 Conflict Resolution Sheet
+ *
+ * Интерактивная шторка/модальное окно разрешения конфликтов версий (409 Conflict):
+ * - Дневники приёма поверх `calculate043ClinicalDiff` и `mergeClinical043DiariesNonDestructive`
+ * - Слоты расписания поверх `calculateAppointmentConflictDiff` и `mergeAppointmentConflictRecords`
+ * - 2-колоночный diff («Моя запись» vs «На сервере») с кнопками:
+ *   «Оставить мою» / «Объединить оба текста» / «Принять сервер»
+ * - Строго на UI Kit (`ResponsiveModalSurface`, `DenteButton`, `DenteCard`, `DenteBadge`, `DenteStatusBanner`)
+ * - Полная персистенция решения в `conflictAuditTrail` внутри `dente_clinic_outbox_v1`
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, GitMerge, Server, UserCheck } from "lucide-react";
+import type { FieldConflictDetail, SyncMutationEntityKind } from "@dental/shared";
+import type { Conflict409Error } from "../../lib/query/useClinicMutation";
+import {
+	calculate043ClinicalDiff,
+	calculateAppointmentConflictDiff,
+	type Clinical043DiaryRecord,
+	type Clinical043SectionDiff,
+	flushConflictAuditTrailPersistence,
+	mergeAppointmentConflictRecords,
+	mergeClinical043DiariesNonDestructive,
+	recordConflictAudit,
+} from "../../services/sync/conflictResolver";
+import type { ConflictAuditRecord } from "../../services/sync/types";
+import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteStatusBanner,
+	ResponsiveModalSurface,
+} from "../ui";
+
+export type ConflictResolutionChoice = "keep_mine" | "merge_both" | "accept_server";
+
+export type ConflictDomainKind =
+	| "visit_diary"
+	| "appointment"
+	| "odontogram_state"
+	| "patient"
+	| "payment"
+	| "generic";
+
+export interface ConflictAppointmentSnapshot {
+	readonly id?: string | undefined;
+	readonly patientName?: string | null | undefined;
+	readonly doctorName?: string | null | undefined;
+	readonly chairName?: string | null | undefined;
+	readonly serviceTitle?: string | null | undefined;
+	readonly date?: string | null | undefined;
+	readonly startTime?: string | null | undefined;
+	readonly endTime?: string | null | undefined;
+	readonly startsAt?: string | null | undefined;
+	readonly endsAt?: string | null | undefined;
+	readonly status?: string | null | undefined;
+	readonly notes?: string | null | undefined;
+	readonly updatedAt?: string | null | undefined;
+	readonly authorName?: string | null | undefined;
+	readonly [key: string]: unknown;
+}
+
+export interface ConflictResolutionPayload {
+	readonly conflictId?: string | undefined;
+	readonly mutationId?: string | undefined;
+	readonly entityKind: ConflictDomainKind;
+	readonly entityId: string;
+	readonly patientName?: string | undefined;
+	readonly entityTitle?: string | undefined;
+	readonly localVersion: Clinical043DiaryRecord | ConflictAppointmentSnapshot | Record<string, unknown>;
+	readonly serverVersion: Clinical043DiaryRecord | ConflictAppointmentSnapshot | Record<string, unknown>;
+	readonly localUpdatedAt?: string | undefined;
+	readonly serverUpdatedAt?: string | undefined;
+	readonly localAuthorLabel?: string | undefined;
+	readonly serverAuthorLabel?: string | undefined;
+	readonly conflictMessage?: string | undefined;
+}
+
+export interface ConflictResolutionResult {
+	readonly choice: ConflictResolutionChoice;
+	readonly resolvedEntity: Record<string, unknown>;
+	readonly auditRecords: readonly ConflictAuditRecord[];
+}
+
+export interface ConflictResolutionSheetProps {
+	readonly open: boolean;
+	readonly onClose: () => void;
+	readonly conflict: ConflictResolutionPayload | null;
+	readonly onResolve: (result: ConflictResolutionResult) => void | Promise<void>;
+	readonly isSubmitting?: boolean | undefined;
+}
+
+const GENERIC_FIELD_LABELS: Readonly<Record<string, string>> = {
+	fullName: "ФИО пациента",
+	phone: "Телефон",
+	email: "Электронная почта",
+	notes: "Примечание",
+	comment: "Комментарий",
+	status: "Статус",
+	serviceTitle: "Услуга",
+	complaints: "Жалобы",
+	diagnosis: "Диагноз",
+	treatment: "Лечение",
+	recommendations: "Рекомендации",
+};
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toRecordSnapshot(
+	value: Clinical043DiaryRecord | ConflictAppointmentSnapshot | Record<string, unknown>,
+): Record<string, unknown> {
+	return { ...value };
+}
+
+function toDiarySnapshot(
+	value: Clinical043DiaryRecord | ConflictAppointmentSnapshot | Record<string, unknown>,
+): Clinical043DiaryRecord {
+	const rec: Clinical043DiaryRecord = {};
+	for (const [k, v] of Object.entries(value)) {
+		rec[k] = v;
+	}
+	return rec;
+}
+
+function formatConflictDateTime(iso?: string | null): string {
+	if (!iso) return "";
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "";
+	return parsed.toLocaleString("ru-RU", {
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+}
+
+function calculateGenericDiff(
+	localRecord: Record<string, unknown>,
+	serverRecord: Record<string, unknown>,
+): Clinical043SectionDiff[] {
+	const diffs: Clinical043SectionDiff[] = [];
+	const keys = new Set<string>([
+		...Object.keys(GENERIC_FIELD_LABELS),
+		...Object.keys(localRecord),
+		...Object.keys(serverRecord),
+	]);
+	const ignoredKeys = new Set([
+		"id",
+		"organizationId",
+		"organization_id",
+		"patientId",
+		"visitId",
+		"doctorId",
+		"chairId",
+		"createdAt",
+		"updatedAt",
+		"authorName",
+		"authorRole",
+		"deviceId",
+	]);
+
+	for (const field of keys) {
+		if (ignoredKeys.has(field)) continue;
+		const localRaw = localRecord[field];
+		const serverRaw = serverRecord[field];
+		if (
+			(localRaw !== null && typeof localRaw === "object" && !Array.isArray(localRaw)) ||
+			(serverRaw !== null && typeof serverRaw === "object" && !Array.isArray(serverRaw))
+		) {
+			continue;
+		}
+		const localStr = Array.isArray(localRaw)
+			? localRaw.join(", ")
+			: localRaw !== null && localRaw !== undefined
+				? String(localRaw).trim()
+				: "";
+		const serverStr = Array.isArray(serverRaw)
+			? serverRaw.join(", ")
+			: serverRaw !== null && serverRaw !== undefined
+				? String(serverRaw).trim()
+				: "";
+		if (!localStr && !serverStr) continue;
+
+		const isDifferent = localStr !== serverStr;
+		diffs.push({
+			field,
+			labelRu: GENERIC_FIELD_LABELS[field] ?? field,
+			doctorValue: localStr,
+			cloudValue: serverStr,
+			isDifferent,
+			recommendedStrategy: !isDifferent
+				? "identical"
+				: localStr && serverStr
+					? "merge"
+					: localStr
+						? "doctor"
+						: "cloud",
+		});
+	}
+	return diffs;
+}
+
+function resolveSheetTitle(kind: ConflictDomainKind, customTitle?: string): string {
+	if (customTitle && customTitle.trim()) return customTitle.trim();
+	switch (kind) {
+		case "visit_diary":
+			return "Сверка записи дневника приёма";
+		case "appointment":
+			return "Сверка записи в расписании";
+		case "odontogram_state":
+			return "Сверка зубной формулы";
+		case "patient":
+			return "Сверка карточки пациента";
+		case "payment":
+			return "Сверка оплаты";
+		default:
+			return "Сверка изменений";
+	}
+}
+
+function mapDomainKindToAuditEntity(kind: ConflictDomainKind): SyncMutationEntityKind {
+	if (kind === "generic") return "patient";
+	return kind;
+}
+
+export function createConflictPayloadFrom409Error(
+	error: Conflict409Error,
+	context: {
+		readonly entityKind: ConflictDomainKind;
+		readonly entityId: string;
+		readonly localVersion: Record<string, unknown>;
+		readonly patientName?: string | undefined;
+		readonly entityTitle?: string | undefined;
+		readonly mutationId?: string | undefined;
+		readonly localUpdatedAt?: string | undefined;
+		readonly localAuthorLabel?: string | undefined;
+		readonly serverAuthorLabel?: string | undefined;
+	},
+): ConflictResolutionPayload {
+	const serverVersion = isPlainRecord(error.serverEntity)
+		? error.serverEntity
+		: {};
+	return {
+		mutationId: context.mutationId,
+		entityKind: context.entityKind,
+		entityId: context.entityId,
+		patientName: context.patientName,
+		entityTitle: context.entityTitle,
+		localVersion: context.localVersion,
+		serverVersion,
+		localUpdatedAt: context.localUpdatedAt,
+		serverUpdatedAt: error.serverUpdatedAt,
+		localAuthorLabel: context.localAuthorLabel,
+		serverAuthorLabel: context.serverAuthorLabel,
+		conflictMessage: error.message,
+	};
+}
+
+export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = ({
+	open,
+	onClose,
+	conflict,
+	onResolve,
+	isSubmitting = false,
+}) => {
+	const [showMatchingSections, setShowMatchingSections] = useState(false);
+	const [localSubmitting, setLocalSubmitting] = useState(false);
+
+	useEffect(() => {
+		if (!open) {
+			setShowMatchingSections(false);
+			setLocalSubmitting(false);
+		}
+	}, [open, conflict?.entityId, conflict?.conflictId]);
+
+	const sections = useMemo<Clinical043SectionDiff[]>(() => {
+		if (!conflict) return [];
+		if (conflict.entityKind === "visit_diary") {
+			return calculate043ClinicalDiff(
+				toDiarySnapshot(conflict.localVersion),
+				toDiarySnapshot(conflict.serverVersion),
+			);
+		}
+		if (conflict.entityKind === "appointment") {
+			return calculateAppointmentConflictDiff(
+				toRecordSnapshot(conflict.localVersion),
+				toRecordSnapshot(conflict.serverVersion),
+			);
+		}
+		return calculateGenericDiff(
+			toRecordSnapshot(conflict.localVersion),
+			toRecordSnapshot(conflict.serverVersion),
+		);
+	}, [conflict]);
+
+	const differentSections = useMemo(
+		() => sections.filter((section) => section.isDifferent),
+		[sections],
+	);
+	const matchingSections = useMemo(
+		() => sections.filter((section) => !section.isDifferent && (section.doctorValue || section.cloudValue)),
+		[sections],
+	);
+	const visibleSections = useMemo(
+		() => (showMatchingSections ? [...differentSections, ...matchingSections] : differentSections),
+		[showMatchingSections, differentSections, matchingSections],
+	);
+
+	const localTimeFormatted = formatConflictDateTime(
+		conflict?.localUpdatedAt ??
+			(typeof conflict?.localVersion.updatedAt === "string" ? conflict.localVersion.updatedAt : undefined),
+	);
+	const serverTimeFormatted = formatConflictDateTime(
+		conflict?.serverUpdatedAt ??
+			(typeof conflict?.serverVersion.updatedAt === "string" ? conflict.serverVersion.updatedAt : undefined),
+	);
+
+	const localColumnHeader = useMemo(() => {
+		const author =
+			conflict?.localAuthorLabel ??
+			(typeof conflict?.localVersion.authorName === "string" ? conflict.localVersion.authorName : undefined);
+		const parts = ["Моя запись", author, localTimeFormatted].filter(Boolean);
+		return parts.join(" · ");
+	}, [conflict?.localAuthorLabel, conflict?.localVersion.authorName, localTimeFormatted]);
+
+	const serverColumnHeader = useMemo(() => {
+		const author =
+			conflict?.serverAuthorLabel ??
+			(typeof conflict?.serverVersion.authorName === "string" ? conflict.serverVersion.authorName : undefined);
+		const parts = ["На сервере", author, serverTimeFormatted].filter(Boolean);
+		return parts.join(" · ");
+	}, [conflict?.serverAuthorLabel, conflict?.serverVersion.authorName, serverTimeFormatted]);
+
+	const handleChoice = useCallback(
+		async (choice: ConflictResolutionChoice) => {
+			if (!conflict || isSubmitting || localSubmitting) return;
+			setLocalSubmitting(true);
+			try {
+				const localRec = toRecordSnapshot(conflict.localVersion);
+				const serverRec = toRecordSnapshot(conflict.serverVersion);
+				let resolvedEntity: Record<string, unknown>;
+
+				if (choice === "keep_mine") {
+					resolvedEntity = {
+						...serverRec,
+						...localRec,
+						updatedAt: new Date().toISOString(),
+					};
+				} else if (choice === "accept_server") {
+					resolvedEntity = {
+						...localRec,
+						...serverRec,
+					};
+				} else if (conflict.entityKind === "visit_diary") {
+					const mergedDiary = mergeClinical043DiariesNonDestructive(
+						toDiarySnapshot(conflict.localVersion),
+						toDiarySnapshot(conflict.serverVersion),
+					);
+					resolvedEntity = { ...mergedDiary };
+				} else if (conflict.entityKind === "appointment") {
+					resolvedEntity = mergeAppointmentConflictRecords(localRec, serverRec);
+				} else {
+					resolvedEntity = {
+						...serverRec,
+						...localRec,
+						updatedAt: new Date().toISOString(),
+					};
+				}
+
+				const conflictDetails: FieldConflictDetail[] = (
+					differentSections.length > 0 ? differentSections : sections.slice(0, 1)
+				).map((diff) => ({
+					field: diff.field,
+					clientValue: diff.doctorValue,
+					serverValue: diff.cloudValue,
+					resolvedValue: resolvedEntity[diff.field] ?? (choice === "accept_server" ? diff.cloudValue : diff.doctorValue),
+					strategy: choice === "merge_both" ? "field_merge" : "lww",
+					winner:
+						choice === "keep_mine"
+							? "client"
+							: choice === "accept_server"
+								? "server"
+								: "merged",
+					reason:
+						choice === "keep_mine"
+							? "Врач выбрал локальную запись"
+							: choice === "accept_server"
+								? "Врач принял версию с сервера"
+								: "Объединены обе версии текста",
+				}));
+
+				const auditRecords = recordConflictAudit({
+					entityKind: mapDomainKindToAuditEntity(conflict.entityKind),
+					entityId: conflict.entityId,
+					mutationId: conflict.mutationId ?? `manual-${conflict.entityId}-${Date.now()}`,
+					conflicts: conflictDetails,
+				});
+				await flushConflictAuditTrailPersistence();
+
+				await onResolve({
+					choice,
+					resolvedEntity,
+					auditRecords,
+				});
+			} catch (err: unknown) {
+				clientLogger.warn("[ConflictResolutionSheet] Failed to apply conflict resolution", err);
+				throw err;
+			} finally {
+				setLocalSubmitting(false);
+			}
+		},
+		[conflict, isSubmitting, localSubmitting, differentSections, sections, onResolve],
+	);
+
+	const busy = isSubmitting || localSubmitting;
+	const patientLabel =
+		conflict?.patientName ??
+		(typeof conflict?.localVersion.patientName === "string"
+			? conflict.localVersion.patientName
+			: typeof conflict?.serverVersion.patientName === "string"
+				? conflict.serverVersion.patientName
+				: undefined);
+
+	const title = conflict
+		? resolveSheetTitle(conflict.entityKind, conflict.entityTitle)
+		: "Сверка изменений";
+
+	const subtitle = patientLabel
+		? `Пациент: ${patientLabel}`
+		: "Сравните оба варианта и выберите, что сохранить в медицинской базе";
+
+	const bannerMessage =
+		conflict?.conflictMessage?.trim() ||
+		(conflict?.entityKind === "appointment"
+			? "Выбранное время или детали приёма изменились на другом рабочем месте."
+			: "Пока вы работали автономно, запись в карте приёма обновилась на сервере.");
+
+	const footerContent = conflict ? (
+		<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 w-full min-w-0">
+			<DenteButton
+				variant="ghost"
+				size="md"
+				onClick={onClose}
+				className="max-md:w-full"
+				data-testid="conflict-cancel-btn"
+			>
+				Отмена
+			</DenteButton>
+
+			<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<UserCheck />}
+					disabled={busy}
+					onClick={() => {
+						void handleChoice("keep_mine");
+					}}
+					className="max-md:w-full"
+					data-testid="conflict-keep-mine-btn"
+				>
+					Оставить мою
+				</DenteButton>
+
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<Server />}
+					disabled={busy}
+					onClick={() => {
+						void handleChoice("accept_server");
+					}}
+					className="max-md:w-full"
+					data-testid="conflict-accept-server-btn"
+				>
+					Принять сервер
+				</DenteButton>
+
+				<DenteButton
+					variant="primary"
+					size="md"
+					leftIcon={<GitMerge />}
+					loading={busy}
+					onClick={() => {
+						void handleChoice("merge_both");
+					}}
+					className="max-md:w-full"
+					data-testid="conflict-merge-both-btn"
+				>
+					Объединить оба текста
+				</DenteButton>
+			</div>
+		</div>
+	) : undefined;
+
+	return (
+		<ResponsiveModalSurface
+			open={open}
+			onClose={onClose}
+			title={title}
+			subtitle={subtitle}
+			size="xl"
+			mobilePresentation="bottom-sheet"
+			testId="conflict-resolution-sheet"
+			footer={footerContent}
+		>
+			{!conflict ? (
+				<DenteEmptyState
+					title="Нет активных расхождений"
+					description="Все изменения уже согласованы с сервером клиники."
+				/>
+			) : (
+				<div className="space-y-4 min-w-0">
+					<DenteStatusBanner
+						tone="warning"
+						message={bannerMessage}
+						detail={`Расхождений по разделам: ${differentSections.length}`}
+					/>
+
+					{/* 2-column desktop header legend */}
+					<div className="hidden md:grid md:grid-cols-2 gap-3 px-1">
+						<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0">
+							<UserCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+							<span className="break-words">{localColumnHeader}</span>
+						</div>
+						<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0">
+							<Server className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" strokeWidth={1.75} />
+							<span className="break-words">{serverColumnHeader}</span>
+						</div>
+					</div>
+
+					{visibleSections.length === 0 ? (
+						<DenteEmptyState
+							icon={<Check className="w-10 h-10 text-[var(--ok-fg)]" strokeWidth={1.5} />}
+							title="Содержимое полностью совпадает"
+							description="Смысловых отличий между вашей записью и версией на сервере не найдено."
+						/>
+					) : (
+						<div className="space-y-3 min-w-0">
+							{visibleSections.map((diff) => (
+								<DenteCard
+									key={diff.field}
+									padding="sm"
+									title={diff.labelRu}
+									headerActions={
+										diff.isDifferent ? (
+											<DenteBadge
+												tone={
+													diff.recommendedStrategy === "merge"
+														? "accent"
+														: diff.recommendedStrategy === "doctor"
+															? "info"
+															: "neutral"
+												}
+											>
+												{diff.recommendedStrategy === "merge"
+													? "Можно объединить"
+													: diff.recommendedStrategy === "doctor"
+														? "Приоритет врача"
+														: "Новее на сервере"}
+											</DenteBadge>
+										) : (
+											<DenteBadge tone="success">Совпадает</DenteBadge>
+										)
+									}
+								>
+									<div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
+										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-3 min-w-0 space-y-1">
+											<div className="text-xs font-medium text-[var(--ink-muted)] md:hidden">
+												{localColumnHeader}
+											</div>
+											<div className="text-sm leading-relaxed text-[var(--ink)] whitespace-pre-wrap break-words">
+												{diff.doctorValue || "Не заполнено"}
+											</div>
+										</div>
+
+										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-3 min-w-0 space-y-1">
+											<div className="text-xs font-medium text-[var(--ink-muted)] md:hidden">
+												{serverColumnHeader}
+											</div>
+											<div className="text-sm leading-relaxed text-[var(--ink)] whitespace-pre-wrap break-words">
+												{diff.cloudValue || "Не заполнено"}
+											</div>
+										</div>
+									</div>
+								</DenteCard>
+							))}
+						</div>
+					)}
+
+					{matchingSections.length > 0 && (
+						<div className="flex justify-start">
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								onClick={() => setShowMatchingSections((prev) => !prev)}
+							>
+								{showMatchingSections
+									? "Скрыть совпадающие разделы"
+									: `Показать совпадающие разделы (${matchingSections.length})`}
+							</DenteButton>
+						</div>
+					)}
+				</div>
+			)}
+		</ResponsiveModalSurface>
+	);
+};
+
+export default ConflictResolutionSheet;

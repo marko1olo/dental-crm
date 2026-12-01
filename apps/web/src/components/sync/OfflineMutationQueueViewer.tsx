@@ -1,100 +1,299 @@
 /**
- * OfflineMutationQueueViewer.tsx — DENTE CRM Outbox Mutation Inspection Panel
+ * OfflineMutationQueueViewer.tsx — DENTE CRM Unified Outbox Queue Viewer
  *
- * Инспекционная панель очереди локальных мутаций:
- * - Хронологический просмотр отложенных приемов, зубных формул (FDI) и дневников (Форма 043/у)
- * - Индикация количества попыток (retryCount), меток времени и ошибок
- * - Ручной запуск принудительного дренажа при восстановлении связи
- * - Автономная защита: отсутствие потери данных врача при аварийных сбоях питания
+ * Единая панель просмотра очереди локальных изменений (`dente_clinic_outbox_v1`):
+ * - Человекочитаемое отображение пациента, услуги, даты/времени и суммы через `DenteMoney`
+ * - Ноль сырых UUID-кодов и ноль `JSON.stringify` дампов
+ * - Действия в строках списка строго `Secondary` / `Ghost` («Повторить», «Удалить», «Сверить»)
+ * - Построено строго на примитивах `components/ui/`
  */
 
-import React, { useCallback, useMemo, useState } from "react";
-import {
-	CheckCircle2,
-	Layers,
-	RefreshCw,
-} from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { CheckCircle2, Layers, RefreshCw, Trash2, GitCompare } from "lucide-react";
 import type { CrdtOutboxQueueItem } from "@dental/shared";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
+import { useOfflineStore } from "../../store/offlineStore";
 import type { OfflineMutation } from "../../services/offline";
 import { showToast } from "../GlobalToast";
+import {
+	DenteBadge,
+	type DenteBadgeTone,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteMoney,
+} from "../ui";
 
 export interface OfflineMutationQueueViewerProps {
 	readonly className?: string | undefined;
 	readonly maxHeight?: string | undefined;
+	readonly hideHeader?: boolean | undefined;
+	readonly items?: readonly OfflineMutation[] | undefined;
+	/** @deprecated Единый Outbox v5 читает данные из `dente_clinic_outbox_v1`; проп оставлен для обратной совместимости вызовов */
 	readonly crdtItems?: readonly CrdtOutboxQueueItem[] | undefined;
+	readonly headerActionVariant?: "primary" | "secondary" | undefined;
 	readonly onSyncAll?: (() => Promise<void>) | undefined;
+	readonly onRetryMutation?: ((mutation: OfflineMutation) => Promise<void>) | undefined;
+	readonly onDeleteMutation?: ((mutation: OfflineMutation) => Promise<void>) | undefined;
+	readonly onResolveConflict?: ((mutation: OfflineMutation) => void) | undefined;
 }
 
-interface UnifiedQueueRow {
-	id: string;
-	action: string;
-	entityType: string;
-	entityId: string;
-	timestamp: number | string;
-	status: string;
-	retryCount: number;
-	payload: unknown;
+interface HumanReadableMutationSummary {
+	readonly title: string;
+	readonly patientName: string | null;
+	readonly serviceOrDetail: string | null;
+	readonly amountKopecks: number | bigint | null;
+	readonly teethLabel: string | null;
+	readonly formattedTime: string;
+	readonly statusLabel: string;
+	readonly statusTone: DenteBadgeTone;
+	readonly isConflict: boolean;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readStringField(
+	record: Record<string, unknown> | null,
+	keys: readonly string[],
+): string | null {
+	if (!record) return null;
+	for (const key of keys) {
+		const raw = record[key];
+		if (typeof raw === "string" && raw.trim().length > 0) {
+			return raw.trim();
+		}
+	}
+	return null;
+}
+
+function readKopecksField(
+	record: Record<string, unknown> | null,
+): number | bigint | null {
+	if (!record) return null;
+	const keys = [
+		"totalKopecks",
+		"amountKopecks",
+		"priceKopecks",
+		"paidKopecks",
+		"balanceKopecks",
+	];
+	for (const key of keys) {
+		const val = record[key];
+		if (typeof val === "bigint") return val;
+		if (typeof val === "number" && Number.isFinite(val)) return val;
+	}
+	return null;
+}
+
+function readTeethLabel(record: Record<string, unknown> | null): string | null {
+	if (!record) return null;
+	const singleTooth = record.toothNumber ?? record.tooth;
+	if (typeof singleTooth === "number" && Number.isFinite(singleTooth)) {
+		return `Зуб ${singleTooth}`;
+	}
+	const list = record.toothNumbers ?? record.teeth ?? record.targetTeeth;
+	if (Array.isArray(list) && list.length > 0) {
+		const normalized = list
+			.map((item) => {
+				if (typeof item === "number" || typeof item === "string") return String(item);
+				if (isPlainRecord(item) && typeof item.toothNumber === "number") {
+					return String(item.toothNumber);
+				}
+				return null;
+			})
+			.filter((val): val is string => Boolean(val));
+		if (normalized.length > 0) {
+			return normalized.length === 1
+				? `Зуб ${normalized[0]}`
+				: `Зубы: ${normalized.slice(0, 4).join(", ")}${normalized.length > 4 ? " и др." : ""}`;
+		}
+	}
+	return null;
+}
+
+function formatRuDateShort(raw: string | null): string | null {
+	if (!raw) return null;
+	const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+	if (isoMatch) {
+		return `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`;
+	}
+	return raw;
+}
+
+function formatEntityTypeRu(type: string): string {
+	switch (type) {
+		case "appointment":
+		case "APPOINTMENT_BOOKING_DRAFT":
+			return "Запись на приём";
+		case "odontogram":
+		case "odontogram_state":
+		case "ODONTOGRAM_STATUS":
+			return "Зубная формула";
+		case "visit_diary":
+		case "DIARY_043_DRAFT":
+			return "Дневник приёма";
+		case "visit":
+		case "DOCUMENT_DRAFT":
+		case "IMAGING_STUDY_DRAFT":
+			return "Приём и карта";
+		case "patient":
+		case "patient_card_043":
+		case "PATIENT_DRAFT":
+			return "Карточка пациента";
+		case "patient_administrative_profile":
+			return "Анкета пациента";
+		case "payment":
+		case "CASH_RECEIPT_DRAFT":
+			return "Оплата и чек";
+		case "patient_invoice":
+			return "Счёт на оплату";
+		case "treatment_plan":
+		case "treatment_item":
+		case "TREATMENT_PLAN_DRAFT":
+			return "План лечения";
+		case "clinical_task":
+		case "PRESCRIPTION_107_DRAFT":
+			return "Назначение врача";
+		default:
+			return "Клиническая запись";
+	}
+}
+
+function formatStatusBadge(
+	mut: OfflineMutation,
+): { readonly label: string; readonly tone: DenteBadgeTone; readonly isConflict: boolean } {
+	const errText = mut.lastError?.toLowerCase() ?? "";
+	const isConflict =
+		errText.includes("409") ||
+		errText.includes("конфликт") ||
+		errText.includes("conflict");
+	if (isConflict) {
+		return { label: "Нужна сверка", tone: "warning", isConflict: true };
+	}
+	switch (mut.status) {
+		case "syncing":
+			return { label: "Отправляется", tone: "info", isConflict: false };
+		case "failed":
+			return { label: "Требует повтора", tone: "danger", isConflict: false };
+		case "synced":
+			return { label: "Синхронизировано", tone: "success", isConflict: false };
+		case "pending":
+		default:
+			return { label: "Ожидает отправки", tone: "warning", isConflict: false };
+	}
+}
+
+export function extractHumanReadableMutationSummary(
+	mut: OfflineMutation,
+): HumanReadableMutationSummary {
+	const root = isPlainRecord(mut.payload) ? mut.payload : null;
+	const body = root && isPlainRecord(root.body) ? root.body : root;
+	const doctorSummary =
+		root && isPlainRecord(root.summaryForDoctor) ? root.summaryForDoctor : null;
+	const diaryData =
+		body && isPlainRecord(body.diaryData) ? body.diaryData : null;
+	const serviceItem =
+		body && isPlainRecord(body.serviceItem) ? body.serviceItem : null;
+	const patientObj =
+		body && isPlainRecord(body.patient) ? body.patient : null;
+
+	const summaryTitle = readStringField(doctorSummary, ["title"]);
+	const serviceTitle =
+		readStringField(serviceItem, ["name", "title"]) ??
+		readStringField(body, ["serviceTitle", "serviceName", "procedureName", "title"]);
+	const title = summaryTitle ?? serviceTitle ?? formatEntityTypeRu(mut.entityType);
+
+	const fullNameFromParts = body
+		? [body.lastName, body.firstName, body.middleName]
+				.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+				.join(" ")
+				.trim()
+		: "";
+
+	const patientName =
+		readStringField(doctorSummary, ["patientName"]) ??
+		readStringField(body, ["patientName", "patientFullName", "fullName"]) ??
+		readStringField(patientObj, ["fullName", "name"]) ??
+		(fullNameFromParts.length > 0 ? fullNameFromParts : null);
+
+	const dateStr = formatRuDateShort(readStringField(body, ["date", "visitDate"]));
+	const startTime = readStringField(body, ["startTime"]);
+	const dateTimeDetail =
+		dateStr && startTime ? `${dateStr} · ${startTime}` : dateStr ?? startTime;
+
+	const clinicalDetail =
+		readStringField(diaryData, ["diagnosis", "complaints", "treatment"]) ??
+		readStringField(body, ["diagnosis", "complaints", "notes", "comment", "condition"]);
+
+	const serviceOrDetail =
+		(summaryTitle && serviceTitle && summaryTitle !== serviceTitle ? serviceTitle : null) ??
+		dateTimeDetail ??
+		clinicalDetail;
+
+	const amountKopecks =
+		readKopecksField(body) ?? readKopecksField(serviceItem) ?? readKopecksField(root);
+
+	const teethLabel = readTeethLabel(body) ?? readTeethLabel(diaryData);
+
+	const parsedTime = new Date(mut.timestamp || mut.timestampMs);
+	const formattedTime = Number.isNaN(parsedTime.getTime())
+		? "Недавно"
+		: parsedTime.toLocaleString("ru-RU", {
+				day: "2-digit",
+				month: "2-digit",
+				hour: "2-digit",
+				minute: "2-digit",
+			});
+
+	const { label, tone, isConflict } = formatStatusBadge(mut);
+
+	return {
+		title,
+		patientName,
+		serviceOrDetail,
+		amountKopecks,
+		teethLabel,
+		formattedTime,
+		statusLabel: label,
+		statusTone: tone,
+		isConflict,
+	};
 }
 
 export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProps> = ({
 	className = "",
-	maxHeight = "360px",
-	crdtItems = [],
+	maxHeight = "380px",
+	hideHeader = false,
+	items,
+	headerActionVariant = "primary",
 	onSyncAll,
+	onRetryMutation,
+	onDeleteMutation,
+	onResolveConflict,
 }) => {
 	const {
-		pendingMutations,
+		pendingMutations: storePendingMutations,
 		isSyncing,
 		isOnline,
+		isLan,
 		syncNow,
-	} = useOfflineSync();
+		refresh,
+	} = useOfflineSync({ autoSyncOnReconnect: false, autoRefreshIntervalMs: 0 });
+	const pendingMutations = items ?? storePendingMutations;
+	const removeMutation = useOfflineStore((state) => state.removeMutation);
+	const retryMutation = useOfflineStore((state) => state.retryMutation);
 
-	const [selectedMutation, setSelectedMutation] = useState<UnifiedQueueRow | null>(null);
+	const [busyItemId, setBusyItemId] = useState<string | null>(null);
 
-	const unifiedRows = useMemo<UnifiedQueueRow[]>(() => {
-		const seenIds = new Set<string>();
-		const rows: UnifiedQueueRow[] = [];
-
-		for (const mut of pendingMutations as OfflineMutation[]) {
-			seenIds.add(mut.mutationId);
-			rows.push({
-				id: mut.mutationId,
-				action: mut.action,
-				entityType: mut.entityType,
-				entityId: mut.entityId,
-				timestamp: mut.timestamp,
-				status: mut.status,
-				retryCount: mut.retryCount,
-				payload: mut.payload,
-			});
-		}
-
-		for (const item of crdtItems) {
-			if (seenIds.has(item.mutationId)) continue;
-			seenIds.add(item.mutationId);
-			rows.push({
-				id: item.mutationId,
-				action: item.action,
-				entityType: item.entityKind,
-				entityId: item.entityId,
-				timestamp: item.createdAtMs || item.createdAtIso,
-				status: item.retryCount > 0 ? "Повтор" : "Ожидает",
-				retryCount: item.retryCount,
-				payload: item.payload,
-			});
-		}
-
-		return rows;
-	}, [pendingMutations, crdtItems]);
-
-	const handleSync = useCallback(async () => {
+	const handleSyncAll = useCallback(async () => {
 		if (isSyncing) return;
-		if (!isOnline) {
+		if (!isOnline && !isLan) {
 			showToast("Нет подключения к сети клиники", "warning");
 			return;
 		}
-		if (unifiedRows.length === 0) {
+		if (pendingMutations.length === 0) {
 			showToast("Все клинические данные уже синхронизированы", "info");
 			return;
 		}
@@ -104,167 +303,231 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 				return;
 			}
 			const result = await syncNow();
-			if (result.appliedCount > 0) {
+			if (result.appliedCount > 0 || result.mergedCount > 0) {
 				showToast(
-					`Синхронизировано мутаций: ${result.appliedCount}`,
+					`Отправлено записей: ${result.appliedCount + result.mergedCount}`,
 					"success",
 				);
-			} else if (result.failedCount > 0) {
+			} else if (result.failedCount > 0 || result.rejectedCount > 0) {
 				showToast(
-					`Не удалось синхронизировать ${result.failedCount} записей`,
+					`Не удалось отправить записей: ${result.failedCount + result.rejectedCount}`,
 					"warning",
 				);
 			}
-		} catch (err) {
+		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Ошибка сети";
 			showToast(`Сбой отправки очереди: ${msg}`, "error");
 		}
-	}, [isSyncing, isOnline, unifiedRows.length, onSyncAll, syncNow]);
+	}, [isSyncing, isOnline, isLan, pendingMutations.length, onSyncAll, syncNow]);
 
-	const formatEntityType = (type: string) => {
-		switch (type) {
-			case "appointment":
-				return "Прием / Запись";
-			case "odontogram":
-			case "odontogram_state":
-				return "Зубная формула (FDI)";
-			case "visit_diary":
-				return "Дневник приема";
-			case "patient":
-				return "Пациент";
-			case "patient_administrative_profile":
-				return "Профиль пациента";
-			case "payment":
-				return "Платеж / Чек";
-			case "patient_invoice":
-				return "Счет на оплату";
-			case "treatment_plan":
-			case "treatment_item":
-				return "План лечения";
-			case "clinical_task":
-				return "Назначение";
-			default:
-				return type;
-		}
-	};
+	const handleRetryOne = useCallback(
+		async (mut: OfflineMutation) => {
+			if (busyItemId || isSyncing) return;
+			if (!isOnline && !isLan && !onRetryMutation) {
+				showToast("Нет подключения к сети клиники", "warning");
+				return;
+			}
+			setBusyItemId(mut.mutationId);
+			try {
+				if (onRetryMutation) {
+					await onRetryMutation(mut);
+				} else {
+					const res = await retryMutation(mut.mutationId);
+					await refresh();
+					if (res.synced) {
+						showToast("Запись успешно отправлена на сервер", "success");
+					} else {
+						showToast(
+							res.error ?? "Сервер пока не принял запись, попробуйте позже",
+							"warning",
+						);
+					}
+				}
+			} catch (err: unknown) {
+				const msg = err instanceof Error ? err.message : "Ошибка отправки";
+				showToast(`Не удалось повторить отправку: ${msg}`, "error");
+			} finally {
+				setBusyItemId(null);
+			}
+		},
+		[busyItemId, isSyncing, isOnline, isLan, onRetryMutation, retryMutation, refresh],
+	);
 
-	const formatActionLabel = (action: string) => {
-		switch (action.toLowerCase()) {
-			case "create":
-				return "Создание";
-			case "update":
-				return "Обновление";
-			case "delete":
-				return "Удаление";
-			case "upsert":
-				return "Сохранение";
-			default:
-				return action;
-		}
-	};
+	const handleDeleteOne = useCallback(
+		async (mut: OfflineMutation) => {
+			if (busyItemId) return;
+			setBusyItemId(mut.mutationId);
+			try {
+				if (onDeleteMutation) {
+					await onDeleteMutation(mut);
+				} else {
+					await removeMutation(mut.mutationId);
+					await refresh();
+				}
+				showToast("Операция удалена из локальной очереди", "info");
+			} catch (err: unknown) {
+				const msg = err instanceof Error ? err.message : "Ошибка удаления";
+				showToast(`Не удалось удалить запись: ${msg}`, "error");
+			} finally {
+				setBusyItemId(null);
+			}
+		},
+		[busyItemId, onDeleteMutation, removeMutation, refresh],
+	);
 
 	return (
 		<div
-			className={`flex flex-col rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] overflow-hidden shadow-sm ${className}`}
+			className={`flex flex-col rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] overflow-hidden shadow-xs min-w-0 ${className}`}
 			data-testid="offline-mutation-queue-viewer"
 		>
 			{/* Header bar */}
-			<div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)]">
-				<div className="flex items-center gap-2.5">
-					<div className="p-1.5 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
-						<Layers className="w-4 h-4 shrink-0" />
-					</div>
-					<div>
-						<div className="text-sm font-semibold">Очередь сброса мутаций</div>
-						<div className="text-xs text-[var(--ink-muted)]">
-							{unifiedRows.length === 0
-								? "Все клинические данные синхронизированы"
-								: `${unifiedRows.length} операций ожидают передачи на сервер`}
+			{!hideHeader ? (
+				<div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)]">
+					<div className="flex items-center gap-2.5 min-w-0">
+						<div className="p-2 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+							<Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+						</div>
+						<div className="min-w-0">
+							<div className="text-sm font-semibold text-[var(--ink)]">
+								Очередь отправки записей
+							</div>
+							<div className="text-xs text-[var(--ink-muted)]">
+								{pendingMutations.length === 0
+									? "Все клинические данные синхронизированы"
+									: `Ожидают передачи на сервер: ${pendingMutations.length}`}
+							</div>
 						</div>
 					</div>
-				</div>
 
-				<div className="flex items-center gap-2">
-					<button
-						type="button"
-						onClick={handleSync}
-						disabled={isSyncing}
-						className="h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 shrink-0 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-sm transition-colors disabled:opacity-50"
+					<DenteButton
+						variant={headerActionVariant}
+						size="sm"
+						loading={isSyncing}
+						leftIcon={<RefreshCw />}
+						onClick={() => {
+							void handleSyncAll();
+						}}
 						data-testid="drain-outbox-button"
 					>
-						<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-						<span>{isSyncing ? "Отправка..." : "Отправить сейчас"}</span>
-					</button>
+						{isSyncing ? "Отправка..." : "Отправить сейчас"}
+					</DenteButton>
 				</div>
-			</div>
+			) : null}
 
 			{/* Queue Items List */}
 			<div
-				className="overflow-y-auto divide-y divide-[var(--line)] p-2"
+				className="overflow-y-auto p-3 space-y-2.5 min-w-0"
 				style={{ maxHeight }}
 			>
-				{unifiedRows.length === 0 ? (
-					<div className="py-12 flex flex-col items-center text-center gap-2.5 text-[var(--ink-muted)]">
-						<CheckCircle2 className="w-10 h-10 text-[var(--success)]" />
-						<div className="text-sm font-semibold text-[var(--ink)]">Очередь пуста</div>
-						<div className="text-xs">Данные врача в полной безопасности</div>
-					</div>
+				{pendingMutations.length === 0 ? (
+					<DenteEmptyState
+						icon={<CheckCircle2 className="w-10 h-10 text-[var(--ok-fg)]" strokeWidth={1.5} />}
+						title="Очередь пуста"
+						description="Все записи приёма, формулы и оплаты синхронизированы с сервером."
+					/>
 				) : (
-					unifiedRows.map((mut) => (
-						<div
-							key={mut.id}
-							onClick={() => setSelectedMutation(mut)}
-							className="p-2.5 rounded-lg hover:bg-[var(--paper-soft)] transition-colors cursor-pointer flex items-center justify-between gap-3 text-xs"
-						>
-							<div className="min-w-0">
-								<div className="flex items-center gap-2">
-									<span className="h-6 px-2 text-xs font-medium rounded-full inline-flex items-center gap-1 shrink-0 bg-[var(--primary)]/10 text-[var(--primary)]">
-										{formatActionLabel(mut.action)}
-									</span>
-									<span className="font-medium text-sm truncate text-[var(--ink)]">
-										{formatEntityType(mut.entityType)}
-									</span>
-								</div>
-								<div className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
-									Код: {mut.entityId.slice(0, 8)} • {new Date(mut.timestamp).toLocaleTimeString("ru-RU")}
-								</div>
-							</div>
+					pendingMutations.map((mut) => {
+						const summary = extractHumanReadableMutationSummary(mut);
+						const isRowBusy = busyItemId === mut.mutationId;
 
-							<div className="flex items-center gap-2 shrink-0">
-								<span className="h-6 px-2 text-xs font-medium rounded-full inline-flex items-center gap-1 shrink-0 bg-[var(--warning-soft)] text-[var(--warning)]">
-									{mut.status}
-								</span>
-								{mut.retryCount > 0 && (
-									<span className="text-xs font-mono text-[var(--ink-muted)] tabular-nums">
-										Попыток: {mut.retryCount}
-									</span>
-								)}
-							</div>
-						</div>
-					))
+						return (
+							<DenteCard
+								key={mut.mutationId}
+								as="article"
+								padding="sm"
+								data-testid={`queue-item-${mut.mutationId}`}
+							>
+								<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+									<div className="min-w-0 flex-1 space-y-1">
+										<div className="flex flex-wrap items-center gap-2 min-w-0">
+											<span className="text-sm font-semibold text-[var(--ink)] break-words">
+												{summary.title}
+											</span>
+											<DenteBadge tone={summary.statusTone} dot>
+												{summary.statusLabel}
+											</DenteBadge>
+											{summary.amountKopecks !== null ? (
+												<DenteMoney
+													kopecks={summary.amountKopecks}
+													size="sm"
+													className="ml-auto sm:ml-0"
+												/>
+											) : null}
+										</div>
+
+										<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-muted)] min-w-0">
+											{summary.patientName ? (
+												<span className="font-medium text-[var(--ink-2)] break-words">
+													Пациент: {summary.patientName}
+												</span>
+											) : null}
+											{summary.teethLabel ? <span>{summary.teethLabel}</span> : null}
+											{summary.serviceOrDetail ? (
+												<span className="break-words">{summary.serviceOrDetail}</span>
+											) : null}
+											<span className="font-mono tabular-nums">{summary.formattedTime}</span>
+											{mut.retryCount > 0 ? (
+												<span className="font-mono tabular-nums">
+													Попыток: {mut.retryCount}
+												</span>
+											) : null}
+										</div>
+
+										{mut.lastError ? (
+											<div className="text-xs text-[var(--bad-fg)] break-words">
+												Причина: {mut.lastError}
+											</div>
+										) : null}
+									</div>
+
+									<div className="flex flex-wrap items-center gap-2 shrink-0">
+										{summary.isConflict && onResolveConflict ? (
+											<DenteButton
+												variant="secondary"
+												size="sm"
+												leftIcon={<GitCompare />}
+												onClick={() => onResolveConflict(mut)}
+												data-testid={`queue-resolve-btn-${mut.mutationId}`}
+											>
+												Сверить
+											</DenteButton>
+										) : null}
+
+										<DenteButton
+											variant="secondary"
+											size="sm"
+											loading={isRowBusy}
+											leftIcon={<RefreshCw />}
+											onClick={() => {
+												void handleRetryOne(mut);
+											}}
+											data-testid={`queue-retry-btn-${mut.mutationId}`}
+										>
+											Повторить
+										</DenteButton>
+
+										<DenteButton
+											variant="destructive-ghost"
+											size="sm"
+											disabled={isRowBusy}
+											leftIcon={<Trash2 />}
+											onClick={() => {
+												void handleDeleteOne(mut);
+											}}
+											data-testid={`queue-delete-btn-${mut.mutationId}`}
+										>
+											Удалить
+										</DenteButton>
+									</div>
+								</div>
+							</DenteCard>
+						);
+					})
 				)}
 			</div>
-
-			{/* Payload Inspector Drawer */}
-			{selectedMutation && (
-				<div className="p-3 border-t border-[var(--line)] bg-[var(--paper-soft)]">
-					<div className="flex items-center justify-between text-xs mb-1.5">
-						<span className="font-semibold text-[var(--ink)]">Содержимое операции:</span>
-						<button
-							type="button"
-							onClick={() => setSelectedMutation(null)}
-							className="h-8 px-2.5 rounded-md text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-						>
-							Закрыть
-						</button>
-					</div>
-					<pre className="text-xs font-mono p-2 bg-[var(--paper)] text-[var(--ink)] rounded-lg border border-[var(--line)] overflow-x-auto max-h-[140px]">
-						{JSON.stringify(selectedMutation.payload, null, 2)}
-					</pre>
-				</div>
-			)}
 		</div>
 	);
 };
 
 export default OfflineMutationQueueViewer;
+

@@ -43,7 +43,7 @@ describe("NetworkStatusIndicator & Offline Mutation Outbox", () => {
 			"Queue viewer should render root element with testid",
 		);
 		assert.ok(
-			markup.includes("Очередь сброса мутаций"),
+			markup.includes("Очередь отправки записей"),
 			"Queue viewer should render header title in Russian",
 		);
 		assert.ok(

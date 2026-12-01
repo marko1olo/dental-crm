@@ -1,108 +1,278 @@
 /**
- * OfflineSyncGuardModal.tsx — DENTE CRM Offline Storage & CRDT Sync Status Guard
+ * OfflineSyncGuardModal.tsx — DENTE CRM Unified Outbox & Sync Guard Modal
  *
- * Интерактивное модальное окно статуса автономной синхронизации клиники:
- * - Индикатор состояния сети (Онлайн / Офлайн-буферизация / Wi-Fi Mesh / Репликация)
- * - Индикатор емкости и целостности локального хранилища (IndexedDB / LocalStorage / Memory)
- * - Подсчет буферизированных приемов, зубных формул (FDI 11–48) и дневников 043/у
- * - Индикатор выживаемости узла (HEALTHY / DEGRADED / CRITICAL)
- * - Кнопка ручной принудительной синхронизации с анимацией прогресса
- * - Просмотр очереди Outbox с детализацией мутаций и разрешенных CRDT-конфликтов
- * - Экспорт аварийного криптографического слепка данных (.dente)
+ * Единое окно контроля автономной работы клиники поверх `dente_clinic_outbox_v1`:
+ * - Живое состояние сети (Онлайн / Локальная сеть клиники / Автономный режим)
+ * - Контроль ёмкости локального хранилища и сохранённых записей без опроса по таймеру
+ * - Единая очередь отправки записей и журнал сверки конфликтов версий (409 Conflict)
+ * - Переключение на `ConflictResolutionSheet` без наслоения модальных окон (Max Modal Depth = 1)
+ * - Построено строго на примитивах `components/ui/`
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { z } from "zod";
 import {
-	Activity,
-	AlertCircle,
-	AlertTriangle,
 	CheckCircle2,
-	Clock,
-	Database,
 	Download,
-	FileText,
+	GitCompare,
 	HardDrive,
 	Layers,
 	Radio,
 	RefreshCw,
 	ShieldCheck,
-	Sparkles,
 	Wifi,
 	WifiOff,
-	X,
 } from "lucide-react";
 import {
-	type CrdtOutboxQueueItem,
-	type CrdtSyncEngineStatus,
 	type CrdtSyncSummary,
-	crdtSyncEngine,
-	generateUuidV7,
+	syncPushBatchRequestSchema,
 	type SyncPushBatchRequest,
 	type SyncPushBatchResponse,
 } from "@dental/shared";
-import { showToast } from "../GlobalToast";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
-import { clientLogger } from "../../services/logging/clientLogger";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
+import {
+	getOfflineQueueMetrics,
+	getStorageEstimate,
+	listCachedActiveSchedules,
+	listCachedPatientCards,
+	listOfflineDrafts,
+	type OfflineMutation,
+	type OfflineQueueMetrics,
+	offlineSyncService,
+	type StorageEstimateInfo,
+} from "../../services/offline";
+import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	getConflictAuditTrail,
+	loadConflictAuditTrailFromIdb,
+} from "../../services/sync/conflictResolver";
+import type { ConflictAuditRecord } from "../../services/sync/types";
+import { useOfflineStore } from "../../store/offlineStore";
+import { showToast } from "../GlobalToast";
+import {
+	DenteBadge,
+	type DenteBadgeTone,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteSegmented,
+	type DenteSegmentedOption,
+	DenteStatusBanner,
+	ResponsiveModalSurface,
+} from "../ui";
+import {
+	type ConflictDomainKind,
+	type ConflictResolutionPayload,
+	type ConflictResolutionResult,
+	ConflictResolutionSheet,
+} from "./ConflictResolutionSheet";
 import { OfflineMutationQueueViewer } from "./OfflineMutationQueueViewer";
 
 export interface OfflineSyncGuardModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
-	readonly onSyncComplete?: (summary: CrdtSyncSummary) => void;
-	readonly customGatewayPushFn?: (batch: SyncPushBatchRequest) => Promise<SyncPushBatchResponse>;
+	readonly onSyncComplete?: ((summary: CrdtSyncSummary) => void) | undefined;
+	readonly customGatewayPushFn?:
+		| ((batch: SyncPushBatchRequest) => Promise<SyncPushBatchResponse>)
+		| undefined;
 }
 
-const syncMutationResultFallbackSchema = z.object({
-	mutationId: z.string(),
-	idempotencyKey: z.string(),
-	status: z.enum(["applied", "duplicate", "merged", "conflict_resolved", "rejected"]),
-	entityKind: z.enum(["patient", "appointment", "odontogram_state", "visit_diary", "payment"]),
-	entityId: z.string(),
-	appliedAt: z.string(),
-	mergedFields: z.array(z.string()).optional(),
-	error: z.string().optional(),
-});
+type GuardTabValue = "overview" | "queue" | "audit";
 
-const syncPushGatewayPayloadSchema = z.object({
-	syncBatchId: z.string().optional(),
-	processedCount: z.number().int().nonnegative().optional(),
-	appliedCount: z.number().int().nonnegative(),
-	duplicateCount: z.number().int().nonnegative(),
-	mergedCount: z.number().int().nonnegative(),
-	rejectedCount: z.number().int().nonnegative().optional(),
-	results: z.array(syncMutationResultFallbackSchema).optional(),
-	serverTime: z.string().optional(),
-});
+interface ActiveConflictState {
+	readonly payload: ConflictResolutionPayload;
+	readonly mutation: OfflineMutation | null;
+}
 
-function parseSyncPushBatchResponse(raw: unknown): SyncPushBatchResponse {
-	const parsed = syncPushGatewayPayloadSchema.safeParse(raw);
-	if (!parsed.success) {
-		throw new Error("Некорректный формат ответа шлюза синхронизации");
+const DEFAULT_METRICS: OfflineQueueMetrics = {
+	pendingCount: 0,
+	syncingCount: 0,
+	failedCount: 0,
+	syncedCount: 0,
+	totalDrafts: 0,
+};
+
+const DEFAULT_STORAGE_ESTIMATE: StorageEstimateInfo = {
+	usageBytes: 0,
+	quotaBytes: 0,
+	percentUsed: 0,
+	freeBytes: 0,
+	freeFormatted: "0 Б",
+	usageFormatted: "0 Б",
+	isWarning: false,
+};
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readStringValue(
+	record: Record<string, unknown> | null,
+	keys: readonly string[],
+): string | undefined {
+	if (!record) return undefined;
+	for (const key of keys) {
+		const raw = record[key];
+		if (typeof raw === "string" && raw.trim().length > 0) {
+			return raw.trim();
+		}
 	}
-	const val = parsed.data;
+	return undefined;
+}
+
+function mapEntityTypeToConflictDomain(entityType: string): ConflictDomainKind {
+	switch (entityType) {
+		case "visit_diary":
+		case "DIARY_043_DRAFT":
+			return "visit_diary";
+		case "appointment":
+		case "APPOINTMENT_BOOKING_DRAFT":
+			return "appointment";
+		case "odontogram":
+		case "odontogram_state":
+		case "ODONTOGRAM_STATUS":
+			return "odontogram_state";
+		case "patient":
+		case "patient_card_043":
+		case "PATIENT_DRAFT":
+			return "patient";
+		case "payment":
+		case "CASH_RECEIPT_DRAFT":
+		case "patient_invoice":
+			return "payment";
+		default:
+			return "generic";
+	}
+}
+
+function formatAuditDomainRu(entityKind: string): string {
+	switch (entityKind) {
+		case "visit_diary":
+			return "Дневник приёма";
+		case "appointment":
+			return "Запись на приём";
+		case "odontogram_state":
+			return "Зубная формула";
+		case "patient":
+		case "patient_administrative_profile":
+			return "Карточка пациента";
+		case "payment":
+		case "patient_invoice":
+			return "Касса и счёт";
+		case "treatment_item":
+			return "План лечения";
+		case "visit":
+			return "Приём";
+		case "clinical_task":
+			return "Назначение врача";
+		default:
+			return "Клиническая запись";
+	}
+}
+
+function formatAuditFieldRu(field: string): string {
+	switch (field) {
+		case "complaints":
+			return "Жалобы пациента";
+		case "anamnesis":
+			return "Анамнез";
+		case "objective":
+			return "Объективный осмотр";
+		case "diagnosis":
+			return "Клинический диагноз";
+		case "icd10Code":
+			return "Код МКБ-10";
+		case "treatment":
+			return "Проведённое лечение";
+		case "recommendations":
+			return "Рекомендации";
+		case "startTime":
+		case "startsAt":
+			return "Время начала приёма";
+		case "endTime":
+			return "Время окончания приёма";
+		case "date":
+			return "Дата визита";
+		case "doctorName":
+			return "Лечащий врач";
+		case "chairName":
+			return "Кресло / кабинет";
+		case "notes":
+			return "Комментарий";
+		default:
+			return field;
+	}
+}
+
+function formatAuditDateTimeRu(iso: string): string {
+	const parsed = Date.parse(iso);
+	if (Number.isNaN(parsed)) return iso;
+	const dt = new Date(parsed);
+	const dd = String(dt.getDate()).padStart(2, "0");
+	const mm = String(dt.getMonth() + 1).padStart(2, "0");
+	const yyyy = dt.getFullYear();
+	const hh = String(dt.getHours()).padStart(2, "0");
+	const min = String(dt.getMinutes()).padStart(2, "0");
+	return `${dd}.${mm}.${yyyy} · ${hh}:${min}`;
+}
+
+function formatAuditValuePreview(value: unknown): string {
+	if (value === null || value === undefined) return "Пусто";
+	if (typeof value === "string") return value.trim() || "Пусто";
+	if (typeof value === "number" || typeof value === "boolean") return String(value);
+	return "Обновлённые данные";
+}
+
+function isMutationConflict(mut: OfflineMutation): boolean {
+	const err = mut.lastError?.toLowerCase() ?? "";
+	if (err.includes("409") || err.includes("конфликт") || err.includes("conflict")) {
+		return true;
+	}
+	if (isPlainRecord(mut.payload)) {
+		return (
+			isPlainRecord(mut.payload.serverEntity) ||
+			isPlainRecord(mut.payload.serverVersion) ||
+			mut.payload.conflictStatus === 409
+		);
+	}
+	return false;
+}
+
+function buildConflictPayloadFromMutation(mut: OfflineMutation): ConflictResolutionPayload {
+	const rawPayload = isPlainRecord(mut.payload) ? mut.payload : {};
+	const localBody = isPlainRecord(rawPayload.body) ? rawPayload.body : rawPayload;
+	const serverEntity = isPlainRecord(rawPayload.serverEntity)
+		? rawPayload.serverEntity
+		: isPlainRecord(rawPayload.serverVersion)
+			? rawPayload.serverVersion
+			: {};
+	const summaryRecord = isPlainRecord(rawPayload.summaryForDoctor)
+		? rawPayload.summaryForDoctor
+		: null;
+
+	const patientName =
+		readStringValue(summaryRecord, ["patientName"]) ??
+		readStringValue(localBody, ["patientName", "fullName", "patientFullName"]) ??
+		readStringValue(serverEntity, ["patientName", "fullName", "patientFullName"]);
+
+	const entityTitle =
+		readStringValue(summaryRecord, ["title"]) ??
+		readStringValue(localBody, ["serviceTitle", "title", "diagnosis"]);
+
+	const serverUpdatedAt =
+		readStringValue(rawPayload, ["serverUpdatedAt"]) ??
+		readStringValue(serverEntity, ["updatedAt"]);
+
 	return {
-		syncBatchId: val.syncBatchId ?? generateUuidV7(),
-		processedCount:
-			val.processedCount ??
-			val.appliedCount + val.duplicateCount + val.mergedCount + (val.rejectedCount ?? 0),
-		appliedCount: val.appliedCount,
-		duplicateCount: val.duplicateCount,
-		mergedCount: val.mergedCount,
-		rejectedCount: val.rejectedCount ?? 0,
-		results: (val.results ?? []).map((item) => ({
-			mutationId: item.mutationId,
-			idempotencyKey: item.idempotencyKey,
-			status: item.status,
-			entityKind: item.entityKind,
-			entityId: item.entityId,
-			appliedAt: item.appliedAt,
-			...(item.mergedFields !== undefined ? { mergedFields: item.mergedFields } : {}),
-			...(item.error !== undefined ? { error: item.error } : {}),
-		})),
-		serverTime: val.serverTime ?? new Date().toISOString(),
+		mutationId: mut.mutationId,
+		entityKind: mapEntityTypeToConflictDomain(mut.entityType),
+		entityId: mut.entityId,
+		...(patientName !== undefined ? { patientName } : {}),
+		...(entityTitle !== undefined ? { entityTitle } : {}),
+		localVersion: localBody,
+		serverVersion: serverEntity,
+		localUpdatedAt: mut.timestamp,
+		...(serverUpdatedAt !== undefined ? { serverUpdatedAt } : {}),
+		...(mut.lastError !== undefined ? { conflictMessage: mut.lastError } : {}),
 	};
 }
 
@@ -112,480 +282,661 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	onSyncComplete,
 	customGatewayPushFn,
 }) => {
-	const [status, setStatus] = useState<CrdtSyncEngineStatus>(() => crdtSyncEngine.getStatus());
-	const [pendingItems, setPendingItems] = useState<CrdtOutboxQueueItem[]>([]);
-	const [isSyncing, setIsSyncing] = useState(false);
-	const [activeTab, setActiveTab] = useState<"overview" | "queue" | "diagnostics">("overview");
 	const {
+		isOnline,
+		isLan,
+		pendingMutations,
 		pendingMutationCount,
-		syncNow: drainOfflineOutbox,
+		isSyncing: isOutboxSyncing,
+		syncNow: drainUnifiedOutbox,
 		refresh: refreshPendingMutations,
-	} = useOfflineSync({ autoSyncOnReconnect: false });
+	} = useOfflineSync({
+		autoSyncOnReconnect: false,
+		autoRefreshIntervalMs: 0,
+	});
 
-	const totalPendingUnified = pendingItems.length + pendingMutationCount;
+	const removeMutation = useOfflineStore((state) => state.removeMutation);
+	const retryMutation = useOfflineStore((state) => state.retryMutation);
+	const enqueue = useOfflineStore((state) => state.enqueue);
 
-	const refreshTelemetry = useCallback(async () => {
+	const [activeTab, setActiveTab] = useState<GuardTabValue>("overview");
+	const [isSyncing, setIsSyncing] = useState(false);
+	const [metrics, setMetrics] = useState<OfflineQueueMetrics>(DEFAULT_METRICS);
+	const [storageEstimate, setStorageEstimate] = useState<StorageEstimateInfo>(
+		DEFAULT_STORAGE_ESTIMATE,
+	);
+	const [cachedSchedulesCount, setCachedSchedulesCount] = useState(0);
+	const [cachedPatientsCount, setCachedPatientsCount] = useState(0);
+	const [auditRecords, setAuditRecords] = useState<ConflictAuditRecord[]>(() =>
+		getConflictAuditTrail(),
+	);
+	const [activeConflict, setActiveConflict] = useState<ActiveConflictState | null>(null);
+	const [isResolvingConflict, setIsResolvingConflict] = useState(false);
+
+	const refreshOverviewData = useCallback(async () => {
 		try {
-			const telemetry = await crdtSyncEngine.getTelemetry();
-			setStatus(telemetry);
-			const storage = crdtSyncEngine.getStorage();
-			const items = await storage.getPendingOutbox();
-			setPendingItems(items);
-		} catch (telemetryErr) {
-			clientLogger.debug("[OfflineSyncGuardModal] CRDT telemetry fallback to sync status", telemetryErr, {
+			const [
+				nextMetrics,
+				nextStorage,
+				nextSchedules,
+				nextPatients,
+				nextAudit,
+			] = await Promise.all([
+				getOfflineQueueMetrics(),
+				getStorageEstimate(),
+				listCachedActiveSchedules(),
+				listCachedPatientCards(),
+				loadConflictAuditTrailFromIdb(),
+			]);
+			setMetrics(nextMetrics);
+			setStorageEstimate(nextStorage);
+			setCachedSchedulesCount(nextSchedules.length);
+			setCachedPatientsCount(nextPatients.length);
+			setAuditRecords(nextAudit);
+		} catch (err: unknown) {
+			clientLogger.warn("[OfflineSyncGuardModal] Failed to refresh unified outbox metrics", err, {
 				module: "OfflineSync",
 			});
-			// fallback to synchronous status
-			setStatus(crdtSyncEngine.getStatus());
 		}
 	}, []);
 
 	useEffect(() => {
-		if (!isOpen) return;
+		if (!isOpen) {
+			setActiveConflict(null);
+			return;
+		}
 
-		void refreshTelemetry();
+		void refreshOverviewData();
 
-		const unsubscribe = crdtSyncEngine.subscribe((event) => {
-			if (event.status) {
-				setStatus(event.status);
+		const unsubscribe = offlineSyncService.subscribe((event) => {
+			if (
+				event.type === "complete" ||
+				event.type === "conflict" ||
+				event.type === "error"
+			) {
+				void refreshOverviewData();
+				void refreshPendingMutations();
 			}
-			void refreshTelemetry();
 		});
-
-		const interval = setInterval(() => {
-			void refreshTelemetry();
-		}, 3000);
 
 		return () => {
 			unsubscribe();
-			clearInterval(interval);
 		};
-	}, [isOpen, refreshTelemetry]);
+	}, [isOpen, refreshOverviewData, refreshPendingMutations]);
 
-	const handleManualSync = async () => {
-		if (isSyncing) return;
-		setIsSyncing(true);
+	const conflictedMutations = useMemo(
+		() => pendingMutations.filter(isMutationConflict),
+		[pendingMutations],
+	);
 
-		try {
-			const gatewayFn = customGatewayPushFn || (async (batch: SyncPushBatchRequest): Promise<SyncPushBatchResponse> => {
-				const response = await fetch("/api/sync/gateway", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify(batch),
-				});
+	const handleOpenConflictForMutation = useCallback((mut: OfflineMutation) => {
+		setActiveConflict({
+			payload: buildConflictPayloadFromMutation(mut),
+			mutation: mut,
+		});
+	}, []);
 
-				if (!response.ok) {
-					throw new Error(`Ошибка шлюза синхронизации HTTP ${response.status}: ${response.statusText}`);
-				}
-
-				const rawJson: unknown = await response.json();
-				const envelope =
-					typeof rawJson === "object" && rawJson !== null && "data" in rawJson
-						? rawJson.data
-						: rawJson;
-				return parseSyncPushBatchResponse(envelope);
-			});
-
-			const result = await crdtSyncEngine.forceSync(gatewayFn);
-			let drainOutboxErrMsg: string | null = null;
-			if (pendingMutationCount > 0) {
-				try {
-					const drainRes = await drainOfflineOutbox();
-					if (
-						drainRes &&
-						(drainRes.failedCount > 0 ||
-							drainRes.rejectedCount > 0 ||
-							drainRes.errors.length > 0)
-					) {
-						drainOutboxErrMsg =
-							drainRes.errors[0]?.error ||
-							`Часть локальной очереди не синхронизирована (ошибок: ${drainRes.failedCount + drainRes.rejectedCount})`;
+	const handleResolveActiveConflict = useCallback(
+		async (result: ConflictResolutionResult) => {
+			if (!activeConflict) return;
+			setIsResolvingConflict(true);
+			try {
+				const mut = activeConflict.mutation;
+				if (mut) {
+					if (result.choice === "accept_server") {
+						await removeMutation(mut.mutationId);
+					} else if (result.choice === "merge_both") {
+						const rawPayload = isPlainRecord(mut.payload) ? mut.payload : {};
+						const updatedPayload = isPlainRecord(rawPayload.body)
+							? {
+									...rawPayload,
+									body: result.resolvedEntity,
+									serverEntity: undefined,
+									serverVersion: undefined,
+									conflictStatus: undefined,
+								}
+							: {
+									...result.resolvedEntity,
+									serverEntity: undefined,
+									serverVersion: undefined,
+								};
+						await removeMutation(mut.mutationId);
+						await enqueue({
+							entityType: mut.entityType,
+							entityId: mut.entityId,
+							action: mut.action,
+							...(mut.endpoint !== undefined ? { endpoint: mut.endpoint } : {}),
+							payload: updatedPayload,
+							...(mut.organizationId !== undefined
+								? { organizationId: mut.organizationId }
+								: {}),
+						});
+					} else {
+						await retryMutation(mut.mutationId);
 					}
-				} catch (drainErr) {
-					drainOutboxErrMsg =
-						drainErr instanceof Error
-							? `Часть локальной очереди не синхронизирована: ${drainErr.message}`
-							: "Часть локальной очереди не синхронизирована";
 				}
-			}
-			await Promise.all([refreshTelemetry(), refreshPendingMutations()]);
 
-			const totalSynced =
-				result.pushedBatch.appliedCount +
-				result.pushedBatch.duplicateCount +
-				result.pushedBatch.mergedCount;
-			if (drainOutboxErrMsg) {
-				showToast(drainOutboxErrMsg, "warning");
-			} else if (result.success) {
+				await Promise.all([refreshOverviewData(), refreshPendingMutations()]);
+				setActiveConflict(null);
+
+				const successMessage =
+					result.choice === "accept_server"
+						? "Принята версия с сервера"
+						: result.choice === "merge_both"
+							? "Тексты объединены и поставлены в отправку"
+							: "Оставлена запись врача для повторной отправки";
+				showToast(successMessage, "success");
+			} catch (err: unknown) {
+				const msg =
+					err instanceof Error
+						? err.message
+						: "Не удалось применить выбранную версию";
+				showToast(msg, "error");
+			} finally {
+				setIsResolvingConflict(false);
+			}
+		},
+		[
+			activeConflict,
+			enqueue,
+			refreshOverviewData,
+			refreshPendingMutations,
+			removeMutation,
+			retryMutation,
+		],
+	);
+
+	const handleManualSync = useCallback(async () => {
+		if (isSyncing || isOutboxSyncing) return;
+		if (!isOnline && !isLan && !customGatewayPushFn) {
+			showToast("Нет подключения к сети клиники", "warning");
+			return;
+		}
+		setIsSyncing(true);
+		try {
+			const fetchOverride: typeof fetch | undefined = customGatewayPushFn
+				? async (_input, init) => {
+						const rawBody: unknown =
+							typeof init?.body === "string" ? JSON.parse(init.body) : {};
+						const parsedBatch = syncPushBatchRequestSchema.safeParse(rawBody);
+						const batchReq: SyncPushBatchRequest = parsedBatch.success
+							? parsedBatch.data
+							: {
+									clientId: "clinic-web",
+									syncBatchId: "manual",
+									sentAt: new Date().toISOString(),
+									mutations: [],
+								};
+						const gatewayRes = await customGatewayPushFn(batchReq);
+						return new Response(JSON.stringify({ data: gatewayRes }), {
+							status: 200,
+							headers: { "Content-Type": "application/json" },
+						});
+					}
+				: undefined;
+
+			const result = await drainUnifiedOutbox(
+				fetchOverride ? { fetchImpl: fetchOverride } : undefined,
+			);
+			await Promise.all([refreshOverviewData(), refreshPendingMutations()]);
+
+			const totalSent = result.appliedCount + result.mergedCount;
+			if (result.conflicts.length > 0) {
 				showToast(
-					`Синхронизация завершена. Успешно отправлено пакетов: ${totalSynced}`,
-					"success",
-				);
-				if (onSyncComplete) onSyncComplete(result);
-			} else {
-				showToast(
-					result.pushedBatch.errors.join("; ") || "Часть мутаций требует повторной отправки",
+					`Обнаружены расхождения версий (${result.conflicts.length}). Откройте сверку.`,
 					"warning",
 				);
+				setActiveTab("audit");
+			} else if (result.failedCount > 0 || result.rejectedCount > 0) {
+				showToast(
+					result.errors[0]?.error ||
+						`Не удалось отправить записей: ${result.failedCount + result.rejectedCount}`,
+					"warning",
+				);
+			} else {
+				showToast(
+					totalSent > 0
+						? `Синхронизация завершена. Отправлено записей: ${totalSent}`
+						: "Все данные актуальны и синхронизированы",
+					"success",
+				);
 			}
-		} catch (err) {
-			const msg = err instanceof Error ? err.message : "Сбой сетевого подключения к серверу клиники";
+
+			if (onSyncComplete) {
+				onSyncComplete({
+					pushedBatch: {
+						processedCount: result.processedCount,
+						appliedCount: result.appliedCount,
+						duplicateCount: result.duplicateCount,
+						mergedCount: result.mergedCount,
+						rejectedCount: result.rejectedCount,
+						conflicts: result.conflicts,
+						errors: result.errors.map((e) => e.error),
+					},
+					syncedAtIso: new Date().toISOString(),
+					success: result.failedCount === 0 && result.rejectedCount === 0,
+				});
+			}
+		} catch (err: unknown) {
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Сбой сетевого подключения к серверу клиники";
 			showToast(`Ошибка синхронизации: ${msg}`, "error");
 		} finally {
 			setIsSyncing(false);
 		}
-	};
+	}, [
+		customGatewayPushFn,
+		drainUnifiedOutbox,
+		isLan,
+		isOnline,
+		isOutboxSyncing,
+		isSyncing,
+		onSyncComplete,
+		refreshOverviewData,
+		refreshPendingMutations,
+	]);
 
-	const handleExportEmergencyBackup = async () => {
+	const handleExportEmergencyBackup = useCallback(async () => {
 		try {
-			const storage = crdtSyncEngine.getStorage();
-			const appointments = await storage.listEntities("appointment");
-			const odontograms = await storage.listEntities("odontogram_state");
-			const diaries = await storage.listEntities("visit_diary");
-			const patients = await storage.listEntities("patient");
-			const payments = await storage.listEntities("payment");
-			const pending = await storage.getPendingOutbox();
+			const [drafts, schedules, patients, trail] = await Promise.all([
+				listOfflineDrafts(),
+				listCachedActiveSchedules(),
+				listCachedPatientCards(),
+				loadConflictAuditTrailFromIdb(),
+			]);
 
 			const dump = {
 				exportedAtIso: new Date().toISOString(),
-				nodeId: crdtSyncEngine.getNodeId(),
-				organizationId: crdtSyncEngine.getOrganizationId(),
-				status,
+				storageSchema: "dente_clinic_outbox_v1",
+				metrics,
 				data: {
-					appointments,
-					odontograms,
-					diaries,
+					pendingMutations,
+					drafts,
+					schedules,
 					patients,
-					payments,
-					pendingOutbox: pending,
+					conflictAuditTrail: trail,
 				},
 			};
 
-			const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
+			const blob = new Blob([JSON.stringify(dump, null, 2)], {
+				type: "application/json",
+			});
 			const url = URL.createObjectURL(blob);
 			const now = new Date();
 			const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = `dente-offline-vault-${localDate}.json`;
-			document.body.appendChild(a);
-			a.click();
-			document.body.removeChild(a);
+			const anchor = document.createElement("a");
+			anchor.href = url;
+			anchor.download = `dente-offline-vault-${localDate}.json`;
+			document.body.appendChild(anchor);
+			anchor.click();
+			document.body.removeChild(anchor);
 			URL.revokeObjectURL(url);
 
 			showToast(
-				`Аварийный слепок выгружен. Сохранен файл с ${pending.length} ожидающими мутациями и клиническими данными`,
+				`Резервный слепок сохранён (${pendingMutations.length} записей в очереди и ${drafts.length} черновиков)`,
 				"success",
 			);
-		} catch (err) {
+		} catch (err: unknown) {
 			showToast(
-				err instanceof Error ? err.message : "Не удалось сформировать файл",
+				err instanceof Error ? err.message : "Не удалось сформировать резервный файл",
 				"error",
 			);
 		}
-	};
+	}, [metrics, pendingMutations]);
 
-	const survivabilityBadge = useMemo(() => {
-		switch (status.survivabilityGrade) {
-			case "HEALTHY":
-				return {
-					text: "Хранилище в норме",
-					bg: "bg-[var(--success-soft)] text-[var(--success)]",
-					icon: CheckCircle2,
-				};
-			case "DEGRADED":
-				return {
-					text: "Буферизация изменений",
-					bg: "bg-[var(--warning-soft)] text-[var(--warning)]",
-					icon: AlertTriangle,
-				};
-			case "CRITICAL":
-			default:
-				return {
-					text: "Критическое переполнение",
-					bg: "bg-[var(--danger-soft)] text-[var(--danger)]",
-					icon: AlertCircle,
-				};
+	const connectionStatus = useMemo((): {
+		readonly label: string;
+		readonly tone: DenteBadgeTone;
+		readonly icon: React.ReactNode;
+	} => {
+		if (isOnline) {
+			return {
+				label: "Подключение к серверу",
+				tone: "success",
+				icon: <Wifi className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />,
+			};
 		}
-	}, [status.survivabilityGrade]);
+		if (isLan) {
+			return {
+				label: "Локальная сеть клиники",
+				tone: "info",
+				icon: <Radio className="w-4 h-4 text-[var(--info-fg)] shrink-0" />,
+			};
+		}
+		return {
+			label: "Автономный режим",
+			tone: "warning",
+			icon: <WifiOff className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />,
+		};
+	}, [isLan, isOnline]);
 
-	if (!isOpen) return null;
+	const vaultStatusBadge = useMemo((): {
+		readonly label: string;
+		readonly tone: DenteBadgeTone;
+	} => {
+		if (conflictedMutations.length > 0) {
+			return { label: "Нужна сверка версий", tone: "warning" };
+		}
+		if (metrics.failedCount > 0 || storageEstimate.isWarning) {
+			return { label: "Требует внимания", tone: "danger" };
+		}
+		if (pendingMutationCount > 0) {
+			return { label: "Ожидает отправки", tone: "info" };
+		}
+		return { label: "Всё синхронизировано", tone: "success" };
+	}, [
+		conflictedMutations.length,
+		metrics.failedCount,
+		pendingMutationCount,
+		storageEstimate.isWarning,
+	]);
 
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm overflow-x-clip max-w-[100vw]"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Модальное окно статуса автономной синхронизации"
-			data-testid="offline-sync-guard-modal"
-		>
-			<div className="relative w-full max-w-4xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col bg-[var(--paper)] text-[var(--ink)] rounded-t-[24px] sm:rounded-2xl shadow-2xl border border-[var(--line)] overflow-hidden">
-				{/* ── Modal Header ── */}
-				<div className="min-h-14 py-2.5 sm:py-0 sm:h-14 px-4 sm:px-6 border-b border-[var(--line)] flex items-center justify-between gap-3 shrink-0 bg-[var(--paper-soft)]/50">
-					<div className="flex items-center gap-3 min-w-0">
-						<div className="p-2 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
-							<Radio className="w-4 h-4 animate-pulse" />
-						</div>
-						<div className="min-w-0">
-							<div className="flex items-center gap-2 flex-wrap">
-								<h2 className="text-base font-semibold tracking-tight">
-									Автономная синхронизация
-								</h2>
-								<span
-									className={`h-6 px-2 text-xs font-medium rounded-full inline-flex items-center gap-1 shrink-0 ${survivabilityBadge.bg}`}
-								>
-									<survivabilityBadge.icon className="w-3.5 h-3.5 shrink-0" />
-									{survivabilityBadge.text}
-								</span>
-							</div>
-						</div>
-					</div>
+	const tabOptions: readonly DenteSegmentedOption<GuardTabValue>[] = useMemo(
+		() => [
+			{ value: "overview", label: "Сводка" },
+			{ value: "queue", label: "Очередь", count: pendingMutationCount },
+			{ value: "audit", label: "Сверка", count: auditRecords.length },
+		],
+		[auditRecords.length, pendingMutationCount],
+	);
 
-					<button
-						type="button"
-						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 rounded-lg inline-flex items-center justify-center bg-transparent border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
-						aria-label="Закрыть окно"
-						data-testid="close-sync-modal-button"
-					>
-						<X className="w-4 h-4 shrink-0" />
-					</button>
-				</div>
+	const busySync = isSyncing || isOutboxSyncing;
 
-				{/* ── Status Banner ── */}
-				<div className="px-4 sm:px-6 py-3 bg-[var(--paper-soft)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-3 shrink-0">
-					<div className="flex items-center gap-x-4 gap-y-2 text-xs flex-wrap">
-						<div className="flex items-center gap-1.5">
-							{status.isOnline ? (
-								<Wifi className="w-4 h-4 text-[var(--success)]" />
-							) : (
-								<WifiOff className="w-4 h-4 text-[var(--warning)]" />
-							)}
-							<span className="font-medium text-sm text-[var(--ink)]">
-								{status.isOnline ? "Сеть доступна" : "Автономный режим"}
-							</span>
-						</div>
-
-						<div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
-							<Database className="w-3.5 h-3.5 shrink-0" />
-							<span>Локальный буфер: <strong className="text-[var(--ink)]">активен</strong></span>
-						</div>
-
-						<div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
-							<Layers className="w-3.5 h-3.5 shrink-0" />
-							<span>В очереди: <strong className="text-[var(--ink)] font-mono tabular-nums">{totalPendingUnified}</strong></span>
-						</div>
-
-						{status.lastSyncTimestampIso && (
-							<div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
-								<Clock className="w-3.5 h-3.5 shrink-0" />
-								<span>Выгрузка: {new Date(status.lastSyncTimestampIso).toLocaleTimeString("ru-RU")}</span>
-							</div>
-						)}
-					</div>
-
-					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-						<button
-							type="button"
-							onClick={handleExportEmergencyBackup}
-							className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 whitespace-nowrap bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
-							title="Экспорт локального слепка данных"
-						>
-							<Download className="w-4 h-4 shrink-0" />
-							<span>Экспорт слепка</span>
-						</button>
-
-						<button
-							type="button"
-							onClick={handleManualSync}
-							disabled={isSyncing}
-							className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 whitespace-nowrap bg-[var(--primary)] text-white border border-transparent hover:bg-[var(--primary-hover)] shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-							data-testid="force-sync-button"
-						>
-							<RefreshCw className={`w-4 h-4 shrink-0 ${isSyncing ? "animate-spin" : ""}`} />
-							<span>{isSyncing ? "Синхронизация..." : "Синхронизировать"}</span>
-						</button>
-					</div>
-				</div>
-
-				{/* ── Navigation Tabs (Apple Segmented) ── */}
-				<div className="px-4 sm:px-6 pt-3 sm:pt-4 shrink-0">
-					<div
-						role="tablist"
-						aria-label="Разделы автономной синхронизации"
-						className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] grid grid-cols-3 sm:inline-flex items-center gap-1 w-full sm:w-auto"
-					>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activeTab === "overview"}
-							onClick={() => setActiveTab("overview")}
-							className={`min-h-[36px] sm:min-h-0 sm:h-8 px-2 sm:px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer ${
-								activeTab === "overview"
-									? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] shadow-xs"
-									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/40"
-							}`}
-						>
-							<span className="sm:hidden">Сводка</span>
-							<span className="hidden sm:inline">Сводка хранилища</span>
-						</button>
-
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activeTab === "queue"}
-							onClick={() => setActiveTab("queue")}
-							className={`min-h-[36px] sm:min-h-0 sm:h-8 px-2 sm:px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors border inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-								activeTab === "queue"
-									? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] shadow-xs"
-									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/40"
-							}`}
-						>
-							<span className="sm:hidden">Очередь</span>
-							<span className="hidden sm:inline">Очередь отправки</span>
-							{totalPendingUnified > 0 && (
-								<span className="h-5 px-1.5 text-xs font-medium rounded-full inline-flex items-center bg-[var(--warning-soft)] text-[var(--warning)] font-mono tabular-nums">
-									{totalPendingUnified}
-								</span>
-							)}
-						</button>
-
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activeTab === "diagnostics"}
-							onClick={() => setActiveTab("diagnostics")}
-							className={`min-h-[36px] sm:min-h-0 sm:h-8 px-2 sm:px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer ${
-								activeTab === "diagnostics"
-									? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] shadow-xs"
-									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/40"
-							}`}
-						>
-							<span className="sm:hidden">Телеметрия</span>
-							<span className="hidden sm:inline">Телеметрия узла</span>
-						</button>
-					</div>
-				</div>
-
-				{/* ── Tab Content Area ── */}
-				<div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-					{activeTab === "overview" && (
-						<div className="space-y-4">
-							{/* Metric Cards Grid */}
-							<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-								<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50">
-									<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] mb-1">
-										<span>Зубные формулы</span>
-										<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-									</div>
-									<div className="text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
-										{status.bufferedRecordsCount.odontograms}
-									</div>
-									<div className="text-xs text-[var(--ink-muted)] mt-0.5">
-										Постоянный и молочный прикус
-									</div>
-								</div>
-
-								<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50">
-									<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] mb-1">
-										<span>Дневники приема</span>
-										<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />
-									</div>
-									<div className="text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
-										{status.bufferedRecordsCount.diaries}
-									</div>
-									<div className="text-xs text-[var(--ink-muted)] mt-0.5">
-										Медицинская карта
-									</div>
-								</div>
-
-								<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50">
-									<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] mb-1">
-										<span>Приемы и визиты</span>
-										<Activity className="w-3.5 h-3.5 text-[var(--success)]" />
-									</div>
-									<div className="text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
-										{status.bufferedRecordsCount.appointments}
-									</div>
-									<div className="text-xs text-[var(--ink-muted)] mt-0.5">
-										Расписание врачей
-									</div>
-								</div>
-
-								<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50">
-									<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] mb-1">
-										<span>Оплаты и чеки</span>
-										<ShieldCheck className="w-3.5 h-3.5 text-[var(--warning)]" />
-									</div>
-									<div className="text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
-										{status.bufferedRecordsCount.payments}
-									</div>
-									<div className="text-xs text-[var(--ink-muted)] mt-0.5">
-										Фиксация чеков и оплат
-									</div>
-								</div>
-							</div>
-
-							{/* Clinical Guarantees Card */}
-							<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2 text-xs">
-								<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-									<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
-									<span>Гарантии автономной работы клиники</span>
-								</div>
-								<ul className="list-disc list-inside space-y-1 text-[var(--ink-muted)]">
-									<li>
-										<strong className="text-[var(--ink)]">Без потери данных:</strong> Все записи приемов, зубные формулы и дневники сохраняются локально при потере связи.
-									</li>
-									<li>
-										<strong className="text-[var(--ink)]">Неблокирующий интерфейс:</strong> Врач продолжает заполнять карту приёма без всплывающих окон ошибок.
-									</li>
-									<li>
-										<strong className="text-[var(--ink)]">Совместная правка формулы:</strong> Изменения разных поверхностей одного зуба сохраняются без перезаписи.
-									</li>
-									<li>
-										<strong className="text-[var(--ink)]">Защита от дублей:</strong> Повторная отправка при нестабильной сети не создаёт дубликатов чеков или записей.
-									</li>
-								</ul>
-							</div>
-						</div>
-					)}
-
-					{activeTab === "queue" && (
-						<div className="space-y-3">
-							<OfflineMutationQueueViewer
-								maxHeight="380px"
-								crdtItems={pendingItems}
-								onSyncAll={handleManualSync}
-							/>
-						</div>
-					)}
-
-					{activeTab === "diagnostics" && (
-						<div className="space-y-3 text-xs">
-							<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 space-y-2">
-								<h3 className="text-sm font-semibold text-[var(--ink)]">Телеметрия рабочего места</h3>
-								<div className="grid grid-cols-2 gap-2 text-xs">
-									<div className="text-[var(--ink-muted)]">Счетчик последовательности:</div>
-									<div className="font-mono text-right tabular-nums">L{status.lamportTime}</div>
-									<div className="text-[var(--ink-muted)]">Сдвиг времени:</div>
-									<div className="font-mono text-right tabular-nums">{status.clockSkewMs} мс</div>
-									<div className="text-[var(--ink-muted)]">Уровень синхронизации:</div>
-									<div className="font-mono text-right">{status.activeTier}</div>
-								</div>
-							</div>
-						</div>
-					)}
-				</div>
-			</div>
+	const footerContent = (
+		<div className="flex items-center justify-end w-full min-w-0">
+			<DenteButton
+				variant="primary"
+				size="md"
+				loading={busySync}
+				leftIcon={<RefreshCw />}
+				onClick={() => {
+					void handleManualSync();
+				}}
+				className="max-md:w-full"
+				data-testid="force-sync-button"
+			>
+				Синхронизировать
+			</DenteButton>
 		</div>
 	);
 
-	return typeof document !== "undefined"
-		? createPortal(modalContent, document.body)
-		: modalContent;
+	return (
+		<>
+			<ResponsiveModalSurface
+				open={isOpen && activeConflict === null}
+				onClose={onClose}
+				title="Синхронизация и хранилище"
+				subtitle="Единая очередь автономной работы клиники"
+				size="lg"
+				mobilePresentation="bottom-sheet"
+				testId="offline-sync-guard-modal"
+				footer={footerContent}
+			>
+				<div className="space-y-3.5 min-w-0">
+					{conflictedMutations.length > 0 && activeTab !== "queue" ? (
+						<DenteStatusBanner
+							tone="warning"
+							message={`Требуется сверка версий: ${conflictedMutations.length}`}
+							detail="Запись была изменена параллельно на другом рабочем месте."
+							actionLabel="Сверить сейчас"
+							onAction={() => {
+								const first = conflictedMutations[0];
+								if (first) handleOpenConflictForMutation(first);
+							}}
+						/>
+					) : activeTab === "overview" ? (
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<span className="text-xs font-medium text-[var(--ink-muted)]">
+								Статус локального хранилища
+							</span>
+							<DenteBadge tone={vaultStatusBadge.tone} dot>
+								{vaultStatusBadge.label}
+							</DenteBadge>
+						</div>
+					) : null}
+
+					<div className="overflow-x-auto pb-0.5">
+						<DenteSegmented
+							options={tabOptions}
+							value={activeTab}
+							onChange={setActiveTab}
+							ariaLabel="Разделы синхронизации"
+							fullWidth
+						/>
+					</div>
+
+					{activeTab === "overview" ? (
+						<div className="space-y-4 min-w-0">
+							<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+								<DenteCard
+									padding="sm"
+									title="Состояние подключения"
+									headerActions={connectionStatus.icon}
+								>
+									<div className="space-y-1.5">
+										<div className="flex items-center justify-between gap-2">
+											<span className="text-sm font-medium text-[var(--ink)]">
+												{connectionStatus.label}
+											</span>
+											<DenteBadge tone={connectionStatus.tone}>
+												{isOnline ? "Готово" : isLan ? "Внутренняя" : "Офлайн"}
+											</DenteBadge>
+										</div>
+										<p className="text-xs text-[var(--ink-muted)]">
+											{isOnline
+												? "Записи автоматически отправляются на сервер клиники."
+												: "Изменения надёжно сохраняются на этом устройстве до появления связи."}
+										</p>
+									</div>
+								</DenteCard>
+
+								<DenteCard
+									padding="sm"
+									title="Память на устройстве"
+									headerActions={
+										<HardDrive className="w-4 h-4 text-[var(--primary)] shrink-0" />
+									}
+								>
+									<div className="space-y-2">
+										<div className="flex items-baseline justify-between gap-2">
+											<span className="text-sm font-semibold text-[var(--ink)] font-mono tabular-nums">
+												Свободно {storageEstimate.freeFormatted}
+											</span>
+											<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+												Занято {storageEstimate.usageFormatted}
+											</span>
+										</div>
+										<div className="w-full h-2 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden">
+											<div
+												className={
+													storageEstimate.isWarning
+														? "h-full bg-[var(--danger-fg)] transition-all"
+														: "h-full bg-[var(--primary)] transition-all"
+												}
+												style={{
+													width: `${Math.min(100, Math.max(4, storageEstimate.percentUsed))}%`,
+												}}
+											/>
+										</div>
+										<div className="pt-1 flex justify-end">
+											<DenteButton
+												variant="secondary"
+												size="sm"
+												leftIcon={<Download />}
+												onClick={() => {
+													void handleExportEmergencyBackup();
+												}}
+												data-testid="export-backup-button"
+											>
+												Экспорт слепка
+											</DenteButton>
+										</div>
+									</div>
+								</DenteCard>
+							</div>
+
+							<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+								<DenteCard padding="sm">
+									<div className="text-xs text-[var(--ink-muted)]">В очереди отправки</div>
+									<div className="mt-1 text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
+										{pendingMutationCount}
+									</div>
+								</DenteCard>
+
+								<DenteCard padding="sm">
+									<div className="text-xs text-[var(--ink-muted)]">Черновики приёма</div>
+									<div className="mt-1 text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
+										{metrics.totalDrafts}
+									</div>
+								</DenteCard>
+
+								<DenteCard padding="sm">
+									<div className="text-xs text-[var(--ink-muted)]">Слоты расписания</div>
+									<div className="mt-1 text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
+										{cachedSchedulesCount}
+									</div>
+								</DenteCard>
+
+								<DenteCard padding="sm">
+									<div className="text-xs text-[var(--ink-muted)]">Карты пациентов</div>
+									<div className="mt-1 text-xl font-semibold text-[var(--ink)] font-mono tabular-nums">
+										{cachedPatientsCount}
+									</div>
+								</DenteCard>
+							</div>
+
+							<DenteCard
+								padding="sm"
+								title="Гарантии автономной работы клиники"
+								headerActions={
+									<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								}
+							>
+								<ul className="space-y-1.5 text-xs text-[var(--ink-muted)] leading-relaxed">
+									<li className="flex items-start gap-2">
+										<CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)] shrink-0 mt-0.5" />
+										<span>
+											<strong className="text-[var(--ink)]">Сохранность приёма:</strong>{" "}
+											записи, зубная формула и дневники остаются на устройстве даже при полном отключении интернета.
+										</span>
+									</li>
+									<li className="flex items-start gap-2">
+										<CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)] shrink-0 mt-0.5" />
+										<span>
+											<strong className="text-[var(--ink)]">Защита от дублей:</strong>{" "}
+											каждая операция отправляется с уникальным ключом и не создаёт повторных счетов или визитов.
+										</span>
+									</li>
+									<li className="flex items-start gap-2">
+										<CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)] shrink-0 mt-0.5" />
+										<span>
+											<strong className="text-[var(--ink)]">Прозрачная сверка:</strong>{" "}
+											при одновременной правке двумя сотрудниками система предложит объединить тексты без потери строк.
+										</span>
+									</li>
+								</ul>
+							</DenteCard>
+						</div>
+					) : null}
+
+					{activeTab === "queue" ? (
+						<OfflineMutationQueueViewer
+							maxHeight="none"
+							hideHeader
+							headerActionVariant="secondary"
+							onSyncAll={handleManualSync}
+							onResolveConflict={handleOpenConflictForMutation}
+						/>
+					) : null}
+
+					{activeTab === "audit" ? (
+						<div className="space-y-3 min-w-0">
+							{conflictedMutations.length > 0 ? (
+								<div className="space-y-2">
+									{conflictedMutations.map((mut) => (
+										<DenteCard
+											key={mut.mutationId}
+											padding="sm"
+											title={formatAuditDomainRu(mut.entityType)}
+											subtitle={mut.lastError || "Версия записи изменилась на сервере"}
+											headerActions={
+												<DenteButton
+													variant="secondary"
+													size="sm"
+													leftIcon={<GitCompare />}
+													onClick={() => handleOpenConflictForMutation(mut)}
+												>
+													Сверить версии
+												</DenteButton>
+											}
+										>
+											<p className="text-xs text-[var(--ink-muted)]">
+												Выберите версию врача, версию сервера или объедините обе записи.
+											</p>
+										</DenteCard>
+									))}
+								</div>
+							) : null}
+
+							{auditRecords.length === 0 ? (
+								<DenteEmptyState
+									icon={<Layers className="w-10 h-10 text-[var(--ink-muted)]" />}
+									title="Конфликтов версий не зафиксировано"
+									description="Все синхронизированные изменения применялись без противоречий с сервером."
+								/>
+							) : (
+								<div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-0.5">
+									{auditRecords.map((rec) => (
+										<DenteCard
+											key={rec.conflictId}
+											padding="sm"
+											title={`${formatAuditDomainRu(rec.entityKind)} · ${formatAuditFieldRu(rec.field)}`}
+											subtitle={formatAuditDateTimeRu(rec.resolvedAtIso)}
+											headerActions={
+												<DenteBadge
+													tone={
+														rec.winner === "merged"
+															? "accent"
+															: rec.winner === "client"
+																? "info"
+																: "neutral"
+													}
+												>
+													{rec.winner === "merged"
+														? "Объединено"
+														: rec.winner === "client"
+															? "Запись врача"
+															: "Версия сервера"}
+												</DenteBadge>
+											}
+										>
+											<div className="text-xs text-[var(--ink-muted)] space-y-1">
+												<div className="text-[var(--ink)] break-words">
+													<strong className="font-medium">Итог:</strong>{" "}
+													{formatAuditValuePreview(rec.resolvedValue)}
+												</div>
+												<div className="break-words">{rec.reason}</div>
+											</div>
+										</DenteCard>
+									))}
+								</div>
+							)}
+						</div>
+					) : null}
+				</div>
+			</ResponsiveModalSurface>
+
+			<ConflictResolutionSheet
+				open={isOpen && activeConflict !== null}
+				onClose={() => setActiveConflict(null)}
+				conflict={activeConflict?.payload ?? null}
+				onResolve={handleResolveActiveConflict}
+				isSubmitting={isResolvingConflict}
+			/>
+		</>
+	);
 };
 
 export default OfflineSyncGuardModal;

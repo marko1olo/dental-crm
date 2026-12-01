@@ -3,8 +3,8 @@
  *
  * Централизованное реактивное управление:
  * - Состоянием сети (Облако / LAN / Офлайн)
- * - Очередью мутаций (Outbox)
- * - Черновиками медицинских форм (043/у, одонтограмма, рецепты 107-1/у, документы, чеки)
+ * - Единой очередью мутаций (dente_clinic_outbox_v1)
+ * - Черновиками медицинских карт, зубных формул, назначений, документов и чеков
  */
 
 import { create } from "zustand";
@@ -28,6 +28,7 @@ import {
 	saveOfflineDraft,
 	updateOfflineMutationStatus,
 } from "../utils/offlineMutationQueue";
+import { inMemoryDraftsMap } from "../services/offline/storage/idbMemory";
 import { OfflineSyncService } from "../services/offline/offlineSyncService";
 import { logger } from "../utils/logger";
 
@@ -58,6 +59,13 @@ export interface OfflineStore {
 		executor?: (mutation: OfflineMutation) => Promise<boolean>,
 	) => Promise<{ syncedCount: number; failedCount: number }>;
 
+	removeMutation: (mutationId: string) => Promise<void>;
+
+	retryMutation: (
+		mutationId: string,
+		executor?: (mutation: OfflineMutation) => Promise<boolean>,
+	) => Promise<{ synced: boolean; error?: string | undefined }>;
+
 	saveDraft: <T = unknown>(
 		draftKey: string,
 		entityType: MutationEntityType,
@@ -82,6 +90,40 @@ const initialMetrics: OfflineQueueMetrics = {
 	syncedCount: 0,
 	totalDrafts: 0,
 };
+
+function normalizeMutation(mutation: OfflineMutation<unknown>): OfflineMutation {
+	return {
+		mutationId: mutation.mutationId,
+		idempotencyKey: mutation.idempotencyKey,
+		payloadHash: mutation.payloadHash,
+		entityType: mutation.entityType,
+		entityId: mutation.entityId,
+		action: mutation.action,
+		endpoint: mutation.endpoint,
+		payload: mutation.payload,
+		timestamp: mutation.timestamp,
+		timestampMs: mutation.timestampMs,
+		organizationId: mutation.organizationId,
+		mutationVector: mutation.mutationVector,
+		authorUserId: mutation.authorUserId,
+		status: mutation.status,
+		retryCount: mutation.retryCount,
+		lastError: mutation.lastError,
+	};
+}
+
+function normalizeDraft(draft: OfflineDraft<unknown>): OfflineDraft {
+	return {
+		draftKey: draft.draftKey,
+		entityType: draft.entityType,
+		entityId: draft.entityId,
+		data: draft.data,
+		updatedAt: draft.updatedAt,
+		updatedAtMs: draft.updatedAtMs,
+		organizationId: draft.organizationId,
+		version: draft.version,
+	};
+}
 
 export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	networkState: INITIAL_NETWORK_STATE,
@@ -113,22 +155,31 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 				error: err instanceof Error ? err.message : String(err),
 			});
 			set({
-				lastSyncError: "Ошибка локального хранилища IndexedDB",
+				lastSyncError: "Ошибка локального хранилища",
 			});
 		}
 	},
 
 	enqueue: async <T = unknown>(input: EnqueueMutationInput<T>) => {
 		const mutation = await enqueueOfflineMutation<T>(input);
-		// Update store state
+		const normalized = normalizeMutation(mutation);
 		set((state) => {
-			const pendingMutations = [...state.pendingMutations, mutation as OfflineMutation];
+			const alreadyQueued = state.pendingMutations.some(
+				(item) => item.mutationId === normalized.mutationId,
+			);
+			const pendingMutations = alreadyQueued
+				? state.pendingMutations.map((item) =>
+						item.mutationId === normalized.mutationId ? normalized : item,
+					)
+				: [...state.pendingMutations, normalized];
 			return {
 				pendingMutations,
 				pendingMutationCount: pendingMutations.length,
 				metrics: {
 					...state.metrics,
-					pendingCount: state.metrics.pendingCount + 1,
+					pendingCount: alreadyQueued
+						? state.metrics.pendingCount
+						: state.metrics.pendingCount + 1,
 				},
 			};
 		});
@@ -179,10 +230,8 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 					}
 				}
 
-				// Clean synced mutations
 				await clearSyncedOfflineMutations();
 			} else {
-				// Canonical batch drain to sync gateway /api/sync/gateway
 				const drainResult = await OfflineSyncService.getInstance().drainOutbox();
 				syncedCount =
 					drainResult.appliedCount +
@@ -220,8 +269,14 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 		} catch (err) {
 			const errorMsg =
 				err instanceof Error ? err.message : "General sync error";
-			const remaining = await getPendingOfflineMutations().catch(() => []);
-			const metrics = await getOfflineQueueMetrics().catch(() => initialMetrics);
+			const remaining = await getPendingOfflineMutations().catch((refreshErr: unknown) => {
+				logger.warn("[offlineStore] Failed to refresh pending mutations after sync error", refreshErr);
+				return [];
+			});
+			const metrics = await getOfflineQueueMetrics().catch((metricsErr: unknown) => {
+				logger.warn("[offlineStore] Failed to refresh queue metrics after sync error", metricsErr);
+				return initialMetrics;
+			});
 			set({
 				pendingMutations: remaining,
 				pendingMutationCount: remaining.length,
@@ -233,6 +288,44 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 		}
 	},
 
+	removeMutation: async (mutationId: string) => {
+		await deleteOfflineMutation(mutationId);
+		const remaining = await getPendingOfflineMutations();
+		const metrics = await getOfflineQueueMetrics();
+		set({
+			pendingMutations: remaining,
+			pendingMutationCount: remaining.length,
+			metrics,
+		});
+	},
+
+	retryMutation: async (mutationId: string, executor) => {
+		const { isSyncing, networkState } = get();
+		const isConnected = networkState.isOnline || networkState.isLan;
+		if (isSyncing) {
+			return { synced: false, error: "Синхронизация уже выполняется" };
+		}
+		if (!isConnected) {
+			return { synced: false, error: "Нет подключения к сети клиники" };
+		}
+
+		await updateOfflineMutationStatus(mutationId, "pending");
+		const result = await get().syncOutbox(executor);
+		const stillPending = get().pendingMutations.some(
+			(item) => item.mutationId === mutationId,
+		);
+		if (!stillPending && result.failedCount === 0) {
+			return { synced: true };
+		}
+		const target = get().pendingMutations.find(
+			(item) => item.mutationId === mutationId,
+		);
+		return {
+			synced: !stillPending,
+			error: target?.lastError ?? get().lastSyncError ?? undefined,
+		};
+	},
+
 	saveDraft: async <T = unknown>(
 		draftKey: string,
 		entityType: MutationEntityType,
@@ -240,6 +333,9 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 		data: T,
 		organizationId?: string | undefined,
 	) => {
+		const existedBefore =
+			Object.prototype.hasOwnProperty.call(get().draftsByKey, draftKey) ||
+			inMemoryDraftsMap.has(draftKey);
 		const draft = await saveOfflineDraft<T>(
 			draftKey,
 			entityType,
@@ -247,26 +343,39 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 			data,
 			organizationId,
 		);
-		set((state) => ({
-			draftsByKey: {
+		const normalized = normalizeDraft(draft);
+		set((state) => {
+			const existedInState = Object.prototype.hasOwnProperty.call(
+				state.draftsByKey,
+				draftKey,
+			);
+			const nextDrafts = {
 				...state.draftsByKey,
-				[draftKey]: draft as OfflineDraft,
-			},
-			metrics: {
-				...state.metrics,
-				totalDrafts: state.metrics.totalDrafts + 1,
-			},
-		}));
+				[draftKey]: normalized,
+			};
+			const isOverwrite = existedBefore || existedInState;
+			const nextTotalDrafts = isOverwrite
+				? Math.max(state.metrics.totalDrafts, Object.keys(nextDrafts).length)
+				: state.metrics.totalDrafts + 1;
+			return {
+				draftsByKey: nextDrafts,
+				metrics: {
+					...state.metrics,
+					totalDrafts: nextTotalDrafts,
+				},
+			};
+		});
 		return draft;
 	},
 
 	loadDraft: async <T = unknown>(draftKey: string) => {
 		const draft = await loadOfflineDraft<T>(draftKey);
 		if (draft) {
+			const normalized = normalizeDraft(draft);
 			set((state) => ({
 				draftsByKey: {
 					...state.draftsByKey,
-					[draftKey]: draft as OfflineDraft,
+					[draftKey]: normalized,
 				},
 			}));
 		}
@@ -274,15 +383,23 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	},
 
 	deleteDraft: async (draftKey: string) => {
+		const existedInRam = inMemoryDraftsMap.has(draftKey);
 		await deleteOfflineDraft(draftKey);
 		set((state) => {
+			const existedInState = Object.prototype.hasOwnProperty.call(
+				state.draftsByKey,
+				draftKey,
+			);
 			const nextDrafts = { ...state.draftsByKey };
 			delete nextDrafts[draftKey];
+			const shouldDecrement = existedInState || existedInRam;
 			return {
 				draftsByKey: nextDrafts,
 				metrics: {
 					...state.metrics,
-					totalDrafts: Math.max(0, state.metrics.totalDrafts - 1),
+					totalDrafts: shouldDecrement
+						? Math.max(0, state.metrics.totalDrafts - 1)
+						: state.metrics.totalDrafts,
 				},
 			};
 		});
