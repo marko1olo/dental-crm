@@ -18,7 +18,7 @@ export function MobileDocumentsFloatingBar({
 }: MobileDocumentsFloatingBarProps) {
 	return (
 		<div
-			className="fixed bottom-[calc(56px+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 pl-3 pr-[70px] py-2 bg-[var(--paper)]/90 backdrop-blur-md border-t border-[var(--line)] flex items-center gap-2 shadow-lg"
+			className="px-4 py-1 flex items-center gap-2"
 			data-testid="mobile-documents-floating-bar"
 		>
 			<DenteButton

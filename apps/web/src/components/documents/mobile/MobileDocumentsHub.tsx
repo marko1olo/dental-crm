@@ -60,7 +60,13 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 				totalCount={filter.filteredDocs.length}
 				onStatusChange={filter.setActiveStatus}
 			/>
-			<div className="px-4 pb-32">
+			<MobileDocumentsFloatingBar
+				onDirectPrintPrimaryIntake={props.onDirectPrintPrimaryIntake}
+				onOpenPrimaryIntakeModal={props.onOpenPrimaryIntakeModal}
+				onOpenCreateDocumentModal={props.onOpenCreateDocumentModal}
+				triggerTactile={triggerTactile}
+			/>
+			<div className="px-4 pb-20">
 				{filter.filteredDocs.length === 0 ? (
 					<EmptyState
 						title="Документы не найдены"
@@ -87,12 +93,6 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 					</div>
 				)}
 			</div>
-			<MobileDocumentsFloatingBar
-				onDirectPrintPrimaryIntake={props.onDirectPrintPrimaryIntake}
-				onOpenPrimaryIntakeModal={props.onOpenPrimaryIntakeModal}
-				onOpenCreateDocumentModal={props.onOpenCreateDocumentModal}
-				triggerTactile={triggerTactile}
-			/>
 			<MobileDocumentPreviewSheet
 				document={previewDoc}
 				isOpen={Boolean(previewDoc)}

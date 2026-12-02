@@ -282,6 +282,12 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
       assert.ok(text.includes("ДЕНТА Копайлот"), "Открытая студия обязана отображать заголовок 'ДЕНТА Копайлот'");
       assert.ok(text.includes("Клинический диалог"), "Открытая студия обязана отображать вкладку 'Клинический диалог'");
       assert.ok(bodyClasses.has("copilot-studio-open"), "Открытие студии обязано выставлять класс copilot-studio-open на body");
+
+      act(() => {
+        (win as { location: { search: string; hash: string } }).location = { search: "", hash: "#copilot" };
+        root.render(<CopilotGlobalHost />);
+      });
+      assert.equal(findNodeByTestId(container, "copilot-workspace-panel"), null, "При маршруте #copilot под управлением ModalOrchestrator хост не должен монтировать дубликат CopilotStudioModal");
     } finally {
       act(() => {
         root.unmount();

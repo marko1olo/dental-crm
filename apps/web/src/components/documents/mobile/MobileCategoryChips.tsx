@@ -37,7 +37,7 @@ export function MobileCategoryChips({
 
 	return (
 		<div
-			className="flex overflow-x-auto scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x gap-2 px-4 py-1"
+			className="flex flex-wrap gap-1.5 px-4 py-1"
 			role="tablist"
 			aria-label="Категории документов"
 		>
@@ -56,7 +56,7 @@ export function MobileCategoryChips({
 							triggerTactile();
 							onSelectCategory(cat.id);
 						}}
-						className={`min-h-[40px] px-3.5 py-1.5 rounded-[12px] text-[13px] font-semibold whitespace-nowrap shrink-0 ${
+						className={`min-h-[44px] h-11 px-3 py-1.5 rounded-[12px] text-[13px] font-semibold whitespace-nowrap shrink-0 ${
 							isActive
 								? "bg-[var(--primary)] text-white border-transparent shadow-sm"
 								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
@@ -66,7 +66,7 @@ export function MobileCategoryChips({
 						{renderCategoryIcon(cat.iconName)}
 						<span>{cat.label}</span>
 						<span
-							className={`text-[11px] px-1.5 py-0.2 rounded-full font-bold ${
+							className={`text-xs px-1.5 py-0.2 rounded-full font-bold ${
 								isActive
 									? "bg-white/20 text-white"
 									: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"

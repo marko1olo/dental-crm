@@ -46,13 +46,13 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<span className="mobile-lab-order-id">{orderNum}</span>
 						<span
-							className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${statusBadge.className}`}
+							className={`px-2 py-0.5 rounded-full text-xs font-extrabold border ${statusBadge.className}`}
 							data-testid={`mobile-lab-status-badge-${order.id}`}
 						>
 							{statusBadge.label}
 						</span>
 						{order.colorVita ? (
-							<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[10px] font-bold">
+							<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-xs font-bold">
 								<span className="w-2 h-2 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: swatchBg }} />
 								<span>{order.colorVita}</span>
 							</span>

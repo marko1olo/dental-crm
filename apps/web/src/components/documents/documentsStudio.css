@@ -644,18 +644,18 @@
 		flex-shrink: 0;
 		border-right: 0;
 		border-bottom: 1px solid var(--line, #e2e8f0);
-		padding: 8px 12px;
-		gap: 6px;
+		padding: 6px 12px;
+		gap: 4px;
 	}
 
 	.dente-docs-package-list {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 6px;
+		gap: 4px;
 	}
 
 	.dente-docs-package-card {
-		padding: 6px 10px;
+		padding: 5px 8px;
 		min-height: 44px;
 		justify-content: center;
 	}
@@ -670,7 +670,11 @@
 
 	.dente-subkind-chip {
 		min-height: 44px;
-		padding: 8px 12px;
+		padding: 6px 10px;
+	}
+
+	.dente-signature-pad-box {
+		padding: 8px 10px;
 	}
 
 	.dente-docs-package-card:not(.is-active) .dente-docs-package-desc {

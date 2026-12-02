@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../../../store/appStore';
 import { useCopilotStore } from '../../../store/copilotStore';
+import { resolveClinicRoute } from '../../../router/routeResolver';
 import type { CopilotUiMessage, PendingConfirmation } from '../copilotTypes';
 import type { SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsCatalog';
 import { onClinicEvent } from "../../../lib/clinicEventBus";
@@ -88,18 +89,21 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
 
   useEffect(() => {
     const checkAndTrigger = () => {
-      const params = new URLSearchParams(window.location.search);
-      const hash = window.location.hash || '';
-      const isCopilotRequested =
-        params.get('copilot') === 'drawer' ||
-        params.get('copilot') === '1' ||
-        params.get('copilot') === 'studio' ||
-        params.get('copilot') === 'open' ||
-        params.get('ai') === '1' ||
-        params.get('assistant') === '1' ||
-        ['#copilot', '#copilot-drawer', '#copilot-studio', '#ai', '#assistant', '#chairside-copilot'].includes(hash);
+      const search = window.location?.search ?? '';
+      const params = new URLSearchParams(search);
+      const hash = window.location?.hash || '';
+      if (resolveClinicRoute(search, hash).studio?.kind !== 'copilot') {
+        const hashToken = hash.split(/[?&]/)[0] || '';
+        const isCopilotRequested =
+          params.get('copilot') === 'drawer' ||
+          params.get('copilot') === 'studio' ||
+          params.get('copilot') === 'open' ||
+          params.get('ai') === '1' ||
+          params.get('assistant') === '1' ||
+          ['#copilot-drawer', '#copilot-studio', '#ai', '#assistant', '#chairside-copilot'].includes(hashToken);
 
-      if (isCopilotRequested) optsRef.current.openDrawer();
+        if (isCopilotRequested) optsRef.current.openDrawer();
+      }
       if (params.get('hud') === 'open' || hash.includes('chairside-hud')) optsRef.current.openHud();
       if (params.get('voice') === 'open' || hash.includes('voice-stenographer')) optsRef.current.openVoiceModal();
     };

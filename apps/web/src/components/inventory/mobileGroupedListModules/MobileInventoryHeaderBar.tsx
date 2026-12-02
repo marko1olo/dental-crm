@@ -37,7 +37,7 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 							variant="secondary"
 							size="sm"
 							onClick={onOpenMdlpScanning}
-							className="mobile-inventory-kpi-badge"
+							className="max-md:min-h-[44px] max-md:h-11 rounded-full"
 							data-testid="mobile-header-btn-mdlp"
 							title="Маркированные медикаменты и Честный Знак"
 						>

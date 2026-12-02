@@ -37,7 +37,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 					variant="secondary"
 					size="sm"
 					onClick={() => onOpenPrintOrder(order)}
-					className="px-2 text-[11px]"
+					className="px-2 text-xs"
 					title="Распечатать наряд в зуботехническую лабораторию"
 					data-testid={`lab-order-table-print-btn-${order.id}`}
 					leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -51,7 +51,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenReadyInClinicPrompt(order)}
-						className="px-2 text-[11px]"
+						className="px-2 text-xs"
 						title="Работа готова в клинике. Записать пациента на прием"
 						data-testid={`lab-order-table-schedule-btn-${order.id}`}
 						leftIcon={<CalendarCheck className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -63,7 +63,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => menuHandlers.onMarkInstalled(order)}
-						className="px-2 text-[11px]"
+						className="px-2 text-xs"
 						title="Сдать работу пациенту и зафиксировать в полости рта"
 						data-testid={`lab-order-table-install-btn-${order.id}`}
 						leftIcon={<Sparkles className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -78,7 +78,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => menuHandlers.onRepeatFitting(order)}
-						className="px-2 text-[11px]"
+						className="px-2 text-xs"
 						title="Припасовка и повторная примерка"
 						data-testid={`lab-order-table-fitting-btn-${order.id}`}
 						leftIcon={<RotateCcw className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -90,7 +90,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenPrintOrder(order)}
-						className="px-2 text-[11px]"
+						className="px-2 text-xs"
 						title="Распечатать наряд в зуботехническую лабораторию"
 						data-testid={`lab-order-table-print-btn-${order.id}`}
 						leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -105,7 +105,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenReadyInClinicPrompt(order)}
-						className="px-2 text-[11px]"
+						className="px-2 text-xs"
 						title="Принять готовую работу в клинику"
 						data-testid={`lab-order-table-receive-btn-${order.id}`}
 						leftIcon={<CheckCircle2 className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -117,7 +117,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenPrintOrder(order)}
-						className="px-2 text-[11px]"
+						className="px-2 text-xs"
 						title="Распечатать наряд в зуботехническую лабораторию"
 						data-testid={`lab-order-table-print-btn-${order.id}`}
 						leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -143,7 +143,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 					variant="secondary"
 					size="sm"
 					onClick={() => onView3DScan(order)}
-					className="px-2 text-[11px]"
+					className="px-2 text-xs"
 					title="Открыть прикрепленный 3D-скан"
 					data-testid={`lab-order-table-view-scan-btn-${order.id}`}
 					leftIcon={<Box className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}

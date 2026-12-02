@@ -43,7 +43,7 @@ describe("Legal Documents, Consents & Anti-Blockers Red Team Inquisition", () =>
 		assert.ok(openHtml.includes("Рецептурный бланк"));
 		assert.ok(openHtml.includes('data-testid="med-rx-issue-btn"'));
 		assert.strictEqual(/043\/у|804н|1051н/.test(openHtml), false);
-		assert.strictEqual(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
+		assert.strictEqual(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(openHtml), false);
 	});
 
 	it("2. Verifies that informedConsentBlockers never blocks printing (canPrint: true, soft guiding only)", () => {

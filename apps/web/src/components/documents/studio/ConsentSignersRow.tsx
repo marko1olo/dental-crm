@@ -45,7 +45,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 	const currentStatusLabel = signedStatusText || (hasSigned ? "Подписано" : "Ожидает росписи");
 
 	return (
-		<div className="space-y-3">
+		<div className="space-y-2">
 			{/* Интерактивная подпись пальцем/стилусом на Canvas */}
 			<div className="dente-signature-pad-box" data-testid="consent-signature-pad">
 				<div className="flex items-center justify-between">
@@ -104,15 +104,17 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 			</div>
 
 			{/* Реквизиты и статус врача */}
-			<div className="text-xs text-[var(--ink-muted,#64748b)] space-y-1.5 pt-2 border-t border-[var(--line,#e2e8f0)]">
+			<div className="text-xs text-[var(--ink-muted,#64748b)] space-y-1 pt-1.5 border-t border-[var(--line,#e2e8f0)]">
 				<div className="font-semibold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-					<Building2 size={13} className="text-[var(--primary)]" />
-					{clinicName}
+					<Building2 size={13} className="text-[var(--primary)] shrink-0" />
+					<span className="truncate">{clinicName}</span>
 				</div>
-				<div>Лицензия: {clinicLicense}</div>
-				<div className="flex items-center gap-1.5 pt-1">
-					<User size={13} />
-					<span>Врач: {doctorFullName}</span>
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+					<span>Лицензия: {clinicLicense}</span>
+					<span className="inline-flex items-center gap-1">
+						<User size={13} className="shrink-0" />
+						<span>Врач: {doctorFullName}</span>
+					</span>
 				</div>
 				{toastNotice && (
 					<div

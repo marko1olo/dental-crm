@@ -408,7 +408,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 				Задайте клинический вопрос или начните диктовку приёма («36 кариес, септанест, биодентин, эстелайт») либо выберите сценарий:
 			</p>
 
-			<div className="grid grid-cols-2 gap-2 w-full max-w-[440px]" data-testid="copilot-empty-starters">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-[440px]" data-testid="copilot-empty-starters">
 				{[
 					{
 						id: "st-norm",
@@ -445,7 +445,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						variant="secondary"
 						size="md"
 						onClick={() => onSendMessage(s.prompt)}
-						className="h-auto min-h-[44px] p-2.5 justify-start text-left bg-[var(--paper-soft)]"
+						className="h-auto max-md:h-auto min-h-[44px] py-2.5 px-3 justify-start text-left bg-[var(--paper-soft)]"
 						leftIcon={s.icon}
 					>
 						<span className="whitespace-normal leading-tight">{s.label}</span>

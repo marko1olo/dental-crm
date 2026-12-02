@@ -1,15 +1,11 @@
-/* inventoryCategoryChips.css - Horizontal Category Chips Scroller (Mandate 8b <= 120 lines) */
+/* inventoryCategoryChips.css - Category Chips Strip (Mandate 8b <= 120 lines) */
 
 .mobile-inventory-chips-scroller {
-	display: flex !important;
-	flex-direction: row !important;
-	flex-wrap: nowrap !important;
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
-	overflow-x: auto !important;
-	overscroll-behavior-x: contain;
-	-webkit-overflow-scrolling: touch;
-	scrollbar-width: none !important;
+	gap: 5px;
 	padding: 4px 12px;
 	margin: 0;
 	background: var(--paper);
@@ -17,38 +13,26 @@
 	box-sizing: border-box;
 }
 
-.mobile-inventory-chips-scroller::-webkit-scrollbar {
-	display: none !important;
-}
-
-.mobile-inventory-chip {
+.mobile-inventory-chips-scroller .mobile-inventory-chip {
 	height: 44px;
 	min-height: 44px;
 	min-width: 44px;
-	padding: 0 12px;
+	padding: 0 8px;
 	border-radius: 9999px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	color: var(--ink);
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 500;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	white-space: nowrap !important;
-	flex-shrink: 0 !important;
+	gap: 4px;
+	white-space: nowrap;
+	flex-shrink: 0;
 	cursor: pointer;
 	transition: all 0.15s ease;
 	user-select: none;
 	-webkit-tap-highlight-color: transparent;
-	overflow: visible !important;
-	text-overflow: clip !important;
-}
-
-.mobile-inventory-chip span {
-	white-space: nowrap !important;
-	overflow: visible !important;
-	text-overflow: clip !important;
 }
 
 .mobile-inventory-chip:active {
@@ -56,9 +40,9 @@
 }
 
 .mobile-inventory-chip.active {
-	background: var(--teal-surface, rgba(13, 148, 136, 0.12)) !important;
-	color: var(--teal-text, var(--primary)) !important;
-	border-color: var(--primary, #0f766e) !important;
+	background: var(--primary-soft, rgba(13, 148, 136, 0.12));
+	color: var(--primary, #0f766e);
+	border-color: var(--primary, #0f766e);
 	font-weight: 600;
 	box-shadow: none;
 }
@@ -72,10 +56,10 @@
 	padding: 1px 6px;
 	border-radius: 9999px;
 	line-height: 1.2;
-	flex-shrink: 0 !important;
+	flex-shrink: 0;
 }
 
 .mobile-inventory-chip.active .mobile-inventory-chip-count {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.18));
-	color: var(--teal-text, var(--primary));
+	background: var(--primary-soft, rgba(13, 148, 136, 0.18));
+	color: var(--primary, #0f766e);
 }

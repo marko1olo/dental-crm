@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { MOBILE_INVENTORY_CATEGORIES, type MobileInventoryCategoryType } from "./types.js";
 
 export interface MobileInventoryCategoryChipsProps {
@@ -20,7 +21,7 @@ export const MobileInventoryCategoryChips: React.FC<MobileInventoryCategoryChips
 }) => {
 	return (
 		<div
-			className="mobile-inventory-chips-scroller flex flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0 w-full"
+			className="mobile-inventory-chips-scroller flex flex-wrap gap-1.5 shrink-0 w-full"
 			role="tablist"
 			aria-label="Фильтр категорий материалов"
 			data-testid="mobile-inventory-category-chips"
@@ -30,10 +31,12 @@ export const MobileInventoryCategoryChips: React.FC<MobileInventoryCategoryChips
 				const isActive = selectedCategory === cat.id;
 				const count = categoryCounts[cat.id] || 0;
 				return (
-					<button
+					<DenteButton
 						key={cat.id}
 						type="button"
-						className={`mobile-inventory-chip shrink-0 whitespace-nowrap select-none cursor-pointer ${isActive ? "active" : ""}`}
+						variant="secondary"
+						size="sm"
+						className={`mobile-inventory-chip shrink-0 whitespace-nowrap select-none max-md:px-2.5 max-md:text-xs ${isActive ? "active" : ""}`}
 						onClick={() => {
 							triggerHaptic();
 							onSelectCategory(cat.id);
@@ -42,10 +45,12 @@ export const MobileInventoryCategoryChips: React.FC<MobileInventoryCategoryChips
 						aria-selected={isActive}
 						data-testid={`mobile-chip-${cat.id}`}
 					>
-						<Icon size={14} aria-hidden="true" className="shrink-0" />
-						<span className="whitespace-nowrap shrink-0">{cat.label}</span>
-						<span className="mobile-inventory-chip-count shrink-0">{count}</span>
-					</button>
+						<span className="inline-flex items-center gap-1.5">
+							<Icon className="w-3.5 h-3.5 shrink-0" />
+							<span className="whitespace-nowrap shrink-0">{cat.label}</span>
+							<span className="mobile-inventory-chip-count shrink-0">{count}</span>
+						</span>
+					</DenteButton>
 				);
 			})}
 		</div>

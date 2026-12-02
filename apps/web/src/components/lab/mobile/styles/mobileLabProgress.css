@@ -24,7 +24,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: 800;
 	border: 2px solid var(--line);
 	background: var(--paper-strong);
@@ -46,7 +46,7 @@
 }
 
 .mobile-lab-stage-label {
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: 700;
 	color: var(--muted);
 	margin-top: 4px;

@@ -6,6 +6,8 @@ import type { CopilotUiMessage, PendingConfirmation } from './copilotTypes';
 import type { VisitNoteFieldsPatch, SpecialtyCategoryKey } from '../visit/clinicalCatalog/clinicalProtocolsCatalog';
 import { useVisitStore } from '../../store/visitStore';
 import { useCopilotStore } from '../../store/copilotStore';
+import { useModalOrchestratorStore } from '../../store/modalOrchestratorStore';
+import { resolveClinicRoute } from '../../router/routeResolver';
 import { useCopilotGlobalEvents } from './host/useCopilotGlobalEvents';
 import { CopilotGlobalModals } from './host/CopilotGlobalModals';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
@@ -26,8 +28,12 @@ export const CopilotGlobalHost: React.FC = () => {
   const [isCatalogModalOpen, setIsCatalogModalOpen] = useState(false), [catalogTooth, setCatalogTooth] = useState<number | null>(null);
   const [catalogSpecialty, setCatalogSpecialty] = useState<SpecialtyCategoryKey>('all'), [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
 
-  const isStudioActive = copilot.isOpen || isStudioOpenStore;
-  const isHudActive = isHudOpenStore && !isStudioActive;
+  const orchestratedSurfaceKind = useModalOrchestratorStore((s) => s.active?.kind);
+  const isLocationCopilot =
+    typeof window !== 'undefined' &&
+    resolveClinicRoute(window.location?.search ?? '', window.location?.hash ?? '').studio?.kind === 'copilot';
+  const isStudioActive = (copilot.isOpen || isStudioOpenStore) && orchestratedSurfaceKind !== 'copilot' && !isLocationCopilot;
+  const isHudActive = isHudOpenStore && !isStudioActive && orchestratedSurfaceKind !== 'copilot' && !isLocationCopilot;
 
   const handleOpenStudio = useCallback(() => { copilot.openDrawer(); expandToStudio(); }, [copilot, expandToStudio]);
   const handleCloseStudio = useCallback(() => { copilot.closeDrawer(); setIsStudioOpen(false); }, [copilot, setIsStudioOpen]);
