@@ -85,4 +85,15 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 	launchExternalCtViewer: async (params) => await ipcRenderer.invoke("dente:launch-external-ct-viewer", params),
 	scanDownloadsForCt: async (options) => await ipcRenderer.invoke("dente:scan-downloads-for-ct", options),
 	openCbctPopoutWindow: async (params) => await ipcRenderer.invoke("dente:open-cbct-popout-window", params),
+
+	migrationDiscoverLocalCrms: async (options) =>
+		await ipcRenderer.invoke("dente:migration-discover-local-crms", options),
+	migrationProbeConnection: async (params) =>
+		await ipcRenderer.invoke("dente:migration-probe-connection", params),
+	migrationRestoreBakLocaldb: async (params) =>
+		await ipcRenderer.invoke("dente:migration-restore-bak-localdb", params),
+	migrationExtractToLocalNdjson: async (params) =>
+		await ipcRenderer.invoke("dente:migration-extract-to-local-ndjson", params),
+	migrationScanImagingRoot: async (params) =>
+		await ipcRenderer.invoke("dente:migration-scan-imaging-root", params),
 });

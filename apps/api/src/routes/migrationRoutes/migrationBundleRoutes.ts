@@ -5,7 +5,7 @@ import {
 	registerBundleSourcesBodySchema,
 	rollbackBundleBodySchema,
 } from "@dental/shared";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
 import { z } from "zod";
 import {
@@ -69,13 +69,16 @@ function readNodeStream(body: unknown): Readable | null {
 export async function registerMigrationBundleRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
-	if (!app.hasContentTypeParser("application/octet-stream")) {
-		app.addContentTypeParser(
-			"application/octet-stream",
-			(_request, payload, done) => {
+	for (const contentType of [
+		"application/octet-stream",
+		"application/x-ndjson",
+		"application/ndjson",
+	]) {
+		if (!app.hasContentTypeParser(contentType)) {
+			app.addContentTypeParser(contentType, (_request, payload, done) => {
 				done(null, payload);
-			},
-		);
+			});
+		}
 	}
 
 	defineTenantQuery(app, {
@@ -179,6 +182,89 @@ export async function registerMigrationBundleRoutes(
 		},
 	});
 
+	const handleStreamIngest = async (ctx: {
+		organizationId: string | null | undefined;
+		principal: { userId: string | null } | null | undefined;
+		params: { bundleId: string };
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const { organizationId, principal, params, request, reply } = ctx;
+		if (!organizationId) {
+			return reply.code(401).send({
+				error: "AuthRequired",
+				message: "Требуется контекст клиники.",
+			});
+		}
+
+		const existing = await getMigrationBundleDetail(
+			params.bundleId,
+			organizationId,
+		);
+		if (!existing) {
+			return reply.code(404).send({
+				error: "MigrationBundleNotFound",
+				message: "Пакет переноса не найден в этой организации.",
+			});
+		}
+
+		const rawHeader = rawHeaderFirst(
+			request.headers["x-migration-file-name"] ??
+				request.headers["x-file-name"] ??
+				request.headers["x-migration-source-key"],
+		);
+		const rawFileName =
+			decodeHeaderText(rawHeader, request.log) || "bundle_source.ndjson";
+		const stream = readNodeStream(request.body);
+		if (!stream) {
+			return reply.code(400).send({
+				error: "InvalidUploadStream",
+				message: "Передайте бинарное тело файла или поток для загрузки в пакет.",
+			});
+		}
+
+		let storedPath: string | null = null;
+		try {
+			const stored = await storeUploadStream(
+				stream,
+				rawFileName,
+				MAX_UPLOAD_BYTES,
+			);
+			storedPath = stored.filePath;
+
+			const detail = await ingestUploadedFilesIntoBundle({
+				bundleId: params.bundleId,
+				organizationId,
+				startedByUserId: principal?.userId ?? null,
+				uploads: [stored],
+			});
+			return reply.code(201).send(detail);
+		} catch (error) {
+			if (storedPath) {
+				await deleteUpload(storedPath).catch((cleanupErr: unknown) => {
+					request.log.warn(
+						{ err: safeLogError(cleanupErr), storedPath },
+						"[migrationBundleRoutes] Failed to cleanup upload after ingest error",
+					);
+				});
+			}
+			if (error instanceof UploadTooLargeError) {
+				return reply.code(413).send({
+					error: "UploadTooLarge",
+					message: error.message,
+				});
+			}
+			request.log.warn(
+				{ err: safeLogError(error), bundleId: params.bundleId },
+				"[migrationBundleRoutes] Bundle upload ingest failed",
+			);
+			return reply.code(400).send({
+				error: "BundleIngestError",
+				message: errorMessageOf(error),
+			});
+		}
+	};
+
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/bundles/:bundleId/upload",
@@ -186,80 +272,17 @@ export async function registerMigrationBundleRoutes(
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		bodyLimit: MIGRATION_BODY_LIMIT,
-		handler: async ({ organizationId, principal, params, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({
-					error: "AuthRequired",
-					message: "Требуется контекст клиники.",
-				});
-			}
+		handler: handleStreamIngest,
+	});
 
-			const existing = await getMigrationBundleDetail(
-				params.bundleId,
-				organizationId,
-			);
-			if (!existing) {
-				return reply.code(404).send({
-					error: "MigrationBundleNotFound",
-					message: "Пакет переноса не найден в этой организации.",
-				});
-			}
-
-			const rawHeader = rawHeaderFirst(
-				request.headers["x-migration-file-name"] ??
-					request.headers["x-file-name"],
-			);
-			const rawFileName =
-				decodeHeaderText(rawHeader, request.log) || "bundle_source.csv";
-			const stream = readNodeStream(request.body);
-			if (!stream) {
-				return reply.code(400).send({
-					error: "InvalidUploadStream",
-					message: "Передайте бинарное тело файла или поток для загрузки в пакет.",
-				});
-			}
-
-			let storedPath: string | null = null;
-			try {
-				const stored = await storeUploadStream(
-					stream,
-					rawFileName,
-					MAX_UPLOAD_BYTES,
-				);
-				storedPath = stored.filePath;
-
-				const detail = await ingestUploadedFilesIntoBundle({
-					bundleId: params.bundleId,
-					organizationId,
-					startedByUserId: principal?.userId ?? null,
-					uploads: [stored],
-				});
-				return reply.code(201).send(detail);
-			} catch (error) {
-				if (storedPath) {
-					await deleteUpload(storedPath).catch((cleanupErr: unknown) => {
-						request.log.warn(
-							{ err: safeLogError(cleanupErr), storedPath },
-							"[migrationBundleRoutes] Failed to cleanup upload after ingest error",
-						);
-					});
-				}
-				if (error instanceof UploadTooLargeError) {
-					return reply.code(413).send({
-						error: "UploadTooLarge",
-						message: error.message,
-					});
-				}
-				request.log.warn(
-					{ err: safeLogError(error), bundleId: params.bundleId },
-					"[migrationBundleRoutes] Bundle upload ingest failed",
-				);
-				return reply.code(400).send({
-					error: "BundleIngestError",
-					message: errorMessageOf(error),
-				});
-			}
-		},
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/migration/bundles/:bundleId/ingest-stream",
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		paramsSchema: migrationBundleIdParamsSchema,
+		bodyLimit: MIGRATION_BODY_LIMIT,
+		handler: handleStreamIngest,
 	});
 
 	defineStreamRoute(app, {

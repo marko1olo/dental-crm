@@ -65,6 +65,13 @@ const {
 	listVaultBackups,
 	runVaultBackupCycle,
 } = require("./autoBackupVaultRunner.cjs");
+const {
+	discoverLocalCrms,
+	extractToLocalNdjson,
+	probeDatabaseConnection,
+	restoreBakLocalDb,
+	scanImagingRoot,
+} = require("./migrationLocalBridge.cjs");
 
 function registerIpcHandlers({
 	ipcMain,
@@ -164,6 +171,22 @@ function registerIpcHandlers({
 	ipcMain.handle("dente:scan-downloads-for-ct", async (_event, options) => await scanDownloadsForCt(options));
 	ipcMain.handle("dente:open-cbct-popout-window", async (_event, params) => {
 		return await openCbctPopoutWindow({ ...(params || {}), getLoopbackBaseUrl, getMainWindow });
+	});
+
+	ipcMain.handle("dente:migration-discover-local-crms", async (_event, options) => {
+		return await discoverLocalCrms(options || {});
+	});
+	ipcMain.handle("dente:migration-probe-connection", async (_event, params) => {
+		return await probeDatabaseConnection(params || {});
+	});
+	ipcMain.handle("dente:migration-restore-bak-localdb", async (_event, params) => {
+		return await restoreBakLocalDb(params || {});
+	});
+	ipcMain.handle("dente:migration-extract-to-local-ndjson", async (_event, params) => {
+		return await extractToLocalNdjson(params || {});
+	});
+	ipcMain.handle("dente:migration-scan-imaging-root", async (_event, params) => {
+		return await scanImagingRoot(params || {});
 	});
 }
 
