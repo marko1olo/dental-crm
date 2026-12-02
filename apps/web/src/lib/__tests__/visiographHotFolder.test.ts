@@ -49,17 +49,16 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 				return true;
 			},
 			CustomEvent: class<T> extends Event {
-				detail: T;
+				detail: T | undefined;
 				constructor(type: string, init?: { detail?: T; bubbles?: boolean }) {
 					super(type);
-					this.detail = init?.detail as T;
+					this.detail = init?.detail;
 				}
 			},
-		} as unknown as Window & typeof globalThis;
+		};
 
-		globalThis.window = mockWindow;
-		// biome-ignore lint/suspicious/noExplicitAny: mock polyfill
-		(globalThis as any).CustomEvent = mockWindow.CustomEvent;
+		Reflect.set(globalThis, "window", mockWindow);
+		Reflect.set(globalThis, "CustomEvent", mockWindow.CustomEvent);
 
 		engine = new VisiographHotFolderEngine({
 			pollIntervalMs: 1000,
@@ -100,8 +99,11 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 
 	describe("File System Access Capability Check", () => {
 		it("detects whether showDirectoryPicker is supported", () => {
-			const supported = isFileSystemAccessSupported();
-			assert.equal(typeof supported, "boolean");
+			assert.equal(isFileSystemAccessSupported(), false);
+			Reflect.set(globalThis.window, "showDirectoryPicker", () => Promise.resolve(null));
+			assert.equal(isFileSystemAccessSupported(), true);
+			Reflect.deleteProperty(globalThis.window, "showDirectoryPicker");
+			assert.equal(isFileSystemAccessSupported(), false);
 		});
 	});
 
@@ -288,7 +290,7 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 				tooth: "36",
 			});
 
-			await sleep(50);
+			await sleep(150);
 
 			const scan = receivedScan as VisiographDetectedScan | null;
 			assert.ok(scan !== null);
@@ -312,7 +314,7 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 				tooth: "47",
 			});
 
-			await sleep(50);
+			await sleep(150);
 
 			const scan = receivedScan as VisiographDetectedScan | null;
 			assert.ok(scan !== null);

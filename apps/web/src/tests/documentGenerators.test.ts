@@ -626,6 +626,10 @@ describe("documentPayloadForKind: Comprehensive Payload Generators", () => {
 	it("generates dental_medical_card_043u payload", () => {
 		const payload = documentPayloadForKind("dental_medical_card_043u", baseState);
 		assert.ok(payload?.dentalMedicalCard043u);
+		assert.equal(payload.dentalMedicalCard043u.patient.fullName, "Иванов И.И.");
+		assert.equal(payload.dentalMedicalCard043u.doctor.fullName, "Смирнов А.В.");
+		assert.equal(payload.dentalMedicalCard043u.organization.shortName, "ДЕНТЕ");
+		assert.equal(payload.dentalMedicalCard043u.visitDate, "2026-07-28");
 	});
 
 	it("generates medical_record_extract payload", () => {
@@ -688,6 +692,10 @@ describe("documentPayloadForKind: Comprehensive Payload Generators", () => {
 			baseState,
 		);
 		assert.ok(payload?.personalDataProcessingConsent);
+		assert.equal(payload.personalDataProcessingConsent.patientConfirmedVoluntaryConsent, true);
+		assert.equal(payload.personalDataProcessingConsent.retentionPeriod, "5 лет");
+		assert.deepEqual(payload.personalDataProcessingConsent.processingPurposes, ["Медицинская деятельность"]);
+		assert.deepEqual(payload.personalDataProcessingConsent.personalDataCategories, ["ФИО", "Паспорт"]);
 	});
 
 	it("generates medical_intervention_refusal payload", () => {

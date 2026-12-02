@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Patient } from "@dental/shared";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PatientDuplicateMergeQueuesWidget } from "../components/crm/PatientDuplicateMergeQueuesWidget";
+import { AppLogicProvider } from "../contexts/AppLogicContext";
 import {
 	convertKeyboardMistype,
 	fuzzyMatchToken,
@@ -20,79 +24,105 @@ import {
 	searchPatientsQuick,
 } from "../components/patients/patientSearchFuzzy";
 
+type PatientFixtureInput = Partial<Patient> &
+	Pick<Patient, "id" | "fullName"> &
+	Partial<Omit<PatientSearchableFields, "administrativeProfile" | "phone" | "notes" | "birthDate" | "fullName">> & {
+		clinicalSafetyProfile?: Record<string, boolean> | undefined;
+	};
+
+function makePatient(fields: PatientFixtureInput): Patient {
+	const base: Patient = {
+		id: fields.id,
+		organizationId: fields.organizationId ?? "00000000-0000-4000-8000-000000000001",
+		status: fields.status ?? "active",
+		fullName: fields.fullName,
+		birthDate: fields.birthDate ?? null,
+		gender: fields.gender ?? null,
+		phone: fields.phone ?? null,
+		email: fields.email ?? null,
+		notes: fields.notes ?? null,
+		administrativeProfile: fields.administrativeProfile ?? null,
+		balanceRub: fields.balanceRub ?? 0,
+		balanceKopecks: fields.balanceKopecks ?? 0,
+		createdAt: fields.createdAt ?? "2026-01-01T00:00:00.000Z",
+		updatedAt: fields.updatedAt ?? "2026-01-01T00:00:00.000Z",
+	};
+	return Object.assign(base, fields);
+}
+
 describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 	const samplePatients: Patient[] = [
-		{
+		makePatient({
 			id: "pat-ivanov",
 			fullName: "Иванов Иван Иванович",
 			phone: "+7 (999) 123-45-67",
 			birthDate: "1988-03-15",
 			cardNumber: "К-1001",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-smirnov",
 			fullName: "Смирнов Алексей Викторович",
 			phone: "+7 (916) 777-88-99",
 			birthDate: "1992-07-20",
 			cardNumber: "К-1002",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-kuznetsov",
 			fullName: "Кузнецов Дмитрий Сергеевич",
 			phone: "+7 (925) 444-55-66",
 			birthDate: "1985-11-10",
 			cardNumber: "К-1003",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-popov",
 			fullName: "Попов Павел Петрович",
 			phone: "+7 (903) 222-33-44",
 			birthDate: "1979-01-25",
 			cardNumber: "К-1004",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-li",
 			fullName: "Ли Владимир Сунович",
 			phone: "+7 (999) 555-00-11",
 			birthDate: "1995-09-05",
 			cardNumber: "К-1005",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-kim",
 			fullName: "Ким Артур Брониславович",
 			phone: "+7 (999) 666-00-22",
 			birthDate: "1990-12-12",
 			cardNumber: "К-1006",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-pak",
 			fullName: "Пак Надежда Романовна",
 			phone: "+7 (999) 777-00-33",
 			birthDate: "1987-04-18",
 			cardNumber: "К-1007",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-tsoy",
 			fullName: "Цой Виктор Робертович",
 			phone: "+7 (999) 888-00-44",
 			birthDate: "1962-06-21",
 			cardNumber: "К-1008",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-larionov",
 			fullName: "Ларионов Леонид Львович",
 			phone: "+7 (916) 111-22-33",
 			birthDate: "1980-08-08",
 			cardNumber: "К-1009",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-komarov",
 			fullName: "Комаров Константин Кириллович",
 			phone: "+7 (916) 222-33-44",
 			birthDate: "1983-05-05",
 			cardNumber: "К-1010",
-		} as unknown as Patient,
-		{
+		}),
+		makePatient({
 			id: "pat-child",
 			fullName: "Кузнецова Анна Дмитриевна",
 			phone: null,
@@ -102,7 +132,7 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 				legalRepresentativeFullName: "Кузнецова Марина Олеговна",
 				legalRepresentativePhone: "+7 (925) 999-44-33",
 			},
-		} as unknown as Patient,
+		}),
 	];
 
 	describe("1. fuzzyMatchToken Typo Tolerance Rules", () => {
@@ -383,21 +413,21 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 
 	describe("10. Non-Destructive Patient Merge (Kopeck-exact Balance & Strict UNION)", () => {
 		it("sums deposit and family balances with exact kopeck precision", () => {
-			const primary = {
+			const primary = makePatient({
 				id: "prim-1",
 				fullName: "Иванов Иван Иванович",
 				balanceRub: 1500.5,
 				phone: "+79991234567",
 				status: "active",
-			} as unknown as Patient;
+			});
 
-			const duplicate = {
+			const duplicate = makePatient({
 				id: "dup-1",
 				fullName: "Иванов И.И.",
 				balanceRub: 2499.5,
 				phone: "+79991234567",
 				status: "active",
-			} as unknown as Patient;
+			});
 
 			const result = mergePatientRecordsNonDestructive(primary, duplicate);
 			assert.equal(result.combinedBalanceRub, 4000.0);
@@ -407,7 +437,7 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 		});
 
 		it("performs STRICT UNION of allergies and somatic safety flags without data loss", () => {
-			const primary = {
+			const primary = makePatient({
 				id: "prim-2",
 				fullName: "Петров Петр Петрович",
 				allergies: "Аллергия на пенициллины",
@@ -416,9 +446,9 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 					hasLidocaineAllergy: false,
 				},
 				status: "active",
-			} as unknown as Patient;
+			});
 
-			const duplicate = {
+			const duplicate = makePatient({
 				id: "dup-2",
 				fullName: "Петров П.",
 				allergies: "Аллергия на лидокаин, аспирин",
@@ -427,20 +457,19 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 					hasLidocaineAllergy: true,
 				},
 				status: "active",
-			} as unknown as Patient;
+			});
 
 			const result = mergePatientRecordsNonDestructive(primary, duplicate);
 
-			// Check allergies union
 			assert.equal(result.unitedAllergies.includes("Аллергия на пенициллины"), true);
 			assert.equal(result.unitedAllergies.includes("Аллергия на лидокаин"), true);
 			assert.equal(result.unitedAllergies.includes("аспирин"), true);
 
-			// Check somatic safety flags union (BOTH hypertension and pacemaker must be true)
-			const mergedSafety = (result.primaryPatient as any).clinicalSafetyProfile;
-			assert.equal(mergedSafety.hasHypertension, true);
-			assert.equal(mergedSafety.hasPacemakerExs, true);
-			assert.equal(mergedSafety.hasLidocaineAllergy, true);
+			const mergedSafety: unknown = Reflect.get(result.primaryPatient, "clinicalSafetyProfile");
+			assert.ok(mergedSafety && typeof mergedSafety === "object");
+			assert.equal(Reflect.get(mergedSafety, "hasHypertension"), true);
+			assert.equal(Reflect.get(mergedSafety, "hasPacemakerExs"), true);
+			assert.equal(Reflect.get(mergedSafety, "hasLidocaineAllergy"), true);
 
 			assert.equal(result.unitedSafetyFlags.includes("Кардиостимулятор (ЭКС)"), true);
 			assert.equal(result.unitedSafetyFlags.includes("Гипертония"), true);
@@ -469,9 +498,15 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 			assert.equal(dups[0]?.score >= 90, true);
 		});
 
-		it("exports PatientDuplicateMergeQueuesWidget component", async () => {
-			const crmModule = await import("../components/crm/PatientDuplicateMergeQueuesWidget");
-			assert.equal(typeof crmModule.PatientDuplicateMergeQueuesWidget, "function");
+		it("renders PatientDuplicateMergeQueuesWidget cleanly with testid and queue heading", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(AppLogicProvider, {
+					value: {},
+					children: React.createElement(PatientDuplicateMergeQueuesWidget, { patientId: "pat-ivanov" }),
+				}),
+			);
+			assert.equal(html.includes('data-testid="patient-duplicate-merge-queues-widget"'), true);
+			assert.equal(html.includes("Дубли карточек пациентов"), true);
 		});
 	});
 
@@ -495,18 +530,18 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 
 		it("finds patient when card number is stored in chartNumber or medicalCardNumber", () => {
 			const customPatients = [
-				{
+				makePatient({
 					id: "pat-chart",
 					fullName: "Белов Сергей Николаевич",
 					phone: "+7 (911) 222-33-44",
 					chartNumber: "043-7788",
-				} as unknown as Patient,
-				{
+				}),
+				makePatient({
 					id: "pat-medcard",
 					fullName: "Соколова Елена Игоревна",
 					phone: "+7 (921) 333-44-55",
 					medicalCardNumber: "МК-9900",
-				} as unknown as Patient,
+				}),
 			];
 
 			const resChart = searchPatientsQuick(customPatients, "7788");
@@ -522,18 +557,18 @@ describe("Fuzzy Levenshtein Patient Search & Duplication Guard Suite", () => {
 
 		it("finds patient when phone is stored in mobilePhone or administrativeProfile", () => {
 			const altPhonePatients = [
-				{
+				makePatient({
 					id: "pat-alt-mobile",
 					fullName: "Новиков Денис Андреевич",
 					mobilePhone: "+7 (905) 555-88-11",
-				} as unknown as Patient,
-				{
+				}),
+				makePatient({
 					id: "pat-admin-phone",
 					fullName: "Федорова Ольга Михайловна",
 					administrativeProfile: {
 						patientPhone: "+7 (909) 444-22-33",
 					},
-				} as unknown as Patient,
+				}),
 			];
 
 			const resMobile = searchPatientsQuick(altPhonePatients, "8811");

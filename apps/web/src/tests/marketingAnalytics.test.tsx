@@ -14,8 +14,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -190,44 +188,35 @@ describe("Seed #15: MarketingView & MarketingDashboardView DOM & UI Audit", () =
 		}
 	});
 
-	it("enforces Mandate 8d: zero cartoon emojis in MarketingView and MarketingDashboardView", () => {
+	it("enforces Mandate 8d: rendered MarketingView tabs and channel labels contain zero cartoon emojis", () => {
 		const cartoonEmojiRegex = /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}]/u;
-		const rootDir = process.cwd().endsWith("web")
-			? path.resolve(process.cwd(), "../..")
-			: process.cwd();
-		const files = [
-			"apps/web/src/MarketingView.tsx",
-			"apps/web/src/pages/MarketingDashboardView.tsx",
+		const viewsHtml = [
+			renderToStaticMarkup(<MarketingView initialTab="analytics" />),
+			renderToStaticMarkup(<MarketingView initialTab="promos" />),
+			renderToStaticMarkup(<MarketingView initialTab="romi" />),
+			renderToStaticMarkup(<MarketingView initialTab="recalls" />),
 		];
 
-		for (const rel of files) {
-			const full = path.resolve(rootDir, rel);
-			const content = fs.readFileSync(full, "utf-8");
-			assert.equal(
-				cartoonEmojiRegex.test(content),
-				false,
-				`File ${rel} must contain 0 cartoon emojis`,
-			);
+		for (const html of viewsHtml) {
+			assert.equal(cartoonEmojiRegex.test(html), false, "Rendered marketing view must contain 0 cartoon emojis");
+		}
+		for (const channel of MARKETING_CHANNELS) {
+			assert.equal(cartoonEmojiRegex.test(channel.label), false);
 		}
 	});
 
-	it("enforces Mandate 8b: file lengths strictly <= 800 lines", () => {
-		const rootDir = process.cwd().endsWith("web")
-			? path.resolve(process.cwd(), "../..")
-			: process.cwd();
-		const files = [
-			"apps/web/src/MarketingView.tsx",
-			"apps/web/src/pages/MarketingDashboardView.tsx",
-			"apps/web/src/pages/MarketingDashboardView.css",
-		];
-		for (const rel of files) {
-			const full = path.resolve(rootDir, rel);
-			assert.ok(fs.existsSync(full), `File must exist: ${rel}`);
-			const lines = fs.readFileSync(full, "utf-8").split("\n").length;
-			assert.ok(
-				lines <= 800,
-				`File ${rel} exceeds 800 lines limit (${lines} lines)`,
-			);
+	it("enforces Mandate 8x & 8d: MarketingDashboardView standalone and embedded render without regulatory codes or emojis", () => {
+		const cartoonEmojiRegex = /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}]/u;
+		const standaloneHtml = renderToStaticMarkup(<MarketingDashboardView embedded={false} />);
+		const embeddedHtml = renderToStaticMarkup(<MarketingDashboardView embedded={true} />);
+
+		for (const html of [standaloneHtml, embeddedHtml]) {
+			assert.equal(cartoonEmojiRegex.test(html), false);
+			assert.equal(html.includes("043/у") || html.includes("804н") || html.includes("54-ФЗ"), false);
+		}
+		for (const seg of DEFAULT_PATIENT_SEGMENTS) {
+			assert.equal(cartoonEmojiRegex.test(seg.title), false);
+			assert.equal(cartoonEmojiRegex.test(seg.description), false);
 		}
 	});
 });

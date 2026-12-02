@@ -564,18 +564,42 @@ describe("SanPiN 3.3686-21 Statutory Kraft Package Barcode & Expiry Studio Suite
 	});
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// 6. ENGINE & BARREL EXPORT INTEGRITY
+	// 6. END-TO-END KRAFT PACKAGE LABEL & CSV PIPELINE
 	// ─────────────────────────────────────────────────────────────────────────
-	describe("6. Engine & Barrel Export Integrity", () => {
-		it("verifies all Kraft Package engine functions are properly exported", () => {
-			assert.equal(typeof calculatePackageExpiration, "function");
-			assert.equal(typeof generateKraftBatchRecords, "function");
-			assert.equal(typeof generateThermalStickerHtml, "function");
-			assert.equal(typeof generateTsplLabelCode, "function");
-			assert.equal(typeof generateZplLabelCode, "function");
-			assert.equal(typeof encodeStringToCp866, "function");
-			assert.equal(typeof generateEscPosSanpinLabelBinary, "function");
-			assert.equal(typeof exportKraftBatchToCsv, "function");
+	describe("6. End-to-End Kraft Package Pipeline Consistency", () => {
+		it("produces consistent batchId, expiration, HTML, TSPL, ZPL, ESC/POS, and CSV across the full pipeline", () => {
+			const packDate = "2026-05-15";
+			const exp = calculatePackageExpiration(packDate, "paper_self_seal_single", packDate);
+			assert.equal(exp.daysLifespan, 50);
+			assert.equal(exp.expDateFormatted, "2026-07-04");
+
+			const batch = generateKraftBatchRecords({
+				autoclaveId: "AK-01",
+				cycleNumber: 12,
+				packageType: "paper_self_seal_single",
+				packageSize: "size_100x200",
+				toolSetId: "set_therapeutic_tray",
+				quantity: 2,
+				customPackDate: packDate,
+				operatorName: "Медсестра Козлова Е.",
+			});
+			assert.equal(batch.length, 2);
+			const first = batch[0];
+			assert.ok(first);
+
+			const html = generateThermalStickerHtml(first, { clinicName: "DENTE CLINIC" });
+			const tspl = generateTsplLabelCode(first, { clinicName: "DENTE CLINIC" });
+			const zpl = generateZplLabelCode(first, { clinicName: "DENTE CLINIC" });
+			const cp866 = encodeStringToCp866("Зонд");
+			const escPos = generateEscPosSanpinLabelBinary(first, { clinicName: "DENTE CLINIC" });
+			const csv = exportKraftBatchToCsv(batch);
+
+			assert.equal(html.includes(first.barcode128), true);
+			assert.equal(tspl.includes(first.barcode128), true);
+			assert.equal(zpl.includes(first.barcode128), true);
+			assert.equal(csv.includes(first.batchId), true);
+			assert.equal(cp866.length, 4);
+			assert.equal(escPos.length > 50, true);
 		});
 	});
 });

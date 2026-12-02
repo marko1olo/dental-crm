@@ -104,16 +104,33 @@ describe("🏥 Clinical AI Copilot & Voice Surgeon Remediation Suite", () => {
 
 			assert.ok(hud.servicesProposal);
 			assert.equal(hud.servicesProposal.length, 2);
-			assert.equal(hud.servicesProposal[0]!.priceRub, 2500);
-			assert.equal(hud.servicesProposal[0]!.priceKopecks, 250000);
-			assert.equal(hud.servicesProposal[1]!.priceRub, 0);
-			assert.equal(hud.servicesProposal[1]!.priceKopecks, 0);
+			assert.equal(hud.servicesProposal[0]?.priceRub, 2500);
+			assert.equal(hud.servicesProposal[0]?.priceKopecks, 250000);
+			assert.equal(hud.servicesProposal[1]?.priceRub, 0);
+			assert.equal(hud.servicesProposal[1]?.priceKopecks, 0);
 		});
 	});
 
 	describe("3. [DEFECT-5 & Mandate 8bf] useShortDictation Facade Parity", () => {
-		it("useShortDictation is defined and callable as a function", () => {
-			assert.equal(typeof useShortDictation, "function");
+		it("useShortDictation initializes clean idle dictation contract in React render and resets transcript", async () => {
+			const React = await import("react");
+			const { renderToString } = await import("react-dom/server");
+			let hookResult: ReturnType<typeof useShortDictation> | null = null;
+			function Harness() {
+				hookResult = useShortDictation("visit", () => {});
+				return null;
+			}
+			renderToString(React.createElement(Harness));
+			assert.ok(hookResult !== null);
+			const state: ReturnType<typeof useShortDictation> = hookResult;
+			assert.equal(state.isRecording, false);
+			assert.equal(state.interimText, "");
+			assert.equal(state.finalText, "");
+			assert.equal(state.fullTranscript, "");
+			assert.equal(state.error, undefined);
+			assert.equal(typeof state.clearTranscript, "function");
+			state.clearTranscript();
+			assert.equal(state.fullTranscript, "");
 		});
 	});
 });

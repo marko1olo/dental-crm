@@ -12,13 +12,18 @@ const mockLocalStorage = {
 	clear: () => storageMap.clear(),
 };
 
-(globalThis as any).window = {
+Reflect.set(globalThis, "window", {
 	localStorage: mockLocalStorage,
 	addEventListener: () => {},
 	removeEventListener: () => {},
 	document: {},
-};
-(globalThis as any).localStorage = mockLocalStorage;
+});
+Reflect.set(globalThis, "localStorage", mockLocalStorage);
+
+function detailField(details: unknown, key: string): unknown {
+	if (!details || typeof details !== "object") return undefined;
+	return Reflect.get(details, key);
+}
 
 describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () => {
 	beforeEach(() => {
@@ -57,9 +62,9 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 		assert.ok(entry);
 		assert.strictEqual(entry.actionType, "diagnosis_change");
 		assert.strictEqual(entry.entityId, "rec-777");
-		assert.strictEqual((entry.details as any).toothNumber, 46);
-		assert.strictEqual((entry.details as any).icdCode, "K04.0");
-		assert.deepStrictEqual((entry.details as any).oldState.icdCode, "K02.1");
+		assert.strictEqual(detailField(entry.details, "toothNumber"), 46);
+		assert.strictEqual(detailField(entry.details, "icdCode"), "K04.0");
+		assert.strictEqual(detailField(detailField(entry.details, "oldState"), "icdCode"), "K02.1");
 	});
 
 	it("3. Logs service add and remove in treatment plan with integer kopecks", () => {
@@ -75,8 +80,8 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 
 		assert.ok(addEntry);
 		assert.strictEqual(addEntry.actionType, "service_add");
-		assert.strictEqual((addEntry.details as any).amountKopecks, 650000);
-		assert.strictEqual((addEntry.details as any).toothNumber, 24);
+		assert.strictEqual(detailField(addEntry.details, "amountKopecks"), 650000);
+		assert.strictEqual(detailField(addEntry.details, "toothNumber"), 24);
 
 		const removeEntry = StaffActionAuditService.logServiceRemove({
 			patientId: "patient-uuid-003",
@@ -103,8 +108,8 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 
 		assert.ok(entry);
 		assert.strictEqual(entry.actionType, "discount_apply");
-		assert.strictEqual((entry.details as any).discountPercent, 15);
-		assert.strictEqual((entry.details as any).finalAmountKopecks, 850000);
+		assert.strictEqual(detailField(entry.details, "discountPercent"), 15);
+		assert.strictEqual(detailField(entry.details, "finalAmountKopecks"), 850000);
 		assert.strictEqual(entry.reason, "Программа лояльности клиники (ветеран труда)");
 	});
 
@@ -119,8 +124,8 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 
 		assert.ok(payEntry);
 		assert.strictEqual(payEntry.actionType, "payment_receive");
-		assert.strictEqual((payEntry.details as any).amountKopecks, 2400000);
-		assert.strictEqual((payEntry.details as any).fiscalReceiptNumber, "ФД-124991");
+		assert.strictEqual(detailField(payEntry.details, "amountKopecks"), 2400000);
+		assert.strictEqual(detailField(payEntry.details, "fiscalReceiptNumber"), "ФД-124991");
 
 		const refundEntry = StaffActionAuditService.logPaymentRefund({
 			patientId: "patient-uuid-005",
@@ -144,8 +149,8 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 
 		assert.ok(openEntry);
 		assert.strictEqual(openEntry.actionType, "shift_open");
-		assert.strictEqual((openEntry.details as any).shiftNumber, "42");
-		assert.strictEqual((openEntry.details as any).amountKopecks, 500000);
+		assert.strictEqual(detailField(openEntry.details, "shiftNumber"), "42");
+		assert.strictEqual(detailField(openEntry.details, "amountKopecks"), 500000);
 
 		const closeEntry = StaffActionAuditService.logShiftClose({
 			cashRegisterId: "kkt-atold-01",
@@ -156,7 +161,7 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 
 		assert.ok(closeEntry);
 		assert.strictEqual(closeEntry.actionType, "shift_close");
-		assert.strictEqual((closeEntry.details as any).totalRevenueKopecks, 38000000);
+		assert.strictEqual(detailField(closeEntry.details, "totalRevenueKopecks"), 38000000);
 	});
 
 	it("7. Logs appointment cancellation with mandatory reason", () => {
@@ -183,7 +188,7 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 
 		assert.ok(printEntry);
 		assert.strictEqual(printEntry.actionType, "document_print");
-		assert.strictEqual((printEntry.details as any).documentType, "tax_certificate_2026");
+		assert.strictEqual(detailField(printEntry.details, "documentType"), "tax_certificate_2026");
 
 		const exportEntry = StaffActionAuditService.logDocumentExport({
 			exportType: "patient_registry_csv",
@@ -194,8 +199,8 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 
 		assert.ok(exportEntry);
 		assert.strictEqual(exportEntry.actionType, "document_export");
-		assert.strictEqual((exportEntry.details as any).recordCount, 154);
-		assert.strictEqual((exportEntry.details as any).format, "csv");
+		assert.strictEqual(detailField(exportEntry.details, "recordCount"), 154);
+		assert.strictEqual(detailField(exportEntry.details, "format"), "csv");
 	});
 
 	it("9. Persists in localStorage offline queue and reports pending count", () => {
@@ -231,8 +236,8 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 		assert.strictEqual(entry.entityId, "appt-create-101");
 		assert.strictEqual(entry.patientId, "patient-uuid-010");
 		assert.strictEqual(entry.actorRole, "administrator");
-		assert.strictEqual((entry.details as any).doctorUserId, "doctor-uuid-200");
-		assert.strictEqual((entry.details as any).scheduledTime, "2026-10-10T14:30:00.000Z");
+		assert.strictEqual(detailField(entry.details, "doctorUserId"), "doctor-uuid-200");
+		assert.strictEqual(detailField(entry.details, "scheduledTime"), "2026-10-10T14:30:00.000Z");
 	});
 
 	it("11. Logs appointment reschedule with old and new timestamps", () => {
@@ -249,8 +254,8 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 		assert.ok(entry);
 		assert.strictEqual(entry.actionType, "appointment_reschedule");
 		assert.strictEqual(entry.entityId, "appt-resched-102");
-		assert.strictEqual((entry.details as any).oldTime, "2026-10-10T14:30:00.000Z");
-		assert.strictEqual((entry.details as any).newTime, "2026-10-12T16:00:00.000Z");
+		assert.strictEqual(detailField(entry.details, "oldTime"), "2026-10-10T14:30:00.000Z");
+		assert.strictEqual(detailField(entry.details, "newTime"), "2026-10-12T16:00:00.000Z");
 		assert.strictEqual(entry.reason, "Просьба пациента в связи с командировкой");
 	});
 
@@ -281,7 +286,7 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 		assert.strictEqual(entry.actionType, "diary_revision");
 		assert.strictEqual(entry.entityType, "diary_revision");
 		assert.strictEqual(entry.entityId, "visit-uuid-500");
-		assert.strictEqual((entry.details as any).protocol, "Исправленному верить");
+		assert.strictEqual(detailField(entry.details, "protocol"), "Исправленному верить");
 	});
 
 	it("14. Dual persistence mirrors to both canonical and legacy keys", () => {
@@ -304,25 +309,27 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 	});
 
 	it("15. Non-blocking Doctor Autonomy: never throws on corrupted inputs or storage errors", () => {
-		// Mock throwing storage
 		const brokenStorage = {
 			...mockLocalStorage,
 			setItem: () => {
 				throw new Error("QuotaExceededError: LocalStorage limit reached");
 			},
 		};
-		(globalThis as any).localStorage = brokenStorage;
+		Reflect.set(globalThis, "localStorage", brokenStorage);
+		try {
+			const result = StaffActionAuditService.logAction({
+				actionType: "custom_action",
+				entityType: "resilience_check",
+				entityId: "res-001",
+			});
 
-		const result = StaffActionAuditService.logAction({
-			actionType: "custom_action",
-			entityType: "resilience_check",
-			entityId: "res-001",
-		});
-
-		// Must not throw, returns entry or null
-		assert.ok(result);
-
-		// Restore mock
-		(globalThis as any).localStorage = mockLocalStorage;
+			assert.ok(result !== null);
+			assert.strictEqual(result.actionType, "custom_action");
+			assert.strictEqual(result.entityType, "resilience_check");
+			assert.strictEqual(result.entityId, "res-001");
+			assert.strictEqual(typeof result.clientTimestamp, "string");
+		} finally {
+			Reflect.set(globalThis, "localStorage", mockLocalStorage);
+		}
 	});
 });

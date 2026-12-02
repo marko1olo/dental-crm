@@ -404,9 +404,25 @@ test("Digital Touch-Signature Math: SVG vector export with Bezier curves", () =>
 });
 
 test("InformedConsentTemplates: statutory templates contract verification", () => {
-	assert.equal(typeof CONSENT_TEMPLATES, "object");
-	assert.equal(typeof renderConsentTemplate, "function");
-	assert.equal(typeof getAllConsentTemplates, "function");
+	const keys = Object.keys(CONSENT_TEMPLATES);
+	const allTemplates = getAllConsentTemplates();
+	assert.equal(keys.length, 24);
+	assert.equal(allTemplates.length, 9);
+	assert.equal(keys.includes("CONSENT_PERSONAL_DATA"), true);
+	assert.equal(keys.includes("CONSENT_THERAPY"), true);
+	assert.equal(keys.includes("CONSENT_SURGERY_IMPLANT"), true);
+
+	const pdTemplate = CONSENT_TEMPLATES.CONSENT_PERSONAL_DATA;
+	assert.ok(pdTemplate);
+	const pdRendered = renderConsentTemplate(pdTemplate, {
+		patientName: "Соколова Мария Петровна",
+		clinicName: "ООО «ДентЭкспресс»",
+		doctorName: "Сидоров В.В.",
+		date: "15.05.2026",
+	});
+	assert.equal(pdRendered.fullTextContent.includes("Соколова Мария Петровна"), true);
+	assert.equal(pdRendered.fullTextContent.includes("Согласие на обработку персональных данных"), true);
+	assert.equal(pdRendered.statutoryBasis.includes("152-ФЗ"), true);
 });
 
 test("Informed Consents Dynamic Scope Invalidation: detects scope mismatch when therapy is signed and surgery/orthopedics added", () => {

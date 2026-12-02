@@ -161,7 +161,8 @@ describe("CBCT Standalone Window & Pop-Out Studio Integration Test Suite", () =>
 			});
 
 			assert.equal(receivedEvents.length, 1);
-			const msg = receivedEvents[0]!;
+			const msg = receivedEvents[0];
+			assert.ok(msg);
 			assert.equal(msg.type, "IMPLANT_PLACED");
 			assert.equal(msg.studyId, "study_sync_01");
 			assert.equal(msg.patientId, "pat_sync_01");
@@ -190,8 +191,10 @@ describe("CBCT Standalone Window & Pop-Out Studio Integration Test Suite", () =>
 			});
 
 			assert.equal(receivedEvents.length, 1);
-			assert.equal(receivedEvents[0]!.type, "CALIPER_MEASURED");
-			assert.deepEqual(receivedEvents[0]!.payload, payload);
+			const firstEvent = receivedEvents[0];
+			assert.ok(firstEvent);
+			assert.equal(firstEvent.type, "CALIPER_MEASURED");
+			assert.deepEqual(firstEvent.payload, payload);
 
 			unsubscribe();
 		});
@@ -217,8 +220,8 @@ describe("CBCT Standalone Window & Pop-Out Studio Integration Test Suite", () =>
 			publishCbctSyncEvent("STUDIO_SNAPSHOT_SAVED", snapPayload);
 
 			assert.equal(receivedEvents.length, 2);
-			assert.equal(receivedEvents[0]!.type, "NERVE_TRACED");
-			assert.equal(receivedEvents[1]!.type, "STUDIO_SNAPSHOT_SAVED");
+			assert.equal(receivedEvents[0]?.type, "NERVE_TRACED");
+			assert.equal(receivedEvents[1]?.type, "STUDIO_SNAPSHOT_SAVED");
 
 			unsubscribe();
 		});
@@ -290,7 +293,7 @@ describe("CBCT Standalone Window & Pop-Out Studio Integration Test Suite", () =>
 			};
 
 			saveCbctSessionState(sessionKey, state);
-			const loaded = loadCbctSessionState(sessionKey) as any;
+			const loaded = loadCbctSessionState(sessionKey);
 
 			assert.ok(loaded !== null && loaded !== undefined);
 			assert.deepEqual(loaded.crosshairMm, state.crosshairMm);
@@ -311,29 +314,54 @@ describe("CBCT Standalone Window & Pop-Out Studio Integration Test Suite", () =>
 	// 5. WEBGL RESOURCE CLEANUP & TEARDOWN INTEGRITY (MANDATE 8C)
 	// =========================================================================
 	describe("5. WebGL & DOM Canvas Deterministic Teardown", () => {
-		it("disposes shared CBCT WebGL context gracefully without exceptions", () => {
-			assert.doesNotThrow(() => {
-				disposeSharedCbctGlContext();
-			});
+		it("disposes shared CBCT WebGL context and allocates a fresh context on next request", () => {
+			const first = getSharedCbctGlContext();
+			assert.equal(typeof first.dispose, "function");
+			disposeSharedCbctGlContext();
+			const second = getSharedCbctGlContext();
+			assert.notEqual(second, first);
+			disposeSharedCbctGlContext();
 		});
 
-		it("teardownViewportCanvases safely cleans viewport containers", () => {
-			// Mock container with canvas-like objects
-			const mockContainer = {
-				querySelectorAll: (selector: string) => {
-					if (selector === "canvas") {
-						return [
-							{ width: 800, height: 600, getContext: () => null },
-							{ width: 400, height: 400, getContext: () => null },
-						];
-					}
-					return [];
+		it("teardownViewportCanvases zeroes canvas dimensions, clears 2D buffers and loses WebGL contexts", () => {
+			let loseContextCalls = 0;
+			let clearRectCalls = 0;
+			const fakeCanvases = [
+				{
+					width: 800,
+					height: 600,
+					getContext: (kind: string) =>
+						kind === "webgl2"
+							? {
+									getExtension: (ext: string) =>
+										ext === "WEBGL_lose_context"
+											? { loseContext: () => void loseContextCalls++ }
+											: null,
+							  }
+							: kind === "2d"
+								? { clearRect: () => void clearRectCalls++ }
+								: null,
 				},
-			} as unknown as HTMLElement;
+				{
+					width: 400,
+					height: 400,
+					getContext: () => null,
+				},
+			];
+			const mockContainer: Pick<HTMLElement, "querySelectorAll"> = {
+				querySelectorAll: (selector: string) =>
+					selector === "canvas" ? fakeCanvases : [],
+			};
 
-			assert.doesNotThrow(() => {
-				teardownViewportCanvases(mockContainer);
-			});
+			const cleaned = teardownViewportCanvases(mockContainer as HTMLElement);
+			assert.equal(cleaned, 2);
+			assert.equal(loseContextCalls, 1);
+			assert.equal(clearRectCalls, 1);
+			assert.equal(fakeCanvases[0]?.width, 0);
+			assert.equal(fakeCanvases[0]?.height, 0);
+			assert.equal(fakeCanvases[1]?.width, 0);
+			assert.equal(fakeCanvases[1]?.height, 0);
+			assert.equal(teardownViewportCanvases(null), 0);
 		});
 	});
 });

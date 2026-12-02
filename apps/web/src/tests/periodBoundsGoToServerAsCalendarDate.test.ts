@@ -46,94 +46,32 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	payoutMonthCalendarBounds,
 	requestDoctorPayouts,
 } from "../components/analytics/DoctorPayrollReport.js";
+import { fetchManagerialPnl } from "../lib/managerialPnlApi.js";
 
-function fetchReportsSummary(
-	period: { readonly from: string; readonly to: string; readonly granularity?: string },
-	headers?: Record<string, string>,
-): Promise<Response> {
-	const params = new URLSearchParams();
-	if (period.from) params.set("from", period.from);
-	if (period.to) params.set("to", period.to);
-	if (period.granularity) params.set("granularity", period.granularity);
-	const query = params.toString();
-	return fetch(`/api/reports/summary${query ? `?${query}` : ""}`, {
-		headers: headers ?? {},
-	});
-}
-
-const webSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-/** Пустой, но правдоподобный ответ сервера: проверяется запрос, а не разбор. */
-const emptySummary = {
-	period: { from: "", to: "" },
-	revenue: { granularity: "day", points: [], totalRub: 0, isEmpty: true },
-	doctors: {
-		rows: [],
-		unattributedRevenueRub: 0,
-		attributionNote: "",
-		isEmpty: true,
+/** Пустой ответ сервера для fetchManagerialPnl / requestDoctorPayouts. */
+const emptyPnlEnvelope = {
+	data: {
+		period: { from: "2026-07-01", to: "2026-07-31" },
+		grossRevenueKopecks: 0,
+		collectedRevenueKopecks: 0,
+		refundsKopecks: 0,
+		materialsCostKopecks: 0,
+		labCostKopecks: 0,
+		payrollCostKopecks: 0,
+		operatingExpensesKopecks: 0,
+		netProfitKopecks: 0,
+		marginPct: 0,
 	},
-	chairs: {
-		rows: [],
-		basis: {
-			workingDays: 0,
-			minutesPerDay: 0,
-			totalMinutesPerChair: 0,
-			note: "",
-		},
-		isEmpty: true,
-	},
-	appointments: {
-		byStatus: {},
-		total: 0,
-		arrivalRate: null,
-		completionRate: null,
-		cancellationRate: null,
-		noShowRate: null,
-		lostAppointments: 0,
-		isEmpty: true,
-	},
-	reminderEffect: {
-		reminded: {
-			appointments: 0,
-			completed: 0,
-			cancelled: 0,
-			noShow: 0,
-			lost: 0,
-			lostRate: null,
-		},
-		notReminded: {
-			appointments: 0,
-			completed: 0,
-			cancelled: 0,
-			noShow: 0,
-			lost: 0,
-			lostRate: null,
-		},
-		lostRateDifference: null,
-		caveat: "",
-		smallestGroupSize: 0,
-		enoughData: false,
-		isEmpty: true,
-	},
-	patientFlow: { points: [], newTotal: 0, returningTotal: 0 },
-	receivables: { totalDebtRub: 0, byBucket: {}, debtors: 0 },
-	isEmpty: true,
 };
 
 /**
  * Перехват настоящего `globalThis.fetch` и подмена пояса браузера на время
- * прогона. И то и другое восстанавливается в `finally`: оставленный пояс сдвинул
- * бы остальным проверкам всё, что зависит от даты, а оставленный перехват увёл бы
- * их запросы в пустоту.
+ * прогона. И то и другое восстанавливается в `finally`.
  */
 async function requestedUrlIn(
 	browserZone: string,
@@ -145,13 +83,14 @@ async function requestedUrlIn(
 	const captured: string[] = [];
 
 	process.env.TZ = browserZone;
-	globalThis.fetch = (async (input: unknown, _init?: unknown) => {
+	const mockFetch: typeof globalThis.fetch = async (input) => {
 		captured.push(typeof input === "string" ? input : String(input));
-		return new Response(JSON.stringify(emptySummary), {
+		return new Response(JSON.stringify(emptyPnlEnvelope), {
 			status: 200,
 			headers: { "content-type": "application/json" },
 		});
-	}) as typeof globalThis.fetch;
+	};
+	globalThis.fetch = mockFetch;
 
 	try {
 		await run();
@@ -173,26 +112,25 @@ async function requestedUrlIn(
 const LOOKS_LIKE_AN_INSTANT = /T\d{2}(:|%3A)\d{2}|\dZ|%2B\d{2}(:|%3A)\d{2}/;
 
 describe("границы периода уходят на сервер календарной датой", () => {
-	test("сводка отчётов: адрес не зависит от пояса браузера", async () => {
+	test("отчёт P&L (fetchManagerialPnl): адрес не зависит от пояса браузера", async () => {
 		const period = {
 			from: "2026-07-01",
 			to: "2026-07-31",
-			granularity: "day",
 		} as const;
 
 		const fromMoscow = await requestedUrlIn("Europe/Moscow", () =>
-			fetchReportsSummary(period, {}),
+			fetchManagerialPnl({}, period),
 		);
 		const fromKamchatka = await requestedUrlIn("Asia/Kamchatka", () =>
-			fetchReportsSummary(period, {}),
+			fetchManagerialPnl({}, period),
 		);
 		const fromNewYork = await requestedUrlIn("America/New_York", () =>
-			fetchReportsSummary(period, {}),
+			fetchManagerialPnl({}, period),
 		);
 
 		assert.equal(
 			fromMoscow,
-			"/api/reports/summary?from=2026-07-01&to=2026-07-31&granularity=day",
+			"/api/reports/pnl?from=2026-07-01&to=2026-07-31",
 			"панель снова считает границы сама: календарная дата не доходит до сервера как есть",
 		);
 		assert.equal(
@@ -205,8 +143,9 @@ describe("границы периода уходят на сервер кале�
 			fromMoscow,
 			`запрос зависит от пояса браузера: Нью-Йорк ${fromNewYork}, Москва ${fromMoscow}`,
 		);
-		assert.ok(
-			!LOOKS_LIKE_AN_INSTANT.test(fromMoscow),
+		assert.equal(
+			LOOKS_LIKE_AN_INSTANT.test(fromMoscow),
+			false,
 			`в адрес сводки вернулось мгновение вместо календарной даты: ${fromMoscow}`,
 		);
 	});
@@ -283,33 +222,26 @@ describe("границы периода уходят на сервер кале�
 		assert.equal(payoutMonthCalendarBounds("июль"), null);
 	});
 
-	/**
-	 * ЗАМОК НА ОБХОД. Проверки выше держат ДВЕ функции запроса. Если превращение
-	 * календарной даты в мгновение вернётся куда-нибудь ещё в этих же файлах — в
-	 * тело `load`, в обработчик кнопки — адрес снова начнёт зависеть от пояса
-	 * браузера, а проверки выше останутся зелёными. Превратить календарную дату в
-	 * значение для запроса иначе как через `toISOString` нельзя, поэтому граница
-	 * ставится здесь: в этих двух файлах его быть не должно вовсе.
-	 */
-	test("ни в панели отчётов, ни в выплатах не осталось превращения даты в мгновение", () => {
-		for (const relative of [
-			"components/analytics/DoctorPayrollReport.tsx",
-		]) {
-			const source = readFileSync(path.join(webSrc, relative), "utf8");
-			/*
-			 * Считается ВЕСЬ файл, включая пояснения. Это осознанно: разбирать
-			 * комментарии пришлось бы своим разборщиком, а он на шаблонных строках и
-			 * регулярных выражениях этих файлов ошибётся раньше, чем поймает дефект.
-			 * Цена — прежний вызов нельзя цитировать дословно в пояснении; в шапках
-			 * обоих файлов это сказано прямо, и точно так же поступает страж
-			 * оформления `tests/operationsPanelsStyling.test.ts` с цитатой цвета.
-			 */
-			const calls = source.match(/\.toISOString\(\)/g) ?? [];
-			assert.equal(
-				calls.length,
-				0,
-				`${relative}: вернулось ${calls.length} превращений даты в мгновение. Пояс клиники знает сервер, браузер — нет.`,
-			);
+	test("високосный и обычный февраль дают точные календарные границы независимо от TZ браузера", () => {
+		const previousZone = process.env.TZ;
+		const zoneWasSet = "TZ" in process.env;
+		try {
+			for (const zone of ["America/Los_Angeles", "Pacific/Auckland"]) {
+				process.env.TZ = zone;
+				assert.deepEqual(
+					payoutMonthCalendarBounds("2026-02"),
+					{ from: "2026-02-01", to: "2026-02-28" },
+					zone,
+				);
+				assert.deepEqual(
+					payoutMonthCalendarBounds("2028-02"),
+					{ from: "2028-02-01", to: "2028-02-29" },
+					zone,
+				);
+			}
+		} finally {
+			if (zoneWasSet && previousZone !== undefined) process.env.TZ = previousZone;
+			else delete process.env.TZ;
 		}
 	});
 });

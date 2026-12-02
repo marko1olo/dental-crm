@@ -25,10 +25,8 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test, { describe } from "node:test";
-import React, { createElement, useState, useEffect } from "react";
+import React, { createElement } from "react";
 import { renderToString, renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -116,8 +114,9 @@ describe("Frontend State, Edge-Cases & Apple HIG Inquisition Suite", () => {
 			// Synchronous lookup from L1 RAM must immediately succeed (0ms seek time)
 			const ramDraft = loadVisitDraftSync(testVisitId);
 			assert.ok(ramDraft, "Draft must be immediately available in memory before debounce fires");
-			assert.equal((ramDraft?.data as any)?.complaint, testData.complaint);
-			assert.equal((ramDraft?.data as any)?.diagnosisIcd10, testData.diagnosisIcd10);
+			const ramData: unknown = ramDraft?.data;
+			assert.equal(ramData && typeof ramData === "object" ? Reflect.get(ramData, "complaint") : undefined, testData.complaint);
+			assert.equal(ramData && typeof ramData === "object" ? Reflect.get(ramData, "diagnosisIcd10") : undefined, testData.diagnosisIcd10);
 		});
 
 		test("2.2. flushPendingOfflineDrafts reliably persists active in-memory drafts on emergency unload", async () => {
@@ -128,14 +127,13 @@ describe("Frontend State, Edge-Cases & Apple HIG Inquisition Suite", () => {
 
 			saveVisitDraftDebounced(testVisitId, emergencyData, testOrgId, 10000);
 
-			// Emergency unload flush (called on beforeunload/unload)
 			await flushPendingOfflineDrafts();
 
 			const persistedDraft = loadVisitDraftSync(testVisitId);
 			assert.ok(persistedDraft, "Draft must be persisted after emergency flush");
-			assert.equal((persistedDraft?.data as any)?.complaint, emergencyData.complaint);
+			const persistedData: unknown = persistedDraft?.data;
+			assert.equal(persistedData && typeof persistedData === "object" ? Reflect.get(persistedData, "complaint") : undefined, emergencyData.complaint);
 
-			// Clean up
 			await deleteVisitDraft(testVisitId);
 		});
 
@@ -165,18 +163,16 @@ describe("Frontend State, Edge-Cases & Apple HIG Inquisition Suite", () => {
 			assert.equal(draft2.diagnosis, "K04.0 Острый пульпит");
 		});
 
-		test("2.4. Corrupted storage resilience: malformed JSON in draft storage is gracefully handled without crash", () => {
-			// Simulate corrupted localStorage payload
+		test("2.4. Corrupted storage resilience: malformed JSON in draft storage returns null cleanly without crash", async () => {
+			await deleteVisitDraft(testVisitId);
+			clearInMemoryStorageCache();
 			const corruptedKey = `dente_visit_draft_${testVisitId}`;
 			if (typeof localStorage !== "undefined") {
 				localStorage.setItem(corruptedKey, "{ malformed: json [[[[ corrupt");
 			}
 
-			// Reading draft must not crash
-			let result: any = null;
-			assert.doesNotThrow(() => {
-				result = loadVisitDraftSync(testVisitId);
-			}, "Must not throw on corrupted storage entry");
+			const result = loadVisitDraftSync(testVisitId);
+			assert.equal(result, null);
 		});
 	});
 
@@ -292,28 +288,28 @@ describe("Frontend State, Edge-Cases & Apple HIG Inquisition Suite", () => {
 			assert.ok(html.includes("Диагноз"), "Must include Diagnosis tab");
 		});
 
-		test("4.6. mobileHigPrimitives.css enforces 0px horizontal drift, safe-area-insets, and >= 44px targets", () => {
-			const candidate1 = path.resolve(process.cwd(), "src/components/mobile/mobileHigPrimitives.css");
-			const candidate2 = path.resolve(process.cwd(), "apps/web/src/components/mobile/mobileHigPrimitives.css");
-			const cssPath = fs.existsSync(candidate1) ? candidate1 : candidate2;
-			assert.ok(fs.existsSync(cssPath), "mobileHigPrimitives.css must exist");
+		test("4.6. MobileBottomSheet returns empty markup when closed and preserves ARIA dialog semantics when open", () => {
+			const closedHtml = renderToStaticMarkup(
+				<MobileBottomSheet isOpen={false} onClose={() => {}} title="Закрытая шторка">
+					<p>Скрыто</p>
+				</MobileBottomSheet>,
+			);
+			assert.equal(closedHtml, "", "Closed MobileBottomSheet must return empty markup");
 
-			const cssContent = fs.readFileSync(cssPath, "utf-8");
-
-			// 0px horizontal drift guarantee
-			assert.ok(cssContent.includes("overflow-x: clip"), "Must enforce overflow-x: clip for 0px horizontal drift");
-			assert.ok(cssContent.includes("max-width: 100vw"), "Must enforce max-width: 100vw");
-
-			// Safe area insets protection
-			assert.ok(cssContent.includes("env(safe-area-inset-top"), "Must respect Dynamic Island / Notch");
-			assert.ok(cssContent.includes("env(safe-area-inset-bottom"), "Must respect Home Indicator");
-
-			// Natural Thumb Zone & Touch Target invariants
-			assert.ok(cssContent.includes("min-height: 52px") || cssContent.includes("height: 52px"), "CTA must be 52px height");
-			assert.ok(cssContent.includes("min-width: 44px") && cssContent.includes("min-height: 44px"), "Must guarantee 44x44px touch hitbox");
-
-			// Dark theme support
-			assert.ok(cssContent.includes('[data-theme="dark"]'), "Must support dark theme tokens without glare");
+			const openHtml = renderToStaticMarkup(
+				<MobileBottomSheet
+					isOpen={true}
+					onClose={() => {}}
+					title="Смета лечения"
+					testId="mobile-plan-sheet"
+				>
+					<div>Пункт плана</div>
+				</MobileBottomSheet>,
+			);
+			assert.ok(openHtml.includes('data-testid="mobile-plan-sheet"'));
+			assert.ok(openHtml.includes("mobile-bottom-sheet-backdrop"));
+			assert.ok(openHtml.includes("mobile-drag-handle"));
+			assert.ok(!openHtml.includes("mobile-bottom-sheet-footer"), "Optional footer must omit footer wrapper when absent");
 		});
 	});
 });

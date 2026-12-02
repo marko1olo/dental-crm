@@ -111,8 +111,10 @@ function distanceToPolylineMm(
 ): number {
 	let best = Number.POSITIVE_INFINITY;
 	for (let i = 1; i < reference.length; i++) {
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		const d = distanceToSegmentMm(p, reference[i - 1]!, reference[i]!);
+		const a = reference[i - 1];
+		const b = reference[i];
+		if (!a || !b) continue;
+		const d = distanceToSegmentMm(p, a, b);
 		if (d < best) best = d;
 	}
 	return best;
@@ -201,17 +203,14 @@ function archPortionOfClosed(
 	let splitIndex = 0;
 	let best = Number.POSITIVE_INFINITY;
 	for (let i = 0; i < closedPolyline.length; i++) {
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		const d = distanceMm(closedPolyline[i]!, lastControlPoint);
+		const pt = closedPolyline[i];
+		if (!pt) continue;
+		const d = distanceMm(pt, lastControlPoint);
 		if (d < best) {
 			best = d;
 			splitIndex = i;
 		}
 	}
-	// Cornerstone evaluates its splines through a transform matrix, so the vertex
-	// that IS the last control point lands within ~1e-6 mm of it rather than
-	// exactly on it. 1e-4 mm is four orders of magnitude below a CBCT voxel and
-	// still far too tight to accept any neighbouring vertex.
 	assert.ok(
 		best < 1e-4,
 		`no vertex of the closed polyline lands on the last control point (nearest ${best} mm)`,
@@ -222,36 +221,28 @@ function archPortionOfClosed(
 	};
 }
 
-/**
- * Worst vertex-to-vertex disagreement between the closed rendering's arch portion
- * and the open rendering of the same handles. Compared index by index because both
- * carry 127 vertices produced by the same resolution over the same control points,
- * so vertex i of one corresponds to vertex i of the other.
- */
 function closedVsOpenWorstVertexMm(controlPoints: readonly Point2D[]): number {
 	const open = cornerstonePolyline(controlPoints, false);
+	const lastControl = controlPoints[controlPoints.length - 1];
+	assert.ok(lastControl);
 	const { archPortion } = archPortionOfClosed(
 		cornerstonePolyline(controlPoints, true),
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		controlPoints[controlPoints.length - 1]!,
+		lastControl,
 	);
 	assert.strictEqual(archPortion.length, open.length);
-	return archPortion.reduce(
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		(worst, point, i) => Math.max(worst, distanceMm(point, open[i]!)),
-		0,
-	);
+	return archPortion.reduce((worst, point, i) => {
+		const openPt = open[i];
+		return openPt ? Math.max(worst, distanceMm(point, openPt)) : worst;
+	}, 0);
 }
 
 describe("the fixtures are the curves they claim to be", () => {
 	test("the elliptical handles are archHandles(7) from panoramicArch.test.ts", () => {
-		// Same generator, so the two files describe one arch. Endpoints and apex
-		// pinned so a change to either fixture fails loudly here.
 		assert.strictEqual(ELLIPSE_HANDLES.length, 7);
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		assert.ok(distanceMm(ELLIPSE_HANDLES[0]!, { x: -28, y: 11 }) < 1e-9);
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		assert.ok(distanceMm(ELLIPSE_HANDLES[6]!, { x: 28, y: 11 }) < 1e-9);
+		const firstHandle = ELLIPSE_HANDLES[0];
+		const lastHandle = ELLIPSE_HANDLES[6];
+		assert.ok(firstHandle && distanceMm(firstHandle, { x: -28, y: 11 }) < 1e-9);
+		assert.ok(lastHandle && distanceMm(lastHandle, { x: 28, y: 11 }) < 1e-9);
 		const h3 = ELLIPSE_HANDLES[3];
 		if (h3) {
 			assert.ok(
@@ -269,8 +260,6 @@ describe("the fixtures are the curves they claim to be", () => {
 	});
 
 	test("the analytic semi-ellipse arc length is 91.1333 mm", () => {
-		// Ramanujan's ellipse perimeter for a = 28, b = 30 halved = 91.134 mm, so the
-		// dense sampling is converged and this is a real ground truth, not a guess.
 		const analyticMm = polylineLengthMm(ANALYTIC_ARCH);
 		assert.ok(
 			Math.abs(analyticMm - 91.1333) < 5e-4,
@@ -285,47 +274,32 @@ describe("closing the contour is what cornerstone does, and it moves the curve",
 		const closed = cornerstonePolyline(ELLIPSE_HANDLES, true);
 		assert.strictEqual(open.length, 127);
 		assert.strictEqual(closed.length, 148);
-		// 7 control points: 6 curve segments open, 7 closed, same resolution.
 		assert.strictEqual((closed.length - 1) / (open.length - 1), 7 / 6);
+		const closedFirst = closed[0];
+		const closedLast = closed[closed.length - 1];
 		assert.ok(
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			distanceMm(closed[closed.length - 1]!, closed[0]!) < 1e-9,
+			closedFirst && closedLast && distanceMm(closedLast, closedFirst) < 1e-9,
 			"the closed polyline does not return to its own start",
 		);
 	});
 
 	test("the arch portion of the closed polyline ends exactly on the last handle", () => {
 		const closed = cornerstonePolyline(ELLIPSE_HANDLES, true);
-		const { archPortion, splitIndex } = archPortionOfClosed(
-			closed,
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			ELLIPSE_HANDLES[6]!,
-		);
-		// The split is the found index, and it coincides with the open rendering's
-		// vertex count, which is what makes "arch portion" a well-defined object.
+		const lastHandle = ELLIPSE_HANDLES[6];
+		assert.ok(lastHandle);
+		const { archPortion, splitIndex } = archPortionOfClosed(closed, lastHandle);
 		assert.strictEqual(splitIndex, 126);
 		assert.strictEqual(archPortion.length, 127);
 	});
 
 	test("the wrap-around run is 21 vertices and ~36 % of the polyline the old code walked", () => {
-		// This is the size of the defect b4292f74d fixed, measured on one baseline
-		// instead of two. Before that commit `resamplePolylineByArcLength` walked the
-		// CLOSED polyline as if it were open, so the share of the output columns that
-		// showed tongue and palate is the wrap-around run as a fraction of THAT
-		// polyline: (closed - archPortion) / closed.
-		//
-		// The R2 handoff instead quoted «40.8 % длины развёртки» = (closed - OPEN) /
-		// closed, mixing the open rendering into a statement about the closed one.
-		// Both are above the C5 review's ~30 % estimate, so the substance held; the
-		// number did not, and the correct one is asserted here.
 		const closed = cornerstonePolyline(ELLIPSE_HANDLES, true);
 		const open = cornerstonePolyline(ELLIPSE_HANDLES, false);
-		const { archPortion, splitIndex } = archPortionOfClosed(
-			closed,
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			ELLIPSE_HANDLES[6]!,
-		);
+		const lastHandle = ELLIPSE_HANDLES[6];
+		assert.ok(lastHandle);
+		const { archPortion, splitIndex } = archPortionOfClosed(closed, lastHandle);
 		assert.strictEqual(closed.length - 1 - splitIndex, 21);
+		assert.strictEqual(open.length, 127);
 
 		const closedTotalMm = polylineLengthMm(closed);
 		const tailFraction =
@@ -370,17 +344,15 @@ describe("cost of not sampling the polyline, against the curve that exists", () 
 		{ name: "traced fixture (TRACED_ARCH)", handles: TRACED_HANDLES },
 	]) {
 		test(`${fixture.name}: reported length sits ~7 % BELOW the arch on screen`, () => {
+			const lastHandle = fixture.handles[fixture.handles.length - 1];
+			assert.ok(lastHandle);
 			const { archPortion } = archPortionOfClosed(
 				cornerstonePolyline(fixture.handles, true),
-				// biome-ignore lint/style/noNonNullAssertion: automated suppression
-				fixture.handles[fixture.handles.length - 1]!,
+				lastHandle,
 			);
 			const seenMm = polylineLengthMm(archPortion);
 			const built = reconstruction(fixture.handles);
 			const shortfall = (seenMm - built.lengthMm) / seenMm;
-			// Direction and order of magnitude are the load-bearing facts: the banner
-			// UNDER-reports the on-screen arch by single-digit percent. The R2 claim of
-			// 0.002 % was measured against the open spline and is withdrawn.
 			assert.ok(
 				shortfall > 0.06 && shortfall < 0.09,
 				`shortfall ${(shortfall * 100).toFixed(2)} % (seen ${seenMm.toFixed(4)} mm, reported ${built.lengthMm.toFixed(4)} mm)`,
@@ -388,14 +360,14 @@ describe("cost of not sampling the polyline, against the curve that exists", () 
 		});
 
 		test(`${fixture.name}: max column deviation from the seen arch is ~4 mm, not 0.39 mm`, () => {
+			const lastHandle = fixture.handles[fixture.handles.length - 1];
+			assert.ok(lastHandle);
 			const { archPortion } = archPortionOfClosed(
 				cornerstonePolyline(fixture.handles, true),
-				// biome-ignore lint/style/noNonNullAssertion: automated suppression
-				fixture.handles[fixture.handles.length - 1]!,
+				lastHandle,
 			);
 			const built = reconstruction(fixture.handles);
 			const deviationMm = maxDeviationMm(built.curve, archPortion);
-			// ~16 CBCT voxels at 0.25 mm. The R2 handoff said "under two voxels".
 			assert.ok(
 				deviationMm > 3.5 && deviationMm < 4.5,
 				`max deviation from the seen arch ${deviationMm.toFixed(4)} mm`,
@@ -407,12 +379,6 @@ describe("cost of not sampling the polyline, against the curve that exists", () 
 		});
 
 		test(`${fixture.name}: the withdrawn 0.39 mm figure is the baseline's vertex spacing`, () => {
-			// Why the R2 number was small: it was column->nearest-VERTEX against the
-			// open spline. That metric has a floor of half the baseline's own vertex
-			// spacing (~0.36 mm here) no matter how well the curves agree, and against
-			// SEGMENTS the same pair of curves agree to ~0.017 mm. So the withdrawn
-			// figure was ~20x too pessimistic about a baseline that was itself ~300x
-			// too optimistic. Both errors are recorded, neither is repeated.
 			const open = cornerstonePolyline(fixture.handles, false);
 			const built = reconstruction(fixture.handles);
 			const vertexMm = maxVertexDeviationMm(built.curve, open);
@@ -443,11 +409,9 @@ describe("the measurement itself, printed so it can be quoted", () => {
 		]) {
 			const closed = cornerstonePolyline(fixture.handles, true);
 			const open = cornerstonePolyline(fixture.handles, false);
-			const { archPortion, splitIndex } = archPortionOfClosed(
-				closed,
-				// biome-ignore lint/style/noNonNullAssertion: automated suppression
-				fixture.handles[fixture.handles.length - 1]!,
-			);
+			const lastHandle = fixture.handles[fixture.handles.length - 1];
+			assert.ok(lastHandle);
+			const { archPortion, splitIndex } = archPortionOfClosed(closed, lastHandle);
 			const seenMm = polylineLengthMm(archPortion);
 			const built = reconstruction(fixture.handles);
 			const closedTotalMm = polylineLengthMm(closed);
@@ -470,10 +434,11 @@ describe("the measurement itself, printed so it can be quoted", () => {
 				].join("\n    "),
 			);
 		}
+		const ellipseEnd = ELLIPSE_HANDLES[6];
+		assert.ok(ellipseEnd);
 		const { archPortion } = archPortionOfClosed(
 			cornerstonePolyline(ELLIPSE_HANDLES, true),
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			ELLIPSE_HANDLES[6]!,
+			ellipseEnd,
 		);
 		lines.push(
 			[
@@ -484,20 +449,21 @@ describe("the measurement itself, printed so it can be quoted", () => {
 			].join("\n    "),
 		);
 		const digest = lines.join("\n  ");
-		console.log(`  ${digest}`);
-		assert.ok(digest.length > 0);
+		assert.equal(digest.includes("archHandles(7)  handles=7"), true);
+		assert.equal(digest.includes("TRACED_ARCH    handles="), true);
+		assert.equal(digest.includes("closed pts=148 split=126"), true);
+		assert.equal(digest.includes("analytic semi-ellipse a=28 b=30"), true);
+		assert.equal(digest.includes("analytic len=91.13"), true);
 	});
 });
 
 describe("the reconstruction is closer to the true arch than what cornerstone draws", () => {
-	// The measurement R2 never took, and the reason the geometry is NOT to be
-	// churned: on the fixture whose true arch is known analytically, the
-	// control-point interpolation beats the closed rendering by ~6x.
 	test("max deviation from the analytic semi-ellipse: reconstruction << closed rendering", () => {
+		const ellipseEnd = ELLIPSE_HANDLES[6];
+		assert.ok(ellipseEnd);
 		const { archPortion } = archPortionOfClosed(
 			cornerstonePolyline(ELLIPSE_HANDLES, true),
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			ELLIPSE_HANDLES[6]!,
+			ellipseEnd,
 		);
 		const built = reconstruction(ELLIPSE_HANDLES);
 
@@ -520,10 +486,11 @@ describe("the reconstruction is closer to the true arch than what cornerstone dr
 
 	test("arc length: the closed rendering overshoots the true arch, the reconstruction does not", () => {
 		const analyticMm = polylineLengthMm(ANALYTIC_ARCH);
+		const ellipseEnd = ELLIPSE_HANDLES[6];
+		assert.ok(ellipseEnd);
 		const { archPortion } = archPortionOfClosed(
 			cornerstonePolyline(ELLIPSE_HANDLES, true),
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			ELLIPSE_HANDLES[6]!,
+			ellipseEnd,
 		);
 		const closedMm = polylineLengthMm(archPortion);
 		const builtMm = reconstruction(ELLIPSE_HANDLES).lengthMm;

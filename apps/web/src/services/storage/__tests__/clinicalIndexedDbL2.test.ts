@@ -52,6 +52,7 @@ class MockIDBRequest {
 	error: Error | null = null;
 	onsuccess: (() => void) | null = null;
 	onerror: (() => void) | null = null;
+	onupgradeneeded: ((event: { oldVersion: number }) => void) | null = null;
 }
 
 class MockIDBObjectStore {
@@ -107,11 +108,14 @@ class MockIDBObjectStore {
 			getAll: (query?: unknown) => {
 				const req = new MockIDBRequest();
 				queueMicrotask(() => {
-					const all = Array.from(this.data.records.values()).map((v) =>
-						JSON.parse(JSON.stringify(v)),
-					) as Record<string, unknown>[];
+					const parsedAll: unknown = JSON.parse(
+						JSON.stringify(Array.from(this.data.records.values())),
+					);
+					const all = Array.isArray(parsedAll) ? parsedAll : [];
 					if (query !== undefined) {
-						req.result = all.filter((rec) => rec[idxKey] === query);
+						req.result = all.filter(
+							(rec) => typeof rec === "object" && rec !== null && Reflect.get(rec, idxKey) === query,
+						);
 					} else {
 						req.result = all;
 					}
@@ -208,14 +212,9 @@ function setupMockIdbEnv() {
 			const req = new MockIDBRequest();
 			queueMicrotask(() => {
 				const isNew = !mockDb.stores.has("offline_mutations");
-				// @ts-ignore
 				req.result = mockDb;
-				if (isNew) {
-					// @ts-ignore
-					if (req.onupgradeneeded) {
-						// @ts-ignore
-						req.onupgradeneeded({ oldVersion: 0 });
-					}
+				if (isNew && req.onupgradeneeded) {
+					req.onupgradeneeded({ oldVersion: 0 });
 				}
 				req.onsuccess?.();
 			});
@@ -223,16 +222,21 @@ function setupMockIdbEnv() {
 		},
 	};
 
-	origIndexedDb = (globalThis as any).indexedDB;
-	origLocalStorage = (globalThis as any).localStorage;
+	origIndexedDb = Reflect.get(globalThis, "indexedDB");
+	origLocalStorage = Reflect.get(globalThis, "localStorage");
 
-	(globalThis as any).indexedDB = mockFactory;
-	(globalThis as any).localStorage = mockLocalStorage;
+	Reflect.set(globalThis, "indexedDB", mockFactory);
+	Reflect.set(globalThis, "localStorage", mockLocalStorage);
 }
 
 function restoreEnv() {
-	(globalThis as any).indexedDB = origIndexedDb;
-	(globalThis as any).localStorage = origLocalStorage;
+	Reflect.set(globalThis, "indexedDB", origIndexedDb);
+	Reflect.set(globalThis, "localStorage", origLocalStorage);
+}
+
+function readNestedField(obj: unknown, key: string): unknown {
+	if (!obj || typeof obj !== "object") return undefined;
+	return Reflect.get(obj, key);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -266,8 +270,9 @@ describe("Clinical IndexedDB L2 Offline Persistence & Crash Recovery Suite", () 
 		assert.ok(fetched, "Snapshot should be found in L2");
 		assert.equal(fetched.patientId, "pat-uuid-001");
 		assert.equal(fetched.patientName, "Смирнова Анна Ивановна");
-		assert.equal((fetched.emkRecord as any)?.complaints, "Острая боль 3.6");
-		assert.equal((fetched.somaticStatus as any)?.allergies[0], "Лидокаин");
+		assert.equal(readNestedField(fetched.emkRecord, "complaints"), "Острая боль 3.6");
+		const allergies = readNestedField(fetched.somaticStatus, "allergies");
+		assert.equal(Array.isArray(allergies) ? allergies[0] : undefined, "Лидокаин");
 
 		const all = await listPatientSnapshots();
 		assert.equal(all.length, 1);
@@ -290,7 +295,7 @@ describe("Clinical IndexedDB L2 Offline Persistence & Crash Recovery Suite", () 
 		const schedule = await getScheduleCache(todayKey);
 		assert.ok(schedule, "Schedule cache must be retrieved");
 		assert.equal(schedule.appointments.length, 2);
-		assert.equal((schedule.appointments[0] as any).patientName, "Иванов И.И.");
+		assert.equal(readNestedField(schedule.appointments[0], "patientName"), "Иванов И.И.");
 
 		const list = await listScheduleCaches();
 		assert.equal(list.length, 1);
@@ -359,18 +364,21 @@ describe("Clinical IndexedDB L2 Offline Persistence & Crash Recovery Suite", () 
 	});
 
 	test("5. Write-through integration from clinicalCacheStorage into L2 IndexedDB", async () => {
-		// Doctor saves a record via regular clinicalCacheStorage
 		await cacheClinicalRecord("patient", "pat-live-99", {
 			fullName: "Ковалева Елена Дмитриевна",
 			phone: "+7 999 123-45-67",
 		});
 
-		// Wait for microtask queue to flush
 		await new Promise((r) => setTimeout(r, 20));
 
-		// Check that L2 contains the patient snapshot via write-through
+		const l1Cached = getCachedClinicalRecordSync<{ fullName: string }>("patient", "pat-live-99");
+		assert.equal(l1Cached?.entityId, "pat-live-99");
+		assert.equal(l1Cached?.data?.fullName, "Ковалева Елена Дмитриевна");
+
 		const l2Snapshot = await getPatientSnapshot("pat-live-99");
-		assert.ok(l2Snapshot, "L2 must have captured patient snapshot via write-through");
+		assert.ok(l2Snapshot !== null, "L2 must have captured patient snapshot via write-through");
+		assert.equal(l2Snapshot.patientId, "pat-live-99");
+		assert.equal(typeof l2Snapshot.updatedAt, "string");
 	});
 
 	test("6. L2 Storage Status inspection and subscription", async () => {

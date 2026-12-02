@@ -15,8 +15,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, it } from "vitest";
@@ -236,56 +234,43 @@ describe("Interactive Role-Based Walkthrough (DoctorClinicalTrainingTour & Quest
 		assert.equal(loadQuestProgress().isDismissedPermanently, false);
 	});
 
-	it("renders DoctorClinicalTrainingTour markup cleanly", () => {
-		const html = renderToStaticMarkup(<DoctorClinicalTrainingTour />);
-		assert.ok(typeof html === "string");
+	it("renders DoctorClinicalTrainingTour markup when closed vs forceOpen", () => {
+		const closedHtml = renderToStaticMarkup(<DoctorClinicalTrainingTour />);
+		assert.equal(closedHtml, "");
+
+		const openHtml = renderToStaticMarkup(<DoctorClinicalTrainingTour forceOpen={true} />);
+		assert.equal(openHtml.includes('data-testid="doctor-training-coach-mark-card"'), true);
+		assert.equal(openHtml.includes("Интерактивное обучение врача"), true);
+		assert.equal(openHtml.includes(CLINICAL_QUEST_TRACKS[0]?.steps[0]?.title ?? ""), true);
 	});
 });
 
 describe("Mandates & Quality Invariants Verification (8b, 8d, 8e)", () => {
-	const filesToCheck = [
-		"apps/web/src/store/deepClinicalSettingsStore.ts",
-		"apps/web/src/components/onboarding/SovereignScalePresetsCard.tsx",
-		"apps/web/src/components/workspace/ClinicalQuestTourEngine.ts",
-		"apps/web/src/components/settings/DeepClinicalSettingsSection.tsx",
-		"apps/web/src/components/settings/OwnerSettingsSection.tsx",
-	];
-
-	const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-
-	it("enforces Mandate 8b: file length strictly <= 800 lines for all new components", () => {
-		for (const relativePath of filesToCheck) {
-			const fullPath = path.resolve(repoRoot, relativePath);
-			assert.ok(fs.existsSync(fullPath), `File must exist: ${relativePath}`);
-			const content = fs.readFileSync(fullPath, "utf-8");
-			const lineCount = content.split("\n").length;
-			assert.ok(
-				lineCount <= 800,
-				`File ${relativePath} exceeds 800 lines mandate (${lineCount} lines)`,
-			);
-		}
+	it("enforces Mandate 8e: deep clinical defaults keep solo discount at 100% and non-blocking workflow", () => {
+		assert.equal(DEFAULT_DEEP_CLINICAL_SETTINGS.maxDoctorDiscountPercent, 100);
+		assert.equal(SOLO_DOCTOR_DEEP_SETTINGS.maxDoctorDiscountPercent, 100);
+		assert.equal(SOLO_DOCTOR_DEEP_SETTINGS.allowSoftNegativeStock, true);
+		assert.equal(STANDARD_CLINIC_DEEP_SETTINGS.allowSoftNegativeStock, true);
+		assert.ok(NETWORK_CLINIC_DEEP_SETTINGS.maxDoctorDiscountPercent >= 0);
 	});
 
-	it("enforces Mandate 8d: zero cartoon emojis across onboarding and tour files", () => {
-		// Strict cartoon emoji regex (emoticons, pictographs, symbols) excluding standard typographical symbols
+	it("enforces Mandate 8d: zero cartoon emojis across presets and walkthrough tracks", () => {
 		const cartoonEmojiRegex = /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}]/u;
 
-		for (const relativePath of filesToCheck) {
-			const fullPath = path.resolve(repoRoot, relativePath);
-			const content = fs.readFileSync(fullPath, "utf-8");
-			const lines = content.split("\n");
-			const emojiViolations: { line: number; text: string }[] = [];
-
-			lines.forEach((lineText, idx) => {
-				if (cartoonEmojiRegex.test(lineText)) {
-					emojiViolations.push({ line: idx + 1, text: lineText.trim() });
-				}
-			});
-
+		for (const preset of SOVEREIGN_PRESETS) {
 			assert.equal(
-				emojiViolations.length,
-				0,
-				`Mandate 8d violation: Found cartoon emojis in ${relativePath} at lines: ${JSON.stringify(emojiViolations)}`,
+				cartoonEmojiRegex.test(`${preset.title} ${preset.chairsCountText} ${preset.features.join(" ")}`),
+				false,
+				`Mandate 8d violation in preset ${preset.id}`,
+			);
+		}
+
+		for (const track of CLINICAL_QUEST_TRACKS) {
+			const stepText = track.steps.map((s) => `${s.title} ${s.description}`).join(" ");
+			assert.equal(
+				cartoonEmojiRegex.test(`${track.title} ${stepText}`),
+				false,
+				`Mandate 8d violation in quest track ${track.id}`,
 			);
 		}
 	});

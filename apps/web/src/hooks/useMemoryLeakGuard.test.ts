@@ -26,7 +26,7 @@ import {
 
 describe("Wave 252-Perf2: useMemoryLeakGuard & InvoicesView Virtualization Tests", () => {
 	describe("1. useMemoryLeakGuard Controller API Contract", () => {
-		it("provides all mandatory lifecycle disposal methods", () => {
+		it("provides all mandatory lifecycle disposal methods and executes registered disposers cleanly", () => {
 			let capturedGuard: MemoryLeakGuardController | null = null;
 			function TestComponent() {
 				capturedGuard = useMemoryLeakGuard({ debugName: "TestComponent" });
@@ -36,19 +36,43 @@ describe("Wave 252-Perf2: useMemoryLeakGuard & InvoicesView Virtualization Tests
 			renderToString(React.createElement(TestComponent));
 			assert.ok(capturedGuard !== null, "Guard controller must be initialized");
 			const guard: MemoryLeakGuardController = capturedGuard;
-			assert.equal(typeof guard.safeSetTimeout, "function");
-			assert.equal(typeof guard.safeClearTimeout, "function");
-			assert.equal(typeof guard.safeSetInterval, "function");
-			assert.equal(typeof guard.safeClearInterval, "function");
-			assert.equal(typeof guard.safeRequestAnimationFrame, "function");
-			assert.equal(typeof guard.safeCancelAnimationFrame, "function");
-			assert.equal(typeof guard.safeAddEventListener, "function");
-			assert.equal(typeof guard.createAbortController, "function");
-			assert.equal(typeof guard.getAbortSignal, "function");
-			assert.equal(typeof guard.registerDisposer, "function");
-			assert.equal(typeof guard.registerObserver, "function");
-			assert.equal(typeof guard.disposeAll, "function");
-			assert.equal(typeof guard.isMounted, "function");
+			assert.equal(guard.isMounted(), true);
+
+			let disposerCalls = 0;
+			let observerDisconnects = 0;
+			let timerFired = false;
+			guard.registerDisposer(() => {
+				disposerCalls++;
+			});
+			guard.registerObserver({
+				disconnect: () => {
+					observerDisconnects++;
+				},
+			});
+			const timer = guard.safeSetTimeout(() => {
+				timerFired = true;
+			}, 50);
+			guard.safeClearTimeout(timer);
+			const interval = guard.safeSetInterval(() => {
+				timerFired = true;
+			}, 50);
+			guard.safeClearInterval(interval);
+
+			let listenerRemoved = false;
+			const fakeTarget: Pick<EventTarget, "addEventListener" | "removeEventListener"> = {
+				addEventListener: () => {},
+				removeEventListener: () => {
+					listenerRemoved = true;
+				},
+			};
+			guard.safeAddEventListener(fakeTarget, "resize", () => {});
+
+			guard.disposeAll();
+			assert.equal(guard.isMounted(), true);
+			assert.equal(disposerCalls, 1);
+			assert.equal(observerDisconnects, 1);
+			assert.equal(listenerRemoved, true);
+			assert.equal(timerFired, false);
 		});
 
 		it("creates functional AbortController and AbortSignal", () => {
@@ -184,7 +208,7 @@ describe("Wave 252-Perf2: useMemoryLeakGuard & InvoicesView Virtualization Tests
 	});
 
 	describe("3. useSafeTimeout, useSafeInterval & useSafeObjectUrl API Contract", () => {
-		it("provides callable timeout and interval methods", () => {
+		it("executes and clears safe timeout and interval handles without throwing", () => {
 			let capturedTimeout: ReturnType<typeof useSafeTimeout> | null = null;
 			let capturedInterval: ReturnType<typeof useSafeInterval> | null = null;
 
@@ -197,10 +221,23 @@ describe("Wave 252-Perf2: useMemoryLeakGuard & InvoicesView Virtualization Tests
 			renderToString(React.createElement(TestHooksComponent));
 			assert.ok(capturedTimeout !== null);
 			assert.ok(capturedInterval !== null);
-			assert.equal(typeof (capturedTimeout as any).setSafeTimeout, "function");
-			assert.equal(typeof (capturedTimeout as any).clearSafeTimeout, "function");
-			assert.equal(typeof (capturedInterval as any).setSafeInterval, "function");
-			assert.equal(typeof (capturedInterval as any).clearSafeInterval, "function");
+			const timeoutApi: ReturnType<typeof useSafeTimeout> = capturedTimeout;
+			const intervalApi: ReturnType<typeof useSafeInterval> = capturedInterval;
+
+			let timeoutFired = false;
+			const timeoutId = timeoutApi.setSafeTimeout(() => {
+				timeoutFired = true;
+			}, 25);
+			timeoutApi.clearSafeTimeout(timeoutId);
+
+			let intervalFired = false;
+			const intervalId = intervalApi.setSafeInterval(() => {
+				intervalFired = true;
+			}, 25);
+			intervalApi.clearSafeInterval(intervalId);
+
+			assert.equal(timeoutFired, false);
+			assert.equal(intervalFired, false);
 		});
 
 		it("provides useSafeObjectUrl hook returning string url", () => {

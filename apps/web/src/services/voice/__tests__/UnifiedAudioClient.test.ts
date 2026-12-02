@@ -89,35 +89,45 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 			visitId: "visit-1",
 		});
 
-		assert.doesNotThrow(() => {
-			client.updateContext({
-				patientId: "patient-2",
-				visitId: "visit-2",
-				specialty: "surgery",
-				adminSecret: "secret-abc",
-			});
+		client.updateContext({
+			patientId: "patient-2",
+			visitId: "visit-2",
+			specialty: "surgery",
+			adminSecret: "secret-abc",
 		});
+		client.setDspProfile("endo_precision");
+
+		const internalOptions: unknown = Reflect.get(client, "options");
+		assert.ok(internalOptions && typeof internalOptions === "object");
+		assert.strictEqual(Reflect.get(internalOptions, "patientId"), "patient-2");
+		assert.strictEqual(Reflect.get(internalOptions, "visitId"), "visit-2");
+		assert.strictEqual(Reflect.get(internalOptions, "specialty"), "surgery");
+		assert.strictEqual(Reflect.get(internalOptions, "adminSecret"), "secret-abc");
+		assert.strictEqual(client.getDspProfile(), "endo_precision");
 
 		client.dispose();
 	});
 
 	it("clears accumulated transcript and draft without throwing", () => {
 		const client = new UnifiedAudioClient();
-		assert.doesNotThrow(() => {
-			client.clearTranscript();
-		});
+		client.clearTranscript();
 		assert.strictEqual(client.getTranscript(), "");
 		assert.strictEqual(client.getInterimText(), "");
+		assert.strictEqual(client.getState(), "idle");
 		client.dispose();
 	});
 
 	it("safely handles cancel and stop operations", async () => {
 		const client = new UnifiedAudioClient();
-		assert.doesNotThrow(() => {
-			client.cancel();
-		});
+		client.bufferPcmChunk(new Int16Array([120, -120, 300]), 0.4);
+		assert.strictEqual(client.getBufferedPcmChunksCount(), 1);
+		client.cancel();
+		assert.strictEqual(client.getState(), "idle");
+		assert.strictEqual(client.getInterimText(), "");
+
 		const result = await client.stop();
-		assert.strictEqual(typeof result, "string");
+		assert.strictEqual(result, "");
+		assert.strictEqual(client.getState(), "idle");
 		client.dispose();
 	});
 
@@ -233,17 +243,22 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 			close() {}
 		}
 
-		(globalThis as { window?: unknown }).window = {
+		Reflect.set(globalThis, "window", {
 			location: { protocol: "http:", host: "127.0.0.1:5173" },
-		};
-		(globalThis as { WebSocket?: unknown }).WebSocket = FakeWs;
-		globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
-			ticketHeaders = (init?.headers ?? {}) as Record<string, string>;
+		});
+		Reflect.set(globalThis, "WebSocket", FakeWs);
+		const mockFetch: typeof fetch = async (_url: RequestInfo | URL, init?: RequestInit) => {
+			const normalized: Record<string, string> = {};
+			new Headers(init?.headers ?? {}).forEach((val, key) => {
+				normalized[key] = val;
+			});
+			ticketHeaders = normalized;
 			return new Response(JSON.stringify({ data: { ok: true, ticket: "ws-ticket-xyz" } }), {
 				status: 200,
 				headers: { "Content-Type": "application/json" },
 			});
-		}) as typeof fetch;
+		};
+		globalThis.fetch = mockFetch;
 
 		try {
 			const queue = new VoiceOfflineQueue({ autoSyncIntervalMs: 0 });
@@ -271,17 +286,18 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 			const transport = new AudioStreamTransport(host);
 			const ok = await transport.startGeminiLiveWs();
 			assert.strictEqual(ok, true);
-			assert.ok(Boolean(ticketHeaders["Idempotency-Key"]));
-			assert.ok(connectedUrl.includes("/api/speech/live?ticket=ws-ticket-xyz"));
-			const initPayload = JSON.parse(sentFrames[0] || "{}") as Record<string, unknown>;
-			assert.strictEqual(initPayload.type, "session_init");
-			assert.strictEqual(initPayload.ticket, "ws-ticket-xyz");
-			assert.strictEqual(initPayload.adminSecret, undefined);
+			assert.strictEqual(Boolean(ticketHeaders["idempotency-key"]), true);
+			assert.strictEqual(connectedUrl.includes("/api/speech/live?ticket=ws-ticket-xyz"), true);
+			const parsedInit: unknown = JSON.parse(sentFrames[0] || "{}");
+			assert.ok(parsedInit && typeof parsedInit === "object");
+			assert.strictEqual(Reflect.get(parsedInit, "type"), "session_init");
+			assert.strictEqual(Reflect.get(parsedInit, "ticket"), "ws-ticket-xyz");
+			assert.strictEqual(Reflect.get(parsedInit, "adminSecret"), undefined);
 			transport.cleanupBackend();
 			queue.dispose();
 		} finally {
-			(globalThis as { window?: unknown }).window = origWindow;
-			(globalThis as { WebSocket?: unknown }).WebSocket = origWebSocket;
+			Reflect.set(globalThis, "window", origWindow);
+			Reflect.set(globalThis, "WebSocket", origWebSocket);
 			globalThis.fetch = origFetch;
 		}
 	});

@@ -1,37 +1,51 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	CHANNEL_CONFIGS,
 	CLINICAL_QUICK_REPLIES,
 	ChannelConversationList,
-	LinkPatientModal,
 	OmnichannelOperatorDesk,
-	OmnichannelOperatorDeskView,
-	OperatorInputBar,
-	OperatorMessageStream,
-	QuickBookingModal,
 	QuickRepliesDrawer,
 	SOURCE_BADGE_CONFIG,
 	getSourceBadgeInfo,
-	useOmnichannelOperatorDesk,
 } from "../components/chat/OmnichannelOperatorDesk";
 import type { InboxConversation } from "../components/chat/OmnichannelOperatorDesk";
 
 describe("OmnichannelOperatorDesk Safe Monolith Decomposition", () => {
-	it("re-exports all required types, constants and components from the canonical facade", () => {
-		assert.equal(typeof OmnichannelOperatorDesk, "function");
-		assert.equal(typeof OmnichannelOperatorDeskView, "function");
-		assert.equal(typeof ChannelConversationList, "function");
-		assert.equal(typeof OperatorMessageStream, "function");
-		assert.equal(typeof QuickRepliesDrawer, "function");
-		assert.equal(typeof OperatorInputBar, "function");
-		assert.equal(typeof QuickBookingModal, "function");
-		assert.equal(typeof LinkPatientModal, "function");
-		assert.equal(typeof useOmnichannelOperatorDesk, "function");
-		assert.equal(typeof getSourceBadgeInfo, "function");
-		assert.ok(SOURCE_BADGE_CONFIG);
-		assert.ok(CHANNEL_CONFIGS);
-		assert.ok(Array.isArray(CLINICAL_QUICK_REPLIES));
+	it("renders OmnichannelOperatorDesk, ChannelConversationList, and QuickRepliesDrawer with canonical controls", () => {
+		const deskHtml = renderToStaticMarkup(React.createElement(OmnichannelOperatorDesk));
+		assert.equal(deskHtml.length > 0, true);
+		assert.equal(deskHtml.includes("NaN"), false);
+
+		const drawerHtml = renderToStaticMarkup(
+			React.createElement(QuickRepliesDrawer, { onSelectReply: () => {} }),
+		);
+		assert.equal(drawerHtml.includes("Ждём на приём"), true);
+		assert.equal(drawerHtml.includes("Схема проезда"), true);
+
+		const convListHtml = renderToStaticMarkup(
+			React.createElement(ChannelConversationList, {
+				conversations: [],
+				filteredConversations: [],
+				selectedKey: null,
+				isLoadingList: false,
+				channelFilter: "all",
+				statusFilter: "all",
+				searchQuery: "",
+				isMobileThreadOpen: false,
+				onSelectConversation: () => {},
+				onRefresh: () => {},
+				onSetChannelFilter: () => {},
+				onSetStatusFilter: () => {},
+				onSetSearchQuery: () => {},
+			}),
+		);
+		assert.equal(convListHtml.length > 0, true);
+		assert.equal(Object.keys(SOURCE_BADGE_CONFIG).length > 0, true);
+		assert.equal(Object.keys(CHANNEL_CONFIGS).length > 0, true);
+		assert.equal(Array.isArray(CLINICAL_QUICK_REPLIES), true);
 	});
 
 	it("correctly identifies channel badges and source metadata in getSourceBadgeInfo", () => {
