@@ -25,13 +25,13 @@ export function WhatsAppMessageBubble({ msg }: WhatsAppMessageBubbleProps) {
 			<div
 				className={`min-w-0 break-words max-w-[85%] sm:max-w-[75%] px-4 py-2.5 rounded-2xl shadow-sm text-xs sm:text-sm font-normal leading-relaxed ${
 					isClinic
-						? "bg-[var(--teal,#0d9488)] text-white rounded-tr-sm border border-[var(--teal-dark,#0f766e)]"
+						? "bg-[var(--primary)] text-white rounded-tr-sm border border-[var(--primary-strong,var(--primary))]"
 						: "bg-[var(--paper-soft)] text-[var(--ink)] rounded-tl-sm border border-[var(--line)]"
 				}`}
 			>
 				{/* Sender name on incoming message */}
 				{!isClinic && msg.senderName && (
-					<div className="font-bold text-[10px] uppercase tracking-wider text-[var(--teal)] mb-1">
+					<div className="font-bold text-[11px] text-[var(--primary)] mb-1">
 						{msg.senderName}
 					</div>
 				)}

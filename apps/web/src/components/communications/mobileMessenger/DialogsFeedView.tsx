@@ -1,5 +1,6 @@
 import React from "react";
 import { MessageSquare, Search, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { DialogItemRow } from "./DialogItemRow";
 import type { ChannelFilter, MobilePatientDialogSummary } from "./types";
 
@@ -29,25 +30,42 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 							value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} autoFocus
 						/>
 						{searchQuery && (
-							<button type="button" onClick={() => setSearchQuery("")} className="p-1 text-[var(--muted)] hover:text-[var(--ink)]">
-								<X size={14} />
-							</button>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setSearchQuery("")}
+								aria-label="Очистить поиск"
+								className="!px-1.5"
+							>
+								<X className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						)}
 					</div>
 				</div>
 			)}
 
 			<div className="mobile-channels-filter-strip" role="toolbar" aria-label="Фильтр каналов">
-				<button type="button" className={`mobile-filter-chip ${channelFilter === "all" ? "active" : ""}`} onClick={() => setChannelFilter("all")}>
+				<DenteButton
+					type="button"
+					variant={channelFilter === "all" ? "secondary" : "ghost"}
+					size="sm"
+					className={`mobile-filter-chip ${channelFilter === "all" ? "active" : ""}`}
+					onClick={() => setChannelFilter("all")}
+				>
 					Все каналы
-				</button>
+				</DenteButton>
 				{(["whatsapp", "telegram", "sms"] as const).map((ch) => (
-					<button
-						key={ch} type="button" className={`mobile-filter-chip ${channelFilter === ch ? "active" : ""}`}
+					<DenteButton
+						key={ch}
+						type="button"
+						variant={channelFilter === ch ? "secondary" : "ghost"}
+						size="sm"
+						className={`mobile-filter-chip ${channelFilter === ch ? "active" : ""}`}
 						onClick={() => setChannelFilter(ch)}
 					>
 						<span>{ch === "whatsapp" ? "WhatsApp" : ch === "telegram" ? "Telegram" : "SMS"}</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 

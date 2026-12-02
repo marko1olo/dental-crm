@@ -4,8 +4,11 @@
  */
 
 import React from "react";
+import { X } from "lucide-react";
 import { type AdvertisingChannelMetric, kopecksToRubles } from "@dental/shared";
 import type { RomiFieldKey } from "./MarketingRomiTableRow.js";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteBadge } from "../ui/DenteBadge";
 
 export interface MarketingRomiMobileCardProps {
 	readonly metric: AdvertisingChannelMetric;
@@ -26,13 +29,13 @@ export function MarketingRomiMobileCard({
 	const patientsVal = getInputValue(metric.id, "patients", metric.primaryPatientsCount.toString());
 	const revVal = getInputValue(metric.id, "revenueRub", kopecksToRubles(metric.revenueKopecks).toString());
 
-	const badgeCls =
+	const badgeTone =
 		metric.romiStatus === "organic"
-			? "organic"
+			? "info"
 			: metric.romiStatus === "super_profitable" || metric.romiStatus === "profitable"
-				? "positive"
+				? "success"
 				: metric.romiStatus === "loss"
-					? "negative"
+					? "danger"
 					: "neutral";
 
 	return (
@@ -45,16 +48,16 @@ export function MarketingRomiMobileCard({
 					</div>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
-					<span className={`romi-badge ${badgeCls}`}>ROMI: {metric.romiFormatted}</span>
-					<button
-						type="button"
+					<DenteBadge tone={badgeTone} className="tabular-nums font-mono">ROMI: {metric.romiFormatted}</DenteBadge>
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onRemoveChannel(metric.id)}
-						className="romi-delete-btn min-w-[36px] min-h-[36px] flex items-center justify-center"
+						className="romi-delete-btn max-md:min-w-[44px] max-md:min-h-[44px] !px-0"
 						title={`Удалить ${metric.nameRu}`}
 						aria-label={`Удалить ${metric.nameRu}`}
-					>
-						×
-					</button>
+						leftIcon={<X className="w-4 h-4" />}
+					/>
 				</div>
 			</div>
 

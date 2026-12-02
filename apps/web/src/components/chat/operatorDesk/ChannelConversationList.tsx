@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { formatPatientInitials, formatPhoneDisplay, getAvatarColor } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 import { CHANNEL_CONFIGS, getSourceBadgeInfo } from "./constants";
 import type { BotChannel, InboxConversation } from "./types";
 
@@ -64,14 +65,17 @@ export function ChannelConversationList({
 						</div>
 					</div>
 					<div className="flex items-center gap-1">
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={onRefresh}
-							className="p-1.5 rounded-lg text-[var(--muted,#64748b)] hover:bg-[var(--line,#e2e8f0)] transition-colors cursor-pointer"
+							className="text-[var(--ink-muted)]"
 							title="Обновить список диалогов"
+							aria-label="Обновить список диалогов"
 						>
 							<RefreshCw size={14} className={isLoadingList ? "animate-spin" : ""} />
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -86,14 +90,16 @@ export function ChannelConversationList({
 						className="dente-search-input"
 					/>
 					{searchQuery && (
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={() => onSetSearchQuery("")}
-							className="dente-search-clear"
+							className="dente-search-clear h-6 min-h-0 px-1"
 							aria-label="Очистить поиск"
 						>
 							<X size={13} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 
@@ -103,53 +109,61 @@ export function ChannelConversationList({
 						const isSel = channelFilter === ch;
 						const cfg = ch === "all" ? null : CHANNEL_CONFIGS[ch];
 						return (
-							<button
+							<DenteButton
 								key={ch}
+								variant={isSel ? "secondary" : "ghost"}
+								size="sm"
 								type="button"
 								onClick={() => onSetChannelFilter(ch)}
-								className={`dente-segmented-item flex-1 ${isSel ? "active" : ""}`}
+								className={`dente-segmented-item flex-1 h-7 min-h-0 ${isSel ? "active" : ""}`}
 								data-active={isSel}
 							>
 								{ch === "all" ? "Все" : cfg?.name}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 
 				{/* Status Sub-filter: All / Intercepted / Bot */}
 				<div className="dente-filter-chips">
-					<button
+					<DenteButton
+						variant={statusFilter === "all" ? "secondary" : "ghost"}
+						size="sm"
 						type="button"
 						onClick={() => onSetStatusFilter("all")}
-						className={`dente-filter-chip ${
+						className={`dente-filter-chip h-7 min-h-0 ${
 							statusFilter === "all" ? "active" : ""
 						}`}
 						data-active={statusFilter === "all"}
 					>
 						Все ({conversations.length})
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant={statusFilter === "intercepted" ? "secondary" : "ghost"}
+						size="sm"
 						type="button"
 						onClick={() => onSetStatusFilter("intercepted")}
-						className={`dente-filter-chip flex items-center gap-1.5 ${
+						className={`dente-filter-chip h-7 min-h-0 ${
 							statusFilter === "intercepted" ? "active" : ""
 						}`}
 						data-active={statusFilter === "intercepted"}
 					>
 						<UserCheck size={13} />
 						<span>Перехвачен</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant={statusFilter === "bot" ? "secondary" : "ghost"}
+						size="sm"
 						type="button"
 						onClick={() => onSetStatusFilter("bot")}
-						className={`dente-filter-chip flex items-center gap-1.5 ${
+						className={`dente-filter-chip h-7 min-h-0 ${
 							statusFilter === "bot" ? "active" : ""
 						}`}
 						data-active={statusFilter === "bot"}
 					>
 						<Bot size={13} />
 						<span>Отвечает бот</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -168,14 +182,16 @@ export function ChannelConversationList({
 						const avatarCol = getAvatarColor(conv.patientName);
 
 						return (
-							<button
+							<DenteButton
 								key={conv.key}
+								variant="ghost"
+								size="md"
 								type="button"
 								onClick={() => onSelectConversation(conv.key)}
-								className={`w-full text-left p-3 transition-all flex items-start gap-3 cursor-pointer ${
+								className={`w-full h-auto min-h-0 rounded-none justify-start text-left p-3 items-start gap-3 ${
 									isSelected
-										? "bg-[var(--paper,#ffffff)] shadow-xs border-l-4 border-l-teal-600"
-										: "hover:bg-[var(--line,#f1f5f9)]/50"
+										? "bg-[var(--paper)] shadow-xs border-l-4 border-l-[var(--primary)]"
+										: "hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`conv-item-${conv.key}`}
 							>
@@ -188,7 +204,7 @@ export function ChannelConversationList({
 										{initials}
 									</div>
 									<span
-										className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded text-[8px] font-black uppercase text-white shadow-xs border border-white dark:border-slate-800"
+										className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded text-[8px] font-bold text-white shadow-xs border border-[var(--paper)]"
 										style={{ backgroundColor: sourceInfo.color }}
 										title={`Канал: ${sourceInfo.name}`}
 									>
@@ -244,12 +260,12 @@ export function ChannelConversationList({
 									{/* Message Snippet */}
 									<p className="text-[11px] text-[var(--muted,#64748b)] truncate">
 										{conv.lastMessageDirection === "outbound" && (
-											<span className="font-semibold text-teal-600 mr-1">Вы:</span>
+											<span className="font-semibold text-[var(--primary)] mr-1">Вы:</span>
 										)}
 										{conv.lastMessage}
 									</p>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})
 				)}

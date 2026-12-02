@@ -1,6 +1,7 @@
 import React from "react";
 import { CLINICAL_TASK_PRESETS } from "../clinicalTasksPresets";
 import type { ClinicalTaskPreset } from "../clinicalTasksTypes";
+import { DenteButton } from "../../ui";
 
 export interface ClinicalTasksPresetsBarProps {
 	readonly onCreatePresetTask: (preset: ClinicalTaskPreset) => void;
@@ -10,57 +11,22 @@ export const ClinicalTasksPresetsBar: React.FC<ClinicalTasksPresetsBarProps> = (
 	onCreatePresetTask,
 }) => {
 	return (
-		<div
-			className="clinical-task-presets"
-			style={{
-				marginBottom: "1rem",
-				padding: "0.75rem",
-				background: "var(--paper-soft, #f8fafc)",
-				borderRadius: "8px",
-				border: "1px solid var(--line, #e2e8f0)",
-			}}
-		>
-			<span
-				className="ops-label"
-				style={{
-					display: "block",
-					marginBottom: "0.5rem",
-					fontWeight: 600,
-					fontSize: "0.85rem",
-					color: "var(--ink, #1e293b)",
-				}}
-			>
+		<div className="clinical-task-presets mb-4 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+			<span className="block mb-2 font-semibold text-sm text-[var(--ink)]">
 				Быстрые клинические пресеты:
 			</span>
-			<div
-				className="ops-actions"
-				style={{
-					display: "flex",
-					flexWrap: "wrap",
-					gap: "0.5rem",
-				}}
-			>
+			<div className="flex flex-wrap gap-2">
 				{CLINICAL_TASK_PRESETS.map((preset) => (
-					<button
+					<DenteButton
 						key={preset.id}
-						className="secondary-button"
-						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid={preset.testId}
 						title={preset.hint}
-						disabled={false}
 						onClick={() => void onCreatePresetTask(preset)}
-						style={{
-							fontSize: "0.82rem",
-							minHeight: "36px",
-							padding: "0 0.75rem",
-							borderRadius: "8px",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-						}}
 					>
 						{preset.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

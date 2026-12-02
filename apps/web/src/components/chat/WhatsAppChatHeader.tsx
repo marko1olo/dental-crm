@@ -9,6 +9,7 @@ import {
 	UserCheck,
 	X,
 } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import { WhatsAppPatientSummaryStrip } from "./WhatsAppPatientSummaryStrip";
 
 export interface WhatsAppChatHeaderProps {
@@ -76,14 +77,16 @@ export function WhatsAppChatHeader({
 			<div className="flex items-center justify-between px-4 py-3 bg-[var(--paper-soft)] border-b border-[var(--line)] backdrop-blur-md">
 				<div className="flex items-center gap-3 min-w-0">
 					{onClose && (
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={onClose}
-							className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center transition-colors"
+							className="min-h-[44px] min-w-[44px] text-[var(--ink-muted)]"
 							aria-label="Назад / Закрыть чат"
 						>
 							<ArrowLeft size={18} />
-						</button>
+						</DenteButton>
 					)}
 
 					{/* Patient Avatar */}
@@ -104,7 +107,7 @@ export function WhatsAppChatHeader({
 								{effectiveName}
 							</h3>
 							{isPatient ? (
-								<span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal-light,#2dd4bf)] bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal)]/30 px-1.5 py-0.5 rounded-md">
+								<span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--primary)] bg-[var(--primary-soft)] border border-[var(--primary)]/30 px-1.5 py-0.5 rounded-md">
 									<UserCheck size={11} /> Пациент
 								</span>
 							) : (
@@ -152,47 +155,55 @@ export function WhatsAppChatHeader({
 
 				{/* Header Actions */}
 				<div className="flex items-center gap-1">
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={onRefresh}
 						disabled={isLoading}
-						className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center transition-colors"
+						className="min-h-[44px] min-w-[44px] text-[var(--ink-muted)]"
 						title="Обновить переписку"
 						aria-label="Обновить переписку"
 					>
 						<RefreshCw size={18} className={isLoading ? "animate-spin" : ""} />
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={onToggleSearch}
-						className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center transition-colors"
+						className="min-h-[44px] min-w-[44px] text-[var(--ink-muted)]"
 						title="Поиск по сообщениям"
 						aria-label="Поиск по сообщениям"
 					>
 						<Search size={18} />
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={onCallPatient}
-						className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-transparent text-[var(--teal)] hover:bg-[var(--teal)]/10 inline-flex items-center justify-center transition-colors"
+						className="min-h-[44px] min-w-[44px] text-[var(--primary)] hover:bg-[var(--primary-soft)]"
 						title={`Позвонить пациенту ${formattedPhone}`}
 						aria-label={`Позвонить пациенту ${formattedPhone}`}
 					>
 						<Phone size={18} />
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
+						variant="primary"
+						size="md"
 						type="button"
 						onClick={onLaunchWhatsAppNative}
-						className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] active:scale-95 text-white text-xs font-bold transition-all inline-flex items-center gap-1.5 shadow-sm"
+						className="min-h-[44px]"
 						title="Открыть чат в приложении WhatsApp"
 						aria-label="Открыть в WhatsApp"
 					>
 						<MessageSquare size={15} />
 						<span className="hidden sm:inline">Открыть WhatsApp</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -209,14 +220,16 @@ export function WhatsAppChatHeader({
 							className="dente-search-input w-full text-xs"
 						/>
 						{searchQuery && (
-							<button
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								type="button"
 								onClick={onClearSearch}
-								className="dente-search-clear"
+								className="dente-search-clear h-6 min-h-0 px-1"
 								aria-label="Очистить поиск"
 							>
 								<X size={14} />
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>

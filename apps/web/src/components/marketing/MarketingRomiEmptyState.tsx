@@ -4,6 +4,8 @@
 
 import React from "react";
 import { BarChart3, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteEmptyState } from "../ui/DenteEmptyState";
 
 export interface MarketingRomiEmptyStateProps {
 	readonly onAddChannel: () => void;
@@ -17,41 +19,34 @@ export function MarketingRomiEmptyState({
 	onResetDefaults,
 }: MarketingRomiEmptyStateProps) {
 	return (
-		<div className="romi-empty-container" data-testid="romi-empty-state">
-			<div className="romi-empty-icon-wrap">
-				<BarChart3 className="w-6 h-6 text-[var(--teal)]" aria-hidden="true" />
-			</div>
-			<h4 className="romi-empty-title">Нет данных о расходах по рекламным каналам</h4>
-			<p className="romi-empty-desc">
-				Добавьте используемые каналы привлечения пациентов клиники вручную, синхронизируйте показатели с визитами CRM или загрузите типовой справочник каналов с нулевым балансом.
-			</p>
-			<div className="romi-empty-actions">
-				<button
-					type="button"
-					className="romi-action-btn primary"
-					onClick={onAddChannel}
-				>
-					<Plus className="w-3.5 h-3.5" aria-hidden="true" />
-					Добавить первый канал
-				</button>
-				<button
-					type="button"
-					className="romi-action-btn secondary"
+		<DenteEmptyState
+			icon={<BarChart3 className="w-10 h-10 text-[var(--primary)]" strokeWidth={1.5} />}
+			title="Нет данных о расходах по рекламным каналам"
+			description="Добавьте используемые каналы привлечения пациентов клиники вручную, синхронизируйте показатели с визитами CRM или загрузите типовой справочник каналов с нулевым балансом."
+			actionLabel="Добавить первый канал"
+			onAction={onAddChannel}
+			actionIcon={<Plus className="w-4 h-4" />}
+			className="romi-empty-container"
+		>
+			<div className="flex flex-wrap items-center justify-center gap-2 mt-2" data-testid="romi-empty-state">
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onSyncWithCrm}
+					leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" aria-hidden="true" />
 					Загрузить из CRM
-				</button>
-				<button
-					type="button"
-					className="romi-action-btn secondary"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onResetDefaults}
 					title="Загрузить стандартный справочник каналов с нулевым балансом"
+					leftIcon={<RotateCcw className="w-4 h-4" />}
 				>
-					<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
 					Загрузить типовой шаблон
-				</button>
+				</DenteButton>
 			</div>
-		</div>
+		</DenteEmptyState>
 	);
 }

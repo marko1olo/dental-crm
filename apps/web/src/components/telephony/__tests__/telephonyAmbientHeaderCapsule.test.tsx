@@ -17,7 +17,7 @@ describe("Telephony Ambient Header Capsule & Dynamic Island Suite (Mandates 8e, 
 		assert.ok(html.includes('data-testid="topbar-chairside-telephony-btn"'), "Must render header telephony button");
 		assert.ok(html.includes("h-8") && html.includes("min-h-[32px]"), "Must enforce discreet 32px height");
 		assert.ok(html.includes("bg-emerald-500"), "Must show green online status dot");
-		assert.ok(html.includes("Л1"), "Must display active PBX line");
+		assert.ok(html.includes("Линия 1"), "Must display active PBX line");
 	});
 
 	it("2. TelephonyHeaderCapsule displays active call with timer without blocking UI", () => {

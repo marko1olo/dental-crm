@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, Calendar, Clock, Plus, X } from "lucide-react";
 import type { TaskDeadlineFilter } from "./clinicalTasksTypes";
+import { DenteButton } from "../ui";
 
 export interface ClinicalTasksToolbarProps {
 	readonly deadlineFilter: TaskDeadlineFilter;
@@ -22,6 +23,9 @@ export const ClinicalTasksToolbar: React.FC<ClinicalTasksToolbarProps> = ({
 	isAddingTask,
 	onToggleAddingTask,
 }) => {
+	const chipClass = (active: boolean) =>
+		active ? "border-[var(--primary)] bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "";
+
 	return (
 		<div className="clinical-tasks-hub-header">
 			{/* Чипы фильтрации по срокам выполнения задач */}
@@ -30,66 +34,70 @@ export const ClinicalTasksToolbar: React.FC<ClinicalTasksToolbarProps> = ({
 				role="group"
 				aria-label="Фильтры по срокам задач"
 			>
-				<button
-					type="button"
-					className={`deadline-chip ${deadlineFilter === "all" ? "deadline-chip--active" : ""}`}
+				<DenteButton
+					variant={deadlineFilter === "all" ? "secondary" : "ghost"}
+					size="sm"
+					className={chipClass(deadlineFilter === "all")}
 					data-testid="filter-deadline-all"
 					onClick={() => onSelectDeadlineFilter("all")}
 				>
 					<span>Все</span>
 					<span className="deadline-chip-count">{counts.all}</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
-					className={`deadline-chip ${deadlineFilter === "today" ? "deadline-chip--active" : ""}`}
+				<DenteButton
+					variant={deadlineFilter === "today" ? "secondary" : "ghost"}
+					size="sm"
+					className={chipClass(deadlineFilter === "today")}
 					data-testid="filter-deadline-today"
 					onClick={() => onSelectDeadlineFilter("today")}
+					leftIcon={<Clock className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Clock size={13} />
 					<span>Сегодня</span>
 					<span className="deadline-chip-count">{counts.today}</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
-					className={`deadline-chip ${deadlineFilter === "tomorrow" ? "deadline-chip--active" : ""}`}
+				<DenteButton
+					variant={deadlineFilter === "tomorrow" ? "secondary" : "ghost"}
+					size="sm"
+					className={chipClass(deadlineFilter === "tomorrow")}
 					data-testid="filter-deadline-tomorrow"
 					onClick={() => onSelectDeadlineFilter("tomorrow")}
+					leftIcon={<Calendar className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Calendar size={13} />
 					<span>Завтра</span>
 					<span className="deadline-chip-count">{counts.tomorrow}</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
-					className={`deadline-chip ${
+				<DenteButton
+					variant={deadlineFilter === "overdue" ? "secondary" : "ghost"}
+					size="sm"
+					className={
 						deadlineFilter === "overdue"
-							? "deadline-chip--overdue-active"
+							? "border-[var(--bad-fg)] bg-[var(--bad-bg)] text-[var(--bad-fg)]"
 							: counts.overdue > 0
-								? "deadline-chip--overdue-has-items"
+								? "text-[var(--bad-fg)]"
 								: ""
-					}`}
+					}
 					data-testid="filter-deadline-overdue"
 					onClick={() => onSelectDeadlineFilter("overdue")}
+					leftIcon={counts.overdue > 0 ? <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} /> : undefined}
 				>
-					{counts.overdue > 0 ? <AlertTriangle size={13} /> : null}
 					<span>Просрочено</span>
 					<span className="deadline-chip-count">{counts.overdue}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Кнопка быстрого добавления новой задачи */}
-			<button
-				type="button"
-				className="primary-button tasks-add-btn"
+			<DenteButton
+				variant="primary"
+				size="md"
 				data-testid="btn-add-quick-task"
 				onClick={onToggleAddingTask}
+				leftIcon={isAddingTask ? <X className="w-4 h-4" strokeWidth={1.75} /> : <Plus className="w-4 h-4" strokeWidth={1.75} />}
 			>
-				{isAddingTask ? <X size={14} /> : <Plus size={14} />}
-				<span>{isAddingTask ? "Скрыть форму" : "Новая задача"}</span>
-			</button>
+				{isAddingTask ? "Скрыть форму" : "Новая задача"}
+			</DenteButton>
 		</div>
 	);
 };

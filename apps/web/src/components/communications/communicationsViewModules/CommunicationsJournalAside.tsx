@@ -1,4 +1,5 @@
 import { EmptyState } from "../../EmptyState";
+import { DenteButton } from "../../ui";
 import { CommunicationEventRow } from "../CommunicationEventRow";
 import type { CommunicationEvent, CommunicationsJournalAsideProps } from "./types";
 
@@ -43,12 +44,15 @@ export function CommunicationsJournalAside({
 						))}
 						{journalSlice.hasMore && (
 							<div className="flex justify-center p-2">
-								<button
-									type="button" data-testid="btn-communications-journal-show-more" onClick={onShowMoreJournal}
-									className="min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-all"
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									data-testid="btn-communications-journal-show-more"
+									onClick={onShowMoreJournal}
 								>
 									Показать ещё 40 записей
-								</button>
+								</DenteButton>
 							</div>
 						)}
 					</div>

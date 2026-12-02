@@ -1,5 +1,6 @@
 import { CalendarCheck, Check, Clock, Copy, CreditCard, Send, Shield } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import type {
 	PatientFinancialSummary,
 	PatientLastVisitSummary,
@@ -72,28 +73,30 @@ export function TelephonyDrawerFinancialAndUpcoming({
 								{upcomingAppointment.isToday ? "Сегодня" : upcomingAppointment.isTomorrow ? "Завтра" : upcomingAppointment.formattedDate}
 							</span>
 							{onConfirmAppointment && (
-								<button
+								<DenteButton
+									variant={isAppointmentConfirmed ? "secondary" : "primary"}
+									size="sm"
 									type="button"
 									data-testid="telephony-confirm-appointment-btn"
 									onClick={onConfirmAppointment}
 									aria-busy={isConfirmingAppointment}
-									className={`h-8 px-2.5 max-sm:min-h-[44px] rounded-md text-xs font-medium inline-flex items-center gap-1 transition-all cursor-pointer shadow-xs shrink-0 ${
+									className={`h-8 px-2.5 max-sm:min-h-[44px] text-xs font-medium shrink-0 ${
 										isAppointmentConfirmed
 											? "bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--line)]"
-											: "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
+											: ""
 									}`}
 									title="Подтвердить приём в расписании"
 								>
 									<Check className="w-3.5 h-3.5 shrink-0" />
 									<span>{isAppointmentConfirmed ? "Подтверждён" : isConfirmingAppointment ? "Сохранение..." : "Подтвердить"}</span>
-								</button>
+								</DenteButton>
 							)}
-							<button type="button" onClick={onSendWhatsApp} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs" title="Отправить подтверждение в WhatsApp">
+							<DenteButton variant="secondary" size="sm" type="button" onClick={onSendWhatsApp} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600" title="Отправить подтверждение в WhatsApp" aria-label="Отправить подтверждение в WhatsApp">
 								<Send size={13} />
-							</button>
-							<button type="button" onClick={onCopySms} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center transition-all cursor-pointer shadow-xs" title="Скопировать SMS">
+							</DenteButton>
+							<DenteButton variant="secondary" size="sm" type="button" onClick={onCopySms} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg" title="Скопировать SMS" aria-label="Скопировать SMS">
 								<Copy size={13} />
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 					<div className="text-xs text-[var(--ink)] space-y-0.5">

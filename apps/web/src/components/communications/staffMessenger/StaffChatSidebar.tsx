@@ -2,6 +2,7 @@ import {
 	Bell, Headphones, Hospital, MessageSquare, Radio, User, Users, Volume2, Wifi,
 } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { StaffChatMembersList } from "./StaffChatMembersList";
 import type { StaffChatSidebarProps } from "./types";
 
@@ -31,12 +32,17 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 						</div>
 					</div>
 				</div>
-				<button
-					type="button" onClick={onPlayChimeTest} title="Тест звукового оповещения интеркома"
-					className="p-1.5 rounded-lg text-[var(--muted)] hover:text-teal-600 hover:bg-[var(--paper-soft)] transition-all cursor-pointer"
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={onPlayChimeTest}
+					title="Тест звукового оповещения интеркома"
+					aria-label="Тест звука интеркома"
+					className="!px-2"
 				>
-					<Volume2 size={15} />
-				</button>
+					<Volume2 className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 
 			<div className="flex-1 overflow-y-auto p-3 space-y-4">
@@ -51,19 +57,23 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 						{clinicChannels.map((ch) => {
 							const isActive = ch.id === activeChannelId;
 							return (
-								<button
-									key={ch.id} type="button" onClick={() => onSelectChannel(ch.id)}
-									className={`staff-chat-channel-btn ${isActive ? "active" : ""}`}
+								<DenteButton
+									key={ch.id}
+									type="button"
+									variant={isActive ? "secondary" : "ghost"}
+									size="sm"
+									onClick={() => onSelectChannel(ch.id)}
+									className={`staff-chat-channel-btn !w-full !justify-between ${isActive ? "active !border-[var(--primary)]/30 !bg-[var(--primary)] !text-white" : ""}`}
 									data-testid={`staff-chat-channel-${ch.slug || ch.id}`}
 								>
 									<div className="flex items-center gap-2.5 truncate">
 										<span className={isActive ? "text-white" : "text-teal-600 dark:text-teal-400"}>
-											{ch.slug === "general" ? <Hospital size={15} /> : ch.slug === "reception" ? <Bell size={15} /> : ch.slug === "intercom_assistants" ? <Headphones size={15} /> : <MessageSquare size={15} />}
+											{ch.slug === "general" ? <Hospital className="w-4 h-4 shrink-0" /> : ch.slug === "reception" ? <Bell className="w-4 h-4 shrink-0" /> : ch.slug === "intercom_assistants" ? <Headphones className="w-4 h-4 shrink-0" /> : <MessageSquare className="w-4 h-4 shrink-0" />}
 										</span>
 										<span className="truncate">#{ch.name}</span>
 									</div>
 									{ch.unreadCount > 0 && <span className="staff-chat-badge">{ch.unreadCount}</span>}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -78,16 +88,20 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 						{directChannels.map((ch) => {
 							const isActive = ch.id === activeChannelId;
 							return (
-								<button
-									key={ch.id} type="button" onClick={() => onSelectChannel(ch.id)}
-									className={`staff-chat-channel-btn ${isActive ? "active" : ""}`}
+								<DenteButton
+									key={ch.id}
+									type="button"
+									variant={isActive ? "secondary" : "ghost"}
+									size="sm"
+									onClick={() => onSelectChannel(ch.id)}
+									className={`staff-chat-channel-btn !w-full !justify-between ${isActive ? "active !border-[var(--primary)]/30 !bg-[var(--primary)] !text-white" : ""}`}
 								>
 									<div className="flex items-center gap-2 truncate">
-										<User size={14} className={isActive ? "text-white" : "text-slate-400"} />
+										<User className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
 										<span className="truncate">{ch.name}</span>
 									</div>
 									{ch.unreadCount > 0 && <span className="staff-chat-badge">{ch.unreadCount}</span>}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

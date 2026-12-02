@@ -6,6 +6,7 @@
 import React from "react";
 import { Archive, Code2, FileText, Key, Receipt, Shield } from "lucide-react";
 import type { EgiszHubActiveDocType, EgiszHubModalTab } from "./modalTypes";
+import { DenteBadge, DenteButton } from "../../ui";
 
 export interface EgiszRemdModalNavProps {
 	activeDocType: EgiszHubActiveDocType;
@@ -22,79 +23,82 @@ export const EgiszRemdModalNav: React.FC<EgiszRemdModalNavProps> = ({
 	scorePercent,
 	isDoctorSigned,
 }) => {
+	const tabBtnClass = (active: boolean) =>
+		active ? "border-[var(--primary)] bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "";
+
 	return (
-		<nav className="egisz-tabs-nav">
+		<nav className="egisz-tabs-nav flex flex-wrap items-center gap-1.5 px-5 py-2 border-b border-[var(--line)] bg-[var(--paper-soft)]/50">
 			{activeDocType === "cda_semd" ? (
-				<button
-					type="button"
-					className={`egisz-tab-btn ${activeTab === "clinical" ? "active" : ""}`}
+				<DenteButton
+					variant={activeTab === "clinical" ? "secondary" : "ghost"}
+					size="sm"
+					className={tabBtnClass(activeTab === "clinical")}
 					onClick={() => onSelectTab("clinical")}
+					leftIcon={<FileText className="w-4 h-4" strokeWidth={1.75} />}
 				>
-					<FileText size={16} />
 					<span className="hidden sm:inline">Медицинская карта приёма</span>
 					<span className="sm:hidden">Медкарта</span>
-				</button>
+				</DenteButton>
 			) : (
-				<button
-					type="button"
-					className={`egisz-tab-btn ${activeTab === "tax_deduction" ? "active" : ""}`}
+				<DenteButton
+					variant={activeTab === "tax_deduction" ? "secondary" : "ghost"}
+					size="sm"
+					className={tabBtnClass(activeTab === "tax_deduction")}
 					onClick={() => onSelectTab("tax_deduction")}
+					leftIcon={<Receipt className="w-4 h-4" strokeWidth={1.75} />}
 				>
-					<Receipt size={16} />
 					<span className="hidden sm:inline">Справка для налогового вычета</span>
 					<span className="sm:hidden">Справка ФНС</span>
-				</button>
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
-				className={`egisz-tab-btn ${activeTab === "preflight" ? "active" : ""}`}
+			<DenteButton
+				variant={activeTab === "preflight" ? "secondary" : "ghost"}
+				size="sm"
+				className={tabBtnClass(activeTab === "preflight")}
 				onClick={() => onSelectTab("preflight")}
+				leftIcon={<Shield className="w-4 h-4" strokeWidth={1.75} />}
 			>
-				<Shield size={16} />
 				<span className="hidden sm:inline">Проверка готовности</span>
 				<span className="sm:hidden">Готовность</span>
-				<span className="egisz-tab-badge">{scorePercent}%</span>
-			</button>
+				<DenteBadge tone="neutral">{scorePercent}%</DenteBadge>
+			</DenteButton>
 
-			<button
-				type="button"
-				className={`egisz-tab-btn ${activeTab === "signature" ? "active" : ""}`}
+			<DenteButton
+				variant={activeTab === "signature" ? "secondary" : "ghost"}
+				size="sm"
+				className={tabBtnClass(activeTab === "signature")}
 				onClick={() => onSelectTab("signature")}
+				leftIcon={<Key className="w-4 h-4" strokeWidth={1.75} />}
 			>
-				<Key size={16} />
 				<span className="hidden sm:inline">Подписание документа</span>
 				<span className="sm:hidden">Подпись ЭЦП</span>
-				{isDoctorSigned ? (
-					<span className="egisz-tab-badge" style={{ background: "rgba(16, 185, 129, 0.15)", color: "var(--success, #10b981)" }}>
-						Подписан
-					</span>
-				) : (
-					<span className="egisz-tab-badge" style={{ background: "rgba(245, 158, 11, 0.15)", color: "var(--warning, #d97706)" }}>
-						Не подписан
-					</span>
-				)}
-			</button>
+				<DenteBadge tone={isDoctorSigned ? "success" : "warning"}>
+					{isDoctorSigned ? "Подписан" : "Не подписан"}
+				</DenteBadge>
+			</DenteButton>
 
-			<button
-				type="button"
-				className={`egisz-tab-btn ${activeTab === "xml_preview" ? "active" : ""}`}
+			<DenteButton
+				variant={activeTab === "xml_preview" ? "secondary" : "ghost"}
+				size="sm"
+				className={tabBtnClass(activeTab === "xml_preview")}
 				onClick={() => onSelectTab("xml_preview")}
+				leftIcon={<Code2 className="w-4 h-4" strokeWidth={1.75} />}
 			>
-				<Code2 size={16} />
 				<span className="hidden sm:inline">Экспорт и статус</span>
 				<span className="sm:hidden">Экспорт</span>
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
-				className={`egisz-tab-btn ${activeTab === "journal" ? "active" : ""}`}
+			<DenteButton
+				variant={activeTab === "journal" ? "secondary" : "ghost"}
+				size="sm"
+				className={tabBtnClass(activeTab === "journal")}
 				onClick={() => onSelectTab("journal")}
+				leftIcon={<Archive className="w-4 h-4" strokeWidth={1.75} />}
 			>
-				<Archive size={16} />
 				<span className="hidden sm:inline">Журнал отправки</span>
 				<span className="sm:hidden">Журнал</span>
-			</button>
+			</DenteButton>
 		</nav>
 	);
 };

@@ -5,6 +5,7 @@
 
 import React from "react";
 import { QUICK_CHANNEL_PRESETS, type QuickChannelPreset } from "./marketingRomiPresets.js";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingRomiQuickPresetsProps {
 	readonly onSelectPreset: (preset: QuickChannelPreset) => void;
@@ -12,30 +13,21 @@ export interface MarketingRomiQuickPresetsProps {
 
 export function MarketingRomiQuickPresets({ onSelectPreset }: MarketingRomiQuickPresetsProps) {
 	return (
-		<div style={{ marginBottom: "12px" }}>
-			<span
-				style={{
-					fontSize: "11px",
-					fontWeight: 700,
-					color: "var(--muted)",
-					display: "block",
-					marginBottom: "6px",
-				}}
-			>
+		<div className="mb-3">
+			<span className="text-[11px] font-bold text-[var(--muted)] block mb-1.5">
 				Быстрое добавление типового канала:
 			</span>
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+			<div className="flex flex-wrap gap-1.5">
 				{QUICK_CHANNEL_PRESETS.map((p) => (
-					<button
+					<DenteButton
 						key={p.nameRu}
-						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onSelectPreset(p)}
-						className="romi-action-btn secondary"
-						style={{ fontSize: "11px", padding: "4px 10px", minHeight: "32px" }}
 						title={`Добавить ${p.nameRu} (${p.categoryRu})`}
 					>
 						+ {p.nameRu}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

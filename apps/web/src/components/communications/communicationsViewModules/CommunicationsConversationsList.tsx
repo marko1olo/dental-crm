@@ -1,5 +1,6 @@
-import { type ClinicMode, clinicModes, hasCapability } from "../../../lib/clinicCapabilities";
+import { clinicModes, hasCapability } from "../../../lib/clinicCapabilities";
 import { EmptyState } from "../../EmptyState";
+import { DenteButton } from "../../ui";
 import { CampaignPanel } from "../CampaignPanel";
 import { CommunicationTaskCard } from "../CommunicationTaskCard";
 import { MessageDeliveryConsole } from "../MessageDeliveryConsole";
@@ -47,12 +48,15 @@ export function CommunicationsConversationsList({
 							))}
 							{tasksSlice.hasMore && (
 								<div className="flex justify-center p-3">
-									<button
-										type="button" data-testid="btn-communications-tasks-show-more" onClick={onShowMoreTasks}
-										className="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all shadow-xs"
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										data-testid="btn-communications-tasks-show-more"
+										onClick={onShowMoreTasks}
 									>
 										Показать ещё 30 задач (показано {tasksSlice.visibleItems.length} из {tasksSlice.totalCount})
-									</button>
+									</DenteButton>
 								</div>
 							)}
 						</>
@@ -60,7 +64,11 @@ export function CommunicationsConversationsList({
 						<EmptyState
 							title="Очередь связи пуста"
 							description="Когда появятся подтверждения, запросы документов или инструкции после приема, они отобразятся здесь."
-							action={<button className="primary-button" type="button" onClick={onGoToSchedule}>Открыть расписание</button>}
+							action={
+								<DenteButton variant="primary" type="button" onClick={onGoToSchedule}>
+									Открыть расписание
+								</DenteButton>
+							}
 							className="my-4 py-8"
 						/>
 					)}
@@ -75,9 +83,7 @@ export function CommunicationsConversationsList({
 
 			<MessageDeliveryConsole />
 			{hasCapability(
-				typeof clinicMode === "string" && (clinicModes as readonly string[]).includes(clinicMode)
-					? (clinicMode as ClinicMode)
-					: null,
+				clinicModes.find((mode) => mode === clinicMode) ?? null,
 				"massCampaigns",
 			) ? <CampaignPanel /> : null}
 		</>

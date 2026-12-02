@@ -11,22 +11,22 @@ import {
 
 export const MIN_MARKETING_INTERVAL_HOURS = 24;
 
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function isPatientEligibleForMarketing(consentState: unknown): boolean {
 	if (consentState === true) return true;
-	if (!consentState || typeof consentState !== "object") return false;
-	const obj = consentState as Record<string, unknown>;
+	if (!isRecordObject(consentState)) return false;
+	const obj = consentState;
 	if (obj.consentMarketing === true || obj.marketingOptIn === true) return true;
 	if (
-		obj.consents &&
-		typeof obj.consents === "object" &&
-		(obj.consents as Record<string, unknown>).marketingPromotions === true
+		isRecordObject(obj.consents) &&
+		obj.consents.marketingPromotions === true
 	)
 		return true;
-	if (
-		obj.communicationConsents &&
-		typeof obj.communicationConsents === "object"
-	) {
-		const cc = obj.communicationConsents as Record<string, unknown>;
+	if (isRecordObject(obj.communicationConsents)) {
+		const cc = obj.communicationConsents;
 		if (cc.marketing === true || cc.marketing === "granted") return true;
 	}
 	return false;

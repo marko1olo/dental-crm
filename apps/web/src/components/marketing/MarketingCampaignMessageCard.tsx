@@ -8,6 +8,8 @@ import React, { useState } from "react";
 import { MessageSquare, Copy, Check, Info } from "lucide-react";
 import type { MessageChannel } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
 
 export interface MarketingCampaignMessageCardProps {
 	readonly selectedChannel: MessageChannel;
@@ -15,6 +17,16 @@ export interface MarketingCampaignMessageCardProps {
 	readonly compiledText: string;
 	readonly channelRateLabel: string;
 }
+
+const CHANNEL_OPTIONS: readonly {
+	readonly value: MessageChannel;
+	readonly label: string;
+	readonly testId: string;
+}[] = [
+	{ value: "sms", label: "SMS", testId: "channel-sms-btn" },
+	{ value: "whatsapp", label: "WhatsApp", testId: "channel-whatsapp-btn" },
+	{ value: "telegram", label: "Telegram", testId: "channel-telegram-btn" },
+];
 
 export const MarketingCampaignMessageCard: React.FC<MarketingCampaignMessageCardProps> = ({
 	selectedChannel,
@@ -39,38 +51,13 @@ export const MarketingCampaignMessageCard: React.FC<MarketingCampaignMessageCard
 					<h4 className="marketing-section-title">Текст и параметры сообщения</h4>
 				</div>
 
-				<div className="marketing-channel-tabs dente-segmented-bar h-8 rounded-lg" role="tablist">
-					<button
-						type="button"
-						role="tab"
-						aria-selected={selectedChannel === "sms"}
-						className={`marketing-channel-btn dente-segmented-item ${selectedChannel === "sms" ? "marketing-channel-btn--active active" : ""}`}
-						onClick={() => onSelectChannel("sms")}
-						data-testid="channel-sms-btn"
-					>
-						SMS
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={selectedChannel === "whatsapp"}
-						className={`marketing-channel-btn dente-segmented-item ${selectedChannel === "whatsapp" ? "marketing-channel-btn--active active" : ""}`}
-						onClick={() => onSelectChannel("whatsapp")}
-						data-testid="channel-whatsapp-btn"
-					>
-						WhatsApp
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={selectedChannel === "telegram"}
-						className={`marketing-channel-btn dente-segmented-item ${selectedChannel === "telegram" ? "marketing-channel-btn--active active" : ""}`}
-						onClick={() => onSelectChannel("telegram")}
-						data-testid="channel-telegram-btn"
-					>
-						Telegram
-					</button>
-				</div>
+				<DenteSegmented
+					options={CHANNEL_OPTIONS}
+					value={selectedChannel}
+					onChange={onSelectChannel}
+					size="sm"
+					ariaLabel="Канал доставки сообщения"
+				/>
 			</div>
 
 			<div className="marketing-message-box p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
@@ -79,16 +66,16 @@ export const MarketingCampaignMessageCard: React.FC<MarketingCampaignMessageCard
 						<Info size={13} className="text-[var(--primary)]" aria-hidden="true" />
 						<span>{channelRateLabel}</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleCopyText}
-						className="secondary-button text-xs py-1 px-2.5 min-h-[30px] rounded-lg"
 						title="Скопировать текст сообщения"
 						aria-label="Скопировать текст сообщения"
+						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5" />}
 					>
-						{isCopied ? <Check size={12} className="text-[var(--primary)]" /> : <Copy size={12} />}
-						<span>{isCopied ? "Скопировано" : "Копировать"}</span>
-					</button>
+						{isCopied ? "Скопировано" : "Копировать"}
+					</DenteButton>
 				</div>
 
 				<p className="marketing-message-body m-0 text-sm leading-relaxed text-[var(--ink)] font-normal whitespace-pre-wrap select-text">

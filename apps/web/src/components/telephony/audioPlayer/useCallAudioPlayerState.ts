@@ -55,7 +55,9 @@ export function useCallAudioPlayerState(
 			if (prevUrl?.startsWith("blob:")) {
 				try {
 					URL.revokeObjectURL(prevUrl);
-				} catch {}
+				} catch (err: unknown) {
+					logger.warn("[CallAudioPlayer] Failed to revoke recording ObjectURL", err);
+				}
 			}
 		};
 	}, [recordingUrl, durationSeconds]);

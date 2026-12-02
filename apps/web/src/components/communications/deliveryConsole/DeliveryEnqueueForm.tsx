@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { DeliveryEnqueueChannelBar } from "./DeliveryEnqueueChannelBar";
 import { DeliveryEnqueueRecipientBar } from "./DeliveryEnqueueRecipientBar";
 import type { TemplateItem } from "./types";
@@ -69,12 +70,17 @@ export function DeliveryEnqueueForm({
 						Лимит SMS исчерпан. Переключите канал на WhatsApp или Telegram для бесплатной отправки сообщения.
 					</div>
 				)}
-				<button
-					className="primary-button" type="button" data-testid="outbox-enqueue-submit"
-					disabled={enqueueBusy} onClick={() => void enqueueMessage()}
+				<DenteButton
+					variant="primary"
+					type="button"
+					data-testid="outbox-enqueue-submit"
+					loading={enqueueBusy}
+					disabled={enqueueBusy}
+					clinicalAutonomy={false}
+					onClick={() => void enqueueMessage()}
 				>
 					{enqueueBusy ? "Ставлю в очередь…" : "Поставить в очередь"}
-				</button>
+				</DenteButton>
 			</div>
 		</>
 	);

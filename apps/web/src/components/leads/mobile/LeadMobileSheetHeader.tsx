@@ -6,6 +6,7 @@
 
 import { X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadMobileSheetHeaderProps {
 	name: string;
@@ -15,7 +16,7 @@ interface LeadMobileSheetHeaderProps {
 
 export const LeadMobileSheetHeader: React.FC<LeadMobileSheetHeaderProps> = ({
 	name,
-	stageColor = "var(--teal)",
+	stageColor = "var(--primary)",
 	onClose,
 }) => {
 	return (
@@ -39,15 +40,16 @@ export const LeadMobileSheetHeader: React.FC<LeadMobileSheetHeaderProps> = ({
 					</h3>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={onClose}
-					className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] active:scale-95 transition-transform"
+					className="min-w-[44px] min-h-[44px] !px-0 rounded-full"
 					aria-label="Закрыть детали обращения"
 					data-testid="btn-close-lead-bottom-sheet"
 				>
-					<X size={20} />
-				</button>
+					<X className="w-5 h-5" />
+				</DenteButton>
 			</div>
 		</>
 	);

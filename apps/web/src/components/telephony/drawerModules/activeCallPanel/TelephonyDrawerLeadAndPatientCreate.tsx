@@ -1,6 +1,7 @@
 import { AlertCircle, Check, Sparkles, UserCheck, UserPlus } from "lucide-react";
 import React from "react";
 import type { IncomingCallPayload } from "../../../../store/telephonyStore";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { CallAttribution } from "../../telephonyAttribution";
 
 export interface TelephonyDrawerLeadAndPatientCreateProps {
@@ -33,7 +34,7 @@ export function TelephonyDrawerLeadAndPatientCreate({
 			{/* Unknown Caller: 1-Click Lead Capture */}
 			{callAttribution && (
 				<div
-					className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--teal-soft)] space-y-2.5 shadow-xs"
+					className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--primary)]/25 space-y-2.5 shadow-xs"
 					data-testid="telephony-drawer-lead-capture-card"
 				>
 					<div className="flex items-center justify-between gap-1 flex-wrap">
@@ -45,11 +46,13 @@ export function TelephonyDrawerLeadAndPatientCreate({
 							{callAttribution.channelLabel}
 						</span>
 					</div>
-					<button
+					<DenteButton
+						variant="primary"
+						size="md"
 						type="button"
 						onClick={onCaptureLead}
 						aria-busy={isCapturingLead}
-						className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark,#0f766e)] active:scale-95 text-white text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+						className="w-full min-h-[44px]"
 						data-testid="drawer-action-capture-lead"
 					>
 						{currentCall.isLeadCaptured ? <Check size={15} /> : <UserPlus size={15} />}
@@ -60,7 +63,7 @@ export function TelephonyDrawerLeadAndPatientCreate({
 									? "Сохранение лида..."
 									: `Захватить в лиды (${callAttribution.channelLabel})`}
 						</span>
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -76,15 +79,17 @@ export function TelephonyDrawerLeadAndPatientCreate({
 						value={newPatientNameInput}
 						onChange={(e) => onNewPatientNameChange(e.target.value)}
 						placeholder="ФИО пациента (по умолчанию: Пациент + телефон)"
-						className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-xs font-medium text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+						className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-xs font-medium text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
 						data-testid="drawer-new-patient-name-input"
 						data-legacy-testid="popup-drawer-new-patient-name-input"
 					/>
-					<button
+					<DenteButton
+						variant="secondary"
+						size="md"
 						type="button"
 						onClick={onQuickCreatePatient}
 						aria-busy={isCreatingPatient}
-						className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--paper)] dark:bg-white/5 border border-[var(--line)] text-[var(--ink)] text-xs font-bold hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+						className="w-full min-h-[44px]"
 						data-testid="drawer-quick-create-patient-btn"
 						data-legacy-testid="popup-drawer-quick-create-patient-btn"
 					>
@@ -92,7 +97,7 @@ export function TelephonyDrawerLeadAndPatientCreate({
 						<span>
 							{isCreatingPatient ? "Создание карты..." : "+ Создать карту пациента"}
 						</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</>

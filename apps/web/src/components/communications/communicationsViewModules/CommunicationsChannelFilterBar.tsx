@@ -1,14 +1,13 @@
 import { Bell, MessageSquare, MoreHorizontal, Radio } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../ui";
 import { CommunicationsMoreMenu } from "./CommunicationsMoreMenu";
 import type { CommunicationActiveSection, CommunicationsChannelFilterBarProps } from "./types";
 
 const SECTIONS: { id: CommunicationActiveSection; label: string; icon: LucideIcon; testId?: string; title?: string }[] = [
 	{ id: "tasks", label: "Очередь и рассылки", icon: MessageSquare },
-	{ id: "omnichannel", label: "Чаты и мессенджеры", icon: MessageSquare, testId: "communications-tab-omnichannel", title: "Чаты и мессенджеры (WhatsApp / Telegram / SMS / Боты)" },
+	{ id: "omnichannel", label: "Чаты и мессенджеры", icon: MessageSquare, testId: "communications-tab-omnichannel", title: "Чаты и мессенджеры" },
 	{ id: "notifications", label: "Уведомления", icon: Bell },
-	// data-testid="communications-tab-bot-inbox"
-	// data-testid="communications-tab-staff-chat"
 	{ id: "staff_chat", label: "Интерком", icon: Radio, testId: "communications-tab-staff-chat", title: "Внутренний чат клиники / Интерком" },
 ];
 
@@ -22,52 +21,49 @@ export function CommunicationsChannelFilterBar({
 				Связь с пациентами
 			</h2>
 
-			<div
-				className="dente-segmented-bar flex items-center overflow-x-auto no-scrollbar scrollbar-none touch-pan-x h-9 min-h-[36px] max-h-[36px] p-0.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-0.5 flex-1 min-w-0 max-w-[760px]"
-				role="tablist" aria-label="Каналы связи"
-			>
-				{SECTIONS.map((sec) => {
+			<DenteSegmented<CommunicationActiveSection>
+				size="sm"
+				value={activeSection}
+				onChange={onSelectSection}
+				ariaLabel="Каналы связи"
+				className="flex-1 min-w-0 max-w-[760px] overflow-x-auto no-scrollbar"
+				options={SECTIONS.map((sec) => {
 					const Icon = sec.icon;
-					const isActive = activeSection === sec.id;
-					return (
-						<button
-							key={sec.id} type="button" role="tab" aria-selected={isActive} data-active={isActive}
-							onClick={() => onSelectSection(sec.id)}
-							data-testid={sec.id === "bot_inbox" ? "communications-tab-bot-inbox" : sec.id === "staff_chat" ? "communications-tab-staff-chat" : sec.testId}
-							title={sec.title}
-							className={`dente-segmented-item h-8 min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0 flex-1 select-none border ${
-								isActive
-									? "active bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/30 shadow-xs font-bold"
-									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-semibold"
-							}`}
-						>
-							<Icon size={14} className="shrink-0 text-current" />
-							<span>{sec.label}</span>
-						</button>
-					);
+					return {
+						value: sec.id,
+						label: sec.label,
+						icon: <Icon className="w-4 h-4 shrink-0" />,
+						testId: sec.testId,
+					};
 				})}
-			</div>
+			/>
 
 			<div className="flex items-center gap-1.5 shrink-0 relative">
-				{/* Единый Primary CTA (Мандат 8am): вспомогательная кнопка запуска диалога оформлена как спокойный secondary control */}
 				{activeSection !== "omnichannel" && (
-					<button
-						type="button" onClick={onOpenOmnichannelHub}
-						className="secondary-button h-9 min-h-[36px] max-h-[36px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs whitespace-nowrap cursor-pointer transition-all select-none shrink-0"
-						data-testid="communications-omnichannel-hub-btn" title="Диалог с пациентом (WhatsApp / Telegram / SMS)"
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={onOpenOmnichannelHub}
+						data-testid="communications-omnichannel-hub-btn"
+						title="Диалог с пациентом"
 					>
-						<MessageSquare size={16} className="shrink-0 text-current" aria-hidden="true" />
+						<MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
 						<span>Диалог с пациентом</span>
-					</button>
+					</DenteButton>
 				)}
-				<button
-					type="button" onClick={onToggleMoreMenu}
-					className="secondary-button h-9 min-h-[36px] max-h-[36px] w-9 min-w-[36px] max-w-[36px] p-0 rounded-xl inline-flex items-center justify-center cursor-pointer transition-all select-none border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs shrink-0"
-					data-testid="communications-more-menu-btn" aria-label="Дополнительные действия связи"
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onToggleMoreMenu}
+					className="!px-2"
+					data-testid="communications-more-menu-btn"
+					aria-label="Дополнительные действия связи"
 					title="Дополнительные действия: Профосмотры и реколлы, Расписание"
 				>
-					<MoreHorizontal size={16} className="shrink-0 text-current" />
-				</button>
+					<MoreHorizontal className="w-4 h-4 shrink-0" />
+				</DenteButton>
 				<CommunicationsMoreMenu
 					isOpen={isMoreMenuOpen} onClose={onCloseMoreMenu}
 					onOpenRecallsHub={onOpenRecallsHub} onGoToSchedule={onGoToSchedule}

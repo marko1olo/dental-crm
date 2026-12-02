@@ -4,9 +4,13 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { Plus, Search, Tag, CheckCircle2, Archive, X } from "lucide-react";
+import { Plus, Search, Tag, CheckCircle2, Archive } from "lucide-react";
 import type { MarketingPromo, PromoStatus } from "./marketingTypes";
 import { MarketingPromoCard } from "./MarketingPromoCard";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteEmptyState } from "../ui/DenteEmptyState";
 
 export interface MarketingPromosListProps {
 	readonly promos: readonly MarketingPromo[];
@@ -38,69 +42,65 @@ export const MarketingPromosList: React.FC<MarketingPromosListProps> = ({
 
 	return (
 		<div className="marketing-promos-col" data-testid="marketing-promos-list">
-			<div className="marketing-col-header">
-				<div className="marketing-segmented-control dente-segmented-bar h-8 rounded-lg" role="tablist">
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "active"}
-						className={`marketing-seg-btn dente-segmented-item ${activeTab === "active" ? "marketing-seg-btn--active active" : ""}`}
-						onClick={() => setActiveTab("active")}
-						data-testid="tab-promos-active"
-					>
-						<CheckCircle2 size={13} />
-						<span>Активные ({activeCount})</span>
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "archived"}
-						className={`marketing-seg-btn dente-segmented-item ${activeTab === "archived" ? "marketing-seg-btn--active active" : ""}`}
-						onClick={() => setActiveTab("archived")}
-						data-testid="tab-promos-archived"
-					>
-						<Archive size={13} />
-						<span>Архив ({archivedCount})</span>
-					</button>
-				</div>
+			<div className="marketing-col-header flex items-center justify-between gap-2">
+				<DenteSegmented
+					size="sm"
+					value={activeTab}
+					onChange={setActiveTab}
+					ariaLabel="Фильтр статуса акций"
+					options={[
+						{
+							value: "active",
+							label: "Активные",
+							count: activeCount,
+							icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+							testId: "tab-promos-active",
+						},
+						{
+							value: "archived",
+							label: "Архив",
+							count: archivedCount,
+							icon: <Archive className="w-3.5 h-3.5" />,
+							testId: "tab-promos-archived",
+						},
+					]}
+				/>
 
-				<button
-					type="button"
-					className="secondary-button marketing-add-btn h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onOpenNewPromoModal}
 					title="Создать новую промо-акцию клиники"
 					data-testid="btn-new-promo"
+					leftIcon={<Plus className="w-3.5 h-3.5" />}
 				>
-					<Plus className="w-3.5 h-3.5 shrink-0" />
-					<span>Новая</span>
-				</button>
+					Новая
+				</DenteButton>
 			</div>
 
-			<div className="dente-search-wrap marketing-search-box h-9 min-h-[36px] rounded-xl">
-				<Search size={14} className="dente-search-icon marketing-search-icon" aria-hidden="true" />
-				<input
-					type="text"
-					value={searchQuery}
-					onChange={(e) => setSearchQuery(e.target.value)}
-					placeholder="Поиск по названию или промокоду…"
-					className="dente-search-input marketing-search-input h-9 min-h-[36px] !pl-[38px] rounded-xl bg-[var(--paper)] border border-[var(--line)]"
-					data-testid="marketing-promos-search"
-				/>
-				{searchQuery && (
-					<button type="button" className="dente-search-clear marketing-search-clear" onClick={() => setSearchQuery("")} aria-label="Очистить поиск">
-						<X size={14} />
-					</button>
-				)}
-			</div>
+			<DenteInput
+				value={searchQuery}
+				onChange={(e) => setSearchQuery(e.target.value)}
+				onClear={searchQuery ? () => setSearchQuery("") : undefined}
+				placeholder="Поиск по названию или промокоду…"
+				leftIcon={<Search className="w-4 h-4" />}
+				data-testid="marketing-promos-search"
+			/>
 
 			<div className="marketing-promos-scroll">
 				{filteredPromos.length === 0 ? (
-					<div className="marketing-empty-list">
-						<Tag size={28} className="marketing-empty-icon" />
-						<p className="marketing-empty-text">
-							{searchQuery ? "Акции по запросу не найдены" : promos.length === 0 ? "Акции клиники пока не созданы" : activeTab === "active" ? "Нет активных акций" : "Архив акций пуст"}
-						</p>
-					</div>
+					<DenteEmptyState
+						icon={<Tag className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
+						title={
+							searchQuery
+								? "Акции по запросу не найдены"
+								: promos.length === 0
+									? "Акции клиники пока не созданы"
+									: activeTab === "active"
+										? "Нет активных акций"
+										: "Архив акций пуст"
+						}
+					/>
 				) : (
 					filteredPromos.map((promo) => (
 						<MarketingPromoCard key={promo.id} promo={promo} isSelected={promo.id === selectedPromoId} onSelect={onSelectPromo} />

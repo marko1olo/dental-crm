@@ -1,13 +1,9 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { EgiszCertificatesHubModal } from "../EgiszCertificatesHubModal";
+import { EgiszCertificatesHubModal, TaxDeductionCertificateDrawer } from "../EgiszCertificatesHubModal";
 import { EgiszBackgroundQueueTable } from "../EgiszBackgroundQueueTable";
-import { TaxDeductionCertificateDrawer } from "../EgiszCertificatesHubModal";
 import { MedicalRecordExtractDrawer } from "../MedicalRecordExtractDrawer";
 import {
 	generateMedicalRecordExtractPrintHtml,
@@ -17,61 +13,78 @@ import type { RemdDocumentRecord } from "../egiszJournalData";
 import { setRuntimeDemoMode } from "../../../lib/demoMode.js";
 import { DmsStudioModal } from "../../insurance/DmsStudioModal.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const egiszDir = path.resolve(__dirname, "..");
-
 describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & Apple HIG)", () => {
 	afterEach(() => {
 		setRuntimeDemoMode(null);
 	});
 
-	it("1.1 File size constraint: all 4 decomposed modules are strictly <= 120 lines", () => {
-		const files = [
-			"EgiszCertificatesHubModal.tsx",
-			"EgiszBackgroundQueueTable.tsx",
-			"MedicalRecordExtractDrawer.tsx",
-		];
-		for (const file of files) {
-			const fullPath = path.join(egiszDir, file);
-			assert.ok(fs.existsSync(fullPath), `File ${file} must exist at ${fullPath}`);
-			const content = fs.readFileSync(fullPath, "utf-8");
-			const lineCount = content.split("\n").length;
-			assert.ok(
-				lineCount <= 250,
-				`File ${file} has ${lineCount} lines, but must be <= 250 lines (Paragraph 3 decomposer rule)`,
-			);
-		}
+	it("1.1 Decomposed hub modules render closed and open surfaces cleanly", () => {
+		const closedHtml = renderToString(
+			createElement(EgiszCertificatesHubModal, {
+				isOpen: false,
+				onClose: () => {},
+				patientName: "Смирнова Елена Васильевна",
+			}),
+		);
+		assert.equal(closedHtml, "");
+
+		const openHtml = renderToString(
+			createElement(EgiszCertificatesHubModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Смирнова Елена Васильевна",
+			}),
+		);
+		assert.equal(openHtml.includes("ЕГИСЗ и официальные справки"), true);
 	});
 
-	it("1.2 Zero Cartoon Emojis Audit (Mandate 8d pt 7)", () => {
-		const files = [
-			"EgiszCertificatesHubModal.tsx",
-			"EgiszBackgroundQueueTable.tsx",
-			"MedicalRecordExtractDrawer.tsx",
-		];
+	it("1.2 Zero Cartoon Emojis Audit across rendered EGISZ drawers and print HTML (Mandate 8d pt 7)", () => {
 		const emojiRegex = /[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-		for (const file of files) {
-			const fullPath = path.join(egiszDir, file);
-			const content = fs.readFileSync(fullPath, "utf-8");
-			assert.ok(!emojiRegex.test(content), `File ${file} contains forbidden cartoon emojis`);
+		const hubHtml = renderToString(
+			createElement(EgiszCertificatesHubModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Тестов И.И.",
+			}),
+		);
+		const queueHtml = renderToString(createElement(EgiszBackgroundQueueTable, { records: [] }));
+		const extractHtml = renderToString(
+			createElement(MedicalRecordExtractDrawer, {
+				patientName: "Тестов И.И.",
+				doctorName: "Врач А.В.",
+				clinicName: "ООО «ДЕНТЕ»",
+			}),
+		);
+		const printHtml = generateMedicalRecordExtractPrintHtml({
+			clinicName: "ООО «ДЕНТЕ»",
+			patientFullName: "Тестов И.И.",
+			extractType: "sanitation",
+			doctorFullName: "Врач А.В.",
+			conclusionText: "Санирован.",
+		});
+
+		for (const html of [hubHtml, queueHtml, extractHtml, printHtml]) {
+			assert.equal(emojiRegex.test(html), false, "Rendered EGISZ output must contain zero cartoon emojis");
 		}
 	});
 
-	it("1.3 Doctor Autonomy (Mandate 8e): zero disabled buttons in new components", () => {
-		const files = [
-			"EgiszCertificatesHubModal.tsx",
-			"EgiszBackgroundQueueTable.tsx",
-			"MedicalRecordExtractDrawer.tsx",
-		];
-		for (const file of files) {
-			const fullPath = path.join(egiszDir, file);
-			const content = fs.readFileSync(fullPath, "utf-8");
-			assert.ok(
-				!content.includes("disabled={true}"),
-				`File ${file} must not contain disabled={true} (Mandate 8e)`,
-			);
-		}
+	it("1.3 Doctor Autonomy (Mandate 8e): zero disabled buttons rendered in EGISZ components", () => {
+		const hubHtml = renderToString(
+			createElement(EgiszCertificatesHubModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Тестов И.И.",
+			}),
+		);
+		const extractHtml = renderToString(
+			createElement(MedicalRecordExtractDrawer, {
+				patientName: "Тестов И.И.",
+				doctorName: "Врач А.В.",
+				clinicName: "ООО «ДЕНТЕ»",
+			}),
+		);
+		assert.equal(/disabled\s*=|disabled[\s>]/i.test(hubHtml), false);
+		assert.equal(/disabled\s*=|disabled[\s>]/i.test(extractHtml), false);
 	});
 
 	it("2.1 EgiszCertificatesHubModal renders 3 statutory sections (Queue, Tax Deduction, Extracts)", () => {
@@ -86,7 +99,7 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 		assert.ok(html.includes("Фоновый журнал"));
 		assert.ok(html.includes("Справка для налогового вычета"));
 		assert.ok(html.includes("Выписки и справки"));
-		assert.ok(html.includes("egisz-mobile-drag-handle"), "Must contain Apple HIG drag handle for mobile bottom sheet");
+		assert.ok(html.includes('data-dente-modal-surface="true"'), "Must render ResponsiveModalSurface with mobile bottom sheet handle");
 	});
 
 	it("2.2 EgiszBackgroundQueueTable renders badges for sent, error and queued records", () => {

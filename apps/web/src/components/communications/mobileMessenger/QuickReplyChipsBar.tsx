@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { QuickTemplateItem } from "../../chat/whatsAppChatTemplates";
 
 export interface QuickReplyChipsBarProps {
@@ -18,16 +19,18 @@ export const QuickReplyChipsBar: React.FC<QuickReplyChipsBarProps> = ({
 			data-testid="mobile-chat-templates-bar"
 		>
 			{quickTemplates.map((tmpl) => (
-				<button
+				<DenteButton
 					key={tmpl.id}
 					type="button"
+					variant="secondary"
+					size="sm"
 					className="mobile-template-chip"
 					onClick={() => onApplyTemplate(tmpl)}
 					title="Вставить шаблон в сообщение"
 				>
 					{tmpl.icon}
 					<span>{tmpl.label}</span>
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

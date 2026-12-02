@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Building2, CheckCircle2, Download, FileCode2, Printer } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface SigningAuxActionsProps {
 	readonly onPrint: () => void;
@@ -21,32 +22,40 @@ export const SigningAuxActions: React.FC<SigningAuxActionsProps> = ({
 	onUploadDetachedMoSig,
 }) => {
 	return (
-		<div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", alignItems: "center" }}>
-			<button
-				type="button" onClick={onPrint} className="egisz-btn sm"
-				style={{ display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.35rem 0.75rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "6px", background: "var(--paper)", color: "var(--ink)", border: "1px solid var(--line)", cursor: "pointer" }}
+		<div className="flex flex-wrap items-center gap-2">
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={onPrint}
+				leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
 			>
-				<Printer size={14} /> Печать со штампом
-			</button>
-			<button
-				type="button" onClick={onDownloadXml} className="egisz-btn sm"
-				style={{ display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.35rem 0.75rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "6px", background: "var(--paper)", color: "var(--ink)", border: "1px solid var(--line)", cursor: "pointer" }}
+				Печать со штампом
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={onDownloadXml}
+				leftIcon={<Download className="w-3.5 h-3.5" strokeWidth={1.75} />}
 			>
-				<Download size={14} /> Скачать XML
-			</button>
-			<button
-				type="button" onClick={onValidateCdaXml} className="egisz-btn sm"
-				style={{ display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.35rem 0.75rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "6px", background: "var(--paper)", color: "var(--teal)", border: "1px solid var(--line)", cursor: "pointer" }}
+				Скачать XML
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={onValidateCdaXml}
+				leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
 			>
-				<CheckCircle2 size={14} /> Проверка XML
-			</button>
-			<label style={{ display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.35rem 0.75rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "6px", border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer" }}>
-				<FileCode2 size={14} /> Загрузить .sig / .p7s (врач)
-				<input type="file" accept=".sig,.p7s,.sgn,.bin" style={{ display: "none" }} onChange={onUploadDetachedSig} />
+				Проверка XML
+			</DenteButton>
+			<label className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer max-md:min-h-[44px] max-md:h-11 max-md:px-4">
+				<FileCode2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+				<span>Загрузить .sig / .p7s (врач)</span>
+				<input type="file" accept=".sig,.p7s,.sgn,.bin" className="hidden" onChange={onUploadDetachedSig} />
 			</label>
-			<label style={{ display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.35rem 0.75rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "6px", border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer" }}>
-				<Building2 size={14} /> Загрузить .sig (клиника)
-				<input type="file" accept=".sig,.p7s,.sgn,.bin" style={{ display: "none" }} onChange={onUploadDetachedMoSig} />
+			<label className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer max-md:min-h-[44px] max-md:h-11 max-md:px-4">
+				<Building2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+				<span>Загрузить .sig (клиника)</span>
+				<input type="file" accept=".sig,.p7s,.sgn,.bin" className="hidden" onChange={onUploadDetachedMoSig} />
 			</label>
 		</div>
 	);

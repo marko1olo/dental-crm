@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import type { IncomingCallPayload, PatientUpcomingAppointmentSummary } from "../../store/telephonyTypes";
 import type { CallAttribution } from "./telephonyAttribution";
 import { TelephonyDrawerMoreMenu } from "./drawerModules/TelephonyDrawerMoreMenu";
+import { DenteButton } from "../ui/DenteButton";
 
 export * from "./drawerModules/TelephonyDrawerMoreMenu";
 
@@ -53,15 +54,17 @@ export function TelephonyDrawerHeader({
 
 			<div className="flex items-center gap-1">
 				<div className="relative">
-					<button
+					<DenteButton
+						variant="ghost"
+						size="md"
 						type="button"
 						onClick={() => setShowMoreMenu((prev) => !prev)}
-						className="min-h-[44px] min-w-[44px] rounded-xl hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-all cursor-pointer"
+						className="min-h-[44px] min-w-[44px] px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 						title="Дополнительные действия"
 						aria-label="Дополнительные действия"
 					>
 						<MoreHorizontal size={20} />
-					</button>
+					</DenteButton>
 					{showMoreMenu && (
 						<TelephonyDrawerMoreMenu
 							isKnownPatient={isKnownPatient}
@@ -82,15 +85,17 @@ export function TelephonyDrawerHeader({
 					)}
 				</div>
 
-				<button
+				<DenteButton
+					variant="ghost"
+					size="md"
 					type="button"
 					onClick={onClose}
-					className="min-h-[44px] min-w-[44px] rounded-xl hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-all cursor-pointer"
+					className="min-h-[44px] min-w-[44px] px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 					title="Закрыть боковую шторку (Esc)"
 					aria-label="Закрыть шторку"
 				>
 					<X size={20} />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

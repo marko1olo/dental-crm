@@ -11,6 +11,7 @@ import type {
 	CanonicalMarketingChannelKey,
 	ChannelSpendMap,
 } from "./leadsFunnelTypes";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface FunnelBudgetAdjusterProps {
 	readonly isOpen: boolean;
@@ -44,15 +45,15 @@ export const FunnelBudgetAdjuster: React.FC<FunnelBudgetAdjusterProps> = ({
 						Задайте фактические расходы на рекламу для расчёта стоимости привлечения (CAC) и окупаемости (ROMI).
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onResetBudgets}
-					className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all shrink-0"
+					leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
 					title="Сбросить бюджеты к стандартным значениям"
 				>
-					<RotateCcw size={13} />
-					<span>Сбросить</span>
-				</button>
+					Сбросить
+				</DenteButton>
 			</div>
 
 			<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
@@ -70,7 +71,7 @@ export const FunnelBudgetAdjuster: React.FC<FunnelBudgetAdjusterProps> = ({
 							>
 								<span
 									className="w-2 h-2 rounded-full shrink-0"
-									style={{ backgroundColor: ch.color || "var(--teal)" }}
+									style={{ backgroundColor: ch.color || "var(--primary)" }}
 								/>
 								<span className="truncate">{ch.label}</span>
 							</label>

@@ -3,6 +3,7 @@
  */
 
 import React from "react";
+import { DenteBadge, DenteSegmented } from "../../../ui";
 
 export interface SigningHeaderProps {
 	readonly signaturePreviewMode: "print" | "xml";
@@ -14,42 +15,26 @@ export const SigningHeader: React.FC<SigningHeaderProps> = ({
 	onSignaturePreviewModeChange,
 }) => {
 	return (
-		<>
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap", gap: "0.5rem" }}>
-				<div style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--ink)" }}>
+		<div className="space-y-2 mb-4">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="text-sm font-semibold text-[var(--ink)]">
 					Подписание СЭМД УКЭП — Электронная подпись документов (УКЭП)
 				</div>
-				<span style={{ fontSize: "0.75rem", fontWeight: 600, padding: "0.2rem 0.5rem", borderRadius: "4px", background: "rgba(0, 86, 179, 0.1)", color: "var(--primary-strong)" }}>
-					КриптоПро CSP
-				</span>
+				<DenteBadge tone="info">КриптоПро CSP</DenteBadge>
 			</div>
-			<div style={{ fontSize: "0.8125rem", color: "var(--muted)", marginBottom: "1rem" }}>
+			<div className="text-xs text-[var(--ink-muted)]">
 				Усиленная квалифицированная электронная подпись (УКЭП ГОСТ Р 34.10-2012)
 			</div>
-			<div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
-				<button
-					type="button"
-					onClick={() => onSignaturePreviewModeChange("print")}
-					style={{
-						padding: "0.35rem 0.75rem", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: signaturePreviewMode === "print" ? "var(--paper-strong)" : "var(--paper)",
-						color: "var(--ink)", cursor: "pointer",
-					}}
-				>
-					Медицинская карта приёма
-				</button>
-				<button
-					type="button"
-					onClick={() => onSignaturePreviewModeChange("xml")}
-					style={{
-						padding: "0.35rem 0.75rem", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: signaturePreviewMode === "xml" ? "var(--paper-strong)" : "var(--paper)",
-						color: "var(--ink)", cursor: "pointer",
-					}}
-				>
-					HL7 CDA R2 XML
-				</button>
-			</div>
-		</>
+			<DenteSegmented<"print" | "xml">
+				ariaLabel="Режим предпросмотра подписи"
+				size="sm"
+				value={signaturePreviewMode}
+				onChange={onSignaturePreviewModeChange}
+				options={[
+					{ value: "print", label: "Медицинская карта приёма" },
+					{ value: "xml", label: "HL7 CDA R2 XML" },
+				]}
+			/>
+		</div>
 	);
 };

@@ -8,6 +8,7 @@ import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { LeadFormContactBar } from "./LeadFormContactBar";
 import { LeadFormPatientAndAudioBadges } from "./LeadFormPatientAndAudioBadges";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadFormHeaderProps {
 	isNew: boolean;
@@ -45,22 +46,18 @@ export const LeadFormHeader: React.FC<LeadFormHeaderProps> = ({
 						gap: 8,
 					}}
 				>
-					<Edit2 size={20} color="var(--teal)" />
+					<Edit2 size={20} className="text-[var(--primary)]" />
 					{isNew ? "Добавить обращение" : "Редактировать обращение"}
 				</h3>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					style={{
-						background: "none",
-						border: "none",
-						color: "var(--muted)",
-						cursor: "pointer",
-					}}
+					className="!w-8 !h-8 !px-0"
 					aria-label="Закрыть модальное окно"
 				>
-					<X size={20} />
-				</button>
+					<X className="w-5 h-5" />
+				</DenteButton>
 			</div>
 
 			{currentLead && (

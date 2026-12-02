@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Paperclip, Send, X } from "lucide-react";
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
+import { DenteButton } from "../../ui";
 import type { ChatChannel } from "./types";
 
 export interface MessageInputFloatingBarProps {
@@ -55,20 +56,42 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 						<Paperclip size={13} />
 						<span>{attachedFileName}</span>
 					</span>
-					<button type="button" onClick={onRemoveAttachedFile} className="p-1 hover:opacity-75">
-						<X size={14} />
-					</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={onRemoveAttachedFile}
+						aria-label="Удалить вложение"
+						className="!px-1.5"
+					>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 			)}
 
 			<div className="mobile-chat-input-bar">
-				<button type="button" className="mobile-touch-btn text-xs font-bold shrink-0" onClick={onToggleChannel} title="Сменить канал отправки">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					className="mobile-touch-btn text-xs font-bold shrink-0"
+					onClick={onToggleChannel}
+					title="Сменить канал отправки"
+				>
 					<span className={channelColor}>{channelText}</span>
-				</button>
+				</DenteButton>
 
-				<button type="button" className="mobile-touch-btn shrink-0" onClick={onAttachFile} aria-label="Прикрепить снимок" title="Прикрепить снимок">
-					<Paperclip size={18} className="text-[var(--muted)]" />
-				</button>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					className="mobile-touch-btn shrink-0"
+					onClick={onAttachFile}
+					aria-label="Прикрепить снимок"
+					title="Прикрепить снимок"
+				>
+					<Paperclip className="w-4 h-4 shrink-0 text-[var(--muted)]" />
+				</DenteButton>
 
 				<textarea
 					ref={textareaRef} className="mobile-chat-textarea" placeholder="Сообщение..." rows={1}
@@ -90,12 +113,21 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 					/>
 				</div>
 
-				<button
-					type="button" className="mobile-send-btn" onClick={() => void onSendMessage()}
-					disabled={isSendingMessage} aria-label="Отправить сообщение" title="Отправить" data-testid="btn-mobile-chat-send"
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="sm"
+					className="mobile-send-btn !p-0"
+					onClick={() => void onSendMessage()}
+					loading={isSendingMessage}
+					disabled={isSendingMessage}
+					clinicalAutonomy={false}
+					aria-label="Отправить сообщение"
+					title="Отправить"
+					data-testid="btn-mobile-chat-send"
 				>
-					<Send size={18} />
-				</button>
+					<Send className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 		</>
 	);

@@ -1,3 +1,4 @@
+import { DenteButton } from "../../ui";
 import { type CampaignProgress, outboxStatusLabels } from "./types.js";
 
 export function CampaignProgressPanel({
@@ -22,9 +23,9 @@ export function CampaignProgressPanel({
 					<p className="ops-notice ops-notice--error" role="alert">
 						Не удалось получить ход рассылки: {progressError}
 					</p>
-					<button className="secondary-button" type="button" data-testid="campaign-progress-retry" onClick={() => void loadProgress(progressFor)}>
+					<DenteButton variant="secondary" size="sm" type="button" data-testid="campaign-progress-retry" onClick={() => void loadProgress(progressFor)}>
 						Повторить
-					</button>
+					</DenteButton>
 				</>
 			)}
 			{progress && (
@@ -69,12 +70,12 @@ export function CampaignProgressPanel({
 				</>
 			)}
 			<div className="ops-toolbar">
-				<button className="secondary-button" type="button" data-testid="campaign-progress-refresh" disabled={progressLoading} onClick={() => void loadProgress(progressFor)}>
+				<DenteButton variant="secondary" size="sm" type="button" data-testid="campaign-progress-refresh" disabled={progressLoading} loading={progressLoading} onClick={() => void loadProgress(progressFor)}>
 					Обновить
-				</button>
-				<button className="secondary-button" type="button" onClick={closeProgress}>
+				</DenteButton>
+				<DenteButton variant="secondary" size="sm" type="button" onClick={closeProgress}>
 					Закрыть ход
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { channelLabels, intentLabels } from "./constants";
 import { DeliveryTemplateList } from "./DeliveryTemplateList";
 import { DeliveryTemplatePreview } from "./DeliveryTemplatePreview";
@@ -76,16 +77,20 @@ export function DeliveryTemplatesSection({
 				</span>
 				<DeliveryTemplateVariables variableCatalog={variableCatalog} insertTemplateVariable={insertTemplateVariable} />
 				<DeliveryTemplatePreview preview={preview} previewError={previewError} />
-				<button
-					className="primary-button"
+				<DenteButton
+					variant="primary"
 					type="button"
+					loading={busy}
 					disabled={busy}
+					clinicalAutonomy={false}
 					onClick={() => void saveTemplate()}
 				>
 					{editingId ? "Сохранить изменения" : "Создать шаблон"}
-				</button>
+				</DenteButton>
 				{editingId ? (
-					<button className="secondary-button" type="button" onClick={resetDraft}>Отменить правку</button>
+					<DenteButton variant="secondary" type="button" onClick={resetDraft}>
+						Отменить правку
+					</DenteButton>
 				) : null}
 			</div>
 		</>

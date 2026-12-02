@@ -1,5 +1,6 @@
 import type React from "react";
 import { AlertTriangle, Bell, Camera, Clock, DoorOpen, Sparkles, Stethoscope, User } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { StaffChatPresetsBarProps } from "./types";
 
 export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onIntercomPing }) => {
@@ -10,73 +11,108 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 			role="toolbar"
 			aria-label="Быстрые сигналы интеркома"
 		>
-			<span className="text-[11px] font-bold text-[var(--muted)] uppercase tracking-wider mr-1 shrink-0 hidden sm:inline">
+			<span className="text-[11px] font-bold text-[var(--muted)] tracking-wide mr-1 shrink-0 hidden sm:inline">
 				Сигналы:
 			</span>
 
-			<button
-				type="button" onClick={() => onIntercomPing("call_assistant")}
-				className="secondary-button shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong,#cbd5e1)] transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97]"
-				data-testid="intercom-btn-call-assistant" title="Срочно вызвать ассистента в кабинет"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={() => onIntercomPing("call_assistant")}
+				data-testid="intercom-btn-call-assistant"
+				title="Срочно вызвать ассистента в кабинет"
 			>
-				<User size={15} className="text-[var(--teal)] shrink-0" /><span>Нужен ассистент</span>
-			</button>
+				<User className="w-4 h-4 text-[var(--teal)] shrink-0" />
+				<span>Нужен ассистент</span>
+			</DenteButton>
 
-			<button
-				type="button" onClick={() => onIntercomPing("invite_next_patient")}
-				className="secondary-button shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong,#cbd5e1)] transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97]"
-				data-testid="intercom-btn-invite-next" title="Приём завершён: пригласите следующего пациента"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={() => onIntercomPing("invite_next_patient")}
+				data-testid="intercom-btn-invite-next"
+				title="Приём завершён: пригласите следующего пациента"
 			>
-				<DoorOpen size={15} className="text-[var(--primary)] shrink-0" /><span>Пригласите следующего</span>
-			</button>
+				<DoorOpen className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				<span>Пригласите следующего</span>
+			</DenteButton>
 
-			<button
-				type="button" onClick={() => onIntercomPing("doctor_delay_10m")}
-				className="secondary-button shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong,#cbd5e1)] transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97]"
-				data-testid="intercom-btn-delay-10m" title="Предупредить о задержке приёма на 10 минут"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={() => onIntercomPing("doctor_delay_10m")}
+				data-testid="intercom-btn-delay-10m"
+				title="Предупредить о задержке приёма на 10 минут"
 			>
-				<Clock size={15} className="text-amber-500 shrink-0" /><span>Задержка 10 мин</span>
-			</button>
+				<Clock className="w-4 h-4 text-amber-500 shrink-0" />
+				<span>Задержка 10 мин</span>
+			</DenteButton>
 
-			<button
-				type="button" onClick={() => onIntercomPing("prepare_sterilization")}
-				className="secondary-button shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong,#cbd5e1)] transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97]"
-				data-testid="intercom-btn-sterilization" title="Запрос в стерилизационную на подготовку набора"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={() => onIntercomPing("prepare_sterilization")}
+				data-testid="intercom-btn-sterilization"
+				title="Запрос в стерилизационную на подготовку набора"
 			>
-				<Sparkles size={15} className="text-[var(--primary)] shrink-0" /><span>Стерилизация</span>
-			</button>
+				<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				<span>Стерилизация</span>
+			</DenteButton>
 
-			<button
-				type="button" onClick={() => onIntercomPing("patient_arrived")}
-				className="secondary-button shrink-0 min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97] hidden md:inline-flex"
-				data-testid="intercom-btn-patient-arrived" title="Пациент подошел и ожидает в холле"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={() => onIntercomPing("patient_arrived")}
+				className="hidden md:inline-flex"
+				data-testid="intercom-btn-patient-arrived"
+				title="Пациент подошел и ожидает в холле"
 			>
-				<Bell size={15} className="text-[var(--muted)] shrink-0" /><span>В холле</span>
-			</button>
+				<Bell className="w-4 h-4 shrink-0" />
+				<span>В холле</span>
+			</DenteButton>
 
-			<button
-				type="button" onClick={() => onIntercomPing("xray_ready")}
-				className="secondary-button shrink-0 min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97] hidden lg:inline-flex"
-				data-testid="intercom-btn-xray-ready" title="Снимок КТ загружен в систему"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={() => onIntercomPing("xray_ready")}
+				className="hidden lg:inline-flex"
+				data-testid="intercom-btn-xray-ready"
+				title="Снимок КТ загружен в систему"
 			>
-				<Camera size={15} className="text-[var(--muted)] shrink-0" /><span>Снимок КТ</span>
-			</button>
+				<Camera className="w-4 h-4 shrink-0" />
+				<span>Снимок КТ</span>
+			</DenteButton>
 
-			<button
-				type="button" onClick={() => onIntercomPing("lab_work_ready")}
-				className="secondary-button shrink-0 min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97] hidden lg:inline-flex"
-				data-testid="intercom-btn-lab-ready" title="Ортопедическая работа поступила из лаборатории"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={() => onIntercomPing("lab_work_ready")}
+				className="hidden lg:inline-flex"
+				data-testid="intercom-btn-lab-ready"
+				title="Ортопедическая работа поступила из лаборатории"
 			>
-				<Stethoscope size={15} className="text-[var(--muted)] shrink-0" /><span>ЗТЛ</span>
-			</button>
+				<Stethoscope className="w-4 h-4 shrink-0" />
+				<span>ЗТЛ</span>
+			</DenteButton>
 
-			<button
-				type="button" onClick={() => onIntercomPing("urgent_doctor_call")}
-				className="shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.97]"
-				data-testid="intercom-btn-urgent-doctor" title="Срочный вызов дежурного врача в кабинет!"
+			<DenteButton
+				type="button"
+				variant="destructive"
+				size="sm"
+				onClick={() => onIntercomPing("urgent_doctor_call")}
+				data-testid="intercom-btn-urgent-doctor"
+				title="Срочный вызов дежурного врача в кабинет!"
 			>
-				<AlertTriangle size={15} className="text-rose-600 dark:text-rose-400 shrink-0" /><span>SOS</span>
-			</button>
+				<AlertTriangle className="w-4 h-4 shrink-0" />
+				<span>SOS</span>
+			</DenteButton>
 		</div>
 	);
 };

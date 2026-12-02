@@ -9,6 +9,7 @@ import {
 	UserCheck,
 } from "lucide-react";
 import { formatPatientInitials, formatPhoneDisplay, getAvatarColor } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 import { getSourceBadgeInfo } from "./constants";
 import type { ChatMessageItem, InboxConversation } from "./types";
 
@@ -47,14 +48,17 @@ export function OperatorMessageStream({
 			<div className="p-3.5 border-b border-[var(--line,#e2e8f0)] flex items-center justify-between gap-3 bg-[var(--paper-soft,#f8fafc)]/70">
 				<div className="flex items-center gap-3 min-w-0">
 					{/* Back button on mobile */}
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={onCloseMobileThread}
-						className="md:hidden p-1.5 rounded-lg text-[var(--muted)] hover:bg-[var(--line)]"
+						className="md:hidden text-[var(--ink-muted)]"
 						title="Назад к списку"
+						aria-label="Назад к списку"
 					>
 						<ArrowLeft size={18} />
-					</button>
+					</DenteButton>
 
 					{/* Patient avatar */}
 					<div
@@ -93,13 +97,15 @@ export function OperatorMessageStream({
 								ID: {activeConv.senderId}
 							</span>
 							{activeConv.patientId && onOpenPatientCard && (
-								<button
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									type="button"
 									onClick={() => onOpenPatientCard(activeConv.patientId || "")}
-									className="text-teal-600 hover:underline font-semibold cursor-pointer"
+									className="h-auto min-h-0 px-1 py-0 text-xs text-[var(--primary)] hover:underline font-semibold"
 								>
 									Карточка
-								</button>
+								</DenteButton>
 							)}
 						</div>
 					</div>
@@ -108,57 +114,65 @@ export function OperatorMessageStream({
 				{/* Action Buttons: Запись на приём / Привязать к карте / Перехватить диалог */}
 				<div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
 					{/* Быстрая запись на приём (Мандат 8e) */}
-					<button
+					<DenteButton
+						variant="primary"
+						size="md"
 						type="button"
 						onClick={onOpenQuickBooking}
-						className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] text-white shadow-sm transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+						className="min-h-[44px] shrink-0"
 						title="Записать пациента на приём"
 						data-testid="quick-book-chat-btn"
 					>
 						<Calendar size={15} />
 						<span className="hidden sm:inline">Записать на приём</span>
 						<span className="sm:hidden text-[11px]">Запись</span>
-					</button>
+					</DenteButton>
 
 					{/* Создать / привязать карту, если ещё не привязана */}
 					{!activeConv.patientId && (
-						<button
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							onClick={onOpenLinkPatient}
-							className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all flex items-center gap-1 cursor-pointer shrink-0"
+							className="min-h-[44px] shrink-0"
 							title="Создать или привязать карту пациента"
 							data-testid="link-patient-chat-btn"
 						>
-							<Plus size={14} className="text-[var(--teal)]" />
+							<Plus size={14} className="text-[var(--primary)]" />
 							<span className="hidden md:inline">Создать карту</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{/* Перехват диалога */}
 					{activeConv.isIntercepted ? (
-						<button
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							onClick={onRelease}
-							className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border border-teal-500/30 bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+							className="min-h-[44px] border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)] shrink-0"
 							title="Возобновить автоматические ответы бота для этого чата"
 							data-testid="release-chat-btn"
 						>
 							<Bot size={15} />
 							<span className="hidden sm:inline">Вернуть боту</span>
 							<span className="sm:hidden text-[11px]">Боту</span>
-						</button>
+						</DenteButton>
 					) : (
-						<button
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							onClick={onTakeover}
-							className="min-h-[44px] px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold border border-amber-500/40 bg-amber-500 text-white hover:bg-amber-600 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+							className="min-h-[44px] border-amber-500/40 bg-amber-500 text-white hover:bg-amber-600 shrink-0"
 							title="Поставить автоответчик бота на паузу и вести диалог лично"
 							data-testid="takeover-chat-btn"
 						>
 							<UserCheck size={15} />
 							<span className="hidden sm:inline">Перехватить</span>
 							<span className="sm:hidden text-[11px]">Ручной</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -172,13 +186,15 @@ export function OperatorMessageStream({
 							Диалог перехвачен оператором (<strong>{activeConv.interceptedBy || operatorName}</strong>). Автоответчик бота спит.
 						</span>
 					</div>
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={onRelease}
-						className="text-xs font-bold underline hover:text-amber-900 dark:hover:text-amber-100 cursor-pointer shrink-0 ml-auto"
+						className="h-auto min-h-0 px-1 py-0 text-xs font-bold underline shrink-0 ml-auto"
 					>
 						Возобновить бота
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -186,7 +202,7 @@ export function OperatorMessageStream({
 			<div className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-2.5 bg-[var(--paper-subtle,#fbfcfd)]">
 				{isLoadingMessages ? (
 					<div className="h-full flex items-center justify-center text-xs text-[var(--muted,#64748b)]">
-						<RefreshCw size={18} className="animate-spin text-teal-600 mr-2" />
+						<RefreshCw size={18} className="animate-spin text-[var(--primary)] mr-2" />
 						<span>Загрузка сообщений...</span>
 					</div>
 				) : messages.length === 0 ? (
@@ -240,7 +256,7 @@ export function OperatorMessageStream({
 											? "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border-[var(--line,#e2e8f0)] rounded-tl-sm"
 											: isBot
 												? "bg-sky-50 dark:bg-sky-950/40 text-sky-950 dark:text-sky-100 border-sky-200 dark:border-sky-800 rounded-tr-sm"
-												: "bg-[var(--teal,#0d9488)] text-white border border-[var(--teal-dark,#0f766e)] rounded-tr-sm"
+												: "bg-[var(--primary)] text-white border border-[var(--primary-strong,var(--primary))] rounded-tr-sm"
 									}`}
 								>
 									{m.text}

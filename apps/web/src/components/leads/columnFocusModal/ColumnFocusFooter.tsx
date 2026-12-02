@@ -16,7 +16,6 @@ export const ColumnFocusFooter: React.FC<ColumnFocusFooterProps> = ({
 	visibleCount,
 	displayCount,
 	totalCount,
-	onClose,
 }) => {
 	return (
 		<footer className="expanded-focus-footer">
@@ -29,16 +28,6 @@ export const ColumnFocusFooter: React.FC<ColumnFocusFooterProps> = ({
 				<span>
 					Клавиша <strong>Esc</strong> для возврата к доске
 				</span>
-			</div>
-			<div className="flex items-center gap-2">
-				<button
-					type="button"
-					onClick={onClose}
-					className="expanded-focus-footer-close-btn"
-					data-testid="focus-modal-footer-close-btn"
-				>
-					Закрыть
-				</button>
 			</div>
 		</footer>
 	);

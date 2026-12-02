@@ -1,6 +1,7 @@
 import { Clock, PhoneIncoming, PhoneMissed, PhoneOutgoing } from "lucide-react";
 import React from "react";
 import { formatDurationTimer, formatPhoneDisplay } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface TelephonyCallLogItemHeaderProps {
 	kind: "incoming" | "outgoing" | "missed";
@@ -43,13 +44,15 @@ export function TelephonyCallLogItemHeader({
 				</div>
 				<div className="min-w-0">
 					<div className="flex items-center gap-1.5 flex-wrap">
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={onOpenPatient}
-							className="text-xs font-bold text-[var(--ink)] hover:text-[var(--teal)] truncate text-left cursor-pointer"
+							className="h-auto min-h-0 px-0 py-0 text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] truncate text-left"
 						>
 							{displayName}
-						</button>
+						</DenteButton>
 						<span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--muted)] shrink-0">
 							{isKnown ? "В базе" : "Новый номер"}
 						</span>

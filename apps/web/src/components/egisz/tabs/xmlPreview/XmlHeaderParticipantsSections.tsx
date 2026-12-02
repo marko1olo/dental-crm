@@ -12,6 +12,7 @@ import {
 	type EgiszDoctorInfo,
 	type EgiszPatientInfo,
 } from "../../egiszRemdEngine";
+import { DenteButton } from "../../../ui";
 
 export interface XmlHeaderParticipantsSectionsProps {
 	readonly collapsedSections: Record<string, boolean>;
@@ -33,14 +34,19 @@ export const XmlHeaderParticipantsSections: React.FC<XmlHeaderParticipantsSectio
 	semdPayload,
 }) => {
 	const renderSectionHeader = (key: string, title: string) => (
-		<button
-			type="button"
+		<DenteButton
+			variant="ghost"
+			size="sm"
 			onClick={() => onToggleSection(key)}
-			style={{ width: "100%", padding: "0.6rem 0.875rem", textAlign: "left", fontWeight: 700, fontSize: "0.8125rem", display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--paper-strong)", border: "none", cursor: "pointer" }}
+			className="!w-full !justify-between !rounded-none !bg-[var(--paper-soft)] !px-3.5 !py-2.5 !h-auto"
 		>
-			<span>{title}</span>
-			{collapsedSections[key] ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-		</button>
+			<span className="font-semibold text-[var(--ink)]">{title}</span>
+			{collapsedSections[key] ? (
+				<ChevronRight className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+			) : (
+				<ChevronDown className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+			)}
+		</DenteButton>
 	);
 
 	const codeBoxStyle: React.CSSProperties = { padding: "0.75rem", fontFamily: "monospace", fontSize: "0.75rem", background: "var(--paper)" };

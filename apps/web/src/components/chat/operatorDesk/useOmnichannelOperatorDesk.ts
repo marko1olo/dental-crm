@@ -2,9 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { generateUuidV7 } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useWebsocket } from "../../../hooks/useWebsocket";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { useSettingsStore } from "../../../store/settings";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type {
@@ -105,7 +104,7 @@ export function useOmnichannelOperatorDesk({
 		setIsLoadingList(true);
 		try {
 			const res = await fetch("/api/bots/inbox", {
-				headers: denteAdminSecretRequestHeaders({}, useSettingsStore.getState().settingsAdminSecretSession),
+				headers: getDenteAuthHeaders(),
 			});
 			if (res.ok) {
 				const raw = await res.json();
@@ -137,7 +136,7 @@ export function useOmnichannelOperatorDesk({
 		try {
 			const res = await fetch(
 				`/api/bots/inbox/${encodeURIComponent(conv.senderId)}/messages?channel=${conv.channel}`,
-				{ headers: denteAdminSecretRequestHeaders({}, useSettingsStore.getState().settingsAdminSecretSession) },
+				{ headers: getDenteAuthHeaders() },
 			);
 			if (res.ok) {
 				const raw = await res.json();
@@ -245,13 +244,10 @@ export function useOmnichannelOperatorDesk({
 		try {
 			const res = await fetch(`/api/bots/chats/${encodeURIComponent(activeConv.senderId)}/takeover`, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					useSettingsStore.getState().settingsAdminSecretSession,
-				),
+				headers: getDenteAuthHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					channel: activeConv.channel,
 					operatorName,
@@ -279,13 +275,10 @@ export function useOmnichannelOperatorDesk({
 		try {
 			const res = await fetch(`/api/bots/chats/${encodeURIComponent(activeConv.senderId)}/release`, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					useSettingsStore.getState().settingsAdminSecretSession,
-				),
+				headers: getDenteAuthHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					channel: activeConv.channel,
 				}),
@@ -316,13 +309,10 @@ export function useOmnichannelOperatorDesk({
 		try {
 			const res = await fetch("/api/bots/send-message", {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					useSettingsStore.getState().settingsAdminSecretSession,
-				),
+				headers: getDenteAuthHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					channel: activeConv.channel,
 					senderId: activeConv.senderId,
@@ -405,13 +395,10 @@ export function useOmnichannelOperatorDesk({
 
 			const res = await fetch(`/api/bots/chats/${encodeURIComponent(activeConv.senderId)}/book-appointment`, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					useSettingsStore.getState().settingsAdminSecretSession,
-				),
+				headers: getDenteAuthHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					channel: activeConv.channel,
 					patientId: activeConv.patientId,
@@ -455,13 +442,10 @@ export function useOmnichannelOperatorDesk({
 		try {
 			const res = await fetch(`/api/bots/chats/${encodeURIComponent(activeConv.senderId)}/link-patient`, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					useSettingsStore.getState().settingsAdminSecretSession,
-				),
+				headers: getDenteAuthHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					channel: activeConv.channel,
 					createNew: {

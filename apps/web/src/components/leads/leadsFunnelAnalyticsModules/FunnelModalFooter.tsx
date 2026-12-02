@@ -8,7 +8,7 @@ export interface FunnelModalFooterProps {
 	readonly onClose: () => void;
 }
 
-export function FunnelModalFooter({ onClose }: FunnelModalFooterProps) {
+export function FunnelModalFooter(_props: FunnelModalFooterProps) {
 	return (
 		<footer
 			style={{
@@ -21,16 +21,8 @@ export function FunnelModalFooter({ onClose }: FunnelModalFooterProps) {
 			}}
 		>
 			<div style={{ fontSize: 11, color: "var(--muted)" }}>
-				Сквозная воронка ДЕНТЕ CRM • Расчет в реальном времени
+				Сквозная воронка ДЕНТЕ CRM • Расчёт в реальном времени
 			</div>
-			<button
-				type="button"
-				className="primary-button"
-				onClick={onClose}
-				style={{ height: 34, padding: "0 18px", fontSize: 12 }}
-			>
-				Закрыть
-			</button>
 		</footer>
 	);
 }

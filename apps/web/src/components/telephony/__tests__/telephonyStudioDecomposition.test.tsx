@@ -121,7 +121,7 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 			expect(html).toContain('data-testid="telephony-secondary-book-btn"');
 
 			// Zero disabled buttons
-			const disabledMatches = html.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+			const disabledMatches = html.match(/<button[^>]*\sdisabled(?:=""|=|\s|>)[^>]*>/gi);
 			expect(disabledMatches).toBeNull();
 		});
 

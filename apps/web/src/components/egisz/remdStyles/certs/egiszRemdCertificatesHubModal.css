@@ -31,9 +31,9 @@
 
 [data-theme="dark"] .egisz-hub-modal-panel,
 .dark .egisz-hub-modal-panel {
-	background: var(--paper-strong, #1e293b);
-	border-color: var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-strong);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 .egisz-mobile-drag-handle {
@@ -63,8 +63,8 @@
 
 [data-theme="dark"] .egisz-hub-header,
 .dark .egisz-hub-header {
-	background: rgba(15, 23, 42, 0.4);
-	border-color: var(--line, #334155);
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 .egisz-hub-title-group {

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export function DeliveryZeroChannelsAlert() {
 	return (
@@ -7,15 +8,16 @@ export function DeliveryZeroChannelsAlert() {
 			<p>
 				Телеграм и WhatsApp клиника подключает сама — в настройках. SMS и электронную почту подключает тот, кто устанавливал программу: для них нужны ключи доступа на сервере клиники.
 			</p>
-			<button
+			<DenteButton
 				type="button"
-				className="secondary-button"
+				variant="secondary"
+				size="sm"
 				onClick={() => {
 					window.location.hash = "settings/telegram";
 				}}
 			>
 				Подключить Телеграм или WhatsApp
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

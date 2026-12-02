@@ -11,6 +11,7 @@ import { ColumnFocusCardActions } from "./ColumnFocusCardActions";
 import { ColumnFocusCardMetaRow } from "./ColumnFocusCardMetaRow";
 import { ColumnFocusCardPhoneRow } from "./ColumnFocusCardPhoneRow";
 import { ColumnFocusPatientBadges } from "./ColumnFocusPatientBadges";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface ColumnFocusCardItemProps {
 	lead: Lead;
@@ -44,18 +45,19 @@ export const ColumnFocusCardItem: React.FC<ColumnFocusCardItemProps> = ({
 		>
 			<div className="expanded-focus-card-header">
 				<div className="flex items-center gap-2 min-w-0">
-					<button
-						type="button"
-						className="expanded-focus-checkbox-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="expanded-focus-checkbox-btn !w-7 !h-7 !min-h-0 !px-0"
 						onClick={(e) => onToggleSelectLead(lead.id, e)}
 						aria-label={isSelected ? "Снять выбор" : "Выбрать лид"}
 					>
 						{isSelected ? (
-							<CheckSquare size={16} className="text-[var(--teal)]" />
+							<CheckSquare className="w-4 h-4 text-[var(--primary)]" />
 						) : (
-							<Square size={16} className="text-[var(--muted)] opacity-60" />
+							<Square className="w-4 h-4 text-[var(--muted)] opacity-60" />
 						)}
-					</button>
+					</DenteButton>
 					<span className="expanded-focus-card-name" title={lead.name}>
 						{lead.name}
 					</span>

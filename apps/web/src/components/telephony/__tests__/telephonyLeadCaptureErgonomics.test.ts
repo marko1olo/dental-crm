@@ -234,8 +234,17 @@ describe("Telephony Lead Capture Visual & Ergonomics Integrity (Miller's Law & T
 		] as const;
 
 		for (const key of expectedKeys) {
-			assert.ok(CHANNEL_DISPLAY_NAMES[key], `Missing display name for ${key}`);
-			assert.ok(CHANNEL_BADGE_COLORS[key], `Missing badge colors for ${key}`);
+			assert.equal(typeof CHANNEL_DISPLAY_NAMES[key], "string", `Missing display name for ${key}`);
+			assert.equal(
+				CHANNEL_DISPLAY_NAMES[key].trim().length > 2,
+				true,
+				`Expected non-empty label for ${key}`,
+			);
+			assert.equal(CHANNEL_BADGE_COLORS[key].bg, "var(--paper-soft)");
+			assert.equal(CHANNEL_BADGE_COLORS[key].text, "var(--ink)");
+			assert.equal(CHANNEL_BADGE_COLORS[key].border, "var(--line)");
 		}
+		assert.equal(CHANNEL_DISPLAY_NAMES.yandex_direct, "Яндекс.Директ");
+		assert.equal(CHANNEL_DISPLAY_NAMES.other, "Прямой звонок / ВАТС");
 	});
 });

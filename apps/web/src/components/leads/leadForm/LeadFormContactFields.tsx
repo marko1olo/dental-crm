@@ -5,6 +5,7 @@
 
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadFormContactFieldsProps {
 	editForm: Partial<Lead>;
@@ -64,28 +65,25 @@ export const LeadFormContactFields: React.FC<LeadFormContactFieldsProps> = ({
 					placeholder="Яндекс Карты, 2ГИС, Сайт, Рекомендация..."
 					style={fieldStyle}
 				/>
-				<div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 2 }}>
-					{QUICK_SOURCES.map((src) => (
-						<button
-							key={src}
-							type="button"
-							onClick={() => setEditForm((prev) => ({ ...prev, source: src }))}
-							className="secondary-button"
-							style={{
-								fontSize: 11,
-								padding: "2px 8px",
-								height: 24,
-								minHeight: 24,
-								borderRadius: 6,
-								background: editForm.source === src ? "var(--teal-soft)" : "var(--paper-soft)",
-								color: editForm.source === src ? "var(--teal)" : "var(--muted)",
-								border: `1px solid ${editForm.source === src ? "var(--teal)" : borderColor}`,
-								cursor: "pointer",
-							}}
-						>
-							{src}
-						</button>
-					))}
+				<div className="flex gap-1.5 flex-wrap mt-0.5">
+					{QUICK_SOURCES.map((src) => {
+						const active = editForm.source === src;
+						return (
+							<DenteButton
+								key={src}
+								variant="secondary"
+								size="sm"
+								onClick={() => setEditForm((prev) => ({ ...prev, source: src }))}
+								className={
+									active
+										? "sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px] !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]"
+										: "sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px]"
+								}
+							>
+								{src}
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 		</>

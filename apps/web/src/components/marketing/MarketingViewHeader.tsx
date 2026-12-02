@@ -8,6 +8,8 @@
 
 import React from "react";
 import { Megaphone, Plus, BarChart3, Tag, TrendingUp, Users } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
 
 export type MarketingTab = "promos" | "recalls" | "romi" | "analytics";
 
@@ -15,7 +17,7 @@ export const MARKETING_TABS = [
 	{ id: "romi" as const, label: "Аналитика и ROMI", title: "Окупаемость рекламы и каналов (ROMI)", testId: "tab-nav-romi", Icon: BarChart3 },
 	{ id: "promos" as const, label: "Промокоды", title: "Акции и промокоды", testId: "tab-nav-promos", Icon: Tag },
 	{ id: "analytics" as const, label: "Воронка лидов", title: "Сквозная аналитика и воронка", testId: "tab-nav-analytics", Icon: TrendingUp },
-	{ id: "recalls" as const, label: "Журнал напоминаний", title: "Плановый профосмотр / Возврат пациентов", testId: "tab-nav-recalls", Icon: Users },
+	{ id: "recalls" as const, label: "Журнал напоминаний", title: "Плановый профосмотр или возврат пациентов", testId: "tab-nav-recalls", Icon: Users },
 ];
 
 interface MarketingViewHeaderProps {
@@ -47,34 +49,33 @@ export function MarketingViewHeader({
 
 			{activeTab === "promos" && (
 				<div className="marketing-header-actions flex items-center gap-2 shrink-0 ml-auto sm:order-3">
-					<button
-						type="button"
-						className="primary-button h-9 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-sm inline-flex items-center justify-center gap-2 font-medium text-sm shrink-0 cursor-pointer"
+					<DenteButton
+						variant="primary"
+						size="md"
 						onClick={onOpenNewPromoModal}
 						data-testid="btn-marketing-primary-cta"
 						title="Создать новую рекламную кампанию или акцию"
+						leftIcon={<Plus className="w-4 h-4" />}
 					>
-						<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
 						<span className="hidden sm:inline">Запустить акцию</span>
 						<span className="sm:hidden">Акция</span>
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
-			<nav className="marketing-top-tabs w-full sm:w-auto order-3 sm:order-2" aria-label="Разделы маркетинга">
-				{MARKETING_TABS.map(({ id, label, title, testId, Icon }) => (
-					<button
-						key={id}
-						type="button"
-						data-testid={testId}
-						title={title}
-						className={`marketing-top-tab ${activeTab === id ? "marketing-top-tab--active active" : ""}`}
-						onClick={() => onSelectTab(id)}
-					>
-						<Icon size={14} className="shrink-0" aria-hidden="true" />
-						<span>{label}</span>
-					</button>
-				))}
+			<nav className="w-full sm:w-auto order-3 sm:order-2 overflow-x-auto no-scrollbar" aria-label="Разделы маркетинга">
+				<DenteSegmented
+					size="sm"
+					value={activeTab}
+					onChange={onSelectTab}
+					ariaLabel="Разделы маркетинга"
+					options={MARKETING_TABS.map(({ id, label, testId, Icon }) => ({
+						value: id,
+						label,
+						testId,
+						icon: <Icon className="w-3.5 h-3.5" aria-hidden="true" />,
+					}))}
+				/>
 			</nav>
 		</div>
 	);

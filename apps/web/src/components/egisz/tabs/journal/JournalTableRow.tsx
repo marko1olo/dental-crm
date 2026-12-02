@@ -1,10 +1,11 @@
 /**
- * JournalTableRow.tsx — Table row renderer for a single REMD document record
+ * JournalTableRow.tsx — Reusable badge, actions, and mobile card renderers for REMD document records
  */
 
 import React from "react";
 import type { RemdDocumentRecord } from "../../egiszJournalData";
 import { getStatusBadge } from "./journalTypes";
+import { DenteBadge, DenteButton, type DenteBadgeTone } from "../../../ui";
 
 export interface JournalTableRowProps {
 	readonly rec: RemdDocumentRecord;
@@ -16,6 +17,57 @@ export interface JournalTableRowProps {
 	readonly onSwitchToSignatureTab: () => void;
 }
 
+function mapStatusTone(status: RemdDocumentRecord["status"]): DenteBadgeTone {
+	if (status === "registered" || status === "accepted_by_egisz" || status === "sent") return "success";
+	if (status === "error" || status === "rejected_by_egisz") return "danger";
+	if (status === "signed") return "info";
+	return "warning";
+}
+
+export const JournalRecordStatusBadge: React.FC<{ readonly status: RemdDocumentRecord["status"] }> = ({ status }) => {
+	const badge = getStatusBadge(status);
+	return <DenteBadge tone={mapStatusTone(status)}>{badge.label}</DenteBadge>;
+};
+
+export const JournalRecordActions: React.FC<{
+	readonly rec: RemdDocumentRecord;
+	readonly onSignJournalDocument?: ((record: RemdDocumentRecord) => void) | undefined;
+	readonly onExportJournalZip?: ((record: RemdDocumentRecord) => void) | undefined;
+	readonly onSingleZipExport: (record: RemdDocumentRecord) => void;
+	readonly onSwitchToSignatureTab: () => void;
+}> = ({ rec, onSignJournalDocument, onExportJournalZip, onSingleZipExport, onSwitchToSignatureTab }) => (
+	<div className="flex flex-wrap items-center justify-end gap-1.5">
+		<DenteButton
+			variant="secondary"
+			size="sm"
+			onClick={(e) => {
+				e.stopPropagation();
+				if (onSignJournalDocument) {
+					onSignJournalDocument(rec);
+				} else {
+					onSwitchToSignatureTab();
+				}
+			}}
+		>
+			Подписать
+		</DenteButton>
+		<DenteButton
+			variant="ghost"
+			size="sm"
+			onClick={(e) => {
+				e.stopPropagation();
+				if (onExportJournalZip) {
+					onExportJournalZip(rec);
+				} else {
+					onSingleZipExport(rec);
+				}
+			}}
+		>
+			Скачать ZIP
+		</DenteButton>
+	</div>
+);
+
 export const JournalTableRow: React.FC<JournalTableRowProps> = ({
 	rec,
 	isSelected,
@@ -25,59 +77,39 @@ export const JournalTableRow: React.FC<JournalTableRowProps> = ({
 	onSingleZipExport,
 	onSwitchToSignatureTab,
 }) => {
-	const badge = getStatusBadge(rec.status);
-
 	return (
-		<tr
-			onClick={() => onSelectJournalId(rec.id)}
-			style={{
-				borderBottom: "1px solid var(--line)",
-				background: isSelected ? "rgba(0, 86, 179, 0.05)" : "transparent",
-				cursor: "pointer",
-			}}
+		<div
+			className={`space-y-2.5 rounded-lg p-1 ${isSelected ? "bg-[var(--primary)]/5" : ""}`}
 		>
-			<td style={{ padding: "0.6rem 0.75rem" }}>
-				<span style={{ padding: "0.2rem 0.5rem", borderRadius: "4px", fontSize: "0.75rem", fontWeight: 600, background: badge.bg, color: badge.color }}>
-					{badge.label}
-				</span>
-			</td>
-			<td style={{ padding: "0.6rem 0.75rem", fontWeight: 600 }}>{rec.docTypeCode}</td>
-			<td style={{ padding: "0.6rem 0.75rem", minWidth: 0 }}>
-				<div className="egisz-cell-truncate" title={rec.patient.fullName}>{rec.patient.fullName}</div>
-				{rec.patient.snils && (
-					<div className="egisz-cell-truncate font-mono" style={{ fontSize: "0.75rem", color: "var(--muted)" }} title={rec.patient.snils}>{rec.patient.snils}</div>
-				)}
-			</td>
-			<td style={{ padding: "0.6rem 0.75rem", minWidth: 0 }}>
-				<div className="egisz-cell-truncate" title={rec.doctor.fullName}>{rec.doctor.fullName}</div>
-				<div className="egisz-cell-truncate" style={{ fontSize: "0.75rem", color: "var(--muted)" }} title={rec.doctor.position}>{rec.doctor.position}</div>
-			</td>
-			<td style={{ padding: "0.6rem 0.75rem", minWidth: 0 }}>
-				<div className="egisz-cell-truncate font-mono" style={{ fontFamily: "monospace", fontSize: "0.75rem" }} title={rec.registrationInfo?.regNumber || "—"}>
-					{rec.registrationInfo?.regNumber || "—"}
+			<div className="flex items-start justify-between gap-2">
+				<div className="min-w-0">
+					<div className="text-sm font-semibold text-[var(--ink)] truncate">{rec.patient.fullName}</div>
+					<div className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+						СЭМД {rec.docTypeCode} • {rec.doctor.fullName}
+					</div>
 				</div>
-			</td>
-			<td style={{ padding: "0.6rem 0.75rem", whiteSpace: "nowrap" }}>{rec.encounterDate}</td>
-			<td style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>
-				<div style={{ display: "flex", justifyContent: "flex-end", gap: "0.35rem" }}>
-					<button
-						type="button"
-						onClick={(e) => { e.stopPropagation(); if (onSignJournalDocument) { onSignJournalDocument(rec); } else { onSwitchToSignatureTab(); } }}
-						className="egisz-btn sm"
-						style={{ padding: "0.25rem 0.6rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "4px", background: "var(--teal)", color: "var(--ink-inverse)", border: "none", cursor: "pointer" }}
-					>
-						Подписать
-					</button>
-					<button
-						type="button"
-						onClick={(e) => { e.stopPropagation(); if (onExportJournalZip) { onExportJournalZip(rec); } else { onSingleZipExport(rec); } }}
-						className="egisz-btn sm"
-						style={{ padding: "0.25rem 0.6rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "4px", background: "var(--paper-strong)", color: "var(--ink)", border: "1px solid var(--line)", cursor: "pointer" }}
-					>
-						Скачать ZIP
-					</button>
-				</div>
-			</td>
-		</tr>
+				<JournalRecordStatusBadge status={rec.status} />
+			</div>
+			<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+				<span className="truncate">{rec.registrationInfo?.regNumber || "Без номера в Минздраве"}</span>
+				<span>{rec.encounterDate}</span>
+			</div>
+			<div className="flex items-center justify-between gap-2 pt-1">
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={() => onSelectJournalId(rec.id)}
+				>
+					{isSelected ? "Выбран" : "Подробнее"}
+				</DenteButton>
+				<JournalRecordActions
+					rec={rec}
+					onSignJournalDocument={onSignJournalDocument}
+					onExportJournalZip={onExportJournalZip}
+					onSingleZipExport={onSingleZipExport}
+					onSwitchToSignatureTab={onSwitchToSignatureTab}
+				/>
+			</div>
+		</div>
 	);
 };

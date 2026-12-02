@@ -1,4 +1,5 @@
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
+import { DenteButton } from "../../ui";
 import { COMMUNICATION_NOTE_QUICK_CHIPS } from "./communicationsConstants";
 import type { CommunicationsChatFooterInputProps } from "./types";
 
@@ -52,13 +53,14 @@ export function CommunicationsChatFooterInput({
 						Заметка заполнена и приложится к следующей закрытой задаче — даже
 						если она уже про другого пациента.
 					</span>
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button text-xs"
+						variant="secondary"
+						size="sm"
 						onClick={() => onCommunicationNoteChange("")}
 					>
 						Очистить заметку
-					</button>
+					</DenteButton>
 				</div>
 			) : null}
 			<div className="quick-chips-row flex-wrap gap-2">
@@ -66,10 +68,11 @@ export function CommunicationsChatFooterInput({
 					Шаблоны:
 				</span>
 				{COMMUNICATION_NOTE_QUICK_CHIPS.map((chip) => (
-					<button
+					<DenteButton
 						key={chip}
 						type="button"
-						className="quick-chip focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,rgba(20,184,166,0.5))] transition-all hover:scale-[1.02]"
+						variant="secondary"
+						size="sm"
 						onClick={() => {
 							const prev = communicationNote || "";
 							onCommunicationNoteChange(
@@ -77,8 +80,8 @@ export function CommunicationsChatFooterInput({
 							);
 						}}
 					>
-						+ {chip}
-					</button>
+						{chip}
+					</DenteButton>
 				))}
 			</div>
 		</div>

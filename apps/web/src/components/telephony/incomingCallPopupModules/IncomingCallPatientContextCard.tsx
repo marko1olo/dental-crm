@@ -1,5 +1,6 @@
 import React from "react";
 import { IncomingCallerCard } from "../IncomingCallerCard";
+import { DenteButton } from "../../ui/DenteButton";
 import type { IncomingCallPatientContextCardProps } from "./types";
 
 export function IncomingCallPatientContextCard({
@@ -43,15 +44,17 @@ export function IncomingCallPatientContextCard({
 						<span className="font-bold shrink-0">Л{secondaryLine.lineId} звонит:</span>
 						<span className="truncate">{secondaryLine.call.patientName || secondaryLine.call.phone}</span>
 					</div>
-					<button
+					<DenteButton
+						variant="primary"
+						size="sm"
 						type="button"
 						onClick={() => handleSwitchAndAnswerSecondaryLine("expanded")}
-						className="px-2.5 py-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-[11px] font-bold shrink-0 transition-all active:scale-95 cursor-pointer shadow-xs min-h-[32px] max-sm:min-h-[44px]"
+						className="px-2.5 py-1 text-[11px] font-bold shrink-0 min-h-[32px] max-sm:min-h-[44px]"
 						data-testid="answer-secondary-line-btn"
 						title={`Ответить со 2-й линии с удержанием Линии ${activeLineId}`}
 					>
 						Ответить (Удержание Л{activeLineId})
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -65,15 +68,17 @@ export function IncomingCallPatientContextCard({
 						<span className="font-bold shrink-0">Л{secondaryLine.lineId} [Удержание]:</span>
 						<span className="truncate">{secondaryLine.call.patientName || secondaryLine.call.phone}</span>
 					</div>
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={handleResumeSecondaryLine}
-						className="px-2 py-0.5 rounded bg-[var(--paper-soft,#f1f5f9)] hover:bg-[var(--paper-subtle,#e2e8f0)] text-[var(--ink,#0f172a)] text-[11px] font-bold shrink-0 transition-all active:scale-95 cursor-pointer min-h-[32px] max-sm:min-h-[44px]"
+						className="px-2 py-0.5 text-[11px] font-bold shrink-0 min-h-[32px] max-sm:min-h-[44px]"
 						data-testid="resume-secondary-line-btn"
 						title={`Вернуться к Линии ${secondaryLine.lineId}`}
 					>
 						Вернуться к Л{secondaryLine.lineId}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 

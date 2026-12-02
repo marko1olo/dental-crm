@@ -5,6 +5,7 @@ import {
 	Send,
 	Sparkles,
 } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { QuickTemplateItem } from "./whatsAppChatTemplates";
 
 export interface WhatsAppQuickBarProps {
@@ -44,66 +45,58 @@ export function WhatsAppQuickBar({
 					role="radiogroup"
 					aria-label="Канал связи"
 				>
-					<button
+					<DenteButton
+						variant={selectedChannel === "whatsapp" ? "primary" : "ghost"}
+						size="sm"
 						type="button"
 						onClick={() => onSelectChannel("whatsapp")}
-						className={`min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
-							selectedChannel === "whatsapp"
-								? "bg-[var(--primary)] text-white shadow-xs"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
+						className="min-h-[36px] sm:min-h-[30px] h-auto px-2.5 py-1 rounded-lg text-xs font-semibold"
 						role="radio"
 						aria-checked={selectedChannel === "whatsapp"}
 						data-testid="channel-select-whatsapp"
 					>
 						<MessageSquare size={12} />
 						<span>WhatsApp</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant={selectedChannel === "telegram" ? "primary" : "ghost"}
+						size="sm"
 						type="button"
 						onClick={() => onSelectChannel("telegram")}
-						className={`min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
-							selectedChannel === "telegram"
-								? "bg-[var(--primary)] text-white shadow-xs"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
+						className="min-h-[36px] sm:min-h-[30px] h-auto px-2.5 py-1 rounded-lg text-xs font-semibold"
 						role="radio"
 						aria-checked={selectedChannel === "telegram"}
 						data-testid="channel-select-telegram"
 					>
 						<Send size={12} />
 						<span>Telegram</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant={selectedChannel === "max" ? "primary" : "ghost"}
+						size="sm"
 						type="button"
 						onClick={() => onSelectChannel("max")}
-						className={`min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
-							selectedChannel === "max"
-								? "bg-[var(--primary)] text-white shadow-xs"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
+						className="min-h-[36px] sm:min-h-[30px] h-auto px-2.5 py-1 rounded-lg text-xs font-semibold"
 						role="radio"
 						aria-checked={selectedChannel === "max"}
 						data-testid="channel-select-max"
 					>
 						<Bot size={12} />
 						<span>MAX</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant={selectedChannel === "sms" ? "primary" : "ghost"}
+						size="sm"
 						type="button"
 						onClick={() => onSelectChannel("sms")}
-						className={`min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
-							selectedChannel === "sms"
-								? "bg-[var(--primary)] text-white shadow-xs"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
+						className="min-h-[36px] sm:min-h-[30px] h-auto px-2.5 py-1 rounded-lg text-xs font-semibold"
 						role="radio"
 						aria-checked={selectedChannel === "sms"}
 						data-testid="channel-select-sms"
 					>
 						<Phone size={12} />
 						<span>SMS</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -118,26 +111,30 @@ export function WhatsAppQuickBar({
 								: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]/50"
 						}`}
 					>
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={() => onApplyTemplate(tmpl)}
-							className="min-h-[44px] px-3 py-2 flex items-center gap-1.5 hover:opacity-90 active:scale-95 text-left focus:outline-none bg-transparent text-inherit"
+							className="min-h-[44px] h-auto px-3 py-2 rounded-none text-inherit hover:bg-transparent hover:opacity-90"
 							title={`Вставить: ${tmpl.label}`}
 						>
 							<span>{tmpl.icon}</span>
 							<span>{tmpl.label}</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={() => onDirectSendTemplate(tmpl)}
 							disabled={isSending}
-							className="min-h-[44px] min-w-[36px] px-2 border-l border-[var(--line)] bg-transparent hover:bg-[var(--primary)] text-[var(--primary)] hover:text-white transition-colors flex items-center justify-center disabled:opacity-40"
+							className="min-h-[44px] min-w-[36px] h-auto px-2 rounded-none border-l border-[var(--line)] bg-transparent hover:bg-[var(--primary)] text-[var(--primary)] hover:text-white"
 							title={`Отправить сразу: ${tmpl.label}`}
 							aria-label={`Отправить сразу: ${tmpl.label}`}
 							data-testid={`quick-send-${tmpl.id}`}
 						>
 							<Send size={12} />
-						</button>
+						</DenteButton>
 					</div>
 				))}
 			</div>

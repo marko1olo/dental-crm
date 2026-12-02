@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw, Send, Shield } from "lucide-react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface OperatorInputBarProps {
 	inputText: string;
@@ -47,11 +48,13 @@ export function OperatorInputBar({
 					className="flex-1 p-2.5 text-xs rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"
 					data-testid="operator-message-input"
 				/>
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					onClick={handleSend}
 					disabled={isSending}
-					className="min-h-[44px] min-w-[44px] px-4 py-2.5 rounded-xl font-medium text-xs bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+					className="min-h-[44px] min-w-[44px]"
 					data-testid="operator-send-btn"
 					aria-label="Отправить сообщение"
 				>
@@ -61,7 +64,7 @@ export function OperatorInputBar({
 						<Send size={15} />
 					)}
 					<span>Отправить</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center justify-between text-[11px] text-[var(--muted,#64748b)] px-1 flex-wrap gap-1">

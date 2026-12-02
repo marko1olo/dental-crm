@@ -34,8 +34,8 @@ const iconBoxStyle: React.CSSProperties = {
 	width: 40,
 	height: 40,
 	borderRadius: 10,
-	background: "rgba(15, 118, 110, 0.15)",
-	color: "var(--teal)",
+	background: "var(--primary-soft)",
+	color: "var(--primary)",
 	display: "flex",
 	alignItems: "center",
 	justifyContent: "center",
@@ -45,10 +45,9 @@ const titleBadgeStyle: React.CSSProperties = {
 	fontWeight: 700,
 	padding: "2px 8px",
 	borderRadius: 12,
-	background: "var(--teal)",
-	color: "var(--on-teal, var(--paper))",
-	textTransform: "uppercase",
-	letterSpacing: "0.05em",
+	background: "var(--primary)",
+	color: "#fff",
+	letterSpacing: "0.02em",
 };
 
 export function FunnelModalHeaderBar({

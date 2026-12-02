@@ -8,6 +8,7 @@ import React from "react";
 import { useAppStore } from "../../../store/appStore";
 import type { Lead } from "../../../store/leadsStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface ColumnFocusTableNameCellProps {
 	lead: Lead;
@@ -33,7 +34,7 @@ export const ColumnFocusTableNameCell: React.FC<
 			</span>
 			{lead.existingPatient && (
 				<span
-					className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--teal-soft)] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)] shrink-0 cursor-pointer"
+					className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 shrink-0 cursor-pointer"
 					onClick={(e) => {
 						e.stopPropagation();
 						handleOpenPatient();
@@ -47,17 +48,19 @@ export const ColumnFocusTableNameCell: React.FC<
 					</span>
 				</span>
 			)}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={(e) => {
 					e.stopPropagation();
 					onEditLead(lead);
 				}}
-				className="text-[var(--muted)] hover:text-[var(--teal)] p-0.5"
+				className="!w-6 !h-6 !min-h-0 !px-0 text-[var(--muted)] hover:text-[var(--primary)]"
 				title="Редактировать"
+				aria-label="Редактировать обращение"
 			>
-				<Edit2 size={11} />
-			</button>
+				<Edit2 className="w-3 h-3" />
+			</DenteButton>
 		</div>
 	);
 };

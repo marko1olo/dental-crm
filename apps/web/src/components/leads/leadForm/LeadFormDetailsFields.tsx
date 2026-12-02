@@ -5,6 +5,7 @@
 
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadFormDetailsFieldsProps {
 	editForm: Partial<Lead>;
@@ -69,27 +70,17 @@ export const LeadFormDetailsFields: React.FC<LeadFormDetailsFieldsProps> = ({
 					placeholder="Например: острая боль, интересует имплантация, запись после 18:00..."
 					style={{ ...fieldStyle, resize: "vertical", fontSize: 13 }}
 				/>
-				<div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 2 }}>
+				<div className="flex gap-1.5 flex-wrap mt-0.5">
 					{QUICK_SERVICES.map((service) => (
-						<button
+						<DenteButton
 							key={service}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => handleAddService(service)}
-							className="secondary-button"
-							style={{
-								fontSize: 11,
-								padding: "2px 8px",
-								height: 24,
-								minHeight: 24,
-								borderRadius: 6,
-								background: "var(--paper-soft)",
-								color: "var(--teal)",
-								border: `1px solid ${borderColor}`,
-								cursor: "pointer",
-							}}
+							className="sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px] !text-[var(--primary)]"
 						>
 							+ {service}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

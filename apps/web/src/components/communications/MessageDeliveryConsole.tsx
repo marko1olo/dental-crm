@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui";
 import {
 	DeliveryChannelsStatus, DeliveryEnqueueForm, DeliveryQueueList,
 	DeliveryRetryPanel, DeliverySettingsSection, DeliveryTemplatesSection,
@@ -24,9 +25,9 @@ export function MessageDeliveryConsole(props?: MessageDeliveryConsoleProps) {
 				<p className="ops-notice ops-notice--error" role="alert">
 					Не удалось получить данные: {consoleState.loadError}
 				</p>
-				<button className="secondary-button" type="button" onClick={() => void consoleState.loadAll()}>
+				<DenteButton variant="secondary" size="sm" type="button" onClick={() => void consoleState.loadAll()}>
 					Повторить
-				</button>
+				</DenteButton>
 			</section>
 		);
 	}

@@ -1,6 +1,7 @@
 import { CalendarCheck, Check, ChevronDown, ChevronUp, Clock, PhoneCall, PhoneOff, UserCheck, X, Zap } from "lucide-react";
 import React from "react";
 import { formatDurationTimer } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 import { formatShortCallerName } from "./incomingCallUtils";
 import type { IncomingCallHeaderBarProps } from "./types";
 
@@ -51,47 +52,47 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 			)}
 			<div className="flex items-center gap-1 shrink-0">
 				{secondaryLine?.call && secondaryLine.state === "ringing" && (
-					<button type="button" onClick={() => handleSwitchAndAnswerSecondaryLine("capsule")} className="px-2 py-1 rounded-full bg-[var(--warning,#f59e0b)] text-white text-[11px] font-bold inline-flex items-center gap-1 min-h-[32px] cursor-pointer" data-testid="capsule-switch-secondary-line-btn">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => handleSwitchAndAnswerSecondaryLine("capsule")} className="px-2 py-1 h-8 min-h-[32px] rounded-full bg-[var(--warning,#f59e0b)] text-white border-transparent text-[11px] font-bold" data-testid="capsule-switch-secondary-line-btn">
 						<PhoneCall size={12} /><span>Л{secondaryLine.lineId}: Ответить</span>
-					</button>
+					</DenteButton>
 				)}
 				{secondaryLine?.call && secondaryLine.state === "held" && (
-					<button type="button" onClick={handleResumeSecondaryLine} className="px-2 py-1 rounded-full bg-[var(--paper-soft)] text-xs font-bold min-h-[32px] cursor-pointer" data-testid="capsule-resume-secondary-line-btn">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={handleResumeSecondaryLine} className="px-2 py-1 h-8 min-h-[32px] rounded-full text-xs font-bold" data-testid="capsule-resume-secondary-line-btn">
 						<span>Л{secondaryLine.lineId}</span>
-					</button>
+					</DenteButton>
 				)}
 				{!isCallAnswered ? (
 					<>
-						<button type="button" onClick={handleAnswerCall} className="px-2 sm:px-3 py-1 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 min-h-[32px] shadow-xs cursor-pointer active:scale-95" title="Принять вызов" data-testid="capsule-answer-call-btn">
+						<DenteButton variant="primary" size="sm" type="button" onClick={handleAnswerCall} className="px-2 sm:px-3 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold" title="Принять вызов" data-testid="capsule-answer-call-btn">
 							<PhoneCall size={12} className="animate-pulse" /><span>Принять</span>
-						</button>
-						<button type="button" onClick={handleReject} className="px-2 sm:px-2.5 py-1 rounded-full bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger-soft)] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 min-h-[32px] cursor-pointer" title="Сбросить вызов" data-testid="capsule-reject-call-btn">
+						</DenteButton>
+						<DenteButton variant="destructive-ghost" size="sm" type="button" onClick={handleReject} className="px-2 sm:px-2.5 py-1 h-8 min-h-[32px] rounded-full bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger-soft)] text-[11px] sm:text-xs font-bold" title="Сбросить вызов" data-testid="capsule-reject-call-btn">
 							<PhoneOff size={12} /><span className="hidden sm:inline">Сброс</span>
-						</button>
+						</DenteButton>
 					</>
 				) : isCallEnded ? (
-					<button type="button" onClick={dismissCall} className="px-2.5 py-1 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-[11px] font-bold min-h-[32px] cursor-pointer" data-testid="capsule-close-ended-btn">
+					<DenteButton variant="primary" size="sm" type="button" onClick={dismissCall} className="px-2.5 py-1 h-8 min-h-[32px] rounded-full text-[11px] font-bold" data-testid="capsule-close-ended-btn">
 						<Check size={12} /><span>Закрыть</span>
-					</button>
+					</DenteButton>
 				) : (
-					<button type="button" onClick={handleEndCall} className="px-2.5 py-1 rounded-full bg-[var(--danger)] text-white text-[11px] font-bold min-h-[32px] cursor-pointer" data-testid="capsule-hangup-call-btn">
+					<DenteButton variant="destructive" size="sm" type="button" onClick={handleEndCall} className="px-2.5 py-1 h-8 min-h-[32px] rounded-full text-[11px] font-bold" data-testid="capsule-hangup-call-btn">
 						<PhoneOff size={12} /><span>Завершить</span>
-					</button>
+					</DenteButton>
 				)}
-				<button type="button" onClick={handleToggleCardDrawer} className="px-2 sm:px-2.5 py-1 rounded-full bg-[var(--paper-soft)] hover:bg-[var(--paper-subtle)] text-[var(--ink)] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 min-h-[32px] cursor-pointer" title="Открыть карточку пациента" data-testid="capsule-open-card-btn">
+				<DenteButton variant="secondary" size="sm" type="button" onClick={handleToggleCardDrawer} className="px-2 sm:px-2.5 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold" title="Открыть карточку пациента" data-testid="capsule-open-card-btn">
 					<UserCheck size={12} className="text-[var(--primary)]" />
 					<span className="hidden sm:inline">Открыть карту</span>
 					<span className="sm:hidden">Карта</span>
-				</button>
-				<button type="button" onClick={() => handleQuickBook("today_standard")} className="px-2 py-1 rounded-full bg-[var(--paper-soft)] hover:bg-[var(--paper-subtle)] text-[var(--ink)] text-[11px] sm:text-xs font-bold hidden md:inline-flex items-center gap-1 min-h-[32px] cursor-pointer" title="Быстрая запись на приём" data-testid="capsule-quick-book-btn">
+				</DenteButton>
+				<DenteButton variant="secondary" size="sm" type="button" onClick={() => handleQuickBook("today_standard")} className="px-2 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold hidden md:inline-flex" title="Быстрая запись на приём" data-testid="capsule-quick-book-btn">
 					<CalendarCheck size={12} className="text-[var(--success)]" /><span>Запись</span>
-				</button>
-				<button type="button" onClick={() => { closeCallDrawer(); setIsExpanded(true); }} className="min-h-[32px] min-w-[32px] p-1 rounded-full hover:bg-[var(--paper-soft)] text-[var(--muted)] flex items-center justify-center cursor-pointer" title="Развернуть детали" aria-label="Развернуть звонок" data-testid="capsule-expand-btn">
+				</DenteButton>
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { closeCallDrawer(); setIsExpanded(true); }} className="min-h-[32px] min-w-[32px] h-8 w-8 px-0 rounded-full text-[var(--muted)]" title="Развернуть детали" aria-label="Развернуть звонок" data-testid="capsule-expand-btn">
 					<ChevronDown size={16} />
-				</button>
-				<button type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] p-1 rounded-full hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)] hidden sm:flex items-center justify-center cursor-pointer" title="Свернуть" aria-label="Свернуть звонок" data-testid="capsule-collapse-btn">
+				</DenteButton>
+				<DenteButton variant="ghost" size="sm" type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] h-8 w-8 px-0 rounded-full hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)] hidden sm:flex" title="Свернуть" aria-label="Свернуть звонок" data-testid="capsule-collapse-btn">
 					<ChevronUp size={15} />
-				</button>
+				</DenteButton>
 			</div>
 		</section>
 	);

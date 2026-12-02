@@ -4,6 +4,7 @@
 
 import React from "react";
 import { FileArchive, RefreshCw, Send } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface JournalHeaderActionsProps {
 	readonly onBatchSendShift?: (() => void) | undefined;
@@ -17,64 +18,47 @@ export const JournalHeaderActions: React.FC<JournalHeaderActionsProps> = ({
 	onBatchZipExport,
 }) => {
 	return (
-		<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+		<div className="flex flex-wrap items-center justify-between gap-2">
 			<div>
-				<h3 style={{ margin: 0, fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>
+				<h3 className="m-0 text-base font-semibold text-[var(--ink)]">
 					Журнал медицинских документов РЭМД ЕГИСЗ
 				</h3>
-				<p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--muted)", marginTop: "0.2rem" }}>
+				<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)]">
 					Журнал электронных медицинских карт (протоколы консультаций и вмешательств)
 				</p>
 			</div>
-			<div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-				{onBatchSendShift && (
-					<button
-						type="button"
+			<div className="flex flex-wrap items-center gap-2">
+				{onBatchSendShift ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onBatchSendShift}
-						className="egisz-btn sm"
 						data-testid="journal-batch-send-shift-btn"
-						style={{
-							display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.5rem 0.9rem",
-							fontSize: "0.8125rem", fontWeight: 700, borderRadius: "6px",
-							background: "var(--teal)", color: "var(--ink-inverse)", border: "none", cursor: "pointer",
-							whiteSpace: "nowrap", flexShrink: 0,
-						}}
+						leftIcon={<Send className="w-3.5 h-3.5" strokeWidth={1.75} />}
 					>
-						<Send size={15} />
-						<span className="hidden sm:inline">✓ Отправить пакет смены в РЭМД</span>
-						<span className="sm:hidden">✓ Отправить смену</span>
-					</button>
-				)}
-				{onRefreshOutbox && (
-					<button
-						type="button"
+						<span className="hidden sm:inline">Отправить пакет смены в РЭМД</span>
+						<span className="sm:hidden">Отправить смену</span>
+					</DenteButton>
+				) : null}
+				{onRefreshOutbox ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onRefreshOutbox}
-						className="egisz-btn sm"
-						style={{
-							display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.5rem 0.75rem",
-							fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-							border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer",
-							whiteSpace: "nowrap", flexShrink: 0,
-						}}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />}
 					>
-						<RefreshCw size={14} />
 						Обновить
-					</button>
-				)}
-				<button
-					type="button"
+					</DenteButton>
+				) : null}
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onBatchZipExport}
-					style={{
-						display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.5rem 1rem",
-						fontSize: "0.8125rem", fontWeight: 700, borderRadius: "6px",
-						background: "var(--primary)", color: "var(--ink-inverse)", border: "none", cursor: "pointer",
-						whiteSpace: "nowrap", flexShrink: 0,
-					}}
+					leftIcon={<FileArchive className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<FileArchive size={16} />
-					<span className="hidden sm:inline">Пакетный ZIP (.xml + .p7s)</span>
+					<span className="hidden sm:inline">Пакетный ZIP (.xml и .p7s)</span>
 					<span className="sm:hidden">ZIP архив</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -2,6 +2,7 @@ import React from "react";
 import { CalendarCheck, Check, Clock, Copy, Send, UserPlus } from "lucide-react";
 import type { IncomingCallerCardProps } from "./types";
 import type { TelephonyPatientCategory } from "../../../store/telephonyTypes";
+import { DenteButton } from "../../ui/DenteButton";
 import { IncomingCallerStatusBadge } from "./IncomingCallerStatusBadge";
 import { IncomingCallerFinancialStatus } from "./IncomingCallerFinancialStatus";
 import { IncomingCallerSomaticAlerts } from "./IncomingCallerSomaticAlerts";
@@ -38,9 +39,9 @@ export const IncomingCallerCardFull: React.FC<FullProps> = ({
 					<div className="flex items-center gap-2 mt-0.5 flex-wrap">
 						<span className="font-mono font-bold text-xs text-[var(--primary)]">{formattedPhone}</span>
 						{onCopyPhone && (
-							<button type="button" onClick={onCopyPhone} className="text-[10px] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] inline-flex items-center gap-0.5 cursor-pointer underline">
+							<DenteButton variant="ghost" size="sm" type="button" onClick={onCopyPhone} className="h-auto min-h-0 px-1 py-0 text-[10px] text-[var(--muted)] hover:text-[var(--ink)] underline">
 								<Copy size={11} /> копировать
-							</button>
+							</DenteButton>
 						)}
 					</div>
 					{birthDate && <span className="text-[11px] text-[var(--muted,#64748b)] block mt-0.5">Дата рождения: {birthDate}</span>}
@@ -73,14 +74,14 @@ export const IncomingCallerCardFull: React.FC<FullProps> = ({
 								{upcomingAppointment.isToday ? "Сегодня" : upcomingAppointment.isTomorrow ? "Завтра" : upcomingAppointment.formattedDate}
 							</span>
 							{onSendWhatsApp && (
-								<button type="button" onClick={onSendWhatsApp} className="h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs" title="WhatsApp">
+								<DenteButton variant="secondary" size="sm" type="button" onClick={onSendWhatsApp} className="h-8 w-8 min-h-[32px] min-w-[32px] px-0 bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600" title="WhatsApp" aria-label="WhatsApp">
 									<Send size={13} />
-								</button>
+								</DenteButton>
 							)}
 							{onCopySms && (
-								<button type="button" onClick={onCopySms} className="h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))] hover:bg-[var(--paper-soft,#f1f5f9)] border border-[var(--line,#e2e8f0)] text-[var(--ink,#0f172a)] flex items-center justify-center transition-all cursor-pointer shadow-xs" title="SMS">
+								<DenteButton variant="secondary" size="sm" type="button" onClick={onCopySms} className="h-8 w-8 min-h-[32px] min-w-[32px] px-0" title="SMS" aria-label="SMS">
 									{smsCopied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-								</button>
+								</DenteButton>
 							)}
 						</div>
 					</div>

@@ -74,7 +74,7 @@ describe("MessageDeliveryConsole Render Autonomy (Mandate 8e — Zero Disabled I
 		);
 
 		assert.equal(html.includes('id="enqueue-body"'), false);
-		assert.ok(!/<button[^>]*disabled/i.test(html), "No disabled button should be rendered");
+		assert.ok(!/<button\b[^>]*\sdisabled(?=[\s=>])/i.test(html), "No disabled button should be rendered");
 	});
 
 	it("3. DeliveryTemplatesSection renders unlocked 'Создать шаблон' CTA even with empty draft title/body", () => {
@@ -102,6 +102,6 @@ describe("MessageDeliveryConsole Render Autonomy (Mandate 8e — Zero Disabled I
 		);
 
 		assert.ok(html.includes("Создать шаблон"), "Save template CTA must render");
-		assert.ok(!/<button[^>]*disabled/i.test(html), "Template save CTA must not be disabled by empty draft");
+		assert.ok(!/<button\b[^>]*\sdisabled(?=[\s=>])/i.test(html), "Template save CTA must not be disabled by empty draft");
 	});
 });

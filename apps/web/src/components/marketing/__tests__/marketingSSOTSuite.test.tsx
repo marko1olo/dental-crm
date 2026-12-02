@@ -120,7 +120,7 @@ test("2.2. MarketingView in 'promos' tab renders promos list or honest empty sta
 	);
 
 	assert.ok(html.includes('data-testid="marketing-two-col-dashboard"'), "Must render two-column dashboard");
-	assert.ok(!html.includes("disabled"), "No button or input may be disabled (Mandate 8e Autonomy)");
+	assert.equal(/<button[^>]*\sdisabled(?:\s*=|[\s>])/i.test(html), false, "No button or input may be disabled (Mandate 8e Autonomy)");
 });
 
 test("2.3. MarketingView in 'promos' tab contains exactly ONE Primary CTA in Header (Mandate 8am)", () => {

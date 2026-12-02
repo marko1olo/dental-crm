@@ -8,6 +8,7 @@ import React from "react";
 import type { LeadStatus } from "../../../store/leadsStore";
 import { ColumnFocusBatchDoctorAssign } from "./ColumnFocusBatchDoctorAssign";
 import type { ColumnFocusBulkActionBarProps } from "./filterTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export const ColumnFocusBulkActionBar: React.FC<
 	ColumnFocusBulkActionBarProps
@@ -35,31 +36,31 @@ export const ColumnFocusBulkActionBar: React.FC<
 					Выбрано: <strong>{selectedLeadIds.size}</strong> из{" "}
 					{totalDisplayLeads}
 				</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onToggleSelectAll}
 					className="expanded-focus-bulk-link"
 				>
 					{selectedLeadIds.size === totalDisplayLeads
 						? "Снять выбор"
 						: "Выбрать все"}
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="expanded-focus-bulk-actions">
 				{nextStageInfo && (
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="sm"
 						aria-busy={isProcessingBatch}
 						onClick={onBatchAdvance}
+						rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
 						className="expanded-focus-bulk-primary-btn"
 						data-testid="focus-batch-advance-btn"
 					>
-						<span>
-							{nextStageInfo.label} ({selectedLeadIds.size})
-						</span>
-						<ArrowRight size={13} />
-					</button>
+						{nextStageInfo.label} ({selectedLeadIds.size})
+					</DenteButton>
 				)}
 
 				<select
@@ -92,24 +93,27 @@ export const ColumnFocusBulkActionBar: React.FC<
 					isProcessingBatch={isProcessingBatch}
 				/>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onExportCsv(true)}
+					leftIcon={<Download className="w-3.5 h-3.5" />}
 					className="expanded-focus-bulk-secondary-btn"
 					title="Экспорт выбранных лидов в CSV"
 				>
-					<Download size={12} />
-					<span>Экспорт ({selectedLeadIds.size})</span>
-				</button>
+					Экспорт ({selectedLeadIds.size})
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClearSelection}
-					className="expanded-focus-bulk-cancel-btn"
+					className="expanded-focus-bulk-cancel-btn !px-1.5"
 					title="Снять выделение"
+					aria-label="Снять выделение"
 				>
-					<X size={13} />
-				</button>
+					<X className="w-3.5 h-3.5" />
+				</DenteButton>
 			</div>
 		</div>
 	);

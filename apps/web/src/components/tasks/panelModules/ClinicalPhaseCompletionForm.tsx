@@ -1,6 +1,7 @@
 import React from "react";
 import { PHASE_OPTIONS } from "../clinicalTasksPresets";
 import type { ClinicalPhaseCode, CustomTaskType } from "../clinicalTasksTypes";
+import { DenteButton } from "../../ui";
 
 export interface ClinicalPhaseCompletionFormProps {
 	readonly notes: string;
@@ -18,53 +19,43 @@ export const ClinicalPhaseCompletionForm: React.FC<ClinicalPhaseCompletionFormPr
 	customTaskTypes,
 }) => {
 	return (
-		<div className="ops-form flex flex-col gap-1.5" style={{ marginBottom: "1rem" }}>
+		<div className="ops-form flex flex-col gap-1.5 mb-4">
 			<label className="ops-label text-sm font-medium text-[var(--ink)] block" htmlFor="clinical-tasks-notes">
 				Комментарий к передаче (необязательно)
 			</label>
 			<textarea
 				id="clinical-tasks-notes"
 				className="ops-textarea w-full"
-				style={{ width: "100%", display: "block" }}
 				rows={2}
 				value={notes}
-				disabled={false}
 				onChange={(event) => onNotesChange(event.target.value)}
 				placeholder="Например: зубы 16 и 17 готовы к препарированию под коронки"
 			/>
-			<div
-				className="ops-actions"
-				style={{
-					display: "flex",
-					flexWrap: "wrap",
-					gap: "0.5rem",
-					marginTop: "0.75rem",
-				}}
-			>
+			<div className="flex flex-wrap gap-2 mt-2">
 				{PHASE_OPTIONS.map((option) => (
-					<button
+					<DenteButton
 						key={option.code}
-						className="primary-button"
-						type="button"
+						variant="secondary"
+						size="md"
 						title={option.hint}
-						disabled={false}
+						loading={submittingPhase === option.code}
 						onClick={() => void onCompletePhase(option.code)}
 					>
 						{submittingPhase === option.code ? "Записываю…" : option.buttonLabel}
-					</button>
+					</DenteButton>
 				))}
 				{customTaskTypes?.map((type) => (
-					<button
+					<DenteButton
 						key={type.typeCode}
-						className="secondary-button"
-						type="button"
+						variant="secondary"
+						size="md"
 						title={type.typeLabel}
-						disabled={false}
+						loading={submittingPhase === type.typeCode}
 						style={{ borderColor: type.colorHex, color: type.colorHex }}
 						onClick={() => void onCompletePhase(type.typeCode as ClinicalPhaseCode)}
 					>
 						{submittingPhase === type.typeCode ? "Записываю…" : type.typeLabel}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

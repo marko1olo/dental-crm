@@ -5,6 +5,7 @@ import React from "react";
  */
 
 import { Clock, Copy, Download, X } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface FunnelModalHeaderActionsProps {
 	readonly onOpenLeakDetector?: (() => void) | undefined;
@@ -20,84 +21,53 @@ export function FunnelModalHeaderActions({
 	onClose,
 }: FunnelModalHeaderActionsProps) {
 	return (
-		<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+		<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
 			{onOpenLeakDetector && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onOpenLeakDetector}
-					className="secondary-button"
+					leftIcon={<Clock className="w-3.5 h-3.5" />}
+					className="!text-[var(--primary)] !border-[var(--primary)]/40"
 					data-testid="btn-analytics-open-leak-detector"
-					style={{
-						height: 34,
-						padding: "0 12px",
-						fontSize: 12,
-						display: "flex",
-						alignItems: "center",
-						gap: 6,
-						color: "var(--teal)",
-						borderColor: "var(--teal)",
-					}}
 					title="Детектор клинических утечек CRM (210+ дней)"
 					aria-label="Детектор утечек"
 				>
-					<Clock size={14} /> Детектор утечек
-				</button>
+					Детектор утечек
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={onCopySummary}
-				className="secondary-button"
-				style={{
-					height: 34,
-					padding: "0 12px",
-					fontSize: 12,
-					display: "flex",
-					alignItems: "center",
-					gap: 6,
-				}}
+				leftIcon={<Copy className="w-3.5 h-3.5" />}
 				title="Скопировать текстовую сводку для руководителя / Telegram"
 				aria-label="Скопировать сводку"
 			>
-				<Copy size={14} /> Скопировать дайджест
-			</button>
+				Скопировать дайджест
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={onExportCsv}
-				className="secondary-button"
-				style={{
-					height: 34,
-					padding: "0 12px",
-					fontSize: 12,
-					display: "flex",
-					alignItems: "center",
-					gap: 6,
-				}}
-				title="Выгрузить полный отчет в формате CSV (Excel)"
+				leftIcon={<Download className="w-3.5 h-3.5" />}
+				title="Выгрузить полный отчёт в формате CSV (Excel)"
 				aria-label="Экспорт в CSV"
 			>
-				<Download size={14} /> Экспорт CSV
-			</button>
+				Экспорт CSV
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
-				style={{
-					background: "none",
-					border: "none",
-					color: "var(--muted)",
-					cursor: "pointer",
-					padding: 6,
-					borderRadius: 8,
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-				}}
+				className="!w-8 !h-8 !px-0"
 				aria-label="Закрыть окно"
 			>
-				<X size={20} />
-			</button>
+				<X className="w-5 h-5" />
+			</DenteButton>
 		</div>
 	);
 }

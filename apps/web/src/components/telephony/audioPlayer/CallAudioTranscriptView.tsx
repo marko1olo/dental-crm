@@ -1,6 +1,7 @@
 import { Check, Copy, FileQuestion, Sparkles } from "lucide-react";
 import React from "react";
 import { formatDurationTimer } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 import type { CallAudioTranscriptViewProps } from "./types";
 
 export function CallAudioTranscriptView({
@@ -15,11 +16,13 @@ export function CallAudioTranscriptView({
 	return (
 		<div className="pt-1.5 border-t border-[var(--line,#e2e8f0)] flex flex-col gap-2">
 			<div className="flex items-center justify-between">
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={onToggleShowTranscript}
 					data-testid="audio-transcript-toggle"
-					className="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-strong,#ffffff)] hover:bg-[var(--paper-soft,#f1f5f9)] text-xs font-bold text-[var(--ink,#0f172a)] hover:text-[var(--teal,#0d9488)] inline-flex items-center gap-1.5 transition-colors cursor-pointer touch-manipulation"
+					className="min-h-[44px] sm:min-h-[32px] text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)]"
 					aria-expanded={showTranscript}
 				>
 					<Sparkles size={14} className="text-[var(--warning,#f59e0b)]" />
@@ -28,22 +31,24 @@ export function CallAudioTranscriptView({
 							? "Скрыть расшифровку речи"
 							: "Показать расшифровку речи (AI STT)"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{showTranscript && transcriptUtterances.length > 0 && (
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={onCopyTranscript}
-						className="min-h-[44px] sm:min-h-[32px] text-xs font-bold text-[var(--ink,#0f172a)] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--paper-strong,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] transition-colors cursor-pointer touch-manipulation"
+						className="min-h-[44px] sm:min-h-[32px] text-xs font-bold"
 						title="Скопировать текст диалога"
 					>
 						{copiedTranscript ? (
-							<Check size={14} className="text-[var(--teal,#0d9488)]" />
+							<Check size={14} className="text-[var(--primary)]" />
 						) : (
 							<Copy size={14} />
 						)}
 						<span>{copiedTranscript ? "Скопировано" : "Копировать"}</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

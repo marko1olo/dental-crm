@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { User } from "lucide-react";
+import { DenteBadge, DenteButton, DenteInput } from "../ui";
 
 export type DueOption = "today" | "tomorrow" | "3days" | "week";
 
@@ -60,16 +61,14 @@ export const ClinicalTaskCreateDrawer: React.FC<ClinicalTaskCreateDrawerProps> =
 			<div className="quick-task-form-header">
 				<span>Быстрое напоминание у кресла</span>
 				{patientName || patientId ? (
-					<span className="quick-task-patient-badge">
-						<User size={12} />
-						<span>Пациент: {patientName || "Выбран"}</span>
-					</span>
+					<DenteBadge tone="info" icon={<User className="w-3 h-3" strokeWidth={1.75} />}>
+						Пациент: {patientName || "Выбран"}
+					</DenteBadge>
 				) : null}
 			</div>
 
-			<input
+			<DenteInput
 				type="text"
-				className="ops-input quick-task-title-input"
 				data-testid="input-quick-task-title"
 				placeholder="Что сделать? (например: Забрать коронку из лаборатории к пятнице)"
 				value={newTitle}
@@ -79,7 +78,7 @@ export const ClinicalTaskCreateDrawer: React.FC<ClinicalTaskCreateDrawerProps> =
 
 			<div className="quick-task-footer">
 				<div className="quick-task-due-options">
-					<span style={{ color: "var(--muted)" }}>Срок:</span>
+					<span className="text-[var(--ink-muted)] text-xs">Срок:</span>
 					{(
 						[
 							["today", "Сегодня к вечеру"],
@@ -87,25 +86,29 @@ export const ClinicalTaskCreateDrawer: React.FC<ClinicalTaskCreateDrawerProps> =
 							["3days", "Через 3 дня"],
 							["week", "Через неделю"],
 						] as const
-					).map(([key, label]) => (
-						<button
-							key={key}
-							type="button"
-							className={`quick-task-due-btn ${selectedDueOption === key ? "quick-task-due-btn--active" : ""}`}
-							onClick={() => setSelectedDueOption(key)}
-						>
-							{label}
-						</button>
-					))}
+					).map(([key, label]) => {
+						const active = selectedDueOption === key;
+						return (
+							<DenteButton
+								key={key}
+								variant={active ? "secondary" : "ghost"}
+								size="sm"
+								onClick={() => setSelectedDueOption(key)}
+								className={active ? "border-[var(--primary)] bg-[var(--paper)] shadow-xs text-[var(--ink)]" : ""}
+							>
+								{label}
+							</DenteButton>
+						);
+					})}
 				</div>
 
 				<div className="quick-task-actions">
-					<button type="button" className="secondary-button" onClick={onClose}>
+					<DenteButton variant="ghost" size="md" onClick={onClose}>
 						Отмена
-					</button>
-					<button type="submit" className="primary-button" data-testid="btn-submit-quick-task">
+					</DenteButton>
+					<DenteButton type="submit" variant="primary" size="md" data-testid="btn-submit-quick-task">
 						Сохранить
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</form>

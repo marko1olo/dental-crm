@@ -11,6 +11,8 @@ import {
 import React from "react";
 import { ColumnFocusMetricsCluster } from "./ColumnFocusMetricsCluster";
 import type { ColumnFocusHeaderProps } from "./types";
+import { DenteButton } from "../../ui/DenteButton";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 
 export const ColumnFocusHeader: React.FC<ColumnFocusHeaderProps> = ({
 	column,
@@ -32,7 +34,7 @@ export const ColumnFocusHeader: React.FC<ColumnFocusHeaderProps> = ({
 					<div className="flex items-center gap-2">
 						<h2 className="expanded-focus-title">{column.label}</h2>
 						<span className="expanded-focus-badge-mode">
-							Focus Workspace · 92vw
+							Фокус-режим
 						</span>
 					</div>
 					<p className="expanded-focus-subtitle">
@@ -44,39 +46,39 @@ export const ColumnFocusHeader: React.FC<ColumnFocusHeaderProps> = ({
 			<ColumnFocusMetricsCluster metrics={metrics} />
 
 			<div className="expanded-focus-header-actions">
-				<div className="leads-viewmode-segmented dente-segmented-bar">
-					<button
-						type="button"
-						className={`leads-viewmode-segmented-btn dente-segmented-item ${viewMode === "cards" ? "is-active active" : ""}`}
-						onClick={() => onViewModeChange("cards")}
-						title="Вид: 3-колоночная широкая сетка карточек"
-						data-testid="focus-view-toggle-cards"
-					>
-						<LayoutGrid size={13} />
-						<span>Карточки (3-col)</span>
-					</button>
-					<button
-						type="button"
-						className={`leads-viewmode-segmented-btn dente-segmented-item ${viewMode === "table" ? "is-active active" : ""}`}
-						onClick={() => onViewModeChange("table")}
-						title="Вид: клинический спредшит (таблица 32px)"
-						data-testid="focus-view-toggle-table"
-					>
-						<FileSpreadsheet size={13} />
-						<span>Таблица 32px</span>
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					ariaLabel="Вид отображения списка"
+					value={viewMode}
+					onChange={onViewModeChange}
+					className="leads-viewmode-segmented"
+					options={[
+						{
+							value: "cards",
+							label: "Карточки",
+							icon: <LayoutGrid className="w-3.5 h-3.5" />,
+							testId: "focus-view-toggle-cards",
+						},
+						{
+							value: "table",
+							label: "Таблица",
+							icon: <FileSpreadsheet className="w-3.5 h-3.5" />,
+							testId: "focus-view-toggle-table",
+						},
+					]}
+				/>
 
-				<button
-					type="button"
-					className="expanded-focus-close-btn"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className="expanded-focus-close-btn !w-9 !h-9 !px-0"
 					onClick={onClose}
-					title="Закрыть широкий фокус (Esc)"
+					title="Закрыть фокус-режим (Esc)"
 					aria-label="Закрыть фокус"
 					data-testid="focus-modal-close-btn"
 				>
-					<X size={16} />
-				</button>
+					<X className="w-4 h-4" />
+				</DenteButton>
 			</div>
 		</header>
 	);

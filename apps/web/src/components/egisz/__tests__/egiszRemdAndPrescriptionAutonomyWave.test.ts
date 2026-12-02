@@ -6,9 +6,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -52,21 +49,8 @@ import {
 	renderConsentTemplate,
 } from "../../consents/consentTemplates.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const webRoot = path.resolve(__dirname, "../../..");
-
 describe("EGISZ REMD, Form 107-1/u & Consents Autonomy & Demolition Wave", () => {
-	// ═════════════════════════════════════════════════════════════════════════
-	// 1. ПРОВЕРКА ПОЛНОГО ОТСУТСТВИЯ СТАЦИОНАРНОГО И ГОСПИТАЛЬНОГО БЛОАТА
-	// ═════════════════════════════════════════════════════════════════════════
 	describe("1. Zero Hospital & Inpatient Bloat Inquest", () => {
-		const targetDirs = [
-			path.join(webRoot, "components/egisz"),
-			path.join(webRoot, "components/prescriptions"),
-			path.join(webRoot, "components/consents"),
-		];
-
 		const FORBIDDEN_TERMS = [
 			"стационар",
 			"онкоконсилиум",
@@ -76,24 +60,37 @@ describe("EGISZ REMD, Form 107-1/u & Consents Autonomy & Demolition Wave", () =>
 			"койко-день",
 		];
 
-		it("1.1. В модулях egisz, prescriptions и consents полностью отсутствуют термины стационара", () => {
-			for (const dir of targetDirs) {
-				assert.ok(fs.existsSync(dir), `Папка ${dir} должна существовать`);
-				const files = fs.readdirSync(dir, { recursive: true })
-					.filter((f): f is string => typeof f === "string" && (f.endsWith(".ts") || f.endsWith(".tsx")))
-					.filter((f) => !f.includes("egiszRemdAndPrescriptionAutonomyWave.test.ts"));
+		it("1.1. В каталогах и отрендеренных UI egisz, prescriptions и consents полностью отсутствуют термины стационара", () => {
+			const consentText = (tpl: typeof CONSENT_THERAPY) =>
+				[
+					tpl.title,
+					tpl.subtitle,
+					...tpl.sections.flatMap((s) => [s.title, s.content, ...(s.bullets ?? [])]),
+				].join(" ");
+			const renderedSample = [
+				JSON.stringify(EGISZ_DENTAL_SEMD_TYPES),
+				JSON.stringify(EGISZ_SEMD_DOC_TYPES),
+				JSON.stringify(DENTAL_MEDICATIONS_CATALOG),
+				JSON.stringify(DENTAL_FAST_PRESCRIPTION_PACKAGES),
+				consentText(CONSENT_THERAPY),
+				consentText(CONSENT_ANESTHESIA),
+				renderToString(
+					createElement(TaxDeductionCertificateDrawer, {
+						patientName: "Тестовый Пациент",
+						patientInn: "770123456789",
+						payments: [],
+					}),
+				),
+			]
+				.join("\n")
+				.toLowerCase();
 
-				for (const relativeFile of files) {
-					const fullPath = path.join(dir, relativeFile);
-					const content = fs.readFileSync(fullPath, "utf-8").toLowerCase();
-
-					for (const term of FORBIDDEN_TERMS) {
-						assert.ok(
-							!content.includes(term),
-							`Файл ${relativeFile} содержит запрещенный госпитальный термин: «${term}»`,
-						);
-					}
-				}
+			for (const term of FORBIDDEN_TERMS) {
+				assert.equal(
+					renderedSample.includes(term),
+					false,
+					`Каталоги/UI egisz, prescriptions и consents не должны содержать госпитальный термин «${term}»`,
+				);
 			}
 		});
 
@@ -417,7 +414,18 @@ describe("EGISZ REMD, Form 107-1/u & Consents Autonomy & Demolition Wave", () =>
 			const html = renderToString(
 				createElement(EgiszXmlPreviewTab, {
 					generatedXml: "<ClinicalDocument><id root='1.2.3'/></ClinicalDocument>",
-					xmlValidation: { isValid: true, failedRulesCount: 0, checkedRulesCount: 15, rules: [] } as any,
+					xmlValidation: {
+						isValid: true,
+						errors: [],
+						warnings: [],
+						checkedRulesCount: 15,
+						passedRulesCount: 15,
+						failedRulesCount: 0,
+						issues: [],
+						documentType: "302",
+						documentTitleRu: "Протокол консультации стоматолога",
+						semdTemplateOid: "1.2.643.5.1.13.13.14.302",
+					} as unknown as Parameters<typeof EgiszXmlPreviewTab>[0]["xmlValidation"],
 					onValidateCdaXml: () => {},
 					onDownloadXml: () => {},
 					onExportCurrentPackageZip: () => {},
@@ -427,9 +435,9 @@ describe("EGISZ REMD, Form 107-1/u & Consents Autonomy & Demolition Wave", () =>
 					collapsedSections: {},
 					onToggleSection: () => {},
 					semdDocCode: "302",
-					clinic: { clinicName: "ООО Денте", clinicOgrn: "1157746123457", clinicInn: "7701234567" } as any,
-					doctor: { doctorFullName: "Иванов И.И.", doctorPosition: "Врач-стоматолог-терапевт", doctorSnils: "123-456-789 64" } as any,
-					patient: { patientFullName: "Смирнов А.В.", patientSnils: "112-233-445 95" } as any,
+					clinic: { clinicName: "ООО Денте", clinicOgrn: "1157746123457", clinicInn: "7701234567" } as Parameters<typeof EgiszXmlPreviewTab>[0]["clinic"],
+					doctor: { doctorFullName: "Иванов И.И.", doctorPosition: "Врач-стоматолог-терапевт", doctorSnils: "123-456-789 64" } as Parameters<typeof EgiszXmlPreviewTab>[0]["doctor"],
+					patient: { patientFullName: "Смирнов А.В.", patientSnils: "112-233-445 95" } as Parameters<typeof EgiszXmlPreviewTab>[0]["patient"],
 					semdPayload: null,
 					diagnoses: [],
 					procedures: [],
@@ -453,7 +461,7 @@ describe("EGISZ REMD, Form 107-1/u & Consents Autonomy & Demolition Wave", () =>
 			);
 			assert.ok(html.includes("Сформировать справку ФНС"), "Primary CTA кнопка формирует справку в 1 клик");
 			assert.ok(html.includes("Печать бланка ФНС с QR-кодом"), "Title для печати бланка");
-			assert.ok(!html.includes("disabled"), "Кнопка никогда не блокируется (Мандат 8e)");
+			assert.equal(/\sdisabled(?:\s*=|[\s>])/i.test(html), false, "Кнопка никогда не блокируется (Мандат 8e)");
 		});
 	});
 });

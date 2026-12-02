@@ -1,6 +1,7 @@
 import { ChevronDown, History, PhoneForwarded } from "lucide-react";
 import React from "react";
 import { CallAudioPlayer } from "./CallAudioPlayer";
+import { DenteButton } from "../ui/DenteButton";
 import type { CallOutcome, SpeechTranscriptUtterance } from "../../store/telephonyStore";
 
 export interface TransferExtension {
@@ -72,55 +73,59 @@ export function IncomingCallTransferPanel({
 
 	return (
 		<div className="p-3 rounded-xl bg-[var(--paper-subtle,var(--paper-soft,#f8fafc))] border border-[var(--line,#e2e8f0)] space-y-2">
-			<button
+			<DenteButton
+				variant="secondary"
+				size="md"
 				type="button"
 				onClick={onToggleTransferPanel}
-				className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[var(--paper-strong,var(--paper,#ffffff))] hover:bg-[var(--paper-soft)] border border-[var(--line,#e2e8f0)] text-xs font-bold text-[var(--primary)] transition-all flex items-center justify-between cursor-pointer"
+				className="w-full min-h-[40px] justify-between text-xs font-bold text-[var(--primary)]"
 			>
 				<div className="flex items-center gap-2">
 					<PhoneForwarded size={15} className="text-[var(--primary)]" />
 					<span>{showTransferPanel ? "Скрыть перевод" : "Перевод на врача"}</span>
 				</div>
 				<ChevronDown size={16} className={`transition-transform duration-200 ${showTransferPanel ? "rotate-180" : ""}`} />
-			</button>
+			</DenteButton>
 
 			{showTransferPanel && (
 				<div className="space-y-2 pt-1 animate-fade-in">
 					<div className="flex items-center gap-1 bg-[var(--paper-strong,var(--paper,#ffffff))] rounded-lg p-1 border border-[var(--line,#e2e8f0)]">
-						<button
+						<DenteButton
+							variant={transferType === "blind" ? "primary" : "ghost"}
+							size="sm"
 							type="button"
 							onClick={() => onSelectTransferType("blind")}
-							className={`flex-1 min-h-[40px] py-1 px-2 rounded-md font-bold text-xs transition-all ${
-								transferType === "blind" ? "bg-[var(--primary)] text-white" : "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
-							}`}
+							className="flex-1 min-h-[40px] font-bold text-xs"
 						>
 							Прямой перевод
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant={transferType === "attended" ? "primary" : "ghost"}
+							size="sm"
 							type="button"
 							onClick={() => onSelectTransferType("attended")}
-							className={`flex-1 min-h-[40px] py-1 px-2 rounded-md font-bold text-xs transition-all ${
-								transferType === "attended" ? "bg-[var(--primary)] text-white" : "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
-							}`}
+							className="flex-1 min-h-[40px] font-bold text-xs"
 						>
 							С консультацией
-						</button>
+						</DenteButton>
 					</div>
 
 					<div className="grid grid-cols-4 gap-1.5">
 						{activeExtensions.map((item) => (
-							<button
+							<DenteButton
 								key={item.ext}
+								variant="secondary"
+								size="sm"
 								type="button"
 								onClick={() => onStartTransfer(item.ext, transferType)}
-								className="min-h-[40px] p-1.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))] hover:bg-[var(--paper-soft)] border border-[var(--line,#e2e8f0)] font-bold text-xs text-[var(--ink,#0f172a)] text-center transition-all cursor-pointer truncate"
+								className="min-h-[40px] h-auto p-1.5 flex-col font-bold text-xs truncate"
 								title={`Перевести вызов на ${item.label}`}
 							>
 								<div className="font-mono text-xs font-bold leading-tight">{item.ext}</div>
 								<div className="text-[10px] text-[var(--muted,#64748b)] truncate font-normal leading-tight mt-0.5">
 									{item.label.replace(/^\d+\s*/, "")}
 								</div>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -144,28 +149,32 @@ export function IncomingCallOutcomePanel({
 }: IncomingCallOutcomePanelProps) {
 	return (
 		<div className="rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-subtle,var(--paper-soft,#f8fafc))] overflow-hidden">
-			<button
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				type="button"
 				onClick={onToggleOutcomePanel}
-				className="w-full min-h-[40px] px-3 py-2 flex items-center justify-between text-[11px] font-bold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] transition-colors cursor-pointer"
+				className="w-full min-h-[40px] px-3 py-2 justify-between text-[11px] font-bold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
 			>
 				<span className="font-semibold text-xs flex items-center gap-1.5">
 					<History size={13} className="text-[var(--primary)]" />
 					Фиксация исхода звонка
 				</span>
 				<ChevronDown size={14} className={`transition-transform duration-200 ${showOutcomePanel ? "rotate-180" : ""}`} />
-			</button>
+			</DenteButton>
 			{showOutcomePanel && (
 				<div className="p-2.5 pt-0 grid grid-cols-2 gap-1.5 animate-in fade-in">
 					{outcomes.map((item) => (
-						<button
+						<DenteButton
 							key={item.action}
+							variant="secondary"
+							size="sm"
 							type="button"
 							onClick={() => onRecordOutcome(item.action)}
-							className="min-h-[40px] px-2 py-1.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))] hover:bg-[var(--paper-soft)] border border-[var(--line,#e2e8f0)] text-xs font-semibold text-[var(--ink,#0f172a)] text-center transition-all cursor-pointer"
+							className="min-h-[40px] px-2 py-1.5 text-xs font-semibold"
 						>
 							{item.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			)}

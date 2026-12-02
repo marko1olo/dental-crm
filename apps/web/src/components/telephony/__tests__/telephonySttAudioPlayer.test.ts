@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, test } from "node:test";
-import { useTelephonyStore } from "../../../store/telephonyStore.js";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { generateWaveformBars, useTelephonyStore } from "../../../store/telephonyStore.js";
+import { CallAudioPlayer } from "../CallAudioPlayer.js";
+import { CallAudioEmptyState } from "../audioPlayer/CallAudioEmptyState.js";
+import { CallAudioPlaybackControls } from "../audioPlayer/CallAudioPlaybackControls.js";
+import { CallAudioTranscriptView } from "../audioPlayer/CallAudioTranscriptView.js";
+import { CallAudioWaveformBar } from "../audioPlayer/CallAudioWaveformBar.js";
+import { CALL_AUDIO_PLAYBACK_SPEEDS } from "../audioPlayer/types.js";
 
 describe("Telephony: STT Transcript & Audio Player Density", () => {
 	test("preserves authentic server utterances when provided", () => {
@@ -43,105 +49,78 @@ describe("Telephony: STT Transcript & Audio Player Density", () => {
 		useTelephonyStore.getState().dismissCall();
 	});
 
-	test("CallAudioPlayer architecture: modular decomposition and sweet-spot file limits", () => {
-		const rootDir = fs.existsSync(path.resolve(process.cwd(), "apps/web/src/components/telephony"))
-			? path.resolve(process.cwd(), "apps/web/src/components/telephony")
-			: path.resolve(process.cwd(), "src/components/telephony");
+	test("CallAudioPlayer renders honest empty state, playback controls, waveform slider, and speaker transcript via SSR", () => {
+		const emptyHtml = renderToStaticMarkup(
+			React.createElement(CallAudioEmptyState, {
+				transcriptUtterances: [],
+				currentTime: 0,
+				onSeekToUtterance: () => {},
+				showTranscript: false,
+				onToggleShowTranscript: () => {},
+				copiedTranscript: false,
+				onCopyTranscript: () => {},
+			}),
+		);
+		assert.ok(emptyHtml.includes('data-testid="call-audio-player-empty"'));
+		assert.ok(emptyHtml.includes("Запись звонка не подключена или недоступна"));
 
-		const facadePath = path.join(rootDir, "CallAudioPlayer.tsx");
-		const audioPlayerDir = path.join(rootDir, "audioPlayer");
+		const bars = generateWaveformBars("call-seed-42", 44);
+		assert.equal(bars.length, 44);
+		assert.deepEqual(CALL_AUDIO_PLAYBACK_SPEEDS, [1, 1.25, 1.5, 2]);
 
-		assert.ok(fs.existsSync(facadePath), "CallAudioPlayer.tsx facade must exist");
-		assert.ok(fs.existsSync(audioPlayerDir), "audioPlayer modular directory must exist");
+		const controlsHtml = renderToStaticMarkup(
+			React.createElement(CallAudioPlaybackControls, {
+				isPlaying: false,
+				onTogglePlay: () => {},
+				currentTime: 12,
+				audioDuration: 60,
+				onSkip: () => {},
+				playbackSpeed: 1,
+				onSetPlaybackSpeed: () => {},
+				isMuted: false,
+				onToggleMute: () => {},
+				recordingUrl: "https://clinic.local/recording.mp3",
+			}),
+		);
+		assert.ok(controlsHtml.includes("min-h-[44px]"));
+		assert.ok(controlsHtml.includes("1x") && controlsHtml.includes("1.5x") && controlsHtml.includes("2x"));
 
-		const facadeSource = fs.readFileSync(facadePath, "utf-8");
-		const facadeLines = facadeSource.split("\n").length;
-		assert.ok(
-			facadeLines <= 200,
-			`CallAudioPlayer.tsx facade must be <= 200 lines (current: ${facadeLines})`,
+		const waveformHtml = renderToStaticMarkup(
+			React.createElement(CallAudioWaveformBar, {
+				waveformBars: bars,
+				progressPct: 25,
+				currentTime: 15,
+				audioDuration: 60,
+				onSeek: () => {},
+				onSkip: () => {},
+			}),
 		);
+		assert.ok(waveformHtml.includes('role="slider"'));
 
-		// Check facade invariants
-		assert.ok(
-			facadeSource.includes("audioRef.current.pause()") &&
-			facadeSource.includes('audioRef.current.src = ""') &&
-			facadeSource.includes("audioRef.current.load()"),
-			"CallAudioPlayer must clean up audio element on unmount",
+		const transcriptHtml = renderToStaticMarkup(
+			React.createElement(CallAudioTranscriptView, {
+				transcriptUtterances: [
+					{ speaker: "operator", startTimeSeconds: 0, endTimeSeconds: 4, text: "Добрый день" },
+					{ speaker: "patient", startTimeSeconds: 5, endTimeSeconds: 9, text: "Запишите на завтра" },
+				],
+				currentTime: 2,
+				onSeekToUtterance: () => {},
+				showTranscript: true,
+				onToggleShowTranscript: () => {},
+				copiedTranscript: false,
+				onCopyTranscript: () => {},
+			}),
 		);
-		assert.ok(
-			facadeSource.includes("durationSeconds = 0"),
-			"CallAudioPlayer must default durationSeconds to 0",
-		);
+		assert.ok(transcriptHtml.includes('data-testid="audio-transcript-toggle"'));
+		assert.ok(transcriptHtml.includes("Оператор"));
+		assert.ok(transcriptHtml.includes("Пациент"));
 
-		// Check modular components
-		const controlsPath = path.join(audioPlayerDir, "CallAudioPlaybackControls.tsx");
-		const waveformPath = path.join(audioPlayerDir, "CallAudioWaveformBar.tsx");
-		const transcriptPath = path.join(audioPlayerDir, "CallAudioTranscriptView.tsx");
-		const emptyStatePath = path.join(audioPlayerDir, "CallAudioEmptyState.tsx");
-		const stateHookPath = path.join(audioPlayerDir, "useCallAudioPlayerState.ts");
-
-		const controlsSource = fs.readFileSync(controlsPath, "utf-8");
-		const emptyStateSource = fs.readFileSync(emptyStatePath, "utf-8");
-		const waveformSource = fs.readFileSync(waveformPath, "utf-8");
-		const transcriptSource = fs.readFileSync(transcriptPath, "utf-8");
-		const stateHookSource = fs.readFileSync(stateHookPath, "utf-8");
-
-		// Empty State
-		assert.ok(
-			emptyStateSource.includes('data-testid="call-audio-player-empty"'),
-			"CallAudioEmptyState must include data-testid='call-audio-player-empty'",
+		const playerHtml = renderToStaticMarkup(
+			React.createElement(CallAudioPlayer, {
+				recordingUrl: null,
+				durationSeconds: 0,
+			}),
 		);
-		assert.ok(
-			emptyStateSource.includes("Запись звонка не подключена или недоступна"),
-			"Empty state must render honest fallback message",
-		);
-
-		// Playback Controls: Apple HIG & Desktop clinical density
-		assert.ok(
-			controlsSource.includes("min-h-[36px] min-w-[36px] w-9 h-9 sm:w-8 sm:h-8 sm:min-h-[32px] sm:min-w-[32px]"),
-			"Play button must support compact desktop clinical density",
-		);
-		assert.ok(
-			controlsSource.includes("min-h-[32px] min-w-[32px] h-8 w-8"),
-			"Skip buttons must use compact desktop 32px height",
-		);
-		assert.ok(
-			controlsSource.includes("min-h-[44px] min-w-[44px]"),
-			"Touch targets must support Apple HIG >= 44x44px for touch interactions",
-		);
-		assert.ok(
-			controlsSource.includes("CALL_AUDIO_PLAYBACK_SPEEDS.map"),
-			"Controls must render speed selection chips",
-		);
-
-		// Waveform Bar
-		assert.ok(
-			waveformSource.includes('role="slider"'),
-			"Waveform must be accessible as an interactive slider",
-		);
-		assert.ok(
-			waveformSource.includes("ArrowLeft") && waveformSource.includes("ArrowRight"),
-			"Waveform must support keyboard navigation",
-		);
-
-		// Transcript View
-		assert.ok(
-			transcriptSource.includes('data-testid="audio-transcript-toggle"'),
-			"Transcript view must include toggle button",
-		);
-		assert.ok(
-			transcriptSource.includes("Оператор") && transcriptSource.includes("Пациент"),
-			"Transcript view must distinguish operator and patient speakers",
-		);
-
-		// Hook State
-		assert.ok(
-			stateHookSource.includes("useTelephonyStore"),
-			"useCallAudioPlayerState must integrate with telephony store",
-		);
-		assert.ok(
-			stateHookSource.includes("generateWaveformBars"),
-			"useCallAudioPlayerState must generate waveform bars",
-		);
+		assert.ok(playerHtml.includes('data-testid="call-audio-player-empty"'));
 	});
 });

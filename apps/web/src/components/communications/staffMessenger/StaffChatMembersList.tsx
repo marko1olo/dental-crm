@@ -1,5 +1,6 @@
 import type { StaffMemberPresenceItem } from "@dental/shared";
 import type React from "react";
+import { DenteButton } from "../../ui";
 
 export interface StaffChatMembersListProps {
 	members: StaffMemberPresenceItem[];
@@ -9,7 +10,7 @@ export interface StaffChatMembersListProps {
 export const StaffChatMembersList: React.FC<StaffChatMembersListProps> = ({ members, onOpenDirectChat }) => {
 	return (
 		<div>
-			<div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-2 mb-1.5">
+			<div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tracking-wide px-2 mb-1.5">
 				<span>Сотрудники ({members.length})</span>
 			</div>
 			<div className="space-y-1 max-h-48 overflow-y-auto">
@@ -32,14 +33,16 @@ export const StaffChatMembersList: React.FC<StaffChatMembersListProps> = ({ memb
 								</div>
 							</div>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onOpenDirectChat(m.staffId)}
-							className="p-1 rounded text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 text-[11px] font-semibold cursor-pointer"
+							className="text-[var(--primary-text,var(--primary))] shrink-0"
 							title="Написать личное сообщение"
 						>
 							Чат
-						</button>
+						</DenteButton>
 					</div>
 				))}
 			</div>

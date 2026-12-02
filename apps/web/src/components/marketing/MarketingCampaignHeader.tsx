@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { Clock, Copy, Check } from "lucide-react";
 import type { MarketingPromo } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingCampaignHeaderProps {
 	readonly promo: MarketingPromo;
@@ -54,31 +55,28 @@ export const MarketingCampaignHeader: React.FC<MarketingCampaignHeaderProps> = (
 					<span className="marketing-code-label">Промокод</span>
 					<div className="marketing-code-value-wrap">
 						<strong className="marketing-code-value">{promo.promoCode}</strong>
-						<button
-							type="button"
-							className="marketing-copy-btn"
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							className="marketing-copy-btn !px-1.5"
 							onClick={handleCopyPromoCode}
 							title="Скопировать промокод"
 							aria-label="Скопировать промокод"
 							data-testid="btn-copy-promo"
-						>
-							{isCopied ? (
-								<Check size={14} className="text-[var(--primary)]" />
-							) : (
-								<Copy size={14} />
-							)}
-						</button>
+							leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+						/>
 					</div>
 				</div>
 
-				<button
-					type="button"
-					className="secondary-button marketing-toggle-status-btn min-h-[36px]"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="marketing-toggle-status-btn"
 					onClick={() => onTogglePromoStatus(promo.id)}
 					data-testid="btn-toggle-promo-status"
 				>
 					{promo.status === "active" ? "Приостановить" : "Активировать"}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -3,6 +3,8 @@
  * Mandate 8b (<= 120 lines)
  */
 
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
+import { logger } from "../../../utils/logger.js";
 import {
 	type FunnelLead,
 	getMarketingChannelLabel,
@@ -49,8 +51,8 @@ export function parseUtmParameters(text?: string | null): LeadUtmParameters {
 				}
 			}
 		}
-	} catch {
-		// ignore
+	} catch (err: unknown) {
+		logger.debug("[attributionParser] Malformed UTM query encoding:", err);
 	}
 
 	for (const key of utmKeys) {
@@ -61,7 +63,8 @@ export function parseUtmParameters(text?: string | null): LeadUtmParameters {
 				const raw = match[1].replace(/\+/g, " ");
 				try {
 					result[key] = decodeURIComponent(raw);
-				} catch {
+				} catch (decodeErr: unknown) {
+					logger.debug(`[attributionParser] Failed to decode ${key}, keeping raw value:`, decodeErr);
 					result[key] = raw;
 				}
 			}
@@ -87,8 +90,8 @@ export function extractLeadAttribution(
 	// Мандат 8ap (Реляционная истина): читаем реляционные поля и метаданные лида, а не клинические заметки
 	const meta = lead.metadata;
 	const metaUtm =
-		meta && typeof meta === "object" && "utm" in meta && typeof meta.utm === "object" && meta.utm !== null
-			? (meta.utm as Record<string, unknown>)
+		isPlainRecord(meta) && isPlainRecord(meta.utm)
+			? meta.utm
 			: null;
 
 	const relSource =

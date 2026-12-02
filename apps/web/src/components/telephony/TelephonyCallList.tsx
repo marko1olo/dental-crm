@@ -28,6 +28,7 @@ import {
 } from "./telephonyCatalogData";
 import { TelephonyCallLogEmpty } from "./drawerModules/TelephonyCallLogEmpty";
 import { TelephonyCallLogItem } from "./drawerModules/TelephonyCallLogItem";
+import { DenteButton } from "../ui/DenteButton";
 import type { TelephonyCallLogFilter } from "./drawerModules/telephonyDrawerTypes";
 
 export interface TelephonyCallListProps {
@@ -74,18 +75,20 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 
 				<div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
 					{TELEPHONY_FILTER_TABS.map((tab) => (
-						<button
+						<DenteButton
 							key={tab.id}
+							variant={activeFilter === tab.id ? "secondary" : "ghost"}
+							size="sm"
 							type="button"
 							onClick={() => onFilterChange(tab.id)}
-							className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-all shrink-0 ${
+							className={`px-2.5 py-1 h-7 min-h-0 text-xs font-medium rounded-lg border shrink-0 ${
 								activeFilter === tab.id
 									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
 									: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-secondary)] hover:bg-[var(--paper-secondary)]"
 							}`}
 						>
 							{tab.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -101,12 +104,14 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 						const isSelected = selectedCallId === call.id;
 						const typeCfg = TELEPHONY_CALL_TYPES[call.callType];
 						return (
-							<button
+							<DenteButton
 								key={call.id}
+								variant="secondary"
+								size="md"
 								type="button"
 								onClick={() => onSelectCall(call.id)}
 								data-testid={`call-item-${call.id}`}
-								className={`w-full text-left p-3 rounded-xl transition-all flex items-start gap-3 border ${
+								className={`w-full h-auto justify-start text-left p-3 rounded-xl items-start gap-3 border ${
 									isSelected
 										? "bg-[var(--paper-secondary)] border-[var(--primary)]/50 ring-1 ring-[var(--primary)]/30 text-[var(--ink)]"
 										: "bg-[var(--paper-strong)] border-[var(--line)] hover:bg-[var(--paper-secondary)]/70 text-[var(--ink)]"
@@ -151,7 +156,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 										)}
 									</div>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})
 				)}

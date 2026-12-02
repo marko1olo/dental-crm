@@ -4,6 +4,7 @@
 
 import React from "react";
 import { DENTAL_TOOTH_STATUS_DICTIONARY, FDI_ADULT_TEETH } from "../../egiszRemdEngine";
+import { DenteButton } from "../../../ui";
 
 export interface ClinicalToothFormulaSectionProps {
 	readonly selectedTooth: number;
@@ -19,63 +20,60 @@ export const ClinicalToothFormulaSection: React.FC<ClinicalToothFormulaSectionPr
 	onUpdateToothStatus,
 }) => {
 	const renderQuadrantRow = (teeth: readonly number[]) => (
-		<div style={{ display: "grid", gridTemplateColumns: "repeat(16, 1fr)", gap: "4px" }}>
+		<div className="grid grid-cols-8 md:grid-cols-16 gap-1">
 			{teeth.map((t) => {
 				const st = toothStates[t] || "Healthy";
 				const stObj = DENTAL_TOOTH_STATUS_DICTIONARY[st] || { shortSymbol: "З", color: "var(--success)" };
 				const isSelected = selectedTooth === t;
 				return (
-					<button
+					<DenteButton
 						key={t}
-						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onSelectTooth(t)}
-						style={{
-							border: isSelected ? "2px solid var(--primary)" : "1px solid var(--line)",
-							borderRadius: "4px", padding: "4px 2px", background: "var(--paper)",
-							cursor: "pointer", textAlign: "center", minHeight: "42px",
-						}}
+						className={`!h-auto !min-h-[42px] !px-1 !py-1 !flex-col !gap-0.5 ${isSelected ? "!border-2 !border-[var(--primary)] bg-[var(--paper-soft)]" : ""}`}
 					>
-						<div style={{ fontSize: "10px", fontWeight: 700, color: "var(--muted)" }}>{t}</div>
-						<div style={{ fontSize: "12px", fontWeight: 800, color: stObj.color }}>{stObj.shortSymbol}</div>
-					</button>
+						<span className="text-[10px] font-bold text-[var(--ink-muted)] leading-none">{t}</span>
+						<span className="text-xs font-bold leading-none" style={{ color: stObj.color }}>
+							{stObj.shortSymbol}
+						</span>
+					</DenteButton>
 				);
 			})}
 		</div>
 	);
 
 	return (
-		<div style={{ border: "1px solid var(--line)", borderRadius: "8px", padding: "0.875rem", background: "var(--paper-strong)" }}>
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-				<div style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--ink)" }}>
+		<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5">
+			<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+				<div className="text-sm font-semibold text-[var(--ink)]">
 					Зубная формула (Одонтограмма)
 				</div>
-				<div style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-					Выбран зуб: <strong style={{ color: "var(--primary)" }}>{selectedTooth}</strong> (Статус: {DENTAL_TOOTH_STATUS_DICTIONARY[toothStates[selectedTooth] || "Healthy"]?.labelRu || "Интактен"})
+				<div className="text-xs text-[var(--ink-muted)]">
+					Выбран зуб: <strong className="text-[var(--primary)]">{selectedTooth}</strong> (Статус: {DENTAL_TOOTH_STATUS_DICTIONARY[toothStates[selectedTooth] || "Healthy"]?.labelRu || "Интактен"})
 				</div>
 			</div>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+			<div className="flex flex-col gap-1">
 				{renderQuadrantRow(FDI_ADULT_TEETH.slice(0, 16))}
 				{renderQuadrantRow(FDI_ADULT_TEETH.slice(16, 32))}
 			</div>
 
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.75rem" }}>
-				{Object.entries(DENTAL_TOOTH_STATUS_DICTIONARY).map(([key, val]) => (
-					<button
-						key={key}
-						type="button"
-						onClick={() => onUpdateToothStatus(selectedTooth, key)}
-						style={{
-							padding: "0.25rem 0.6rem", fontSize: "0.75rem", fontWeight: 600, borderRadius: "4px",
-							border: "1px solid var(--line)",
-							background: (toothStates[selectedTooth] || "Healthy") === key ? val.color : "var(--paper)",
-							color: (toothStates[selectedTooth] || "Healthy") === key ? "var(--ink-inverse)" : "var(--ink)",
-							cursor: "pointer",
-						}}
-					>
-						{val.shortSymbol} &bull; {val.labelRu}
-					</button>
-				))}
+			<div className="flex flex-wrap gap-1.5 mt-3">
+				{Object.entries(DENTAL_TOOTH_STATUS_DICTIONARY).map(([key, val]) => {
+					const active = (toothStates[selectedTooth] || "Healthy") === key;
+					return (
+						<DenteButton
+							key={key}
+							variant={active ? "secondary" : "ghost"}
+							size="sm"
+							onClick={() => onUpdateToothStatus(selectedTooth, key)}
+							className={active ? "border-[var(--primary)] bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs" : ""}
+						>
+							<span className="font-semibold" style={{ color: val.color }}>{val.shortSymbol}</span> &bull; {val.labelRu}
+						</DenteButton>
+					);
+				})}
 			</div>
 		</div>
 	);

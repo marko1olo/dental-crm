@@ -7,6 +7,7 @@ import React from "react";
 import { Send, MessageSquare } from "lucide-react";
 import type { PatientSegmentOption } from "./marketingTypes";
 import { MarketingCampaignLaunchControls } from "./MarketingCampaignLaunchControls";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingCampaignLaunchSectionProps {
 	readonly segments: readonly PatientSegmentOption[];
@@ -55,19 +56,20 @@ export const MarketingCampaignLaunchSection: React.FC<MarketingCampaignLaunchSec
 				{segments.map((segment) => {
 					const isSelected = segment.id === selectedSegmentId;
 					return (
-						<button
+						<DenteButton
 							key={segment.id}
-							type="button"
-							className={`marketing-segment-card ${isSelected ? "marketing-segment-card--selected" : ""}`}
+							variant="secondary"
+							size="md"
+							className={`marketing-segment-card !h-auto !py-2.5 !px-3 !flex-col !items-start !justify-start !text-left ${isSelected ? "marketing-segment-card--selected !bg-[var(--primary-soft)] !border-[var(--primary)]" : ""}`}
 							onClick={() => onSelectSegment(segment.id)}
 							data-testid={`segment-${segment.id}`}
 						>
-							<div className="marketing-segment-card__top">
+							<div className="marketing-segment-card__top w-full">
 								<strong className="marketing-segment-name">{segment.name}</strong>
 								<span className="marketing-segment-count">{segment.count} чел.</span>
 							</div>
-							<p className="marketing-segment-desc">{segment.description}</p>
-						</button>
+							<p className="marketing-segment-desc whitespace-normal font-normal">{segment.description}</p>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -101,29 +103,29 @@ export const MarketingCampaignLaunchSection: React.FC<MarketingCampaignLaunchSec
 			)}
 
 			<div className="marketing-launch-actions">
-				<button
-					type="button"
-					className="primary-button marketing-launch-cta min-h-[44px] sm:min-h-[36px]"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="marketing-launch-cta max-md:min-h-[44px] !border-[var(--primary)]/50 !text-[var(--primary)]"
 					onClick={onLaunch}
 					data-testid="btn-launch-campaign"
+					leftIcon={<Send className="w-4 h-4" aria-hidden="true" />}
 				>
-					<Send size={15} aria-hidden="true" />
-					<span>
-						{isSending
-							? "Запуск рассылки…"
-							: `Запустить рассылку сегменту (${activeSegment.count} получателей)`}
-					</span>
-				</button>
+					{isSending
+						? "Запуск рассылки…"
+						: `Запустить рассылку сегменту (${activeSegment.count} получателей)`}
+				</DenteButton>
 
-				<button
-					type="button"
-					className="secondary-button marketing-test-btn min-h-[44px] sm:min-h-[36px]"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="marketing-test-btn max-md:min-h-[44px]"
 					onClick={onTestSend}
 					data-testid="btn-test-send"
+					leftIcon={<MessageSquare className="w-4 h-4" aria-hidden="true" />}
 				>
-					<MessageSquare size={14} aria-hidden="true" />
-					<span>{testSent ? "Отправлено!" : "Тестовая отправка себе"}</span>
-				</button>
+					{testSent ? "Отправлено!" : "Тестовая отправка себе"}
+				</DenteButton>
 			</div>
 		</div>
 	);

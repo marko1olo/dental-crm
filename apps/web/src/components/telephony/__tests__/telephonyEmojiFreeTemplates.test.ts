@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	generateAppointmentConfirmationMessage,
 	generateOrthopedicReadyMessage,
@@ -10,13 +10,15 @@ import {
 	generateReadyInClinicSmsTemplate,
 	generateReadyInClinicWhatsAppTemplate,
 } from "../../lab/DentalLabReadyInClinicModal";
+import {
+	TelephonyStudioModal,
+	QUICK_NOTE_PRESETS,
+} from "../TelephonyStudioModal";
+import { LeadsFunnelAnalyticsModal } from "../../leads/LeadsFunnelAnalyticsModal";
 
 const EMOJI_REGEX = /[\uD800-\uDBFF][\uDC00-\uDFFF]|\uD83C[\uDF00-\uDFFF]|\uD83D[\uDC00-\uDE4F]|\uD83E[\uDD00-\uDDFF]/;
 
 describe("Telephony Emoji-Free Communication Templates (Mandates 8b, 8d)", () => {
-	const srcDir = fs.existsSync(path.resolve(process.cwd(), "apps/web/src"))
-		? path.resolve(process.cwd(), "apps/web/src")
-		: path.resolve(process.cwd(), "src");
 
 	it("1. Patient-Facing WhatsApp / SMS Templates — 100% Emoji-Free (Mandate 8d)", () => {
 		const confMsg = generateAppointmentConfirmationMessage({
@@ -95,25 +97,22 @@ describe("Telephony Emoji-Free Communication Templates (Mandates 8b, 8d)", () =>
 		assert.ok(!EMOJI_REGEX.test(labWa));
 	});
 
-	it("3. Zero Emojis in Telephony and Leads Source Code (Mandate 8d)", () => {
-		const telephonyDir = path.resolve(srcDir, "components/telephony");
-		const leadsDir = path.resolve(srcDir, "components/leads");
+	it("3. Zero Emojis in Rendered Telephony Studio & Leads Analytics UI (Mandate 8d)", () => {
+		const telephonyHtml = renderToStaticMarkup(
+			React.createElement(TelephonyStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(EMOJI_REGEX.test(telephonyHtml), false, "TelephonyStudioModal HTML must contain 0 emojis");
+		assert.equal(EMOJI_REGEX.test(JSON.stringify(QUICK_NOTE_PRESETS)), false);
 
-		const checkFiles = (dir: string) => {
-			const files = fs.readdirSync(dir);
-			for (const file of files) {
-				const fullPath = path.join(dir, file);
-				const stat = fs.statSync(fullPath);
-				if (stat.isDirectory()) {
-					if (file !== "__tests__") checkFiles(fullPath);
-				} else if (file.endsWith(".tsx") || file.endsWith(".ts")) {
-					const content = fs.readFileSync(fullPath, "utf-8");
-					assert.ok(!EMOJI_REGEX.test(content), `${file} must not contain emojis`);
-				}
-			}
-		};
-
-		checkFiles(telephonyDir);
-		checkFiles(leadsDir);
+		const leadsHtml = renderToStaticMarkup(
+			React.createElement(LeadsFunnelAnalyticsModal, {
+				isOpen: true,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(EMOJI_REGEX.test(leadsHtml), false, "LeadsFunnelAnalyticsModal HTML must contain 0 emojis");
 	});
 });

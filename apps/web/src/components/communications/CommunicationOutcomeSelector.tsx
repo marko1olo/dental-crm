@@ -1,5 +1,6 @@
 import type { CommunicationTaskOutcome } from "@dental/shared";
 import { CheckCircle2 } from "lucide-react";
+import { DenteButton } from "../ui";
 
 export const communicationTaskOutcomeLabels: Record<CommunicationTaskOutcome, string> = {
 	no_answer: "Нет ответа",
@@ -52,24 +53,35 @@ export function CommunicationOutcomeSelector({
 			</select>
 			<div className="sr-only" aria-hidden="true">
 				{communicationTaskOutcomeOptions.map(([outcome, label]) => (
-					<button
-						key={outcome} type="button" data-testid={`communication-outcome-${outcome}`}
-						data-outcome={outcome} onClick={() => setSelectedOutcome(outcome as CommunicationTaskOutcome)}
+					<DenteButton
+						key={outcome}
+						type="button"
+						variant="ghost"
+						size="sm"
+						data-testid={`communication-outcome-${outcome}`}
+						data-outcome={outcome}
+						onClick={() => setSelectedOutcome(outcome as CommunicationTaskOutcome)}
 						disabled={disabled}
 					>
 						{label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
-			<button
+			<DenteButton
 				aria-label={`Закрыть задачу связи: ${taskTitle}`}
 				aria-busy={isTaskSaving || undefined}
 				aria-describedby={isTaskSaving ? `${completionNoteDescriptionId} ${savingStatusId}` : completionNoteDescriptionId}
-				className="primary-button" type="button" data-testid="communication-task-complete-btn"
-				onClick={onComplete} disabled={disabled} style={{ minHeight: "44px" }}
+				variant="primary"
+				type="button"
+				data-testid="communication-task-complete-btn"
+				onClick={onComplete}
+				loading={isTaskSaving}
+				disabled={disabled}
+				clinicalAutonomy={false}
+				className="min-h-[44px]"
 			>
-				<CheckCircle2 aria-hidden="true" size={14} /> {isTaskSaving ? "Закрываю" : "Закрыть"}
-			</button>
+				<CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" /> {isTaskSaving ? "Закрываю" : "Закрыть"}
+			</DenteButton>
 		</div>
 	);
 }

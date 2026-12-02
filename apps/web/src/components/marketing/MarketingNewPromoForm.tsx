@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import type { MarketingPromo } from "./marketingTypes";
-import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingNewPromoFormProps {
 	readonly onSave: (promo: MarketingPromo) => void;
@@ -98,12 +98,19 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 				<label htmlFor="promo-desc" className="marketing-form-label">Описание</label>
 				<textarea id="promo-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Описание для регистратора…" className="marketing-form-textarea" />
 			</div>
-			<div className="marketing-modal-footer">
-				<button type="button" className="secondary-button h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center shrink-0" onClick={onClose}>Отмена</button>
-				<button type="submit" className="primary-button h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0" data-testid="btn-save-new-promo">
-					<Plus className="w-4 h-4 shrink-0" />
-					<span>Создать акцию</span>
-				</button>
+			<div className="marketing-modal-footer flex justify-end gap-2">
+				<DenteButton variant="secondary" size="md" onClick={onClose}>
+					Отмена
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="md"
+					type="submit"
+					data-testid="btn-save-new-promo"
+					leftIcon={<Plus className="w-4 h-4" />}
+				>
+					Создать акцию
+				</DenteButton>
 			</div>
 		</form>
 	);

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { createPortal } from "react-dom";
-import { Archive, CheckCircle2, FileText, Receipt, ShieldCheck, X } from "lucide-react";
+import { Archive, CheckCircle2, FileText, Receipt } from "lucide-react";
 import { EgiszBackgroundQueueTable } from "./EgiszBackgroundQueueTable";
 import { MedicalRecordExtractDrawer } from "./MedicalRecordExtractDrawer";
 import type { RemdDocumentRecord } from "./egiszJournalData";
@@ -11,6 +10,7 @@ import type { FnsTaxPaymentItem } from "./cdaR2/fnsTaxTypes";
 import { formatKopecksToRubles } from "@dental/shared";
 import { TaxDeductionCertificateModal } from "../documents/DocumentsStudioModal";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
+import { DenteButton, DenteSegmented, ResponsiveModalSurface } from "../ui";
 import "./egiszRemd.css";
 
 export interface TaxDeductionCertificateDrawerProps {
@@ -40,78 +40,116 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 	const code2Kopecks = effectivePayments.filter((p) => p.serviceCode === "2").reduce((sum, p) => sum + (p.amountKopecks || 0), 0);
 
 	return (
-		<div className="egisz-tax-drawer" data-testid="tax-deduction-drawer">
-			<div className="egisz-tax-section">
-				<label className="egisz-tax-label">Отчетный налоговый период</label>
-				<div className="egisz-year-chips" role="radiogroup">
-					{years.map((y) => (
-						<button key={y} type="button" className={`egisz-year-chip ${selectedYear === y ? "active" : ""}`} onClick={() => setSelectedYear(y)}>
-							{y} год
-						</button>
-					))}
+		<div className="egisz-tax-drawer space-y-4" data-testid="tax-deduction-drawer">
+			<div className="space-y-1.5">
+				<label className="block text-xs font-medium text-[var(--ink-muted)]">Отчетный налоговый период</label>
+				<div className="flex flex-wrap gap-1.5" role="radiogroup">
+					{years.map((y) => {
+						const active = selectedYear === y;
+						return (
+							<DenteButton
+								key={y}
+								variant={active ? "secondary" : "ghost"}
+								size="sm"
+								onClick={() => setSelectedYear(y)}
+								className={active ? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs text-[var(--ink)]" : ""}
+							>
+								{y} год
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 
-			<div className="egisz-tax-summary-hero">
-				<div className="egisz-tax-hero-label">Оплачено за медицинские услуги</div>
-				<div className="egisz-tax-hero-amount" data-testid="tax-total-amount">{`${formatKopecksToRubles(totalKopecks)} ₽`}</div>
-				<div className="egisz-tax-hero-sub">{`Обычное лечение (код 1): ${formatKopecksToRubles(code1Kopecks)} ₽ • Дорогостоящее (код 2): ${formatKopecksToRubles(code2Kopecks)} ₽`}</div>
-			</div>
-
-			<div className="egisz-tax-section">
-				<label className="egisz-tax-label">Получатель вычета</label>
-				<div className="egisz-rel-chips">
-					{[{ code: "1", title: "Сам пациент" }, { code: "2", title: "Супруг(а)" }, { code: "3", title: "Родитель" }, { code: "4", title: "Ребенок" }].map((r) => (
-						<button key={r.code} type="button" className={`egisz-rel-chip ${relationshipCode === r.code ? "active" : ""}`} onClick={() => setRelationshipCode(r.code)}>
-							{r.title}
-						</button>
-					))}
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4">
+				<div className="text-xs font-medium text-[var(--ink-muted)]">Оплачено за медицинские услуги</div>
+				<div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]" data-testid="tax-total-amount">
+					{`${formatKopecksToRubles(totalKopecks)} ₽`}
+				</div>
+				<div className="mt-1 text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+					{`Обычное лечение (код 1): ${formatKopecksToRubles(code1Kopecks)} ₽ • Дорогостоящее (код 2): ${formatKopecksToRubles(code2Kopecks)} ₽`}
 				</div>
 			</div>
 
-			<div className="egisz-tax-patient-box">
-				<div className="text-sm font-semibold">{patientName}</div>
-				<div className="text-xs text-muted">ИНН: {patientInn || "не указан"} • Справка для налогового вычета (13% НДФЛ)</div>
+			<div className="space-y-1.5">
+				<label className="block text-xs font-medium text-[var(--ink-muted)]">Получатель вычета</label>
+				<div className="flex flex-wrap gap-1.5">
+					{[
+						{ code: "1", title: "Сам пациент" },
+						{ code: "2", title: "Супруг(а)" },
+						{ code: "3", title: "Родитель" },
+						{ code: "4", title: "Ребенок" },
+					].map((r) => {
+						const active = relationshipCode === r.code;
+						return (
+							<DenteButton
+								key={r.code}
+								variant={active ? "secondary" : "ghost"}
+								size="sm"
+								onClick={() => setRelationshipCode(r.code)}
+								className={active ? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs text-[var(--ink)]" : ""}
+							>
+								{r.title}
+							</DenteButton>
+						);
+					})}
+				</div>
 			</div>
 
-			<div className="egisz-tax-payments-list">
-				<div className="text-xs font-bold text-muted">Подтвержденные оплаты ({effectivePayments.length})</div>
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3">
+				<div className="text-sm font-semibold text-[var(--ink)]">{patientName}</div>
+				<div className="text-xs text-[var(--ink-muted)] mt-0.5">
+					ИНН: {patientInn || "не указан"} • Справка для налогового вычета (13% НДФЛ)
+				</div>
+			</div>
+
+			<div className="space-y-2">
+				<div className="text-xs font-semibold text-[var(--ink-muted)]">
+					Подтвержденные оплаты ({effectivePayments.length})
+				</div>
 				{effectivePayments.length === 0 ? (
-					<div className="text-xs text-muted py-2">Нет зарегистрированных оплат за выбранный период</div>
+					<div className="text-xs text-[var(--ink-muted)] py-2">Нет зарегистрированных оплат за выбранный период</div>
 				) : (
 					effectivePayments.map((p, idx) => (
-						<div key={idx} className="egisz-tax-payment-item">
-							<div>
-								<div className="font-semibold text-xs">{p.serviceDescription}</div>
-								<div className="text-xs text-muted">{typeof p.date === "string" ? p.date : p.date.toLocaleDateString("ru-RU")} • Код: {p.serviceCode}</div>
+						<div
+							key={idx}
+							className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2"
+						>
+							<div className="min-w-0">
+								<div className="font-semibold text-xs text-[var(--ink)] truncate">{p.serviceDescription}</div>
+								<div className="text-xs text-[var(--ink-muted)]">
+									{typeof p.date === "string" ? p.date : p.date.toLocaleDateString("ru-RU")} • Код: {p.serviceCode}
+								</div>
 							</div>
-							<div className="font-bold text-sm">{`${formatKopecksToRubles(p.amountKopecks)} ₽`}</div>
+							<div className="font-semibold text-sm font-mono tabular-nums text-[var(--ink)] shrink-0">
+								{`${formatKopecksToRubles(p.amountKopecks)} ₽`}
+							</div>
 						</div>
 					))
 				)}
 			</div>
 
-			<div className="egisz-tax-footer-cta flex flex-col gap-2">
-				<button
-					type="button"
+			<div className="flex flex-col gap-2 pt-2">
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={() => onPrintCertificate?.(selectedYear)}
-					className="egisz-btn egisz-btn-primary full-width egisz-primary-cta-btn"
+					className="w-full egisz-primary-cta-btn"
 					data-testid="print-fns-tax-btn"
 					title="Печать бланка ФНС с QR-кодом"
-					style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", fontWeight: 700, fontSize: "0.875rem" }}
+					leftIcon={<CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />}
 				>
-					<CheckCircle2 size={16} />
-					<span>Сформировать справку ФНС</span>
-				</button>
-				<button
-					type="button"
+					Сформировать справку ФНС
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => setIsFullModalOpen(true)}
-					className="egisz-btn egisz-btn-secondary full-width"
+					className="w-full"
 					data-testid="open-full-tax-modal-btn"
-					style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", fontSize: "0.8125rem" }}
 				>
-					<span>Открыть полную форму справки (13% НДФЛ)</span>
-				</button>
+					Открыть полную форму справки (13% НДФЛ)
+				</DenteButton>
 			</div>
 
 			{isFullModalOpen && (
@@ -176,50 +214,59 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 		}));
 	};
 
-	const content = (
-		<div className="egisz-hub-backdrop fixed" role="dialog" aria-modal="true" data-testid="egisz-certificates-hub-modal">
-			<div className="egisz-hub-modal-panel">
-				<div className="egisz-mobile-drag-handle" aria-hidden="true" />
-				<header className="egisz-hub-header">
-					<div className="egisz-hub-top-bar">
-						<div className="egisz-hub-title-group">
-							<ShieldCheck size={22} className="text-teal" />
-							<div>
-								<h2 className="egisz-hub-title">ЕГИСЗ и официальные справки</h2>
-								<p className="egisz-hub-sub">Фоновая отправка в Минздрав и печать справок пациентам</p>
-							</div>
-						</div>
-						<button type="button" onClick={onClose} className="egisz-hub-close-btn" aria-label="Закрыть">
-							<X size={20} />
-						</button>
-					</div>
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="ЕГИСЗ и официальные справки"
+			subtitle="Фоновая отправка в Минздрав и печать справок пациентам"
+			size="xl"
+			testId="egisz-certificates-hub-modal"
+		>
+			<div className="space-y-4">
+				<DenteSegmented<EgiszHubSection>
+					ariaLabel="Разделы справок и ЕГИСЗ"
+					value={activeSection}
+					onChange={setActiveSection}
+					options={[
+						{
+							value: "queue",
+							label: "Фоновый журнал",
+							icon: <Archive className="w-4 h-4" strokeWidth={1.75} />,
+						},
+						{
+							value: "tax_deduction",
+							label: "Справка для налогового вычета",
+							icon: <Receipt className="w-4 h-4" strokeWidth={1.75} />,
+						},
+						{
+							value: "extracts",
+							label: "Выписки и справки",
+							icon: <FileText className="w-4 h-4" strokeWidth={1.75} />,
+						},
+					]}
+				/>
 
-					<div className="egisz-hub-tabs" role="tablist">
-						<button type="button" role="tab" aria-selected={activeSection === "queue"} className={`egisz-hub-tab ${activeSection === "queue" ? "active" : ""}`} onClick={() => setActiveSection("queue")}>
-							<Archive size={15} className="shrink-0" />
-							<span>Фоновый журнал</span>
-						</button>
-						<button type="button" role="tab" aria-selected={activeSection === "tax_deduction"} className={`egisz-hub-tab ${activeSection === "tax_deduction" ? "active" : ""}`} onClick={() => setActiveSection("tax_deduction")}>
-							<Receipt size={15} className="shrink-0" />
-							<span className="hidden sm:inline">Справка для налогового вычета</span>
-							<span className="sm:hidden">Налоговый вычет</span>
-						</button>
-						<button type="button" role="tab" aria-selected={activeSection === "extracts"} className={`egisz-hub-tab ${activeSection === "extracts" ? "active" : ""}`} onClick={() => setActiveSection("extracts")}>
-							<FileText size={15} className="shrink-0" />
-							<span className="hidden sm:inline">Выписки и справки</span>
-							<span className="sm:hidden">Выписки</span>
-						</button>
-					</div>
-				</header>
-
-				<div className="egisz-hub-body">
-					{activeSection === "queue" && <EgiszBackgroundQueueTable records={effectiveRecords} onRetryRecord={onRetryRecord} />}
-					{activeSection === "tax_deduction" && <TaxDeductionCertificateDrawer patientName={patientName} patientInn={patientInn} payments={effectivePayments} onPrintCertificate={handlePrintFns} />}
-					{activeSection === "extracts" && <MedicalRecordExtractDrawer patientName={patientName} onPrintExtract={(p) => openPrint(generateMedicalRecordExtractPrintHtml(p))} />}
+				<div>
+					{activeSection === "queue" && (
+						<EgiszBackgroundQueueTable records={effectiveRecords} onRetryRecord={onRetryRecord} />
+					)}
+					{activeSection === "tax_deduction" && (
+						<TaxDeductionCertificateDrawer
+							patientName={patientName}
+							patientInn={patientInn}
+							payments={effectivePayments}
+							onPrintCertificate={handlePrintFns}
+						/>
+					)}
+					{activeSection === "extracts" && (
+						<MedicalRecordExtractDrawer
+							patientName={patientName}
+							onPrintExtract={(p) => openPrint(generateMedicalRecordExtractPrintHtml(p))}
+						/>
+					)}
 				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 };

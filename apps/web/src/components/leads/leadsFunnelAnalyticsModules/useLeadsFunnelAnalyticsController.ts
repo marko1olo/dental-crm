@@ -17,7 +17,7 @@ import { useFunnelSpendState } from "./useFunnelSpendState";
 export function useLeadsFunnelAnalyticsController({
 	isOpen,
 	onClose,
-	leads,
+	leads = [],
 	attributionEndpoint = "/api/marketing/attribution",
 	getRequestHeaders = denteClinicalReadHeaders,
 }: LeadsFunnelControllerOptions): LeadsFunnelAnalyticsControllerState {

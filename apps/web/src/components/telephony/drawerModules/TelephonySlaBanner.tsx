@@ -5,6 +5,7 @@ import {
 	formatDurationTimer,
 } from "../../../store/telephonyStore";
 import type { TelephonyCallLogFilter } from "./telephonyDrawerTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface TelephonySlaBannerProps {
 	slaSummary: MissedCallsSlaSummary;
@@ -38,7 +39,7 @@ export function TelephonySlaBanner({
 							? hasOverdue
 								? "bg-rose-100 dark:bg-rose-900/50 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300"
 								: "bg-amber-100 dark:bg-amber-900/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300"
-							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--teal)]"
+							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--primary)]"
 					}`}
 				>
 					{hasUnhandled ? <PhoneMissed size={15} /> : <CheckCircle2 size={15} />}
@@ -60,24 +61,26 @@ export function TelephonySlaBanner({
 			</div>
 
 			{hasUnhandled && (
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() =>
 						onFilterChange(
 							activeFilter === "missed_unhandled" ? "all" : "missed_unhandled",
 						)
 					}
-					className="shrink-0 min-h-[34px] px-2.5 py-1 rounded-lg bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-bold text-[var(--ink)] inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+					className="shrink-0 min-h-[34px] text-[11px] font-bold"
 					data-testid="telephony-sla-countdown-chip"
 					title="Отфильтровать необработанные звонки по SLA 15 минут"
 				>
-					<Clock size={12} className="text-[var(--teal)] shrink-0" />
+					<Clock size={12} className="text-[var(--primary)] shrink-0" />
 					<span className="font-mono">
 						{slaSummary.nearestRemainingSeconds !== null
 							? `SLA ${formatDurationTimer(slaSummary.nearestRemainingSeconds)}`
 							: "SLA < 00:00"}
 					</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

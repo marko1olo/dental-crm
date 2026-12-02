@@ -74,7 +74,7 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 			const presetTags = html.match(/<button[^>]*data-testid="preset-task-[^"]*"[^>]*>/g) ?? [];
 			assert.ok(presetTags.length >= 4, "Preset task buttons must be rendered");
 			for (const tag of presetTags) {
-				assert.equal(/\bdisabled\b/i.test(tag), false, `Preset button must not be disabled: ${tag}`);
+				assert.equal(/\sdisabled(?:\s*=|[\s>])/i.test(tag), false, `Preset button must not be disabled: ${tag}`);
 			}
 		});
 
@@ -285,7 +285,7 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 	});
 
 	describe("3. Somatic Anamnesis Healthy Norm (Mandates 8e, 8k, 8n)", () => {
-		it("renders SomaticAnamnesisCard with 'Соматически здоров / норма' button", () => {
+		it("renders SomaticAnamnesisCard with 'Соматически здоров (норма)' button", () => {
 			const html = renderToString(
 				<SomaticAnamnesisCard
 					patientId="pat-wave41"
@@ -298,8 +298,8 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 				"Must render somatic healthy norm button",
 			);
 			assert.ok(
-				html.includes("Соматически здоров / норма"),
-				"Button must display 'Соматически здоров / норма' text",
+				html.includes("Соматически здоров (норма)"),
+				"Button must display 'Соматически здоров (норма)' text",
 			);
 			assert.ok(
 				html.includes("Соматический анамнез и факторы риска"),

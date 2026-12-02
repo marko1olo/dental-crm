@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertCircle, Bot, Check, CheckCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { MobileChatMessageItem } from "./types";
 
 export interface MessageBubbleListProps {
@@ -27,14 +28,16 @@ export const MessageBubbleList: React.FC<MessageBubbleListProps> = ({
 						<Bot size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
 						<span className="truncate">Диалог ведёт Telegram / VK бот</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onTakeover}
-						className="shrink-0 px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shadow-xs cursor-pointer"
+						className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
 						data-testid="btn-mobile-banner-takeover"
 					>
 						Перехватить
-					</button>
+					</DenteButton>
 				</div>
 			)}
 

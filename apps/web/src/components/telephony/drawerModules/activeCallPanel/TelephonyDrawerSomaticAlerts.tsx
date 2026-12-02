@@ -1,6 +1,7 @@
 import { AlertTriangle, Zap } from "lucide-react";
 import React from "react";
 import type { SomaticAlertItem } from "../../../../store/telephonyStore";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface TelephonyDrawerSomaticAlertsProps {
 	somaticAlerts: SomaticAlertItem[];
@@ -35,16 +36,18 @@ export function TelephonyDrawerSomaticAlerts({
 				))}
 			</div>
 			{hasPain && (
-				<button
+				<DenteButton
+					variant="destructive"
+					size="md"
 					type="button"
 					onClick={onQuickBookUrgent}
-					className="w-full mt-2 min-h-[38px] px-3 py-1.5 rounded-lg bg-[var(--danger)] hover:opacity-90 active:scale-95 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+					className="w-full mt-2 min-h-[38px]"
 					data-testid="drawer-action-cito"
 					title="Внеочередная экстренная запись пациента с острой болью"
 				>
 					<Zap size={14} />
 					<span>Записать вне очереди (Острая боль / Cito)</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

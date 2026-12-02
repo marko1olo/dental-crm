@@ -8,6 +8,7 @@ import React from "react";
 import { FunnelWaterfallCompactStrip } from "./FunnelWaterfallCompactStrip";
 import { FunnelWaterfallStageItem } from "./FunnelWaterfallStageItem";
 import type { FunnelStageMetric } from "./leadsFunnelTypes";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface FunnelWaterfallSectionProps {
 	readonly stages: readonly FunnelStageMetric[];
@@ -55,31 +56,17 @@ export const FunnelWaterfallSection: React.FC<FunnelWaterfallSectionProps> = ({
 					>
 						Выборка: {totalLeads} обращений
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onToggle}
-						style={{
-							height: 32,
-							padding: "0 10px",
-							borderRadius: 8,
-							fontSize: 12,
-							fontWeight: 600,
-							border: "1px solid var(--line)",
-							background: isOpen
-								? "rgba(15, 118, 110, 0.15)"
-								: "var(--paper-soft)",
-							color: isOpen ? "var(--teal)" : "var(--ink)",
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: 6,
-						}}
+						leftIcon={isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+						className={isOpen ? "!bg-[var(--primary-soft)] !text-[var(--primary)]" : ""}
 						aria-expanded={isOpen}
 						data-testid="toggle-leads-waterfall-btn"
 					>
-						{isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
 						{isOpen ? "Скрыть детализацию" : "Показать расширенную аналитику"}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

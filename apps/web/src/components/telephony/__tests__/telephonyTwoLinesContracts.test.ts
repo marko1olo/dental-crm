@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	formatPhoneDisplay,
 	fuzzyMatchPhone,
 	normalizePhoneDigits,
 	useTelephonyStore,
 } from "../../../store/telephonyStore";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const telephonyDir = path.resolve(__dirname, "..");
+import { IncomingCallPatientContextCard } from "../incomingCallPopupModules/IncomingCallPatientContextCard";
+import type { IncomingCallPopupController } from "../incomingCallPopupModules/types";
 
 describe("Telephony Two-Line Contracts & Solo Doctor Sovereignty", () => {
 	it("3. Rapid duplicate ringing event suppression within 2 seconds", () => {
@@ -46,17 +43,56 @@ describe("Telephony Two-Line Contracts & Solo Doctor Sovereignty", () => {
 		assert.equal(formatPhoneDisplay("89161234567"), "+7 (916) 123-45-67");
 	});
 
-	it("5. Anti-Matryoshka two-line UI contracts in IncomingCallPopup", () => {
-		const contextCardSource = fs.readFileSync(path.join(telephonyDir, "incomingCallPopupModules/IncomingCallPatientContextCard.tsx"), "utf-8");
-		const headerBarSource = fs.readFileSync(path.join(telephonyDir, "incomingCallPopupModules/IncomingCallHeaderBar.tsx"), "utf-8");
-		const controllerSource = fs.readFileSync(path.join(telephonyDir, "incomingCallPopupModules/useIncomingCallPopupController.ts"), "utf-8");
-		const moreMenuSource = fs.readFileSync(path.join(telephonyDir, "IncomingCallBadgeMoreMenu.tsx"), "utf-8");
-
-		assert.ok(contextCardSource.includes('data-testid="incoming-secondary-line-banner"'));
-		assert.ok(contextCardSource.includes('data-testid="answer-secondary-line-btn"'));
-		assert.ok(headerBarSource.includes('data-testid="capsule-switch-secondary-line-btn"'));
-		assert.ok(controllerSource.includes("line1") && controllerSource.includes("line2"));
-		assert.ok(moreMenuSource.includes('data-testid="badge-action-callback-15m"'));
+	it("5. Anti-Matryoshka two-line UI contracts render cleanly in IncomingCallPatientContextCard", () => {
+		const mockCtrl: Partial<IncomingCallPopupController> = {
+			currentCall: {
+				callId: "line1-call",
+				phone: "+79991112233",
+				patientId: null,
+				patientName: "Пациент Линия 1",
+				direction: "inbound",
+				status: "answered",
+				startedAt: new Date().toISOString(),
+			},
+			activeLineId: 1,
+			secondaryLine: {
+				lineId: 2,
+				state: "ringing",
+				durationSeconds: 0,
+				isMuted: false,
+				call: {
+					callId: "line2-call",
+					phone: "+79994445566",
+					patientId: null,
+					patientName: "Вторая Линия",
+					direction: "inbound",
+					status: "ringing",
+					startedAt: new Date().toISOString(),
+				},
+			},
+			callerName: "Пациент Линия 1",
+			formattedPhone: "+7 (999) 111-22-33",
+			initials: "ПЛ",
+			avatarColors: { bg: "#0d9488", text: "#ffffff" },
+			isKnownPatient: false,
+			patientCategory: "Первичный",
+			financialSummary: { hasDebt: false, balanceRub: 0, debtRub: 0, hasInsurance: false, insuranceCompany: null },
+			somaticAlerts: [],
+			upcomingAppointment: null,
+			lastVisitSummary: null,
+			activeTreatmentPlan: null,
+			callAttribution: null,
+			handleSwitchAndAnswerSecondaryLine: () => {},
+			handleResumeSecondaryLine: () => {},
+		};
+		const html = renderToStaticMarkup(
+			React.createElement(IncomingCallPatientContextCard, {
+				ctrl: mockCtrl as IncomingCallPopupController,
+			}),
+		);
+		assert.ok(html.includes('data-testid="incoming-secondary-line-banner"'));
+		assert.ok(html.includes('data-testid="answer-secondary-line-btn"'));
+		assert.ok(html.includes("Вторая Линия"));
 	});
 
 	it("6. Solo-doctor sovereignty: 1-click callback 15m scheduling calculation", () => {

@@ -8,6 +8,7 @@ import { AlertTriangle, DollarSign, Maximize2 } from "lucide-react";
 import React from "react";
 import type { LeadStatus } from "../../../store/leadsStore";
 import type { ColumnConfig } from "../leadsKanbanConstants";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadKanbanColumnHeaderProps {
 	column: ColumnConfig;
@@ -54,16 +55,17 @@ export const LeadKanbanColumnHeader: React.FC<LeadKanbanColumnHeaderProps> = ({
 					}}
 				>
 					<span className="leads-kanban-column-count">{count}</span>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onExpandColumn(col.id)}
-						className="leads-kanban-column-expand-btn"
-						title={`Распахнуть этап «${col.label}» во весь экран (Focus Workspace)`}
+						className="leads-kanban-column-expand-btn !w-7 !h-7 !min-h-0 !px-0"
+						title={`Распахнуть этап «${col.label}» во весь экран`}
 						aria-label={`Распахнуть этап ${col.label}`}
 						data-testid={`expand-column-${col.id}`}
 					>
-						<Maximize2 size={13} />
-					</button>
+						<Maximize2 className="w-3.5 h-3.5" />
+					</DenteButton>
 				</div>
 			</div>
 			<div

@@ -6,6 +6,7 @@
 import { AlertTriangle } from "lucide-react";
 import React from "react";
 import type { LeadStatus } from "../../../store/leadsStore";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 
 interface LeadsMobileSegmentedBarProps {
 	activeTab: LeadStatus | "all";
@@ -32,29 +33,21 @@ export const LeadsMobileSegmentedBar: React.FC<
 > = ({ activeTab, setActiveTab, counts, breachedCount }) => {
 	return (
 		<>
-			<div
-				className="leads-mobile-segmented-wrap dente-segmented-bar"
-				role="tablist"
-				aria-label="Статусы воронки"
-			>
-				<div className="leads-mobile-segmented-scroller">
-					{TABS.map((t) => (
-						<button
-							key={t.id}
-							type="button"
-							role="tab"
-							aria-selected={activeTab === t.id}
-							onClick={() => setActiveTab(t.id)}
-							className={`leads-mobile-seg-btn dente-segmented-item ${activeTab === t.id ? "is-active active" : ""}`}
-							data-testid={t.testId}
-						>
-							<span>{t.label}</span>
-							<span className="leads-mobile-seg-count">
-								{counts[t.id] || 0}
-							</span>
-						</button>
-					))}
-				</div>
+			<div className="leads-mobile-segmented-wrap">
+				<DenteSegmented
+					size="sm"
+					fullWidth
+					ariaLabel="Статусы воронки"
+					value={activeTab}
+					onChange={setActiveTab}
+					className="leads-mobile-segmented-scroller"
+					options={TABS.map((t) => ({
+						value: t.id,
+						label: t.label,
+						count: counts[t.id] || 0,
+						testId: t.testId,
+					}))}
+				/>
 			</div>
 
 			{breachedCount > 0 && (
@@ -70,7 +63,7 @@ export const LeadsMobileSegmentedBar: React.FC<
 							Внимание: {breachedCount} обр. ждут ответа {">"} 15 мин!
 						</span>
 					</div>
-					<span className="text-[12px] underline shrink-0">Открыть →</span>
+					<span className="text-[12px] underline shrink-0">Открыть</span>
 				</div>
 			)}
 		</>

@@ -11,6 +11,7 @@ import type {
 	ChannelFunnelMetric,
 	MarketingMetricsSummary,
 } from "./leadsFunnelTypes";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface FunnelChannelsTableSectionProps {
 	readonly channels: readonly ChannelFunnelMetric[];
@@ -55,31 +56,17 @@ export const FunnelChannelsTableSection: React.FC<
 					>
 						Каналов: {channels.length}
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onToggle}
-						style={{
-							height: 32,
-							padding: "0 10px",
-							borderRadius: 8,
-							fontSize: 12,
-							fontWeight: 600,
-							border: "1px solid var(--line)",
-							background: isOpen
-								? "rgba(15, 118, 110, 0.15)"
-								: "var(--paper-soft)",
-							color: isOpen ? "var(--teal)" : "var(--ink)",
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: 6,
-						}}
+						leftIcon={isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+						className={isOpen ? "!bg-[var(--primary-soft)] !text-[var(--primary)]" : ""}
 						aria-expanded={isOpen}
 						data-testid="toggle-channels-table-btn"
 					>
-						{isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
 						{isOpen ? "Скрыть таблицу" : "Показать аналитику по каналам"}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

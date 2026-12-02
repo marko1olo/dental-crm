@@ -1,5 +1,6 @@
 import { Calendar, Clock, X, Zap } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	extractWallTimePartsInTimeZone,
 	shiftCalendarDay,
@@ -190,25 +191,29 @@ export function IncomingCallQuickBooking({
 					<span>Быстрая запись</span>
 				</div>
 				{onClose && (
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={onClose}
-						className="p-1 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-subtle)] transition-colors cursor-pointer"
+						className="h-7 w-7 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						title="Закрыть выбор слотов"
 						aria-label="Закрыть быструю запись"
 					>
 						<X size={14} />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
 				{displaySlots.map((slot) => (
-					<button
+					<DenteButton
 						key={slot.type}
+						variant="secondary"
+						size="md"
 						type="button"
 						onClick={() => onSelectSlot(slot.type)}
-						className={`w-full min-h-[48px] p-2.5 rounded-xl border text-left transition-all hover:scale-[1.02] active:scale-[0.98] shadow-xs cursor-pointer flex flex-col justify-between ${slot.buttonClass}`}
+						className={`w-full h-auto min-h-[48px] p-2.5 rounded-xl border text-left flex-col items-stretch justify-between hover:scale-[1.02] active:scale-[0.98] ${slot.buttonClass}`}
 						data-testid={`quick-slot-${slot.type}`}
 					>
 						<div className="flex items-center justify-between w-full">
@@ -219,7 +224,7 @@ export function IncomingCallQuickBooking({
 							<span className="text-[11px] font-mono font-bold">{slot.time}</span>
 						</div>
 						<span className="text-xs font-bold mt-1 block truncate text-[var(--ink)]">{slot.title}</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

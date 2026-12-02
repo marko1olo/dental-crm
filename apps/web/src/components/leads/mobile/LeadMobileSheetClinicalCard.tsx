@@ -70,7 +70,7 @@ export const LeadMobileSheetClinicalCard: React.FC<
 			</div>
 
 			<div className="rounded-[16px] bg-[var(--paper-soft)] border border-[var(--line)] p-3.5 space-y-2.5">
-				<div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+				<div className="text-[12px] font-semibold tracking-wide text-[var(--muted)]">
 					Повод обращения и клинические теги
 				</div>
 

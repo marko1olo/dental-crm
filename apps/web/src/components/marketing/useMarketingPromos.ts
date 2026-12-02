@@ -10,11 +10,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
-import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { DEFAULT_MARKETING_PROMOS } from "./marketingPresets";
 import type { MarketingPromo } from "./marketingTypes";
+
+function isMarketingPromo(value: unknown): value is MarketingPromo {
+	return (
+		isPlainRecord(value) &&
+		typeof value.id === "string" &&
+		typeof value.title === "string" &&
+		typeof value.promoCode === "string" &&
+		(value.status === "active" || value.status === "archived")
+	);
+}
 
 export function useMarketingPromos() {
 	const isDemo = isDemoShowcaseMode();
@@ -32,15 +46,17 @@ export function useMarketingPromos() {
 		async function loadPromosFromServer() {
 			try {
 				const res = await fetch("/api/marketing/promos", {
-					headers: denteAdminSecretRequestHeaders(),
+					headers: denteClinicalReadHeaders(),
 				});
 				if (!res.ok) {
 					throw new Error(`HTTP ${res.status}`);
 				}
-				const data = await res.json();
-				if (cancelled || !Array.isArray(data?.promos) || data.promos.length === 0) return;
-				setPromos(data.promos as MarketingPromo[]);
-				setSelectedPromoId((prev) => prev || data.promos[0]?.id || "");
+				const raw: unknown = await res.json();
+				const payload = unwrapApiEnvelope(raw);
+				const list = isPlainRecord(payload) && Array.isArray(payload.promos) ? payload.promos.filter(isMarketingPromo) : [];
+				if (cancelled || list.length === 0) return;
+				setPromos(list);
+				setSelectedPromoId((prev) => prev || list[0]?.id || "");
 			} catch (err) {
 				clientLogger.error("[useMarketingPromos] Ошибка загрузки акций клиники:", err);
 				showToast("Не удалось загрузить акции клиники", "error", 6000, {
@@ -72,7 +88,7 @@ export function useMarketingPromos() {
 			method: "PATCH",
 			headers: {
 				"Content-Type": "application/json",
-				...denteAdminSecretRequestHeaders({ "Idempotency-Key": idempotencyKey }),
+				...denteClinicalMutationHeaders({ "Idempotency-Key": idempotencyKey }),
 			},
 			body: JSON.stringify({ status: nextStatus }),
 		})
@@ -108,7 +124,7 @@ export function useMarketingPromos() {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
-				...denteAdminSecretRequestHeaders({ "Idempotency-Key": idempotencyKey }),
+				...denteClinicalMutationHeaders({ "Idempotency-Key": idempotencyKey }),
 			},
 			body: JSON.stringify(newPromo),
 		})

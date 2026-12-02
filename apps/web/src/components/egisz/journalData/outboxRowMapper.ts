@@ -2,18 +2,29 @@
  * outboxRowMapper.ts — Normalizes backend outbox row into RemdDocumentRecord
  */
 
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { EgiszDentalCdaPayload, EgiszDentalSemdCode, GostSignatureInfo } from "./../egiszRemdEngine";
 import type { RemdDocumentRecord, RemdDocumentStatus, RemdRegistrationInfo, RemdValidationError } from "./journalDataTypes";
 
-export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown): RemdDocumentRecord {
-	const item = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-	const clinicObj = (clinicFallback && typeof clinicFallback === "object" ? clinicFallback : {}) as Record<string, unknown>;
-	const rawPatient = (item.patient && typeof item.patient === "object" ? item.patient : {}) as Record<string, unknown>;
-	const rawDoctor = (item.doctor && typeof item.doctor === "object" ? item.doctor : {}) as Record<string, unknown>;
-	const rawClinic = (item.clinic && typeof item.clinic === "object" ? item.clinic : {}) as Record<string, unknown>;
+function readObj(obj: Record<string, unknown>, key: string): Record<string, unknown> {
+	const val = obj[key];
+	return isPlainRecord(val) ? val : {};
+}
 
-	const patientName = (item.patientFullName as string) || (rawPatient.fullName as string) || (item.patientName as string) || "Пациент";
-	const doctorName = (item.doctorFullName as string) || (rawDoctor.fullName as string) || (item.doctorName as string) || "Врач";
+function readStr(obj: Record<string, unknown>, key: string): string {
+	const val = obj[key];
+	return typeof val === "string" ? val : "";
+}
+
+export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown): RemdDocumentRecord {
+	const item = isPlainRecord(raw) ? raw : {};
+	const clinicObj = isPlainRecord(clinicFallback) ? clinicFallback : {};
+	const rawPatient = readObj(item, "patient");
+	const rawDoctor = readObj(item, "doctor");
+	const rawClinic = readObj(item, "clinic");
+
+	const patientName = readStr(item, "patientFullName") || readStr(rawPatient, "fullName") || readStr(item, "patientName") || "Пациент";
+	const doctorName = readStr(item, "doctorFullName") || readStr(rawDoctor, "fullName") || readStr(item, "doctorName") || "Врач";
 	const id = String(item.id || `REMD-${Date.now()}`);
 	const docTypeCode = (item.docTypeCode || item.docTypeNsiCode || item.docType || "108") as EgiszDentalSemdCode | "1151156";
 

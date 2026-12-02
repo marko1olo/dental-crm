@@ -1,6 +1,7 @@
 import React from "react";
 import { Delete, PhoneCall } from "lucide-react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui/DenteButton";
 import { DIALPAD_KEYS } from "../telephonyCatalogData";
 
 export interface TelephonyPopoverDialerProps {
@@ -46,41 +47,47 @@ export function TelephonyPopoverDialer({
 					aria-label="Номер телефона для набора"
 				/>
 				{dialNumber && (
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={handleBackspace}
-						className="min-h-[48px] min-w-[48px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg hover:bg-[var(--paper-subtle)] text-[var(--ink-muted)] hover:text-[var(--danger)] cursor-pointer"
+						className="min-h-[48px] min-w-[48px] sm:min-h-[36px] sm:min-w-[36px] px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
 						title="Стереть"
 						aria-label="Стереть цифру"
 					>
 						<Delete size={16} />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
 			<div className="grid grid-cols-3 gap-1.5">
 				{DIALPAD_KEYS.map(({ digit, sub }) => (
-					<button
+					<DenteButton
 						key={digit}
+						variant="secondary"
+						size="lg"
 						type="button"
 						onClick={() => handleDigit(digit)}
-						className="min-h-[52px] h-[52px] sm:min-h-[40px] sm:h-auto rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-subtle)] active:scale-95 border border-[var(--line)] flex flex-col items-center justify-center transition-all cursor-pointer group"
+						className="min-h-[52px] h-[52px] sm:min-h-[40px] sm:h-auto rounded-xl flex-col py-1.5 group"
 					>
 						<span className="text-sm font-bold text-[var(--ink)] group-hover:text-[var(--primary)]">{digit}</span>
 						{sub && <span className="text-[9px] font-mono text-[var(--ink-muted)] -mt-0.5 leading-none">{sub}</span>}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 
-			<button
+			<DenteButton
+				variant="primary"
+				size="lg"
 				type="submit"
 				data-testid="btn-start-outgoing-call"
-				className="primary-button min-h-[48px] sm:min-h-[40px] w-full rounded-xl flex items-center justify-center gap-2 text-xs font-bold shadow-md cursor-pointer mt-0.5"
+				className="primary-button min-h-[48px] sm:min-h-[40px] w-full rounded-xl text-xs font-bold shadow-md mt-0.5"
 				title="Позвонить"
 			>
 				<PhoneCall size={15} />
 				<span>Вызов</span>
-			</button>
+			</DenteButton>
 		</form>
 	);
 }

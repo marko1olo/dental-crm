@@ -7,6 +7,7 @@ import { ArrowRight, Check } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { NEXT_STAGE_MAP } from "../leadsKanbanConstants";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadCardStageSelectProps {
 	lead: Lead;
@@ -73,8 +74,9 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 			</select>
 
 			{NEXT_STAGE_MAP[lead.status] ? (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						const nextStatus = NEXT_STAGE_MAP[lead.status]?.status;
@@ -82,16 +84,16 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 							onStatusChange(e, lead.id, nextStatus);
 						}
 					}}
-					className="secondary-button h-8 min-h-[32px] w-8 min-w-[32px] px-0 rounded-lg text-[11px] font-semibold bg-[var(--paper-soft)] text-[var(--teal-dark, var(--teal))] border border-[var(--line)] inline-flex items-center justify-center cursor-pointer transition-all hover:border-[var(--teal)] hover:bg-[var(--teal-soft)] active:scale-[0.95] shrink-0"
+					className="!w-8 !min-w-[32px] !px-0 !bg-[var(--paper-soft)] !text-[var(--primary)] hover:!border-[var(--primary)] hover:!bg-[var(--primary-soft)] shrink-0"
 					title={`Перевести на этап: ${NEXT_STAGE_MAP[lead.status]?.label}`}
 					data-testid={`advance-stage-btn-${lead.id}`}
 					aria-label={`Перевести на этап ${NEXT_STAGE_MAP[lead.status]?.label}`}
 				>
-					<ArrowRight size={13} className="shrink-0" />
-				</button>
+					<ArrowRight className="w-3.5 h-3.5 shrink-0" />
+				</DenteButton>
 			) : lead.status === "showed_up" || lead.status === "converted" ? (
 				<span
-					className="h-8 min-h-[32px] w-8 min-w-[32px] rounded-lg text-[11px] font-semibold bg-[var(--teal-soft)] text-[var(--teal-dark, var(--teal))] border border-[var(--teal)] inline-flex items-center justify-center shrink-0"
+					className="h-8 min-h-[32px] w-8 min-w-[32px] rounded-lg text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)] inline-flex items-center justify-center shrink-0"
 					title="Пациент в клинике"
 					aria-label="Пациент в клинике"
 				>

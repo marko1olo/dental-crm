@@ -1,5 +1,6 @@
 import type React from "react";
 import { RefreshCw, Search } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { ChatMessage } from "./WhatsAppChatPanel";
 import type { QuickTemplateItem } from "./whatsAppChatTemplates";
 import { WhatsAppEmptyStatePresets } from "./WhatsAppEmptyStatePresets";
@@ -35,20 +36,22 @@ export function WhatsAppMessageList({
 			{messages.length === 0 ? (
 				isLoading ? (
 					<div className="my-auto py-16 text-center text-xs text-[var(--muted,#94a3b8)] flex flex-col items-center justify-center gap-2">
-						<RefreshCw size={22} className="animate-spin text-teal-600 dark:text-teal-400" />
+						<RefreshCw size={22} className="animate-spin text-[var(--primary)]" />
 						<span>Загрузка переписки...</span>
 					</div>
 				) : searchQuery ? (
 					<div className="my-auto py-16 text-center text-xs text-[var(--muted,#94a3b8)] flex flex-col items-center justify-center gap-2">
 						<Search size={22} className="opacity-40" />
 						<span>По запросу «{searchQuery}» сообщений не найдено</span>
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={onClearSearch}
-							className="min-h-[44px] px-3 py-1.5 text-xs text-teal-600 dark:text-teal-400 hover:underline inline-flex items-center justify-center"
+							className="min-h-[44px] text-xs text-[var(--primary)] hover:underline"
 						>
 							Сбросить поиск
-						</button>
+						</DenteButton>
 					</div>
 				) : (
 					<WhatsAppEmptyStatePresets

@@ -6,6 +6,7 @@
 import { Trash2, UserCheck, UserPlus } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadFormFooterActionsProps {
 	isNew: boolean;
@@ -18,27 +19,6 @@ interface LeadFormFooterActionsProps {
 	onDelete: () => void;
 }
 
-const secondaryBtnStyle: React.CSSProperties = {
-	justifyContent: "center",
-	color: "var(--teal)",
-	borderColor: "var(--line)",
-	minHeight: 40,
-	display: "flex",
-	alignItems: "center",
-	gap: 6,
-	fontWeight: 600,
-};
-const deleteBtnStyle: React.CSSProperties = {
-	justifyContent: "center",
-	color: "var(--rust)",
-	borderColor: "var(--rust)",
-	minWidth: 44,
-	minHeight: 40,
-	display: "flex",
-	alignItems: "center",
-	gap: 6,
-};
-
 export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
 	isNew,
 	editingLeadId,
@@ -50,60 +30,58 @@ export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
 	onDelete,
 }) => {
 	return (
-		<div style={{ display: "flex", gap: 10, marginTop: 8, alignItems: "stretch", flexWrap: "wrap" }}>
-			<button
+		<div className="flex gap-2.5 mt-2 items-stretch flex-wrap">
+			<DenteButton
 				type="submit"
-				className="primary-button"
+				variant="primary"
+				size="md"
 				aria-busy={isDeleting}
-				style={{ flex: 1, minHeight: 40, justifyContent: "center" }}
+				className="flex-1"
 			>
 				Сохранить
-			</button>
+			</DenteButton>
 
 			{!isNew && currentLead ? (
 				currentLead.existingPatient ? (
-					<button
-						type="button"
-						className="secondary-button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						data-testid="open-patient-modal-btn"
 						aria-busy={isDeleting}
 						onClick={() => onOpenPatient(currentLead.existingPatient!.id)}
+						leftIcon={<UserCheck className="w-4 h-4 text-[var(--primary)]" />}
 						title={`Открыть карту постоянного пациента ${currentLead.existingPatient.fullName}`}
-						style={secondaryBtnStyle}
 					>
-						<UserCheck size={16} />
 						Карточка пациента
-					</button>
+					</DenteButton>
 				) : (
-					<button
-						type="button"
-						className="secondary-button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						data-testid="lead-create-patient-modal-btn"
 						aria-busy={isDeleting || creatingPatientLeadId === editingLeadId}
 						onClick={() => onCreatePatient(currentLead)}
+						leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary)]" />}
 						title="Создать карту пациента из обращения"
-						style={secondaryBtnStyle}
 					>
-						<UserPlus size={16} />
 						{creatingPatientLeadId === editingLeadId ? "Создаём…" : "Создать пациента"}
-					</button>
+					</DenteButton>
 				)
 			) : null}
 
 			{!isNew && editingLeadId ? (
-				<button
-					type="button"
-					className="secondary-button"
+				<DenteButton
+					variant="destructive"
+					size="md"
 					data-testid="lead-delete-permanent"
 					aria-busy={isDeleting}
 					onClick={onDelete}
+					leftIcon={<Trash2 className="w-4 h-4" />}
 					title="Удалить обращение из базы навсегда"
 					aria-label="Удалить обращение навсегда"
-					style={deleteBtnStyle}
 				>
-					<Trash2 size={16} />
-					{isDeleting ? " Удаляем…" : " Удалить"}
-				</button>
+					{isDeleting ? "Удаляем…" : "Удалить"}
+				</DenteButton>
 			) : null}
 		</div>
 	);

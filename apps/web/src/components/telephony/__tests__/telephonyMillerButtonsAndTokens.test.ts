@@ -152,7 +152,7 @@ describe("Telephony Miller Buttons, Single Primary CTA & Design Tokens (Mandate 
 			);
 			assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
 			assert.equal(html.includes("bg-white"), false, "TelephonyStudioModal must use theme tokens, not bg-white");
-			assert.equal(/<button[^>]*disabled/i.test(html), false, "TelephonyStudioModal must keep buttons unlocked");
+			assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "TelephonyStudioModal must keep buttons unlocked");
 		} finally {
 			disableDemoShowcaseMode();
 		}

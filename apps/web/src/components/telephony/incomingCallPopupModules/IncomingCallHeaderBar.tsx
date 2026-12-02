@@ -1,6 +1,7 @@
 import { Check, ChevronUp, Clock, PhoneCall, PhoneOff, X } from "lucide-react";
 import React from "react";
 import { formatDurationTimer } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 import type { IncomingCallHeaderBarProps } from "./types";
 import { IncomingCallCapsuleBar } from "./IncomingCallCapsuleBar";
 
@@ -46,32 +47,32 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 				</div>
 				{!isCallAnswered ? (
 					<>
-						<button type="button" onClick={handleAnswerCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold transition-all inline-flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 shrink-0" title="Принять входящий звонок" data-testid="badge-header-answer-btn">
+						<DenteButton variant="primary" size="sm" type="button" onClick={handleAnswerCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs font-bold shrink-0" title="Принять входящий звонок" data-testid="badge-header-answer-btn">
 							<PhoneCall size={13} className="animate-pulse" />
 							<span>Ответить</span>
-						</button>
-						<button type="button" onClick={handleReject} className="min-h-[34px] max-sm:min-h-[44px] px-2 sm:px-2.5 rounded-xl bg-[var(--danger-soft)] hover:bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger-soft)] text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer shrink-0" title="Отклонить звонок" data-testid="badge-header-reject-btn">
+						</DenteButton>
+						<DenteButton variant="destructive-ghost" size="sm" type="button" onClick={handleReject} className="min-h-[34px] max-sm:min-h-[44px] px-2 sm:px-2.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger-soft)] text-xs font-bold shrink-0" title="Отклонить звонок" data-testid="badge-header-reject-btn">
 							<PhoneOff size={13} />
 							<span>Сброс</span>
-						</button>
+						</DenteButton>
 					</>
 				) : isCallEnded ? (
-					<button type="button" onClick={dismissCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 rounded-xl bg-[var(--paper-soft,#f1f5f9)] hover:bg-[var(--paper-subtle,#e2e8f0)] text-[var(--ink,#0f172a)] text-xs font-bold transition-all inline-flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0" title="Закрыть карточку завершённого звонка" data-testid="badge-header-close-ended-btn">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={dismissCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 rounded-xl text-xs font-bold shrink-0" title="Закрыть карточку завершённого звонка" data-testid="badge-header-close-ended-btn">
 						<Check size={13} className="text-emerald-600" />
 						<span>Закрыть</span>
-					</button>
+					</DenteButton>
 				) : (
-					<button type="button" onClick={handleEndCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] hover:opacity-90 active:scale-95 text-white text-xs font-bold transition-all inline-flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0" title="Завершить разговор" data-testid="badge-header-hangup-btn">
+					<DenteButton variant="destructive" size="sm" type="button" onClick={handleEndCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 rounded-xl text-xs font-bold shrink-0" title="Завершить разговор" data-testid="badge-header-hangup-btn">
 						<PhoneOff size={13} />
 						<span>Завершить</span>
-					</button>
+					</DenteButton>
 				)}
-				<button type="button" onClick={() => setIsExpanded(false)} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg flex items-center justify-center hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] transition-all cursor-pointer shrink-0" title="Свернуть в компактную капсулу" aria-label="Свернуть в капсулу" data-testid="badge-collapse-btn">
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => setIsExpanded(false)} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg text-[var(--muted)] shrink-0" title="Свернуть в компактную капсулу" aria-label="Свернуть в капсулу" data-testid="badge-collapse-btn">
 					<ChevronUp size={15} />
-				</button>
-				<button type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg flex items-center justify-center hover:bg-[var(--danger-soft)] text-[var(--muted,#64748b)] hover:text-[var(--danger)] transition-all cursor-pointer shrink-0" title="Свернуть бейдж звонка" aria-label="Закрыть уведомление">
+				</DenteButton>
+				<DenteButton variant="ghost" size="sm" type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)] shrink-0" title="Свернуть бейдж звонка" aria-label="Закрыть уведомление">
 					<X size={15} />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -6,6 +6,7 @@
 import { Search, X } from "lucide-react";
 import React from "react";
 import { LeadsMobileMenuDropdown } from "./LeadsMobileMenuDropdown";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadsMobileTopBarProps {
 	isSearchOpen: boolean;
@@ -44,15 +45,16 @@ export const LeadsMobileTopBar: React.FC<LeadsMobileTopBarProps> = ({
 				</div>
 
 				<div className="leads-mobile-header-actions">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => setIsSearchOpen((prev) => !prev)}
-						className="leads-mobile-icon-btn"
+						className="leads-mobile-icon-btn !px-0"
 						aria-label={isSearchOpen ? "Скрыть поиск" : "Открыть поиск"}
 						data-testid="mobile-leads-search-toggle"
 					>
-						<Search size={18} />
-					</button>
+						<Search className="w-4 h-4" />
+					</DenteButton>
 
 					<LeadsMobileMenuDropdown
 						onOpenAnalytics={onOpenAnalytics}
@@ -74,14 +76,15 @@ export const LeadsMobileTopBar: React.FC<LeadsMobileTopBarProps> = ({
 							data-testid="mobile-leads-search-input"
 						/>
 						{searchQuery && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => setSearchQuery("")}
-								className="dente-search-clear"
+								className="dente-search-clear !w-7 !h-7 !min-h-0 !px-0"
 								aria-label="Очистить поиск"
 							>
-								<X size={15} />
-							</button>
+								<X className="w-3.5 h-3.5" />
+							</DenteButton>
 						)}
 					</div>
 				</div>

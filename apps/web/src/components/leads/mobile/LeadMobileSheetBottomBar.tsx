@@ -7,6 +7,7 @@
 import { Calendar, UserPlus } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadMobileSheetBottomBarProps {
 	lead: Lead;
@@ -35,31 +36,33 @@ export const LeadMobileSheetBottomBar: React.FC<
 
 	return (
 		<div className="p-4 border-t border-[var(--line)] bg-[var(--paper)] space-y-2 pb-[max(16px,env(safe-area-inset-bottom))] shrink-0">
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="lg"
+				fullWidth
 				onClick={handleScheduleClick}
-				className="primary-button w-full min-h-[50px] rounded-[14px] font-bold text-[15px] flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-all cursor-pointer bg-[var(--teal,#0d9488)] text-white hover:bg-[var(--teal-dark,#0f766e)]"
+				leftIcon={<Calendar className="w-4 h-4" />}
+				className="rounded-[14px] font-bold text-[15px]"
 				data-testid="bottom-sheet-schedule-cta"
 			>
-				<Calendar size={18} className="shrink-0 text-white" />
-				<span>Записать на приём в расписание</span>
-			</button>
+				Записать на приём в расписание
+			</DenteButton>
 
 			{!lead.existingPatient && onCreatePatient && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="lg"
+					fullWidth
 					onClick={() => onCreatePatient(lead)}
 					aria-busy={creatingPatientLeadId === lead.id}
-					className="w-full min-h-[44px] rounded-[12px] bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold text-[13.5px] flex items-center justify-center gap-2 active:bg-[var(--paper)] transition-all cursor-pointer"
+					leftIcon={<UserPlus className="w-4 h-4" />}
+					className="rounded-[12px] !bg-[var(--paper-soft)] font-semibold text-[13.5px]"
 					data-testid="bottom-sheet-create-patient-btn"
 				>
-					<UserPlus size={16} />
-					<span>
-						{creatingPatientLeadId === lead.id
-							? "Создание карты..."
-							: "Создать карту пациента (без записи)"}
-					</span>
-				</button>
+					{creatingPatientLeadId === lead.id
+						? "Создание карты..."
+						: "Создать карту пациента (без записи)"}
+				</DenteButton>
 			)}
 		</div>
 	);

@@ -1,3 +1,4 @@
+import { DenteButton } from "../../ui";
 import { CampaignAudienceFilter, CampaignQuickPresets } from "./CampaignAudienceFilter.js";
 import { type TemplateOption, type TemplateVariable, channelLabels } from "./types.js";
 
@@ -54,9 +55,16 @@ export function CampaignEditor({
 							monthsSinceVisit={monthsSinceVisit} setMonthsSinceVisit={setMonthsSinceVisit}
 							excludeBooked={excludeBooked} setExcludeBooked={setExcludeBooked}
 						/>
-						<button className="primary-button" type="button" disabled={busy} onClick={() => void createCampaign()}>
+						<DenteButton
+							variant="primary"
+							type="button"
+							loading={busy}
+							disabled={busy}
+							clinicalAutonomy={false}
+							onClick={() => void createCampaign()}
+						>
 							Создать и посмотреть получателей
-						</button>
+						</DenteButton>
 						{variables.length > 0 && (
 							<p className="ops-hint ops-variable-catalog__title">
 								<strong>Доступные переменные шаблонов:</strong>{" "}

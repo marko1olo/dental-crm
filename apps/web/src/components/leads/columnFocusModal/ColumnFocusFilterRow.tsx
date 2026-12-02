@@ -7,6 +7,8 @@ import { Download, Search, X } from "lucide-react";
 import React from "react";
 import type { LeadSortOption } from "../leadsKanbanTypes";
 import type { ColumnFocusFilterRowProps } from "./filterTypes";
+import { DenteButton } from "../../ui/DenteButton";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 
 export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 	searchQuery,
@@ -18,6 +20,15 @@ export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 	onSortOptionChange,
 	onExportCsv,
 }) => {
+	const urgencyOptions = [
+		{ value: "all" as const, label: `Все (${metrics.totalCount})` },
+		{ value: "fresh" as const, label: `Свежие (${metrics.freshCount})` },
+		{ value: "warning" as const, label: `Внимание (${metrics.warningCount})` },
+		...(metrics.breachedCount > 0
+			? [{ value: "breached" as const, label: `Просрочен SLA (${metrics.breachedCount})` }]
+			: []),
+	];
+
 	return (
 		<div className="expanded-focus-toolbar">
 			<div className="dente-search-wrap expanded-focus-search-box min-w-[260px] max-w-[340px] flex-1">
@@ -31,52 +42,26 @@ export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 					aria-label="Поиск по имени, телефону или жалобе"
 				/>
 				{searchQuery && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onSearchQueryChange("")}
-						className="dente-search-clear"
+						className="dente-search-clear !w-6 !h-6 !min-h-0 !px-0"
 						aria-label="Очистить поиск"
 					>
-						<X size={12} />
-					</button>
+						<X className="w-3 h-3" />
+					</DenteButton>
 				)}
 			</div>
 
-			<div
-				className="expanded-focus-urgency-tabs dente-segmented-bar"
-				role="tablist"
-			>
-				<button
-					type="button"
-					className={`expanded-focus-tab dente-segmented-item ${urgencyFilter === "all" ? "is-active active" : ""}`}
-					onClick={() => onUrgencyFilterChange("all")}
-				>
-					Все ({metrics.totalCount})
-				</button>
-				<button
-					type="button"
-					className={`expanded-focus-tab dente-segmented-item expanded-focus-tab--fresh ${urgencyFilter === "fresh" ? "is-active active" : ""}`}
-					onClick={() => onUrgencyFilterChange("fresh")}
-				>
-					Свежие ({metrics.freshCount})
-				</button>
-				<button
-					type="button"
-					className={`expanded-focus-tab dente-segmented-item expanded-focus-tab--warning ${urgencyFilter === "warning" ? "is-active active" : ""}`}
-					onClick={() => onUrgencyFilterChange("warning")}
-				>
-					Внимание ({metrics.warningCount})
-				</button>
-				{metrics.breachedCount > 0 && (
-					<button
-						type="button"
-						className={`expanded-focus-tab dente-segmented-item expanded-focus-tab--breached ${urgencyFilter === "breached" ? "is-active active" : ""}`}
-						onClick={() => onUrgencyFilterChange("breached")}
-					>
-						Просрочен SLA ({metrics.breachedCount})
-					</button>
-				)}
-			</div>
+			<DenteSegmented
+				size="sm"
+				ariaLabel="Фильтр по срочности SLA"
+				value={urgencyFilter}
+				onChange={onUrgencyFilterChange}
+				options={urgencyOptions}
+				className="expanded-focus-urgency-tabs"
+			/>
 
 			<div className="expanded-focus-sort-cluster">
 				<span className="text-[11.5px] text-[var(--muted)] font-medium">
@@ -95,16 +80,17 @@ export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 				</select>
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => onExportCsv(false)}
+				leftIcon={<Download className="w-3.5 h-3.5" />}
 				className="expanded-focus-csv-btn"
 				title="Экспортировать обращения этапа в Excel CSV"
 				data-testid="focus-csv-export-btn"
 			>
-				<Download size={13} />
-				<span>CSV Экспорт</span>
-			</button>
+				CSV Экспорт
+			</DenteButton>
 		</div>
 	);
 };

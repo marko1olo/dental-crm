@@ -1,6 +1,7 @@
 import type { StaffChatMessage } from "@dental/shared";
 import { AlertTriangle, CheckCheck, Clock, ShieldAlert, User } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import type { IntercomAckType } from "./types";
 
 export interface StaffChatMessageItemProps {
@@ -65,13 +66,15 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 							</div>
 						</div>
 					</div>
-					{onOpenPatientCard && (
-						<button
-							type="button" onClick={() => onOpenPatientCard(m.patientAttachment!.patientId)}
-							className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-teal-600 text-white hover:bg-teal-500 transition-all cursor-pointer min-h-[34px]"
+					{onOpenPatientCard && m.patientAttachment && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => onOpenPatientCard(m.patientAttachment.patientId)}
 						>
 							Открыть ЭМК
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			)}
@@ -92,18 +95,23 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 						</div>
 					) : (
 						<div className="flex items-center gap-1.5">
-							<button
-								type="button" onClick={() => onIntercomAck(m.id, "on_my_way")}
-								className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer shadow-2xs"
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="sm"
+								onClick={() => onIntercomAck(m.id, "on_my_way")}
 							>
 								Иду! (1 мин)
-							</button>
-							<button
-								type="button" onClick={() => onIntercomAck(m.id, "coming_soon")}
-								className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-all cursor-pointer"
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => onIntercomAck(m.id, "coming_soon")}
 							>
-								<Clock size={11} /> 3-5 мин
-							</button>
+								<Clock className="w-3.5 h-3.5 shrink-0" />
+								<span>3-5 мин</span>
+							</DenteButton>
 						</div>
 					)}
 				</div>

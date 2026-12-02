@@ -2,6 +2,7 @@ import { CalendarCheck, MoreHorizontal, PhoneCall, PhoneForwarded, UserCheck } f
 import React from "react";
 import { IncomingCallBadgeMoreMenu } from "../IncomingCallBadgeMoreMenu";
 import { initiateOutboundCall } from "../initiateOutboundCall";
+import { DenteButton } from "../../ui/DenteButton";
 import type { IncomingCallActionFooterProps } from "./types";
 
 export function IncomingCallActionFooter({
@@ -51,10 +52,12 @@ export function IncomingCallActionFooter({
 			{/* Action Buttons Row: Strictly 1 Primary CTA button (#0d9488) + neutral secondary actions */}
 			<div className="flex items-center gap-1.5 sm:gap-2">
 				{/* 1. Primary CTA: Single teal button for instant booking */}
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					onClick={() => handleQuickBook("today_standard")}
-					className="primary-button flex-1 min-h-[44px] sm:min-h-[38px] px-3 sm:px-3.5 text-xs sm:text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl cursor-pointer transition-all active:scale-95 shadow-sm"
+					className="primary-button flex-1 min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-bold"
 					title={
 						isKnownPatient
 							? "Записать пациента на приём"
@@ -64,13 +67,15 @@ export function IncomingCallActionFooter({
 				>
 					<CalendarCheck size={16} className="shrink-0 text-white" />
 					<span>{isKnownPatient ? "Записать на приём" : "Создать и записать"}</span>
-				</button>
+				</DenteButton>
 
 				{/* 2. Secondary: 1-click callback */}
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={handleCallback}
-					className="secondary-button min-h-[44px] min-w-[44px] sm:min-h-[38px] px-2.5 sm:px-3 text-xs font-bold whitespace-nowrap inline-flex items-center justify-center gap-1 rounded-xl cursor-pointer transition-all active:scale-95 shrink-0"
+					className="secondary-button min-h-[44px] min-w-[44px] sm:min-h-[38px] text-xs font-bold shrink-0"
 					title="Перезвонить пациенту"
 					data-testid="badge-action-callback"
 				>
@@ -79,33 +84,37 @@ export function IncomingCallActionFooter({
 						className="shrink-0 text-current"
 					/>
 					<span className="hidden sm:inline">Перезвонить</span>
-				</button>
+				</DenteButton>
 
 				{/* 3. Secondary: Open / Create Patient Card */}
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={handleToggleCardDrawer}
-					className="secondary-button min-h-[44px] min-w-[44px] sm:min-h-[38px] px-2.5 sm:px-3 text-xs font-bold whitespace-nowrap inline-flex items-center justify-center gap-1 rounded-xl cursor-pointer transition-all active:scale-95 shrink-0"
+					className="secondary-button min-h-[44px] min-w-[44px] sm:min-h-[38px] text-xs font-bold shrink-0"
 					title={isKnownPatient ? "Открыть карту пациента" : "Создать карту пациента"}
 					aria-label={isKnownPatient ? "Открыть карту пациента" : "Создать карту пациента"}
 					data-testid="badge-action-card"
 				>
 					<UserCheck size={15} className="shrink-0 text-current" />
 					<span className="hidden sm:inline">{isKnownPatient ? "Карта" : "+ Карта"}</span>
-				</button>
+				</DenteButton>
 
 				{/* 4. More Actions Button */}
 				<div className="relative shrink-0" data-badge-more-container="true">
-					<button
+					<DenteButton
+						variant="secondary"
+						size="md"
 						type="button"
 						onClick={() => setShowBadgeMoreMenu((prev) => !prev)}
-						className="icon-button min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] sm:h-9 sm:w-9 rounded-xl cursor-pointer transition-all active:scale-95 flex items-center justify-center border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f1f5f9)] hover:bg-[var(--paper-subtle,#e2e8f0)] text-[var(--ink,#0f172a)]"
+						className="icon-button min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] sm:h-9 sm:w-9 px-0 rounded-xl"
 						title="Дополнительные действия"
 						aria-label="Дополнительные действия"
 						data-testid="badge-more-menu-btn"
 					>
 						<MoreHorizontal size={18} />
-					</button>
+					</DenteButton>
 
 					{showBadgeMoreMenu && (
 						<IncomingCallBadgeMoreMenu

@@ -5,6 +5,7 @@
 
 import { BarChart3, MoreVertical, RotateCcw } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadsMobileMenuDropdownProps {
 	onOpenAnalytics?: (() => void) | undefined;
@@ -32,46 +33,51 @@ export const LeadsMobileMenuDropdown: React.FC<LeadsMobileMenuDropdownProps> = (
 
 	return (
 		<div className="relative inline-flex" ref={menuRef}>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="md"
 				onClick={() => setIsOpen((prev) => !prev)}
-				className="leads-mobile-icon-btn"
+				className="leads-mobile-icon-btn !px-0"
 				aria-label="Дополнительные функции воронки"
 				data-testid="mobile-leads-more-btn"
 				title="Дополнительные функции"
 			>
-				<MoreVertical size={18} />
-			</button>
+				<MoreVertical className="w-4 h-4" />
+			</DenteButton>
 
 			{isOpen && (
 				<div className="leads-mobile-menu-dropdown" role="menu">
 					{onOpenAnalytics && (
-						<button
-							type="button"
-							className="leads-mobile-menu-item"
+						<DenteButton
+							variant="ghost"
+							size="md"
+							fullWidth
+							className="leads-mobile-menu-item !justify-start"
+							leftIcon={<BarChart3 className="w-4 h-4 text-[var(--primary)]" />}
 							onClick={() => {
 								setIsOpen(false);
 								onOpenAnalytics();
 							}}
 							data-testid="mobile-open-analytics-btn"
 						>
-							<BarChart3 size={16} className="text-[var(--teal)] shrink-0" />
-							<span>Аналитика воронки</span>
-						</button>
+							Аналитика воронки
+						</DenteButton>
 					)}
 					{onOpenLeakDetector && (
-						<button
-							type="button"
-							className="leads-mobile-menu-item"
+						<DenteButton
+							variant="ghost"
+							size="md"
+							fullWidth
+							className="leads-mobile-menu-item !justify-start"
+							leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary)]" />}
 							onClick={() => {
 								setIsOpen(false);
 								onOpenLeakDetector();
 							}}
 							data-testid="mobile-open-leak-detector-btn"
 						>
-							<RotateCcw size={16} className="text-[var(--teal)] shrink-0" />
-							<span>Детектор оттока (&gt;210 дней)</span>
-						</button>
+							Детектор оттока (&gt;210 дней)
+						</DenteButton>
 					)}
 				</div>
 			)}

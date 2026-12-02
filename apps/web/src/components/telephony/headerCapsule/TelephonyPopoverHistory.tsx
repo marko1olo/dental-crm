@@ -1,6 +1,7 @@
 import React from "react";
 import { Clock, PhoneIncoming, PhoneOutgoing, PhoneMissed, RotateCcw } from "lucide-react";
 import type { CallHistoryItem } from "../../../store/telephonyTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface TelephonyPopoverHistoryProps {
 	history: CallHistoryItem[];
@@ -38,7 +39,7 @@ export function TelephonyPopoverHistory({
 									{isMissed ? (
 										<PhoneMissed size={14} className="text-rose-500" />
 									) : isOutbound ? (
-										<PhoneOutgoing size={14} className="text-teal-500" />
+										<PhoneOutgoing size={14} className="text-[var(--primary)]" />
 									) : (
 										<PhoneIncoming size={14} className="text-emerald-500" />
 									)}
@@ -53,27 +54,31 @@ export function TelephonyPopoverHistory({
 								</div>
 							</div>
 
-							<button
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								type="button"
 								onClick={() => onRedial(call.phone)}
-								className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] p-1.5 rounded-lg hover:bg-[var(--paper-subtle)] text-[var(--muted)] hover:text-[var(--teal)] flex items-center justify-center cursor-pointer shrink-0"
+								className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] px-0 rounded-lg text-[var(--muted)] hover:text-[var(--primary)] shrink-0"
 								title={`Набрать ${call.phone}`}
 								aria-label={`Перезвонить на ${call.phone}`}
 							>
 								<RotateCcw size={13} />
-							</button>
+							</DenteButton>
 						</div>
 					);
 				})}
 			</div>
 
-			<button
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				type="button"
 				onClick={onOpenDrawer}
-				className="secondary-button min-h-[44px] sm:min-h-[34px] w-full text-xs font-medium rounded-xl flex items-center justify-center cursor-pointer mt-1"
+				className="secondary-button min-h-[44px] sm:min-h-[34px] w-full text-xs font-medium rounded-xl mt-1"
 			>
 				<span>Открыть полный журнал</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

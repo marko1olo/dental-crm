@@ -1,122 +1,102 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, test } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+	CALL_AUDIO_PLAYBACK_SPEEDS,
+	CallAudioEmptyState,
+	CallAudioPlaybackControls,
+	CallAudioPlayer,
+	CallAudioTranscriptView,
+	CallAudioWaveformBar,
+	useCallAudioPlayerState,
+} from "../CallAudioPlayer";
 
 describe("CallAudioPlayer Red Team Invariant Verification", () => {
-	const telephonyDir = fs.existsSync(
-		path.resolve(process.cwd(), "apps/web/src/components/telephony"),
-	)
-		? path.resolve(process.cwd(), "apps/web/src/components/telephony")
-		: path.resolve(process.cwd(), "src/components/telephony");
-
-	const audioPlayerDir = path.join(telephonyDir, "audioPlayer");
-
-	const filesToCheck = [
-		path.join(telephonyDir, "CallAudioPlayer.tsx"),
-		path.join(audioPlayerDir, "types.ts"),
-		path.join(audioPlayerDir, "useCallAudioPlayerState.ts"),
-		path.join(audioPlayerDir, "CallAudioPlaybackControls.tsx"),
-		path.join(audioPlayerDir, "CallAudioWaveformBar.tsx"),
-		path.join(audioPlayerDir, "CallAudioTranscriptView.tsx"),
-		path.join(audioPlayerDir, "CallAudioEmptyState.tsx"),
-	];
-
-	test("CallAudioPlayer architecture: all required sub-components exist with valid exports", () => {
-		for (const file of filesToCheck) {
-			assert.ok(fs.existsSync(file), `File must exist: ${file}`);
-			const content = fs.readFileSync(file, "utf-8");
-			assert.ok(
-				content.includes("export "),
-				`File ${path.basename(file)} must export required components or types`,
-			);
-		}
+	test("CallAudioPlayer architecture: exports canonical component and decomposed submodules", () => {
+		assert.equal(typeof CallAudioPlayer, "function");
+		assert.equal(typeof CallAudioPlaybackControls, "function");
+		assert.equal(typeof CallAudioWaveformBar, "function");
+		assert.equal(typeof CallAudioTranscriptView, "function");
+		assert.equal(typeof CallAudioEmptyState, "function");
+		assert.equal(typeof useCallAudioPlayerState, "function");
+		assert.ok(CALL_AUDIO_PLAYBACK_SPEEDS.includes(1));
 	});
 
-	test("Mandate 8ap: Zero competitor brand names in telephony audio player", () => {
+	test("Mandate 8ap: Zero competitor brand names in rendered CallAudioPlayer views", () => {
 		const forbiddenBrands = ["StomX", "DentalPRO", "IDENT", "iStom", "stomx", "dentalpro", "istom"];
-		for (const file of filesToCheck) {
-			const content = fs.readFileSync(file, "utf-8");
-			for (const brand of forbiddenBrands) {
-				assert.ok(
-					!content.includes(brand),
-					`Forbidden competitor brand "${brand}" found in ${path.basename(file)}`,
-				);
-			}
+		const htmlEmpty = renderToStaticMarkup(React.createElement(CallAudioPlayer, { durationSeconds: 0 }));
+		const htmlActive = renderToStaticMarkup(
+			React.createElement(CallAudioPlayer, {
+				recordingUrl: "https://clinic.local/audio/call-1.mp3",
+				durationSeconds: 30,
+				transcript: [{ speaker: "operator", startTimeSeconds: 0, endTimeSeconds: 5, text: "Здравствуйте" }],
+			}),
+		);
+		for (const brand of forbiddenBrands) {
+			assert.equal(htmlEmpty.includes(brand), false);
+			assert.equal(htmlActive.includes(brand), false);
 		}
 	});
 
 	test("Mandate 8x & 8ap: Zero bureaucratic legalese and statute numbers in UI labels", () => {
 		const forbiddenStatutes = ["54-ФЗ", "54ФЗ", "152-ФЗ", "152ФЗ", "804н", "043/у", "043у"];
-		for (const file of filesToCheck) {
-			const content = fs.readFileSync(file, "utf-8");
-			for (const statute of forbiddenStatutes) {
-				assert.ok(
-					!content.includes(statute),
-					`Bureaucratic statute "${statute}" must not be hardcoded in ${path.basename(file)}`,
-				);
-			}
+		const htmlEmpty = renderToStaticMarkup(React.createElement(CallAudioPlayer, { durationSeconds: 0 }));
+		const htmlActive = renderToStaticMarkup(
+			React.createElement(CallAudioPlayer, {
+				recordingUrl: "https://clinic.local/audio/call-1.mp3",
+				durationSeconds: 30,
+			}),
+		);
+		for (const statute of forbiddenStatutes) {
+			assert.equal(htmlEmpty.includes(statute), false);
+			assert.equal(htmlActive.includes(statute), false);
 		}
 	});
 
 	test("Apple HIG & Ergonomics: Single Primary CTA, Touch Targets >= 44x44px and Speed chips", () => {
-		const controlsContent = fs.readFileSync(
-			path.join(audioPlayerDir, "CallAudioPlaybackControls.tsx"),
-			"utf-8",
+		const html = renderToStaticMarkup(
+			React.createElement(CallAudioPlaybackControls, {
+				isPlaying: false,
+				onTogglePlay: () => {},
+				currentTime: 5,
+				audioDuration: 30,
+				onSkip: () => {},
+				playbackSpeed: 1,
+				onSetPlaybackSpeed: () => {},
+				isMuted: false,
+				onToggleMute: () => {},
+				recordingUrl: "https://clinic.local/audio/call-1.mp3",
+			}),
 		);
 
-		// Exactly one primary CTA button with primary/teal accent
-		assert.ok(
-			controlsContent.includes("bg-[var(--primary)]") || controlsContent.includes("bg-[var(--teal,#0d9488)]"),
-			"Primary CTA play/pause button must use primary brand accent",
-		);
-		assert.ok(
-			controlsContent.includes("data-testid=\"call-audio-player-toggle\""),
-			"Play toggle must be discoverable via testid",
-		);
-
-		// Touch target >= 44x44px on coarse pointers
-		assert.ok(
-			controlsContent.includes("min-h-[44px] min-w-[44px]"),
-			"Controls must enforce Apple HIG >= 44x44px touch targets",
-		);
-		assert.ok(
-			controlsContent.includes("touch-manipulation"),
-			"Buttons must apply touch-action: manipulation to eliminate 300ms tap delay",
-		);
-
-		// Playback speeds
-		assert.ok(
-			controlsContent.includes("CALL_AUDIO_PLAYBACK_SPEEDS"),
-			"Controls must import CALL_AUDIO_PLAYBACK_SPEEDS array",
-		);
+		assert.ok(html.includes("bg-[var(--primary)]") || html.includes("bg-[var(--teal,#0d9488)]"));
+		assert.ok(html.includes('data-testid="call-audio-player-toggle"'));
+		assert.ok(html.includes("min-h-[44px]") && html.includes("min-w-[44px]"));
+		assert.ok(html.includes("touch-manipulation"));
+		assert.ok(html.includes("1x") || html.includes("1.5x"));
 	});
 
-	test("Transcript View: Symmetrical speaker labels and quick copy", () => {
-		const transcriptContent = fs.readFileSync(
-			path.join(audioPlayerDir, "CallAudioTranscriptView.tsx"),
-			"utf-8",
-		);
-		const hookContent = fs.readFileSync(
-			path.join(audioPlayerDir, "useCallAudioPlayerState.ts"),
-			"utf-8",
-		);
+	test("Transcript View: Symmetrical speaker labels and empty fallback", () => {
+		const htmlEmpty = renderToStaticMarkup(React.createElement(CallAudioPlayer, { durationSeconds: 0 }));
+		assert.ok(htmlEmpty.includes('data-testid="call-audio-player-empty"'));
+		assert.ok(htmlEmpty.includes("Запись звонка не подключена или недоступна"));
 
-		assert.ok(
-			transcriptContent.includes("data-testid=\"audio-transcript-toggle\""),
-			"Transcript view must include toggle button",
+		const htmlTranscript = renderToStaticMarkup(
+			React.createElement(CallAudioTranscriptView, {
+				transcriptUtterances: [
+					{ speaker: "operator", startTimeSeconds: 0, endTimeSeconds: 4, text: "Добрый день" },
+					{ speaker: "patient", startTimeSeconds: 5, endTimeSeconds: 9, text: "Запишите меня" },
+				],
+				currentTime: 0,
+				onSeekToUtterance: () => {},
+				showTranscript: true,
+				onToggleShowTranscript: () => {},
+				copiedTranscript: false,
+				onCopyTranscript: () => {},
+			}),
 		);
-		assert.ok(
-			transcriptContent.includes("Оператор") && transcriptContent.includes("Пациент"),
-			"Transcript view must render clean clinical speaker designations",
-		);
-		assert.ok(
-			transcriptContent.includes("onCopyTranscript"),
-			"Transcript view must trigger onCopyTranscript handler",
-		);
-		assert.ok(
-			hookContent.includes("navigator.clipboard?.writeText"),
-			"Transcript copying state hook must use native clipboard API",
-		);
+		assert.ok(htmlTranscript.includes('data-testid="audio-transcript-toggle"'));
+		assert.ok(htmlTranscript.includes("Оператор") && htmlTranscript.includes("Пациент"));
 	});
 });

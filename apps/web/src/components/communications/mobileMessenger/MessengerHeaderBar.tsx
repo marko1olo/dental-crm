@@ -1,5 +1,6 @@
 import React from "react";
 import { Bot, Calendar, Clock, FileText, MessageSquare, Search } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../ui";
 import type { ActiveSection } from "./types";
 
 export interface MessengerHeaderBarProps {
@@ -39,74 +40,74 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 
 				<div className="mobile-messenger-header-actions">
 					{activeSection === "dialogs" && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							className="mobile-touch-btn"
 							onClick={() => setIsSearchOpen((prev) => !prev)}
 							aria-label="Поиск диалогов"
 							title="Поиск"
 							data-testid="btn-mobile-messenger-search-toggle"
 						>
-							<Search size={18} />
-						</button>
+							<Search className="w-4 h-4 shrink-0" />
+						</DenteButton>
 					)}
 					{onGoToSchedule && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							className="mobile-touch-btn"
 							onClick={onGoToSchedule}
 							aria-label="Перейти в расписание"
 							title="Расписание"
 							data-testid="btn-mobile-messenger-schedule"
 						>
-							<Calendar size={18} className="text-[var(--primary)]" />
-						</button>
+							<Calendar className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+						</DenteButton>
 					)}
 				</div>
 			</div>
 
 			{/* ─── Apple Segmented Bar ─── */}
-			<nav className="mobile-segmented-bar" aria-label="Разделы коммуникаций">
-				<button
-					type="button"
-					className={`mobile-segment-tab ${activeSection === "dialogs" ? "active" : ""}`}
-					onClick={() => setActiveSection("dialogs")}
-					data-testid="tab-mobile-dialogs"
-				>
-					<MessageSquare size={15} />
-					<span>Диалоги ({dialogsCount})</span>
-				</button>
-
-				<button
-					type="button"
-					className={`mobile-segment-tab ${activeSection === "tasks" ? "active" : ""}`}
-					onClick={() => setActiveSection("tasks")}
-					data-testid="tab-mobile-tasks"
-				>
-					<Clock size={15} />
-					<span>Задачи ({tasksCount})</span>
-				</button>
-
-				<button
-					type="button"
-					className={`mobile-segment-tab ${activeSection === "journal" ? "active" : ""}`}
-					onClick={() => setActiveSection("journal")}
-					data-testid="tab-mobile-journal"
-				>
-					<FileText size={15} />
-					<span>Журнал ({eventsCount})</span>
-				</button>
-
-				<button
-					type="button"
-					className={`mobile-segment-tab ${activeSection === "bots" ? "active" : ""}`}
-					onClick={() => setActiveSection("bots")}
-					data-testid="tab-mobile-bots"
-				>
-					<Bot size={15} />
-					<span>Боты</span>
-				</button>
-			</nav>
+			<DenteSegmented<ActiveSection>
+				size="sm"
+				fullWidth
+				value={activeSection}
+				onChange={setActiveSection}
+				ariaLabel="Разделы коммуникаций"
+				className="mobile-segmented-bar"
+				options={[
+					{
+						value: "dialogs",
+						label: "Диалоги",
+						count: dialogsCount,
+						icon: <MessageSquare className="w-4 h-4 shrink-0" />,
+						testId: "tab-mobile-dialogs",
+					},
+					{
+						value: "tasks",
+						label: "Задачи",
+						count: tasksCount,
+						icon: <Clock className="w-4 h-4 shrink-0" />,
+						testId: "tab-mobile-tasks",
+					},
+					{
+						value: "journal",
+						label: "Журнал",
+						count: eventsCount,
+						icon: <FileText className="w-4 h-4 shrink-0" />,
+						testId: "tab-mobile-journal",
+					},
+					{
+						value: "bots",
+						label: "Боты",
+						icon: <Bot className="w-4 h-4 shrink-0" />,
+						testId: "tab-mobile-bots",
+					},
+				]}
+			/>
 		</header>
 	);
 };

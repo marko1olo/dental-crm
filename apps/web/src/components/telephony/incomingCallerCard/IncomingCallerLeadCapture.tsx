@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Sparkles, UserPlus } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { CallAttribution } from "../telephonyAttribution";
 import { CHANNEL_BADGE_COLORS } from "../telephonyAttribution";
 
@@ -61,11 +62,13 @@ export const IncomingCallerLeadCapture: React.FC<IncomingCallerLeadCaptureProps>
 			</div>
 
 			{onCaptureLead && (
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					onClick={onCaptureLead}
 					aria-busy={isCapturingLead}
-					className="w-full h-9 min-h-[36px] max-sm:min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-white text-[13px] font-semibold transition-all inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+					className="w-full h-9 min-h-[36px] max-sm:min-h-[44px]"
 					data-testid="drawer-action-capture-lead"
 					title="Захват звонящего в лиды с автоматической разметкой рекламного канала"
 				>
@@ -77,7 +80,7 @@ export const IncomingCallerLeadCapture: React.FC<IncomingCallerLeadCaptureProps>
 								? "Сохранение лида..."
 								: `Захватить в лиды (${callAttribution.channelLabel})`}
 					</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

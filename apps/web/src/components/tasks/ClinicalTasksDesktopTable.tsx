@@ -1,6 +1,9 @@
 import React from "react";
 import type { ClinicalTask } from "./clinicalTasksTypes";
-import { ClinicalTasksDesktopTableRow } from "./table/ClinicalTasksDesktopTableRow";
+import { TaskCompletionActionCell, TaskTitleCheckboxCell } from "./table/ClinicalTasksDesktopTableRow";
+import { OPEN_STATUSES, STATUS_LABELS } from "./clinicalTasksTypes";
+import { getDeadlineBadge } from "./clinicalTasksPresets";
+import { DenteBadge, DenteVirtualTable, type DenteVirtualColumn } from "../ui";
 
 export interface ClinicalTasksDesktopTableProps {
 	readonly tasks: readonly ClinicalTask[];
@@ -13,37 +16,68 @@ export const ClinicalTasksDesktopTable: React.FC<ClinicalTasksDesktopTableProps>
 	completingTaskId,
 	onCompleteTask,
 }) => {
+	const columns: readonly DenteVirtualColumn<ClinicalTask>[] = [
+		{
+			key: "task",
+			header: "Задача",
+			widthClass: "w-[42%]",
+			render: (task) => (
+				<TaskTitleCheckboxCell
+					task={task}
+					onCompleteTask={onCompleteTask}
+				/>
+			),
+		},
+		{
+			key: "dueAt",
+			header: "Срок",
+			widthClass: "w-[18%]",
+			render: (task) => {
+				const badge = getDeadlineBadge(task.dueAt);
+				return (
+					<DenteBadge tone={badge.isOverdue ? "danger" : badge.tone === "warning" ? "warning" : "neutral"}>
+						{badge.label}
+					</DenteBadge>
+				);
+			},
+		},
+		{
+			key: "status",
+			header: "Статус",
+			widthClass: "w-[16%]",
+			render: (task) => {
+				const isOpen = OPEN_STATUSES.has(task.status);
+				return (
+					<DenteBadge tone={isOpen ? "warning" : "success"}>
+						{STATUS_LABELS[task.status] ?? task.status}
+					</DenteBadge>
+				);
+			},
+		},
+		{
+			key: "action",
+			header: "Действие",
+			align: "right",
+			widthClass: "w-[24%]",
+			render: (task) => (
+				<TaskCompletionActionCell
+					task={task}
+					completingTaskId={completingTaskId}
+					onCompleteTask={onCompleteTask}
+				/>
+			),
+		},
+	];
+
 	return (
 		<div className="clinical-tasks-desktop-table ops-table-wrap">
-			<table className="ops-table">
-				<caption className="sr-only">Список клинических задач и поручений</caption>
-				<thead>
-					<tr>
-						<th scope="col" style={{ width: "42%" }}>
-							Задача
-						</th>
-						<th scope="col" style={{ width: "18%" }}>
-							Срок
-						</th>
-						<th scope="col" style={{ width: "16%" }}>
-							Статус
-						</th>
-						<th scope="col" style={{ width: "24%", textAlign: "right" }}>
-							Действие
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{tasks.map((task) => (
-						<ClinicalTasksDesktopTableRow
-							key={task.id}
-							task={task}
-							completingTaskId={completingTaskId}
-							onCompleteTask={onCompleteTask}
-						/>
-					))}
-				</tbody>
-			</table>
+			<DenteVirtualTable<ClinicalTask>
+				rows={[...tasks]}
+				columns={columns}
+				getRowKey={(task) => task.id}
+				rowHeightPx={64}
+				containerHeightPx={420}
+			/>
 		</div>
 	);
 };

@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeft, CalendarCheck, Phone, Shield, UserCheck } from "lucide-react";
 import { formatPhoneDisplay, getAvatarColor, formatPatientInitials } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui";
 import type { ActivePatient, ChatChannel } from "./types";
 
 export interface ChatTopBarProps {
@@ -22,15 +23,17 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 }) => {
 	return (
 		<div className="mobile-chat-topbar">
-			<button
+			<DenteButton
 				type="button"
-				className="mobile-chat-back-btn"
+				variant="ghost"
+				size="sm"
+				className="mobile-chat-back-btn !border-0 !shadow-none"
 				onClick={onBack}
 				aria-label="Назад к списку диалогов"
 				data-testid="btn-mobile-chat-back"
 			>
-				<ArrowLeft size={22} />
-			</button>
+				<ArrowLeft className="w-5 h-5 shrink-0" />
+			</DenteButton>
 
 			<div
 				className="mobile-chat-patient-header"
@@ -68,31 +71,33 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 			</div>
 
 			<div className="mobile-chat-top-actions">
-				{/* 1-Click Quick Booking from Chat per Mandate 8e & 8n */}
 				{onQuickBook && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="mobile-touch-btn text-teal-600 dark:text-teal-400"
 						onClick={onQuickBook}
 						aria-label="Записать на приём"
 						title="Записать на приём"
 						data-testid="btn-mobile-chat-quick-book"
 					>
-						<CalendarCheck size={18} />
-					</button>
+						<CalendarCheck className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				)}
 
-				{/* Кнопка перехвата диалога у Telegram/VK бота */}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					className={`mobile-touch-btn ${isCurrentMobileIntercepted ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}
 					onClick={onTakeover}
 					aria-label="Перехватить диалог"
 					title={isCurrentMobileIntercepted ? "Оператор на линии" : "Перехватить диалог у бота"}
 					data-testid="btn-mobile-chat-takeover"
 				>
-					{isCurrentMobileIntercepted ? <Shield size={18} /> : <UserCheck size={18} />}
-				</button>
+					{isCurrentMobileIntercepted ? <Shield className="w-4 h-4 shrink-0" /> : <UserCheck className="w-4 h-4 shrink-0" />}
+				</DenteButton>
 
 				{/* Direct Phone Call Button */}
 				{activePatient.phone && (

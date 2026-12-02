@@ -4,6 +4,7 @@ import {
 	PhoneForwarded, Send, UserCheck, UserPlus, Volume2, VolumeX, Zap,
 } from "lucide-react";
 import type { CallOutcome, IncomingCallPayload, PatientUpcomingAppointmentSummary } from "../../store/telephonyTypes";
+import { DenteButton } from "../ui/DenteButton";
 import type { QuickSlotOption, QuickSlotType } from "./IncomingCallQuickBooking";
 import type { CallAttribution } from "./telephonyAttribution";
 
@@ -33,11 +34,13 @@ export function BadgeMenuBookingActions({
 	return (
 		<>
 			{!isKnownPatient && callAttribution && (
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => { onCaptureLead(); onClose(); }}
 					aria-busy={isCapturingLead}
-					className="w-full text-left px-2.5 py-2 rounded-lg bg-[var(--primary-soft)] hover:opacity-90 text-[var(--primary)] font-bold flex items-center gap-2 transition-colors cursor-pointer border border-[var(--line)] mb-1"
+					className="w-full justify-start text-left bg-[var(--primary-soft)] text-[var(--primary)] font-bold border-[var(--line)] mb-1"
 					data-testid="badge-action-capture-lead"
 					title={`Захват в лиды с авторазметкой канала (${callAttribution.channelLabel})`}
 				>
@@ -45,47 +48,55 @@ export function BadgeMenuBookingActions({
 					<span className="truncate">
 						{currentCall?.isLeadCaptured ? "Лид захвачен" : isCapturingLead ? "Захват лида..." : `В лиды: ${callAttribution.channelLabel}`}
 					</span>
-				</button>
+				</DenteButton>
 			)}
 
-			<button
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				type="button"
 				onClick={() => { onQuickBook("today_urgent"); onClose(); }}
-				className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-medium flex items-center gap-2 transition-colors cursor-pointer"
+				className="w-full justify-start text-left hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-medium"
 				data-testid="badge-action-cito"
 			>
 				<Zap size={13} className="text-amber-500" />
 				<span>Запись: Острая боль ({urgentTime})</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				type="button"
 				onClick={() => { onQuickBook("tomorrow"); onClose(); }}
-				className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] font-medium flex items-center gap-2 transition-colors cursor-pointer"
+				className="w-full justify-start text-left text-[var(--ink)] font-medium"
 			>
 				<Calendar size={13} className="text-[var(--primary)]" />
 				<span>Запись на завтра ({tomorrowTime})</span>
-			</button>
+			</DenteButton>
 
 			{upcomingAppointment && (
 				<>
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={() => { onSendWhatsApp(); onClose(); }}
-						className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-2 transition-colors cursor-pointer"
+						className="w-full justify-start text-left text-emerald-700 dark:text-emerald-400 font-medium"
 					>
 						<Send size={13} className="text-emerald-500" />
 						<span>Подтвердить визит в WhatsApp</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={() => { onCopySms(); onClose(); }}
-						className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] font-medium flex items-center gap-2 transition-colors cursor-pointer"
+						className="w-full justify-start text-left text-[var(--ink)] font-medium"
 					>
-						{smsCopied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} className="text-[var(--muted,#64748b)]" />}
+						{smsCopied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} className="text-[var(--muted)]" />}
 						<span>{smsCopied ? "Текст скопирован" : "Скопировать SMS визита"}</span>
-					</button>
+					</DenteButton>
 				</>
 			)}
 		</>
@@ -115,53 +126,55 @@ export function BadgeMenuTelephonyActions({
 }: BadgeMenuTelephonyActionsProps) {
 	return (
 		<>
-			<button type="button" onClick={() => { onCopyPhone(); onClose(); }} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] font-medium flex items-center gap-2 transition-colors cursor-pointer">
-				<Copy size={13} className="text-[var(--muted,#64748b)]" /><span>Копировать номер</span>
-			</button>
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onCopyPhone(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
+				<Copy size={13} className="text-[var(--muted)]" /><span>Копировать номер</span>
+			</DenteButton>
 
 			{isCallAnswered && (
-				<button type="button" onClick={() => { onToggleTransferPanel(); onClose(); }} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] font-medium flex items-center gap-2 transition-colors cursor-pointer">
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleTransferPanel(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 					<PhoneForwarded size={13} className="text-[var(--primary)]" /><span>Перевод на врача</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{!isKnownPatient && (
-				<button type="button" onClick={() => { onQuickCreatePatient(); onClose(); }} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium flex items-center gap-2 transition-colors cursor-pointer">
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onQuickCreatePatient(); onClose(); }} className="w-full justify-start text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium">
 					<UserCheck size={13} className="text-emerald-600" /><span>+ Новый пациент</span>
-				</button>
+				</DenteButton>
 			)}
 
-			<button type="button" onClick={() => { onToggleMute(); onClose(); }} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] font-medium flex items-center gap-2 transition-colors cursor-pointer">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleMute(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 				{isMuted ? <Volume2 size={13} className="text-[var(--primary)]" /> : <VolumeX size={13} className="text-rose-500" />}
 				<span>{isMuted ? "Включить звук звонка" : "Заглушить звук звонка"}</span>
-			</button>
+			</DenteButton>
 
-			<button type="button" onClick={() => { onToggleDnd(); onClose(); }} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] font-medium flex items-center gap-2 transition-colors cursor-pointer">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleDnd(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 				{isDndActive ? <Bell size={13} className="text-[var(--primary)]" /> : <BellOff size={13} className="text-rose-500" />}
 				<span>{isDndActive ? "Выключить режим DND" : "Включить «Не беспокоить» (DND)"}</span>
-			</button>
+			</DenteButton>
 
-			<button type="button" onClick={() => { onToggleOutcomePanel(); onClose(); }} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] font-medium flex items-center gap-2 transition-colors cursor-pointer">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleOutcomePanel(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 				<Check size={13} className="text-[var(--primary)]" /><span>Фиксация исхода</span>
-			</button>
+			</DenteButton>
 
 			{onRecordOutcome && (
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
 					onClick={() => { onRecordOutcome("callback_15m"); onClose(); }}
-					className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-medium flex items-center gap-2 transition-colors cursor-pointer"
+					className="w-full justify-start text-left hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-medium"
 					data-testid="badge-action-callback-15m"
 					title="Перезвонить через 15 минут (быстрая фиксация)"
 				>
 					<Clock size={13} className="text-amber-500" /><span>Перезвонить через 15 мин</span>
-				</button>
+				</DenteButton>
 			)}
 
 			<div className="my-1 border-t border-[var(--line,#e2e8f0)]" />
 
-			<button type="button" onClick={() => { onOpenFullPatientView(); onClose(); }} className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--primary)] font-medium flex items-center gap-2 transition-colors cursor-pointer">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onOpenFullPatientView(); onClose(); }} className="w-full justify-start text-left text-[var(--primary)] font-medium">
 				<ExternalLink size={13} /><span>Открыть в общем списке</span>
-			</button>
+			</DenteButton>
 		</>
 	);
 }

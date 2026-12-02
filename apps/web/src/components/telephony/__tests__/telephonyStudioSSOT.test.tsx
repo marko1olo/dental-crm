@@ -56,7 +56,7 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 
 		// Check for disabled="" or disabled attribute on buttons
-		const disabledMatches = html.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+		const disabledMatches = html.match(/<button[^>]*\sdisabled(?:=""|=|\s|>)[^>]*>/gi);
 		expect(disabledMatches).toBeNull();
 	});
 

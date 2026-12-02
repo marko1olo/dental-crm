@@ -1,4 +1,5 @@
 import { Calendar } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export function CommunicationsMoreMenu({
 	isOpen,
@@ -18,25 +19,29 @@ export function CommunicationsMoreMenu({
 			className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] shadow-xl z-40 p-1.5 flex flex-col gap-1 select-none"
 			role="menu"
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => { onClose(); onOpenRecallsHub(); }}
-				className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors text-left cursor-pointer"
+				className="!w-full !justify-start !px-3"
 				data-testid="communications-recalls-hub-btn"
 				role="menuitem"
 			>
-				<Calendar size={14} className="text-[var(--primary)] shrink-0" />
+				<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				<span>Профосмотры и реколлы</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => { onClose(); onGoToSchedule(); }}
-				className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors text-left cursor-pointer"
+				className="!w-full !justify-start !px-3"
 				role="menuitem"
 			>
-				<Calendar size={14} className="text-[var(--muted)] shrink-0" />
+				<Calendar className="w-4 h-4 shrink-0" />
 				<span>Перейти в расписание</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

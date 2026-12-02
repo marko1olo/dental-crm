@@ -1,6 +1,7 @@
 import { CalendarCheck, Headphones, PhoneOutgoing, UserCheck } from "lucide-react";
 import React from "react";
 import type { CallHistoryItem, PatientRecord } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface TelephonyCallLogItemActionsProps {
 	item: CallHistoryItem;
@@ -29,51 +30,59 @@ export function TelephonyCallLogItemActions({
 }: TelephonyCallLogItemActionsProps): React.JSX.Element {
 	return (
 		<div className="flex items-center gap-2 pt-0.5">
-			<button
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				type="button"
 				onClick={() => onQuickBook(item, matchedPatient)}
-				className="dnt-telephony-primary-btn flex-1 min-h-[36px] px-3 py-1.5 rounded-lg text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+				className="dnt-telephony-primary-btn flex-1 min-h-[36px] text-xs font-bold"
 				data-testid="call-log-quick-book-btn"
 				title="Быстрая запись на приём"
 			>
 				<CalendarCheck size={13} />
 				<span>Записать на приём</span>
-			</button>
+			</DenteButton>
 
 			{item.recordingUrl && !isAudioOpen ? (
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => onToggleAudio(itemKey)}
-					className="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+					className="flex-1 min-h-[36px] text-xs font-semibold"
 					data-testid="call-log-toggle-audio-btn"
 				>
-					<Headphones size={13} className="text-[var(--teal)]" />
+					<Headphones size={13} className="text-[var(--primary)]" />
 					<span>Прослушать запись</span>
-				</button>
+				</DenteButton>
 			) : kind === "missed" ? (
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => onCallback(item, matchedPatient)}
-					className="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+					className="flex-1 min-h-[36px] text-xs font-semibold"
 					data-testid="call-log-callback-btn"
 				>
-					<PhoneOutgoing size={13} className="text-[var(--teal)]" />
+					<PhoneOutgoing size={13} className="text-[var(--primary)]" />
 					<span>Перезвонить</span>
-				</button>
+				</DenteButton>
 			) : (
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() =>
 						onOpenPatient
 							? onOpenPatient(item, matchedPatient)
 							: onCallback(item, matchedPatient)
 					}
-					className="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+					className="flex-1 min-h-[36px] text-xs font-semibold"
 					data-testid="call-log-open-patient-btn"
 				>
-					<UserCheck size={13} className="text-[var(--teal)]" />
+					<UserCheck size={13} className="text-[var(--primary)]" />
 					<span>{isKnown ? "Открыть карту" : "Перезвонить"}</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

@@ -58,7 +58,7 @@ describe("Chat & Omnichannel Messaging Autonomy Suite (Mandates 8e, 8d, 8k, 8n, 
 			const sendBtnMatch = html.match(/<button[^>]*aria-label="Отправить сообщение"[^>]*>/);
 			assert.ok(sendBtnMatch, "Send button markup must be present");
 			assert.ok(!/\sdisabled(?:[=>\s]|$)/.test(sendBtnMatch[0]), "Send button must NOT have disabled attribute on empty text (Mandate 8e)");
-			assert.ok(!sendBtnMatch[0].includes("disabled:pointer-events-none"), "Send button must not disable pointer-events");
+			assert.ok(!/(?:^|[\s"])pointer-events-none/.test(sendBtnMatch[0]), "Send button must not disable pointer-events");
 		});
 
 		it("touch targets meet >= 44x44px ergonomic law (Mandate 8d & Apple HIG)", () => {

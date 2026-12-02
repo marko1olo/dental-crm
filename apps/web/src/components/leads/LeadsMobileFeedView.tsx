@@ -11,6 +11,7 @@ import { LeadsMobileCardsSection } from "./mobile/LeadsMobileCardsSection";
 import { LeadsMobileSegmentedBar } from "./mobile/LeadsMobileSegmentedBar";
 import { LeadsMobileTopBar } from "./mobile/LeadsMobileTopBar";
 import { useLeadsMobileFeedState } from "./mobile/useLeadsMobileFeedState";
+import { DenteButton } from "../ui/DenteButton";
 import "./leadsMobileFeed.css";
 
 export type { LeadsMobileFeedViewProps };
@@ -91,16 +92,18 @@ export const LeadsMobileFeedView: React.FC<LeadsMobileFeedViewProps> = ({
 				className="leads-mobile-floating-bar"
 				data-testid="mobile-floating-bottom-bar"
 			>
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="lg"
+					fullWidth
 					onClick={onNewLead}
+					leftIcon={<Plus className="w-5 h-5" />}
 					className="leads-mobile-floating-cta"
 					data-testid="mobile-leads-add-btn"
 					aria-label="Создать новое обращение"
 				>
-					<Plus size={20} />
-					<span>Новое обращение</span>
-				</button>
+					Новое обращение
+				</DenteButton>
 			</div>
 		</div>
 	);

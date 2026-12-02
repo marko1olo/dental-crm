@@ -6,6 +6,7 @@
 import { Edit2 } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadCardHeaderProps {
 	lead: Lead;
@@ -44,28 +45,19 @@ export const LeadCardHeader: React.FC<LeadCardHeaderProps> = ({
 			<div
 				style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}
 			>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onEdit(lead);
 					}}
-					style={{
-						background: "none",
-						border: "none",
-						cursor: "pointer",
-						padding: 3,
-						borderRadius: 4,
-						color: "var(--muted)",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-					}}
+					className="!w-7 !h-7 !min-h-0 !px-0 text-[var(--muted)]"
 					title="Редактировать обращение"
 					aria-label="Редактировать обращение"
 				>
-					<Edit2 size={14} style={{ opacity: 0.7 }} />
-				</button>
+					<Edit2 className="w-3.5 h-3.5 opacity-75" />
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -4,7 +4,9 @@ import type {
 import { FileText, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { useSettingsStore } from "../../store/settingsStore";
 import {
 	CommunicationOutcomeSelector,
@@ -52,7 +54,8 @@ function AppointmentConfirmWidget({
 			} else {
 				setApptActionDone(status);
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[AppointmentConfirmWidget] Appointment confirmation failed", err);
 			setApptActionError("Ошибка сети при обновлении приёма");
 		} finally {
 			setApptActionLoading(false);
@@ -69,12 +72,17 @@ function AppointmentConfirmWidget({
 					Приём {apptActionDone === "confirmed" ? "подтверждён" : "отменён"}
 				</span>
 			) : (
-				<button
-					type="button" className="secondary-button" onClick={() => void handleConfirmAppointment("confirmed")}
-					disabled={apptActionLoading || disabled} aria-label="Подтвердить приём" style={{ minHeight: "36px" }}
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					loading={apptActionLoading}
+					onClick={() => void handleConfirmAppointment("confirmed")}
+					disabled={apptActionLoading || disabled}
+					aria-label="Подтвердить приём"
 				>
 					Подтвердить приём
-				</button>
+				</DenteButton>
 			)}
 			{apptActionError && (
 				<p role="alert" style={{ color: "var(--bad-fg, #b42318)", fontSize: "12px", marginTop: "4px" }}>
@@ -150,22 +158,28 @@ export function CommunicationTaskCard({
 				</span>
 			) : (
 				<div className="communication-task-actions">
-					{linkedAppointment ? (
+					{linkedAppointment && task.appointmentId ? (
 						<AppointmentConfirmWidget
-							appointmentId={task.appointmentId!} startsAt={linkedAppointment.startsAt}
-							formatDateTime={formatDateTime} disabled={communicationSaveInProgress}
+							appointmentId={task.appointmentId}
+							startsAt={linkedAppointment.startsAt}
+							formatDateTime={formatDateTime}
+							disabled={communicationSaveInProgress}
 						/>
 					) : (
 						documentKinds?.slice(0, 1).map((kind) => {
 							const label = communicationDocumentTaskActionLabels[kind] ?? documentLabels[kind];
 							return (
-								<button
-									className="secondary-button" type="button" key={kind}
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									type="button"
+									key={kind}
 									onClick={() => openCommunicationTaskDocumentWorkflow(task, kind)}
-									aria-label={`${label}: ${task.title}`} style={{ minHeight: "36px" }}
+									aria-label={`${label}: ${task.title}`}
 								>
-									<FileText aria-hidden="true" /> {label}
-								</button>
+									<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+									<span>{label}</span>
+								</DenteButton>
 							);
 						})
 					)}

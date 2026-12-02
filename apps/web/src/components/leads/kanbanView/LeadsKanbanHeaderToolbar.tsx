@@ -8,6 +8,7 @@ import React from "react";
 import { LeadsKanbanMoreMenu } from "./LeadsKanbanMoreMenu";
 import { LeadsKanbanToolbarLeft } from "./LeadsKanbanToolbarLeft";
 import type { LeadsKanbanHeaderToolbarProps } from "./types";
+import { DenteButton } from "../../ui/DenteButton";
 
 export const LeadsKanbanHeaderToolbar: React.FC<
 	LeadsKanbanHeaderToolbarProps
@@ -46,14 +47,15 @@ export const LeadsKanbanHeaderToolbar: React.FC<
 						aria-label="Поиск по имени или телефону"
 					/>
 					{searchQuery && (
-						<button
-							type="button"
-							className="dente-search-clear"
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							className="dente-search-clear !w-6 !h-6 !min-h-0 !px-0"
 							onClick={() => setSearchQuery("")}
 							aria-label="Очистить поиск"
 						>
-							<X size={13} />
-						</button>
+							<X className="w-3.5 h-3.5" />
+						</DenteButton>
 					)}
 				</div>
 
@@ -77,17 +79,18 @@ export const LeadsKanbanHeaderToolbar: React.FC<
 					</select>
 				</div>
 
-				<button
-					className="primary-button h-9 min-h-[36px] rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white font-medium text-xs sm:text-sm shadow-xs px-3.5 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] transition-all active:scale-[0.98] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+				<DenteButton
+					variant="primary"
+					size="md"
+					className="h-9 min-h-[36px] rounded-xl"
 					onClick={onNewLead}
-					type="button"
+					leftIcon={<Plus className="w-4 h-4" />}
 					data-testid="btn-new-lead"
 					aria-label="Создать заявку"
 					title="Быстрое создание заявки за 10 секунд"
 				>
-					<Plus size={15} />
-					<span>Новое обращение</span>
-				</button>
+					Новое обращение
+				</DenteButton>
 
 				<LeadsKanbanMoreMenu
 					onOpenAnalytics={onOpenAnalytics}

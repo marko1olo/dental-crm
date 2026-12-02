@@ -51,7 +51,7 @@ describe("Communications & Chat Booking Autonomy (Mandates 8e, 8n — 6G Live SU
 		for (const t of OMNICHANNEL_TEMPLATES) {
 			assert.equal(seenIds.has(t.id), false, `Duplicate template id ${t.id}`);
 			seenIds.add(t.id);
-			assert.ok(t.label.trim().length > 0);
+			assert.ok(t.title.trim().length > 0);
 			assert.ok(!EMOJI_REGEX.test(t.text), `Template ${t.id} must not contain cartoon emojis per Mandate 8d`);
 			assert.equal(t.text.includes("043/у") || t.text.includes("804н"), false);
 		}
@@ -72,7 +72,8 @@ describe("Communications & Chat Booking Autonomy (Mandates 8e, 8n — 6G Live SU
 
 		const draft = useScheduleStore.getState().newAppointmentDraft;
 		assert.equal(draft.patientId, "pat-chat-min");
-		assert.equal(draft.date, "2026-10-27");
+		assert.equal(draft.startsAt, "2026-10-27T10:00:00");
+		assert.equal(draft.endsAt, "2026-10-27T10:30:00");
 		assert.equal(draft.reason, "Осмотр");
 		assert.equal(useAppStore.getState().currentView, "schedule");
 		assert.equal(useUiSurfaceStore.getState().activeDrawer, "quick_booking");

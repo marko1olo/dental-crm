@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, RefreshCw, UserCheck, X } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { InboxConversation } from "./types";
 
 export interface LinkPatientModalProps {
@@ -36,7 +37,7 @@ export function LinkPatientModal({
 				{/* Header */}
 				<div className="flex items-center justify-between pb-3 border-b border-[var(--line,#e2e8f0)]">
 					<div className="flex items-center gap-2.5">
-						<div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center">
+						<div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
 							<UserCheck size={18} />
 						</div>
 						<div>
@@ -48,14 +49,17 @@ export function LinkPatientModal({
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						onClick={onClose}
-						className="p-1.5 rounded-lg text-[var(--muted,#64748b)] hover:bg-[var(--line,#e2e8f0)] transition-colors cursor-pointer"
+						className="text-[var(--ink-muted)]"
 						title="Закрыть"
+						aria-label="Закрыть"
 					>
 						<X size={18} />
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Form */}
@@ -70,7 +74,7 @@ export function LinkPatientModal({
 							placeholder="Иванов Иван Иванович"
 							value={newPatientFullName}
 							onChange={(e) => onFullNameChange(e.target.value)}
-							className="w-full p-2.5 text-xs rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] focus:outline-none focus:ring-2 focus:ring-teal-500 font-semibold"
+							className="w-full p-2.5 text-xs rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] font-semibold"
 							required
 						/>
 					</div>
@@ -85,7 +89,7 @@ export function LinkPatientModal({
 							placeholder="+7 (999) 000-00-00"
 							value={newPatientPhone}
 							onChange={(e) => onPhoneChange(e.target.value)}
-							className="w-full p-2.5 text-xs rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono"
+							className="w-full p-2.5 text-xs rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] font-mono"
 						/>
 					</div>
 
@@ -95,17 +99,21 @@ export function LinkPatientModal({
 
 					{/* Footer */}
 					<div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--line,#e2e8f0)] mt-1">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							onClick={onClose}
-							className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[var(--muted,#64748b)] hover:bg-[var(--line,#e2e8f0)] transition-colors cursor-pointer"
+							className="min-h-[44px]"
 						>
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="primary"
+							size="md"
 							type="submit"
 							disabled={isLinkingSubmitting}
-							className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+							className="min-h-[44px]"
 							data-testid="submit-link-patient-btn"
 						>
 							{isLinkingSubmitting ? (
@@ -114,7 +122,7 @@ export function LinkPatientModal({
 								<Check size={15} />
 							)}
 							<span>Быстро создать карту</span>
-						</button>
+						</DenteButton>
 					</div>
 				</form>
 			</div>

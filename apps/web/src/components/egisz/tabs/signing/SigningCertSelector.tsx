@@ -5,6 +5,7 @@
 import React from "react";
 import { AlertTriangle, Clock, FileCode2, RefreshCcw } from "lucide-react";
 import type { CertificateInfo } from "../../../../lib/cryptopro";
+import { DenteButton } from "../../../ui";
 
 export interface SigningCertSelectorProps {
 	readonly selectedCert: CertificateInfo | null;
@@ -28,8 +29,8 @@ export const SigningCertSelector: React.FC<SigningCertSelectorProps> = ({
 	return (
 		<>
 			{availableCerts.length > 0 && (
-				<div style={{ marginBottom: "1rem" }}>
-					<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--muted)", display: "block", marginBottom: "0.35rem" }}>
+				<div className="mb-4">
+					<label className="block text-xs font-medium text-[var(--ink-muted)] mb-1.5">
 						Сертификат УКЭП для подписания:
 					</label>
 					<select
@@ -38,10 +39,7 @@ export const SigningCertSelector: React.FC<SigningCertSelectorProps> = ({
 							const found = availableCerts.find((c) => c.thumbprint === e.target.value);
 							onSelectCert(found || null);
 						}}
-						style={{
-							width: "100%", maxWidth: "540px", padding: "0.55rem 0.75rem", borderRadius: "6px",
-							border: "1px solid var(--line)", fontSize: "0.8125rem", background: "var(--paper)", color: "var(--ink)",
-						}}
+						className="w-full max-w-[540px] h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] text-sm bg-[var(--paper)] text-[var(--ink)]"
 					>
 						{availableCerts.map((c) => (
 							<option key={c.thumbprint} value={c.thumbprint}>
@@ -53,51 +51,36 @@ export const SigningCertSelector: React.FC<SigningCertSelectorProps> = ({
 			)}
 
 			{availableCerts.length === 0 && (
-				<div style={{ padding: "1rem", borderRadius: "8px", background: "rgba(245, 158, 11, 0.08)", border: "1px solid rgba(245, 158, 11, 0.3)", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: 700, color: "var(--warning)", fontSize: "0.875rem" }}>
-						<AlertTriangle size={18} />
-						Электронная подпись не обнаружена / Сертификат не выбран
+				<div className="p-4 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-fg)]/25 flex flex-col gap-3">
+					<div className="flex items-center gap-2 font-semibold text-[var(--warn-fg)] text-sm">
+						<AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+						<span>Электронная подпись не обнаружена / Сертификат не выбран</span>
 					</div>
-					<p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--muted)", lineHeight: 1.5 }}>
+					<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
 						Криптопровайдер не обнаружен, документ сохранен в черновики бэкофиса. Для прямого подписания подключите токен с УКЭП врача, либо загрузите открепленный файл подписи (.sig / .p7s).
 					</p>
-					<div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap", marginTop: "0.25rem" }}>
-						<button
-							type="button"
+					<div className="flex flex-wrap items-center gap-2 pt-0.5">
+						<DenteButton
+							variant="secondary"
+							size="md"
+							loading={isCheckingCerts}
 							onClick={onRefreshCerts}
-							style={{
-								display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.5rem 1rem",
-								minHeight: "44px", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-								border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)",
-								cursor: isCheckingCerts ? "wait" : "pointer",
-							}}
+							leftIcon={<RefreshCcw className={`w-4 h-4 ${isCheckingCerts ? "animate-spin" : ""}`} strokeWidth={1.75} />}
 						>
-							<RefreshCcw size={14} className={isCheckingCerts ? "animate-spin" : ""} />
 							{isCheckingCerts ? "Проверка..." : "Проверить плагин КриптоПро"}
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={onQueueDeferred}
-							style={{
-								display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.5rem 1rem",
-								minHeight: "44px", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-								border: "1px solid rgba(245, 158, 11, 0.4)", background: "rgba(245, 158, 11, 0.1)",
-								color: "var(--ink)", cursor: "pointer",
-							}}
+							leftIcon={<Clock className="w-4 h-4" strokeWidth={1.75} />}
 						>
-							<Clock size={14} />
 							Отложить отправку (не блокировать приём)
-						</button>
-						<label
-							style={{
-								display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.5rem 1rem",
-								minHeight: "44px", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-								background: "var(--primary)", color: "var(--ink-inverse)", cursor: "pointer",
-							}}
-						>
-							<FileCode2 size={14} />
-							Загрузить открепленный файл (.sig / .p7s)
-							<input type="file" accept=".sig,.p7s,.sgn,.bin" style={{ display: "none" }} onChange={onUploadDetachedSig} />
+						</DenteButton>
+						<label className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer max-md:min-h-[44px] max-md:h-11 max-md:px-4">
+							<FileCode2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+							<span>Загрузить открепленный файл (.sig / .p7s)</span>
+							<input type="file" accept=".sig,.p7s,.sgn,.bin" className="hidden" onChange={onUploadDetachedSig} />
 						</label>
 					</div>
 				</div>

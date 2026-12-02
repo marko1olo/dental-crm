@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 
 interface LeadsKanbanToolbarLeftProps {
 	totalLeadsCount?: number | undefined;
@@ -33,37 +34,26 @@ export const LeadsKanbanToolbarLeft: React.FC<LeadsKanbanToolbarLeftProps> = ({
 				)}
 			</h2>
 
-			<div
-				className="leads-viewmode-segmented dente-segmented-bar h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] p-0.5 inline-flex items-center gap-0.5 shrink-0"
-				role="tablist"
-				aria-label="Выбор отображения этапов воронки"
-			>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={viewMode === "funnel"}
-					className={`leads-viewmode-segmented-btn dente-segmented-item h-[26px] px-2.5 rounded-md text-xs font-medium transition-all ${viewMode === "funnel" ? "is-active active bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-2xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-					onClick={() => setViewMode("funnel")}
-					data-testid="leads-viewmode-funnel-btn"
-					title="Показать 4 ключевых этапа воронки пациентов"
-				>
-					<span>Воронка (4)</span>
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={viewMode === "all"}
-					className={`leads-viewmode-segmented-btn dente-segmented-item h-[26px] px-2.5 rounded-md text-xs font-medium transition-all ${viewMode === "all" ? "is-active active bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-2xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-					onClick={() => setViewMode("all")}
-					data-testid="leads-viewmode-all-btn"
-					title="Показать все 6 колонок включая недозвоны и отказы"
-				>
-					<span>Все этапы (6)</span>
-					{secondaryLeadsCount > 0 && (
-						<span className="leads-viewmode-badge">{secondaryLeadsCount}</span>
-					)}
-				</button>
-			</div>
+			<DenteSegmented
+				size="sm"
+				ariaLabel="Выбор отображения этапов воронки"
+				value={viewMode}
+				onChange={setViewMode}
+				className="leads-viewmode-segmented h-8 rounded-lg"
+				options={[
+					{
+						value: "funnel",
+						label: "Воронка (4)",
+						testId: "leads-viewmode-funnel-btn",
+					},
+					{
+						value: "all",
+						label: "Все этапы (6)",
+						count: secondaryLeadsCount > 0 ? secondaryLeadsCount : undefined,
+						testId: "leads-viewmode-all-btn",
+					},
+				]}
+			/>
 		</div>
 	);
 };

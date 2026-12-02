@@ -1,4 +1,5 @@
 import { Calendar, CalendarCheck, FileText, MessageSquare } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { QuickTemplateItem } from "./whatsAppChatTemplates";
 
 export interface WhatsAppEmptyStatePresetsProps {
@@ -27,7 +28,7 @@ export function WhatsAppEmptyStatePresets({
 
 	return (
 		<div className="my-auto flex flex-col items-center justify-center text-center p-4 sm:p-6 max-w-md mx-auto w-full animate-fade-in">
-			<div className="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-3 shadow-inner">
+			<div className="w-14 h-14 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center mb-3 shadow-inner">
 				<MessageSquare size={26} />
 			</div>
 			<h4 className="text-sm sm:text-base font-bold text-[var(--ink)] mb-1">
@@ -38,12 +39,14 @@ export function WhatsAppEmptyStatePresets({
 			</p>
 			<div className="flex flex-col gap-2 w-full">
 				{/* Preset 1: Напоминание о приёме */}
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={() => onApplyTemplate(reminderTemplate)}
-					className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-teal-50 dark:hover:bg-teal-950/40 text-[var(--ink)] hover:text-teal-700 dark:hover:text-teal-300 border border-[var(--line)] hover:border-teal-500/50 text-xs font-semibold flex items-center gap-2.5 transition-all text-left group active:scale-[0.99]"
+					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--ink)] hover:text-[var(--primary)] border-[var(--line)] hover:border-[var(--primary)]/50 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
 				>
-					<span className="p-1.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 group-hover:bg-teal-500/20">
+					<span className="p-1.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
 						<Calendar size={16} />
 					</span>
 					<div className="min-w-0 flex-1">
@@ -52,13 +55,15 @@ export function WhatsAppEmptyStatePresets({
 							Напоминание о запланированном визите и времени
 						</div>
 					</div>
-				</button>
+				</DenteButton>
 
 				{/* Preset 2: Рекомендации после удаления */}
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={() => onApplyTemplate(surgeryTemplate)}
-					className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[var(--ink)] hover:text-amber-700 dark:hover:text-amber-300 border border-[var(--line)] hover:border-amber-500/50 text-xs font-semibold flex items-center gap-2.5 transition-all text-left group active:scale-[0.99]"
+					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[var(--ink)] hover:text-amber-700 dark:hover:text-amber-300 border-[var(--line)] hover:border-amber-500/50 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
 				>
 					<span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover:bg-amber-500/20">
 						<FileText size={16} />
@@ -69,13 +74,15 @@ export function WhatsAppEmptyStatePresets({
 							Послеоперационный режим, гемостаз и уход
 						</div>
 					</div>
-				</button>
+				</DenteButton>
 
 				{/* Preset 3: Подтверждение визита */}
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={() => onApplyTemplate(confirmTemplate)}
-					className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[var(--ink)] hover:text-emerald-700 dark:hover:text-emerald-300 border border-[var(--line)] hover:border-emerald-500/50 text-xs font-semibold flex items-center gap-2.5 transition-all text-left group active:scale-[0.99]"
+					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[var(--ink)] hover:text-emerald-700 dark:hover:text-emerald-300 border-[var(--line)] hover:border-emerald-500/50 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
 				>
 					<span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-500/20">
 						<CalendarCheck size={16} />
@@ -86,7 +93,7 @@ export function WhatsAppEmptyStatePresets({
 							Запрос подтверждения записи ответным сообщением
 						</div>
 					</div>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

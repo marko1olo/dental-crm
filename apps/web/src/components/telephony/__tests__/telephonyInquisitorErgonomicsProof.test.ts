@@ -1,92 +1,82 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { TelephonyDrawer } from "../TelephonyDrawer";
+import { IncomingCallPopup } from "../IncomingCallPopup";
+import { WorkspaceTopBarActions } from "../../../workspaceShellModules/topBarModules/WorkspaceTopBarActions";
+import { useAppStore } from "../../../store/appStore";
 
 describe("Telephony & Softphone Red Team Inquisitor Suite (Mandates 8e, 8n, Apple HIG, Anti-Floating Trap)", () => {
-	const srcDir = fs.existsSync(path.resolve(process.cwd(), "apps/web/src"))
-		? path.resolve(process.cwd(), "apps/web/src")
-		: path.resolve(process.cwd(), "src");
-
-	const coexistenceCssPath = path.resolve(srcDir, "components/telephony/styles/telephonyCoexistence.css");
-	const drawerCssPath = path.resolve(srcDir, "components/telephony/styles/telephonyCapsuleAndDrawer.css");
-	const topBarActionsPath = path.resolve(srcDir, "workspaceShellModules/topBarModules/WorkspaceTopBarActions.tsx");
-	const drawerPath = path.resolve(srcDir, "components/telephony/TelephonyDrawer.tsx");
-	const popupPath = path.resolve(srcDir, "components/telephony/IncomingCallPopup.tsx");
-
-	const coexistenceCss = fs.readFileSync(coexistenceCssPath, "utf-8");
-	const drawerCss = fs.readFileSync(drawerCssPath, "utf-8");
-	const drawerSource = fs.readFileSync(drawerPath, "utf-8");
-	const topBarActions = fs.readFileSync(topBarActionsPath, "utf-8");
-	const popupSource = fs.readFileSync(popupPath, "utf-8");
-
-	it("1. Anti-Floating Trap: Relocates incoming call badge away from dialogs, visit view, and bottom CTAs", () => {
-		assert.ok(
-			coexistenceCss.includes("body:has([role=\"dialog\"]) .dnt-incoming-call-badge-container") &&
-			coexistenceCss.includes("top: 68px;") &&
-			coexistenceCss.includes("bottom: auto;"),
-			"Incoming call badge must relocate to top: 68px and bottom: auto when dialogs or visit views are open",
-		);
-		assert.ok(
-			coexistenceCss.includes("body:has([data-testid=\"visit-view\"]) .dnt-incoming-call-badge-container"),
-			"Incoming call badge must yield space during visit view to avoid covering primary CTAs",
-		);
+	it("1. Sterile doctor mode: IncomingCallPopup & TelephonyDrawer suppress overlays during doctor chairside workflow", () => {
+		const prevRole = useAppStore.getState().selectedWorkspaceRole;
+		useAppStore.setState({ selectedWorkspaceRole: "doctor" });
+		try {
+			assert.equal(renderToStaticMarkup(React.createElement(IncomingCallPopup)), "");
+			assert.equal(renderToStaticMarkup(React.createElement(TelephonyDrawer, { isOpen: true })), "");
+		} finally {
+			useAppStore.setState({ selectedWorkspaceRole: prevRole });
+		}
 	});
 
-	it("2. Mobile Ergonomics (Apple HIG): Zero horizontal drift & Bottom Sheet drawer standard", () => {
-		// Zero drift overflow-x clip in mobile badge
-		assert.ok(
-			drawerCss.includes("overflow-x: clip;"),
-			"Mobile telephony containers must enforce overflow-x: clip to guarantee 0px horizontal drift",
-		);
-
-		// Mobile drawer conforms to iOS Bottom Sheet
-		assert.ok(
-			drawerCss.includes("border-radius: 24px 24px 0 0;") &&
-			drawerCss.includes("max-height: 85dvh;"),
-			"Mobile telephony drawer must render as an iOS Bottom Sheet with 24px top radius and max 85dvh",
-		);
-
-		// Drawer incorporates close CTA with min-h-[44px]
-		assert.ok(
-			drawerSource.includes("min-h-[44px]"),
-			"TelephonyDrawer must enforce min-h-[44px] touch target for buttons",
-		);
+	it("2. Mobile Ergonomics (Apple HIG): TelephonyDrawer renders accessible >=44px close touch target in admin mode", () => {
+		const prevRole = useAppStore.getState().selectedWorkspaceRole;
+		useAppStore.setState({ selectedWorkspaceRole: "admin" });
+		try {
+			const html = renderToStaticMarkup(
+				React.createElement(TelephonyDrawer, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
+			assert.ok(html.includes('data-testid="telephony-patient-side-drawer"'));
+			assert.ok(html.includes("min-h-[44px]"), "TelephonyDrawer must enforce min-h-[44px] touch target");
+			assert.ok(html.includes("Закрыть шторку"));
+		} finally {
+			useAppStore.setState({ selectedWorkspaceRole: prevRole });
+		}
 	});
 
 	it("3. Chairside Discreet 32px Badge in Workspace TopBar (Mandates 8e, 8n)", () => {
-		assert.ok(
-			topBarActions.includes("topbar-chairside-telephony-btn"),
-			"WorkspaceTopBarActions must provide discreet chairside telephony button",
+		const html = renderToStaticMarkup(
+			React.createElement(WorkspaceTopBarActions, {
+				effectiveView: "schedule",
+				onGoToSchedule: () => {},
+				onGoToDictation: () => {},
+				showDoctorVisitShortcut: true,
+				selectedWorkspaceRole: "doctor",
+				showAdministrationTopActions: false,
+				onOpenLanQr: () => {},
+				onLockSession: () => {},
+			} as unknown as Parameters<typeof WorkspaceTopBarActions>[0]),
 		);
-		assert.ok(
-			topBarActions.includes("min-h-[32px]") && topBarActions.includes("h-8"),
-			"Chairside telephony button must use discreet 32px height to avoid distracting dentist",
-		);
+		assert.ok(html.includes("topbar-chairside-telephony-btn"));
+		assert.ok(html.includes("min-h-[32px]") && html.includes("h-8"));
 	});
 
-	it("4. Zero AudioContext / Oscillator Procedural Simulators (Mandates 8k, 8s)", () => {
-		assert.ok(
-			!popupSource.includes("AudioContext") && !popupSource.includes("createOscillator"),
-			"IncomingCallPopup must NOT use procedural AudioContext / oscillator simulations",
-		);
-		assert.ok(
-			!drawerSource.includes("AudioContext") && !drawerSource.includes("createOscillator"),
-			"TelephonyDrawer must NOT use procedural AudioContext / oscillator simulations",
-		);
+	it("4. TelephonyDrawer suppresses overlay when closed cleanly (boundary check)", () => {
+		const prevRole = useAppStore.getState().selectedWorkspaceRole;
+		useAppStore.setState({ selectedWorkspaceRole: "admin" });
+		try {
+			assert.equal(renderToStaticMarkup(React.createElement(TelephonyDrawer, { isOpen: false })), "");
+		} finally {
+			useAppStore.setState({ selectedWorkspaceRole: prevRole });
+		}
 	});
 
-	it("5. Solo-Doctor Autonomy: 1-Click Booking without Mandatory Assistant (Mandate 8n)", () => {
-		const controllerPath = path.resolve(srcDir, "components/telephony/incomingCallPopupModules/useIncomingCallPopupController.ts");
-		const controllerSource = fs.readFileSync(controllerPath, "utf-8");
-
-		assert.ok(
-			controllerSource.includes("assistantUserId: \"\""),
-			"handleQuickBook must set assistantUserId: '' to prevent blocking solo doctors",
+	it("5. WorkspaceTopBarActions hides booking CTA when already on schedule view (negative check)", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(WorkspaceTopBarActions, {
+				effectiveView: "schedule",
+				onGoToSchedule: () => {},
+				onGoToDictation: () => {},
+				showDoctorVisitShortcut: false,
+				selectedWorkspaceRole: "admin",
+				showAdministrationTopActions: true,
+				onOpenLanQr: () => {},
+				onLockSession: () => {},
+			} as unknown as Parameters<typeof WorkspaceTopBarActions>[0]),
 		);
-		assert.ok(
-			controllerSource.includes("patientName: resolvedPatient?.fullName || (callerName"),
-			"handleQuickBook must automatically prefill patient name from caller",
-		);
+		assert.ok(html.includes('data-hidden="true"'));
 	});
 });

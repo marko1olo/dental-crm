@@ -89,12 +89,16 @@ describe("2. Telephony & Marketing Channel Attribution", () => {
 });
 
 describe("3. Lead Existing Patient Duplicate Contract", () => {
-	it("supports existingPatient property on Lead for instant recognition", () => {
-		const leadWithPatient = {
+	it("supports existingPatient property on Lead and preserves channel attribution for repeat caller", () => {
+		const attribution = detectMarketingAttribution({ utm_source: "yandex_maps" });
+		const leadWithPatient: import("../leadsFunnelTypes.js").Lead = {
 			id: "lead-1",
+			organizationId: "org-1",
 			name: "Иван Иванов",
 			phone: "+79991234567",
-			status: "new" as const,
+			status: "new",
+			source: attribution.channel,
+			createdAt: "2026-10-01T10:00:00.000Z",
 			existingPatient: {
 				id: "patient-123",
 				fullName: "Иванов Иван Иванович",
@@ -102,19 +106,21 @@ describe("3. Lead Existing Patient Duplicate Contract", () => {
 		};
 
 		assert.equal(leadWithPatient.existingPatient?.id, "patient-123");
-		assert.equal(
-			leadWithPatient.existingPatient?.fullName,
-			"Иванов Иван Иванович",
-		);
+		assert.equal(leadWithPatient.existingPatient?.fullName, "Иванов Иван Иванович");
+		assert.equal(normalizeMarketingChannel(leadWithPatient.source), "yandex_maps");
 
-		const leadWithoutPatient = {
+		const leadWithoutPatient: import("../leadsFunnelTypes.js").Lead = {
 			id: "lead-2",
+			organizationId: "org-1",
 			name: "Новый Клиент",
 			phone: "+79997654321",
-			status: "new" as const,
+			status: "new",
+			source: normalizeMarketingChannel("avito"),
+			createdAt: "2026-10-01T10:05:00.000Z",
 			existingPatient: null,
 		};
 
 		assert.equal(leadWithoutPatient.existingPatient, null);
+		assert.equal(leadWithoutPatient.source, "avito");
 	});
 });

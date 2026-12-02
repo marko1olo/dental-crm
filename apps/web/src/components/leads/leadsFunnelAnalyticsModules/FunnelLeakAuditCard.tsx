@@ -5,6 +5,7 @@ import React from "react";
  */
 
 import { Clock } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface FunnelLeakAuditCardProps {
 	readonly onOpenLeakDetector?: (() => void) | undefined;
@@ -53,26 +54,17 @@ export function FunnelLeakAuditCard({
 				</div>
 			</div>
 			{onOpenLeakDetector && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onOpenLeakDetector}
-					className="secondary-button"
+					leftIcon={<Clock className="w-3.5 h-3.5" />}
+					className="!text-[var(--warn-fg,#d97706)]"
 					data-testid="funnel-open-leak-detector-btn"
-					style={{
-						height: 34,
-						padding: "0 14px",
-						fontSize: 12,
-						fontWeight: 600,
-						display: "flex",
-						alignItems: "center",
-						gap: 6,
-						color: "var(--warn-fg, #d97706)",
-						borderColor: "var(--line)",
-					}}
 					title="Перейти к реестру спящих пациентов и брошенных планов"
 				>
-					<Clock size={14} /> Открыть детектор утечек
-				</button>
+					Открыть детектор утечек
+				</DenteButton>
 			)}
 		</div>
 	);

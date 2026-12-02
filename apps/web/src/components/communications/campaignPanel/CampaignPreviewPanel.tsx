@@ -1,3 +1,4 @@
+import { DenteButton } from "../../ui";
 import { calculateSmsCostKopecks, formatSmsCostRu } from "../deliveryReportNotice.js";
 import type { CampaignPreview } from "./types.js";
 
@@ -18,9 +19,9 @@ export function CampaignPreviewPanel({
 					<p className="ops-notice ops-notice--error" role="alert">
 						Не удалось посчитать получателей: {previewError}. Пока не посчитано, запускать рассылку не стоит — неизвестно, сколько человек её получит и сколько это будет стоить.
 					</p>
-					<button className="secondary-button" type="button" onClick={() => void openPreview(previewFor)}>
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => void openPreview(previewFor)}>
 						Посчитать ещё раз
-					</button>
+					</DenteButton>
 				</>
 			) : preview === null ? (
 				<>
@@ -82,9 +83,9 @@ export function CampaignPreviewPanel({
 					)}
 				</>
 			)}
-			<button className="secondary-button" type="button" onClick={closePreview}>
+			<DenteButton variant="secondary" size="sm" type="button" onClick={closePreview}>
 				Закрыть предпросмотр
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

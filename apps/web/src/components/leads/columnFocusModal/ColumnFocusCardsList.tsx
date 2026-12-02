@@ -6,6 +6,7 @@
 import React from "react";
 import { ColumnFocusCardItem } from "./ColumnFocusCardItem";
 import type { ColumnFocusCardsListProps } from "./types";
+import { DenteButton } from "../../ui/DenteButton";
 
 export const ColumnFocusCardsList: React.FC<ColumnFocusCardsListProps> = ({
 	displayLeads,
@@ -41,14 +42,14 @@ export const ColumnFocusCardsList: React.FC<ColumnFocusCardsListProps> = ({
 			</div>
 			{visibleLimit < displayLeads.length && (
 				<div className="flex justify-center p-3">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onLoadMore}
-						className="secondary-button h-8 min-h-[32px] px-4 rounded-lg text-[13px] font-medium cursor-pointer"
 					>
 						Показать ещё 60 (показано {visibleLeads.length} из{" "}
 						{displayLeads.length})
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</div>

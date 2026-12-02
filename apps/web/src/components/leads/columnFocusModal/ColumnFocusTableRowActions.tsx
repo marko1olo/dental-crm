@@ -8,6 +8,7 @@ import React from "react";
 import { useAppStore } from "../../../store/appStore";
 import type { Lead } from "../../../store/leadsStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface ColumnFocusTableRowActionsProps {
 	lead: Lead;
@@ -37,47 +38,58 @@ export const ColumnFocusTableRowActions: React.FC<
 	};
 
 	return (
-		<div className="flex items-center justify-end gap-1">
+		<div
+			className="flex items-center justify-end gap-1"
+			onClick={(e) => e.stopPropagation()}
+		>
 			{nextStageInfo && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onStatusChange(lead.id, nextStageInfo.status)}
-					className="expanded-focus-table-action-btn"
+					className="expanded-focus-table-action-btn !w-7 !h-7 !min-h-0 !px-0"
 					title={`В ${nextStageInfo.label}`}
+					aria-label={`Перевести в ${nextStageInfo.label}`}
 				>
-					<ArrowRight size={12} />
-				</button>
+					<ArrowRight className="w-3.5 h-3.5" />
+				</DenteButton>
 			)}
 			{lead.status !== "trash" && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onScheduleLead(lead.id)}
-					className="expanded-focus-table-action-btn"
+					className="expanded-focus-table-action-btn !w-7 !h-7 !min-h-0 !px-0"
 					title="Записать на приём"
+					aria-label="Записать на приём"
 				>
-					<Calendar size={12} />
-				</button>
+					<Calendar className="w-3.5 h-3.5" />
+				</DenteButton>
 			)}
 			{lead.existingPatient ? (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenPatient}
-					className="expanded-focus-table-action-btn"
+					className="expanded-focus-table-action-btn !w-7 !h-7 !min-h-0 !px-0"
 					title={`Открыть карту: ${lead.existingPatient.fullName}`}
+					aria-label={`Открыть карту: ${lead.existingPatient.fullName}`}
 					data-testid={`expanded-table-open-patient-btn-${lead.id}`}
 				>
-					<UserCheck size={12} />
-				</button>
+					<UserCheck className="w-3.5 h-3.5" />
+				</DenteButton>
 			) : (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => void onCreatePatient(lead)}
-					className="expanded-focus-table-action-btn"
+					className="expanded-focus-table-action-btn !w-7 !h-7 !min-h-0 !px-0"
 					title="Создать карту пациента"
+					aria-label="Создать карту пациента"
 					data-testid={`expanded-table-create-patient-btn-${lead.id}`}
 				>
-					<UserPlus size={12} />
-				</button>
+					<UserPlus className="w-3.5 h-3.5" />
+				</DenteButton>
 			)}
 		</div>
 	);

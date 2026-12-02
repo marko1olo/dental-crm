@@ -4,6 +4,7 @@
 
 import React from "react";
 import { CheckCircle2, Copy, Download, FileArchive, Send } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface XmlPreviewToolbarProps {
 	readonly tagCount: number;
@@ -25,79 +26,55 @@ export const XmlPreviewToolbar: React.FC<XmlPreviewToolbarProps> = ({
 	isSending,
 }) => {
 	return (
-		<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-			<div style={{ fontSize: "0.8125rem", color: "var(--muted)" }}>
+		<div className="flex flex-wrap items-center justify-between gap-2">
+			<div className="text-xs text-[var(--ink-muted)]">
 				Структура данных документа (XML, тегов: {tagCount})
 			</div>
-			<div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-				<button
-					type="button"
+			<div className="flex flex-wrap items-center gap-2">
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onValidateCdaXml}
-					className="egisz-btn sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.4rem 0.75rem",
-						fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "var(--paper)", color: "var(--teal)", cursor: "pointer",
-					}}
+					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
 				>
-					<CheckCircle2 size={14} />
-					<span>Проверить XML</span>
-				</button>
-				<button
-					type="button"
+					Проверить XML
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onDownloadXml}
 					data-testid="btn-export-cda-xml"
-					className="egisz-btn sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.4rem 0.75rem",
-						fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer",
-					}}
+					leftIcon={<Download className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Download size={14} />
-					<span>Скачать XML</span>
-				</button>
-				<button
-					type="button"
+					Скачать XML
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onExportCurrentPackageZip}
 					data-testid="btn-export-current-zip"
-					className="egisz-btn sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.4rem 0.75rem",
-						fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer",
-					}}
+					leftIcon={<FileArchive className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<FileArchive size={14} />
-					<span>Скачать архив (XML + подпись)</span>
-				</button>
-				<button
-					type="button"
+					Скачать архив (XML и подпись)
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					loading={isSending}
 					onClick={onSendToRegistry}
 					data-testid="btn-submit-egisz-remd"
-					className="egisz-btn egisz-btn-primary sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.4rem 0.75rem",
-						fontSize: "0.8125rem", fontWeight: 700, borderRadius: "6px",
-						background: "var(--primary)", color: "var(--ink-inverse)", border: "none",
-						cursor: isSending ? "wait" : "pointer",
-					}}
+					leftIcon={<Send className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
 				>
-					<Send size={14} />
-					<span>Отправить в Минздрав</span>
-				</button>
-				<button
-					type="button"
+					Отправить в Минздрав
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onCopyXml}
-					className="egisz-btn sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.4rem 0.75rem",
-						fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer",
-					}}
+					leftIcon={<Copy className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Copy size={14} /> Копировать
-				</button>
+					Копировать
+				</DenteButton>
 			</div>
 		</div>
 	);

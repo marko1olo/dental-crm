@@ -1,11 +1,12 @@
 /**
- * JournalRecordsTable.tsx — Document records table with 1-click actions and empty/loading states
+ * JournalRecordsTable.tsx — Document records table with virtualized rows and empty/loading states
  */
 
 import React from "react";
-import { RefreshCw } from "lucide-react";
+import { FileText, RefreshCw } from "lucide-react";
 import type { RemdDocumentRecord, RemdDocumentStatus } from "../../egiszJournalData";
-import { JournalTableRow } from "./JournalTableRow";
+import { JournalRecordActions, JournalRecordStatusBadge, JournalTableRow } from "./JournalTableRow";
+import { DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../../ui";
 
 export interface JournalRecordsTableProps {
 	readonly records: readonly RemdDocumentRecord[];
@@ -32,59 +33,123 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 }) => {
 	const filteredRecords = records.filter((r) => journalFilter === "all" || r.status === journalFilter);
 
+	if (isLoading) {
+		return (
+			<DenteEmptyState
+				icon={<RefreshCw className="w-10 h-10 animate-spin text-[var(--primary)]" strokeWidth={1.5} />}
+				title="Загрузка очереди РЭМД из базы данных..."
+			/>
+		);
+	}
+
+	const columns: readonly DenteVirtualColumn<RemdDocumentRecord>[] = [
+		{
+			key: "status",
+			header: "Статус",
+			widthClass: "w-[140px]",
+			render: (rec) => <JournalRecordStatusBadge status={rec.status} />,
+		},
+		{
+			key: "docType",
+			header: "Тип",
+			widthClass: "w-[76px]",
+			render: (rec) => <span className="font-semibold text-[var(--ink)]">{rec.docTypeCode}</span>,
+		},
+		{
+			key: "patient",
+			header: "Пациент",
+			render: (rec) => (
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={() => onSelectJournalId(rec.id)}
+					className="!h-auto !px-1 !py-0.5 !justify-start !text-left w-full min-w-0"
+				>
+					<div className="min-w-0 text-left">
+						<div className="truncate font-medium text-[var(--ink)]" title={rec.patient.fullName}>
+							{rec.patient.fullName}
+						</div>
+						{rec.patient.snils ? (
+							<div className="truncate font-mono text-xs text-[var(--ink-muted)]" title={rec.patient.snils}>
+								{rec.patient.snils}
+							</div>
+						) : null}
+					</div>
+				</DenteButton>
+			),
+		},
+		{
+			key: "doctor",
+			header: "Врач",
+			render: (rec) => (
+				<div className="min-w-0">
+					<div className="truncate text-[var(--ink)]" title={rec.doctor.fullName}>
+						{rec.doctor.fullName}
+					</div>
+					<div className="truncate text-xs text-[var(--ink-muted)]" title={rec.doctor.position}>
+						{rec.doctor.position}
+					</div>
+				</div>
+			),
+		},
+		{
+			key: "regNumber",
+			header: "Номер в Минздраве",
+			widthClass: "w-[168px]",
+			render: (rec) => (
+				<span className="truncate block font-mono text-xs text-[var(--ink)]" title={rec.registrationInfo?.regNumber || "—"}>
+					{rec.registrationInfo?.regNumber || "—"}
+				</span>
+			),
+		},
+		{
+			key: "date",
+			header: "Дата",
+			widthClass: "w-[100px]",
+			render: (rec) => <span className="whitespace-nowrap font-mono tabular-nums text-xs">{rec.encounterDate}</span>,
+		},
+		{
+			key: "actions",
+			header: "Действия",
+			align: "right",
+			widthClass: "w-[210px]",
+			render: (rec) => (
+				<JournalRecordActions
+					rec={rec}
+					onSignJournalDocument={onSignJournalDocument}
+					onExportJournalZip={onExportJournalZip}
+					onSingleZipExport={onSingleZipExport}
+					onSwitchToSignatureTab={onSwitchToSignatureTab}
+				/>
+			),
+		},
+	];
+
 	return (
-		<div style={{ border: "1px solid var(--line)", borderRadius: "8px", overflow: "hidden", background: "var(--paper)" }}>
-			<table className="egisz-table-fixed" style={{ borderCollapse: "collapse", fontSize: "0.8125rem" }}>
-				<thead>
-					<tr style={{ background: "var(--paper-strong)", borderBottom: "1px solid var(--line)", textAlign: "left" }}>
-						<th style={{ width: "130px", padding: "0.6rem 0.75rem" }}>Статус</th>
-						<th style={{ width: "70px", padding: "0.6rem 0.75rem" }}>Тип</th>
-						<th style={{ width: "190px", padding: "0.6rem 0.75rem" }}>Пациент</th>
-						<th style={{ width: "190px", padding: "0.6rem 0.75rem" }}>Врач</th>
-						<th style={{ width: "160px", padding: "0.6rem 0.75rem" }}>Номер в Минздраве</th>
-						<th style={{ width: "95px", padding: "0.6rem 0.75rem" }}>Дата</th>
-						<th style={{ width: "175px", padding: "0.6rem 0.75rem", textAlign: "right" }}>Действия</th>
-					</tr>
-				</thead>
-				<tbody>
-					{isLoading ? (
-						<tr>
-							<td colSpan={7} style={{ padding: "2.5rem 1rem", textAlign: "center", color: "var(--muted)" }}>
-								<div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem" }}>
-									<RefreshCw size={24} className="animate-spin" style={{ opacity: 0.6 }} />
-									<span style={{ fontSize: "0.875rem", fontWeight: 600 }}>Загрузка очереди РЭМД из базы данных...</span>
-								</div>
-							</td>
-						</tr>
-					) : filteredRecords.length === 0 ? (
-						<tr>
-							<td colSpan={7} style={{ padding: "3rem 1rem", textAlign: "center", color: "var(--muted)" }}>
-								<div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem" }}>
-									<div style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--ink)" }}>
-										{journalFilter === "all" ? "В базе данных нет документов РЭМД" : `В очереди нет документов со статусом «${journalFilter}»`}
-									</div>
-									<p style={{ margin: 0, fontSize: "0.8125rem", maxWidth: "460px", lineHeight: 1.5 }}>
-										Документы попадают в журнал после наложения УКЭП врача и клиники либо при отложенной пакетной отправке.
-									</p>
-								</div>
-							</td>
-						</tr>
-					) : (
-						filteredRecords.map((rec) => (
-							<JournalTableRow
-								key={rec.id}
-								rec={rec}
-								isSelected={selectedJournalId === rec.id}
-								onSelectJournalId={onSelectJournalId}
-								onSignJournalDocument={onSignJournalDocument}
-								onExportJournalZip={onExportJournalZip}
-								onSingleZipExport={onSingleZipExport}
-								onSwitchToSignatureTab={onSwitchToSignatureTab}
-							/>
-						))
-					)}
-				</tbody>
-			</table>
-		</div>
+		<DenteVirtualTable<RemdDocumentRecord>
+			rows={filteredRecords}
+			columns={columns}
+			getRowKey={(rec) => rec.id}
+			rowHeightPx={64}
+			containerHeightPx={460}
+			emptyState={
+				<DenteEmptyState
+					icon={<FileText className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
+					title={journalFilter === "all" ? "В базе данных нет документов РЭМД" : `В очереди нет документов со статусом «${journalFilter}»`}
+					description="Документы попадают в журнал после наложения УКЭП врача и клиники либо при отложенной пакетной отправке."
+				/>
+			}
+			renderMobileCard={(rec) => (
+				<JournalTableRow
+					rec={rec}
+					isSelected={selectedJournalId === rec.id}
+					onSelectJournalId={onSelectJournalId}
+					onSignJournalDocument={onSignJournalDocument}
+					onExportJournalZip={onExportJournalZip}
+					onSingleZipExport={onSingleZipExport}
+					onSwitchToSignatureTab={onSwitchToSignatureTab}
+				/>
+			)}
+		/>
 	);
 };

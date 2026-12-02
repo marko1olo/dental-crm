@@ -12,6 +12,7 @@ import { getLeadSlaStatus } from "../leadsKanbanTypes";
 import { ColumnFocusTableContactCells } from "./ColumnFocusTableContactCells";
 import { ColumnFocusTableNameCell } from "./ColumnFocusTableNameCell";
 import { ColumnFocusTableRowActions } from "./ColumnFocusTableRowActions";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface ColumnFocusTableRowProps {
 	lead: Lead;
@@ -47,9 +48,10 @@ export const ColumnFocusTableRow: React.FC<ColumnFocusTableRowProps> = ({
 			onClick={() => onEditLead(lead)}
 		>
 			<td style={{ textAlign: "center" }}>
-				<button
-					type="button"
-					className="expanded-focus-checkbox-btn"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className="expanded-focus-checkbox-btn !w-7 !h-7 !min-h-0 !px-0"
 					aria-label="Выбрать строку"
 					onClick={(e) => {
 						e.stopPropagation();
@@ -57,11 +59,11 @@ export const ColumnFocusTableRow: React.FC<ColumnFocusTableRowProps> = ({
 					}}
 				>
 					{isSelected ? (
-						<CheckSquare size={14} className="text-[var(--teal)]" />
+						<CheckSquare className="w-3.5 h-3.5 text-[var(--primary)]" />
 					) : (
-						<Square size={14} className="text-[var(--muted)] opacity-60" />
+						<Square className="w-3.5 h-3.5 text-[var(--muted)] opacity-60" />
 					)}
-				</button>
+				</DenteButton>
 			</td>
 
 			<td>

@@ -27,6 +27,7 @@ import { useTelephonyStore } from "../../store/telephonyStore";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { DenteButton } from "../ui/DenteButton";
 if (typeof document !== "undefined") {
 	import("./styles/telephonyStudio.css");
 }
@@ -69,22 +70,24 @@ export const TelephonyStudioHeader: React.FC<TelephonyStudioHeaderProps> = ({
 
 			<div className="flex items-center gap-2 shrink-0">
 				<div className="flex sm:hidden bg-[var(--paper-secondary,#f1f5f9)] p-0.5 rounded-lg border border-[var(--line)]">
-					<button type="button" onClick={() => onTabChange("journal")} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${activeMobileTab === "journal" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent"}`}>
+					<DenteButton variant={activeMobileTab === "journal" ? "secondary" : "ghost"} size="sm" type="button" onClick={() => onTabChange("journal")} className={`px-3 py-1.5 h-auto min-h-0 text-xs font-semibold rounded-md ${activeMobileTab === "journal" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent"}`}>
 						Журнал
-					</button>
-					<button type="button" onClick={() => onTabChange("dialer")} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${activeMobileTab === "dialer" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent"}`}>
+					</DenteButton>
+					<DenteButton variant={activeMobileTab === "dialer" ? "secondary" : "ghost"} size="sm" type="button" onClick={() => onTabChange("dialer")} className={`px-3 py-1.5 h-auto min-h-0 text-xs font-semibold rounded-md ${activeMobileTab === "dialer" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent"}`}>
 						Набор
-					</button>
+					</DenteButton>
 				</div>
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={onClose}
 					data-testid="telephony-studio-close-btn"
 					aria-label="Закрыть студию телефонии"
-					className="w-8 h-8 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-secondary)] text-[var(--ink-muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer"
+					className="w-8 h-8 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				>
 					<X className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	</>
@@ -118,18 +121,18 @@ export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps>
 						className="text-right font-mono text-sm sm:text-base font-semibold bg-transparent text-[var(--ink)] outline-hidden w-44"
 					/>
 					{dialedNumber && (
-						<button type="button" onClick={onBackspace} aria-label="Стереть" className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer">
+						<DenteButton variant="ghost" size="sm" type="button" onClick={onBackspace} aria-label="Стереть" className="h-7 w-7 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]">
 							<Delete className="w-4 h-4" />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
 			<div className="grid grid-cols-3 gap-1.5 max-w-[280px] mx-auto">
 				{DIALPAD_KEYS.map((keyDef) => (
-					<button key={keyDef.digit} type="button" onClick={() => handlePress(keyDef.digit)} data-testid={`dialpad-key-${keyDef.digit}`} className="dnt-telephony-dialpad-btn">
+					<DenteButton key={keyDef.digit} variant="secondary" size="md" type="button" onClick={() => handlePress(keyDef.digit)} data-testid={`dialpad-key-${keyDef.digit}`} className="dnt-telephony-dialpad-btn h-auto flex-col">
 						<span className="dnt-telephony-dialpad-digit">{keyDef.digit}</span>
 						{keyDef.sub && <span className="dnt-telephony-dialpad-sub">{keyDef.sub}</span>}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>
@@ -174,17 +177,17 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
 					{onCallPatient && (
-						<button type="button" onClick={onCallPatient} data-testid="telephony-call-patient-btn" title="Позвонить" aria-label="Позвонить" className="p-2 rounded-lg bg-[var(--paper-secondary,#f1f5f9)] hover:bg-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--primary)] transition-colors cursor-pointer">
+						<DenteButton variant="secondary" size="sm" type="button" onClick={onCallPatient} data-testid="telephony-call-patient-btn" title="Позвонить" aria-label="Позвонить" className="h-8 w-8 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--primary)]">
 							<Phone className="w-4 h-4" />
-						</button>
+						</DenteButton>
 					)}
 					<a href={getWhatsAppUrl(selectedCall.phone)} target="_blank" rel="noreferrer" className="p-2 rounded-lg bg-[var(--paper-secondary,#f1f5f9)] hover:bg-[var(--line)] text-[var(--ink-muted)] hover:text-emerald-600 transition-colors cursor-pointer" title="Написать в WhatsApp">
 						<MessageCircle className="w-4 h-4" />
 					</a>
-					<button type="button" onClick={onOpenCard} data-testid="telephony-open-patient-card-btn" className="px-3 py-1.5 rounded-lg bg-[var(--paper-secondary,#f1f5f9)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold flex items-center gap-1.5 border border-[var(--line)] transition-all cursor-pointer">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={onOpenCard} data-testid="telephony-open-patient-card-btn" className="h-8 px-3 rounded-lg text-xs font-semibold">
 						<User className="w-3.5 h-3.5" />
 						<span>{selectedCall.patientId ? "Карта" : "Создать"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -231,9 +234,9 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 				/>
 				<div className="flex flex-wrap gap-1.5 pt-1">
 					{QUICK_NOTE_PRESETS.map((preset) => (
-						<button key={preset} type="button" onClick={() => onCallNoteChange(preset)} className="px-2 py-0.5 text-[11px] rounded-md bg-[var(--paper-secondary,#f1f5f9)] hover:bg-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer">
+						<DenteButton key={preset} variant="secondary" size="sm" type="button" onClick={() => onCallNoteChange(preset)} className="h-6 min-h-0 px-2 py-0.5 text-[11px] rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)]">
 							{preset}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -260,15 +263,15 @@ export const TelephonyStudioFooter: React.FC<TelephonyStudioFooterProps> = ({
 
 	return (
 		<div className="p-3 sm:p-4 border-t border-[var(--line)] bg-[var(--paper-strong)] shrink-0 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
-			<button type="button" onClick={onPrimaryAction} data-testid="telephony-primary-cta-btn" className="dnt-telephony-primary-cta w-full sm:w-auto order-1 sm:order-2 cursor-pointer font-bold shadow-xs">
+			<DenteButton variant="primary" size="md" type="button" onClick={onPrimaryAction} data-testid="telephony-primary-cta-btn" className="dnt-telephony-primary-cta w-full sm:w-auto order-1 sm:order-2 font-bold">
 				{hasDialed ? <PhoneCall className="w-4 h-4" /> : isNoteSaved ? <Check className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
 				<span>{primaryCtaLabel}</span>
-			</button>
+			</DenteButton>
 			<div className="flex items-center gap-2 w-full sm:w-auto order-2 sm:order-1">
-				<button type="button" onClick={onBookAction} data-testid="telephony-secondary-book-btn" className="dnt-telephony-secondary-btn w-full sm:w-auto cursor-pointer">
+				<DenteButton variant="secondary" size="md" type="button" onClick={onBookAction} data-testid="telephony-secondary-book-btn" className="dnt-telephony-secondary-btn w-full sm:w-auto">
 					<Calendar className="w-3.5 h-3.5" />
 					<span>Записать на приём</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -5,6 +5,7 @@
 
 import React from "react";
 import { BarChart3, Sparkles, TrendingUp, RotateCcw, Plus } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingRomiTableHeaderProps {
 	readonly onSyncWithCrm: () => void;
@@ -25,7 +26,7 @@ export function MarketingRomiTableHeader({
 		<div className="marketing-romi-header">
 			<div>
 				<div className="marketing-romi-title-row">
-					<BarChart3 className="text-[var(--teal)]" aria-hidden="true" />
+					<BarChart3 className="text-[var(--primary)]" aria-hidden="true" />
 					<h3 className="marketing-romi-title">
 						Эффективность рекламы и окупаемость каналов (ROMI)
 					</h3>
@@ -36,43 +37,47 @@ export function MarketingRomiTableHeader({
 			</div>
 
 			<div className="marketing-romi-header-actions">
-				<button
-					type="button"
-					className="romi-action-btn secondary min-h-[36px]"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="romi-action-btn secondary"
 					onClick={onSyncWithCrm}
 					title="Синхронизировать показатели с живой базой CRM"
 					data-testid="romi-sync-crm-btn"
+					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 				>
-					<Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" aria-hidden="true" />
-					<span>Синхронизировать с CRM</span>
-				</button>
-				<button
-					type="button"
-					className="romi-action-btn secondary min-h-[36px]"
+					Синхронизировать с CRM
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="romi-action-btn secondary"
 					onClick={onOpenRoiModal}
 					title="Открыть подробный сквозной аудит ROI и воронки"
 					data-testid="romi-open-roi-modal-btn"
+					leftIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 				>
-					<TrendingUp className="w-3.5 h-3.5 text-[var(--teal)]" aria-hidden="true" />
-					<span>Сквозной аудит</span>
-				</button>
-				<button
-					type="button"
-					className="romi-action-btn secondary min-h-[36px]"
+					Сквозной аудит
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="romi-action-btn secondary"
 					onClick={onResetDefaults}
 					title="Восстановить типовые каналы"
+					leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
 				>
-					<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-					<span>Сброс</span>
-				</button>
-				<button
-					type="button"
-					className="romi-action-btn primary min-h-[36px]"
+					Сброс
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="md"
+					className="romi-action-btn primary"
 					onClick={onToggleAddChannel}
+					leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
 				>
-					<Plus className="w-3.5 h-3.5" aria-hidden="true" />
-					<span>{isAddingChannel ? "Скрыть форму" : "Добавить канал"}</span>
-				</button>
+					{isAddingChannel ? "Скрыть форму" : "Добавить канал"}
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { type AdvertisingChannelInput, rublesToKopecks } from "@dental/shared";
 import type { QuickChannelPreset } from "./marketingRomiPresets.js";
 import { MarketingRomiQuickPresets } from "./MarketingRomiQuickPresets.js";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingRomiAddChannelFormProps {
 	readonly channelsCount: number;
@@ -98,8 +99,12 @@ export function MarketingRomiAddChannelForm({
 				</div>
 			</div>
 			<div className="romi-add-actions">
-				<button type="submit" className="romi-action-btn primary min-h-[36px]">Сохранить канал</button>
-				<button type="button" className="romi-action-btn secondary min-h-[36px]" onClick={onCancel}>Отмена</button>
+				<DenteButton type="submit" variant="primary" size="md">
+					Сохранить канал
+				</DenteButton>
+				<DenteButton variant="secondary" size="md" onClick={onCancel}>
+					Отмена
+				</DenteButton>
 			</div>
 		</form>
 	);

@@ -5,6 +5,7 @@
 
 import React from "react";
 import type { BookableDoctor } from "../leadsKanbanBooking";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface ColumnFocusBatchDoctorAssignProps {
 	staff: BookableDoctor[];
@@ -39,14 +40,15 @@ export const ColumnFocusBatchDoctorAssign: React.FC<ColumnFocusBatchDoctorAssign
 				))}
 			</select>
 			{batchTargetDoctorId && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onBatchAssign}
 					aria-busy={isProcessingBatch}
 					className="expanded-focus-bulk-confirm-btn"
 				>
 					Применить
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

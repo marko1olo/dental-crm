@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Send } from "lucide-react";
 import type { RemdDocumentRecord } from "./egiszJournalData";
+import { DenteBadge, DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../ui";
 
 export interface EgiszBackgroundQueueTableProps {
 	readonly records: readonly RemdDocumentRecord[];
@@ -30,94 +31,158 @@ export const EgiszBackgroundQueueTable: React.FC<EgiszBackgroundQueueTableProps>
 }) => {
 	const renderBadge = (status: string) => {
 		if (status === "registered" || status === "accepted_by_egisz" || status === "sent") {
-			return <span className="egisz-queue-badge success"><CheckCircle size={12} /> Отправлен</span>;
+			return (
+				<DenteBadge tone="success" icon={<CheckCircle className="w-3.5 h-3.5" strokeWidth={1.75} />}>
+					Отправлен
+				</DenteBadge>
+			);
 		}
 		if (status === "error" || status === "rejected_by_egisz") {
-			return <span className="egisz-queue-badge danger"><AlertCircle size={12} /> Ошибка</span>;
+			return (
+				<DenteBadge tone="danger" icon={<AlertCircle className="w-3.5 h-3.5" strokeWidth={1.75} />}>
+					Ошибка
+				</DenteBadge>
+			);
 		}
-		return <span className="egisz-queue-badge warning"><Clock size={12} /> В очереди</span>;
+		return (
+			<DenteBadge tone="warning" icon={<Clock className="w-3.5 h-3.5" strokeWidth={1.75} />}>
+				В очереди
+			</DenteBadge>
+		);
 	};
 
-	const pendingCount = records.filter((r) => r.status !== "registered" && r.status !== "accepted_by_egisz" && r.status !== "sent").length;
+	const pendingCount = records.filter(
+		(r) => r.status !== "registered" && r.status !== "accepted_by_egisz" && r.status !== "sent",
+	).length;
+
+	const renderRowActions = (r: RemdQueueRecordView) => {
+		const canRetry = (r.status === "error" || r.status === "rejected_by_egisz" || r.status === "draft") && onRetryRecord;
+		return (
+			<div className="flex items-center justify-end gap-2">
+				{canRetry ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => onRetryRecord(r)}
+						title="Повторить отправку"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />}
+					>
+						Повторить
+					</DenteButton>
+				) : null}
+				{onDownloadZip ? (
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={() => onDownloadZip(r)}
+						title="Скачать архив документов"
+						leftIcon={<Download className="w-3.5 h-3.5" strokeWidth={1.75} />}
+					>
+						ZIP
+					</DenteButton>
+				) : null}
+			</div>
+		);
+	};
+
+	const columns: readonly DenteVirtualColumn<RemdQueueRecordView>[] = [
+		{
+			key: "document",
+			header: "Документ",
+			render: (r) => <span className="font-semibold text-[var(--ink)]">{getDocTitle(r)}</span>,
+		},
+		{
+			key: "patient",
+			header: "Пациент",
+			render: (r) => <span className="text-[var(--ink)]">{getPatientName(r)}</span>,
+		},
+		{
+			key: "time",
+			header: "Время",
+			widthClass: "w-[96px]",
+			render: (r) => (
+				<span className="text-[var(--ink-muted)] font-mono tabular-nums">
+					{r.createdAt ? new Date(r.createdAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—"}
+				</span>
+			),
+		},
+		{
+			key: "status",
+			header: "Статус",
+			widthClass: "w-[140px]",
+			render: (r) => renderBadge(r.status),
+		},
+		{
+			key: "actions",
+			header: "Действия",
+			align: "right",
+			render: (r) => renderRowActions(r),
+		},
+	];
 
 	return (
-		<div className="egisz-queue-wrap" data-testid="egisz-queue-table">
-			<div className="egisz-queue-header-row">
+		<div className="egisz-queue-wrap space-y-4" data-testid="egisz-queue-table">
+			<div className="egisz-queue-header-row flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h3 className="egisz-queue-heading">Фоновый журнал пакетов ЕГИСЗ</h3>
-					<p className="egisz-queue-subheading">Асинхронная очередь отправки СЭМД без блокировки работы врача</p>
+					<h3 className="m-0 text-base font-semibold text-[var(--ink)]">Фоновый журнал пакетов ЕГИСЗ</h3>
+					<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)]">
+						Асинхронная очередь отправки документов без блокировки приёма
+					</p>
 				</div>
-				<div style={{ display: "flex", gap: "0.5rem" }}>
-					{onBatchSendShift && (
-						<button type="button" onClick={onBatchSendShift} className="egisz-btn sm egisz-btn-primary" data-testid="batch-send-shift-btn">
-							<Send size={14} /> Отправить пакет смены ({pendingCount})
-						</button>
-					)}
-					{onRefresh && (
-						<button type="button" onClick={onRefresh} className="egisz-btn sm" aria-label="Обновить журнал">
-							<RefreshCw size={14} /> Обновить
-						</button>
-					)}
+				<div className="flex flex-wrap items-center gap-2">
+					{onBatchSendShift ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={onBatchSendShift}
+							data-testid="batch-send-shift-btn"
+							leftIcon={<Send className="w-3.5 h-3.5" strokeWidth={1.75} />}
+						>
+							Отправить пакет смены ({pendingCount})
+						</DenteButton>
+					) : null}
+					{onRefresh ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={onRefresh}
+							aria-label="Обновить журнал"
+							leftIcon={<RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />}
+						>
+							Обновить
+						</DenteButton>
+					) : null}
 				</div>
 			</div>
 
 			{records.length === 0 ? (
 				<div className="egisz-empty-box" data-testid="egisz-queue-empty">
-					<CheckCircle size={32} className="text-teal" />
-					<p className="egisz-empty-title">Фоновая очередь чиста</p>
-					<p className="egisz-empty-desc">Все медицинские протоколы и справки успешно переданы в ЕГИСЗ.</p>
+					<DenteEmptyState
+						icon={<CheckCircle className="w-10 h-10 text-[var(--primary)]" strokeWidth={1.5} />}
+						title="Фоновая очередь чиста"
+						description="Все медицинские протоколы и справки успешно переданы в ЕГИСЗ."
+					/>
 				</div>
 			) : (
-				<>
-					<div className="egisz-queue-desktop-table">
-						<table className="egisz-queue-table">
-							<thead>
-								<tr><th>Документ</th><th>Пациент</th><th>Время</th><th>Статус</th><th style={{ textAlign: "right" }}>Действия</th></tr>
-							</thead>
-							<tbody>
-								{records.map((r) => (
-									<tr key={r.id} data-testid={`queue-row-${r.id}`}>
-										<td className="font-semibold">{getDocTitle(r)}</td>
-										<td>{getPatientName(r)}</td>
-										<td className="text-muted">{r.createdAt ? new Date(r.createdAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
-										<td>{renderBadge(r.status)}</td>
-										<td style={{ textAlign: "right" }}>
-											<div className="egisz-action-btns">
-												{(r.status === "error" || r.status === "rejected_by_egisz" || r.status === "draft") && onRetryRecord && (
-													<button type="button" onClick={() => onRetryRecord(r)} className="egisz-btn xs" title="Повторить отправку">
-														<RefreshCw size={12} /> Повторить
-													</button>
-												)}
-												{onDownloadZip && (
-													<button type="button" onClick={() => onDownloadZip(r)} className="egisz-btn xs" title="Скачать ZIP">
-														<Download size={12} /> ZIP
-													</button>
-												)}
-											</div>
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-
-					<div className="egisz-queue-mobile-cards">
-						{records.map((r) => (
-							<div key={r.id} className="egisz-queue-card" data-testid={`queue-card-${r.id}`}>
-								<div className="egisz-card-top"><span className="font-bold">{getDocTitle(r)}</span>{renderBadge(r.status)}</div>
-								<div className="egisz-card-patient">{getPatientName(r)}</div>
-								<div className="egisz-card-actions">
-									{(r.status === "error" || r.status === "rejected_by_egisz" || r.status === "draft") && onRetryRecord && (
-										<button type="button" onClick={() => onRetryRecord(r)} className="egisz-btn sm flex-1"><RefreshCw size={14} /> Повторить</button>
-									)}
-									{onDownloadZip && (
-										<button type="button" onClick={() => onDownloadZip(r)} className="egisz-btn sm"><Download size={14} /> ZIP</button>
-									)}
+				<DenteVirtualTable<RemdQueueRecordView>
+					rows={[...records]}
+					columns={columns}
+					getRowKey={(r) => r.id}
+					rowHeightPx={56}
+					containerHeightPx={420}
+					renderMobileCard={(r) => (
+						<div className="space-y-3" data-testid={`queue-card-${r.id}`}>
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<div className="text-sm font-semibold text-[var(--ink)] truncate">{getDocTitle(r)}</div>
+									<div className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">{getPatientName(r)}</div>
 								</div>
+								{renderBadge(r.status)}
 							</div>
-						))}
-					</div>
-				</>
+							{renderRowActions(r)}
+						</div>
+					)}
+				/>
 			)}
 		</div>
 	);

@@ -4,57 +4,162 @@
  */
 
 import React from "react";
-import { FunnelChannelsTableRow } from "./FunnelChannelsTableRow";
+import { rublesToKopecks } from "@dental/shared";
+import { ChannelEfficiencyBadge } from "./ChannelEfficiencyBadge";
 import type { ChannelFunnelMetric } from "./leadsFunnelTypes";
+import { DenteMoney } from "../ui/DenteMoney";
+import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
 
 export const FunnelChannelsTableExpanded: React.FC<{
 	channels: readonly ChannelFunnelMetric[];
 }> = ({ channels }) => {
+	const columns: readonly DenteVirtualColumn<ChannelFunnelMetric>[] = [
+		{
+			key: "channel",
+			header: "Канал",
+			render: (ch) => (
+				<div className="flex items-center gap-1.5 font-semibold text-xs text-[var(--ink)]">
+					<span
+						className="w-2 h-2 rounded-full shrink-0"
+						style={{ background: ch.color }}
+					/>
+					<span>{ch.channelLabel}</span>
+				</div>
+			),
+		},
+		{
+			key: "spend",
+			header: "Расход (₽)",
+			align: "right",
+			render: (ch) => <DenteMoney kopecks={rublesToKopecks(ch.spendRub)} size="xs" />,
+		},
+		{
+			key: "leads",
+			header: "Лиды",
+			align: "right",
+			render: (ch) => <span className="font-semibold text-xs">{ch.leadsCount}</span>,
+		},
+		{
+			key: "cpl",
+			header: "CPL (₽)",
+			align: "right",
+			render: (ch) => (
+				<DenteMoney
+					kopecks={rublesToKopecks(ch.cplRub)}
+					size="xs"
+					className="text-[var(--primary)] font-semibold"
+				/>
+			),
+		},
+		{
+			key: "booked",
+			header: "Записи",
+			align: "right",
+			render: (ch) => <span className="text-xs">{ch.bookedCount}</span>,
+		},
+		{
+			key: "showUp",
+			header: "Дошли",
+			align: "right",
+			render: (ch) => <span className="text-xs">{ch.showUpCount}</span>,
+		},
+		{
+			key: "paid",
+			header: "Оплатили",
+			align: "right",
+			render: (ch) => (
+				<span className={`font-bold text-xs ${ch.paidCount > 0 ? "text-[var(--ok-fg)]" : "text-[var(--ink)]"}`}>
+					{ch.paidCount}
+				</span>
+			),
+		},
+		{
+			key: "conv",
+			header: "Конв. (%)",
+			align: "right",
+			render: (ch) => <span className="font-semibold text-xs">{ch.conversionRatePercent}%</span>,
+		},
+		{
+			key: "revenue",
+			header: "Выручка (₽)",
+			align: "right",
+			render: (ch) => <DenteMoney kopecks={rublesToKopecks(ch.revenueRub)} size="xs" className="font-bold" />,
+		},
+		{
+			key: "cac",
+			header: "CAC (₽)",
+			align: "right",
+			render: (ch) => (
+				<DenteMoney
+					kopecks={ch.cacRub > 0 ? rublesToKopecks(ch.cacRub) : null}
+					emphasize="muted"
+					size="xs"
+				/>
+			),
+		},
+		{
+			key: "romi",
+			header: "ROMI (%)",
+			align: "right",
+			render: (ch) => {
+				const romiColor =
+					ch.romiPercent >= 100
+						? "text-[var(--ok-fg)]"
+						: ch.romiPercent >= 0
+							? "text-[var(--warn-fg)]"
+							: "text-[var(--bad-fg)]";
+				return (
+					<span className={`font-bold text-xs ${romiColor}`}>
+						{ch.spendRub > 0 ? `${ch.romiPercent}%` : "Органика"}
+					</span>
+				);
+			},
+		},
+		{
+			key: "status",
+			header: "Статус и рекомендация",
+			render: (ch) => (
+				<ChannelEfficiencyBadge
+					rating={ch.efficiencyRating}
+					recommendation={ch.recommendation}
+				/>
+			),
+		},
+	];
+
 	return (
-		<div
-			style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}
-			data-testid="channels-table-expanded"
-		>
-			<table
-				style={{
-					width: "100%",
-					minWidth: "760px",
-					borderCollapse: "collapse",
-					fontSize: 12,
-					textAlign: "left",
-					whiteSpace: "nowrap",
-				}}
-			>
-				<thead>
-					<tr
-						style={{
-							borderBottom: "1px solid var(--line)",
-							color: "var(--muted)",
-							fontSize: 11,
-							textTransform: "uppercase",
-							letterSpacing: "0.03em",
-						}}
-					>
-						<th style={{ padding: "10px 8px" }}>Канал</th>
-						<th style={{ padding: "10px 8px" }}>Расход (₽)</th>
-						<th style={{ padding: "10px 8px" }}>Лиды</th>
-						<th style={{ padding: "10px 8px" }}>CPL (₽)</th>
-						<th style={{ padding: "10px 8px" }}>Записи</th>
-						<th style={{ padding: "10px 8px" }}>Дошли</th>
-						<th style={{ padding: "10px 8px" }}>Оплатили</th>
-						<th style={{ padding: "10px 8px" }}>Конв. (%)</th>
-						<th style={{ padding: "10px 8px" }}>Выручка (₽)</th>
-						<th style={{ padding: "10px 8px" }}>CAC (₽)</th>
-						<th style={{ padding: "10px 8px" }}>ROMI (%)</th>
-						<th style={{ padding: "10px 8px" }}>Статус и рекомендация</th>
-					</tr>
-				</thead>
-				<tbody>
-					{channels.map((ch) => (
-						<FunnelChannelsTableRow key={ch.channelKey} ch={ch} />
-					))}
-				</tbody>
-			</table>
+		<div data-testid="channels-table-expanded">
+			<DenteVirtualTable
+				ariaLabel="Эффективность рекламных каналов"
+				rows={channels}
+				columns={columns}
+				getRowKey={(ch) => ch.channelKey}
+				containerHeightPx={380}
+				rowHeightPx={46}
+				renderMobileCard={(ch) => (
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2 text-xs">
+						<div className="flex items-center justify-between gap-2">
+							<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+								<span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ch.color }} />
+								<span>{ch.channelLabel}</span>
+							</div>
+							<ChannelEfficiencyBadge
+								rating={ch.efficiencyRating}
+								recommendation={ch.recommendation}
+							/>
+						</div>
+						<div className="grid grid-cols-3 gap-2 text-[11px] text-[var(--muted)]">
+							<div>Лиды: <strong className="text-[var(--ink)]">{ch.leadsCount}</strong></div>
+							<div>Записи: <strong className="text-[var(--ink)]">{ch.bookedCount}</strong></div>
+							<div>Оплаты: <strong className="text-[var(--ok-fg)]">{ch.paidCount}</strong></div>
+						</div>
+						<div className="flex items-center justify-between pt-1.5 border-t border-[var(--line-subtle)] text-[11px]">
+							<span>Расход: <DenteMoney kopecks={rublesToKopecks(ch.spendRub)} size="xs" /></span>
+							<span>Выручка: <DenteMoney kopecks={rublesToKopecks(ch.revenueRub)} size="xs" className="font-bold" /></span>
+						</div>
+					</div>
+				)}
+			/>
 		</div>
 	);
 };

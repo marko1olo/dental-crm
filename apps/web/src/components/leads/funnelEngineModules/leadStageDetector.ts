@@ -79,11 +79,12 @@ export function hasLeadPassedStage(
  * Фильтрация массива лидов по выбранному периоду.
  */
 export function filterLeadsByPeriod(
-	leads: readonly FunnelLead[],
+	leads: readonly FunnelLead[] = [],
 	period: FunnelTimePeriod,
 	referenceDate: Date = new Date(),
 ): FunnelLead[] {
-	if (period === "all") return [...leads];
+	const safeLeads = Array.isArray(leads) ? leads : [];
+	if (period === "all") return [...safeLeads];
 
 	const refTime = referenceDate.getTime();
 	let startThresholdMs: number;

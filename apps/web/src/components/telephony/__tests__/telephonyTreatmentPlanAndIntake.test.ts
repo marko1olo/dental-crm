@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { resolvePatientActiveTreatmentPlan } from "../../../store/telephonyClinical";
+import { TelephonyDrawerTreatmentPlan } from "../drawerModules/activeCallPanel/TelephonyDrawerTreatmentPlan";
+import { TelephonyDrawerLeadAndPatientCreate } from "../drawerModules/activeCallPanel/TelephonyDrawerLeadAndPatientCreate";
 import type { TreatmentPlanItem, TreatmentPlanScenario } from "@dental/shared";
 
 describe("Telephony Treatment Plan Resolution & Fast Intake (Mandates 8b, 8e, 8n)", () => {
-	const srcDir = fs.existsSync(path.resolve(process.cwd(), "apps/web/src"))
-		? path.resolve(process.cwd(), "apps/web/src")
-		: path.resolve(process.cwd(), "src");
-
-	const drawerPanelPath = path.resolve(srcDir, "components/telephony/drawerModules/TelephonyActiveCallPanel.tsx");
-	const callerCardPath = path.resolve(srcDir, "components/telephony/IncomingCallerCard.tsx");
-	const controllerPath = path.resolve(srcDir, "components/telephony/incomingCallPopupModules/useIncomingCallPopupController.ts");
-
 	it("3. Existing Patient: Instant Active Treatment Plan Resolution & Progress Bar", () => {
 		const patientId = "pat-202";
 		const mockScenarios: Partial<TreatmentPlanScenario>[] = [
@@ -68,23 +62,39 @@ describe("Telephony Treatment Plan Resolution & Fast Intake (Mandates 8b, 8e, 8n
 		assert.equal(planSummary.pendingCount, 1);
 		assert.equal(planSummary.progressPercent, 50);
 
-		const drawerPanelSource = fs.readFileSync(drawerPanelPath, "utf-8");
-		const callerCardSource = fs.readFileSync(callerCardPath, "utf-8");
-
-		assert.ok(drawerPanelSource.includes('data-testid="telephony-drawer-active-plan-card"'));
-		assert.ok(callerCardSource.includes('data-testid="incoming-call-active-plan-badge"'));
+		const planHtml = renderToStaticMarkup(
+			React.createElement(TelephonyDrawerTreatmentPlan, {
+				activeTreatmentPlan: planSummary,
+			}),
+		);
+		assert.ok(planHtml.includes('data-testid="telephony-drawer-active-plan-card"'));
+		assert.ok(planHtml.includes("Комплексная имплантация и протезирование"));
 	});
 
-	it("4. New Patient: 1-Click Fast Intake Without Bureaucratic Red Tape", () => {
-		const controllerSource = fs.readFileSync(controllerPath, "utf-8");
-		assert.ok(controllerSource.includes("const targetName = entered.trim() || `Пациент ${formattedPhone}`;"));
-		assert.ok(controllerSource.includes("fullName: targetName, phone: currentCall.phone"));
+	it("4. New Patient: Fast Intake Controls Render Without Bureaucratic Red Tape", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(TelephonyDrawerLeadAndPatientCreate, {
+				currentCall: {
+					callId: "call-1",
+					phone: "+79991234567",
+					direction: "inbound",
+					status: "ringing",
+					startedAt: new Date().toISOString(),
+				} as Parameters<typeof TelephonyDrawerLeadAndPatientCreate>[0]["currentCall"],
+				isKnownPatient: false,
+				callAttribution: null,
+				isCapturingLead: false,
+				onCaptureLead: () => {},
+				newPatientNameInput: "",
+				onNewPatientNameChange: () => {},
+				isCreatingPatient: false,
+				onQuickCreatePatient: () => {},
+			}),
+		);
 
-		const drawerPanelSource = fs.readFileSync(drawerPanelPath, "utf-8");
-
-		assert.ok(drawerPanelSource.includes('data-testid="drawer-quick-create-patient-btn"'));
-		assert.ok(drawerPanelSource.includes('data-testid="drawer-new-patient-name-input"'));
-		assert.ok(drawerPanelSource.includes("+ Создать пациента за 5 секунд"));
+		assert.ok(html.includes('data-testid="drawer-quick-create-patient-btn"'));
+		assert.ok(html.includes('data-testid="drawer-new-patient-name-input"'));
+		assert.ok(html.includes("+ Создать карту пациента"));
 	});
 
 	it("5. Empty State / No Plan Safe Handling", () => {

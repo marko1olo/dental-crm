@@ -1,33 +1,28 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import { ChairsideIntercomBar } from "../ChairsideIntercomBar";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { StaffMessengerPanel } from "../StaffMessengerPanel";
 
 describe("Chairside Intercom HUD & Anti-RPG (Mandate 4 & 8e)", () => {
 	it("renders ChairsideIntercomBar HUD component with clinical specialty grouping and 44px touch targets", () => {
 		const html = renderToStaticMarkup(<ChairsideIntercomBar cabinetNumber="2" />);
-		assert.ok(html.includes('data-testid="chairside-intercom-bar"'), "Must render chairside intercom HUD");
-		assert.ok(html.includes('data-testid="chairside-call-assistant-btn"'), "Must render call assistant button in chair HUD");
-		assert.ok(html.includes('data-testid="chairside-invite-next-btn"'), "Must render invite next button in chair HUD");
-		assert.ok(html.includes('data-testid="chairside-delay-btn"'), "Must render delay 10m button in chair HUD");
-		assert.ok(html.includes('data-testid="chairside-sterilization-btn"'), "Must render sterilization button in chair HUD");
-		assert.ok(html.includes('data-testid="chairside-sos-btn"'), "Must render SOS button in chair HUD");
-		assert.ok(html.includes("Каб. 2"), "Must show current cabinet number in chair HUD");
+		assert.equal(html.includes('data-testid="chairside-intercom-bar"'), true, "Must render chairside intercom HUD");
+		assert.equal(html.includes('data-testid="chairside-call-assistant-btn"'), true, "Must render call assistant button in chair HUD");
+		assert.equal(html.includes('data-testid="chairside-invite-next-btn"'), true, "Must render invite next button in chair HUD");
+		assert.equal(html.includes('data-testid="chairside-delay-btn"'), true, "Must render delay 10m button in chair HUD");
+		assert.equal(html.includes('data-testid="chairside-sterilization-btn"'), true, "Must render sterilization button in chair HUD");
+		assert.equal(html.includes('data-testid="chairside-sos-btn"'), true, "Must render SOS button in chair HUD");
+		assert.equal(html.includes("Каб. 2"), true, "Must show current cabinet number in chair HUD");
 	});
 
-	it("source code verification: zero multi-level RPG dialogue trees or scripted surveys", () => {
-		const source = fs.readFileSync(path.resolve(__dirname, "../StaffMessengerPanel.tsx"), "utf-8");
-		assert.ok(!source.includes("dialogueTree"), "Forbidden: no dialogueTree in messenger");
-		assert.ok(!source.includes("rpgScenario"), "Forbidden: no rpgScenario in messenger");
-		assert.ok(!source.includes("surveyStep"), "Forbidden: no surveyStep in messenger");
-		assert.ok(source.includes("staffMessenger.css"), "Must import staffMessenger.css for theme invariants");
-		assert.ok(source.includes("staff-chat-channel-btn"), "Must use staff-chat-channel-btn class");
+	it("renders StaffMessengerPanel without multi-level RPG dialogue trees or scripted surveys", () => {
+		const html = renderToStaticMarkup(<StaffMessengerPanel cabinetNumber="Каб. 2" />);
+		assert.equal(html.includes('data-testid="staff-messenger-panel"'), true, "Must render staff messenger panel");
+		assert.equal(html.includes("staff-messenger-container"), true, "Must apply staff-messenger-container styling class");
+		assert.equal(html.includes("dialogueTree"), false, "Forbidden: no dialogueTree in messenger");
+		assert.equal(html.includes("rpgScenario"), false, "Forbidden: no rpgScenario in messenger");
+		assert.equal(html.includes("surveyStep"), false, "Forbidden: no surveyStep in messenger");
 	});
 });

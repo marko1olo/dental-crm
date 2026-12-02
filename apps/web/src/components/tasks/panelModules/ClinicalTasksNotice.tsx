@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface ClinicalTasksNoticeProps {
 	readonly error: string | null;
@@ -26,14 +27,9 @@ export const ClinicalTasksNotice: React.FC<ClinicalTasksNoticeProps> = ({
 						Список задач передачи сейчас не виден. Пока он не открылся,
 						передавайте пациента следующему врачу устно и сверяйтесь с картой вручную.
 					</p>
-					<button
-						className="secondary-button"
-						type="button"
-						onClick={onRetry}
-						disabled={false}
-					>
+					<DenteButton variant="secondary" size="sm" loading={loading} onClick={onRetry}>
 						{loading ? "Загружаю…" : "Попробовать снова"}
-					</button>
+					</DenteButton>
 				</div>
 			) : null}
 

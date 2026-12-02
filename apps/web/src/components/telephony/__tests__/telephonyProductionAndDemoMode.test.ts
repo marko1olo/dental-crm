@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
+import React from "react";
+import { renderToString } from "react-dom/server";
 const vi = {
 	restoreAllMocks: () => {},
 	fn: <TArgs extends unknown[], TReturn>(impl?: (...args: TArgs) => TReturn) => {
@@ -16,16 +18,28 @@ const vi = {
 	},
 };
 import { disableDemoShowcaseMode, enableDemoShowcaseMode, isDemoShowcaseMode } from "../../../lib/demoMode";
+import { useAppStore } from "../../../store/appStore";
 import { assertNoSyntheticCallsInProduction, useTelephonyStore } from "../../../store/telephonyStore";
+import { TelephonyHeaderCapsule } from "../headerCapsule/TelephonyHeaderCapsule";
 
 describe("Telephony Production Purity & Demo Showcase Invariants", () => {
+	const initialAppState = useAppStore.getState();
+
 	beforeEach(() => {
 		useTelephonyStore.getState().clearHistory();
 		useTelephonyStore.setState({ activeCall: null, isCallDrawerOpen: false });
+		useAppStore.setState({
+			selectedWorkspaceRole: initialAppState.selectedWorkspaceRole,
+			currentView: initialAppState.currentView,
+		});
 		disableDemoShowcaseMode();
 	});
 
 	afterEach(() => {
+		useAppStore.setState({
+			selectedWorkspaceRole: initialAppState.selectedWorkspaceRole,
+			currentView: initialAppState.currentView,
+		});
 		disableDemoShowcaseMode();
 		vi.restoreAllMocks();
 	});
@@ -80,16 +94,38 @@ describe("Telephony Production Purity & Demo Showcase Invariants", () => {
 		assert.strictEqual(active.patientId, null);
 	});
 
-	test("3.1. Doctor immunity covers doctor role, visit, odontogram, and periodontics", () => {
-		const checkDoctorImmunity = (role: string, currentView: string) => {
-			return role === "doctor" || currentView === "visit" || currentView === "odontogram" || currentView === "periodontics";
-		};
-		assert.strictEqual(checkDoctorImmunity("doctor", "schedule"), true);
-		assert.strictEqual(checkDoctorImmunity("doctor", "patients"), true);
-		assert.strictEqual(checkDoctorImmunity("administrator", "visit"), true);
-		assert.strictEqual(checkDoctorImmunity("administrator", "odontogram"), true);
-		assert.strictEqual(checkDoctorImmunity("administrator", "periodontics"), true);
-		assert.strictEqual(checkDoctorImmunity("administrator", "schedule"), false);
-		assert.strictEqual(checkDoctorImmunity("registrar", "finances"), false);
+	test("3.1. Doctor immunity hides header capsule for doctor role and sterile clinical views", () => {
+		const prevHash = typeof window !== "undefined" ? window.location.hash : "";
+		if (typeof window !== "undefined") {
+			window.location.hash = "";
+		}
+		try {
+			useAppStore.setState({ selectedWorkspaceRole: "doctor", currentView: "schedule" });
+			assert.strictEqual(renderToString(React.createElement(TelephonyHeaderCapsule)), "");
+
+			useAppStore.setState({ selectedWorkspaceRole: "doctor", currentView: "patients" });
+			assert.strictEqual(renderToString(React.createElement(TelephonyHeaderCapsule)), "");
+
+			useAppStore.setState({ selectedWorkspaceRole: "administrator", currentView: "visit" });
+			assert.strictEqual(renderToString(React.createElement(TelephonyHeaderCapsule)), "");
+
+			useAppStore.setState({ selectedWorkspaceRole: "administrator", currentView: "odontogram" });
+			assert.strictEqual(renderToString(React.createElement(TelephonyHeaderCapsule)), "");
+
+			useAppStore.setState({ selectedWorkspaceRole: "administrator", currentView: "periodontics" });
+			assert.strictEqual(renderToString(React.createElement(TelephonyHeaderCapsule)), "");
+
+			useAppStore.setState({ selectedWorkspaceRole: "administrator", currentView: "schedule" });
+			const adminHtml = renderToString(React.createElement(TelephonyHeaderCapsule));
+			assert.ok(adminHtml.includes("topbar-chairside-telephony-btn"), "Administrator on schedule must see telephony capsule");
+
+			useAppStore.setState({ selectedWorkspaceRole: "registrar", currentView: "finances" });
+			const regHtml = renderToString(React.createElement(TelephonyHeaderCapsule));
+			assert.ok(regHtml.includes("topbar-chairside-telephony-btn"), "Registrar on finances must see telephony capsule");
+		} finally {
+			if (typeof window !== "undefined") {
+				window.location.hash = prevHash;
+			}
+		}
 	});
 });

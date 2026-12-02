@@ -6,6 +6,7 @@ import {
 	type ClinicalTask,
 } from "../clinicalTasksTypes";
 import { getDeadlineBadge } from "../clinicalTasksPresets";
+import { DenteBadge, DenteButton } from "../../ui";
 
 export interface ClinicalTasksMobileCardItemProps {
 	readonly task: ClinicalTask;
@@ -30,86 +31,52 @@ export const ClinicalTasksMobileCardItem: React.FC<ClinicalTasksMobileCardItemPr
 			data-testid={`mobile-task-card-${task.id}`}
 			style={{ minHeight: "56px" }}
 		>
-			<button
-				type="button"
-				className={`mobile-checkbox ${!isOpen ? "mobile-checkbox--completed" : ""}`}
+			<DenteButton
+				variant={isOpen ? "secondary" : "ghost"}
+				size="md"
+				className={`!p-0 shrink-0 ${!isOpen ? "text-[var(--ok-fg)]" : ""}`}
 				data-testid={`mobile-checkbox-${task.id}`}
 				onClick={() => {
 					if (isOpen) void onCompleteTask(task.id);
 				}}
 				aria-label={isOpen ? "Завершить задачу" : "Задача выполнена"}
 				style={{ minWidth: "44px", minHeight: "44px" }}
-			>
-				{isOpen ? (
-					<span style={{ width: "12px", height: "12px", borderRadius: "3px", background: "transparent" }} />
-				) : (
-					<Check size={20} strokeWidth={3} />
-				)}
-			</button>
+				leftIcon={!isOpen ? <Check className="w-5 h-5" strokeWidth={2.5} /> : undefined}
+			/>
 
-			<div style={{ flex: 1, minWidth: 0 }}>
-				<div
-					style={{
-						display: "flex",
-						flexWrap: "wrap",
-						alignItems: "center",
-						justifyContent: "space-between",
-						gap: "0.35rem",
-						marginBottom: "0.25rem",
-					}}
-				>
-					<span
-						className={!isOpen ? "task-title-text--completed" : "task-title-text"}
-						style={{ fontSize: "0.95rem" }}
-					>
+			<div className="flex-1 min-w-0">
+				<div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+					<span className={!isOpen ? "task-title-text--completed" : "task-title-text"} style={{ fontSize: "0.95rem" }}>
 						{task.title}
 					</span>
 
-					<span
-						className={`task-deadline-badge task-deadline-badge--${badge.tone}`}
-						style={{ fontSize: "0.72rem", fontWeight: 600 }}
-					>
+					<DenteBadge tone={badge.isOverdue ? "danger" : badge.tone === "warning" ? "warning" : "neutral"}>
 						{badge.label}
-					</span>
+					</DenteBadge>
 				</div>
 
 				{task.description ? (
-					<p
-						className="ops-note break-words"
-						style={{ margin: "0 0 0.45rem 0", fontSize: "0.82rem", lineHeight: 1.35 }}
-					>
+					<p className="ops-note break-words m-0 mb-1.5 text-xs leading-snug">
 						{task.description}
 					</p>
 				) : null}
 
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						marginTop: "0.35rem",
-						paddingTop: "0.35rem",
-						borderTop: "1px dashed var(--line)",
-					}}
-				>
-					<span
-						className={`ops-state ${isOpen ? "ops-state--warn" : "ops-state--ok"}`}
-						style={{ fontSize: "0.75rem" }}
-					>
+				<div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-dashed border-[var(--line)]">
+					<DenteBadge tone={isOpen ? "warning" : "success"}>
 						{STATUS_LABELS[task.status] ?? task.status}
-					</span>
+					</DenteBadge>
 
 					{isOpen ? (
-						<button
-							type="button"
-							className="primary-button mobile-complete-btn"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							data-testid={`mobile-btn-complete-${task.id}`}
 							onClick={() => void onCompleteTask(task.id)}
 							style={{ minHeight: "44px", minWidth: "44px" }}
+							leftIcon={<Check className="w-4 h-4" strokeWidth={1.75} />}
 						>
-							<Check size={16} />
-							<span>{isCurrentCompleting ? "Завершаю…" : "Выполнено"}</span>
-						</button>
+							{isCurrentCompleting ? "Завершаю…" : "Выполнено"}
+						</DenteButton>
 					) : null}
 				</div>
 			</div>

@@ -8,6 +8,7 @@ import { Calendar, MessageSquare, Phone } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { formatWhatsAppUrl } from "@dental/shared";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadMobileCardActionButtonsProps {
 	lead: Lead;
@@ -40,16 +41,17 @@ export const LeadMobileCardActionButtons: React.FC<
 					<span>Звонок</span>
 				</a>
 			) : (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleScheduleClick}
+					leftIcon={<Phone className="w-4 h-4" />}
 					className="leads-mobile-action-btn leads-mobile-action-btn--call opacity-85"
 					title="Указать номер телефона и записать"
 					data-testid={`quick-call-btn-${lead.id}`}
 				>
-					<Phone size={15} />
-					<span>Звонок</span>
-				</button>
+					Звонок
+				</DenteButton>
 			)}
 
 			{lead.phone ? (
@@ -68,28 +70,30 @@ export const LeadMobileCardActionButtons: React.FC<
 					<span>Чат</span>
 				</a>
 			) : (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleScheduleClick}
+					leftIcon={<MessageSquare className="w-4 h-4" />}
 					className="leads-mobile-action-btn leads-mobile-action-btn--whatsapp opacity-85"
 					title="Указать номер телефона для чата"
 					data-testid={`quick-chat-btn-${lead.id}`}
 				>
-					<MessageSquare size={15} />
-					<span>Чат</span>
-				</button>
+					Чат
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="md"
 				onClick={handleScheduleClick}
+				leftIcon={<Calendar className="w-4 h-4" />}
 				className="leads-mobile-action-btn leads-mobile-action-btn--schedule"
-				title="Записать на прием в расписание"
+				title="Записать на приём в расписание"
 				data-testid={`quick-schedule-btn-${lead.id}`}
 			>
-				<Calendar size={15} />
-				<span>Записать на приём</span>
-			</button>
+				Записать на приём
+			</DenteButton>
 		</div>
 	);
 };

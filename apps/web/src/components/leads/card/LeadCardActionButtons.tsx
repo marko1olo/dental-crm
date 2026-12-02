@@ -6,6 +6,7 @@
 import { Calendar, UserCheck, UserPlus, Zap } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadCardActionButtonsProps {
 	lead: Lead;
@@ -32,76 +33,74 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 			{/* Действие 1: Записать в сетку расписания (Secondary Outline/Accent CTA) */}
 			{lead.status !== "trash" && (
 				<div className="flex items-center gap-1.5 w-full">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onSchedule(lead.id);
 						}}
-						className="secondary-button flex-1 h-8 min-h-[32px] text-[12.5px] font-bold px-2.5 rounded-lg border border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--teal-dark, var(--teal))] hover:bg-[var(--teal)] hover:text-white active:scale-[0.98] transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+						leftIcon={<Calendar className="w-3.5 h-3.5" />}
+						className="flex-1 !border-[var(--primary)]/30 !bg-[var(--primary)]/10 !text-[var(--primary)] hover:!bg-[var(--primary)]/20 font-bold"
 						data-testid={`schedule-lead-btn-${lead.id}`}
 						title="Выбрать слот в расписании и записать пациента"
 					>
-						<Calendar size={13} className="shrink-0" />
-						<span
-							style={{
-								overflow: "hidden",
-								textOverflow: "ellipsis",
-								whiteSpace: "nowrap",
-							}}
-						>
-							Записать на приём
-						</span>
-					</button>
+						<span className="truncate">Записать на приём</span>
+					</DenteButton>
 					{onQuickSchedule && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={(e) => {
 								e.stopPropagation();
 								void onQuickSchedule(lead.id);
 							}}
-							className="secondary-button h-8 min-h-[32px] w-8 min-w-[32px] px-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--teal-dark, var(--teal))] hover:border-[var(--teal)] hover:bg-[var(--teal-soft)] active:scale-[0.95] inline-flex items-center justify-center transition-all cursor-pointer shrink-0"
+							className="!w-8 !min-w-[32px] !px-0 !text-[var(--primary)] hover:!border-[var(--primary)] hover:!bg-[var(--primary-soft)] shrink-0"
 							data-testid={`quick-schedule-lead-btn-${lead.id}`}
 							title="Запись на завтра в 10:00"
 							aria-label="Записать на приём на завтра"
 						>
-							<Zap size={13} className="shrink-0 fill-current" />
-						</button>
+							<Zap className="w-3.5 h-3.5 fill-current" />
+						</DenteButton>
 					)}
 				</div>
 			)}
 
 			{/* Действие 2: Создать амбулаторную карту пациента или открыть существующую (Secondary CTA) */}
 			{lead.existingPatient ? (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					fullWidth
 					onClick={(e) => onOpenPatient(e, lead.existingPatient!.id)}
-					className="secondary-button w-full h-8 min-h-[32px] text-[12.5px] font-bold px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs hover:border-[var(--teal)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+					leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					className="font-bold hover:!border-[var(--primary)]"
 					data-testid={`open-patient-btn-${lead.id}`}
 					title={`Открыть карту постоянного пациента ${lead.existingPatient.fullName}`}
 				>
-					<UserCheck size={13} className="shrink-0 text-[var(--teal)]" />
 					<span className="truncate">Карточка пациента</span>
-				</button>
+				</DenteButton>
 			) : (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					fullWidth
 					onClick={(e) => {
 						e.stopPropagation();
 						void onCreatePatient(lead);
 					}}
 					aria-busy={creatingPatientLeadId === lead.id}
-					className="secondary-button w-full h-8 min-h-[32px] text-[12.5px] font-bold px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs hover:border-[var(--teal)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+					leftIcon={<UserPlus className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					className="font-bold hover:!border-[var(--primary)]"
 					data-testid={`create-patient-btn-${lead.id}`}
 					title="Создать карту пациента из обращения"
 				>
-					<UserPlus size={13} className="shrink-0 text-[var(--teal)]" />
 					<span className="truncate">
 						{creatingPatientLeadId === lead.id
 							? "Создаём карту…"
 							: "Создать карту пациента"}
 					</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

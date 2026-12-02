@@ -2,6 +2,7 @@ import type React from "react";
 import { useRef } from "react";
 import { Paperclip, Send } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface WhatsAppInputBarProps {
 	inputText: string;
@@ -70,18 +71,20 @@ export function WhatsAppInputBar({
 				/>
 
 				{/* Attachment Paperclip Button >= 44x44px */}
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={() => fileInputRef.current?.click()}
-					className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper-soft)]/80 active:scale-95 text-[var(--muted)] hover:text-[var(--ink)] transition-all inline-flex items-center justify-center cursor-pointer"
+					className="min-h-[44px] min-w-[44px] px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					title="Прикрепить план лечения, рентген-снимок или документ (до 16 МБ)"
 					aria-label="Прикрепить файл"
 					data-testid="whatsapp-attach-file-btn"
 				>
 					<Paperclip size={18} />
-				</button>
+				</DenteButton>
 
-				<div className="flex-1 min-w-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] focus-within:border-[var(--teal)] focus-within:ring-2 focus-within:ring-[var(--teal)]/20 transition-all p-2 flex flex-col">
+				<div className="flex-1 min-w-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/20 transition-all p-2 flex flex-col">
 					<textarea
 						ref={textareaRef}
 						value={inputText}
@@ -94,16 +97,18 @@ export function WhatsAppInputBar({
 				</div>
 
 				{/* Send Button >= 44x44px (Mandate 8e: disabled ONLY while sending) */}
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					onClick={onSendMessage}
-					disabled={isSending}
-					className="min-h-[44px] min-w-[44px] px-4 py-2.5 rounded-xl bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] disabled:opacity-40 active:scale-95 text-white font-bold text-xs sm:text-sm transition-all inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+					loading={isSending}
+					className="min-h-[44px] min-w-[44px]"
 					aria-label="Отправить сообщение"
 				>
 					<Send size={16} className={isSending ? "animate-pulse" : ""} />
 					<span className="hidden sm:inline">{isSending ? "Отправка..." : "Отправить"}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

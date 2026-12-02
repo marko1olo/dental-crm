@@ -8,6 +8,7 @@ import React from "react";
 import { useAppStore } from "../../../store/appStore";
 import type { Lead } from "../../../store/leadsStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface ColumnFocusCardActionsProps {
 	lead: Lead;
@@ -40,51 +41,55 @@ export const ColumnFocusCardActions: React.FC<ColumnFocusCardActionsProps> = ({
 			onClick={(e) => e.stopPropagation()}
 		>
 			{nextStageInfo && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onStatusChange(lead.id, nextStageInfo.status)}
+					rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
 					className="expanded-focus-action-btn expanded-focus-action-btn--advance"
 					title={`Перевести в ${nextStageInfo.label}`}
 				>
-					<span>{nextStageInfo.label}</span>
-					<ArrowRight size={12} />
-				</button>
+					{nextStageInfo.label}
+				</DenteButton>
 			)}
 
 			{lead.status !== "trash" && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onScheduleLead(lead.id)}
+					leftIcon={<Calendar className="w-3.5 h-3.5" />}
 					className="expanded-focus-action-btn expanded-focus-action-btn--schedule"
 					title="Записать в расписание"
 				>
-					<Calendar size={12} />
-					<span>Записать</span>
-				</button>
+					Записать
+				</DenteButton>
 			)}
 
 			{lead.existingPatient ? (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenPatient}
+					leftIcon={<UserCheck className="w-3.5 h-3.5" />}
 					className="expanded-focus-action-btn expanded-focus-action-btn--patient"
 					title={`Открыть карту постоянного пациента: ${lead.existingPatient.fullName}`}
 					data-testid={`expanded-open-patient-btn-${lead.id}`}
 				>
-					<UserCheck size={12} />
-					<span>Карта</span>
-				</button>
+					Карта
+				</DenteButton>
 			) : (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => void onCreatePatient(lead)}
+					leftIcon={<UserPlus className="w-3.5 h-3.5" />}
 					className="expanded-focus-action-btn expanded-focus-action-btn--patient"
 					title="Создать карту пациента"
 					data-testid={`expanded-create-patient-btn-${lead.id}`}
 				>
-					<UserPlus size={12} />
-					<span>В пациенты</span>
-				</button>
+					В пациенты
+				</DenteButton>
 			)}
 		</div>
 	);

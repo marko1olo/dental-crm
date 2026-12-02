@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { Notice } from "../deliveryReportNotice.js";
 
 export interface DeliveryRetryPanelProps {
@@ -19,28 +20,26 @@ export function DeliveryRetryPanel({
 			<div className="panel-heading" data-testid="message-delivery-console">
 				<h2>Отправка сообщений</h2>
 				<div className="quick-chips-row">
-					{/*
-						Было «Разобрать очередь» — из чего понять, что произойдёт, нельзя.
-						Кнопка берёт до 25 сообщений из очереди и пытается их отправить.
-					*/}
-					<button
-						className="secondary-button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						title="Взять сообщения из очереди и попробовать отправить их сейчас"
 						onClick={() => void runDispatch()}
 						disabled={busy}
 					>
 						Отправить из очереди
-					</button>
-					<button
-						className="secondary-button"
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						title="Поставить в очередь напоминания о завтрашних приёмах — тем, кому их ещё не ставили"
 						onClick={() => void runReminders()}
 						disabled={busy}
 					>
 						Поставить напоминания
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

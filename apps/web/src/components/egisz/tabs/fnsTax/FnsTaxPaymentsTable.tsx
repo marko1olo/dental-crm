@@ -5,6 +5,7 @@
 import React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { formatKopecksToRubles, type FnsTaxPaymentItem } from "../../egiszRemdEngine";
+import { DenteButton, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../../ui";
 
 export interface FnsTaxPaymentsTableProps {
 	readonly taxPayments: readonly FnsTaxPaymentItem[];
@@ -16,6 +17,8 @@ export interface FnsTaxPaymentsTableProps {
 	readonly onUpdateTaxPaymentAmount: (idx: number, rublesStr: string) => void;
 }
 
+type TaxPaymentRow = FnsTaxPaymentItem & { readonly __idx: number };
+
 export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 	taxPayments,
 	onAddTaxPayment,
@@ -26,92 +29,157 @@ export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 	onUpdateTaxPaymentAmount,
 }) => {
 	const totalKopecks = taxPayments.reduce((s, p) => s + (p.amountKopecks || 0), 0);
+	const rows: readonly TaxPaymentRow[] = taxPayments.map((pay, __idx) => ({ ...pay, __idx }));
+
+	const inputClass =
+		"h-8 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/25";
+
+	const columns: readonly DenteVirtualColumn<TaxPaymentRow>[] = [
+		{
+			key: "date",
+			header: "Дата",
+			widthClass: "w-[148px]",
+			render: (pay) => (
+				<input
+					type="date"
+					value={String(pay.date).slice(0, 10)}
+					onChange={(e) => onUpdateTaxPaymentDate(pay.__idx, e.target.value)}
+					className={inputClass}
+					aria-label="Дата оплаты"
+				/>
+			),
+		},
+		{
+			key: "serviceCode",
+			header: "Код услуги",
+			widthClass: "w-[196px]",
+			render: (pay) => (
+				<select
+					value={pay.serviceCode}
+					onChange={(e) => onUpdateTaxPaymentServiceCode(pay.__idx, e.target.value === "2" ? "2" : "1")}
+					className={`${inputClass} w-full`}
+					aria-label="Код услуги"
+				>
+					<option value="1">1 (Обычное лечение)</option>
+					<option value="2">2 (Дорогостоящее лечение)</option>
+				</select>
+			),
+		},
+		{
+			key: "description",
+			header: "Описание",
+			render: (pay) => (
+				<input
+					type="text"
+					value={pay.serviceDescription || ""}
+					onChange={(e) => onUpdateTaxPaymentDescription(pay.__idx, e.target.value)}
+					className={`${inputClass} w-full`}
+					aria-label="Описание услуги"
+				/>
+			),
+		},
+		{
+			key: "amount",
+			header: "Сумма (руб.)",
+			align: "right",
+			widthClass: "w-[132px]",
+			render: (pay) => (
+				<input
+					type="text"
+					value={formatKopecksToRubles(pay.amountKopecks)}
+					onChange={(e) => onUpdateTaxPaymentAmount(pay.__idx, e.target.value)}
+					className={`${inputClass} w-[112px] text-right font-mono tabular-nums`}
+					aria-label="Сумма в рублях"
+				/>
+			),
+		},
+		{
+			key: "actions",
+			header: "",
+			align: "right",
+			widthClass: "w-[56px]",
+			render: (pay) => (
+				<DenteButton
+					variant="destructive-ghost"
+					size="sm"
+					onClick={() => onRemoveTaxPayment(pay.__idx)}
+					aria-label="Удалить платёж"
+					leftIcon={<Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />}
+				/>
+			),
+		},
+	];
 
 	return (
-		<div style={{ border: "1px solid var(--line)", borderRadius: "8px", padding: "0.875rem", background: "var(--paper)" }}>
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-				<div style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--ink)" }}>
-					3. Произведенные оплаты (с обязательными копейками)
+		<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-4 space-y-3">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="text-sm font-semibold text-[var(--ink)]">
+					3. Произведённые оплаты (учёт в копейках)
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onAddTaxPayment}
-					style={{
-						display: "flex", alignItems: "center", gap: "0.25rem", padding: "0.25rem 0.5rem",
-						fontSize: "0.75rem", fontWeight: 600, borderRadius: "4px", background: "var(--primary)",
-						color: "var(--ink-inverse)", border: "none", cursor: "pointer",
-					}}
+					leftIcon={<Plus className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Plus size={14} /> Добавить платеж
-				</button>
+					Добавить платёж
+				</DenteButton>
 			</div>
 
-			<table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8125rem" }}>
-				<thead>
-					<tr style={{ background: "var(--paper-strong)", borderBottom: "1px solid var(--line)" }}>
-						<th style={{ padding: "0.5rem", textAlign: "left" }}>Дата</th>
-						<th style={{ padding: "0.5rem", textAlign: "left" }}>Код услуги</th>
-						<th style={{ padding: "0.5rem", textAlign: "left" }}>Описание</th>
-						<th style={{ padding: "0.5rem", textAlign: "right" }}>Сумма (руб.)</th>
-						<th style={{ padding: "0.5rem", width: "40px" }} />
-					</tr>
-				</thead>
-				<tbody>
-					{taxPayments.map((pay, idx) => (
-						<tr key={idx} style={{ borderBottom: "1px solid var(--line)" }}>
-							<td style={{ padding: "0.5rem" }}>
-								<input
-									type="date"
-									value={String(pay.date).slice(0, 10)}
-									onChange={(e) => onUpdateTaxPaymentDate(idx, e.target.value)}
-									style={{ padding: "0.25rem", borderRadius: "4px", border: "1px solid var(--line)" }}
-								/>
-							</td>
-							<td style={{ padding: "0.5rem" }}>
-								<select
-									value={pay.serviceCode}
-									onChange={(e) => onUpdateTaxPaymentServiceCode(idx, e.target.value as "1" | "2")}
-									style={{ padding: "0.25rem", borderRadius: "4px", border: "1px solid var(--line)" }}
-								>
-									<option value="1">1 (Обычное лечение)</option>
-									<option value="2">2 (Дорогостоящее лечение)</option>
-								</select>
-							</td>
-							<td style={{ padding: "0.5rem" }}>
-								<input
-									type="text"
-									value={pay.serviceDescription || ""}
-									onChange={(e) => onUpdateTaxPaymentDescription(idx, e.target.value)}
-									style={{ width: "100%", padding: "0.25rem", borderRadius: "4px", border: "1px solid var(--line)" }}
-								/>
-							</td>
-							<td style={{ padding: "0.5rem", textAlign: "right" }}>
-								<input
-									type="text"
-									value={formatKopecksToRubles(pay.amountKopecks)}
-									onChange={(e) => onUpdateTaxPaymentAmount(idx, e.target.value)}
-									style={{ width: "100px", padding: "0.25rem", textAlign: "right", borderRadius: "4px", border: "1px solid var(--line)" }}
-								/>
-							</td>
-							<td style={{ padding: "0.5rem", textAlign: "center" }}>
-								<button
-									type="button"
-									onClick={() => onRemoveTaxPayment(idx)}
-									style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer" }}
-								>
-									<Trash2 size={14} />
-								</button>
-							</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
+			<DenteVirtualTable<TaxPaymentRow>
+				rows={rows}
+				columns={columns}
+				getRowKey={(row) => String(row.__idx)}
+				rowHeightPx={52}
+				containerHeightPx={320}
+				renderMobileCard={(pay) => (
+					<div className="space-y-2.5">
+						<div className="flex items-center justify-between gap-2">
+							<input
+								type="date"
+								value={String(pay.date).slice(0, 10)}
+								onChange={(e) => onUpdateTaxPaymentDate(pay.__idx, e.target.value)}
+								className={`${inputClass} flex-1`}
+								aria-label="Дата оплаты"
+							/>
+							<DenteButton
+								variant="destructive-ghost"
+								size="sm"
+								onClick={() => onRemoveTaxPayment(pay.__idx)}
+								aria-label="Удалить платёж"
+								leftIcon={<Trash2 className="w-4 h-4" strokeWidth={1.75} />}
+							/>
+						</div>
+						<select
+							value={pay.serviceCode}
+							onChange={(e) => onUpdateTaxPaymentServiceCode(pay.__idx, e.target.value === "2" ? "2" : "1")}
+							className={`${inputClass} w-full`}
+							aria-label="Код услуги"
+						>
+							<option value="1">1 (Обычное лечение)</option>
+							<option value="2">2 (Дорогостоящее лечение)</option>
+						</select>
+						<input
+							type="text"
+							value={pay.serviceDescription || ""}
+							onChange={(e) => onUpdateTaxPaymentDescription(pay.__idx, e.target.value)}
+							className={`${inputClass} w-full`}
+							aria-label="Описание услуги"
+						/>
+						<input
+							type="text"
+							value={formatKopecksToRubles(pay.amountKopecks)}
+							onChange={(e) => onUpdateTaxPaymentAmount(pay.__idx, e.target.value)}
+							className={`${inputClass} w-full text-right font-mono tabular-nums`}
+							aria-label="Сумма в рублях"
+						/>
+					</div>
+				)}
+			/>
 
-			<div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 700 }}>
-				Итого к налоговому вычету:{" "}
-				<span style={{ color: "var(--primary)", marginLeft: "0.5rem" }}>
-					{formatKopecksToRubles(totalKopecks)} руб.
-				</span>
+			<div className="flex items-center justify-end gap-2 pt-1 text-sm font-semibold text-[var(--ink)]">
+				<span>Итого к налоговому вычету:</span>
+				<DenteMoney kopecks={totalKopecks} showKopecks emphasize="positive" size="md" />
 			</div>
 		</div>
 	);

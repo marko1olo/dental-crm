@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import type { StaffChatHeaderProps } from "./types";
 
 export const StaffChatHeader: React.FC<StaffChatHeaderProps> = ({
@@ -13,14 +14,17 @@ export const StaffChatHeader: React.FC<StaffChatHeaderProps> = ({
 		<div className="p-3 sm:p-4 border-b border-[var(--line)] flex items-center justify-between gap-2 bg-[var(--paper-soft)]/50">
 			<div className="flex items-center gap-2 min-w-0 flex-1">
 				{/* Кнопка «Назад к каналам» для смартфонов */}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onBackToChannels}
-					className="md:hidden p-2 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+					className="md:hidden !px-2 shrink-0"
 					title="Назад к каналам"
+					aria-label="Назад к каналам"
 				>
-					<ArrowLeft size={18} />
-				</button>
+					<ArrowLeft className="w-4 h-4 shrink-0" />
+				</DenteButton>
 
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-2">

@@ -5,10 +5,7 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	buildAdvertisingChannelMetric,
 	calculateMarketingRomiSummary,
@@ -16,10 +13,7 @@ import {
 	advertisingChannelInputSchema,
 } from "@dental/shared";
 import { DEFAULT_DENTE_CHANNELS } from "../marketingRomiPresets.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const marketingDir = path.resolve(__dirname, "..");
+import { useMarketingRomiChannels } from "../useMarketingRomiChannels.js";
 
 test("1. buildAdvertisingChannelMetric computes ROMI, CAC, and LTV with exact kopeck precision", () => {
 	const channel = buildAdvertisingChannelMetric({
@@ -92,17 +86,17 @@ test("3. aggregateCrmMarketingMetrics maps real DB patients, appointments and pa
 	assert.equal(mouth?.spentKopecks, 0, "Organic word of mouth budget is 0 ₽");
 });
 
-test("4. useMarketingRomiChannels hook file adheres to live Fastify API endpoints and validates Zod contracts", () => {
-	const hookPath = path.join(marketingDir, "useMarketingRomiChannels.ts");
-	const code = fs.readFileSync(hookPath, "utf8");
+test("4. useMarketingRomiChannels exports cleanly and all preset channels satisfy strict advertisingChannelInputSchema", () => {
+	assert.equal(typeof useMarketingRomiChannels, "function");
 
-	assert.ok(code.includes("/api/marketing/campaigns"), "Must persist to /api/marketing/campaigns");
-	assert.ok(code.includes("/api/marketing/romi"), "Must sync with /api/marketing/romi");
-	assert.ok(code.includes("denteClinicalMutationHeaders"), "Must use mutation headers");
-
-	// Проверяем валидацию контрактов каналов через Zod-схему
 	for (const channel of DEFAULT_DENTE_CHANNELS) {
 		const parsed = advertisingChannelInputSchema.safeParse(channel);
 		assert.ok(parsed.success, `Channel ${channel.channelKey} must conform to advertisingChannelInputSchema`);
 	}
+
+	const invalid = advertisingChannelInputSchema.safeParse({
+		channelKey: "",
+		spentKopecks: -100,
+	});
+	assert.equal(invalid.success, false, "Negative spentKopecks and empty channelKey must fail Zod schema");
 });

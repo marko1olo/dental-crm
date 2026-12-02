@@ -6,6 +6,7 @@
 import { ChevronDown } from "lucide-react";
 import React from "react";
 import type { MarketingMetricsSummary } from "./leadsFunnelTypes";
+import { DenteButton } from "../ui/DenteButton";
 
 interface FunnelChannelsCompactStripProps {
 	channelsLength: number;
@@ -30,31 +31,25 @@ export const FunnelChannelsCompactStrip: React.FC<FunnelChannelsCompactStripProp
 		flexWrap: "wrap",
 		gap: 8,
 	};
-	const expandBtnStyle: React.CSSProperties = {
-		background: "none",
-		border: "none",
-		color: "var(--teal)",
-		fontWeight: 600,
-		cursor: "pointer",
-		fontSize: 12,
-		display: "inline-flex",
-		alignItems: "center",
-		gap: 4,
-	};
 
 	return (
 		<div style={stripStyle} data-testid="channels-compact-strip">
 			<span style={{ color: "var(--muted)" }}>
 				Рекламных каналов: <strong style={{ color: "var(--ink)" }}>{channelsLength}</strong> •
 				Бюджет: <strong style={{ color: "var(--ink)" }}>{summary.totalMarketingSpendRub.toLocaleString("ru-RU")} ₽</strong> •
-				CPL: <strong style={{ color: "var(--teal)" }}>{summary.cplRub.toLocaleString("ru-RU")} ₽</strong> •
+				CPL: <strong style={{ color: "var(--primary)" }}>{summary.cplRub.toLocaleString("ru-RU")} ₽</strong> •
 				CAC: <strong style={{ color: "var(--accent)" }}>{summary.cacRub.toLocaleString("ru-RU")} ₽</strong> •
 				Выручка: <strong style={{ color: "var(--ok-fg)" }}>{summary.totalRevenueRub.toLocaleString("ru-RU")} ₽</strong>
 			</span>
-			<button type="button" onClick={onToggle} style={expandBtnStyle}>
-				<span>Развернуть таблицу каналов</span>
-				<ChevronDown size={13} />
-			</button>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				onClick={onToggle}
+				rightIcon={<ChevronDown className="w-3.5 h-3.5" />}
+				className="!text-[var(--primary)] font-semibold"
+			>
+				Развернуть таблицу каналов
+			</DenteButton>
 		</div>
 	);
 };

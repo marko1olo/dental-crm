@@ -1,6 +1,7 @@
 import { CalendarCheck, ChevronDown, Copy, UserCheck } from "lucide-react";
 import React from "react";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui/DenteButton";
 import { CHANNEL_BADGE_COLORS, type CallAttribution } from "../../telephonyAttribution";
 import { IncomingCallerStatusBadge } from "../../incomingCallerCard/IncomingCallerStatusBadge";
 import type { TelephonyPatientCategory } from "../../../../store/telephonyTypes";
@@ -66,47 +67,53 @@ export function TelephonyDrawerIdentityHeader({
 						)}
 					</div>
 					<div className="flex items-center gap-2 mt-0.5 flex-wrap">
-						<span className="font-mono font-bold text-xs text-[var(--teal)]">{formattedPhone}</span>
-						<button
+						<span className="font-mono font-bold text-xs text-[var(--primary)]">{formattedPhone}</span>
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={() => {
 								navigator.clipboard?.writeText(phone);
 								showToast("Номер телефона скопирован", "info");
 							}}
-							className="text-[10px] text-[var(--muted)] hover:text-[var(--ink)] inline-flex items-center gap-0.5 cursor-pointer underline"
+							className="h-auto min-h-0 px-1 py-0 text-[10px] text-[var(--muted)] hover:text-[var(--ink)] underline"
 							title="Скопировать номер"
 						>
 							<Copy size={11} />
 							копировать
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>
 
 			{/* 2 Primary Direct Action Buttons (Miller's Law) */}
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					onClick={onToggleQuickBooking}
-					className="primary-button dnt-telephony-primary-btn flex-1 min-h-[44px] px-3.5 py-2 rounded-xl text-white text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+					className="primary-button dnt-telephony-primary-btn flex-1 min-h-[44px] text-xs font-bold"
 					title="Создать запись на приём (быстрые слоты)"
 					data-testid="drawer-action-book"
 				>
 					<CalendarCheck size={15} />
 					<span>Создать запись</span>
 					<ChevronDown size={14} className={`transition-transform duration-200 ${showQuickBooking ? "rotate-180" : ""}`} />
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={onOpenFullPatientView}
-					className="secondary-button flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer"
+					className="secondary-button flex-1 min-h-[44px] text-xs font-bold"
 					title={isKnownPatient ? "Открыть карту пациента" : "Создать нового пациента"}
 					data-testid="drawer-action-open-card"
 				>
-					<UserCheck size={15} className="text-[var(--teal)]" />
+					<UserCheck size={15} className="text-[var(--primary)]" />
 					<span>{isKnownPatient ? "Открыть карту" : "+ Новый пациент"}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</>
 	);

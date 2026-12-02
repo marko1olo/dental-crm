@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { TemplateVariable } from "./types";
 
 export interface DeliveryTemplateVariablesProps {
@@ -23,20 +24,22 @@ export function DeliveryTemplateVariables({
 				Подстановки — нажмите, чтобы вставить в текст:
 			</span>
 			{variableCatalog.map((v) => (
-				<button
+				<DenteButton
 					key={v.key}
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid={`comm-template-var-${v.key}`}
 					title={v.phi ? `${v.label} · пример: ${v.example} · медицинские данные` : `${v.label} · пример: ${v.example}`}
 					onClick={() => insertTemplateVariable(v.key)}
-					className={v.phi ? "quick-chip quick-chip--phi" : "quick-chip"}
+					className={v.phi ? "border-amber-500/40 bg-amber-500/10" : ""}
 				>
-					{`{${v.key}}`}
-					<span className="quick-chip__label">
+					<span>{`{${v.key}}`}</span>
+					<span className="quick-chip__label text-[var(--ink-muted)]">
 						{v.label}
 						{v.phi ? " · мед." : ""}
 					</span>
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

@@ -1,3 +1,4 @@
+import { DenteButton } from "../../ui";
 import { CampaignEditor } from "./CampaignEditor.js";
 import { CampaignList } from "./CampaignList.js";
 import { CampaignStats } from "./CampaignStats.js";
@@ -47,13 +48,14 @@ export function CampaignPanel(props: CampaignPanelProps = {}) {
 				<p className="ops-notice ops-notice--error" role="alert">
 					Не удалось получить рассылки: {loadError}
 				</p>
-				<button
-					className="secondary-button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => void load()}
 				>
 					Повторить
-				</button>
+				</DenteButton>
 			</section>
 		);
 	}

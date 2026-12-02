@@ -1,6 +1,14 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { channelLabels, intentLabels } from "./constants";
 import type { ChannelCode, TemplateItem } from "./types";
+
+function toChannelCode(value: string): ChannelCode {
+	if (value === "sms" || value === "email" || value === "whatsapp" || value === "telegram") {
+		return value;
+	}
+	return "sms";
+}
 
 export interface DeliveryTemplateListProps {
 	templates: TemplateItem[];
@@ -23,9 +31,10 @@ export function DeliveryTemplateList({
 		return (
 			<div className="ops-empty">
 				<p>Шаблонов пока нет. Без шаблона «Подтверждение приёма» автоматические напоминания не включаются.</p>
-				<button
+				<DenteButton
 					type="button"
-					className="h-9 px-3.5 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors inline-flex items-center justify-center"
+					variant="secondary"
+					size="sm"
 					data-testid="btn-fill-default-confirmation-template"
 					onClick={() => {
 						setDraftTitle("Подтверждение приёма (SMS)");
@@ -35,7 +44,7 @@ export function DeliveryTemplateList({
 					}}
 				>
 					Заполнить шаблон подтверждения по умолчанию
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}
@@ -51,19 +60,20 @@ export function DeliveryTemplateList({
 						{!template.isActive && <span className="ops-state ops-state--warn">выключен</span>}
 					</span>
 					<span className="ops-note">{template.body}</span>
-					<button
-						className="h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors inline-flex items-center justify-center shrink-0"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={() => {
 							setEditingId(template.id);
 							setDraftTitle(template.title);
-							setDraftChannel(template.channel as ChannelCode);
+							setDraftChannel(toChannelCode(template.channel));
 							setDraftIntent(template.intent);
 							setDraftBody(template.body);
 						}}
 					>
 						Изменить
-					</button>
+					</DenteButton>
 				</li>
 			))}
 		</ul>

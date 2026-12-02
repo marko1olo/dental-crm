@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import { Headphones, PhoneCall, PhoneOff, Volume2, VolumeX, X } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import { useTelephonyStore, formatDurationTimer } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 import { TelephonyPopoverDialer } from "./TelephonyPopoverDialer";
 import { TelephonyPopoverHistory } from "./TelephonyPopoverHistory";
 import { initiateOutboundCall } from "../initiateOutboundCall";
@@ -71,25 +72,27 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					<span className="text-xs font-bold text-[var(--ink)]">{`АТС · Л${tel.activeLineId}`}</span>
 				</div>
 				<div className="flex items-center gap-1">
-					<button type="button" onClick={() => tel.switchLine(tel.activeLineId === 1 ? 2 : 1)} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-[11px] font-mono hover:bg-[var(--paper-subtle)] inline-flex items-center justify-center cursor-pointer" title="Переключить линию">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => tel.switchLine(tel.activeLineId === 1 ? 2 : 1)} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-2 py-0.5 text-[11px] font-mono" title="Переключить линию">
 						Л{tel.activeLineId}
-					</button>
-					<button type="button" onClick={tel.toggleMute} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 p-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center justify-center hover:bg-[var(--paper-subtle)] cursor-pointer" title={tel.isMuted ? "Включить звук" : "Выключить звук"}>
+					</DenteButton>
+					<DenteButton variant="secondary" size="sm" type="button" onClick={tel.toggleMute} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0" title={tel.isMuted ? "Включить звук" : "Выключить звук"} aria-label={tel.isMuted ? "Включить звук" : "Выключить звук"}>
 						{tel.isMuted ? <VolumeX size={14} className="text-[var(--danger)]" /> : <Volume2 size={14} />}
-					</button>
-					<button type="button" onClick={onClose} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 p-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)] inline-flex items-center justify-center cursor-pointer" title="Закрыть софтфон" aria-label="Закрыть">
+					</DenteButton>
+					<DenteButton variant="secondary" size="sm" type="button" onClick={onClose} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)]" title="Закрыть софтфон" aria-label="Закрыть">
 						<X size={16} />
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
 			<div className="grid grid-cols-3 gap-1">
 				{AGENT_STATES.map((st) => (
-					<button
+					<DenteButton
 						key={st.id}
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={() => tel.setAgentState(st.id)}
-						className={`min-h-[48px] sm:min-h-[32px] px-2 py-1 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+						className={`min-h-[48px] sm:min-h-[32px] px-2 py-1 text-xs font-bold ${
 							tel.agentState === st.id
 								? st.active
 								: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
@@ -97,7 +100,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					>
 						<span className={`w-2 h-2 rounded-full ${st.dot}`} />
 						<span>{st.label}</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 
@@ -108,7 +111,9 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 							<p className="text-xs font-bold text-[var(--ink)] truncate">{tel.activeCall.patientName || tel.activeCall.phone}</p>
 							<p className="text-[11px] font-mono text-[var(--primary)] font-bold">{formatDurationTimer(Math.floor((Date.now() - (tel.activeCall.callStartedAt || Date.now())) / 1000))}</p>
 						</div>
-						<button
+						<DenteButton
+							variant="destructive-ghost"
+							size="sm"
 							type="button"
 							onClick={() => {
 								const call = tel.activeCall;
@@ -122,40 +127,44 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 								}
 								showToast("Вызов завершен", "info");
 							}}
-							className="min-h-[44px] sm:min-h-[32px] px-3 rounded-lg bg-[var(--danger-soft)] hover:bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors shrink-0"
+							className="min-h-[44px] sm:min-h-[32px] px-3 bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-xs font-bold shrink-0"
 							title="Завершить звонок"
 							aria-label="Завершить звонок"
 						>
 							<PhoneOff size={13} /><span>Завершить звонок</span>
-						</button>
+						</DenteButton>
 					</div>
 					<LiveCallAudioVisualizer isCallActive={Boolean(tel.activeCall)} isMuted={tel.isMuted} volume={1.0} />
 				</div>
 			)}
 
 			<div className="flex border-b border-[var(--line)]">
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
 					onClick={() => setActiveTab("dialer")}
-					className={`flex-1 min-h-[44px] sm:min-h-[32px] py-1.5 text-xs font-bold text-center border-b-2 cursor-pointer transition-colors bg-transparent flex items-center justify-center ${
+					className={`flex-1 min-h-[44px] sm:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
 						activeTab === "dialer"
 							? "border-[var(--primary)] text-[var(--primary)]"
 							: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
 				>
 					Набор
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
 					onClick={() => setActiveTab("history")}
-					className={`flex-1 min-h-[44px] sm:min-h-[32px] py-1.5 text-xs font-bold text-center border-b-2 cursor-pointer transition-colors bg-transparent flex items-center justify-center ${
+					className={`flex-1 min-h-[44px] sm:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
 						activeTab === "history"
 							? "border-[var(--primary)] text-[var(--primary)]"
 							: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
 				>
 					Журнал ({tel.callHistory.length})
-				</button>
+				</DenteButton>
 			</div>
 
 			{activeTab === "dialer" ? (

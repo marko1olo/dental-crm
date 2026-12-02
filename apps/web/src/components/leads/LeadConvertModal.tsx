@@ -18,6 +18,8 @@ import type {
 	LeadConvertMode,
 	LeadConvertSubmitOptions,
 } from "./leadConvertModules/leadConvertTypes";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
 
 export type {
 	LeadConvertModalProps,
@@ -165,74 +167,30 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 							Создание слота в расписании и привязка к медицинской карте
 						</p>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						style={{
-							background: "none",
-							border: "none",
-							cursor: "pointer",
-							padding: 4,
-							borderRadius: 6,
-							color: "var(--muted)",
-						}}
+						className="!w-8 !h-8 !px-0"
 						aria-label="Закрыть"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4" />
+					</DenteButton>
 				</div>
 
 				{/* Переключатель режима конверсии */}
-				<div
-					style={{
-						display: "grid",
-						gridTemplateColumns: "1fr 1fr",
-						gap: 4,
-						background: colBg,
-						padding: 3,
-						borderRadius: 8,
-						marginBottom: 8,
-						border: `1px solid ${borderColor}`,
-						flexShrink: 0,
-					}}
-				>
-					<button
-						type="button"
-						onClick={() => setMode("patient_and_appointment")}
-						style={{
-							padding: "5px 10px",
-							borderRadius: 6,
-							fontSize: 11.5,
-							fontWeight: 600,
-							cursor: "pointer",
-							border: "none",
-							background: mode === "patient_and_appointment" ? "var(--paper)" : "transparent",
-							color: mode === "patient_and_appointment" ? "var(--teal-dark, var(--teal))" : "var(--muted)",
-							boxShadow: mode === "patient_and_appointment" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
-							transition: "all 0.15s ease",
-						}}
-					>
-						Запись и карта
-					</button>
-					<button
-						type="button"
-						onClick={() => setMode("patient_only")}
-						style={{
-							padding: "5px 10px",
-							borderRadius: 6,
-							fontSize: 11.5,
-							fontWeight: 600,
-							cursor: "pointer",
-							border: "none",
-							background: mode === "patient_only" ? "var(--paper)" : "transparent",
-							color: mode === "patient_only" ? "var(--teal-dark, var(--teal))" : "var(--muted)",
-							boxShadow: mode === "patient_only" ? "0 2px 4px rgba(0,0,0,0.06)" : "none",
-							transition: "all 0.15s ease",
-						}}
-					>
-						Только карта
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					fullWidth
+					ariaLabel="Режим конверсии обращения"
+					value={mode}
+					onChange={setMode}
+					className="mb-2"
+					options={[
+						{ value: "patient_and_appointment", label: "Запись и карта" },
+						{ value: "patient_only", label: "Только карта" },
+					]}
+				/>
 
 				<form onSubmit={handleFormSubmit} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
 					{/* Инфо-карточка пациента с атрибуцией и предупреждением о постоянном пациенте (data-testid="lead-convert-existing-patient-alert") */}
@@ -251,7 +209,7 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 							}}
 							data-testid="lead-convert-attribution-card"
 						>
-							<User size={13} style={{ color: "var(--teal)" }} />
+							<User size={13} className="text-[var(--primary)]" />
 							<span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>Пациент из воронки</span>
 						</div>
 					)}
@@ -291,25 +249,18 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 					/>
 
 					{/* Единственная Primary CTA кнопка (Мандаты 8am, 8e) */}
-					<button
+					<DenteButton
 						type="submit"
-						className="primary-button bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] border-transparent"
+						variant="primary"
+						size="lg"
+						fullWidth
+						className="mt-1 font-bold"
 						data-testid="lead-convert-submit-btn"
 						aria-busy={isBooking}
 						title={submitTitle}
-						style={{
-							marginTop: 4,
-							flexShrink: 0,
-							width: "100%",
-							height: 44,
-							minHeight: 44,
-							justifyContent: "center",
-							fontSize: 14,
-							fontWeight: 700,
-						}}
 					>
 						{submitTitle}
-					</button>
+					</DenteButton>
 				</form>
 			</motion.div>
 		</div>

@@ -19,8 +19,8 @@
 
 [data-theme="dark"] .egisz-hub-tabs,
 .dark .egisz-hub-tabs {
-	background: rgba(15, 23, 42, 0.6);
-	border-color: var(--line, #334155);
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 .egisz-hub-tab {

@@ -1,5 +1,6 @@
 import { CLINICAL_ASSISTANT_REASONS_BY_SPECIALTY, type IntercomPresetKey } from "@dental/shared";
 import React from "react";
+import { DenteButton } from "../ui";
 
 export interface ChairsideAssistantReasonsDropdownProps {
 	isOpen: boolean;
@@ -24,12 +25,16 @@ export const ChairsideAssistantReasonsDropdown: React.FC<ChairsideAssistantReaso
 					</div>
 					<div className="space-y-0.5 mt-0.5">
 						{cat.reasons.map((r) => (
-							<button
-								key={r} type="button" onClick={() => onSelectReason("call_assistant", r)}
-								className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--ink)] hover:bg-[var(--teal)]/15 hover:text-[var(--teal)] transition-all cursor-pointer font-medium"
+							<DenteButton
+								key={r}
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => onSelectReason("call_assistant", r)}
+								className="!w-full !justify-start !px-2.5 !py-1.5 text-xs font-medium"
 							>
 								{r}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

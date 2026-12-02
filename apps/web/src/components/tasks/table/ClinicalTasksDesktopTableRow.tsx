@@ -6,12 +6,74 @@ import {
 	type ClinicalTask,
 } from "../clinicalTasksTypes";
 import { getDeadlineBadge } from "../clinicalTasksPresets";
+import { DenteBadge, DenteButton } from "../../ui";
 
 export interface ClinicalTasksDesktopTableRowProps {
 	readonly task: ClinicalTask;
 	readonly completingTaskId: string | null;
 	readonly onCompleteTask: (taskId: string) => void;
 }
+
+export const TaskTitleCheckboxCell: React.FC<{
+	readonly task: ClinicalTask;
+	readonly onCompleteTask: (taskId: string) => void;
+}> = ({ task, onCompleteTask }) => {
+	const isOpen = OPEN_STATUSES.has(task.status);
+	return (
+		<div className="flex items-start gap-2 min-w-0">
+			<DenteButton
+				variant={isOpen ? "secondary" : "ghost"}
+				size="sm"
+				className={`!w-7 !h-7 !min-w-[28px] !p-0 shrink-0 ${!isOpen ? "text-[var(--ok-fg)]" : ""}`}
+				data-testid={`btn-complete-checkbox-${task.id}`}
+				aria-label={isOpen ? "Отметить выполненной" : "Задача выполнена"}
+				onClick={() => {
+					if (isOpen) void onCompleteTask(task.id);
+				}}
+				leftIcon={!isOpen ? <Check className="w-3.5 h-3.5" strokeWidth={2.5} /> : undefined}
+			/>
+			<div className="min-w-0 flex-1">
+				<span className={`truncate block ${!isOpen ? "line-through text-[var(--ink-muted)]" : "font-medium text-[var(--ink)]"}`}>
+					{task.title}
+				</span>
+				{task.description ? (
+					<span className="ops-note break-words block mt-0.5 text-xs">
+						{task.description}
+					</span>
+				) : null}
+			</div>
+		</div>
+	);
+};
+
+export const TaskCompletionActionCell: React.FC<ClinicalTasksDesktopTableRowProps> = ({
+	task,
+	completingTaskId,
+	onCompleteTask,
+}) => {
+	const isOpen = OPEN_STATUSES.has(task.status);
+	const isCurrentCompleting = completingTaskId === task.id;
+	if (!isOpen) {
+		return (
+			<span className="text-xs text-[var(--ink-muted)] inline-flex items-center gap-1.5">
+				<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.75} />
+				<span>Выполнена</span>
+			</span>
+		);
+	}
+	return (
+		<DenteButton
+			variant="secondary"
+			size="sm"
+			data-testid={`btn-complete-task-${task.id}`}
+			onClick={() => void onCompleteTask(task.id)}
+			title="Завершить задачу"
+			leftIcon={<Check className="w-3.5 h-3.5" strokeWidth={1.75} />}
+		>
+			{isCurrentCompleting ? "Завершаю…" : "Выполнено"}
+		</DenteButton>
+	);
+};
 
 export const ClinicalTasksDesktopTableRow: React.FC<ClinicalTasksDesktopTableRowProps> = ({
 	task,
@@ -20,71 +82,26 @@ export const ClinicalTasksDesktopTableRow: React.FC<ClinicalTasksDesktopTableRow
 }) => {
 	const isOpen = OPEN_STATUSES.has(task.status);
 	const badge = getDeadlineBadge(task.dueAt);
-	const isCurrentCompleting = completingTaskId === task.id;
 
 	return (
-		<tr
+		<div
 			data-testid={`task-row-${task.id}`}
-			className={isOpen && badge.isOverdue ? "tasks-overdue-row" : undefined}
+			className={`flex items-center justify-between gap-3 py-2 ${isOpen && badge.isOverdue ? "tasks-overdue-row" : ""}`}
 		>
-			<td className="ops-strong min-w-0" data-label="Задача" style={{ maxWidth: "380px" }}>
-				<div style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem" }}>
-					<button
-						type="button"
-						className={`task-complete-toggle ${!isOpen ? "task-complete-toggle--completed" : ""}`}
-						data-testid={`btn-complete-checkbox-${task.id}`}
-						aria-label={isOpen ? "Отметить выполненной" : "Задача выполнена"}
-						onClick={() => {
-							if (isOpen) void onCompleteTask(task.id);
-						}}
-					>
-						{!isOpen ? <Check size={14} strokeWidth={3} /> : null}
-					</button>
-
-					<div style={{ minWidth: 0, flex: 1 }}>
-						<span className={`truncate block ${!isOpen ? "task-title-text--completed" : "task-title-text"}`}>
-							{task.title}
-						</span>
-						{task.description ? (
-							<span className="ops-note break-words block" style={{ marginTop: "0.2rem", fontSize: "0.78rem" }}>
-								{task.description}
-							</span>
-						) : null}
-					</div>
-				</div>
-			</td>
-
-			<td data-label="Срок">
-				<span className={`task-deadline-badge task-deadline-badge--${badge.tone}`}>
+			<TaskTitleCheckboxCell task={task} onCompleteTask={onCompleteTask} />
+			<div className="flex items-center gap-2 shrink-0">
+				<DenteBadge tone={badge.isOverdue ? "danger" : badge.tone === "warning" ? "warning" : "neutral"}>
 					{badge.label}
-				</span>
-			</td>
-
-			<td data-label="Статус">
-				<span className={`ops-state ${isOpen ? "ops-state--warn" : "ops-state--ok"}`} style={{ fontSize: "0.78rem" }}>
+				</DenteBadge>
+				<DenteBadge tone={isOpen ? "warning" : "success"}>
 					{STATUS_LABELS[task.status] ?? task.status}
-				</span>
-			</td>
-
-			<td data-label="Действие" style={{ textAlign: "right" }}>
-				{isOpen ? (
-					<button
-						type="button"
-						className="secondary-button task-action-btn"
-						data-testid={`btn-complete-task-${task.id}`}
-						onClick={() => void onCompleteTask(task.id)}
-						title="Завершить задачу"
-					>
-						<Check size={14} />
-						<span>{isCurrentCompleting ? "Завершаю…" : "Выполнено"}</span>
-					</button>
-				) : (
-					<span style={{ fontSize: "0.82rem", color: "var(--muted)", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-						<CheckCircle2 size={15} style={{ color: "var(--success, #10b981)" }} />
-						<span>Выполнена</span>
-					</span>
-				)}
-			</td>
-		</tr>
+				</DenteBadge>
+				<TaskCompletionActionCell
+					task={task}
+					completingTaskId={completingTaskId}
+					onCompleteTask={onCompleteTask}
+				/>
+			</div>
+		</div>
 	);
 };

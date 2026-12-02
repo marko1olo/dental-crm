@@ -1,3 +1,5 @@
+import { DenteButton } from "../../ui";
+
 export type CampaignAudienceFilterProps = {
 	scope: "service" | "marketing";
 	setScope: (scope: "service" | "marketing") => void;
@@ -17,24 +19,33 @@ export function CampaignQuickPresets({ onApplyPreset }: { onApplyPreset: Campaig
 	return (
 		<div className="quick-chips-row mb-2" role="toolbar" aria-label="Быстрый выбор для врача">
 			<span className="ops-note">Быстрый выбор:</span>
-			<button
-				type="button" className="quick-chip" data-testid="preset-recall-6m"
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				data-testid="preset-recall-6m"
 				onClick={() => onApplyPreset({ title: "Приглашение на плановый профосмотр (6 мес.)", scope: "service", months: "6", excludeBooked: true })}
 			>
 				Профосмотр 6 мес.
-			</button>
-			<button
-				type="button" className="quick-chip" data-testid="preset-recall-12m"
+			</DenteButton>
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				data-testid="preset-recall-12m"
 				onClick={() => onApplyPreset({ title: "Приглашение на контрольный осмотр (12 мес.)", scope: "service", months: "12", excludeBooked: true })}
 			>
 				Профосмотр 12 мес.
-			</button>
-			<button
-				type="button" className="quick-chip" data-testid="preset-hygiene-3m"
+			</DenteButton>
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				data-testid="preset-hygiene-3m"
 				onClick={() => onApplyPreset({ title: "Плановый осмотр и гигиена (3 мес.)", scope: "service", months: "3", excludeBooked: true })}
 			>
 				Гигиена 3 мес.
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

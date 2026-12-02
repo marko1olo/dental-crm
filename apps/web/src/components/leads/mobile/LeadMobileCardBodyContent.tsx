@@ -7,6 +7,7 @@
 import { ChevronRight, Phone, UserCheck } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadMobileCardBodyContentProps {
 	lead: Lead;
@@ -42,33 +43,21 @@ export const LeadMobileCardBodyContent: React.FC<
 
 			{lead.existingPatient && (
 				<div className="mt-1" onClick={(e) => e.stopPropagation()}>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							if (onOpenPatientCard)
 								onOpenPatientCard(lead.existingPatient!.id);
 						}}
-						className="leads-mobile-existing-patient"
-						style={{
-							cursor: "pointer",
-							background: "var(--amber-soft, rgba(245, 158, 11, 0.15))",
-							color: "var(--amber-dark, var(--ink))",
-							border: "1px solid var(--amber, #f59e0b)",
-							borderRadius: 6,
-							padding: "3px 8px",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: 5,
-							fontSize: 11,
-							fontWeight: 600,
-						}}
+						leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--amber)]" />}
+						className="leads-mobile-existing-patient !bg-[var(--amber-soft,rgba(245,158,11,0.15))] !border-[var(--amber,#f59e0b)] !text-[var(--ink)] text-[11px] font-semibold"
 						title={`Открыть карту постоянного пациента: ${lead.existingPatient.fullName}`}
 						data-testid={`mobile-lead-existing-patient-btn-${lead.id}`}
 					>
-						<UserCheck size={12} className="text-[var(--amber)]" />
-						<span>Повторный пациент: {lead.existingPatient.fullName}</span>
-					</button>
+						Повторный пациент: {lead.existingPatient.fullName}
+					</DenteButton>
 				</div>
 			)}
 

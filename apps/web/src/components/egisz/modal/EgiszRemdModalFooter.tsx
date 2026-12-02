@@ -6,6 +6,7 @@
 import React from "react";
 import { CheckCircle2, Clock, Printer, Send } from "lucide-react";
 import type { EgiszHubActiveDocType } from "./modalTypes";
+import { DenteButton } from "../../ui";
 
 export interface EgiszRemdModalFooterProps {
 	activeDocType: EgiszHubActiveDocType;
@@ -33,86 +34,47 @@ export const EgiszRemdModalFooter: React.FC<EgiszRemdModalFooterProps> = ({
 		: "Сформировать и отправить в налоговую";
 
 	return (
-		<footer
-			style={{
-				padding: "0.875rem 1.25rem",
-				background: "var(--paper-strong)",
-				borderTop: "1px solid var(--line)",
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "space-between",
-				flexWrap: "wrap",
-				gap: "0.5rem",
-			}}
-		>
-			<div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-				<button
-					type="button"
+		<footer className="px-5 py-3.5 bg-[var(--paper-soft)]/60 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+			<div className="flex flex-wrap items-center gap-2">
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onPrint}
-					className="egisz-btn sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.9rem",
-						fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer",
-					}}
+					leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Printer size={16} />
 					Печать бланка
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onValidateCdaXml}
-					className="egisz-btn sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.35rem", padding: "0.45rem 0.9rem",
-						fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "var(--paper)", color: "var(--teal, #0d9488)", cursor: "pointer",
-					}}
+					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
 				>
-					<CheckCircle2 size={16} />
-					Валидация пакета
-				</button>
+					Проверка пакета
+				</DenteButton>
 			</div>
 
-			<div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-				<button
-					type="button"
+			<div className="flex flex-wrap items-center gap-2">
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onQueueDeferred}
-					className="egisz-btn sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.9rem",
-						fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "var(--paper)", color: "var(--ink)", cursor: "pointer",
-					}}
+					leftIcon={<Clock className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Clock size={15} />
 					Отложить отправку
-				</button>
-				<button
-					type="button"
-					onClick={onClose}
-					className="egisz-btn sm"
-					style={{
-						padding: "0.45rem 1rem", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px",
-						border: "1px solid var(--line)", background: "transparent", color: "var(--ink)", cursor: "pointer",
-					}}
-				>
-					Закрыть
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton variant="ghost" size="md" onClick={onClose}>
+					Отмена
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="md"
+					loading={isSending}
 					onClick={onSendToRegistry}
-					className="egisz-btn egisz-btn-primary sm"
-					style={{
-						display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.45rem 1.25rem",
-						fontSize: "0.8125rem", fontWeight: 700, borderRadius: "6px",
-						background: "var(--primary, #0ea5e9)", color: "var(--paper, #ffffff)", border: "none",
-						cursor: isSending ? "wait" : "pointer",
-					}}
+					leftIcon={<Send className="w-4 h-4" strokeWidth={1.75} />}
 				>
-					<Send size={16} />
 					{sendLabel}
-				</button>
+				</DenteButton>
 			</div>
 		</footer>
 	);

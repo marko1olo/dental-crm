@@ -8,6 +8,7 @@ import React from "react";
 import { Compass, RefreshCw } from "lucide-react";
 import type { AdvertisingChannelMetric } from "@dental/shared";
 import { MarketingSourceCard } from "./MarketingSourceCard";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingSourcesCardsGridProps {
 	readonly metrics: readonly AdvertisingChannelMetric[];
@@ -25,15 +26,15 @@ export function MarketingSourcesCardsGrid({ metrics, onSyncWithCrm }: MarketingS
 					</h3>
 				</div>
 				{onSyncWithCrm && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onSyncWithCrm}
-						className="secondary-button h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
 						title="Пересчитать выручку по кассовым чекам"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
 					>
-						<RefreshCw className="w-3.5 h-3.5 shrink-0" />
-						<span>Сверить с кассовыми чеками</span>
-					</button>
+						Сверить с кассовыми чеками
+					</DenteButton>
 				)}
 			</div>
 
