@@ -13,11 +13,9 @@
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadContext } from "../accessGuard.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import { withTenantReadCtx } from "../db/rls.js";
 import { appointments, clinics, users } from "../db/schema.js";
-import { enforcePermissionWhenStaffKnown } from "../security/permissions.js";
 import { replyBadRequest } from "./routeErrors.js";
 import {
 	findWaitlistMatches,
@@ -51,68 +49,57 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 	 * Неявка (no_show) считается тем же освободившимся окном: время потеряно
 	 * одинаково, независимо от того, предупредил пациент или нет.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule/freed-slots",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "schedule.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ tx, organizationId, request, reply }) => {
 			try {
-				const context = await requireClinicalReadContext(
-					request,
-					reply,
-					"freed slots",
-				);
-				if (!context) return;
-				if (!enforcePermissionWhenStaffKnown(request, reply, "schedule.read"))
-					return;
-
 				const now = new Date();
 				const horizonDays = 30;
 				const horizon = new Date(
 					now.getTime() + horizonDays * 24 * 60 * 60 * 1000,
 				);
 
-				const { timeZone, rows, waitlistRows } = await withTenantReadCtx(
-					context.organizationId,
-					async (tx) => {
-						const [clinic] = await tx
-							.select({ timezone: clinics.timezone })
-							.from(clinics)
-							.where(eq(clinics.organizationId, context.organizationId))
-							.limit(1);
-						const resolvedTimeZone = clinic?.timezone ?? "Europe/Samara";
+				const [clinic] = await tx
+					.select({ timezone: clinics.timezone })
+					.from(clinics)
+					.where(eq(clinics.organizationId, organizationId))
+					.limit(1);
+				const timeZone = clinic?.timezone ?? "Europe/Samara";
 
-						const matchedRows = await tx
-							.select({
-								appointmentId: appointments.id,
-								startsAt: appointments.startsAt,
-								endsAt: appointments.endsAt,
-								status: appointments.status,
-								doctorUserId: appointments.doctorUserId,
-								doctorName: users.fullName,
-							})
-							.from(appointments)
-							.leftJoin(users, eq(users.id, appointments.doctorUserId))
-							.where(
-								and(
-									eq(appointments.organizationId, context.organizationId),
-									inArray(appointments.status, ["cancelled", "no_show"]),
-									// Только будущее: прошедшее окно предлагать некому.
-									gt(appointments.startsAt, now),
-									lte(appointments.startsAt, horizon),
-								),
-							)
-							.orderBy(appointments.startsAt)
-							.limit(200);
+				const rows = await tx
+					.select({
+						appointmentId: appointments.id,
+						startsAt: appointments.startsAt,
+						endsAt: appointments.endsAt,
+						status: appointments.status,
+						doctorUserId: appointments.doctorUserId,
+						doctorName: users.fullName,
+					})
+					.from(appointments)
+					.leftJoin(users, eq(users.id, appointments.doctorUserId))
+					.where(
+						and(
+							eq(appointments.organizationId, organizationId),
+							inArray(appointments.status, ["cancelled", "no_show"]),
+							// Только будущее: прошедшее окно предлагать некому.
+							gt(appointments.startsAt, now),
+							lte(appointments.startsAt, horizon),
+						),
+					)
+					.orderBy(appointments.startsAt)
+					.limit(200);
 
-						const activeWaitlist =
-							matchedRows.length > 0
-								? await loadActiveWaitlistRows(tx, context.organizationId)
-								: [];
-
-						return { timeZone: resolvedTimeZone, rows: matchedRows, waitlistRows: activeWaitlist };
-					},
-				);
+				const waitlistRows =
+					rows.length > 0
+						? await loadActiveWaitlistRows(tx, organizationId)
+						: [];
 
 				/*
 				 * Кандидаты считаются сразу для каждого окна на одном наборе записей листа ожидания.
@@ -131,7 +118,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 					const report = matchWaitlistRowsToSlot(
 						waitlistRows,
 						{
-							organizationId: context.organizationId,
+							organizationId,
 							startsAt: row.startsAt,
 							endsAt: row.endsAt,
 							doctorUserId: row.doctorUserId,
@@ -180,18 +167,14 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/appointments/:appointmentId/waitlist-matches",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "schedule.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
 			try {
-				const context = await requireClinicalReadContext(
-					request,
-					reply,
-					"waitlist matches",
-				);
-				if (!context) return;
-				if (!enforcePermissionWhenStaffKnown(request, reply, "schedule.read"))
-					return;
-
 				const parsedParams = waitlistMatchParamsSchema.safeParse(request.params);
 				if (!parsedParams.success) {
 					return badRequest(reply, "Некорректный идентификатор приёма (ожидается UUID).");
@@ -199,7 +182,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 				const { appointmentId } = parsedParams.data;
 
 				const { appointment, timeZone } = await withTenantReadCtx(
-					context.organizationId,
+					organizationId,
 					async (tx) => {
 						const [apptRow] = await tx
 							.select({
@@ -215,7 +198,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 							.where(
 								and(
 									eq(appointments.id, appointmentId),
-									eq(appointments.organizationId, context.organizationId),
+									eq(appointments.organizationId, organizationId),
 								),
 							)
 							.limit(1);
@@ -223,7 +206,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 						const [clinic] = await tx
 							.select({ timezone: clinics.timezone })
 							.from(clinics)
-							.where(eq(clinics.organizationId, context.organizationId))
+							.where(eq(clinics.organizationId, organizationId))
 							.limit(1);
 
 						return {
@@ -263,7 +246,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 				}
 
 				const report = await findWaitlistMatches({
-					organizationId: context.organizationId,
+					organizationId,
 					startsAt: appointment.startsAt,
 					endsAt: appointment.endsAt,
 					doctorUserId: appointment.doctorUserId,

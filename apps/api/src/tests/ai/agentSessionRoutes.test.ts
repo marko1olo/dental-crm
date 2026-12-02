@@ -11,6 +11,9 @@
 import assert from "node:assert/strict";
 import { describe, it, before, after } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
+import { inArray } from "drizzle-orm";
+import { withSuperuserBypass } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
 import { registerAgentRoutes } from "../../routes/agentRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
@@ -20,20 +23,36 @@ describe("Agent Session & Dialogue History Routes", () => {
 	let server: FastifyInstance;
 	const orgIdA = "11111111-1111-4111-8111-111111111111";
 	const orgIdB = "22222222-2222-4222-8222-222222222222";
+	const unknownOrgId = "33333333-3333-4333-8333-333333333333";
 	let tokenA: string;
 	let tokenB: string;
+	let unknownToken: string;
 
 	before(async () => {
+		await withSuperuserBypass(async (tx) => {
+			await tx
+				.insert(organizations)
+				.values([
+					{ id: orgIdA, name: "Agent Session Test Clinic A" },
+					{ id: orgIdB, name: "Agent Session Test Clinic B" },
+				])
+				.onConflictDoNothing({ target: organizations.id });
+		});
+
 		server = Fastify({ logger: false });
 		await server.register(registerAgentRoutes);
 		await server.ready();
 
 		tokenA = signToken({ organizationId: orgIdA, role: "clinic" }, authTokenSecret(), 3600);
 		tokenB = signToken({ organizationId: orgIdB, role: "clinic" }, authTokenSecret(), 3600);
+		unknownToken = signToken({ organizationId: unknownOrgId, role: "clinic" }, authTokenSecret(), 3600);
 	});
 
 	after(async () => {
 		await server.close();
+		await withSuperuserBypass(async (tx) => {
+			await tx.delete(organizations).where(inArray(organizations.id, [orgIdA, orgIdB]));
+		});
 	});
 
 	it("1. Rejects unauthenticated requests to /api/agent/sessions with 401", async () => {
@@ -237,5 +256,18 @@ describe("Agent Session & Dialogue History Routes", () => {
 		});
 		assert.equal(crossDelRes.statusCode, 200);
 		assert.equal(crossDelRes.json().deleted, false);
+	});
+
+	it("7. Fails closed (no fake 201 ok:true RAM fallback) when PG18 persistence fails", async () => {
+		const failedCreateRes = await server.inject({
+			method: "POST",
+			url: "/api/agent/sessions",
+			headers: { [CLINIC_TOKEN_HEADER]: unknownToken },
+			payload: { title: "Несуществующая клиника" },
+		});
+		assert.ok(
+			failedCreateRes.statusCode >= 500,
+			`Expected 500 on PG18 FK failure instead of fake 201 fallback, got ${failedCreateRes.statusCode}: ${failedCreateRes.body}`,
+		);
 	});
 });

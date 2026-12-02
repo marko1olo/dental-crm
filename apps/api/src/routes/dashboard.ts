@@ -14,7 +14,21 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/dashboard",
-		permission: "public",
+		permission: {
+			anyOf: [
+				"analytics.read",
+				"clinical.read",
+				"patients.read",
+				"schedule.read",
+				"finance.read",
+				"settings.read",
+			],
+		},
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
 		handler: async ({ request, reply }) => {
 			// БЫЛО: без токена orgId молча становился "00000000-...-0001", и любой
 			// анонимный запрос получал финансовую сводку демо-организации. Плюс секрет

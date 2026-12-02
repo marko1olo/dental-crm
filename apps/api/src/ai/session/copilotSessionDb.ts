@@ -5,7 +5,7 @@
  */
 
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { copilotSessions } from "../../db/schema/copilot.js";
 import {
 	type CopilotSessionRecord,
@@ -19,12 +19,13 @@ import {
  */
 export async function createSessionInDb(
 	params: CreateSessionParams,
+	existingTx?: TenantDb,
 ): Promise<CopilotSessionRecord> {
 	const sessionId = ensureValidUuid(params.id);
 	const orgId = params.organizationId;
 	const now = new Date();
 
-	return await withTenantCtx(orgId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<CopilotSessionRecord> => {
 		const [inserted] = await tx
 			.insert(copilotSessions)
 			.values({
@@ -69,7 +70,9 @@ export async function createSessionInDb(
 			createdAt: row.createdAt,
 			updatedAt: row.updatedAt,
 		};
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantWriteCtx(orgId, execute);
 }
 
 /**
@@ -78,12 +81,13 @@ export async function createSessionInDb(
 export async function getSessionFromDb(
 	sessionId: string,
 	organizationId: string,
+	existingTx?: TenantDb,
 ): Promise<CopilotSessionRecord | null> {
 	if (!UUID_REGEX.test(sessionId)) {
 		return null;
 	}
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<CopilotSessionRecord | null> => {
 		const rows = await tx
 			.select()
 			.from(copilotSessions)
@@ -108,7 +112,9 @@ export async function getSessionFromDb(
 			createdAt: row.createdAt,
 			updatedAt: row.updatedAt,
 		};
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantReadCtx(organizationId, execute);
 }
 
 /**
@@ -118,15 +124,19 @@ export async function getOrCreateSessionInDb(
 	sessionId: string,
 	organizationId: string,
 	defaults?: Partial<CreateSessionParams>,
+	existingTx?: TenantDb,
 ): Promise<CopilotSessionRecord> {
-	return await createSessionInDb({
-		id: sessionId,
-		organizationId,
-		userId: defaults?.userId,
-		patientId: defaults?.patientId,
-		activeView: defaults?.activeView,
-		summary: defaults?.summary,
-	});
+	return await createSessionInDb(
+		{
+			id: sessionId,
+			organizationId,
+			userId: defaults?.userId,
+			patientId: defaults?.patientId,
+			activeView: defaults?.activeView,
+			summary: defaults?.summary,
+		},
+		existingTx,
+	);
 }
 
 /**
@@ -141,14 +151,15 @@ export async function updateSessionInDb(
 		patientId?: string | null | undefined;
 		userId?: string | null | undefined;
 	},
+	existingTx?: TenantDb,
 ): Promise<CopilotSessionRecord | null> {
 	if (!UUID_REGEX.test(sessionId)) {
 		return null;
 	}
 
 	const now = new Date();
-	return await withTenantCtx(organizationId, async (tx) => {
-		const setFields: Record<string, unknown> = {
+	const execute = async (tx: TenantDb): Promise<CopilotSessionRecord | null> => {
+		const setFields: Partial<typeof copilotSessions.$inferInsert> = {
 			updatedAt: now,
 		};
 
@@ -188,7 +199,9 @@ export async function updateSessionInDb(
 			createdAt: row.createdAt,
 			updatedAt: row.updatedAt,
 		};
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantWriteCtx(organizationId, execute);
 }
 
 /**
@@ -197,12 +210,13 @@ export async function updateSessionInDb(
 export async function deleteSessionFromDb(
 	sessionId: string,
 	organizationId: string,
+	existingTx?: TenantDb,
 ): Promise<boolean> {
 	if (!UUID_REGEX.test(sessionId)) {
 		return false;
 	}
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<boolean> => {
 		const result = await tx
 			.delete(copilotSessions)
 			.where(
@@ -214,7 +228,9 @@ export async function deleteSessionFromDb(
 			.returning({ id: copilotSessions.id });
 
 		return result.length > 0;
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantWriteCtx(organizationId, execute);
 }
 
 /**
@@ -228,11 +244,12 @@ export async function listSessionsFromDb(
 		limit?: number | undefined;
 		offset?: number | undefined;
 	},
+	existingTx?: TenantDb,
 ): Promise<CopilotSessionRecord[]> {
 	const limit = Math.min(options?.limit ?? 50, 100);
 	const offset = options?.offset ?? 0;
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<CopilotSessionRecord[]> => {
 		const conditions = [eq(copilotSessions.organizationId, organizationId)];
 
 		if (options?.userId && UUID_REGEX.test(options.userId)) {
@@ -260,5 +277,7 @@ export async function listSessionsFromDb(
 			createdAt: r.createdAt,
 			updatedAt: r.updatedAt,
 		}));
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantReadCtx(organizationId, execute);
 }

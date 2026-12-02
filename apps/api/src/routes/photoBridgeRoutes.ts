@@ -9,7 +9,7 @@ import multipart from "@fastify/multipart";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { isDemoShowcaseMode, requireResolvedOrganizationId } from "../accessGuard.js";
+import { isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode } from "../security/bypass.js";
 import {
 	definePublicRoute,
 	defineStreamRoute,
@@ -307,10 +307,12 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/photo-bridge/session",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId: orgId, request, reply }) => {
 
 		const parseResult = createSessionSchema.safeParse(request.body);
 		if (!parseResult.success) {
@@ -890,10 +892,13 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/photo-bridge/poll/:token",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = await requireResolvedOrganizationId(request, reply, "photo bridge poll");
-		if (!orgId) return;
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ organizationId: orgId, request, reply }) => {
 
 		const paramParse = tokenParamSchema.safeParse(request.params);
 		if (!paramParse.success) {

@@ -10,11 +10,6 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	createAiRecognitionJobInDb,
@@ -22,7 +17,6 @@ import {
 } from "../../db/aiQuery.js";
 import { getImagingStudyById } from "../../db/imagingQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
 import { registerClinicalAiRoutes } from "./clinicalAiRoutes.js";
 
 const aiRecognitionValidationMessage =
@@ -45,27 +39,24 @@ function sendAiRecognitionScopeError(
 	});
 }
 
+const AI_RECOGNITION_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const AI_RECOGNITION_READ_AUTH = {
+	...AI_RECOGNITION_AUTH,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
 export async function registerRecognitionRoutes(app: FastifyInstance): Promise<void> {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/ai/recognition-jobs",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["clinical.read", "workstation.read"] },
+		authOptions: AI_RECOGNITION_READ_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalReadAccess(
-						request,
-						reply,
-						"ai recognition jobs",
-					))
-				)
-					return;
-				const orgId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"ai recognition jobs",
-				);
-				if (!orgId) return;
 				return z
 					.array(aiRecognitionJobSchema)
 					.parse(await listAiRecognitionJobsFromDb(orgId));
@@ -82,23 +73,10 @@ export async function registerRecognitionRoutes(app: FastifyInstance): Promise<v
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/ai/recognition-jobs",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["clinical.write", "workstation.write", "settings.write"] },
+		authOptions: AI_RECOGNITION_AUTH,
+		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalMutationAccess(
-						request,
-						reply,
-						"ai recognition job create",
-					))
-				)
-					return;
-				const orgId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"ai recognition job create",
-				);
-				if (!orgId) return;
 				const parsedInput = createAiRecognitionJobSchema.safeParse(request.body);
 				if (!parsedInput.success) {
 					return reply.code(400).send({
@@ -107,7 +85,7 @@ export async function registerRecognitionRoutes(app: FastifyInstance): Promise<v
 					});
 				}
 				const input = parsedInput.data;
-				const createResult = await withTenantWriteCtx(orgId, async (tx) => {
+				const scopeResult = await runReadTx(async (tx) => {
 					const patient = input.patientId
 						? await getPatientByIdFromDb(orgId, input.patientId, tx)
 						: null;
@@ -135,25 +113,29 @@ export async function registerRecognitionRoutes(app: FastifyInstance): Promise<v
 							message: aiRecognitionStudyPatientMismatchMessage,
 						};
 					}
-					const job = await createAiRecognitionJobInDb(orgId, {
-						...input,
-						patientId:
+					return {
+						kind: "ok" as const,
+						resolvedPatientId:
 							patient?.id ?? imagingStudy?.patientId ?? input.patientId ?? null,
-					});
-					return { kind: "ok" as const, job };
+					};
 				});
 
-				if (createResult.kind === "error") {
+				if (scopeResult.kind === "error") {
 					return sendAiRecognitionScopeError(
 						reply,
-						createResult.statusCode,
-						createResult.message,
+						scopeResult.statusCode,
+						scopeResult.message,
 					);
 				}
 
+				const job = await createAiRecognitionJobInDb(orgId, {
+					...input,
+					patientId: scopeResult.resolvedPatientId,
+				});
+
 				return reply
 					.code(201)
-					.send(aiRecognitionJobResponseSchema.parse({ job: createResult.job }));
+					.send(aiRecognitionJobResponseSchema.parse({ job }));
 			} catch (error: unknown) {
 				request.log.error(error);
 				return reply.status(500).send({

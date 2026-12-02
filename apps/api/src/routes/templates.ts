@@ -1,14 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	resolveOrganizationId,
-} from "../accessGuard.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { protocolTemplates } from "../db/schema.js";
 import {
@@ -162,15 +161,27 @@ const templateCreateBodySchema = z
 	})
 	.strict();
 
+const templateIdParamsSchema = z
+	.object({
+		id: z.string(),
+	})
+	.strict();
+
 export default async function registerTemplateRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/templates",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			if (!(await requireClinicalReadAccess(req, reply, "read templates")))
-				return;
-
+		permission: { anyOf: ["clinical.read", "settings.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+			missingOrgPayload: {
+				error: "OrgRequired",
+				message: TEMPLATES_CLINIC_UNKNOWN_LIST_MESSAGE,
+			},
+		},
+		handler: async ({ tx, organizationId: orgId, request: req, reply }) => {
 			const identity = getRequestIdentity(req);
 			const staffRole = identity.role ?? req.user?.role ?? null;
 			if (staffRole) {
@@ -185,20 +196,11 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 				}
 			}
 
-			const orgId = await resolveOrganizationId(req);
-			if (!orgId)
-				return reply.code(403).send({
-					error: "OrgRequired",
-					message: TEMPLATES_CLINIC_UNKNOWN_LIST_MESSAGE,
-				});
-
 			const existing = (
-				await withTenantReadCtx(orgId, async (tx) =>
-					tx
-						.select()
-						.from(protocolTemplates)
-						.where(eq(protocolTemplates.organizationId, orgId)),
-				)
+				await tx
+					.select()
+					.from(protocolTemplates)
+					.where(eq(protocolTemplates.organizationId, orgId))
 			).map(mapProtocolTemplateToLegacy);
 
 			const templates =
@@ -208,13 +210,21 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/templates/:id",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			if (!(await requireClinicalReadAccess(req, reply, "read template"))) return;
-
+		permission: { anyOf: ["clinical.read", "settings.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+			missingOrgPayload: {
+				error: "OrgRequired",
+				message: TEMPLATES_CLINIC_UNKNOWN_ONE_MESSAGE,
+			},
+		},
+		paramsSchema: templateIdParamsSchema,
+		handler: async ({ tx, organizationId: orgId, params, request: req, reply }) => {
 			const identity = getRequestIdentity(req);
 			const staffRole = identity.role ?? req.user?.role ?? null;
 			if (staffRole) {
@@ -229,14 +239,7 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 				}
 			}
 
-			const { id } = req.params as { id: string };
-			const orgId = await resolveOrganizationId(req);
-			if (!orgId)
-				return reply.code(403).send({
-					error: "OrgRequired",
-					message: TEMPLATES_CLINIC_UNKNOWN_ONE_MESSAGE,
-				});
-
+			const { id } = params;
 			if (!TEMPLATE_UUID_PATTERN.test(id)) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -244,17 +247,15 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const [templateRow] = await withTenantReadCtx(orgId, async (tx) =>
-				tx
-					.select()
-					.from(protocolTemplates)
-					.where(
-						and(
-							eq(protocolTemplates.id, id),
-							eq(protocolTemplates.organizationId, orgId),
-						),
+			const [templateRow] = await tx
+				.select()
+				.from(protocolTemplates)
+				.where(
+					and(
+						eq(protocolTemplates.id, id),
+						eq(protocolTemplates.organizationId, orgId),
 					),
-			);
+				);
 
 			if (!templateRow)
 				return reply
@@ -264,20 +265,20 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/templates",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			if (!(await requireClinicalMutationAccess(req, reply, "create template")))
-				return;
-			const orgId = await resolveOrganizationId(req);
-			if (!orgId)
-				return reply.code(403).send({
-					error: "OrgRequired",
-					message: TEMPLATES_CLINIC_UNKNOWN_CREATE_MESSAGE,
-				});
-
+		permission: { anyOf: ["clinical.write", "settings.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			missingOrgPayload: {
+				error: "OrgRequired",
+				message: TEMPLATES_CLINIC_UNKNOWN_CREATE_MESSAGE,
+			},
+		},
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request: req, reply }) => {
 			const parsedBody = templateCreateBodySchema.safeParse(req.body ?? {});
 			if (!parsedBody.success) {
 				return reply.code(400).send({
@@ -296,26 +297,24 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 			const str = (v: unknown): string | undefined =>
 				typeof v === "string" ? v : undefined;
 
-			const [inserted] = await withTenantWriteCtx(orgId, async (tx) =>
-				tx
-					.insert(protocolTemplates)
-					.values({
-						organizationId: orgId,
-						title,
-						visitReason: str(parsedBody.data.category) || "",
-						specialty: resolveTemplateSpecialty(parsedBody.data.specialty),
-						complaintPrompt: str(parsedBody.data.prefilledAnamnesis) || "",
-						objectiveTemplate: str(parsedBody.data.prefilledObjective) || "",
-						treatmentPlanTemplate: str(parsedBody.data.prefilledTreatment) || "",
-						diagnosisHints: parsedBody.data.defaultIcd10 ? [String(parsedBody.data.defaultIcd10)] : [],
-						defaultDurationMinutes: 30,
-						requiredDocuments: [],
-						suggestedImaging: [],
-						safetyWarnings: [],
-						updatedAt: new Date(),
-					})
-					.returning(),
-			);
+			const [inserted] = await tx
+				.insert(protocolTemplates)
+				.values({
+					organizationId: orgId,
+					title,
+					visitReason: str(parsedBody.data.category) || "",
+					specialty: resolveTemplateSpecialty(parsedBody.data.specialty),
+					complaintPrompt: str(parsedBody.data.prefilledAnamnesis) || "",
+					objectiveTemplate: str(parsedBody.data.prefilledObjective) || "",
+					treatmentPlanTemplate: str(parsedBody.data.prefilledTreatment) || "",
+					diagnosisHints: parsedBody.data.defaultIcd10 ? [String(parsedBody.data.defaultIcd10)] : [],
+					defaultDurationMinutes: 30,
+					requiredDocuments: [],
+					suggestedImaging: [],
+					safetyWarnings: [],
+					updatedAt: new Date(),
+				})
+				.returning();
 
 			if (!inserted) {
 				return reply.code(500).send({
@@ -329,21 +328,22 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/templates/:id",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			if (!(await requireClinicalMutationAccess(req, reply, "delete template")))
-				return;
-			const { id } = req.params as { id: string };
-			const orgId = await resolveOrganizationId(req);
-			if (!orgId)
-				return reply.code(403).send({
-					error: "OrgRequired",
-					message: TEMPLATES_CLINIC_UNKNOWN_DELETE_MESSAGE,
-				});
-
+		permission: { anyOf: ["clinical.write", "settings.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			missingOrgPayload: {
+				error: "OrgRequired",
+				message: TEMPLATES_CLINIC_UNKNOWN_DELETE_MESSAGE,
+			},
+		},
+		idempotency: "exempt_idempotent_put_or_delete",
+		paramsSchema: templateIdParamsSchema,
+		handler: async ({ tx, organizationId: orgId, params, reply }) => {
+			const { id } = params;
 			if (!TEMPLATE_UUID_PATTERN.test(id)) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -351,34 +351,29 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const deletedOutcome = await withTenantWriteCtx(orgId, async (tx) => {
-				const [template] = await tx
-					.select()
-					.from(protocolTemplates)
-					.where(
-						and(
-							eq(protocolTemplates.id, id),
-							eq(protocolTemplates.organizationId, orgId),
-						),
-					);
+			const [template] = await tx
+				.select()
+				.from(protocolTemplates)
+				.where(
+					and(
+						eq(protocolTemplates.id, id),
+						eq(protocolTemplates.organizationId, orgId),
+					),
+				);
 
-				if (!template) return false;
-
-				await tx
-					.delete(protocolTemplates)
-					.where(
-						and(
-							eq(protocolTemplates.id, id),
-							eq(protocolTemplates.organizationId, orgId),
-						),
-					);
-				return true;
-			});
-
-			if (!deletedOutcome)
+			if (!template)
 				return reply
 					.code(404)
 					.send({ error: "NotFound", message: TEMPLATE_NOT_FOUND_MESSAGE });
+
+			await tx
+				.delete(protocolTemplates)
+				.where(
+					and(
+						eq(protocolTemplates.id, id),
+						eq(protocolTemplates.organizationId, orgId),
+					),
+				);
 
 			return reply.send({ success: true });
 		},
@@ -387,17 +382,16 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/templates/seed",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			if (!(await requireClinicalMutationAccess(req, reply, "seed templates")))
-				return;
-			const orgId = await resolveOrganizationId(req);
-			if (!orgId)
-				return reply.code(403).send({
-					error: "OrgRequired",
-					message: TEMPLATES_CLINIC_UNKNOWN_SEED_MESSAGE,
-				});
-
+		permission: { anyOf: ["clinical.write", "settings.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			missingOrgPayload: {
+				error: "OrgRequired",
+				message: TEMPLATES_CLINIC_UNKNOWN_SEED_MESSAGE,
+			},
+		},
+		handler: async ({ organizationId: orgId, reply }) => {
 			await ensureClinicalTemplatesSeeded(orgId);
 			const templates = await withTenantReadCtx(orgId, async (tx) =>
 				tx

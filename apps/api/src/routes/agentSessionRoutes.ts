@@ -15,7 +15,6 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq, exists, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
-import { withSavepoint } from "../db/rls.js";
 import { copilotMessages, copilotSessions } from "../db/schema/copilot.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
@@ -172,26 +171,11 @@ const sessionMessagesQuerySchema = z
 	})
 	.strict();
 
-function getMemorySessions(
-	orgId: string,
-	query: { patientId?: string | undefined; q?: string | undefined; limit: number; offset: number },
-): MemorySession[] {
-	const needle = query.q?.trim().toLowerCase();
-	return fallbackSessions
-		.values()
-		.filter((s) => s.organizationId === orgId)
-		.filter((s) => !query.patientId || s.patientId === query.patientId)
-		.filter((s) => {
-			if (!needle) return true;
-			if (s.summary && s.summary.toLowerCase().includes(needle)) return true;
-			if (s.activeView && s.activeView.toLowerCase().includes(needle)) return true;
-			if (s.id.toLowerCase().includes(needle)) return true;
-			const msgs = fallbackMessages.get(s.id) || [];
-			return msgs.some((m) => m.content.toLowerCase().includes(needle));
-		})
-		.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-		.slice(query.offset, query.offset + query.limit);
-}
+const sessionIdParamsSchema = z
+	.object({
+		id: z.string(),
+	})
+	.strict();
 
 const SESSION_PREFIXES = [
 	"/api/agent/sessions",
@@ -218,96 +202,71 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 				}
 				const query = parseResult.data;
 
-				try {
-					let sessions: (CopilotSessionRecord | MemorySession)[];
-					const searchNeedle = query.q?.trim();
+				let sessions: CopilotSessionRecord[];
+				const searchNeedle = query.q?.trim();
 
-					if (searchNeedle) {
-						const pattern = `%${searchNeedle}%`;
-						const rows = await withSavepoint(tx, async (spTx) => {
-							const conditions = [
-								eq(copilotSessions.organizationId, organizationId),
-								or(
-									ilike(copilotSessions.summary, pattern),
-									ilike(copilotSessions.activeView, pattern),
-									sql`${copilotSessions.id}::text ILIKE ${pattern}`,
-									exists(
-										spTx
-											.select({ id: copilotMessages.id })
-											.from(copilotMessages)
-											.where(
-												and(
-													eq(copilotMessages.sessionId, copilotSessions.id),
-													ilike(copilotMessages.content, pattern),
-												),
-											),
+				if (searchNeedle) {
+					const pattern = `%${searchNeedle}%`;
+					const conditions = [
+						eq(copilotSessions.organizationId, organizationId),
+						or(
+							ilike(copilotSessions.summary, pattern),
+							ilike(copilotSessions.activeView, pattern),
+							sql`${copilotSessions.id}::text ILIKE ${pattern}`,
+							exists(
+								tx
+									.select({ id: copilotMessages.id })
+									.from(copilotMessages)
+									.where(
+										and(
+											eq(copilotMessages.sessionId, copilotSessions.id),
+											ilike(copilotMessages.content, pattern),
+										),
 									),
-								),
-							];
-							if (query.patientId) {
-								conditions.push(eq(copilotSessions.patientId, query.patientId));
-							}
-							if (principal.userId) {
-								conditions.push(eq(copilotSessions.userId, principal.userId));
-							}
-							return spTx
-								.select()
-								.from(copilotSessions)
-								.where(and(...conditions))
-								.orderBy(desc(copilotSessions.updatedAt))
-								.limit(query.limit)
-								.offset(query.offset);
-						});
-						sessions = rows.map((r) => ({
-							id: r.id,
-							organizationId: r.organizationId,
-							userId: r.userId,
-							patientId: r.patientId,
-							activeView: r.activeView,
-							summary: r.summary,
-							createdAt: r.createdAt,
-							updatedAt: r.updatedAt,
-						}));
-					} else {
-						sessions = await withSavepoint(tx, async () =>
-							listSessionsFromDb(organizationId, {
-								userId: principal.userId ?? undefined,
-								patientId: query.patientId,
-								limit: query.limit,
-								offset: query.offset,
-							}),
-						);
+							),
+						),
+					];
+					if (query.patientId) {
+						conditions.push(eq(copilotSessions.patientId, query.patientId));
 					}
-
-					const memSessions = getMemorySessions(organizationId, query);
-					if (memSessions.length > 0) {
-						const dbIds = new Set(sessions.map((s) => s.id));
-						for (const ms of memSessions) {
-							if (!dbIds.has(ms.id)) {
-								sessions.push(ms);
-							}
-						}
-						sessions.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+					if (principal.userId) {
+						conditions.push(eq(copilotSessions.userId, principal.userId));
 					}
-
-					return {
-						sessions,
-						data: sessions,
-						total: sessions.length,
-					};
-				} catch (err: unknown) {
-					request.log.warn(
-						{ err, organizationId },
-						"[agentSessionRoutes] DB listSessionsFromDb failed, falling back to memory store",
+					const rows = await tx
+						.select()
+						.from(copilotSessions)
+						.where(and(...conditions))
+						.orderBy(desc(copilotSessions.updatedAt))
+						.limit(query.limit)
+						.offset(query.offset);
+					sessions = rows.map((r) => ({
+						id: r.id,
+						organizationId: r.organizationId,
+						userId: r.userId,
+						patientId: r.patientId,
+						activeView: r.activeView,
+						summary: r.summary,
+						createdAt: r.createdAt,
+						updatedAt: r.updatedAt,
+					}));
+				} else {
+					sessions = await listSessionsFromDb(
+						organizationId,
+						{
+							userId: principal.userId ?? undefined,
+							patientId: query.patientId,
+							limit: query.limit,
+							offset: query.offset,
+						},
+						tx,
 					);
-					const memSessions = getMemorySessions(organizationId, query);
-					return {
-						sessions: memSessions,
-						data: memSessions,
-						total: memSessions.length,
-						fallback: true,
-					};
 				}
+
+				return {
+					sessions,
+					data: sessions,
+					total: sessions.length,
+				};
 			},
 		});
 
@@ -332,39 +291,19 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 				const sessionId = ensureValidUuid(body.id);
 				const summary = body.summary || body.title || "Новый клинический диалог";
 
-				try {
-					const session = await withSavepoint(tx, async () =>
-						createSessionInDb({
-							id: sessionId,
-							organizationId,
-							userId: principal.userId ?? null,
-							patientId: body.patientId ?? null,
-							activeView: body.activeView ?? "Одонтограмма",
-							summary,
-						}),
-					);
-
-					return reply.code(201).send({ ok: true, data: session, ...session });
-				} catch (err: unknown) {
-					request.log.error(
-						{ err, organizationId, sessionId },
-						"[agentSessionRoutes] DB createSessionInDb failed, persisting to memory store fallback",
-					);
-					const now = new Date();
-					const memSession: MemorySession = {
+				const session = await createSessionInDb(
+					{
 						id: sessionId,
 						organizationId,
 						userId: principal.userId ?? null,
 						patientId: body.patientId ?? null,
 						activeView: body.activeView ?? "Одонтограмма",
 						summary,
-						createdAt: now,
-						updatedAt: now,
-					};
-					saveFallbackSession(memSession);
+					},
+					tx,
+				);
 
-					return reply.code(201).send({ ok: true, data: memSession, ...memSession });
-				}
+				return reply.code(201).send({ ok: true, data: session, ...session });
 			},
 		});
 
@@ -374,29 +313,16 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			path: `${prefix}/:id`,
 			permission: "agent.read",
 			authOptions: { allowClinicTokenWithoutStaff: true },
-			handler: async ({ tx, organizationId, request, reply }) => {
-				const { id } = request.params as { id: string };
+			paramsSchema: sessionIdParamsSchema,
+			handler: async ({ tx, organizationId, params, reply }) => {
+				const { id } = params;
 				if (!UUID_REGEX.test(id)) {
 					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
 				}
 
-				try {
-					const session = await withSavepoint(tx, async () =>
-						getSessionFromDb(id, organizationId),
-					);
-					if (session) {
-						return { data: session, ...session };
-					}
-				} catch (err: unknown) {
-					request.log.warn(
-						{ err, organizationId, id },
-						"[agentSessionRoutes] DB getSessionFromDb failed, checking memory fallback",
-					);
-				}
-
-				const memSession = fallbackSessions.get(id);
-				if (memSession && memSession.organizationId === organizationId) {
-					return { data: memSession, ...memSession };
+				const session = await getSessionFromDb(id, organizationId, tx);
+				if (session) {
+					return { data: session, ...session };
 				}
 				return reply.code(404).send({ error: "NotFound", message: "Сессия диалога не найдена" });
 			},
@@ -409,8 +335,9 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			permission: "agent.write",
 			authOptions: { allowClinicTokenWithoutStaff: true },
 			idempotency: "optional_header",
-			execute: async ({ tx, organizationId, request, reply }) => {
-				const { id } = request.params as { id: string };
+			paramsSchema: sessionIdParamsSchema,
+			execute: async ({ tx, organizationId, params, request, reply }) => {
+				const { id } = params;
 				if (!UUID_REGEX.test(id)) {
 					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
 				}
@@ -425,29 +352,9 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 				}
 
 				const body = parseResult.data;
-
-				try {
-					const updated = await withSavepoint(tx, async () =>
-						updateSessionInDb(id, organizationId, body),
-					);
-					if (updated) {
-						return { data: updated, ...updated };
-					}
-				} catch (err: unknown) {
-					request.log.warn(
-						{ err, organizationId, id },
-						"[agentSessionRoutes] DB updateSessionInDb failed, checking memory fallback",
-					);
-				}
-
-				const memSession = fallbackSessions.get(id);
-				if (memSession && memSession.organizationId === organizationId) {
-					if (body.activeView !== undefined) memSession.activeView = body.activeView;
-					if (body.summary !== undefined) memSession.summary = body.summary;
-					if (body.patientId !== undefined) memSession.patientId = body.patientId;
-					memSession.updatedAt = new Date();
-					fallbackSessions.set(id, memSession);
-					return { data: memSession, ...memSession };
+				const updated = await updateSessionInDb(id, organizationId, body, tx);
+				if (updated) {
+					return { data: updated, ...updated };
 				}
 
 				return reply.code(404).send({ error: "NotFound", message: "Сессия диалога не найдена" });
@@ -461,32 +368,15 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			permission: "agent.write",
 			authOptions: { allowClinicTokenWithoutStaff: true },
 			idempotency: "optional_header",
-			execute: async ({ tx, organizationId, request, reply }) => {
-				const { id } = request.params as { id: string };
+			paramsSchema: sessionIdParamsSchema,
+			execute: async ({ tx, organizationId, params, reply }) => {
+				const { id } = params;
 				if (!UUID_REGEX.test(id)) {
 					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
 				}
 
-				let dbDeleted = false;
-				try {
-					dbDeleted = await withSavepoint(tx, async () =>
-						deleteSessionFromDb(id, organizationId),
-					);
-				} catch (err: unknown) {
-					request.log.warn(
-						{ err, organizationId, id },
-						"[agentSessionRoutes] DB deleteSessionFromDb failed, checking memory fallback",
-					);
-				}
-
-				const memSession = fallbackSessions.get(id);
-				const memExisted = Boolean(memSession && memSession.organizationId === organizationId);
-				if (memExisted) {
-					fallbackSessions.delete(id);
-					fallbackMessages.delete(id);
-				}
-
-				return { ok: true, deleted: dbDeleted || memExisted, success: dbDeleted || memExisted, id };
+				const dbDeleted = await deleteSessionFromDb(id, organizationId, tx);
+				return { ok: true, deleted: dbDeleted, success: dbDeleted, id };
 			},
 		});
 
@@ -496,8 +386,9 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			path: `${prefix}/:id/messages`,
 			permission: "agent.read",
 			authOptions: { allowClinicTokenWithoutStaff: true },
-			handler: async ({ tx, organizationId, request, reply }) => {
-				const { id } = request.params as { id: string };
+			paramsSchema: sessionIdParamsSchema,
+			handler: async ({ tx, organizationId, params, request, reply }) => {
+				const { id } = params;
 				if (!UUID_REGEX.test(id)) {
 					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
 				}
@@ -512,47 +403,19 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 				}
 				const query = parseResult.data;
 
-				const memSession = fallbackSessions.get(id);
-				if (memSession && memSession.organizationId !== organizationId) {
-					return reply.code(404).send({ error: "NotFound", message: "Сессия диалога не найдена" });
-				}
+				const messages: CopilotMessageRecord[] = await getMessagesFromDb(
+					id,
+					organizationId,
+					query,
+					tx,
+				);
 
-				try {
-					let messages: (CopilotMessageRecord | MemoryMessage)[] = await withSavepoint(tx, async () =>
-						getMessagesFromDb(id, organizationId, query),
-					);
-					if (
-						messages.length === 0 &&
-						memSession &&
-						memSession.organizationId === organizationId &&
-						fallbackMessages.has(id)
-					) {
-						messages = (fallbackMessages.get(id) || []).slice(query.offset, query.offset + query.limit);
-					}
-
-					return {
-						sessionId: id,
-						messages,
-						data: messages,
-						total: messages.length,
-					};
-				} catch (err: unknown) {
-					request.log.warn(
-						{ err, organizationId, id },
-						"[agentSessionRoutes] DB getMessagesFromDb failed, falling back to memory store",
-					);
-					const memMsgs =
-						memSession && memSession.organizationId === organizationId
-							? (fallbackMessages.get(id) || []).slice(query.offset, query.offset + query.limit)
-							: [];
-					return {
-						sessionId: id,
-						messages: memMsgs,
-						data: memMsgs,
-						total: memMsgs.length,
-						fallback: true,
-					};
-				}
+				return {
+					sessionId: id,
+					messages,
+					data: messages,
+					total: messages.length,
+				};
 			},
 		});
 
@@ -563,8 +426,9 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			permission: "agent.write",
 			authOptions: { allowClinicTokenWithoutStaff: true },
 			idempotency: "optional_header",
-			execute: async ({ tx, principal, organizationId, request, reply }) => {
-				const { id } = request.params as { id: string };
+			paramsSchema: sessionIdParamsSchema,
+			execute: async ({ tx, organizationId, params, request, reply }) => {
+				const { id } = params;
 				if (!UUID_REGEX.test(id)) {
 					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
 				}
@@ -579,56 +443,27 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 				}
 
 				const body = parseResult.data;
-				const existingMemSession = fallbackSessions.get(id);
-				if (existingMemSession && existingMemSession.organizationId !== organizationId) {
-					return reply.code(404).send({ error: "NotFound", message: "Сессия диалога не найдена" });
+				const existingSession = await getSessionFromDb(id, organizationId, tx);
+				if (!existingSession) {
+					return reply.code(404).send({
+						error: "NotFound",
+						message: "Сессия диалога не найдена",
+					});
 				}
 
-				try {
-					const message = await withSavepoint(tx, async () =>
-						addMessageToDb({
-							sessionId: id,
-							organizationId,
-							role: body.role as CopilotRole,
-							content: body.content,
-							toolCalls: body.toolCalls,
-							autoCompact: body.autoCompact,
-						}),
-					);
-
-					return reply.code(201).send({ ok: true, data: message, ...message });
-				} catch (err: unknown) {
-					request.log.error(
-						{ err, organizationId, id },
-						"[agentSessionRoutes] DB addMessageToDb failed, appending to memory fallback",
-					);
-					const now = new Date();
-					if (!existingMemSession) {
-						saveFallbackSession({
-							id,
-							organizationId,
-							userId: principal.userId ?? null,
-							patientId: null,
-							activeView: "Одонтограмма",
-							summary: body.content.slice(0, 120),
-							createdAt: now,
-							updatedAt: now,
-						});
-					}
-					const msgId = ensureValidUuid();
-					const memMsg: MemoryMessage = {
-						id: msgId,
+				const message = await addMessageToDb(
+					{
 						sessionId: id,
+						organizationId,
 						role: body.role as CopilotRole,
 						content: body.content,
-						toolCalls: body.toolCalls ?? null,
-						createdAt: now,
-					};
+						toolCalls: body.toolCalls,
+						autoCompact: body.autoCompact,
+					},
+					tx,
+				);
 
-					appendFallbackMessage(id, memMsg);
-
-					return reply.code(201).send({ ok: true, data: memMsg, ...memMsg });
-				}
+				return reply.code(201).send({ ok: true, data: message, ...message });
 			},
 		});
 	}

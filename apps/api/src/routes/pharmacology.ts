@@ -7,12 +7,10 @@ import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../accessGuard.js";
-import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+	definePublicRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
 import {
 	electronicPrescriptionItems,
 	electronicPrescriptions,
@@ -21,20 +19,34 @@ import {
 	users,
 } from "../db/schema.js";
 
+const prescriptionPatientParamsSchema = z
+	.object({
+		patientId: z.string().min(1, "Идентификатор пациента обязателен."),
+	})
+	.strict();
+
+const pharmacologyMedicationsQuerySchema = z
+	.object({
+		q: z.string().optional(),
+		category: z.string().optional(),
+	})
+	.strict();
+
 export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	/**
 	 * 1. POST /api/pharmacology/check-interactions
 	 * Real-time clinical checking of prescribed dental drugs against
 	 * patient allergies, chronic medications, and local anesthetics/vasoconstrictors.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/pharmacology/check-interactions",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply);
-			if (!orgId) return reply;
-
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = checkInteractionsRequestSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -45,17 +57,15 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 			}
 			const input = parsed.data;
 
-			const allergies = await withTenantReadCtx(orgId, (tx) =>
-				tx
-					.select()
-					.from(patientDrugAllergies)
-					.where(
-						and(
-							eq(patientDrugAllergies.organizationId, orgId),
-							eq(patientDrugAllergies.patientId, input.patientId),
-						),
+			const allergies = await tx
+				.select()
+				.from(patientDrugAllergies)
+				.where(
+					and(
+						eq(patientDrugAllergies.organizationId, orgId),
+						eq(patientDrugAllergies.patientId, input.patientId),
 					),
-			);
+				);
 
 			const result = DentalInteractionMatrixEngine.evaluatePrescriptionSafety(
 				input,
@@ -77,26 +87,16 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	 * 2. POST /api/pharmacology/prescriptions
 	 * Create official Form 107-1/u prescription under Order 1094n
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pharmacology/prescriptions",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"create prescription",
-			);
-			if (!orgId) return reply;
-
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный заголовок Idempotency-Key (ожидается UUID)",
-				});
-			}
-
+		permission: "clinical.write",
+		authOptions: {
+			allowAdminSecretBypass: true,
+			requireStaffToken: true,
+		},
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
 			const parsed = z
 				.object({
 					patientId: z.string().uuid(),
@@ -141,65 +141,51 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 			}
 			const input = parsed.data;
 
-			const precheck = await withTenantReadCtx(orgId, async (tx) => {
-				const [patient] = await tx
-					.select()
-					.from(patients)
-					.where(
-						and(
-							eq(patients.id, input.patientId),
-							eq(patients.organizationId, orgId),
-						),
-					)
-					.limit(1);
+			const [patient] = await tx
+				.select()
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, input.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.limit(1);
 
-				if (!patient) {
-					return { status: "patient_not_found" as const };
-				}
-
-				const [doctor] = await tx
-					.select()
-					.from(users)
-					.where(
-						and(
-							eq(users.id, input.prescribingDoctorId),
-							eq(users.organizationId, orgId),
-						),
-					)
-					.limit(1);
-
-				if (!doctor) {
-					return { status: "doctor_not_found" as const };
-				}
-
-				const allergies = await tx
-					.select()
-					.from(patientDrugAllergies)
-					.where(
-						and(
-							eq(patientDrugAllergies.organizationId, orgId),
-							eq(patientDrugAllergies.patientId, input.patientId),
-						),
-					);
-
-				return { status: "ok" as const, patient, doctor, allergies };
-			});
-
-			if (precheck.status === "patient_not_found") {
+			if (!patient) {
 				return reply.code(404).send({
 					error: "PatientNotFound",
 					message: "Пациент не найден.",
 				});
 			}
 
-			if (precheck.status === "doctor_not_found") {
+			const [doctor] = await tx
+				.select()
+				.from(users)
+				.where(
+					and(
+						eq(users.id, input.prescribingDoctorId),
+						eq(users.organizationId, orgId),
+					),
+				)
+				.limit(1);
+
+			if (!doctor) {
 				return reply.code(404).send({
 					error: "DoctorNotFound",
 					message: "Врач не найден.",
 				});
 			}
 
-			const { patient, doctor, allergies } = precheck;
+			const allergies = await tx
+				.select()
+				.from(patientDrugAllergies)
+				.where(
+					and(
+						eq(patientDrugAllergies.organizationId, orgId),
+						eq(patientDrugAllergies.patientId, input.patientId),
+					),
+				);
 
 			let patientAgeYears = 35;
 			if (patient.birthDate) {
@@ -243,60 +229,56 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 							: 60;
 			const expiresAt = new Date(now.getTime() + validityDays * 86400000);
 
-			const result = await withTenantWriteCtx(orgId, async (tx) => {
-				const [presc] = await tx
-					.insert(electronicPrescriptions)
-					.values({
+			const [presc] = await tx
+				.insert(electronicPrescriptions)
+				.values({
+					organizationId: orgId,
+					patientId: input.patientId,
+					visitId: input.visitId,
+					prescribingDoctorId: input.prescribingDoctorId,
+					prescriptionSeries: "107-1У",
+					prescriptionNumber,
+					formType: "form_107_1_u",
+					status: "issued",
+					validityPeriod: input.validityPeriod,
+					isSpecialChronicIndication: input.isSpecialChronicIndication,
+					chronicDispenseFrequencyNotes: input.chronicDispenseFrequencyNotes,
+					patientFullName: patient.fullName,
+					patientBirthDate: patient.birthDate || "1990-01-01",
+					patientCardNumber: `CARD-${patient.id.slice(-6).toUpperCase()}`,
+					doctorFullName: doctor.fullName,
+					clinicalDiagnosisMkb10: input.clinicalDiagnosisMkb10,
+					clinicalDiagnosisDescription: input.clinicalDiagnosisDescription,
+					safetyAuditPassed: true,
+					safetyAuditSnapshotJson: safetyAudit,
+					issuedAt: now,
+					expiresAt,
+				})
+				.returning();
+
+			if (!presc) {
+				throw new Error("Не удалось создать электронный рецепт");
+			}
+
+			if (input.items.length > 0) {
+				await tx.insert(electronicPrescriptionItems).values(
+					input.items.map((item, idx) => ({
 						organizationId: orgId,
-						patientId: input.patientId,
-						visitId: input.visitId,
-						prescribingDoctorId: input.prescribingDoctorId,
-						prescriptionSeries: "107-1У",
-						prescriptionNumber,
-						formType: "form_107_1_u",
-						status: "issued",
-						validityPeriod: input.validityPeriod,
-						isSpecialChronicIndication: input.isSpecialChronicIndication,
-						chronicDispenseFrequencyNotes: input.chronicDispenseFrequencyNotes,
-						patientFullName: patient.fullName,
-						patientBirthDate: patient.birthDate || "1990-01-01",
-						patientCardNumber: `CARD-${patient.id.slice(-6).toUpperCase()}`,
-						doctorFullName: doctor.fullName,
-						clinicalDiagnosisMkb10: input.clinicalDiagnosisMkb10,
-						clinicalDiagnosisDescription: input.clinicalDiagnosisDescription,
-						safetyAuditPassed: true,
-						safetyAuditSnapshotJson: safetyAudit,
-						issuedAt: now,
-						expiresAt,
-					})
-					.returning();
-
-				if (!presc) {
-					throw new Error("Не удалось создать электронный рецепт");
-				}
-
-				if (input.items.length > 0) {
-					await tx.insert(electronicPrescriptionItems).values(
-						input.items.map((item, idx) => ({
-							organizationId: orgId,
-							prescriptionId: presc.id,
-							catalogDrugId: item.catalogDrugId,
-							itemIndex: idx + 1,
-							innLatin: item.innLatin,
-							dosageFormLatin: item.dosageFormLatin,
-							dosageDoseConcentration: item.dosageDoseConcentration,
-							dispenseInstructionLatin: item.dispenseInstructionLatin,
-							signatureDirectionRussian: item.signatureDirectionRussian,
-							quantityPackages: item.quantityPackages,
-							durationDays: item.durationDays,
-							frequencyTimesPerDay: item.frequencyTimesPerDay,
-							mealRelation: item.mealRelation,
-						})),
-					);
-				}
-
-				return presc;
-			});
+						prescriptionId: presc.id,
+						catalogDrugId: item.catalogDrugId,
+						itemIndex: idx + 1,
+						innLatin: item.innLatin,
+						dosageFormLatin: item.dosageFormLatin,
+						dosageDoseConcentration: item.dosageDoseConcentration,
+						dispenseInstructionLatin: item.dispenseInstructionLatin,
+						signatureDirectionRussian: item.signatureDirectionRussian,
+						quantityPackages: item.quantityPackages,
+						durationDays: item.durationDays,
+						frequencyTimesPerDay: item.frequencyTimesPerDay,
+						mealRelation: item.mealRelation,
+					})),
+				);
+			}
 
 			if (idempotencyKey) {
 				reply.header("Idempotency-Key", idempotencyKey);
@@ -304,7 +286,7 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 
 			return reply.code(201).send({
 				success: true,
-				prescription: result,
+				prescription: presc,
 				safetyAudit,
 			});
 		},
@@ -314,27 +296,28 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	 * 3. GET /api/pharmacology/prescriptions/patient/:patientId
 	 * List patient's prescriptions
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/pharmacology/prescriptions/patient/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
-			const prescriptions = await withTenantReadCtx(orgId, (tx) =>
-				tx
-					.select()
-					.from(electronicPrescriptions)
-					.where(
-						and(
-							eq(electronicPrescriptions.organizationId, orgId),
-							eq(electronicPrescriptions.patientId, patientId),
-						),
-					)
-					.orderBy(desc(electronicPrescriptions.createdAt)),
-			);
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		paramsSchema: prescriptionPatientParamsSchema,
+		handler: async ({ tx, organizationId: orgId, params, reply }) => {
+			const { patientId } = params;
+			const prescriptions = await tx
+				.select()
+				.from(electronicPrescriptions)
+				.where(
+					and(
+						eq(electronicPrescriptions.organizationId, orgId),
+						eq(electronicPrescriptions.patientId, patientId),
+					),
+				)
+				.orderBy(desc(electronicPrescriptions.createdAt));
 
 			return reply.send({
 				success: true,
@@ -347,10 +330,9 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	/**
 	 * 4. GET /api/pharmacology/references
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/pharmacology/references",
-		permission: "public",
 		handler: async ({ reply }) => {
 			const { getPharmacologyReferencesSnapshot } = await import(
 				"../services/catalogs/warmupStatutoryCatalogs.js"
@@ -363,18 +345,18 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	/**
 	 * 5. GET /api/pharmacology/medications
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/pharmacology/medications",
-		permission: "public",
 		handler: async ({ request, reply }) => {
-			const query = request.query as { q?: string; category?: string } | undefined;
+			const parsedQuery = pharmacologyMedicationsQuerySchema.safeParse(request.query ?? {});
+			const query = parsedQuery.success ? parsedQuery.data : {};
 			const { getPharmacologyMedicationsSnapshot } = await import(
 				"../services/catalogs/warmupStatutoryCatalogs.js"
 			);
 			const medications = getPharmacologyMedicationsSnapshot({
-				...(query?.q ? { q: query.q } : {}),
-				...(query?.category ? { category: query.category } : {}),
+				...(query.q ? { q: query.q } : {}),
+				...(query.category ? { category: query.category } : {}),
 			});
 			return reply.send(medications);
 		},
@@ -383,10 +365,9 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	/**
 	 * 6. GET /api/pharmacology/catalog
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/pharmacology/catalog",
-		permission: "public",
 		handler: async ({ reply }) => {
 			const {
 				getPharmacologyMedicationsSnapshot,
@@ -405,10 +386,9 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	/**
 	 * 7. GET /api/pharmacology/warmup-status
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/pharmacology/warmup-status",
-		permission: "public",
 		handler: async ({ reply }) => {
 			const { getWarmupCatalogsStatus } = await import(
 				"../services/catalogs/warmupStatutoryCatalogs.js"

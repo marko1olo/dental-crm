@@ -5,14 +5,14 @@
  */
 
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
 import {
 	compactMessageHistory,
 	DEFAULT_COMPACTION_THRESHOLD,
 	type CompactorOptions,
 } from "@dental/shared";
-import { getOrCreateSessionInDb, getSessionFromDb, updateSessionInDb } from "./copilotSessionDb.js";
+import { getOrCreateSessionInDb } from "./copilotSessionDb.js";
 import {
 	type AddMessageParams,
 	type CopilotMessageRecord,
@@ -27,12 +27,13 @@ import {
  */
 export async function addMessageToDb(
 	params: AddMessageParams,
+	existingTx?: TenantDb,
 ): Promise<CopilotMessageRecord> {
 	const sessionId = ensureValidUuid(params.sessionId);
 	const orgId = params.organizationId;
 	const now = new Date();
 
-	return await withTenantCtx(orgId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<CopilotMessageRecord> => {
 		await tx
 			.insert(copilotSessions)
 			.values({
@@ -92,7 +93,9 @@ export async function addMessageToDb(
 			toolCalls: (row.toolCalls as Record<string, unknown>[] | null) ?? null,
 			createdAt: row.createdAt,
 		};
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantWriteCtx(orgId, execute);
 }
 
 /**
@@ -106,6 +109,7 @@ export async function getMessagesFromDb(
 		offset?: number | undefined;
 		order?: ("asc" | "desc") | undefined;
 	},
+	existingTx?: TenantDb,
 ): Promise<CopilotMessageRecord[]> {
 	if (!UUID_REGEX.test(sessionId)) {
 		return [];
@@ -115,7 +119,7 @@ export async function getMessagesFromDb(
 	const offset = options?.offset ?? 0;
 	const orderDirection = options?.order === "desc" ? desc : asc;
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<CopilotMessageRecord[]> => {
 		// Check session ownership for tenant security
 		const sessionExists = await tx
 			.select({ id: copilotSessions.id })
@@ -148,7 +152,9 @@ export async function getMessagesFromDb(
 			toolCalls: (r.toolCalls as Record<string, unknown>[] | null) ?? null,
 			createdAt: r.createdAt,
 		}));
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantReadCtx(organizationId, execute);
 }
 
 /**
@@ -157,12 +163,13 @@ export async function getMessagesFromDb(
 export async function getMessageCountFromDb(
 	sessionId: string,
 	organizationId: string,
+	existingTx?: TenantDb,
 ): Promise<number> {
 	if (!UUID_REGEX.test(sessionId)) {
 		return 0;
 	}
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<number> => {
 		const sessionExists = await tx
 			.select({ id: copilotSessions.id })
 			.from(copilotSessions)
@@ -184,7 +191,9 @@ export async function getMessageCountFromDb(
 			.where(eq(copilotMessages.sessionId, sessionId));
 
 		return Number(res?.total ?? 0);
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantReadCtx(organizationId, execute);
 }
 
 /**
@@ -279,7 +288,7 @@ export async function compactSessionInDb(
 	if (existingTx) {
 		return await runCompaction(existingTx);
 	}
-	return await withTenantCtx(organizationId, runCompaction);
+	return await withTenantWriteCtx(organizationId, runCompaction);
 }
 
 /**
@@ -323,12 +332,13 @@ export async function deleteMessagesFromDb(
 	sessionId: string,
 	organizationId: string,
 	messageIds?: string[],
+	existingTx?: TenantDb,
 ): Promise<number> {
 	if (!UUID_REGEX.test(sessionId)) {
 		return 0;
 	}
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	const execute = async (tx: TenantDb): Promise<number> => {
 		const sessionExists = await tx
 			.select({ id: copilotSessions.id })
 			.from(copilotSessions)
@@ -367,5 +377,7 @@ export async function deleteMessagesFromDb(
 			.returning({ id: copilotMessages.id });
 
 		return res.length;
-	});
+	};
+
+	return existingTx ? execute(existingTx) : withTenantWriteCtx(organizationId, execute);
 }
