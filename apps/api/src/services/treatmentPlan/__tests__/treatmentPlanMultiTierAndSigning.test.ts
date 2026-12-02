@@ -3,11 +3,19 @@ import { describe, test } from "node:test";
 import { createHash } from "node:crypto";
 import {
 	PLAN_TIER_CONFIGS,
+	canonicalizeTreatmentPlanPayload,
+	computeGostSigningDigestSha256,
+	computePayloadHash,
+	createDemonstrationGostCmsSignature,
 	isMicroConsumable,
 	splitKopecks,
+	validateGostCmsPkcs7Signature,
+	verifyPayloadHash,
+	type GeneratedDocument,
 	type Kopecks,
+	type Patient,
 } from "@dental/shared";
-import { renderDocumentHtml } from "../../../documents/renderDocument.js";
+import { renderDocumentHtml, type DocumentRenderContext } from "../../../documents/renderDocument.js";
 import {
 	generate0PercentInstallmentSchedule,
 	validatePlanToInvoice,
@@ -94,38 +102,75 @@ describe("Treatment Plan Domain: 3-Tier Math, 13% Tax Deduction, Consumables Hid
 	// 4. Криптографическая подпись ПЭП и фиксация Frozen Snapshot (SHA-256)
 	// =========================================================================
 	test("4. PEP Signature Cryptographic Hash (SHA-256) & Tamper Detection", () => {
-		const planSnapshot = {
-			planId: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-			patientId: "a12bc34d-56ef-7890-abcd-ef1234567890",
-			totalPriceRub: 132300,
+		const planPayload = {
+			documentId: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+			clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+			doctorFullName: "Д-р Орлов А.В.",
+			patientFullName: "Смирнова Екатерина Васильевна",
+			totalAmountKopecks: 9000000,
 			items: [
-				{ toothNumber: 16, code804n: "A16.07.054", name: "Имплантат Straumann", price: 55000 },
-				{ toothNumber: 16, code804n: "A16.07.004", name: "Коронка диоксид циркония", price: 35000 },
+				{
+					serviceCode: "A16.07.054",
+					serviceTitle: "Имплантат Straumann",
+					toothNumber: "16",
+					quantity: 1,
+					totalKopecks: 5500000,
+				},
+				{
+					serviceCode: "A16.07.004",
+					serviceTitle: "Коронка диоксид циркония",
+					toothNumber: "16",
+					quantity: 1,
+					totalKopecks: 3500000,
+				},
 			],
-			signedAtIso: "2026-11-06T10:00:00.000Z",
-			signerName: "Смирнова Екатерина Васильевна",
-			signerPhone: "+79998887766",
+			createdAtIso: "2026-11-06T10:00:00.000Z",
 		};
 
-		const snapshotString = JSON.stringify(planSnapshot);
-		const initialHash = createHash("sha256").update(snapshotString).digest("hex");
+		const canonicalPlan = canonicalizeTreatmentPlanPayload(planPayload);
+		const { sha256Hex: initialHash } = computeGostSigningDigestSha256(canonicalPlan);
+		const hashViaSync = computePayloadHash(planPayload);
+		const signature = createDemonstrationGostCmsSignature({
+			documentId: planPayload.documentId,
+			documentKind: "treatment_plan",
+			documentHashHex: initialHash,
+			doctorFullName: planPayload.doctorFullName,
+		});
 
 		assert.match(initialHash, /^[a-f0-9]{64}$/);
+		assert.equal(verifyPayloadHash(planPayload, hashViaSync), true);
+		assert.equal(
+			validateGostCmsPkcs7Signature(signature.signatureBase64, initialHash).valid,
+			true,
+		);
 
-		// Попытка незаметной модификации: изменение цены всего на 1 рубль (55000 -> 55001)
-		const tamperedSnapshot = {
-			...planSnapshot,
+		// Попытка незаметной модификации: изменение цены всего на 1 рубль (5500000 -> 5500100 копеек)
+		const tamperedPlan = {
+			...planPayload,
 			items: [
-				{ toothNumber: 16, code804n: "A16.07.054", name: "Имплантат Straumann", price: 55001 },
-				{ toothNumber: 16, code804n: "A16.07.004", name: "Коронка диоксид циркония", price: 35000 },
+				{
+					serviceCode: "A16.07.054",
+					serviceTitle: "Имплантат Straumann",
+					toothNumber: "16",
+					quantity: 1,
+					totalKopecks: 5500100,
+				},
+				planPayload.items[1]!,
 			],
 		};
-		const tamperedHash = createHash("sha256").update(JSON.stringify(tamperedSnapshot)).digest("hex");
+		const { sha256Hex: tamperedHash } = computeGostSigningDigestSha256(
+			canonicalizeTreatmentPlanPayload(tamperedPlan),
+		);
 
 		assert.notEqual(
 			initialHash,
 			tamperedHash,
 			"Криптографический хеш SHA-256 обязан выявлять любую несанкционированную модификацию утвержденного плана",
+		);
+		assert.equal(verifyPayloadHash(tamperedPlan, hashViaSync), false);
+		assert.equal(
+			validateGostCmsPkcs7Signature(signature.signatureBase64, tamperedHash).valid,
+			false,
 		);
 	});
 
@@ -133,13 +178,14 @@ describe("Treatment Plan Domain: 3-Tier Math, 13% Tax Deduction, Consumables Hid
 	// 5. Генерация юридически безупречной печатной формы плана лечения в 1 клик
 	// =========================================================================
 	test("5. 1-Click Compliant A4 Treatment Plan HTML Generation", () => {
-		const sampleDoc = {
-			id: "doc-sample-plan",
-			organizationId: "org-1",
-			patientId: "pat-1",
-			kind: "treatment_plan" as const,
+		const sampleDoc: GeneratedDocument = {
+			id: "00000000-0000-4000-8000-000000000101",
+			organizationId: "00000000-0000-4000-8000-000000000001",
+			patientId: "00000000-0000-4000-8000-000000000002",
+			visitId: null,
+			kind: "treatment_plan",
 			title: "Клинический план лечения",
-			status: "issued" as const,
+			status: "issued",
 			issuedAt: "2026-11-06T10:00:00.000Z",
 			totalAmountRub: 170000,
 			payload: {
@@ -174,29 +220,45 @@ describe("Treatment Plan Domain: 3-Tier Math, 13% Tax Deduction, Consumables Hid
 			},
 		};
 
-		const samplePatient = {
-			id: "pat-1",
-			organizationId: "org-1",
+		const samplePatient: Patient = {
+			id: "00000000-0000-4000-8000-000000000002",
+			organizationId: "00000000-0000-4000-8000-000000000001",
+			status: "active",
 			fullName: "Смирнова Екатерина Васильевна",
 			birthDate: "1988-05-14",
 			gender: "female",
 			phone: "+79998887766",
+			email: null,
+			notes: null,
+			administrativeProfile: null,
+			balanceRub: 0,
+			balanceKopecks: 0,
+			createdAt: "2026-11-01T10:00:00.000Z",
+			updatedAt: "2026-11-01T10:00:00.000Z",
 		};
 
-		const sampleContext = {
+		const sampleContext: DocumentRenderContext = {
 			clinicProfile: {
-				organizationId: "org-1",
+				organizationId: "00000000-0000-4000-8000-000000000001",
 				clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
 				legalName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
-				legalAddress: "г. Москва, ул. Профсоюзная, д. 24",
 				inn: "7701234567",
 				ogrn: "1157746123456",
+				address: "г. Москва, ул. Профсоюзная, д. 24",
 				medicalLicenseNumber: "ЛО41-01137-77/00123456",
+				medicalLicenseIssuedAt: null,
 				phone: "+7 (495) 777-88-99",
+				mode: "solo_doctor",
+				timezone: "Europe/Moscow",
+				defaultVisitMinutes: 30,
+				scheduleDefaults: { workStartHour: 9, workEndHour: 21, stepMinutes: 30 },
+				networkEnabled: false,
+				egiszEnabled: false,
+				updatedAt: "2026-11-01T10:00:00.000Z",
 			},
 		};
 
-		const html = renderDocumentHtml(sampleDoc as any, samplePatient as any, sampleContext as any);
+		const html = renderDocumentHtml(sampleDoc, samplePatient, sampleContext);
 
 		assert.ok(html.includes("ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"));
 		assert.ok(html.includes("Смирнова Екатерина Васильевна"));

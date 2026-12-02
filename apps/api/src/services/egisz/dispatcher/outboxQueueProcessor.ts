@@ -34,6 +34,27 @@ import { createApiLogger, safeLogError } from "../../../observability/logger.js"
 
 const logger = createApiLogger("egiszOutboxDispatcher");
 
+export interface StaleLockRecoveryState {
+	nextAttempt: number;
+	delayMs: number;
+	isTerminal: boolean;
+	nextStatus: "failed" | "ready_for_dispatch";
+}
+
+/**
+ * Computes the next outbox state when recovering an item from a stale sending lock.
+ */
+export function resolveStaleLockRecoveryState(
+	attempts: number,
+	maxAttempts: number,
+): StaleLockRecoveryState {
+	const nextAttempt = attempts + 1;
+	const delayMs = calculateEgiszRetryDelayMs(nextAttempt);
+	const isTerminal = nextAttempt >= maxAttempts;
+	const nextStatus = isTerminal ? "failed" : "ready_for_dispatch";
+	return { nextAttempt, delayMs, isTerminal, nextStatus };
+}
+
 export class EgiszOutboxDispatcher {
 	private readonly client: OiisGatewayClient;
 
@@ -233,10 +254,10 @@ export class EgiszOutboxDispatcher {
 				.for("update", { skipLocked: true });
 
 			for (const staleRow of lockedStaleRows) {
-				const nextAttempt = staleRow.attempts + 1;
-				const delayMs = calculateEgiszRetryDelayMs(nextAttempt);
-				const isTerminal = nextAttempt >= staleRow.maxAttempts;
-				const nextStatus = isTerminal ? "failed" : "ready_for_dispatch";
+				const { nextAttempt, delayMs, isTerminal, nextStatus } = resolveStaleLockRecoveryState(
+					staleRow.attempts,
+					staleRow.maxAttempts,
+				);
 				const recoveredAt = new Date();
 
 				const applyRecovery = async (tenantTx: TenantDb): Promise<void> => {

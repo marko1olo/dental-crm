@@ -42,7 +42,11 @@ function dayByUtc(moment: Date): string {
 
 describe("дата в подсказке разбора диктовки считается в поясе клиники", () => {
 	it("стенд: в выбранный момент день по UTC и день клиники расходятся", () => {
-		assert.equal(dayByUtc(new Date(PINNED_MS)), "2026-07-29");
+		const utcDay = dayByUtc(new Date(PINNED_MS));
+		const clinicDay = dictationTodayDate("Europe/Moscow", new Date(PINNED_MS));
+		assert.equal(utcDay, "2026-07-29");
+		assert.equal(clinicDay, "2026-07-30");
+		assert.notEqual(clinicDay, utcDay);
 	});
 
 	it("Москва получает 30 июля, когда по UTC ещё 29-е", () => {

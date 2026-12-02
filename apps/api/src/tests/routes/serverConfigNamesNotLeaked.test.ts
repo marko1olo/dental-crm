@@ -65,7 +65,7 @@ function leakingLiterals(source: string): string[] {
 }
 
 describe("имена настроек сервера не уходят в текст для человека", () => {
-	test("самопроверка сканера: прежние строки он находит, а починенные — нет", () => {
+	test("самопроверка сканера: прежние строки он находит, а починенные — нет", async () => {
 		assert.deepEqual(
 			leakingLiterals(
 				'message: "Вход в личный кабинет недоступен: на сервере не настроен SMS-шлюз (DENTE_SMS_PROVIDER и ключи доступа)."',
@@ -104,6 +104,21 @@ describe("имена настроек сервера не уходят в тек
 			[],
 			"Сканер принял русскую аббревиатуру за имя настройки",
 		);
+
+		const probeApp = Fastify({ logger: false });
+		await probeApp.register(portalRoutes, { prefix: "/api/portal" });
+		await probeApp.ready();
+		try {
+			const res = await probeApp.inject({
+				method: "POST",
+				url: "/api/portal/auth/send-otp",
+				headers: { "content-type": "application/json" },
+				payload: { phone: "invalid" },
+			});
+			assert.deepEqual(leakingLiterals(res.body), []);
+		} finally {
+			await probeApp.close();
+		}
 	});
 
 	test("в живом дереве маршрутов таких строк нет", async () => {

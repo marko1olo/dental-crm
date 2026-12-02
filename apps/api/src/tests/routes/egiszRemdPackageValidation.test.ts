@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { EGISZ_OIDS, validateCdaXmlStructure } from "@dental/shared";
 import {
 	canonicalizeCdaXml,
 	detachedSignatureSchema,
 	egiszRemdPackageSchema,
+	generateDentalCdaXml,
 } from "../../services/cda/index.js";
 import { isValidSnils } from "../../utils/snils.js";
 
@@ -118,26 +120,49 @@ describe("EGISZ REMD Package & Detached UKEP Signature Validation", () => {
 	});
 
 	it("verifies CDA R2 XML templateId 1.2.643.5.1.13.13.11.1527 and odontogram LOINC 74208-1", () => {
-		const cdaXml = `<?xml version="1.0" encoding="UTF-8"?>
-<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-	<realmCode code="RU"/>
-	<typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/>
-	<templateId root="1.2.643.5.1.13.13.11.108"/>
-	<templateId root="1.2.643.5.1.13.13.11.1527"/>
-	<code code="108" codeSystem="1.2.643.5.1.13.13.11.1522" displayName="Протокол консультации (стоматология)"/>
-	<component>
-		<structuredBody>
-			<component>
-				<section>
-					<code code="74208-1" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="Стоматологический статус (Зубная формула)"/>
-					<title>Стоматологический статус (Зубная формула)</title>
-				</section>
-			</component>
-		</structuredBody>
-	</component>
-</ClinicalDocument>`;
+		const genRes = generateDentalCdaXml({
+			patientId: "11111111-1111-4111-8111-111111111111",
+			patientName: { first: "Алексей", last: "Пациентов", middle: "Игоревич" },
+			patientSnils: "112-233-445 95",
+			patientBirthDate: "1985-06-15T00:00:00.000Z",
+			patientGender: "male",
+			clinicOid: "1.2.643.5.1.13.13.12.2.77012345",
+			clinicOgrn: "1027700132195",
+			clinicInn: "7701234567",
+			clinicName: "ООО Стоматология ДЕНТЕ",
+			doctorName: { first: "Владимир", last: "Стоматологов", middle: "Сергеевич" },
+			doctorSnils: "001-234-567 84",
+			doctorPosition: "Врач-стоматолог-терапевт",
+			doctorPositionCode: "18",
+			icd10Code: "K02.1",
+			diagnosisText: "Кариес дентина",
+			anamnesis: "Кратковременные боли от термических раздражителей",
+			treatmentDescription: "Препарирование и пломбирование зуба 16",
+			services: [
+				{
+					code: "A16.07.002.001",
+					name: "Восстановление зуба пломбой",
+					tooth: 16,
+					quantity: 1,
+				},
+			],
+			dentalStatus: [
+				{
+					tooth: 16,
+					condition: "caries",
+					conditionCode: "C",
+					conditionName: "Кариес",
+				},
+			],
+			visitDate: new Date("2026-09-02T10:00:00.000Z"),
+			documentId: "doc-remd-108",
+		});
 
-		assert.ok(cdaXml.includes('root="1.2.643.5.1.13.13.11.1527"'), "XML обязан содержать templateId консультации 1.2.643.5.1.13.13.11.1527");
-		assert.ok(cdaXml.includes('code="74208-1"'), "XML обязан содержать LOINC 74208-1 для одонтограммы");
+		assert.equal(genRes.success, true);
+		const validation = validateCdaXmlStructure(genRes.xml, "108");
+		assert.equal(validation.valid, true, validation.errors.join("; "));
+		assert.equal(EGISZ_OIDS.LOINC_DENTAL_ODONTOGRAM, "74208-1");
+		assert.ok(genRes.xml.includes('root="1.2.643.5.1.13.13.11.1527"'), "XML обязан содержать templateId консультации 1.2.643.5.1.13.13.11.1527");
+		assert.ok(genRes.xml.includes(`code="${EGISZ_OIDS.LOINC_DENTAL_STATUS}"`), "XML обязан содержать LOINC код стоматологического статуса");
 	});
 });

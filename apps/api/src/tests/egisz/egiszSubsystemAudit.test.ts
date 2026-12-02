@@ -230,7 +230,8 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 			);
 
 			const valRes = validateCdaXmlStructure(passportXml, "108");
-			assert.ok(valRes.valid, `MO Passport OID 1008 must be accepted: ${valRes.errors.join("; ")}`);
+			assert.equal(valRes.valid, true, `MO Passport OID 1008 must be accepted: ${valRes.errors.join("; ")}`);
+			assert.equal(valRes.errors.length, 0);
 		});
 
 		test("1.5 Order 804n nomenclature validation: rejects invalid medical service codes", () => {

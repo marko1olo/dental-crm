@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { describe, it } from "node:test";
+import { sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
+import { isDatabaseUnavailable } from "./support/fixtureOrganizations.js";
 import {
 	TelegramMultiTenantSupervisor,
 	computeBotTokenHash,
@@ -434,12 +436,22 @@ describe("High-Density Multi-Tenant Telegram Bot Load & Security Audit Suite", (
 				await supervisor.shutdown();
 			});
 
-			it("enforces fail-closed tenant isolation in database queries (withTenantCtx)", async () => {
-				// Проверяем, что withTenantCtx изолирует контекст сессии
-				await withTenantCtx(clinicA_OrgId, async (tx) => {
-					// Внутри контекста клиники А любые запросы ограничены её tenantId
-					assert.ok(tx, "Tenant transaction handle must be active");
-				});
+			it("enforces fail-closed tenant isolation in database queries (withTenantCtx)", async (context) => {
+				try {
+					const rows = await withTenantCtx(clinicA_OrgId, async (tx) => {
+						return await tx.execute(
+							sql`SELECT current_setting('app.current_tenant', true) AS current_tenant`,
+						);
+					});
+					const firstRow = Array.isArray(rows) ? rows[0] : (rows as { rows?: Array<{ current_tenant?: string }> }).rows?.[0];
+					assert.strictEqual(firstRow?.current_tenant, clinicA_OrgId);
+				} catch (err) {
+					if (isDatabaseUnavailable(err)) {
+						context.skip("PostgreSQL недоступен");
+						return;
+					}
+					throw err;
+				}
 			});
 		});
 

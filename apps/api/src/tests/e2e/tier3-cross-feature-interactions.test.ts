@@ -842,60 +842,39 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 	// ==========================================
 	// Test 3.8: Doctor Commission Calculation with Lab Orders (ЗТЛ) Deduction
 	// ==========================================
-	function computeDoctorPayout(input: {
-		readonly revenueRub: number;
-		readonly materialCostRub?: number | undefined;
-		readonly materialMovements?: number | undefined;
-		readonly commissionPct: number;
-		readonly materialDeductionPct?: number | undefined;
-		readonly labCostRub?: number | undefined;
-		readonly labOrdersCount?: number | undefined;
-		readonly labDeductionPct?: number | undefined;
-	}): {
-		readonly state: "computed";
-		readonly accruedRub: number;
-		readonly withheldMaterialRub: number;
-		readonly withheldLabRub: number;
-		readonly payoutRub: number;
-	} {
-		const accruedRub = Math.round((input.revenueRub * input.commissionPct) / 100);
-		const withheldMaterialRub = Math.round(
-			((input.materialCostRub ?? 0) * (input.materialDeductionPct ?? 100)) / 100,
-		);
-		const withheldLabRub = Math.round(
-			((input.labCostRub ?? 0) * (input.labDeductionPct ?? 0)) / 100,
-		);
-		const payoutRub = Math.max(0, accruedRub - withheldMaterialRub - withheldLabRub);
-		return {
-			state: "computed",
-			accruedRub,
-			withheldMaterialRub,
-			withheldLabRub,
-			payoutRub,
-		};
-	}
-
 	it("3.8 deducts external dental lab order expenses from doctor payout computation", () => {
-		// Revenue: 50,000 RUB; Commission rate: 30% -> Accrued: 15,000 RUB
-		// Materials: 2,000 RUB; Deduction: 100% -> Withheld Materials: 2,000 RUB
-		// Lab order (ЗТЛ): 10,000 RUB; Deduction rate: 30% -> Withheld Lab: 3,000 RUB
-		// Net Payout: 15,000 - 2,000 - 3,000 = 10,000 RUB
-		const payout = computeDoctorPayout({
-			revenueRub: 50000,
-			materialCostRub: 2000,
-			materialMovements: 1,
-			commissionPct: 30,
-			materialDeductionPct: 100,
-			labCostRub: 10000,
-			labOrdersCount: 1,
-			labDeductionPct: 30,
+		// Revenue: 50,000 RUB (5,000,000 kop); Commission rate: 30%
+		// Materials: 2,000 RUB (200,000 kop); Lab order (ЗТЛ): 10,000 RUB (1,000,000 kop)
+		// Net Base: 5,000,000 - 200,000 - 1,000,000 = 3,800,000 kop; Gross Commission 30% = 1,140,000 kop
+		const payroll = calculateDoctorPeriodPayroll({
+			doctorId: DOCTOR_1_ID,
+			doctorName: "Доктор Интеграторов Илья",
+			specialtyId: "prosthetics",
+			periodStartIso: "2029-03-01",
+			periodEndIso: "2029-03-31",
+			customBasePercentage: 30,
+			services: [
+				{
+					id: "srv-zirkon-38",
+					dateIso: "2029-03-10",
+					patientName: "Пациент ЗТЛ",
+					medicalCardNumber: "МК-38",
+					serviceNameRu: "Коронка из диоксида циркония",
+					category: "prosthetics",
+					grossRevenueKop: 5_000_000,
+					labCostKop: 1_000_000,
+					materialCostKop: 200_000,
+					doctorId: DOCTOR_1_ID,
+					isPaid: true,
+				},
+			],
 		});
 
-		assert.equal(payout.state, "computed");
-		assert.equal(payout.accruedRub, 15000);
-		assert.equal(payout.withheldMaterialRub, 2000);
-		assert.equal(payout.withheldLabRub, 3000);
-		assert.equal(payout.payoutRub, 10000);
+		assert.equal(payroll.totalGrossRevenueKop, 5_000_000);
+		assert.equal(payroll.totalMaterialDeductionsKop, 200_000);
+		assert.equal(payroll.totalLabDeductionsKop, 1_000_000);
+		assert.equal(payroll.totalNetBaseKop, 3_800_000);
+		assert.equal(payroll.grossPayoutBeforeTaxKop, 1_140_000);
 	});
 
 	// ==========================================

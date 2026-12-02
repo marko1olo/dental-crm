@@ -41,15 +41,31 @@ describe("CryptoPro CSP Native CLI Engine & Route Bridge", () => {
 			assert.ok("certmgr" in paths);
 		});
 
-		it("isCryptoProInstalled returns boolean", async () => {
-			const installed = await isCryptoProInstalled();
+		it("isCryptoProInstalled returns boolean matching executable discovery", async () => {
+			const [installed, paths] = await Promise.all([
+				isCryptoProInstalled(),
+				Promise.resolve(findCryptoProPaths()),
+			]);
 			assert.strictEqual(typeof installed, "boolean");
+			assert.strictEqual(
+				installed,
+				Boolean(paths.csptest && paths.cryptcp),
+			);
 		});
 
 		it("getCryptoProCliStatus returns installed boolean and paths", async () => {
-			const status = await getCryptoProCliStatus();
-			assert.strictEqual(typeof status.installed, "boolean");
-			assert.ok(status.paths);
+			const [status, installed] = await Promise.all([
+				getCryptoProCliStatus(),
+				isCryptoProInstalled(),
+			]);
+			assert.strictEqual(status.installed, installed);
+			assert.strictEqual(status.signingAvailable, installed);
+			assert.strictEqual(status.paperFallbackAvailable, true);
+			assert.deepStrictEqual(Object.keys(status.paths).sort(), [
+				"certmgr",
+				"cryptcp",
+				"csptest",
+			]);
 		});
 	});
 

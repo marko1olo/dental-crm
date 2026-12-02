@@ -79,6 +79,10 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 			mesh.start();
 			mesh.broadcastBeacon();
 			mesh.broadcastLeaseHeartbeat();
+			const health = mesh.checkMasterLeaseHealth();
+			assert.strictEqual(health.masterAlive, true);
+			assert.strictEqual(health.failoverTriggered, false);
+			assert.strictEqual(mesh.isTemporaryMasterActive(), false);
 			discovery.stop();
 		} finally {
 			if (prevDisableMdns === undefined) delete process.env.DENTE_DISABLE_MDNS;
@@ -246,21 +250,36 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 		}
 	});
 
-	it("6. SyncStreamTransport bounds nodeRegistry to <= 1000 entries and exposes public summary cleanly", () => {
+	it("6. SyncStreamTransport bounds nodeRegistry to <= 1000 entries and exposes public summary cleanly", async () => {
 		const summary = getPublicLanDiscoverySummary();
-		assert.ok(summary.primaryIp);
+		assert.strictEqual(typeof summary.primaryIp, "string");
+		assert.strictEqual(summary.primaryIp.length > 0, true);
+		const testOrgId = "11111111-2222-3333-4444-555555555555";
 
 		for (let i = 0; i < 1050; i++) {
 			const nodeId = `test-bounded-node-${i}`;
 			SyncStreamTransport.registerNodeConnection({
 				nodeId,
-				organizationId: "11111111-2222-3333-4444-555555555555",
+				organizationId: testOrgId,
 				send: () => {},
 				close: () => {},
 			});
 			SyncStreamTransport.unregisterNodeConnection(nodeId);
 		}
-		assert.strictEqual(typeof registerSyncRoutes, "function");
+		assert.strictEqual(
+			SyncStreamTransport.broadcastToOrganization(testOrgId, { ping: true }),
+			0,
+		);
+
+		const app = Fastify();
+		await registerSyncRoutes(app);
+		await app.ready();
+		try {
+			const res = await app.inject({ method: "GET", url: "/api/sync/pull" });
+			assert.strictEqual(res.statusCode, 401);
+		} finally {
+			await app.close();
+		}
 	});
 
 	it("7. lanNetwork pairing nonces are bounded via BoundedTtlMap (no unbounded RAM growth)", async () => {

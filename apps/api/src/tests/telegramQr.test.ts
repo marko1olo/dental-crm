@@ -31,7 +31,8 @@ describe("createTelegramQrSvg", () => {
 		const maxPayload = "a".repeat(78);
 		const svg = createTelegramQrSvg(maxPayload);
 		assert.ok(svg !== null);
-		assert.ok(svg.startsWith("<svg"));
+		assert.strictEqual(svg.startsWith("<svg"), true);
+		assert.strictEqual(svg.endsWith("</svg>"), true);
 	});
 
 	test("handles multibyte characters within limit", () => {
@@ -39,6 +40,8 @@ describe("createTelegramQrSvg", () => {
 		const emojiPayload = "😀".repeat(19); // 19 * 4 = 76 bytes
 		const svg = createTelegramQrSvg(emojiPayload);
 		assert.ok(svg !== null);
+		assert.strictEqual(svg.startsWith("<svg"), true);
+		assert.strictEqual(svg.endsWith("</svg>"), true);
 	});
 
 	test("fails for multibyte characters exceeding limit", () => {

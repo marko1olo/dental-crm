@@ -14,6 +14,7 @@ export type {
 	EgiszOutboxItem,
 	SemdXmlValidationResult,
 	CryptoProSignatureVerificationResult,
+	StaleLockRecoveryState,
 } from "./dispatcher/index.js";
 
 export {
@@ -33,4 +34,5 @@ export {
 	syncPendingStatuses,
 	OutboxQueueProcessor,
 	EgiszOutboxDispatcher,
+	resolveStaleLockRecoveryState,
 } from "./dispatcher/index.js";

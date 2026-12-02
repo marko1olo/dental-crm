@@ -5,11 +5,15 @@ import {
 } from "../../services/kkt/FiscalReceiptFactory.js";
 import { LanKktDriverService } from "../../services/hardware/index.js";
 import {
+	computePayloadHash,
+	createCompositeIdempotencyKey,
 	type CreateFiscalReceiptPayloadInput,
 	createFiscalReceiptPayloadSchema,
 	format54FzFtsQrString,
 	parseAndValidate54FzFtsQrString,
+	parseIdempotencyKey,
 	validateRussianTaxpayerInn,
+	verifyPayloadHash,
 } from "@dental/shared";
 import { buildKnd1151156Xml } from "../../routes/documents/sharedDocUtils/index.js";
 
@@ -248,22 +252,59 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 			],
 		};
 
-		const signature = {
+		const builtReceipt = FiscalReceiptFactory.buildFfd12Receipt({
 			patientId: sampleReceipt.patientId,
-			operationType: sampleReceipt.operationType,
-			taxationSystem: sampleReceipt.taxationSystem,
+			operationType: "income",
+			taxationSystem: "usn_income",
 			totalKopecks: sampleReceipt.totalKopecks,
 			cashKopecks: sampleReceipt.cashKopecks,
 			electronicCardKopecks: sampleReceipt.electronicCardKopecks,
-			sbpKopecks: 0,
-			prepaidKopecks: 0,
-			creditKopecks: 0,
-			items: sampleReceipt.items,
+			items: [
+				{
+					name: "Лечение кариеса A16.07.002",
+					priceKopecks: 350000,
+					quantity: 1,
+					amountKopecks: 350000,
+					subject: "service",
+					method: "full_payment",
+					vatRate: "vat_none",
+					measure: "piece",
+				},
+			],
+		});
+
+		const signaturePayload = {
+			tag1054_operationType: builtReceipt.tag1054_operationType,
+			tag1055_taxationSystem: builtReceipt.tag1055_taxationSystem,
+			tag1020_totalRub: builtReceipt.tag1020_totalRub,
+			totalKopecks: builtReceipt.totalKopecks,
+			payments: builtReceipt.payments,
+			items: builtReceipt.items,
+			taxDeductionCategory: builtReceipt.taxDeductionCategory,
 		};
 
 		const uuid = "e1234567-e89b-12d3-a456-426614174000";
-		const compositeKey = `${uuid}#test`;
-		assert.ok(compositeKey.startsWith(uuid));
+		const payloadHash = computePayloadHash(signaturePayload);
+		const compositeKey = createCompositeIdempotencyKey(uuid, signaturePayload);
+		const parsed = parseIdempotencyKey(compositeKey);
+
+		assert.equal(compositeKey, `${uuid}#${payloadHash}`);
+		assert.equal(parsed.uuid, uuid);
+		assert.equal(parsed.embeddedHash, payloadHash);
+		assert.equal(verifyPayloadHash(signaturePayload, payloadHash), true);
+		assert.equal(
+			verifyPayloadHash(
+				{
+					...signaturePayload,
+					payments: {
+						...signaturePayload.payments,
+						cashKopecks: 150000,
+					},
+				},
+				payloadHash,
+			),
+			false,
+		);
 	});
 
 	it("1.11 Validates 54-FZ FTS QR-code string formatting and parsing compliance", () => {

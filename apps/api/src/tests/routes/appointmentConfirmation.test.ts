@@ -680,7 +680,8 @@ describe("страница подтверждения приёма", () => {
 				.where(eq(appointmentActionCodes.appointmentId, CANCEL_APPOINTMENT_ID)),
 		);
 		const cancelCode = rows.find((row) => row.action === "cancel");
-		assert.notEqual(cancelCode?.usedAt, null);
+		assert.ok(cancelCode, "Запись кода отмены должна существовать");
+		assert.equal(cancelCode.usedAt instanceof Date, true);
 	});
 });
 

@@ -345,12 +345,21 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			"GET /api/sberbank/status/:orderId",
 			"GET /api/insurance/registry",
 		];
+		assert.equal(tenantAlsStorage.getStore(), undefined);
 		for (const key of expectedSelfManaged) {
 			assert.equal(
 				recordedRouteConfigs.get(key),
 				true,
 				`Route "${key}" must be self-managed (tenantTxSelfManaged: true)`,
 			);
+			const [method, url] = key.split(" ");
+			if (method === "GET" || method === "POST") {
+				assert.equal(
+					app.hasRoute({ method, url: url ?? "" }),
+					true,
+					`Fastify instance must have route ${key}`,
+				);
+			}
 		}
 	});
 

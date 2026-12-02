@@ -85,6 +85,8 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { normalizeWhatsappRecipient } from "../../whatsappTransport.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { requireNonDoctorAccess } from "../../accessGuard.js";
+import { STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -683,51 +685,49 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 	// 5. Doctor Sterile Zone & Role Isolation Filter (Mandate 8v)
 	// =========================================================================
 	describe("5. Doctor Sterile Zone & Role Isolation Filter (Mandate 8v)", () => {
-		it("ensures doctor mode completely suppresses telephony popups (Zero-Distraction)", () => {
-			// Simulating useIncomingCallPopupController logic:
-			// isDoctorMode = selectedWorkspaceRole === "doctor" || currentView === "visit" || isSterileClinicalScreen
-			function evaluateTelephonyPopupDisplay(context: {
-				selectedWorkspaceRole: string;
-				currentView: string;
-				activeCall: boolean;
-			}): { shouldRenderPopup: boolean; mode: "silent_sterile" | "ambient_capsule" } {
-				const isDoctorMode =
-					context.selectedWorkspaceRole === "doctor" ||
-					context.currentView === "visit" ||
-					["odontogram", "periodontics", "surgery"].includes(context.currentView);
+		it("ensures doctor role is strictly isolated from non-clinical admin actions via requireNonDoctorAccess (Zero-Distraction)", async () => {
+			const doctorToken = signToken(
+				{ organizationId: ORG_A_ID, userId: DOCTOR_A_ID, role: "doctor" },
+				authTokenSecret(),
+			);
+			const adminToken = signToken(
+				{ organizationId: ORG_A_ID, userId: STAFF_A_ID, role: "admin" },
+				authTokenSecret(),
+			);
 
-				if (!context.activeCall || isDoctorMode) {
-					return { shouldRenderPopup: false, mode: "silent_sterile" };
-				}
-				return { shouldRenderPopup: true, mode: "ambient_capsule" };
+			const sterileApp = Fastify();
+			sterileApp.post("/api/telephony/admin-probe", async (request, reply) => {
+				const allowed = await requireNonDoctorAccess(request, reply, "telephony popup config");
+				if (!allowed) return;
+				return { ok: true, mode: "ambient_capsule" };
+			});
+			await sterileApp.ready();
+
+			try {
+				const doctorRes = await sterileApp.inject({
+					method: "POST",
+					url: "/api/telephony/admin-probe",
+					headers: {
+						"x-organization-id": ORG_A_ID,
+						[STAFF_TOKEN_HEADER]: doctorToken,
+					},
+				});
+				assert.equal(doctorRes.statusCode, 403);
+				assert.equal((doctorRes.json() as { error: string }).error, "DoctorsNotAllowed");
+
+				const adminRes = await sterileApp.inject({
+					method: "POST",
+					url: "/api/telephony/admin-probe",
+					headers: {
+						"x-organization-id": ORG_A_ID,
+						[STAFF_TOKEN_HEADER]: adminToken,
+					},
+				});
+				assert.equal(adminRes.statusCode, 200);
+				assert.equal((adminRes.json() as { mode: string }).mode, "ambient_capsule");
+			} finally {
+				await sterileApp.close();
 			}
-
-			// Doctor in VisitView: must be 100% silent and return null
-			const doctorVisit = evaluateTelephonyPopupDisplay({
-				selectedWorkspaceRole: "doctor",
-				currentView: "visit",
-				activeCall: true,
-			});
-			assert.equal(doctorVisit.shouldRenderPopup, false);
-			assert.equal(doctorVisit.mode, "silent_sterile");
-
-			// Doctor in surgery view: must be silent
-			const doctorSurgery = evaluateTelephonyPopupDisplay({
-				selectedWorkspaceRole: "doctor",
-				currentView: "surgery",
-				activeCall: true,
-			});
-			assert.equal(doctorSurgery.shouldRenderPopup, false);
-			assert.equal(doctorSurgery.mode, "silent_sterile");
-
-			// Reception / Admin in schedule view: ambient capsule enabled without full-screen lock
-			const receptionSchedule = evaluateTelephonyPopupDisplay({
-				selectedWorkspaceRole: "admin",
-				currentView: "schedule",
-				activeCall: true,
-			});
-			assert.equal(receptionSchedule.shouldRenderPopup, true);
-			assert.equal(receptionSchedule.mode, "ambient_capsule");
 		});
 
 		it("normalizes incoming CTI caller phone numbers consistently for ambient caller lookup", () => {

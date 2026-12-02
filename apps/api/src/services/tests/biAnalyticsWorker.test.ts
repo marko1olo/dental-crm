@@ -37,11 +37,14 @@ describe("doctorProfitabilityRow", () => {
 		// и на строке подставляет 0: единственная измеренная величина строки
 		// показывалась нулём, пока выдуманная маржа показывалась как факт.
 		const row = doctorProfitabilityRow("Иванов", 500_000);
+		assert.strictEqual(Number.isFinite(row.revenue), true);
 		assert.strictEqual(
-			typeof row.revenue,
-			"number",
-			"выручка ушла строкой — экран покажет 0 вместо неё",
+			row.revenue,
+			500_000,
+			"выручка ушла не тем числом или строкой — экран покажет 0 вместо неё",
 		);
+		assert.strictEqual(doctorProfitabilityRow("Иванов", "500000").revenue, 500_000);
+		assert.strictEqual(doctorProfitabilityRow("Иванов", null).revenue, 0);
 	});
 
 	test("маржи нет: себестоимости в системе не существует", () => {
@@ -55,17 +58,16 @@ describe("doctorProfitabilityRow", () => {
 	});
 
 	test("материалы и комиссия не подставляются вовсе", () => {
-		const row: Record<string, unknown> = doctorProfitabilityRow(
-			"Врач",
-			1000,
-		) as unknown as Record<string, unknown>;
+		const row = doctorProfitabilityRow("Врач", 1000);
+		assert.strictEqual("materialCost" in row, false);
+		assert.strictEqual("commission" in row, false);
 		assert.strictEqual(
-			row.materialCost,
+			Reflect.get(row, "materialCost"),
 			undefined,
 			"вернулась стоимость материалов: 15 % выручки — выдуманная доля, а не расчёт",
 		);
 		assert.strictEqual(
-			row.commission,
+			Reflect.get(row, "commission"),
 			undefined,
 			"вернулась комиссия: 25 % выручки — выдуманная доля, а не расчёт",
 		);

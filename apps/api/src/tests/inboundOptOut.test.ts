@@ -482,6 +482,13 @@ describe("разбор входящих сообщений", () => {
 	test("событие без текста закрывается без записи в переписку", async (context) => {
 		if (!databaseAvailable) return context.skip("база недоступна");
 
+		const eventsBefore = await withFixtureTenant(ORG_ID, async () =>
+			db
+				.select({ id: communicationEvents.id })
+				.from(communicationEvents)
+				.where(eq(communicationEvents.organizationId, ORG_ID)),
+		);
+
 		const [inserted] = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.insert(messengerInboundEvents)
@@ -502,7 +509,15 @@ describe("разбор входящих сообщений", () => {
 				.from(messengerInboundEvents)
 				.where(eq(messengerInboundEvents.id, inserted?.id ?? "")),
 		);
-		assert.notEqual(row?.processedAt, null);
+		assert.ok(row, "Входящее событие без текста должно сохраниться в БД");
+		assert.equal(row.processedAt instanceof Date, true);
+		const eventsAfter = await withFixtureTenant(ORG_ID, async () =>
+			db
+				.select({ id: communicationEvents.id })
+				.from(communicationEvents)
+				.where(eq(communicationEvents.organizationId, ORG_ID)),
+		);
+		assert.equal(eventsAfter.length, eventsBefore.length);
 	});
 
 	test("повторный прогон не разбирает уже обработанное", async (context) => {

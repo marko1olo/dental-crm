@@ -125,8 +125,9 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 
 		it("falls back to main screen if unknown screenId is requested", () => {
 			const resolved = TelegramBotPresetsEngine.resolveScreen("orthodontics", "unknown_screen_123");
-			assert.ok(resolved.text.length > 0);
-			assert.ok(resolved.replyMarkup.inline_keyboard.length > 0);
+			const mainScreen = TelegramBotPresetsEngine.resolveScreen("orthodontics", "main");
+			assert.strictEqual(resolved.text, mainScreen.text);
+			assert.deepStrictEqual(resolved.replyMarkup, mainScreen.replyMarkup);
 		});
 	});
 

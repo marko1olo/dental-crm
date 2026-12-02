@@ -96,11 +96,27 @@ const basePlan = {
 };
 
 describe("частичная доставка «фото + текст» в очереди Telegram", () => {
-	test("текст длиннее подписи действительно уходит вторым сообщением", () => {
+	test("текст длиннее подписи действительно уходит вторым сообщением", async () => {
 		assert.ok(
 			longPatientText.length > 1024,
 			`длина текста ${longPatientText.length} должна быть больше 1024, иначе развилка не проверяется`,
 		);
+		const { senders, calls } = recordingSenders(
+			[telegramSendOk(101)],
+			[telegramSendOk(102)],
+		);
+		const outcome = await deliverTelegramOutboxParts({
+			...basePlan,
+			text: longPatientText,
+			photoUrl,
+			alreadyDelivered: telegramOutboxDeliveredParts(null),
+			senders,
+		});
+		assert.deepStrictEqual(
+			calls.map((c) => c.kind),
+			["photo", "text"],
+		);
+		assert.strictEqual(outcome.transport.ok, true);
 	});
 
 	test("первая попытка: фото принято, текст отбит 429 — фиксируется доставленное фото, а не полный провал", async () => {
@@ -380,6 +396,10 @@ describe("состояние запланированного времени о�
 		assert.ok(
 			Number.isFinite(fixedNowMs),
 			"фиксированные часы обязаны разбираться",
+		);
+		assert.strictEqual(
+			telegramOutboxScheduleState(new Date(fixedNowMs).toISOString(), fixedNowMs),
+			"due",
 		);
 	});
 

@@ -129,9 +129,10 @@ describe("Telegram Bot B2B SaaS Billing, Quotas & Token Vault Suite", () => {
 	describe("2. TelegramBotSaasTiers Specification (Free, Pro Clinic, Enterprise Network)", () => {
 		it("provides exactly 3 official B2B SaaS tiers adhering to specifications", () => {
 			const tiers = TELEGRAM_BOT_SAAS_TIERS;
-			assert.ok(tiers.free, "Free tier must exist");
-			assert.ok(tiers.pro, "Pro Clinic tier must exist");
-			assert.ok(tiers.enterprise, "Enterprise Network tier must exist");
+			assert.deepStrictEqual(Object.keys(tiers), ["free", "pro", "enterprise"]);
+			assert.strictEqual(tiers.free.id, "free");
+			assert.strictEqual(tiers.pro.id, "pro");
+			assert.strictEqual(tiers.enterprise.id, "enterprise");
 		});
 
 		it("validates Free tier parameters (0 ₽, 1 bot, 300 msgs, basic templates, 5 presets, CITO unlimited)", () => {

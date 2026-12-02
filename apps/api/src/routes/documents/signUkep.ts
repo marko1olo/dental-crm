@@ -64,6 +64,72 @@ const ukepSignMutationSchema: Record<string, unknown> = {
 	},
 };
 
+export interface UkepSigningGuardError {
+	statusCode: 400 | 409;
+	error: "Conflict" | "AlreadySigned" | "DocumentNotIssued" | "SignatureVerificationFailed" | "SignatureReplay";
+	errorCode?: string;
+	tamperDetected?: boolean;
+	message: string;
+}
+
+/**
+ * Чистая проверка инвариантов неизменяемости при УКЭП-подписании документа (63-ФЗ / анти-replay / анти-подмена).
+ */
+export function evaluateUkepDocumentSigningGuards(
+	doc: {
+		status: string;
+		cryptoSignaturePkcs7: string | null;
+		issuedSnapshotSha256: string | null;
+	},
+	pkcs7Signature: string,
+	isSignatureReplayed: boolean,
+): UkepSigningGuardError | null {
+	if (doc.status === "voided") {
+		return {
+			statusCode: 409,
+			error: "Conflict",
+			message: "Невозможно подписать аннулированный документ электронной подписью.",
+		};
+	}
+	if (doc.cryptoSignaturePkcs7) {
+		return {
+			statusCode: 409,
+			error: "AlreadySigned",
+			message:
+				"Документ уже подписан электронной подписью. Замена подписи запрещена: аннулируйте документ и выпустите исправляющий.",
+		};
+	}
+	if (!doc.issuedSnapshotSha256) {
+		return {
+			statusCode: 400,
+			error: "DocumentNotIssued",
+			message: "Документ должен быть сформирован (выпущен) перед подписанием УКЭП.",
+		};
+	}
+	const tamperCheck = validateGostCmsPkcs7Signature(
+		pkcs7Signature,
+		doc.issuedSnapshotSha256,
+	);
+	if (!tamperCheck.valid) {
+		return {
+			statusCode: 400,
+			error: "SignatureVerificationFailed",
+			errorCode: tamperCheck.errorCode ?? "TamperDetected",
+			tamperDetected: tamperCheck.tamperDetected ?? true,
+			message:
+				"Хэш документа не совпадает с хэшем в электронной подписи (целостность нарушена: обнаружена модификация документа).",
+		};
+	}
+	if (isSignatureReplayed) {
+		return {
+			statusCode: 409,
+			error: "SignatureReplay",
+			message: "Эта крипто-подпись уже использована для другого документа.",
+		};
+	}
+	return null;
+}
+
 export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
@@ -161,40 +227,21 @@ export async function register(app: FastifyInstance) {
 					});
 				}
 
-				if (doc.status === "voided") {
-					return reply.code(409).send({
-						error: "Conflict",
-						message: "Невозможно подписать аннулированный документ электронной подписью.",
-					});
-				}
-
-				if (doc.cryptoSignaturePkcs7) {
-					return reply.code(409).send({
-						error: "AlreadySigned",
-						message:
-							"Документ уже подписан электронной подписью. Замена подписи запрещена: аннулируйте документ и выпустите исправляющий.",
-					});
-				}
-
-				if (!doc.issuedSnapshotSha256) {
-					return reply.code(400).send({
-						error: "DocumentNotIssued",
-						message:
-							"Документ должен быть сформирован (выпущен) перед подписанием УКЭП.",
-					});
-				}
-
-				const tamperCheck = validateGostCmsPkcs7Signature(
+				const preReplayGuardError = evaluateUkepDocumentSigningGuards(
+					doc,
 					pkcs7Signature,
-					doc.issuedSnapshotSha256,
+					false,
 				);
-				if (!tamperCheck.valid) {
-					return reply.code(400).send({
-						error: "SignatureVerificationFailed",
-						errorCode: tamperCheck.errorCode ?? "TamperDetected",
-						tamperDetected: tamperCheck.tamperDetected ?? true,
-						message:
-							"Хэш документа не совпадает с хэшем в электронной подписи (целостность нарушена: обнаружена модификация документа).",
+				if (preReplayGuardError) {
+					return reply.code(preReplayGuardError.statusCode).send({
+						error: preReplayGuardError.error,
+						...(preReplayGuardError.errorCode !== undefined
+							? { errorCode: preReplayGuardError.errorCode }
+							: {}),
+						...(preReplayGuardError.tamperDetected !== undefined
+							? { tamperDetected: preReplayGuardError.tamperDetected }
+							: {}),
+						message: preReplayGuardError.message,
 					});
 				}
 
@@ -211,10 +258,15 @@ export async function register(app: FastifyInstance) {
 						.limit(1),
 				);
 
-				if (replayed) {
-					return reply.code(409).send({
-						error: "SignatureReplay",
-						message: "Эта крипто-подпись уже использована для другого документа.",
+				const replayGuardError = evaluateUkepDocumentSigningGuards(
+					doc,
+					pkcs7Signature,
+					Boolean(replayed),
+				);
+				if (replayGuardError) {
+					return reply.code(replayGuardError.statusCode).send({
+						error: replayGuardError.error,
+						message: replayGuardError.message,
 					});
 				}
 

@@ -11,7 +11,8 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, it } from "node:test";
-import { calculateLeakFunnelMetrics } from "@dental/shared";
+import { calculateLeakFunnelMetrics, isValidUuid } from "@dental/shared";
+import { buildWhatsappSendLockKey } from "../../routes/whatsappModules/messageSenderRoutes.js";
 import {
 	configuredWhatsappAppSecret,
 	isValidWhatsappSignature,
@@ -177,19 +178,20 @@ describe("Telephony & Communications Audit Suite", () => {
 
 	describe("3. Telephony SIP & Asterisk AMI Validation", () => {
 		it("validates organization UUID format on incoming Asterisk events", () => {
-			assert.strictEqual(UUID_REGEX.test(ORG_A), true);
-			assert.strictEqual(UUID_REGEX.test(ORG_B), true);
-			assert.strictEqual(UUID_REGEX.test("not-a-valid-uuid"), false);
-			assert.strictEqual(UUID_REGEX.test("../../../etc/passwd"), false);
-			assert.strictEqual(UUID_REGEX.test("11111111-1111-4111-8111-11111111111Z"), false);
+			assert.strictEqual(isValidUuid(ORG_A), true);
+			assert.strictEqual(isValidUuid(ORG_B), true);
+			assert.strictEqual(isValidUuid("not-a-valid-uuid"), false);
+			assert.strictEqual(isValidUuid("../../../etc/passwd"), false);
+			assert.strictEqual(isValidUuid("11111111-1111-4111-8111-11111111111Z"), false);
 		});
 
 		it("generates deterministic advisory lock keys to serialize operations", () => {
-			const lockKey1 = `whatsapp:send:${ORG_A}:patient-123`;
-			const lockKey2 = `whatsapp:send:${ORG_A}:patient-123`;
-			const lockKeyOther = `whatsapp:send:${ORG_A}:patient-456`;
+			const lockKey1 = buildWhatsappSendLockKey(ORG_A, "patient-123");
+			const lockKey2 = buildWhatsappSendLockKey(ORG_A, "patient-123");
+			const lockKeyOther = buildWhatsappSendLockKey(ORG_A, "patient-456");
 
 			assert.strictEqual(lockKey1, lockKey2);
+			assert.strictEqual(lockKey1, `whatsapp:send:${ORG_A}:patient-123`);
 			assert.notStrictEqual(lockKey1, lockKeyOther);
 		});
 	});

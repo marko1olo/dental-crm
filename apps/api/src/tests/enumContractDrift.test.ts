@@ -756,7 +756,7 @@ function contractEnumFor(
 }
 
 function sameSet(left: readonly string[], right: readonly string[]): boolean {
-	return [...left].sort().join(" ") === [...right].sort().join(" ");
+	return [...left].sort().join("\0") === [...right].sort().join("\0");
 }
 
 /* ------------------------------------------------------------------ *
@@ -1224,20 +1224,32 @@ test("значения перечислений базы не теряются �
 
 test("каждая пара перечислений непуста — проверка не выродилась", () => {
 	const census = contractSourceCensus();
-	for (const item of databaseEnums()) {
-		assert.ok(
+	const enums = databaseEnums();
+	let checkedContracts = 0;
+	for (const item of enums) {
+		assert.equal(
 			item.values.length > 0,
+			true,
 			`${item.databaseName} (db/${item.module}:${item.line}): пустое перечисление в базе. Либо значения ` +
 				"собраны выражением, которого разбор не понимает, — и тогда сверять ему нечем, — либо " +
 				"перечисление действительно пусто.",
 		);
+		assert.equal(
+			item.values.every((value) => typeof value === "string" && value.length > 0),
+			true,
+			`${item.databaseName}: пустая строка внутри перечисления`,
+		);
 		const contract = contractEnumFor(census, item.exportName);
 		if (contract === null) continue;
-		assert.ok(
+		checkedContracts += 1;
+		assert.equal(
 			contract.values.length > 0,
+			true,
 			`${item.exportName}Schema: пустое перечисление в контракте`,
 		);
 	}
+	assert.equal(enums.length > 0, true);
+	assert.equal(checkedContracts > 0, true);
 });
 
 test("канал связи содержит vk и max — из-за их отсутствия терялась переписка", () => {

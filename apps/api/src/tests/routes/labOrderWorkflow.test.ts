@@ -14,6 +14,7 @@ import {
 	LAB_ORDER_TECHNICIAN_TRANSITIONS,
 	type LabOrderStatus,
 } from "../../db/labQuery.js";
+import { isPermittedLabStatusTransition } from "../../routes/lab/ordersCrudModules/labOrderStatusTransitions.js";
 import { CANONICAL_EXPENSE_REASONS } from "../../db/seeds/seed_cash_and_reasons.js";
 
 describe("Dental Laboratory VITA Shades & FDI Tooth Validation", () => {
@@ -194,15 +195,11 @@ describe("Dental Lab Order State Machine Transitions", () => {
 		);
 	});
 
-	it("validates installed lock invariant: once installed, order is locked against modifications", () => {
-		const order = {
-			status: "installed",
-			isLockedInstalled: true,
-			installedAt: new Date(),
-		};
-		assert.equal(order.status, "installed");
-		assert.equal(order.isLockedInstalled, true);
-		assert.ok(order.installedAt instanceof Date);
+	it("validates installed lock invariant: completed technician transition is locked and clinic permits only warranty rework", () => {
+		assert.deepEqual(LAB_ORDER_TECHNICIAN_TRANSITIONS.completed, []);
+		assert.deepEqual(LAB_ORDER_CLINIC_TRANSITIONS.completed, ["refitting", "rejected_remake"]);
+		assert.equal(isPermittedLabStatusTransition("completed", "draft"), false);
+		assert.equal(isPermittedLabStatusTransition("completed", "refitting"), true);
 	});
 
 	it("validates canonical cashbox payment reason code 11 for lab orders", () => {

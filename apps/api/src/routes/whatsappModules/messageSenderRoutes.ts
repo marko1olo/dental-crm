@@ -25,6 +25,13 @@ import {
 	sendWhatsappTestMessageSchema,
 } from "./types.js";
 
+export function buildWhatsappSendLockKey(
+	organizationId: string,
+	patientId: string,
+): string {
+	return `whatsapp:send:${organizationId}:${patientId}`;
+}
+
 /**
  * Registers outbound WhatsApp message dispatch routes.
  */
@@ -127,7 +134,7 @@ export async function registerMessageSenderRoutes(
 			// Фаза 1: короткая транзакция с advisory lock для дедупликации и резервирования события
 			const reserveOutcome = await runWriteTx(async (tx) => {
 				await tx.execute(
-					sql`SELECT pg_advisory_xact_lock(hashtext('whatsapp:send:' || ${orgId} || ':' || ${patientId}));`,
+					sql`SELECT pg_advisory_xact_lock(hashtext(${buildWhatsappSendLockKey(orgId, patientId)}));`,
 				);
 
 				const sixtySecondsAgo = new Date(Date.now() - 60_000);

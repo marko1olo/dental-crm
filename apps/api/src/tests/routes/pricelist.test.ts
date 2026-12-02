@@ -188,9 +188,20 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			assert.strictEqual(body.categories.length, SERVICE_CATEGORIES_METADATA.length);
 		});
 
-		it("seed endpoint aliases all point to the canonical handler", () => {
-			// Проверяем экспорт канонического обработчика
-			assert.strictEqual(typeof handleSeedBaseline804n, "function");
+		it("seed endpoint aliases all invoke the canonical handler and validate input", async () => {
+			const app = Fastify();
+			app.post("/api/pricelist/direct-seed-test", handleSeedBaseline804n);
+
+			const res = await app.inject({
+				method: "POST",
+				url: "/api/pricelist/direct-seed-test",
+				headers: authHeadersFor("org-test-seed"),
+				payload: { replace: "invalid-flag" },
+			});
+			assert.strictEqual(res.statusCode, 400);
+			const body = JSON.parse(res.body) as { error: string };
+			assert.strictEqual(body.error, "PricelistValidationError");
+			await app.close();
 		});
 
 		it("POST /api/pricelist/seed-baseline-804n handles invalid request body gracefully with 400", async () => {

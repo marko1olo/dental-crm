@@ -216,9 +216,48 @@ describe("Lab 3D Scans Direct Upload & Tenant Protection (Mandate 8c & 8s)", () 
 		}, /storageKey обязателен/);
 	});
 
-	it("batch-status route definition and handler exist in orderStatusPatchRoutes", async () => {
+	it("batch-status route definition and handler enforce payload validation", async () => {
 		const { batchPatchLabOrdersHandler } = await import("../../routes/lab/patchModules/labOrderBatchPatchHandler.js");
-		assert.equal(typeof batchPatchLabOrdersHandler, "function");
+		const testOrgId = "0192e2b0-8451-789a-bcde-000000000001";
+		const token = signToken(
+			{
+				organizationId: testOrgId,
+				userId: "0192e2b0-8451-789a-bcde-000000000002",
+				role: "doctor",
+			},
+			authTokenSecret(),
+		);
+		const replyState: { statusCode: number; body: Record<string, unknown> | null } = {
+			statusCode: 200,
+			body: null,
+		};
+		const mockReq = {
+			headers: {
+				"x-organization-id": testOrgId,
+				"x-dente-staff-token": token,
+			},
+			user: { organizationId: testOrgId, role: "doctor" },
+			body: { orderIds: [], status: "sent" },
+			log: { error: () => {}, info: () => {} },
+		} as unknown as FastifyRequest;
+		const mockReply = {
+			status(code: number) {
+				replyState.statusCode = code;
+				return this;
+			},
+			code(code: number) {
+				replyState.statusCode = code;
+				return this;
+			},
+			send(payload: Record<string, unknown>) {
+				replyState.body = payload;
+				return this;
+			},
+		} as unknown as FastifyReply;
+
+		await batchPatchLabOrdersHandler(mockReq, mockReply);
+		assert.equal(replyState.statusCode, 400);
+		assert.equal(replyState.body?.error, "ValidationError");
 	});
 });
 

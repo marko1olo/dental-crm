@@ -175,42 +175,42 @@ describe("дата со временем", () => {
 		 * приёмам девять утра. Перенос выглядел успешным и был бесполезен.
 		 */
 		const parsed = normalizeDateTimeValue("12.03.2019 14:30", hint);
-		assert.equal(parsed.value?.date, "2019-03-12");
-		assert.equal(parsed.value?.timeMinutes, 14 * 60 + 30);
-		assert.equal(parsed.value?.absolute, false);
+		assert.ok(parsed.value);
+		assert.equal(parsed.value.date, "2019-03-12");
+		assert.equal(parsed.value.timeMinutes, 14 * 60 + 30);
+		assert.equal(parsed.value.absolute, false);
 		assert.equal(
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			formatNormalizedDateTime(parsed.value!),
+			formatNormalizedDateTime(parsed.value),
 			"2019-03-12T14:30:00",
 		);
 	});
 
 	test("секунды сохраняются, если были в источнике", () => {
 		const parsed = normalizeDateTimeValue("12.03.2019 14:30:45", hint);
-		assert.equal(parsed.value?.seconds, 45);
+		assert.ok(parsed.value);
+		assert.equal(parsed.value.seconds, 45);
 		assert.equal(
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			formatNormalizedDateTime(parsed.value!),
+			formatNormalizedDateTime(parsed.value),
 			"2019-03-12T14:30:45",
 		);
 	});
 
 	test("явный часовой пояс делает значение абсолютным", () => {
 		const parsed = normalizeDateTimeValue("2019-03-12T14:30:00Z", hint);
-		assert.equal(parsed.value?.absolute, true);
+		assert.ok(parsed.value);
+		assert.equal(parsed.value.absolute, true);
 		assert.equal(
-			// biome-ignore lint/style/noNonNullAssertion: automated suppression
-			formatNormalizedDateTime(parsed.value!),
+			formatNormalizedDateTime(parsed.value),
 			"2019-03-12T14:30:00Z",
 		);
 	});
 
 	test("отсутствие времени отличается от полуночи", () => {
 		const parsed = normalizeDateTimeValue("12.03.2019", hint);
-		assert.equal(parsed.value?.timeMinutes, null);
+		assert.ok(parsed.value);
+		assert.equal(parsed.value.timeMinutes, null);
 		// Без времени формат остаётся датой — загрузчик подставит осмысленное время.
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		assert.equal(formatNormalizedDateTime(parsed.value!), "2019-03-12");
+		assert.equal(formatNormalizedDateTime(parsed.value), "2019-03-12");
 	});
 
 	test("нераспознанная дата остаётся нераспознанной и со временем", () => {
@@ -219,13 +219,18 @@ describe("дата со временем", () => {
 	});
 
 	test("формат хранения сортируется лексикографически", () => {
-		const values = [
-			"2019-03-12T14:30:00",
-			"2019-03-12T09:15:00",
-			"2019-03-13T09:00:00",
-			"2019-03-12",
+		const rawSources = [
+			"12.03.2019 14:30",
+			"12.03.2019 09:15",
+			"13.03.2019 09:00",
+			"12.03.2019",
 		];
-		assert.deepEqual([...values].sort(), [
+		const formatted = rawSources.map((src) => {
+			const parsed = normalizeDateTimeValue(src, hint);
+			assert.ok(parsed.value, `Ожидалась распознанная дата для ${src}`);
+			return formatNormalizedDateTime(parsed.value);
+		});
+		assert.deepEqual([...formatted].sort(), [
 			"2019-03-12",
 			"2019-03-12T09:15:00",
 			"2019-03-12T14:30:00",
@@ -277,7 +282,9 @@ describe("перевод местного времени клиники в аб�
 
 	test("неизвестное имя пояса не роняет разбор", () => {
 		const utc = storedDateTimeToUtc("2019-03-12T14:30:00", "Нет/Такого");
-		assert.ok(utc !== null);
+		assert.ok(utc instanceof Date);
+		assert.equal(Number.isFinite(utc.getTime()), true);
+		assert.equal(utc.toISOString().startsWith("2019-03-12T"), true);
 	});
 
 	test("календарная часть отделяется от времени", () => {

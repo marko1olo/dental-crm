@@ -13,7 +13,8 @@ import { createHmac } from "node:crypto";
 import { describe, it, test } from "node:test";
 import Fastify from "fastify";
 import { portalRoutes, portalRoutes as patientPortalRoutes, validateTelegramWebAppData } from "../../routes/portal/index.js";
-import { generateTaxCertificateQrSvg } from "@dental/shared";
+import { generateTaxCertificateQrSvg, SbpQrEngine } from "@dental/shared";
+import { buildPortalSbpNspkPayload } from "../../routes/portal/portalPaymentsHelpers.js";
 
 describe("Patient Portal API & Telemedicine Suite", () => {
 	const mockBotToken = "123456789:ABCdefGHIjklMNOpqrSTUvwxYZ";
@@ -96,11 +97,17 @@ describe("Patient Portal API & Telemedicine Suite", () => {
 
 	test("4. SBP NSPK Dynamic QR Payload Structure Verification", () => {
 		const invoiceNumber = "СЧ-2026/089";
-		const amountRub = 35000;
-		const amountKopecks = Math.round(amountRub * 100);
+		const amountKopecks = 3500000;
 		const qrId = `SBPA${Date.now().toString(36).toUpperCase()}${invoiceNumber.replace(/\D/g, "")}`;
-		const sbpNspkPayloadString = `https://qr.nspk.ru/${qrId}?type=02&bank=100000000111&sum=${amountKopecks}&cur=RUB&crc=84A2`;
+		const sbpNspkPayloadString = buildPortalSbpNspkPayload({
+			qrId,
+			amountKopecks,
+			sbpBankId: "100000000111",
+		});
 
+		const verified = SbpQrEngine.verifyNspkPayload(sbpNspkPayloadString);
+		assert.strictEqual(verified.isValid, true);
+		assert.strictEqual(verified.amountKopecks, amountKopecks);
 		assert.ok(sbpNspkPayloadString.startsWith("https://qr.nspk.ru/"));
 		assert.ok(sbpNspkPayloadString.includes("sum=3500000"));
 		assert.ok(sbpNspkPayloadString.includes("cur=RUB"));

@@ -3,6 +3,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test, { describe } from "node:test";
 import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { registerMaxRoutes } from "../routes/max.js";
+import { registerWhatsappRoutes } from "../routes/whatsapp.js";
 
 /**
  * Область действия хуков маршрутных модулей.
@@ -100,7 +102,7 @@ describe("проводка маршрутных модулей со своими
 		return found;
 	}
 
-	test("каждый модуль со своим хуком регистрируется через app.register", () => {
+	test("каждый модуль со своим хуком регистрируется через app.register", async () => {
 		const modules = routeModulesWithOwnHooks();
 		assert.ok(
 			modules.length > 0,
@@ -123,5 +125,31 @@ describe("проводка маршрутных модулей со своими
 				`поэтому их хук действует на весь API: ${leaking.join(", ")}. ` +
 				`Регистрируйте их через app.register(...), чтобы хук остался внутри модуля.`,
 		);
+
+		// Живая проверка изоляции реальных registerMaxRoutes и registerWhatsappRoutes в Fastify
+		const isolatedApp = fastify();
+		isolatedApp.get("/api/outside-probe", async () => ({ ok: true }));
+		await isolatedApp.register(registerMaxRoutes);
+		await isolatedApp.register(registerWhatsappRoutes);
+		await isolatedApp.ready();
+		try {
+			const outsideRes = await isolatedApp.inject({
+				method: "GET",
+				url: "/api/outside-probe",
+			});
+			assert.equal(outsideRes.statusCode, 200);
+			assert.deepEqual(outsideRes.json(), { ok: true });
+
+			const maxProtectedRes = await isolatedApp.inject({
+				method: "GET",
+				url: "/api/max/settings",
+			});
+			assert.equal(
+				maxProtectedRes.statusCode === 401 || maxProtectedRes.statusCode === 403,
+				true,
+			);
+		} finally {
+			await isolatedApp.close();
+		}
 	});
 });

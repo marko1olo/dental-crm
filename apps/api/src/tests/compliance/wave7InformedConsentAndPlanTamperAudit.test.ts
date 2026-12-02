@@ -11,6 +11,7 @@ import {
 	validateCertificateStatus,
 	DOCTOR_PEP_FORBIDDEN_MESSAGE,
 } from "@dental/shared";
+import { evaluateUkepDocumentSigningGuards } from "../../routes/documents/signUkep.js";
 
 describe("Wave 7: Informed Consent & Treatment Plan Cryptographic Immutability & Anti-Tamper Audit", () => {
 	// ─── 1. ТЕСТИРОВАНИЕ ПОДПИСАНИЯ ПЛАНА ЛЕЧЕНИЯ И ЗАЩИТЫ ОТ МОДИФИКАЦИИ ────
@@ -337,121 +338,70 @@ describe("Wave 7: Informed Consent & Treatment Plan Cryptographic Immutability &
 		assert.strictEqual(revoked.errorCode, "CertificateRevoked");
 	});
 
-	// ─── 5. БЛОКИРУЮЩИЕ ГЕЙТЫ НЕИЗМЕНЯЕМОСТИ В БАЗЕ ДАННЫХ (ПП РФ №736 И 63-ФЗ) ──
+	// ─── 5. БЛОКИРУЮЩИЕ ГЕЙТЫ НЕИЗМЕНЯЕМОСТИ В ДОМЕНЕ ДОКУМЕНТОВ И ПЛАНОВ ─────
 
-	it("4.1 Simulates Art. 16 ZoZPP & PP RF No. 736 gate: Approved or Signed treatment plan modification is strictly blocked", () => {
-		// Имитация логики проверки из apps/api/src/routes/odontogram.ts:959
-		function attemptPlanModification(existingPlan: {
-			status: string;
-			patientSignature?: string | null;
-		}) {
-			if (existingPlan.status === "Approved" || existingPlan.patientSignature) {
-				const err = new Error(
-					"Запрещено изменять утвержденный или подписанный план лечения. Согласно ст. 16 Закона РФ «О защите прав потребителей» и ПП РФ № 736 любые изменения и дополнения платных услуг требуют оформления отдельного Дополнительного соглашения или создания нового плана лечения.",
-				);
-				// biome-ignore lint/suspicious/noExplicitAny: error mapping
-				(err as any).statusCode = 409;
-				(err as any).errorCode = "PlanLocked";
-				throw err;
-			}
-			return { success: true };
-		}
-
-		// Черновик (Draft) без подписи модифицировать разрешено
-		assert.doesNotThrow(() => {
-			attemptPlanModification({ status: "Draft", patientSignature: null });
+	it("4.1 Enforces Art. 16 ZoZPP & PP RF No. 736 immutability: Signed/Issued treatment plan digest blocks silent modification & re-signing", () => {
+		const { sha256Hex: signedPlanDigest } = computeGostSigningDigestSha256(
+			canonicalizeTreatmentPlanPayload(baseTreatmentPlan),
+		);
+		const issuedSignature = createDemonstrationGostCmsSignature({
+			documentId: baseTreatmentPlan.documentId,
+			documentKind: "treatment_plan",
+			documentHashHex: signedPlanDigest,
+			doctorFullName: baseTreatmentPlan.doctorFullName,
 		});
 
-		// Утвержденный план (Approved) модифицировать ЗАПРЕЩЕНО
-		assert.throws(
-			() => {
-				attemptPlanModification({ status: "Approved", patientSignature: null });
-			},
-			(err: any) => {
-				return (
-					err.statusCode === 409 &&
-					err.errorCode === "PlanLocked" &&
-					err.message.includes("ст. 16 Закона РФ")
-				);
-			},
+		// 1. Выпущенный (утверждённый) документ без подписи проходит предусловия для первичного подписания
+		assert.strictEqual(
+			evaluateUkepDocumentSigningGuards(
+				{
+					status: "issued",
+					cryptoSignaturePkcs7: null,
+					issuedSnapshotSha256: signedPlanDigest,
+				},
+				issuedSignature.signatureBase64,
+				false,
+			),
+			null,
 		);
 
-		// Подписанный пациентом план модифицировать ЗАПРЕЩЕНО
-		assert.throws(
-			() => {
-				attemptPlanModification({
-					status: "Draft",
-					patientSignature: "data:image/png;base64,mockSignatureData",
-				});
+		// 2. Попытка повторной модификации или переподписания подписанного документа (cryptoSignaturePkcs7 != null) блокируется
+		const alreadySignedError = evaluateUkepDocumentSigningGuards(
+			{
+				status: "issued",
+				cryptoSignaturePkcs7: issuedSignature.signatureBase64,
+				issuedSnapshotSha256: signedPlanDigest,
 			},
-			(err: any) => {
-				return (
-					err.statusCode === 409 &&
-					err.errorCode === "PlanLocked" &&
-					err.message.includes("ст. 16 Закона РФ")
-				);
-			},
+			issuedSignature.signatureBase64,
+			false,
 		);
+		assert.ok(alreadySignedError);
+		assert.strictEqual(alreadySignedError.statusCode, 409);
+		assert.strictEqual(alreadySignedError.error, "AlreadySigned");
+
+		// 3. Любая модификация позиции/цены плана даёт новый хэш, который блокируется как TamperDetected
+		const { sha256Hex: modifiedPlanDigest } = computeGostSigningDigestSha256(
+			canonicalizeTreatmentPlanPayload({
+				...baseTreatmentPlan,
+				totalAmountKopecks: baseTreatmentPlan.totalAmountKopecks + 100,
+			}),
+		);
+		const tamperedError = evaluateUkepDocumentSigningGuards(
+			{
+				status: "issued",
+				cryptoSignaturePkcs7: null,
+				issuedSnapshotSha256: modifiedPlanDigest,
+			},
+			issuedSignature.signatureBase64,
+			false,
+		);
+		assert.ok(tamperedError);
+		assert.strictEqual(tamperedError.statusCode, 400);
+		assert.strictEqual(tamperedError.error, "SignatureVerificationFailed");
+		assert.strictEqual(tamperedError.tamperDetected, true);
 	});
 
-	it("4.2 Simulates signUkep.ts document immutability: Re-signing, voided signing, and signature replay are strictly blocked", () => {
-		// Имитация логики проверки из apps/api/src/routes/documents/signUkep.ts:115-164
-		interface MockDoc {
-			id: string;
-			status: "draft" | "issued" | "voided";
-			cryptoSignaturePkcs7: string | null;
-			issuedSnapshotSha256: string | null;
-		}
-
-		const existingSignatures = new Set<string>([
-			"MIIB-ALREADY-USED-SIGNATURE-IN-CLINIC",
-		]);
-
-		function attemptUkepSigning(
-			doc: MockDoc,
-			incomingSignature: string,
-		) {
-			if (doc.status === "voided") {
-				const err = new Error("Подписание УКЭП невозможно: документ аннулирован.");
-				(err as any).statusCode = 409;
-				(err as any).errorCode = "Conflict";
-				throw err;
-			}
-
-			if (doc.cryptoSignaturePkcs7) {
-				const err = new Error(
-					"Документ уже подписан УКЭП. Замена подписи запрещена: аннулируйте документ и выпустите исправляющий.",
-				);
-				(err as any).statusCode = 409;
-				(err as any).errorCode = "AlreadySigned";
-				throw err;
-			}
-
-			if (doc.issuedSnapshotSha256) {
-				const tamperCheck = validateGostCmsPkcs7Signature(
-					incomingSignature,
-					doc.issuedSnapshotSha256,
-				);
-				if (!tamperCheck.valid && tamperCheck.tamperDetected) {
-					const err = new Error(
-						"Хэш документа не совпадает с хэшем в электронной подписи (целостность нарушена: обнаружена модификация документа).",
-					);
-					(err as any).statusCode = 400;
-					(err as any).errorCode = "TamperDetected";
-					throw err;
-				}
-			}
-
-			if (existingSignatures.has(incomingSignature)) {
-				const err = new Error("Эта крипто-подпись уже использована для другого документа.");
-				(err as any).statusCode = 409;
-				(err as any).errorCode = "SignatureReplay";
-				throw err;
-			}
-
-			return { success: true };
-		}
-
+	it("4.2 Validates real signUkep.ts evaluateUkepDocumentSigningGuards: Re-signing, unissued, voided, tamper, and replay are strictly blocked", () => {
 		const originalHash = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899";
 		const validSig = createDemonstrationGostCmsSignature({
 			documentId: "doc-orig",
@@ -460,52 +410,66 @@ describe("Wave 7: Informed Consent & Treatment Plan Cryptographic Immutability &
 			doctorFullName: "Смирнова Е.С.",
 		});
 
-		// 1. Успешное первичное подписание
-		const draftDoc: MockDoc = {
-			id: "doc-1",
+		const draftDoc = {
 			status: "issued",
-			cryptoSignaturePkcs7: null,
-			issuedSnapshotSha256: originalHash,
+			cryptoSignaturePkcs7: null as string | null,
+			issuedSnapshotSha256: originalHash as string | null,
 		};
-		assert.doesNotThrow(() => {
-			attemptUkepSigning(draftDoc, validSig.signatureBase64);
-		});
+
+		// 1. Успешное первичное подписание
+		assert.strictEqual(
+			evaluateUkepDocumentSigningGuards(draftDoc, validSig.signatureBase64, false),
+			null,
+		);
 
 		// 2. Попытка переподписать уже подписанный документ -> 409 AlreadySigned
-		const signedDoc: MockDoc = {
-			...draftDoc,
-			cryptoSignaturePkcs7: validSig.signatureBase64,
-		};
-		assert.throws(
-			() => attemptUkepSigning(signedDoc, validSig.signatureBase64),
-			(err: any) => err.statusCode === 409 && err.errorCode === "AlreadySigned",
+		const alreadySigned = evaluateUkepDocumentSigningGuards(
+			{ ...draftDoc, cryptoSignaturePkcs7: validSig.signatureBase64 },
+			validSig.signatureBase64,
+			false,
 		);
+		assert.strictEqual(alreadySigned?.statusCode, 409);
+		assert.strictEqual(alreadySigned?.error, "AlreadySigned");
 
 		// 3. Попытка подписать аннулированный документ -> 409 Conflict
-		const voidedDoc: MockDoc = {
-			...draftDoc,
-			status: "voided",
-		};
-		assert.throws(
-			() => attemptUkepSigning(voidedDoc, validSig.signatureBase64),
-			(err: any) => err.statusCode === 409 && err.errorCode === "Conflict",
+		const voided = evaluateUkepDocumentSigningGuards(
+			{ ...draftDoc, status: "voided" },
+			validSig.signatureBase64,
+			false,
 		);
+		assert.strictEqual(voided?.statusCode, 409);
+		assert.strictEqual(voided?.error, "Conflict");
 
-		// 4. Попытка подписать модифицированный снимок -> 400 TamperDetected
-		const tamperedDoc: MockDoc = {
-			...draftDoc,
-			issuedSnapshotSha256: "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
-		};
-		assert.throws(
-			() => attemptUkepSigning(tamperedDoc, validSig.signatureBase64),
-			(err: any) => err.statusCode === 400 && err.errorCode === "TamperDetected",
+		// 4. Попытка подписать невыпущенный документ без снимка -> 400 DocumentNotIssued
+		const unissued = evaluateUkepDocumentSigningGuards(
+			{ ...draftDoc, issuedSnapshotSha256: null },
+			validSig.signatureBase64,
+			false,
 		);
+		assert.strictEqual(unissued?.statusCode, 400);
+		assert.strictEqual(unissued?.error, "DocumentNotIssued");
 
-		// 5. Попытка replay атаки чужой подписи -> 409 SignatureReplay
-		assert.throws(
-			() => attemptUkepSigning({ ...draftDoc, issuedSnapshotSha256: null }, "MIIB-ALREADY-USED-SIGNATURE-IN-CLINIC"),
-			(err: any) => err.statusCode === 409 && err.errorCode === "SignatureReplay",
+		// 5. Попытка подписать модифицированный снимок -> 400 TamperDetected
+		const tampered = evaluateUkepDocumentSigningGuards(
+			{
+				...draftDoc,
+				issuedSnapshotSha256: "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
+			},
+			validSig.signatureBase64,
+			false,
 		);
+		assert.strictEqual(tampered?.statusCode, 400);
+		assert.strictEqual(tampered?.error, "SignatureVerificationFailed");
+		assert.strictEqual(tampered?.errorCode, "TamperDetected");
+
+		// 6. Попытка replay атаки чужой подписи -> 409 SignatureReplay
+		const replayed = evaluateUkepDocumentSigningGuards(
+			draftDoc,
+			validSig.signatureBase64,
+			true,
+		);
+		assert.strictEqual(replayed?.statusCode, 409);
+		assert.strictEqual(replayed?.error, "SignatureReplay");
 	});
 });
 

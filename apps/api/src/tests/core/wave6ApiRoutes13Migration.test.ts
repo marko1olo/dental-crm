@@ -282,12 +282,21 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 			"GET /api/analytics/dashboard",
 			"GET /api/reports/revenue",
 		];
+		assert.equal(tenantAlsStorage.getStore(), undefined);
 		for (const key of expectedSelfManaged) {
 			assert.equal(
 				recordedRouteConfigs.get(key),
 				true,
 				`Route "${key}" must be self-managed (tenantTxSelfManaged: true)`,
 			);
+			const [method, url] = key.split(" ");
+			if (method === "GET" || method === "POST") {
+				assert.equal(
+					app.hasRoute({ method, url: url ?? "" }),
+					true,
+					`Fastify instance must have route ${key}`,
+				);
+			}
 		}
 	});
 

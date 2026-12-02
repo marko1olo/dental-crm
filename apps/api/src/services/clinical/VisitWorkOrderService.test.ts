@@ -10,8 +10,21 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	organizations,
+	patients,
+	treatmentPlanItemsNew,
+	treatmentPlans,
+	visits,
+} from "../../db/schema.js";
+import {
+	fixtureUuid,
+	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../tests/support/fixtureOrganizations.js";
 import {
 	VisitWorkOrderError,
 	VisitWorkOrderService,
@@ -218,16 +231,92 @@ describe("VisitWorkOrderService — Anti-Imposition & Consumer Protection Logic"
 		}
 	});
 
-	it("3.4 Validates plan completion percentage calculation", () => {
-		const totalPlanItems = 5;
-		assert.equal(Math.round((0 / totalPlanItems) * 100), 0);
-		assert.equal(Math.round((1 / totalPlanItems) * 100), 20);
-		assert.equal(Math.round((3 / totalPlanItems) * 100), 60);
-		assert.equal(Math.round((5 / totalPlanItems) * 100), 100);
+	it("3.4 Validates plan completion percentage calculation via real PG18 applyPlanItemsToVisit", async (t) => {
+		const ns = `vwo-${Date.now()}`;
+		const orgId = fixtureUuid(ns, 1);
+		const patientId = fixtureUuid(ns, 2);
+		const visitId = fixtureUuid(ns, 3);
+		const planId = fixtureUuid(ns, 4);
+		const itemIds = [10, 11, 12, 13, 14].map((n) => fixtureUuid(ns, n));
 
-		// Zero total items edge case
-		const zeroTotal = 0;
-		const completion = zeroTotal > 0 ? Math.round((0 / zeroTotal) * 100) : 0;
-		assert.equal(completion, 0);
+		after(async () => {
+			await purgeFixtureOrganizations([orgId]);
+		});
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Стоматология Прогресс Наряда",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Пациент Наряд Прогресс",
+					birthDate: "1991-02-03",
+				});
+				await tx.insert(visits).values({
+					id: visitId,
+					organizationId: orgId,
+					patientId,
+					status: "draft",
+				});
+				await tx.insert(treatmentPlans).values({
+					id: planId,
+					organizationId: orgId,
+					patientId,
+					name: "Комплексный план наряда",
+					status: "Approved",
+				});
+				await tx.insert(treatmentPlanItemsNew).values(
+					itemIds.map((id, idx) => ({
+						id,
+						organizationId: orgId,
+						planId,
+						priceId: `svc-${idx + 1}::Услуга ${idx + 1}`,
+						name: `Услуга ${idx + 1}`,
+						quantity: 1,
+						price: "1000.00",
+						discount: "0.00",
+						priceKopecks: 100000,
+						discountKopecks: 0,
+					})),
+				);
+			});
+		} catch (error) {
+			if (isDatabaseUnavailable(error)) {
+				t.skip("PostgreSQL 18 недоступен");
+				return;
+			}
+			throw error;
+		}
+
+		// 1. Применяем 3 из 5 позиций -> 60%
+		const firstBatch = await VisitWorkOrderService.applyPlanItemsToVisit({
+			organizationId: orgId,
+			visitId,
+			planId,
+			itemIds: itemIds.slice(0, 3),
+		});
+		assert.equal(firstBatch.transferredItemsCount, 3);
+		assert.equal(firstBatch.items.length, 3);
+		assert.equal(firstBatch.totalAddedKopecks, 300000);
+		assert.equal(firstBatch.planProgress.totalPlanItems, 5);
+		assert.equal(firstBatch.planProgress.completedOrInProgressItems, 3);
+		assert.equal(firstBatch.planProgress.completionPercentage, 60);
+
+		// 2. Применяем оставшиеся 2 позиции -> 100%
+		const secondBatch = await VisitWorkOrderService.applyPlanItemsToVisit({
+			organizationId: orgId,
+			visitId,
+			planId,
+			itemIds: itemIds.slice(3, 5),
+		});
+		assert.equal(secondBatch.transferredItemsCount, 2);
+		assert.equal(secondBatch.items.length, 2);
+		assert.equal(secondBatch.totalAddedKopecks, 200000);
+		assert.equal(secondBatch.planProgress.totalPlanItems, 5);
+		assert.equal(secondBatch.planProgress.completedOrInProgressItems, 5);
+		assert.equal(secondBatch.planProgress.completionPercentage, 100);
 	});
 });

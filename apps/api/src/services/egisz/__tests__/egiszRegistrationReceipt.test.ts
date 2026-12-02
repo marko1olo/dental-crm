@@ -12,6 +12,7 @@ import {
 	calculateEgiszRetryDelayMs,
 	createEgiszRemdReceipt,
 	EgiszOutboxDispatcher,
+	resolveStaleLockRecoveryState,
 } from "../EgiszOutboxDispatcher.js";
 import {
 	egiszRemdRegistrationReceiptSchema,
@@ -155,33 +156,20 @@ describe("EGISZ REMD Registration Receipts & Retry Backoff Engine", () => {
 	});
 
 	it("2.2 Stale lock recovery calculation: verifies that an item recovered from a stale lock increments attempts and schedules exponential backoff", () => {
-		const staleRow = {
-			attempts: 2,
-			maxAttempts: 5,
-		};
-		const nextAttempt = staleRow.attempts + 1;
-		const delayMs = calculateEgiszRetryDelayMs(nextAttempt);
-		const isTerminal = nextAttempt >= staleRow.maxAttempts;
-		const nextStatus = isTerminal ? "failed" : "ready_for_dispatch";
+		const recovery = resolveStaleLockRecoveryState(2, 5);
 
-		assert.equal(nextAttempt, 3);
-		assert.equal(delayMs, 300_000); // 5 minutes backoff
-		assert.equal(isTerminal, false);
-		assert.equal(nextStatus, "ready_for_dispatch");
+		assert.equal(recovery.nextAttempt, 3);
+		assert.equal(recovery.delayMs, 300_000); // 5 minutes backoff
+		assert.equal(recovery.isTerminal, false);
+		assert.equal(recovery.nextStatus, "ready_for_dispatch");
 	});
 
 	it("2.3 Stale lock recovery exhaustion: transitions to terminal 'failed' status when maxAttempts reached", () => {
-		const exhaustedRow = {
-			attempts: 4,
-			maxAttempts: 5,
-		};
-		const nextAttempt = exhaustedRow.attempts + 1;
-		const isTerminal = nextAttempt >= exhaustedRow.maxAttempts;
-		const nextStatus = isTerminal ? "failed" : "ready_for_dispatch";
+		const recovery = resolveStaleLockRecoveryState(4, 5);
 
-		assert.equal(nextAttempt, 5);
-		assert.equal(isTerminal, true);
-		assert.equal(nextStatus, "failed");
+		assert.equal(recovery.nextAttempt, 5);
+		assert.equal(recovery.isTerminal, true);
+		assert.equal(recovery.nextStatus, "failed");
 	});
 
 	it("3.1 EgiszOutboxDispatcher handles receipt retrieval methods gracefully", async () => {
@@ -204,7 +192,7 @@ describe("EGISZ REMD Registration Receipts & Retry Backoff Engine", () => {
 		} catch (err: unknown) {
 			// In isolated test environments where PostgreSQL daemon is not running on 5432,
 			// verify that the error is cleanly network/database related and not a coding bug
-			const msg = (err as Error)?.message ?? "";
+			const msg = err instanceof Error ? err.message : String(err);
 			assert.ok(
 				msg.includes("ECONNREFUSED") || msg.includes("connect") || msg.includes("Failed query"),
 				`Unexpected error: ${msg}`,

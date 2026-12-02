@@ -197,15 +197,15 @@ describe("SyncGatewayService & 3-Tier Multi-Level Synchronization Engine", () =>
 		const orgId = "00000000-0000-0000-0000-000000000000";
 		const pullResult = await SyncGatewayService.pullChanges(orgId);
 
-		assert.ok(pullResult);
-		assert.ok(pullResult.serverTime);
-		assert.ok(Array.isArray(pullResult.patients));
-		assert.ok(Array.isArray(pullResult.visits));
-		assert.ok(Array.isArray(pullResult.visitDiaries));
-		assert.ok(Array.isArray(pullResult.payments));
-		assert.ok(Array.isArray(pullResult.appointments));
-		assert.ok(Array.isArray(pullResult.toothStates));
-		assert.ok(Array.isArray(pullResult.vectors));
+		assert.equal(typeof pullResult.serverTime, "string");
+		assert.equal(Number.isNaN(Date.parse(pullResult.serverTime)), false);
+		assert.deepStrictEqual(pullResult.patients, []);
+		assert.deepStrictEqual(pullResult.visits, []);
+		assert.deepStrictEqual(pullResult.visitDiaries, []);
+		assert.deepStrictEqual(pullResult.payments, []);
+		assert.deepStrictEqual(pullResult.appointments, []);
+		assert.deepStrictEqual(pullResult.toothStates, []);
+		assert.deepStrictEqual(pullResult.vectors, []);
 	});
 
 	// ── 6. LWW Fallback & Anti-Blind-Overwrite Invariant ──────────────────────
@@ -326,22 +326,40 @@ describe("SyncGatewayService & 3-Tier Multi-Level Synchronization Engine", () =>
 
 		// Client A treats tooth 16 at 10:30 (newer)
 		const clientTooth16 = {
-			toothNumber: 16,
 			state: "filling",
 			surfaces: ["O", "M"],
 			updatedAt: "2026-08-28T10:30:00.000Z",
 		};
 
-		const isClientNewer =
-			new Date(clientTooth16.updatedAt).getTime() >=
-			new Date(serverTooth16.updatedAt).getTime();
+		const merged = mergeFieldLevelCrdt({
+			entityKind: "tooth_state",
+			entityId: "tooth-16",
+			serverEntity: serverTooth16,
+			serverVector: {},
+			clientPatch: clientTooth16,
+			clientVector: {},
+			clientUpdatedAt: "2026-08-28T10:30:00.000Z",
+			serverUpdatedAt: "2026-08-28T10:00:00.000Z",
+		});
 
-		assert.strictEqual(isClientNewer, true);
+		assert.strictEqual(merged.mergedEntity.state, "filling");
+		assert.deepStrictEqual(merged.mergedEntity.surfaces, ["O", "M"]);
+		assert.strictEqual(merged.strategy, "lww");
+		assert.strictEqual(merged.hasConflicts, true);
 
-		// Resolved state on client victory:
-		const resolvedTooth = isClientNewer ? clientTooth16 : serverTooth16;
-		assert.strictEqual(resolvedTooth.state, "filling");
-		assert.deepStrictEqual(resolvedTooth.surfaces, ["O", "M"]);
+		// Stale client update at 09:30 cannot overwrite 10:00 server state
+		const staleMerge = mergeFieldLevelCrdt({
+			entityKind: "tooth_state",
+			entityId: "tooth-16",
+			serverEntity: serverTooth16,
+			serverVector: {},
+			clientPatch: { state: "healthy", surfaces: [] },
+			clientVector: {},
+			clientUpdatedAt: "2026-08-28T09:30:00.000Z",
+			serverUpdatedAt: "2026-08-28T10:00:00.000Z",
+		});
+		assert.strictEqual(staleMerge.mergedEntity.state, "caries");
+		assert.deepStrictEqual(staleMerge.mergedEntity.surfaces, ["O"]);
 	});
 
 	// ── 9. Visit & Form 043/u Diary Concurrency Versioning ────────────────────
@@ -588,7 +606,7 @@ describe("SyncGatewayService & 3-Tier Multi-Level Synchronization Engine", () =>
 					.from(treatmentItems)
 					.where(and(eq(treatmentItems.organizationId, orgId), eq(treatmentItems.id, treatmentItemId)));
 				assert.ok(savedItem, "treatment_item must persist in PostgreSQL");
-				assert.strictEqual(savedItem.priceKopecks, 550000n);
+				assert.strictEqual(savedItem.priceKopecks, 550000);
 				assert.strictEqual(savedItem.title, "Лечение кариеса 16");
 
 				const [savedTask] = await tx

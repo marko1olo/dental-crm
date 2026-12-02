@@ -185,6 +185,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 	});
 
 	test("all registered routes across 18 clinical domains declare tenantTxSelfManaged: true", () => {
+		assert.equal(tenantAlsStorage.getStore(), undefined);
 		assert.ok(
 			routeSelfManagedFlags.size >= 140,
 			`Expected >= 140 clinical routes, got ${routeSelfManagedFlags.size}`,
