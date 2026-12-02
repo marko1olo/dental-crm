@@ -1,5 +1,7 @@
 import { isValidFdiToothNumber } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { countLabel } from "../../lib/russianPlural";
+import { logger } from "../../utils/logger";
 import { TOOTH_STATE_LABELS, type ToothState } from "./ToothChart";
 
 /**
@@ -236,13 +238,15 @@ export function dictationApplyPlanFromResponseBody(
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(trimmed);
-	} catch {
+	} catch (err: unknown) {
 		// Текст исключения английский, человеку он не показывается никогда.
+		logger.debug("dictationToothUpdates", "Invalid dictation JSON response", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return null;
 	}
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-		return null;
-	const body = parsed as Record<string, unknown>;
+	if (!isPlainRecord(parsed)) return null;
+	const body = parsed;
 
 	/*
 	 * Строки ищутся в ДВУХ местах, потому что их отдают два разных разбора:
@@ -251,12 +255,7 @@ export function dictationApplyPlanFromResponseBody(
 	 * Прежний код читал `payload.code` (такого поля нет) и `data.toothUpdates`
 	 * во второй, недостижимой ветке — то есть не совпадал ни с одним из двух.
 	 */
-	const payload =
-		typeof body.payload === "object" &&
-		body.payload !== null &&
-		!Array.isArray(body.payload)
-			? (body.payload as Record<string, unknown>)
-			: null;
+	const payload = isPlainRecord(body.payload) ? body.payload : null;
 	const rawUpdates = Array.isArray(payload?.toothUpdates)
 		? payload.toothUpdates
 		: Array.isArray(body.toothUpdates)
@@ -269,8 +268,8 @@ export function dictationApplyPlanFromResponseBody(
 	const unreadableCodes: string[] = [];
 
 	for (const raw of rawUpdates) {
-		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) continue;
-		const row = raw as Record<string, unknown>;
+		if (!isPlainRecord(raw)) continue;
+		const row = raw;
 		const rawCode =
 			typeof row.code === "string" ? row.code.trim() : String(row.code ?? "");
 		/*

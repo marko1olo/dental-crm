@@ -7,6 +7,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Percent, ChevronUp, ChevronDown } from "lucide-react";
 import { DoctorDiscountPresetsList } from "./DoctorDiscountPresetsList.js";
+import { DenteButton } from "../../ui";
 
 export interface VisitBillingDiscountPopoverProps {
 	isGlobalWarranty100: boolean;
@@ -27,7 +28,7 @@ export const VisitBillingDiscountPopover: React.FC<VisitBillingDiscountPopoverPr
 	useEffect(() => {
 		if (!isOpen) return;
 		const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-			if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+			if (popoverRef.current && e.target instanceof Node && !popoverRef.current.contains(e.target)) {
 				setIsOpen(false);
 			}
 		};
@@ -41,22 +42,24 @@ export const VisitBillingDiscountPopover: React.FC<VisitBillingDiscountPopoverPr
 
 	return (
 		<div className="relative inline-block" ref={popoverRef}>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setIsOpen((prev) => !prev)}
 				title="Свобода скидок врача (без паролей и согласований)"
-				className={`h-8 px-2.5 rounded-lg border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
+				className={`font-bold shadow-2xs ${
 					isGlobalWarranty100
 						? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
 						: globalDiscountPercent > 0
 							? "bg-amber-50 dark:bg-amber-950/40 border-amber-500/40 text-amber-700 dark:text-amber-300"
-							: "bg-[var(--paper,#ffffff)] border-[var(--line,#e2e8f0)] hover:border-teal-500 text-[var(--ink,#0f172a)]"
+							: "hover:border-teal-500"
 				}`}
 				data-testid="chip-doctor-discount"
 				aria-haspopup="true"
 				aria-expanded={isOpen}
 			>
-				<Percent size={12} className={isGlobalWarranty100 ? "text-emerald-600" : globalDiscountPercent > 0 ? "text-amber-600" : "text-[var(--muted,#64748b)]"} />
+				<Percent className={`w-3 h-3 shrink-0 ${isGlobalWarranty100 ? "text-emerald-600" : globalDiscountPercent > 0 ? "text-amber-600" : "text-[var(--ink-muted)]"}`} />
 				<span>
 					{isGlobalWarranty100
 						? "Гарантия 100%"
@@ -64,8 +67,8 @@ export const VisitBillingDiscountPopover: React.FC<VisitBillingDiscountPopoverPr
 							? `Скидка: ${globalDiscountPercent}%`
 							: "Скидка: 0%"}
 				</span>
-				{isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-			</button>
+				{isOpen ? <ChevronUp className="w-3 h-3 shrink-0" /> : <ChevronDown className="w-3 h-3 shrink-0" />}
+			</DenteButton>
 
 			<div
 				className={`absolute right-0 bottom-full mb-2 z-30 p-2.5 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] shadow-xl space-y-1.5 ${

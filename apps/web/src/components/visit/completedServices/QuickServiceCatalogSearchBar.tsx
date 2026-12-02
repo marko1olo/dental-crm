@@ -2,6 +2,7 @@ import { Plus, Search, X } from "lucide-react";
 import React from "react";
 import { money } from "../../../AppHelpers";
 import type { FilteredCatalogService } from "../completedServicesPlan";
+import { DenteButton } from "../../ui";
 
 export interface QuickServiceCatalogSearchBarProps {
 	readonly catalogSearch: string;
@@ -33,14 +34,17 @@ export const QuickServiceCatalogSearchBar: React.FC<
 				/>
 				<Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 				{catalogSearch && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onCatalogSearchChange("")}
-						className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-full"
+						className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 px-0 rounded-full"
 						title="Очистить поиск"
+						aria-label="Очистить поиск"
 					>
-						<X className="w-4 h-4" />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				)}
 			</div>
 
@@ -55,11 +59,13 @@ export const QuickServiceCatalogSearchBar: React.FC<
 						</div>
 					) : (
 						filteredCatalog.map((item) => (
-							<button
+							<DenteButton
 								key={item.id}
 								type="button"
+								variant="ghost"
+								size="md"
 								onClick={() => onAddCatalogService(item)}
-								className="w-full min-h-[44px] flex items-center justify-between p-2.5 text-left hover:bg-[var(--paper-soft)] transition-colors group"
+								className="w-full min-h-[44px] h-auto justify-between p-2.5 text-left rounded-none hover:bg-[var(--paper-soft)] group"
 							>
 								<div className="flex-1 min-w-0 pr-2">
 									<div className="flex items-center gap-1.5">
@@ -84,7 +90,7 @@ export const QuickServiceCatalogSearchBar: React.FC<
 										<Plus className="w-3.5 h-3.5" /> Добавить
 									</span>
 								</div>
-							</button>
+							</DenteButton>
 						))
 					)}
 				</div>

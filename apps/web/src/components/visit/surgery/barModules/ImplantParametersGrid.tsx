@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type { StandardImplantationParams } from "../../../surgery/surgeryCatalogData";
 
 export interface ImplantParametersGridProps {
@@ -36,19 +37,17 @@ export const ImplantParametersGrid: React.FC<ImplantParametersGridProps> = ({
 				<span className="text-[11px] font-bold text-[var(--muted)]">Размер (Ø × длина):</span>
 				<div className="flex items-center gap-1 flex-wrap">
 					{IMPLANT_SIZES.map((sz) => (
-						<button
+						<DenteButton
 							key={`${sz.dia}-${sz.len}`}
 							type="button"
+							variant={implantDiameter === sz.dia && implantLength === sz.len ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onApplyPreset({ diameterMm: sz.dia, lengthMm: sz.len })}
-							className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer touch-manipulation ${
-								implantDiameter === sz.dia && implantLength === sz.len
-									? "bg-[var(--primary)] text-white"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-							}`}
+							className="font-mono max-md:min-h-[44px]"
 							data-testid={`btn-implant-size-${sz.dia}-${sz.len}`}
 						>
 							{`Ø${sz.dia}×${sz.len}`}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -58,19 +57,17 @@ export const ImplantParametersGrid: React.FC<ImplantParametersGridProps> = ({
 				<span className="text-[11px] font-bold text-[var(--muted)]">Стабильность:</span>
 				<div className="flex items-center gap-1 flex-wrap">
 					{STABILITY_PRESETS.map((st) => (
-						<button
+						<DenteButton
 							key={st.torque}
 							type="button"
+							variant={implantTorque === st.torque ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onApplyPreset({ torqueNcm: st.torque, isq: st.isq })}
-							className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation ${
-								implantTorque === st.torque
-									? "bg-[var(--primary)] text-white"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-							}`}
+							className="max-md:min-h-[44px]"
 							data-testid={`btn-implant-torque-${st.torque}`}
 						>
 							{st.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -79,30 +76,26 @@ export const ImplantParametersGrid: React.FC<ImplantParametersGridProps> = ({
 			<div className="space-y-1">
 				<span className="text-[11px] font-bold text-[var(--muted)]">Формирователь и швы:</span>
 				<div className="flex items-center gap-1 flex-wrap">
-					<button
+					<DenteButton
 						type="button"
+						variant={implantCap === "fdm" ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => onApplyPreset({ capType: "fdm", sutureMaterial: "Prolene 4-0" })}
-						className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation ${
-							implantCap === "fdm"
-								? "bg-[var(--primary)] text-white"
-								: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-						}`}
+						className="max-md:min-h-[44px]"
 						data-testid="btn-implant-cap-fdm"
 					>
 						ФДМ · Prolene 4-0
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant={implantCap === "plug" ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => onApplyPreset({ capType: "plug", sutureMaterial: "Vicryl 4-0" })}
-						className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation ${
-							implantCap === "plug"
-								? "bg-[var(--primary)] text-white"
-								: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-						}`}
+						className="max-md:min-h-[44px]"
 						data-testid="btn-implant-cap-plug"
 					>
 						Заглушка · Vicryl
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</>

@@ -70,7 +70,7 @@ describe("Red Team Clinical Inquisition: Mandates 8e & 8n Verification", () => {
 		);
 
 		assert.ok(html.includes('data-testid="btn-quick-pay-next"'), "Must render btn-quick-pay-next");
-		assert.ok(!html.includes('disabled=""') && !html.includes("disabled"), "Button must not be dead disabled even when plan is completed");
+		assert.ok(!/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), "Button must not be dead disabled even when plan is completed");
 		assert.ok(html.includes("Принять очередной взнос"), "Must have action text");
 	});
 
@@ -96,7 +96,7 @@ describe("Red Team Clinical Inquisition: Mandates 8e & 8n Verification", () => {
 		);
 
 		assert.ok(html.includes("Провести возврат"), "Must render refund button");
-		assert.ok(!html.includes("disabled") && !html.includes("disabled:cursor-not-allowed"), "Button must not be dead disabled when !hasSelection (guides with toast instead)");
+		assert.ok(!/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), "Button must not be dead disabled when !hasSelection (guides with toast instead)");
 	});
 
 	it("3.1 confirms CheckoutDiscountAndPayerControls does not mandate INN for citizens and cleans statutory codes", () => {

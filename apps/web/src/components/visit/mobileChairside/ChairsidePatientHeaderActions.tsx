@@ -1,5 +1,6 @@
 import React from "react";
 import { FileText, FlaskConical, Pill, Printer, ShieldCheck, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface ChairsidePatientHeaderActionsProps {
 	handlePrintMedicalCardFast?: (() => void) | undefined;
@@ -30,80 +31,86 @@ export const ChairsidePatientHeaderActions: React.FC<
 	return (
 		<div className="mobile-chairside-hud-actions">
 			{onOpenDiarySheet && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onOpenDiarySheet}
-					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
 					aria-label="Дневник приёма"
-					title="Дневник приёма (SOAP)"
+					title="Дневник приёма"
 					data-testid={`${testId}-diary-drawer-btn`}
 				>
-					<FileText size={18} />
-				</button>
+					<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			)}
 
 			{handleOpenPrescription && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={handleOpenPrescription}
-					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
 					aria-label="Рецептурный бланк на лекарства"
 					title="Рецепты на лекарства"
 					data-testid={`${testId}-prescription-btn`}
 				>
-					<Pill size={18} />
-				</button>
+					<Pill className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			)}
 
 			{onPrintCard && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onPrintCard}
-					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
 					aria-label="Печать медицинской карты приёма"
 					title="Медицинская карта приёма (печать со штампом)"
 					data-testid={`${testId}-print-btn`}
 				>
-					<Printer size={18} />
-				</button>
+					<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			)}
 
 			{handleOpenLabOrder && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={handleOpenLabOrder}
-					className="mobile-chairside-icon-btn mobile-chairside-icon-btn-secondary text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					className="mobile-chairside-icon-btn mobile-chairside-icon-btn-secondary text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
 					aria-label="Наряд ЗТЛ"
 					title="Наряд в лабораторию"
 					data-testid={`${testId}-lab-btn`}
 				>
-					<FlaskConical size={18} />
-				</button>
+					<FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			)}
 
 			{onOpenWarrantyModal && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onOpenWarrantyModal}
-					className="mobile-chairside-icon-btn mobile-chairside-icon-btn-secondary text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					className="mobile-chairside-icon-btn mobile-chairside-icon-btn-secondary text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
 					aria-label="Гарантийный паспорт"
 					title="Гарантийный паспорт"
 					data-testid={`${testId}-warranty-btn`}
 				>
-					<ShieldCheck size={18} />
-				</button>
+					<ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			)}
 
 			{onClose && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onClose}
-					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
 					aria-label="Свернуть приём"
 					data-testid={`${testId}-close-btn`}
 				>
-					<X size={20} />
-				</button>
+					<X className="w-5 h-5 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			)}
 		</div>
 	);

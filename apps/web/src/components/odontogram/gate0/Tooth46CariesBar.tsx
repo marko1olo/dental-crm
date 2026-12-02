@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { CariesDepth, CariesType, Tooth46LayerFlags } from "./tooth46Types";
 
 export interface Tooth46CariesBarProps {
@@ -64,20 +65,22 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 					{locs.map((loc) => {
 						const active = currentType === loc.type;
 						return (
-							<button
+							<DenteButton
 								key={loc.type}
 								type="button"
+								variant={active ? "secondary" : "ghost"}
+								size="sm"
 								data-caries-class={loc.label}
 								onClick={() => onChangeCariesType?.(loc.type)}
 								title={loc.title}
-								className={`px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[30px] rounded-md text-xs font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+								className={
 									active
-										? "bg-amber-600 text-white shadow-xs dark:bg-amber-500"
-										: "bg-transparent text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
-								}`}
+										? "!bg-amber-600 !text-white !border-amber-500 shadow-xs"
+										: ""
+								}
 							>
 								{loc.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -92,20 +95,17 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 					{DEPTH_STAGES.map((st) => {
 						const active = currentDepth === st.depth;
 						return (
-							<button
+							<DenteButton
 								key={st.depth}
 								type="button"
+								variant={active ? "primary" : "ghost"}
+								size="sm"
 								data-caries-depth={st.depth}
 								onClick={() => onChangeCariesDepth?.(st.depth)}
 								title={st.title}
-								className={`px-3 py-1 min-h-[44px] sm:min-h-[28px] rounded-md text-xs font-semibold transition-all flex items-center justify-center shrink-0 cursor-pointer ${
-									active
-										? "bg-teal-600 text-white shadow-xs dark:bg-teal-500"
-										: "bg-transparent text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
-								}`}
 							>
 								{st.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

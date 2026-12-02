@@ -11,6 +11,7 @@ import {
 	loadStoredTeethData,
 	saveStoredTeethData,
 } from "../odontogramStorage";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { ODONTOGRAM_CACHE_STORE_NAME } from "../../../services/offline/storage/constants";
 import {
 	isIndexedDbAvailable,
@@ -85,7 +86,8 @@ export async function loadToothStatesFromIndexedDb(
 			};
 			req.onerror = () => resolve(null);
 		});
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[IDB Odontogram] Failed to read tooth states from local store:", err);
 		return null;
 	}
 }
@@ -206,7 +208,7 @@ export function applyUpdatedStatesToTeeth(
 	const next: ToothData[] = currentTeeth.map((tooth) => {
 		if (!toothNumbers.includes(tooth.toothNumber)) return tooth;
 
-		const prevClin = (tooth.clinicalData ?? {}) as Record<string, unknown>;
+		const prevClin = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : {};
 		const isPrevFilling =
 			tooth.state === "Filled" ||
 			(tooth.state as string) === "Filling" ||
@@ -281,8 +283,8 @@ export function applyUpdatedStatesToTeeth(
 			updated.surfaces = [...currentActiveSurfaces];
 		} else if (state === "Healthy" || state === "Missing") {
 			delete updated.surfaces;
-			if (updated.clinicalData) {
-				const { fillingSurfaces, defectSurfaces, hasFilling, hasCaries, ...restClin } = (updated.clinicalData as Record<string, unknown>);
+			if (isPlainRecord(updated.clinicalData)) {
+				const { fillingSurfaces, defectSurfaces, hasFilling, hasCaries, ...restClin } = updated.clinicalData;
 				updated.clinicalData = restClin;
 			}
 		} else if (tooth.surfaces && tooth.surfaces.length > 0) {

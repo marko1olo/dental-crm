@@ -1,5 +1,6 @@
 import { BookOpen, ChevronDown, ChevronUp, PlusCircle, Zap } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface ClinicalPresetsHeaderProps {
 	readonly currentTooth: number | null;
@@ -20,8 +21,6 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 	protocolsCount = 10,
 	rightNode,
 }) => {
-	const btnStyle = "border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] hover:bg-[var(--paper-soft)] transition-colors inline-flex items-center gap-1.5 cursor-pointer";
-
 	return (
 		<div className="flex items-center justify-between gap-2 min-w-0 h-8 sm:h-9">
 			<div className="flex items-center gap-2 min-w-0 shrink-0">
@@ -44,39 +43,45 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 			<div className="flex items-center gap-1.5 shrink-0 ml-auto">
 				{rightNode}
 				{onOpenTemplatesModal && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenTemplatesModal}
-						className={btnStyle}
+						className="font-bold hover:border-[var(--teal)]"
 						data-testid="btn-open-soap-templates-modal-bar"
 						title="Полный реестр клинических протоколов Минздрава РФ (1 142 протокола)"
 					>
-						<BookOpen size={13} className="shrink-0 text-[var(--teal)]" />
+						<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 						<span className="hidden md:inline">Реестр протоколов (1 142)</span>
-					</button>
+					</DenteButton>
 				)}
 				{onOpenPriceSearch && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenPriceSearch}
-						className={btnStyle}
+						className="font-bold hover:border-[var(--teal)]"
 						data-testid="btn-quick-add-from-pricelist"
 						title="Каталог услуг"
 					>
-						<PlusCircle size={13} className="shrink-0 text-[var(--muted)]" />
+						<PlusCircle className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />
 						<span className="hidden md:inline">Каталог услуг</span>
-					</button>
+					</DenteButton>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onToggleCollapse}
-					className={btnStyle}
+					className="font-bold hover:border-[var(--teal)]"
 					data-testid="btn-toggle-presets-bar-collapse"
 					title={isCollapsed ? "Развернуть клинические протоколы" : "Свернуть панель протоколов"}
 				>
-					{isCollapsed ? <ChevronDown size={13} className="shrink-0 text-[var(--teal)]" /> : <ChevronUp size={13} className="shrink-0 text-[var(--muted)]" />}
+					{isCollapsed ? <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" /> : <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 					<span className="hidden sm:inline">{isCollapsed ? "Развернуть" : "Свернуть"}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -1,4 +1,4 @@
-import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders";
+import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface PrescriptionItemPayload {
@@ -38,7 +38,7 @@ export async function savePrescriptionToBackend(
 ) {
 	const res = await fetch("/api/prescriptions", {
 		method: "POST",
-		headers: denteAdminSecretRequestHeaders({
+		headers: getDenteAuthHeaders({
 			"Content-Type": "application/json",
 		}),
 		body: JSON.stringify(payload),
@@ -70,7 +70,7 @@ export async function fetchPatientPrescriptions(patientId: string) {
 		const res = await fetch(
 			`/api/prescriptions?patientId=${encodeURIComponent(patientId)}`,
 			{
-				headers: denteAdminSecretRequestHeaders(),
+				headers: getDenteAuthHeaders(),
 			},
 		);
 		if (!res.ok) return [];
@@ -103,7 +103,7 @@ export async function signPrescriptionOnBackend(
 		`/api/prescriptions/${encodeURIComponent(prescriptionId)}/sign-ukep`,
 		{
 			method: "POST",
-			headers: denteAdminSecretRequestHeaders({
+			headers: getDenteAuthHeaders({
 				"Content-Type": "application/json",
 			}),
 			body: JSON.stringify(ukepData),

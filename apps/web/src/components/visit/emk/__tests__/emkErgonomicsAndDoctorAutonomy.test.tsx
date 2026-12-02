@@ -76,7 +76,7 @@ describe("RED TEAM INQUISITION: Clinical Ergonomics & Doctor Autonomy", () => {
 		assert.ok(html.includes("amber"));
 	});
 
-	it("5. FinanceToolbar uses human-friendly labels ('Касса онлайн', 'Счета и акты') without 54-ФЗ/804н", () => {
+	it("5. FinanceToolbar uses human-friendly labels ('Смена открыта', 'Счета и акты') without 54-ФЗ/804н", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(FinanceToolbar, {
 				documentPatient: null,
@@ -97,7 +97,7 @@ describe("RED TEAM INQUISITION: Clinical Ergonomics & Doctor Autonomy", () => {
 		);
 		assert.equal(html.includes("ККТ 54-ФЗ"), false);
 		assert.equal(html.includes("Счета и акты (804н)"), false);
-		assert.ok(html.includes("Касса онлайн"));
+		assert.ok(html.includes("Смена открыта"));
 		assert.ok(html.includes("Счета и акты"));
 	});
 });

@@ -8,6 +8,7 @@ import { WarrantyCategoryPresetsBar } from "./itemsStep/WarrantyCategoryPresetsB
 import { WarrantyItemFormInputs } from "./itemsStep/WarrantyItemFormInputs";
 import { WarrantyItemsTable } from "./itemsStep/WarrantyItemsTable";
 import { WarrantyRiskFactorsPanel } from "./itemsStep/WarrantyRiskFactorsPanel";
+import { DenteButton } from "../../ui";
 
 export interface WarrantyItemsStepProps {
 	completedStages?: CompletedTreatmentStage[] | undefined;
@@ -80,14 +81,14 @@ export const WarrantyItemsStep: React.FC<WarrantyItemsStepProps> = (props) => {
 								<p>Формирование гарантийного паспорта по всем выполненным манипуляциям</p>
 							</div>
 						</div>
-						<button
-							type="button"
-							className="warranty-btn-secondary dente-btn-secondary"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={onImportCompletedStages}
+							leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" strokeWidth={1.75} />}
 						>
-							<CheckCircle2 size={14} style={{ color: "var(--ok-fg)" }} />
 							Заполнить из плана ({completedStages.length})
-						</button>
+						</DenteButton>
 					</div>
 				)}
 
@@ -110,14 +111,13 @@ export const WarrantyItemsStep: React.FC<WarrantyItemsStepProps> = (props) => {
 							{historicalCertificates.map((cert) => {
 								const isSelected = activeCertificateId === cert.certificateNumber;
 								return (
-									<button
+									<DenteButton
 										key={cert.id}
-										type="button"
+										variant={isSelected ? "secondary" : "ghost"}
+										size="sm"
 										onClick={() => onSelectHistoricalCertificate?.(cert)}
-										className={`w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
-											isSelected
-												? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--ink)] font-semibold"
-												: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
+										className={`w-full sm:w-auto !h-auto !py-2 !px-3 !justify-between ${
+											isSelected ? "border-[var(--primary)] bg-[var(--teal-soft)]" : "border border-[var(--line)]"
 										}`}
 										data-testid={`warranty-history-item-${cert.certificateNumber}`}
 									>
@@ -137,7 +137,7 @@ export const WarrantyItemsStep: React.FC<WarrantyItemsStepProps> = (props) => {
 												{formatCertificateStatusRu(cert.status)}
 											</span>
 										</span>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { VisitSurgeryProtocolTab } from "../surgery/VisitSurgeryProtocolTab";
 import { VisitTherapyProtocolWidget } from "../therapy/VisitTherapyProtocolWidget";
 import { VisitPediatricProtocolWidget } from "../../pediatric/VisitPediatricProtocolWidget";
+import { DenteButton } from "../../ui";
 
 export interface InvoiceItemDraft {
 	readonly code804n?: string | undefined;
@@ -113,15 +114,17 @@ export function SpecialtyProtocolDrawer({
 					<span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
 					{activeWidgetTitle} (Зуб {activeTooth || "—"})
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setIsProtocolDrawerOpen(false)}
-					className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)] font-semibold text-xs cursor-pointer px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 shadow-2xs transition-colors min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 touch-manipulation"
+					className="font-semibold hover:border-[var(--primary)] max-md:min-h-[44px]"
 					aria-label="Свернуть специализированный клинический бланк"
 				>
-					<X size={13} className="shrink-0" aria-hidden="true" />
+					<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 					<span>Свернуть</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{isChildDentition ? (

@@ -6,6 +6,7 @@
 
 import React from "react";
 import { Tag, Plus, Boxes, Printer } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface VisitBillingHeaderProps {
 	servicesCount: number;
@@ -27,7 +28,7 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 	onOpenPricelist,
 }) => {
 	return (
-		<div className="flex items-center justify-between flex-wrap gap-2 border-b border-[var(--line,#e2e8f0)] pb-3">
+		<div className="flex items-center justify-between flex-wrap gap-2 border-b border-[var(--line)] pb-3">
 			<div className="flex items-center gap-2">
 				<div className="w-8 h-8 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0">
 					<Tag size={18} />
@@ -39,59 +40,67 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 							{servicesCount} поз.
 						</span>
 					</h3>
-					<p className="text-xs text-[var(--muted,#64748b)] m-0">
-						Врач: <strong className="text-[var(--ink,#0f172a)]">{doctorName}</strong>
+					<p className="text-xs text-[var(--ink-muted)] m-0">
+						Врач: <strong className="text-[var(--ink)]">{doctorName}</strong>
 					</p>
 				</div>
 			</div>
 
 			<div className="flex items-center gap-1.5 flex-wrap">
 				{!readOnly && onOpenPricelist && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenPricelist}
 						title="Открыть прейскурант и готовые комплексы под ключ"
-						className="h-8 px-3 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:bg-[var(--line,#e2e8f0)] text-xs font-semibold text-[var(--ink,#0f172a)] cursor-pointer flex items-center gap-1 transition-all"
+						className="rounded-xl bg-[var(--paper-soft)]"
 						data-testid="btn-open-pricelist-catalog"
 					>
-						<Tag size={14} className="text-teal-600" />
+						<Tag className="w-3.5 h-3.5 shrink-0 text-teal-600" />
 						<span>Прейскурант</span>
-					</button>
+					</DenteButton>
 				)}
 				{!readOnly && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onAddService}
 						title="Добавить позицию медицинской услуги в список визита"
-						className="h-8 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:bg-teal-100 text-xs font-bold cursor-pointer flex items-center gap-1 transition-all"
+						className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:bg-teal-100 font-bold"
 						data-testid="btn-add-service-chairside"
 					>
-						<Plus size={14} />
+						<Plus className="w-3.5 h-3.5 shrink-0" />
 						<span>Добавить услугу</span>
-					</button>
+					</DenteButton>
 				)}
 				{servicesCount > 0 && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenBom}
 						title="Проверить списание расходных материалов по услугам визита (BOM по FEFO)"
-						className="h-8 px-3 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:bg-[var(--line,#e2e8f0)] text-xs font-semibold text-[var(--ink,#0f172a)] cursor-pointer flex items-center gap-1 transition-all"
+						className="rounded-xl bg-[var(--paper-soft)]"
 						data-testid="btn-open-visit-bom-deduction"
 					>
-						<Boxes size={14} className="text-indigo-600" />
+						<Boxes className="w-3.5 h-3.5 shrink-0 text-indigo-600" />
 						<span>Расходники ({servicesCount})</span>
-					</button>
+					</DenteButton>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onPrintEstimate}
-					title="Печать сметы оказанных услуг для пациента"
-					className="h-8 px-3 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:bg-[var(--line,#e2e8f0)] text-xs font-semibold text-[var(--ink,#0f172a)] cursor-pointer flex items-center gap-1 transition-all"
+					title="Печать сметы оказанных стоматологических услуг для пациента"
+					className="rounded-xl bg-[var(--paper-soft)]"
 					data-testid="btn-print-visit-estimate"
 				>
-					<Printer size={14} className="text-blue-600" />
+					<Printer className="w-3.5 h-3.5 shrink-0 text-blue-600" />
 					<span>Смета</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

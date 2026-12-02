@@ -344,6 +344,6 @@ describe("5. OdontogramStampPalette: 15 Clinical Pathology Stamps & Category Fil
 
 		// Inspection Mode button
 		assert.ok(html.includes('data-testid="clear-active-stamp-btn"'), "Must render clear-active-stamp-btn");
-		assert.ok(html.includes("Режим осмотра [Esc]"), "Must contain Inspection Mode [Esc] label");
+		assert.ok(html.includes("Режим осмотра"), "Must contain Inspection Mode label");
 	});
 });

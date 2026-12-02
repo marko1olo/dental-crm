@@ -11,6 +11,7 @@ import React, { useCallback, memo } from "react";
 import { Sparkles, ShieldCheck, HeartPulse, Sparkle } from "lucide-react";
 import { normalizeCanonicalSurfaces, type ToothSurfaceKey } from "@dental/shared";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import {
 	type ToothData,
 	type ToothChartProps,
@@ -161,46 +162,50 @@ export const ToothChart: React.FC<ToothChartProps> = memo(({
 						<span>Экспресс-действия:</span>
 					</div>
 					<div className="flex items-center gap-1.5 flex-nowrap shrink-0">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="mark-intact-dentition-btn"
 							onClick={handleMarkIntact}
 							title="Отметить все зубы интактными (здоровыми)"
-							className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium bg-[var(--paper)] dark:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 						>
-							<ShieldCheck className="w-3.5 h-3.5 text-current" />
+							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Санирован / Интактный</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="mark-wisdom-missing-btn"
 							onClick={handleMarkWisdomMissing}
 							title="Отметить зубы мудрости (18, 28, 38, 48) как отсутствующие"
-							className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium bg-[var(--paper)] dark:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 						>
-							<Sparkle className="w-3.5 h-3.5 text-current" />
+							<Sparkle className="w-3.5 h-3.5 shrink-0" />
 							<span>Без 8-ок</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="mark-front-intact-btn"
 							onClick={handleProHygiene}
 							title="Провести комплексную профессиональную гигиену"
-							className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium bg-[var(--paper)] dark:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 						>
-							<Sparkles className="w-3.5 h-3.5 text-current" />
+							<Sparkles className="w-3.5 h-3.5 shrink-0" />
 							<span>Профгигиена</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="tooth-chart-apply-fast-caries-btn"
 							onClick={handleFastCaries}
 							title="Лечение кариеса"
-							className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium bg-[var(--paper)] dark:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 						>
-							<HeartPulse className="w-3.5 h-3.5 text-current" />
+							<HeartPulse className="w-3.5 h-3.5 shrink-0" />
 							<span>Лечение кариеса</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

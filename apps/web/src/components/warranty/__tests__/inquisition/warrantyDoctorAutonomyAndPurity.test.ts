@@ -1,60 +1,71 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test, { describe } from "node:test";
-
-function resolveRepoPath(relPath: string): string {
-	const direct = path.resolve(process.cwd(), relPath);
-	if (fs.existsSync(direct)) return direct;
-	const stripped = relPath.replace(/^apps[\\/]web[\\/]/, "");
-	return path.resolve(process.cwd(), stripped);
-}
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { WarrantyPassportModal } from "../../WarrantyPassportModal";
+import {
+	getAllWarrantyDefectTemplates,
+	getAllWarrantyPresets,
+	STAR_COMPOSITE_QUICK_PRESET,
+} from "../../warrantyPresets";
 
 describe("4a. Doctor Autonomy & Zero Emojis in Warranty Studio", () => {
-	const modalPath = resolveRepoPath("apps/web/src/components/warranty/WarrantyPassportModal.tsx");
-	const enginePath = resolveRepoPath("apps/web/src/components/warranty/warrantyEngine.ts");
-	const presetsPath = resolveRepoPath("apps/web/src/components/warranty/warrantyPresets.ts");
-
-	test("WarrantyPassportModal.tsx has ZERO disabled buttons (Doctor Autonomy Mandate 8e)", () => {
-		const modalContent = fs.readFileSync(modalPath, "utf8");
-		const disabledButtonMatches = modalContent.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+	test("WarrantyPassportModal renders with ZERO disabled buttons and single modal root (Doctor Autonomy & Anti-Matryoshka)", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(WarrantyPassportModal, {
+				isOpen: true,
+				onClose: () => {},
+				patient: {
+					id: "pat-w-1",
+					fullName: "Тестовый Пациент",
+					cardNumber: "МК-101",
+				} as Parameters<typeof WarrantyPassportModal>[0]["patient"],
+			}),
+		);
+		const disabledButtonMatches = html.match(/<button[^>]*\sdisabled(?:\s*=|[\s>])[^>]*>/gi);
 		assert.equal(
 			disabledButtonMatches,
 			null,
 			`WarrantyPassportModal must have 0 disabled buttons, found: ${disabledButtonMatches?.join(", ")}`,
 		);
+		const dialogCount = (html.match(/role="dialog"/g) ?? []).length;
+		assert.equal(dialogCount, 1, "WarrantyPassportModal must render exactly 1 dialog root");
 	});
 
-	test("WarrantyPassportModal.tsx maintains max modal depth = 1 (Anti-Matryoshka Law)", () => {
-		const modalContent = fs.readFileSync(modalPath, "utf8");
-		const portalCalls = modalContent.match(/createPortal\(/g);
+	test("Zero cartoon emojis across rendered WarrantyPassportModal and warrantyPresets (Mandate 8d)", () => {
+		const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
+		const html = renderToStaticMarkup(
+			React.createElement(WarrantyPassportModal, {
+				isOpen: true,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(emojiRegex.test(html), false, "Rendered WarrantyPassportModal must contain 0 cartoon emojis");
+		const presetsDump = JSON.stringify({
+			presets: getAllWarrantyPresets(),
+			defects: getAllWarrantyDefectTemplates(),
+			quick: STAR_COMPOSITE_QUICK_PRESET,
+		});
 		assert.equal(
-			portalCalls?.length,
-			1,
-			"WarrantyPassportModal must have exactly 1 createPortal root, zero nested modal portals",
+			emojiRegex.test(presetsDump),
+			false,
+			"Warranty presets must contain 0 cartoon emojis",
 		);
 	});
 
-	test("Zero cartoon emojis across Warranty Studio source files (Mandate 8d)", () => {
-		const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
-		const targetFiles = [modalPath, enginePath, presetsPath];
+	test("WarrantyPassportModal returns empty markup when isOpen=false (closed state guard)", () => {
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(WarrantyPassportModal, {
+				isOpen: false,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(closedHtml, "");
+	});
 
-		for (const file of targetFiles) {
-			const content = fs.readFileSync(file, "utf8");
-			const lines = content.split("\n");
-			const offendingLines: string[] = [];
-
-			lines.forEach((line, idx) => {
-				if (emojiRegex.test(line)) {
-					offendingLines.push(`L${idx + 1}: ${line.trim()}`);
-				}
-			});
-
-			assert.equal(
-				offendingLines.length,
-				0,
-				`File ${path.basename(file)} contains prohibited emojis: \n${offendingLines.join("\n")}`,
-			);
-		}
+	test("detectCategoryFromServiceTitle maps prosthetic, therapy & implant titles deterministically", async () => {
+		const { detectCategoryFromServiceTitle } = await import("../../WarrantyPassportModal");
+		assert.equal(detectCategoryFromServiceTitle("Имплантация зуба"), "implant_fixture");
+		assert.equal(detectCategoryFromServiceTitle("Коронка циркониевая"), "ceramic_crown_veneer");
 	});
 });

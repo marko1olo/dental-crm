@@ -59,7 +59,7 @@ export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps>
 				/>
 
 				<div className="text-right">
-					<div className="text-xs text-[var(--muted,#64748b)] uppercase tracking-wider font-semibold">
+					<div className="text-xs text-[var(--muted)] font-semibold">
 						Итого к оплате:
 					</div>
 					<div

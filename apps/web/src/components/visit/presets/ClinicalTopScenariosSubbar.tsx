@@ -13,6 +13,7 @@ import {
 	THERAPY_ENDO_QUICK_PRESET_IDS,
 	TOP_EXPRESS_PRESET_IDS,
 } from "../clinicalSoapPresets";
+import { DenteButton } from "../../ui";
 
 interface ClinicalTopScenariosSubbarProps {
 	readonly currentTooth: number | null;
@@ -83,11 +84,12 @@ export const ClinicalTopScenariosSubbar: React.FC<
 											: "Удаление, ревизия лунки, гемостаз, шов";
 
 						return (
-							<button
+							<DenteButton
 								key={`top-${preset.id}`}
 								type="button"
+								variant="secondary"
 								onClick={() => onSelectPreset(preset)}
-								className="clinical-protocol-card min-h-[50px] sm:min-h-[44px] min-w-[200px] sm:min-w-[220px] shrink-0 flex-shrink-0 px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition-all flex flex-col items-start justify-center gap-0.5 cursor-pointer shadow-2xs active:scale-98 touch-manipulation text-left select-none bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border-[var(--line)] hover:border-[var(--teal)] text-[var(--ink)]"
+								className="clinical-protocol-card h-auto max-md:min-h-[50px] sm:min-h-[44px] min-w-[200px] sm:min-w-[220px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
 								title={`${preset.title} · МКБ-10: ${preset.icd10}`}
 								data-testid={`express-preset-${preset.id}`}
 								data-tour="diary-preset"
@@ -139,12 +141,12 @@ export const ClinicalTopScenariosSubbar: React.FC<
 									</span>
 								</div>
 								<span
-									className="text-[11px] font-normal text-[var(--muted)] line-clamp-1 leading-tight break-words"
+									className="text-[11px] font-normal text-[var(--muted)] line-clamp-1 leading-tight break-words whitespace-normal"
 									title={subtext}
 								>
 									{subtext}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -179,11 +181,12 @@ export const ClinicalTopScenariosSubbar: React.FC<
 										: "Адгезивный протокол, послойная реставрация";
 
 						return (
-							<button
+							<DenteButton
 								key={`therapy-endo-${preset.id}`}
 								type="button"
+								variant="secondary"
 								onClick={() => onSelectPreset(preset)}
-								className="clinical-protocol-card min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition-all flex flex-col items-start justify-center gap-0.5 cursor-pointer shadow-2xs active:scale-98 touch-manipulation text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border-[var(--line)] hover:border-[var(--teal)] text-[var(--ink)]"
+								className="clinical-protocol-card h-auto max-md:min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
 								title={`${preset.title} · МКБ-10: ${preset.icd10}`}
 								data-testid={`btn-therapy-endo-${preset.id}`}
 							>
@@ -202,12 +205,12 @@ export const ClinicalTopScenariosSubbar: React.FC<
 									</span>
 								</div>
 								<span
-									className="text-[11px] font-normal text-[var(--muted)] line-clamp-2 leading-tight w-full break-words"
+									className="text-[11px] font-normal text-[var(--muted)] line-clamp-2 leading-tight w-full break-words whitespace-normal"
 									title={subtitle}
 								>
 									{subtitle}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -242,11 +245,12 @@ export const ClinicalTopScenariosSubbar: React.FC<
 							: "Разрез, вскрытие очага, дренирование";
 
 						return (
-							<button
+							<DenteButton
 								key={`surgery-quick-${preset.id}`}
 								type="button"
+								variant="secondary"
 								onClick={() => onSelectPreset(preset)}
-								className="clinical-protocol-card min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition-all flex flex-col items-start justify-center gap-0.5 cursor-pointer shadow-2xs active:scale-98 touch-manipulation text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border-[var(--line)] hover:border-[var(--teal)] text-[var(--ink)]"
+								className="clinical-protocol-card h-auto max-md:min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
 								title={`${preset.title} · МКБ-10: ${preset.icd10}`}
 								data-testid={`btn-surgery-quick-${preset.id}`}
 							>
@@ -265,12 +269,12 @@ export const ClinicalTopScenariosSubbar: React.FC<
 									</span>
 								</div>
 								<span
-									className="text-[11px] font-normal text-[var(--muted)] line-clamp-2 leading-tight w-full break-words"
+									className="text-[11px] font-normal text-[var(--muted)] line-clamp-2 leading-tight w-full break-words whitespace-normal"
 									title={subtitle}
 								>
 									{subtitle}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

@@ -24,6 +24,9 @@
  *     "System"/"Не указан". Поля вида «это точно UUID» в контракте нет.
  */
 
+import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { logger } from "../../utils/logger";
+
 /** Вид события истории. `null` — сервер прислал вид, которого мы не знаем. */
 export type ToothHistoryEventKind =
 	| "diary"
@@ -80,9 +83,8 @@ function trimmedOrNull(value: unknown): string | null {
 export function toothHistoryEventFromServer(
 	raw: unknown,
 ): ToothHistoryEvent | null {
-	if (typeof raw !== "object" || raw === null || Array.isArray(raw))
-		return null;
-	const row = raw as Record<string, unknown>;
+	if (!isPlainRecord(raw)) return null;
+	const row = raw;
 
 	const rawType = trimmedOrNull(row.type);
 	const kind: ToothHistoryEventKind | null =
@@ -165,13 +167,13 @@ export function toothHistoryEventsFromResponseBody(
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(trimmed);
-	} catch {
+	} catch (err: unknown) {
 		// Текст исключения английский, человеку он не показывается никогда.
+		logger.warn("[toothHistoryEvents] Failed to parse tooth history JSON:", err);
 		return null;
 	}
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-		return null;
-	const events = (parsed as Record<string, unknown>).events;
+	if (!isPlainRecord(parsed)) return null;
+	const events = parsed.events;
 	if (!Array.isArray(events)) return null;
 	return events
 		.map(toothHistoryEventFromServer)

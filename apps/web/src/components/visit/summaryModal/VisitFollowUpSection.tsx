@@ -1,5 +1,6 @@
 import type React from "react";
 import { Calendar, Save } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface VisitFollowUpSectionProps {
 	onScheduleNextStage: () => void;
@@ -17,16 +18,17 @@ export const VisitFollowUpSection: React.FC<VisitFollowUpSectionProps> = ({
 				</span>
 			</div>
 			<div className="ml-auto flex items-center gap-2.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onScheduleNextStage}
-					className="primary-button min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer touch-manipulation active:scale-95"
 					title="Записать пациента на следующий этап через 5-7 дней"
 					data-testid="ribbon-schedule-next-stage-btn"
 				>
-					<Calendar size={14} />
+					<Calendar className="w-3.5 h-3.5 shrink-0" />
 					<span>Записать на след. этап (+5 дней)</span>
-				</button>
+				</DenteButton>
 				<div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] text-xs font-medium">
 					<Save size={12} className="text-emerald-500" />
 					<span>Автосохранено</span>

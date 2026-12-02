@@ -22,6 +22,7 @@ import {
 } from "./types";
 import { useCompletedServicesChecklist } from "./useCompletedServicesChecklist";
 import { useAppStore } from "../../../store/appStore";
+import { DenteButton } from "../../ui";
 
 export {
 	CLINICAL_SERVICE_BUNDLES,
@@ -55,18 +56,20 @@ export const CompletedServicesChecklist: React.FC<
 				<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">
 					Отметка выполненного у кресла
 				</h4>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						if (typeof window !== "undefined") {
 							(useAppStore.getState().setCurrentView("settings"), useAppStore.getState().setSettingsTab("prices"), (window.location.hash = "pricelist"));
 						}
 					}}
-					className="text-[11px] text-teal-600 dark:text-teal-400 hover:underline bg-transparent border-none p-0 cursor-pointer font-medium"
+					className="h-6 min-h-[24px] px-1 text-[11px] text-teal-600 dark:text-teal-400 hover:underline font-medium"
 					title="Открыть полный каталог прейскуранта клиники"
 				>
 					Прейскурант услуг ↗
-				</button>
+				</DenteButton>
 			</div>
 			<p className="m-0 mb-3 text-xs text-slate-500 dark:text-slate-400">
 				{c.visitPatientName ? `Пациент: ${c.visitPatientName}. ` : ""}

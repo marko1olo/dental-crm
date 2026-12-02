@@ -3,6 +3,7 @@ import { Sparkles, Zap } from "lucide-react";
 import type { StandardImplantationParams } from "../../surgery/surgeryCatalogData";
 import { ImplantSystemSelector } from "./barModules/ImplantSystemSelector";
 import { ImplantParametersGrid } from "./barModules/ImplantParametersGrid";
+import { DenteButton } from "../../ui";
 
 export interface VisitSurgeryImplantBarProps {
 	readonly implantBrand: string;
@@ -49,16 +50,17 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 					<Sparkles size={15} />
 					<span>Пресет имплантации:</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={() => onApplyPreset()}
-					className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] flex items-center gap-2 cursor-pointer shadow-xs transition-all touch-manipulation"
+					className="max-md:min-h-[44px]"
 					data-testid="btn-preset-standard-implant-tab"
 					title="Стандартный протокол: установка дентального имплантата с ФДМ"
 				>
-					<Zap size={14} className="shrink-0" />
+					<Zap className="w-3.5 h-3.5 shrink-0" />
 					<span>Стандартная имплантация с ФДМ</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 text-xs">
@@ -95,19 +97,17 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 							title="Коэффициент первичной стабильности имплантата ISQ (шкала Остелл 55–85)"
 						/>
 						{[65, 72, 75, 80].map((presetIsq) => (
-							<button
+							<DenteButton
 								key={presetIsq}
 								type="button"
+								variant={implantIsq === presetIsq ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => setImplantIsq(presetIsq)}
-								className={`h-8 px-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-									implantIsq === presetIsq
-										? "bg-[var(--primary)] text-white"
-										: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)] hover:text-[var(--ink)]"
-								}`}
+								className="font-mono"
 								data-testid={`btn-preset-isq-${presetIsq}`}
 							>
 								{presetIsq}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -121,19 +121,20 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 							{ label: "Шелк 3-0", short: "Шелк 3-0", id: "silk_3-0" },
 							{ label: "Полиамид 5-0", short: "Полиамид 5-0", id: "polyamide_5-0" },
 						].map((s) => (
-							<button
+							<DenteButton
 								key={s.id}
 								type="button"
-								onClick={() => setImplantSuture(s.label)}
-								className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+								variant={
 									implantSuture === s.label || implantSuture === s.short || (implantSuture && implantSuture.includes(s.short))
-										? "bg-[var(--primary)] text-white"
-										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-								}`}
+										? "primary"
+										: "secondary"
+								}
+								size="sm"
+								onClick={() => setImplantSuture(s.label)}
 								data-testid={`btn-suture-${s.id}`}
 							>
 								{s.short}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

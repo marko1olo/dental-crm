@@ -10,6 +10,7 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Clock, FileText, HeartPulse, ShieldCheck, Sparkles, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	CANONICAL_DENTAL_DRUGS,
 	PATIENT_CARE_RECOMMENDATIONS,
@@ -236,7 +237,7 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 						<div className="rx-header-title">
 							<HeartPulse className="w-5 h-5 text-[var(--primary)] shrink-0" />
 							<span>Рецептурный бланк</span>
-							<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--ink)] border border-[var(--line)] font-mono font-medium shrink-0">
+							<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--ink)] border border-[var(--line)] font-mono font-medium shrink-0">
 								{patientCard}
 							</span>
 							<span className="text-xs font-normal text-[var(--rx-ink-muted)] hidden md:inline">
@@ -244,15 +245,17 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 							</span>
 						</div>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onClose}
 							className="rx-icon-btn min-h-[44px]"
 							aria-label="Закрыть студию рецептов"
 							title="Закрыть"
 						>
 							<X className="w-5 h-5" />
-						</button>
+						</DenteButton>
 					</div>
 
 					<div className="rx-header-row-2">
@@ -269,20 +272,24 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 						</div>
 
 						<div className="rx-form-switcher" role="group" aria-label="Тип бланка">
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setFormType("standard")}
-								className={`rx-form-switch-btn ${formType === "standard" ? "active" : ""}`}
+								className={`rx-form-switch-btn h-auto ${formType === "standard" ? "active" : ""}`}
 							>
 								Стандартный рецепт
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setFormType("special")}
-								className={`rx-form-switch-btn ${formType === "special" ? "active" : ""}`}
+								className={`rx-form-switch-btn h-auto ${formType === "special" ? "active" : ""}`}
 							>
 								Специальный бланк
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				</header>
@@ -309,20 +316,26 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 				{/* Mobile Segmented Tab Bar */}
 				<div className="rx-mobile-tabs">
 					<div className="rx-mobile-tabs-grid">
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => setMobileTab("catalog")}
+							leftIcon={<Sparkles className="w-4 h-4" />}
 							className={`rx-mobile-tab-btn min-h-[44px] ${mobileTab === "catalog" ? "active" : ""}`}
 						>
-							<Sparkles className="w-4 h-4" /> Каталог и наборы ({selectedDrugs.length})
-						</button>
-						<button
+							Каталог и наборы ({selectedDrugs.length})
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => setMobileTab("preview")}
+							leftIcon={<FileText className="w-4 h-4" />}
 							className={`rx-mobile-tab-btn min-h-[44px] ${mobileTab === "preview" ? "active" : ""}`}
 						>
-							<FileText className="w-4 h-4" /> Памятка и бланк
-						</button>
+							Памятка и бланк
+						</DenteButton>
 					</div>
 				</div>
 

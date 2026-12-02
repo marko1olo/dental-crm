@@ -2,6 +2,7 @@ import { Activity, ChevronRight, FileText, Receipt, Tag } from "lucide-react";
 import React from "react";
 import type { VisitEmkSomaticSummaryBarProps } from "./visitEmkCanvasTypes";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { DenteButton } from "../../../ui";
 
 export function VisitEmkSomaticSummaryBar({
 	handleCompleteVisitAndGenerateReceipt,
@@ -15,82 +16,78 @@ export function VisitEmkSomaticSummaryBar({
 				data-testid="chairside-cockpit-pipeline-banner"
 			>
 				<div className="flex items-center gap-1 sm:gap-2 flex-nowrap min-w-0 font-medium text-[11px]">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							emitClinicEvent("visit:tab-change", { tab: "odontogram" });
 						}}
 						data-testid="stepper-step-1"
-						className="inline-flex items-center gap-1 text-[var(--primary)] font-semibold shrink-0 hover:underline cursor-pointer px-1 py-0.5 rounded hover:bg-[var(--paper-soft)] transition-colors"
+						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--primary)] font-semibold shrink-0 hover:underline gap-1"
 						title="Перейти к осмотру и детальной зубной формуле"
 					>
-						<Activity
-							size={12}
-							className="text-[var(--primary)] shrink-0"
-						/>
+						<Activity className="w-3 h-3 text-[var(--primary)] shrink-0" />
 						<span>1. Осмотр и одонтограмма</span>
-					</button>
+					</DenteButton>
 					<ChevronRight
 						size={11}
 						className="text-[var(--ink-muted)] shrink-0 opacity-60"
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							document
 								.querySelector('[data-testid="emk-complaints-section"]')
 								?.scrollIntoView({ behavior: "smooth" });
 						}}
 						data-testid="stepper-step-2"
-						className="inline-flex items-center gap-1 text-[var(--warning)] font-semibold shrink-0 hover:underline cursor-pointer px-1 py-0.5 rounded hover:bg-[var(--paper-soft)] transition-colors"
+						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--warning)] font-semibold shrink-0 hover:underline gap-1"
 						title="Перейти к SOAP дневнику приёма"
 					>
-						<FileText
-							size={12}
-							className="text-[var(--warning)] shrink-0"
-						/>
+						<FileText className="w-3 h-3 text-[var(--warning)] shrink-0" />
 						<span>2. Дневник</span>
-					</button>
+					</DenteButton>
 					<ChevronRight
 						size={11}
 						className="text-[var(--ink-muted)] shrink-0 opacity-60"
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							document
 								.querySelector('[data-testid="emk-treatment-section"]')
 								?.scrollIntoView({ behavior: "smooth" });
 						}}
 						data-testid="stepper-step-3"
-						className="inline-flex items-center gap-1 text-[var(--ink)] font-semibold shrink-0 hover:underline cursor-pointer px-1 py-0.5 rounded hover:bg-[var(--paper-soft)] transition-colors"
+						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--ink)] font-semibold shrink-0 hover:underline gap-1"
 						title="Перейти к каталогу услуг"
 					>
-						<Tag
-							size={12}
-							className="text-[var(--ink-muted)] shrink-0"
-						/>
+						<Tag className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
 						<span>3. Услуги</span>
-					</button>
+					</DenteButton>
 					<ChevronRight
 						size={11}
 						className="text-[var(--ink-muted)] shrink-0 opacity-60"
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleCompleteVisitAndGenerateReceipt}
 						disabled={false}
 						aria-busy={isCompletingVisit}
 						data-testid="btn-cockpit-quick-complete"
-						className="inline-flex items-center gap-1 text-[var(--primary)] font-bold shrink-0 hover:bg-[var(--paper-soft)] cursor-pointer px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] transition-colors"
+						className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary)] font-bold shrink-0 gap-1"
 						title="Завершить приём, сформировать смету и чек"
 					>
-						<Receipt
-							size={12}
-							className="text-[var(--primary)] shrink-0"
-						/>
+						<Receipt className="w-3 h-3 text-[var(--primary)] shrink-0" />
 						<span>4. Смета и чек</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</>

@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, FileText } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { SpecialtyFocusBarCompact } from "./SpecialtyFocusBarCompact";
 
 export interface SpecialtyFocusOption {
@@ -76,11 +77,13 @@ export function SpecialtyFocusBar({
 						{focusOptions.map((option) => {
 							const isActive = selectedSpecialty === option.specialty;
 							return (
-								<button
-									className={`h-6 px-2 rounded-[5px] text-[11px] transition-all cursor-pointer select-none whitespace-nowrap ${
-										isActive ? "bg-[var(--teal)] text-white font-semibold shadow-xs" : "bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-medium"
+								<DenteButton
+									className={`h-6 px-2 rounded-[5px] text-[11px] whitespace-nowrap ${
+										isActive ? "bg-[var(--teal)] text-white font-semibold shadow-xs" : "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-medium"
 									}`}
 									type="button"
+									variant="ghost"
+									size="sm"
 									role="tab"
 									key={option.specialty}
 									aria-selected={isActive}
@@ -91,24 +94,26 @@ export function SpecialtyFocusBar({
 									title={option.hint}
 								>
 									<span>{option.title}</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
 				)}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setIsProtocolDrawerOpen((prev: boolean) => !prev)}
-					className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] hover:text-[var(--teal)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+					className="h-6 px-2.5 font-bold hover:border-[var(--teal)] hover:text-[var(--teal)]"
 					title="Развернуть специализированный бланк приема"
 					data-testid="toggle-specialty-protocol-drawer"
 				>
-					<FileText size={12} className="shrink-0 text-[var(--teal)]" />
+					<FileText className="w-3 h-3 shrink-0 text-[var(--teal)]" />
 					<span className="hidden sm:inline">Бланк:</span>
 					<span>{specialtyName}</span>
-					<ChevronDown size={11} className={`shrink-0 transform transition-transform ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />
-				</button>
+					<ChevronDown className={`w-3 h-3 shrink-0 transform transition-transform ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />
+				</DenteButton>
 			</div>
 		</section>
 	);

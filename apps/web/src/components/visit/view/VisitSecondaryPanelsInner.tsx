@@ -16,6 +16,7 @@ import { ClinicalAiPersonalizePanel } from "../../../ClinicalAiPersonalizePanel"
 import { ClinicalTasksPanel } from "../../../ClinicalTasksPanel";
 import { ClinicalRulePanel as DefaultClinicalRulePanel } from "../../../ClinicalRulePanel";
 import { VisitNoteDraftPanel } from "../../../VisitNoteDraftPanel";
+import { DenteButton } from "../../ui";
 import type {
 	VisitAppointmentEntity,
 	VisitDoctorEntity,
@@ -134,8 +135,10 @@ export function VisitSecondaryPanelsInner({
 				</div>
 				<div className="specialty-strip flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
 					{(specialtiesWithTemplates || []).map((specialty) => (
-						<button
-							className={`min-h-[44px] px-3 py-2 shrink-0 ${selectedSpecialty === specialty ? "active" : ""}`}
+						<DenteButton
+							variant={selectedSpecialty === specialty ? "primary" : "secondary"}
+							size="sm"
+							className={`max-md:min-h-[44px] shrink-0 ${selectedSpecialty === specialty ? "active" : ""}`}
 							key={specialty}
 							type="button"
 							aria-pressed={selectedSpecialty === specialty}
@@ -145,13 +148,14 @@ export function VisitSecondaryPanelsInner({
 							}}
 						>
 							{safeSpecialtyLabels[specialty] || specialty}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 				<div className="protocol-list">
 					{(specialtyProtocolTemplates || []).map((template) => (
-						<button
-							className={`protocol-card min-h-[44px] px-3 py-2 ${selectedProtocolTemplate?.id === template.id ? "active" : ""}`}
+						<DenteButton
+							variant="secondary"
+							className={`protocol-card h-auto max-md:min-h-[44px] px-3 py-2 flex-col items-stretch text-left ${selectedProtocolTemplate?.id === template.id ? "active" : ""}`}
 							key={template.id}
 							type="button"
 							onClick={() => applyProtocolTemplate?.(template)}
@@ -168,7 +172,7 @@ export function VisitSecondaryPanelsInner({
 								<span>{template.primaryComplaint}</span>
 								<span>{template.diagnosisICD}</span>
 							</div>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</details>
@@ -335,40 +339,29 @@ export function VisitSecondaryPanelsInner({
 							gap: "0.5rem",
 						}}
 					>
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							data-testid="price-validator-trigger-btn"
-							className="primary-button min-h-[44px] px-3.5 py-2 inline-flex items-center gap-2"
-							style={{
-								backgroundColor: "var(--teal-fill, var(--teal))",
-								color: "var(--on-teal, #ffffff)",
-								fontWeight: 600,
-								fontSize: "0.85rem",
-								borderRadius: "8px",
-								cursor: "pointer",
-							}}
+							className="max-md:min-h-[44px] font-semibold"
 							onClick={() => setIsPriceValidatorModalOpen(true)}
 							title="Проверить актуальность цен прайса / Price Lock"
 						>
-							<ShieldCheck size={16} />
+							<ShieldCheck className="w-4 h-4 shrink-0" />
 							<span>Проверить актуальность цен прайса / Price Lock</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							data-testid="stage-payment-trigger-btn"
-							className="secondary-button min-h-[44px] px-3 py-2 inline-flex items-center gap-2"
-							style={{
-								fontSize: "0.85rem",
-								borderRadius: "8px",
-								cursor: "pointer",
-							}}
+							className="max-md:min-h-[44px]"
 							onClick={() => setIsStagePaymentModalOpen(true)}
 							title="График оплаты и этапы (Escrow / Рассрочка)"
 						>
-							<Lock size={15} />
+							<Lock className="w-4 h-4 shrink-0" />
 							<span>График этапов</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</section>
@@ -407,14 +400,15 @@ export function VisitSecondaryPanelsInner({
 									: true,
 							)
 							.map((task) => (
-								<button
-									className={`close-task min-h-[44px] px-3 py-2 min-w-0 ${task.ready ? "done" : ""} ${task.blocking && !task.ready ? "blocking" : ""}`}
+								<DenteButton
+									variant="secondary"
+									className={`close-task h-auto max-md:min-h-[44px] px-3 py-2 min-w-0 justify-start text-left ${task.ready ? "done" : ""} ${task.blocking && !task.ready ? "blocking" : ""}`}
 									key={task.id}
 									type="button"
 									onClick={() => openCloseChecklistSection?.(task)}
 								>
-									<CheckCircle2 aria-hidden="true" className="shrink-0" />
-									<div className="min-w-0">
+									<CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />
+									<span className="min-w-0 font-normal">
 										<strong className="break-words leading-tight">
 											{task.title}
 										</strong>
@@ -423,8 +417,8 @@ export function VisitSecondaryPanelsInner({
 											{staffRoleLabels?.[task.ownerRole] || "исполнитель не указан"}{" "}
 											· {task.actionLabel}
 										</small>
-									</div>
-								</button>
+									</span>
+								</DenteButton>
 							))}
 					</section>
 				) : null;

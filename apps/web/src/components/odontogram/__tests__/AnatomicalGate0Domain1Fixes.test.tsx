@@ -78,7 +78,7 @@ describe("Domain 1 Fixes — Odontogram, Wheeler 2.5D & Pediatric SSOT", () => {
 		// Assert that the button does NOT have disabled attribute
 		const btnMatch = html.match(/<button[^>]*data-testid="odontogram-quick-input-apply-btn"[^>]*>/);
 		assert.ok(btnMatch, "Apply button must exist");
-		assert.ok(!btnMatch[0].includes("disabled"), "Apply button must never be disabled (Mandate 8e)");
+		assert.ok(!/\sdisabled(?=[\s=>])/i.test(btnMatch[0]), "Apply button must never be disabled (Mandate 8e)");
 	});
 
 	it("positions status badge on maxilla apically (cy=24) without occlusal line collision", () => {

@@ -16,6 +16,7 @@ import {
 	Zap,
 } from "lucide-react";
 import type { ClinicalSnippet, ClinicalFormFieldTarget } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface ClinicalStenographerBarProps {
 	readonly snippets: readonly ClinicalSnippet[];
@@ -80,35 +81,39 @@ export function ClinicalStenographerBar({
 					{/* Right: Quick Commit & Cancel Actions */}
 					<div className="flex items-center gap-1.5 shrink-0">
 						{interimSpeechText && onApplyInterim && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="sm"
 								onClick={(e) => {
 									e.preventDefault();
 									onApplyInterim();
 								}}
-								className="inline-flex items-center gap-1 px-2.5 py-0.5 h-7 min-h-[28px] rounded-md bg-[var(--primary)] hover:opacity-95 text-white text-[11px] font-bold transition-all shadow-xs cursor-pointer select-none"
+								className="px-2.5 py-0.5 h-7 min-h-[28px] rounded-md text-[11px] font-bold shadow-xs select-none"
 								title="Применить распознанный текст в дневник"
 								data-testid="btn-steno-apply-speech"
 							>
-								<Check size={13} className="shrink-0" />
+								<Check className="w-3.5 h-3.5 shrink-0" />
 								<span>Применить в дневник</span>
-							</button>
+							</DenteButton>
 						)}
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={(e) => {
 								e.preventDefault();
 								if (onCancelVoice) onCancelVoice();
 								else if (onToggleVoice) onToggleVoice();
 							}}
-							className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--bad-bg,rgba(239,68,68,0.1))] text-[var(--muted)] hover:text-[var(--bad-fg,#ef4444)] border border-[var(--line-subtle)] transition-colors cursor-pointer select-none"
+							className="w-7 h-7 min-h-[28px] px-0 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--bad-bg,rgba(239,68,68,0.1))] text-[var(--ink-muted)] hover:text-[var(--bad-fg,#ef4444)] border-[var(--line-subtle)] select-none"
 							title="Остановить запись"
 							aria-label="Остановить голосовую запись"
 							data-testid="btn-steno-stop-speech"
 						>
-							<X size={14} className="shrink-0" />
-						</button>
+							<X className="w-3.5 h-3.5 shrink-0" />
+						</DenteButton>
 					</div>
 				</div>
 
@@ -132,18 +137,20 @@ export function ClinicalStenographerBar({
 								Стенографист у кресла
 							</span>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={(e) => {
 								e.preventDefault();
 								if (onCancelVoice) onCancelVoice();
 								else if (onToggleVoice) onToggleVoice();
 							}}
-							className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--bad-fg,#ef4444)] border border-[var(--line-subtle)]"
+							className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--bad-fg,#ef4444)] border-[var(--line-subtle)]"
 							aria-label="Закрыть голосовую шторку"
 						>
-							<X size={16} />
-						</button>
+							<X className="w-4 h-4 shrink-0" />
+						</DenteButton>
 					</div>
 
 					<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] min-h-[52px] flex items-center">
@@ -155,31 +162,35 @@ export function ClinicalStenographerBar({
 					{/* Natural Thumb Zone Action Buttons (Min Height >= 48px) */}
 					<div className="flex items-center gap-2 pt-1">
 						{interimSpeechText && onApplyInterim && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="lg"
 								onClick={(e) => {
 									e.preventDefault();
 									onApplyInterim();
 								}}
-								className="flex-1 min-h-[48px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-95 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-98"
+								className="flex-1 min-h-[48px] px-4 rounded-xl text-sm font-bold shadow-sm"
 								data-testid="btn-steno-apply-speech-mobile"
 							>
-								<Check size={18} />
+								<Check className="w-4 h-4 shrink-0" />
 								<span>Применить в дневник</span>
-							</button>
+							</DenteButton>
 						)}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="lg"
 							onClick={(e) => {
 								e.preventDefault();
 								if (onCancelVoice) onCancelVoice();
 								else if (onToggleVoice) onToggleVoice();
 							}}
-							className={`${interimSpeechText ? "w-12" : "flex-1"} min-h-[48px] rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] flex items-center justify-center font-bold text-sm`}
+							className={`${interimSpeechText ? "w-12 px-0" : "flex-1"} min-h-[48px] rounded-xl bg-[var(--paper-soft)] text-[var(--ink-muted)] font-bold text-sm`}
 							aria-label="Остановить"
 						>
-							{interimSpeechText ? <X size={20} /> : <span>Завершить</span>}
-						</button>
+							{interimSpeechText ? <X className="w-5 h-5 shrink-0" /> : <span>Завершить</span>}
+						</DenteButton>
 					</div>
 				</div>
 			</>
@@ -196,25 +207,27 @@ export function ClinicalStenographerBar({
 		>
 			{/* 1-Click Chairside Sterile Microphone Button */}
 			{enableVoice && onToggleVoice && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={(e) => {
 						e.preventDefault();
 						onToggleVoice();
 					}}
 					disabled={isProcessing}
-					className="inline-flex items-center gap-1.5 px-2.5 h-11 min-h-[44px] sm:h-8 sm:min-h-[32px] rounded-xl sm:rounded-md bg-[var(--teal-soft,rgba(13,148,136,0.1))] hover:bg-[var(--teal-surface,#ccfbf1)] border border-[var(--teal,var(--brand-primary))] text-[var(--teal,var(--brand-primary))] text-xs font-semibold shrink-0 transition-all select-none cursor-pointer"
+					className="px-2.5 max-sm:min-h-[44px] rounded-xl sm:rounded-md bg-[var(--teal-soft,rgba(13,148,136,0.1))] hover:bg-[var(--teal-surface,#ccfbf1)] border-[var(--teal,var(--brand-primary))] text-[var(--teal,var(--brand-primary))] font-semibold shrink-0 select-none"
 					title="Голосовой ввод у кресла в перчатках (Hands-Free FDI / СтАР)"
 					aria-label="Начать голосовую диктовку"
 					data-testid="btn-steno-mic-trigger"
 				>
 					{isProcessing ? (
-						<Loader2 size={13} className="animate-spin text-[var(--teal)] shrink-0" />
+						<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--teal)] shrink-0" />
 					) : (
-						<Mic size={13} className="text-[var(--teal)] shrink-0" />
+						<Mic className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
 					)}
 					<span>Диктовать</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{/* Keyboard Shortcut Indicator */}

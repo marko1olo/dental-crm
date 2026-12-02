@@ -35,7 +35,7 @@ export const PrescriptionStampsRow: React.FC<PrescriptionStampsRowProps> = ({
 						: "border border-dashed border-teal-600 dark:border-teal-400 text-teal-800 dark:text-teal-300"
 				}`}
 			>
-				<span className="text-[6px] uppercase">КЛИНИКА</span>
+				<span className="text-[6px]">Клиника</span>
 				<span>
 					Для
 					<br />

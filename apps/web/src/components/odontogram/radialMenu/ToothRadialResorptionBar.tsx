@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import type { ToothState } from "../ToothChart";
 
 export interface ToothRadialResorptionBarProps {
@@ -30,38 +31,42 @@ export const ToothRadialResorptionBar: React.FC<ToothRadialResorptionBarProps> =
 						<span className="text-[10px] text-[var(--muted)]">0–100%</span>
 					</div>
 					<div className="grid grid-cols-4 gap-1.5 w-full">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => { onSelectState(currentState ?? "Healthy", undefined, "resorption_1"); onClose(); }}
-							className="min-h-[44px] px-2 py-1 rounded-lg text-[11px] font-semibold bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--primary-soft,var(--teal-soft))] hover:text-[var(--primary)] transition-all cursor-pointer border border-[var(--line)] text-center flex items-center justify-center shadow-2xs"
+							className="min-h-[44px] px-2 py-1 text-[11px] font-semibold"
 							title="Резорбция I степени (25%) — сохраняет диагноз коронки"
 						>
 							Рез I
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => { onSelectState(currentState ?? "Healthy", undefined, "resorption_2"); onClose(); }}
-							className="min-h-[44px] px-2 py-1 rounded-lg text-[11px] font-semibold bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--primary-soft,var(--teal-soft))] hover:text-[var(--primary)] transition-all cursor-pointer border border-[var(--line)] text-center flex items-center justify-center shadow-2xs"
+							className="min-h-[44px] px-2 py-1 text-[11px] font-semibold"
 							title="Резорбция II степени (50%) — сохраняет диагноз коронки"
 						>
 							Рез II
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => { onSelectState(currentState ?? "Healthy", undefined, "resorption_3"); onClose(); }}
-							className="min-h-[44px] px-2 py-1 rounded-lg text-[11px] font-semibold bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--primary-soft,var(--teal-soft))] hover:text-[var(--primary)] transition-all cursor-pointer border border-[var(--line)] text-center flex items-center justify-center shadow-2xs"
+							className="min-h-[44px] px-2 py-1 text-[11px] font-semibold"
 							title="Резорбция III степени (75%) — сохраняет диагноз коронки"
 						>
 							Рез III
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="destructive"
 							onClick={() => { onSelectState("Missing", undefined, "exfoliation"); onClose(); }}
-							className="min-h-[44px] px-2 py-1 rounded-lg text-[11px] font-semibold bg-[var(--danger-soft)] text-[var(--danger)] hover:opacity-90 transition-all cursor-pointer border border-[var(--danger-line,var(--line))] text-center flex items-center justify-center shadow-2xs"
+							className="min-h-[44px] px-2 py-1 text-[11px] font-semibold"
 							title="Смена зуба / Эксфолиация (100%) — физиологическое выпадение и прорезывание постоянного"
 						>
 							Смена
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

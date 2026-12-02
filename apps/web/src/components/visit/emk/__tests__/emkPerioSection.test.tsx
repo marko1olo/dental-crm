@@ -35,7 +35,7 @@ describe("RED TEAM INQUISITION: Periodontal Screening & Prophylaxis in EMK", () 
 		);
 		assert.ok(html.includes('data-testid="emk-perio-open-chart-btn"'));
 		assert.equal(html.includes("Форма 043/у"), false);
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 
 	it("2. EmkPerioSummary renders 1-click norm, OHI-S hygiene buttons, and prophy trigger with 0 disabled buttons", () => {
@@ -57,7 +57,7 @@ describe("RED TEAM INQUISITION: Periodontal Screening & Prophylaxis in EMK", () 
 		assert.ok(html.includes('data-testid="emk-hygiene-poor-btn"'));
 		assert.ok(html.includes('data-testid="emk-hygiene-prophy-btn"'));
 		assert.equal(html.includes("Форма 043/у"), false);
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 
 	it("3. EmkPerioMeasurements renders pathology screening and auto-plan button without disabled blockers", () => {
@@ -79,7 +79,7 @@ describe("RED TEAM INQUISITION: Periodontal Screening & Prophylaxis in EMK", () 
 		);
 		assert.ok(html.includes('data-testid="emk-perio-apply-treatment-plan-btn"'));
 		assert.equal(html.includes("Форма 043/у"), false);
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 
 	it("4. Real perio catalog helpers compute curettage justification & soft-overdraft consumables cleanly", async () => {

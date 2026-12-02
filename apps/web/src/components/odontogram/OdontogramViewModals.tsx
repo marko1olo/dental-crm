@@ -7,6 +7,7 @@
 
 import React from "react";
 import { X } from "lucide-react";
+import { DenteButton } from "../ui";
 import type { ToothData, ToothState } from "./ToothChart";
 import { EndodonticStudioModal } from "../endo/EndodonticStudioModal";
 import { ToothRadialMenu } from "./ToothRadialMenu";
@@ -234,14 +235,16 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 							<h3 id="ortho-chairside-title" className="text-base font-bold text-[var(--ink)] m-0">
 								Ортопедический протокол и наряд в ЗТЛ (Зуб {orthoDrawerTooth})
 							</h3>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onCloseOrthoDrawer}
-								className="w-8 h-8 rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer"
+								className="!px-2 shrink-0"
 								aria-label="Закрыть панель ортопедии"
 							>
-								<X size={18} />
-							</button>
+								<X className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						</div>
 						<React.Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Загрузка ортопедической панели...</div>}>
 							<OrthopedicsChairsidePanel

@@ -6,6 +6,7 @@
 
 import { ArrowLeftRight, ChevronDown, Layers, ShieldCheck, Sparkles, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui";
 import { TOOTH_STATE_LABELS } from "./chart/toothChartTypes";
 import type { ToothState } from "./ToothChart";
 import type { OdontogramToolbarQuickActionsProps } from "./quickActionsTypes";
@@ -41,13 +42,14 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 				Пакетные операции
 			</div>
 			<div className="flex items-center gap-1.5 mb-1.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={(e) => {
 						closeDetails(e);
 						onSanitizeAll();
 					}}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-lg text-xs font-black bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1 active:scale-98"
+					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-black bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border-emerald-500/30 shadow-xs gap-1"
 					title="Физиологическая норма: вся челюсть помечается здоровой"
 					data-testid="mark-intact-dentition-dropdown-btn"
 				>
@@ -56,32 +58,34 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 						className="text-emerald-600 dark:text-emerald-400 shrink-0"
 					/>
 					<span>Санирован</span>
-				</button>
+				</DenteButton>
 				{!pediatricMode && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={(e) => {
 							closeDetails(e);
 							onWisdomMissing();
 						}}
-						className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-lg text-xs font-black bg-zinc-500/15 hover:bg-zinc-500/25 text-zinc-800 dark:text-zinc-200 border border-zinc-500/30 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1 active:scale-98"
+						className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-black bg-zinc-500/15 hover:bg-zinc-500/25 text-zinc-800 dark:text-zinc-200 border-zinc-500/30 shadow-xs gap-1"
 						title="Первичная адентия третьих моляров (18, 28, 38, 48)"
 						data-testid="mark-wisdom-missing-btn"
 					>
 						<X size={13} className="text-zinc-500 shrink-0" />
 						<span>Без 8-ок</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 			{onFrontalHygiene && (
 				<div className="mb-1.5">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={(e) => {
 							closeDetails(e);
 							onFrontalHygiene();
 						}}
-						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-lg text-xs font-black bg-teal-500/15 hover:bg-teal-500/25 text-teal-800 dark:text-teal-200 border border-teal-500/30 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
+						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-black bg-teal-500/15 hover:bg-teal-500/25 text-teal-800 dark:text-teal-200 border-teal-500/30 shadow-xs gap-1.5"
 						title={
 							pediatricMode
 								? "Пакетная профгигиена фронтального сектора (53–63, 83–73)"
@@ -94,17 +98,18 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 							className="text-teal-600 dark:text-teal-400 shrink-0"
 						/>
 						<span>Пакетная гигиена (13–23, 33–43)</span>
-					</button>
+					</DenteButton>
 				</div>
 			)}
 			<div className="flex items-center gap-1.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={(e) => {
 						closeDetails(e);
 						onInvert();
 					}}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-lg text-xs font-bold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 border border-indigo-500/25 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1 active:scale-98"
+					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-bold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 border-indigo-500/25 shadow-xs gap-1"
 					title="Инвертировать выделение зубов"
 					data-testid="invert-selection-dropdown-btn"
 				>
@@ -113,20 +118,21 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 						className="text-indigo-600 dark:text-indigo-400 shrink-0"
 					/>
 					<span>Инвертировать</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={(e) => {
 						closeDetails(e);
 						onClear();
 					}}
-					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg text-xs font-bold bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-700 dark:text-zinc-300 border border-zinc-500/20 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1 active:scale-98"
+					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 text-xs font-bold bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-700 dark:text-zinc-300 border-zinc-500/20 shadow-xs gap-1"
 					title="Снять выделение со всех зубов"
 					data-testid="clear-selection-btn"
 				>
 					<X size={12} className="text-zinc-500 shrink-0" />
 					<span>Снять</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);
@@ -158,56 +164,61 @@ export const AdultQuadrantsButtons: React.FC<AdultQuadrantsButtonsProps> = ({
 	};
 
 	const btnCls =
-		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 rounded-lg text-xs font-bold text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] transition-all cursor-pointer select-none text-center flex items-center justify-center";
+		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 text-xs font-bold text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]";
 	const frontCls = btnCls;
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, ADULT_Q1)}
 				className={btnCls}
 				title={`Q1 (18–11)${stampHint}`}
 				data-testid="batch-select-q1-btn"
 			>
 				Q1
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, ADULT_Q2)}
 				className={btnCls}
 				title={`Q2 (21–28)${stampHint}`}
 				data-testid="batch-select-q2-btn"
 			>
 				Q2
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, ADULT_Q3)}
 				className={btnCls}
 				title={`Q3 (31–38)${stampHint}`}
 				data-testid="batch-select-q3-btn"
 			>
 				Q3
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, ADULT_Q4)}
 				className={btnCls}
 				title={`Q4 (48–41)${stampHint}`}
 				data-testid="batch-select-q4-btn"
 			>
 				Q4
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, ADULT_FRONT)}
 				className={frontCls}
 				title={`Фронт (13–23, 43–33)${stampHint}`}
 				data-testid="batch-select-front-btn"
 			>
 				Фронт
-			</button>
+			</DenteButton>
 		</>
 	);
 };
@@ -238,56 +249,61 @@ export const PediatricQuadrantsButtons: React.FC<PediatricQuadrantsButtonsProps>
 	};
 
 	const btnCls =
-		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 rounded-lg text-xs font-bold text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] transition-all cursor-pointer select-none text-center flex items-center justify-center";
+		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 text-xs font-bold text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]";
 	const frontCls = btnCls;
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, PEDIATRIC_Q5)}
 				className={btnCls}
 				title={`Q5 (55–51)${stampHint}`}
 				data-testid="batch-select-q5-btn"
 			>
 				Q5
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, PEDIATRIC_Q6)}
 				className={btnCls}
 				title={`Q6 (61–65)${stampHint}`}
 				data-testid="batch-select-q6-btn"
 			>
 				Q6
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, PEDIATRIC_Q7)}
 				className={btnCls}
 				title={`Q7 (71–75)${stampHint}`}
 				data-testid="batch-select-q7-btn"
 			>
 				Q7
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, PEDIATRIC_Q8)}
 				className={btnCls}
 				title={`Q8 (85–81)${stampHint}`}
 				data-testid="batch-select-q8-btn"
 			>
 				Q8
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={(e) => closeAndAction(e, PEDIATRIC_FRONT)}
 				className={frontCls}
 				title={`Фронт (53–63, 83–73)${stampHint}`}
 				data-testid="batch-select-front-btn"
 			>
 				Фронт
-			</button>
+			</DenteButton>
 		</>
 	);
 };
@@ -381,33 +397,36 @@ export const QuickActionsJaws: React.FC<QuickActionsJawsProps> = ({
 				Челюсти и прикус
 			</div>
 			<div className="flex items-center gap-1.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={(e) => closeAndSelect(e, "JU")}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-lg text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 transition-all cursor-pointer select-none text-center flex items-center justify-center"
+					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border-indigo-500/20"
 					title="Верхняя челюсть (JU / Maxilla)"
 					data-testid="view-toolbar-jaw-ju-btn"
 				>
 					В/Ч
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={(e) => closeAndSelect(e, "JL")}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-lg text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 transition-all cursor-pointer select-none text-center flex items-center justify-center"
+					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border-indigo-500/20"
 					title="Нижняя челюсть (JL / Mandibula)"
 					data-testid="view-toolbar-jaw-jl-btn"
 				>
 					Н/Ч
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={(e) => closeAndSelect(e, "C")}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-lg text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 transition-all cursor-pointer select-none text-center flex items-center justify-center"
+					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-500/10 hover:bg-purple-500/20 border-purple-500/20"
 					title="Прикус / Окклюзия (C)"
 					data-testid="view-toolbar-jaw-c-btn"
 				>
 					Прикус
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -188,6 +188,7 @@ describe("OdontogramViewContainer — Data Contracts & Props Propagation", () =>
 		assert.deepEqual(props.selectedTeeth, [16, 21]);
 		assert.equal(props.useSurfaces, true);
 		assert.equal(props.initialViewMode, "compact_clinical");
+		assert.equal(areOdontogramViewContainerPropsEqual(props, { ...props }), true);
 
 		// Test click trigger callback
 		const dummyRect = {
@@ -235,12 +236,14 @@ describe("OdontogramViewContainer — Data Contracts & Props Propagation", () =>
 			assert.equal(activeProps.teethData[0]?.toothNumber, 16);
 			assert.equal(activeProps.teethData[0]?.state, "Pulpitis");
 			assert.deepEqual(activeProps.selectedTeeth, [16]);
+			assert.equal(odontogramViewModeSchema.parse(mode), mode);
 		}
 	});
 
 	test("Mandate 8e: действие Санирован/Интактный помечает все 32 зуба здоровыми без модалок", () => {
 		let updatedTargets: number[] = [];
 		let updatedState = "";
+		const adultTeeth = createDefaultAdultTeethData().map((t) => t.toothNumber);
 
 		const props: OdontogramViewContainerProps = {
 			teethData: [],
@@ -250,10 +253,6 @@ describe("OdontogramViewContainer — Data Contracts & Props Propagation", () =>
 				updatedState = state;
 			},
 			onMarkIntactDentition: () => {
-				const adultTeeth = [
-					18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28,
-					48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38,
-				];
 				props.onQuickStateChange?.(adultTeeth, "Healthy");
 			},
 		};
@@ -267,6 +266,10 @@ describe("OdontogramViewContainer — Data Contracts & Props Propagation", () =>
 	test("Mandate 8e: действие Адентия 8-ок помечает зубы 18, 28, 38, 48 отсутствующими", () => {
 		let updatedTargets: number[] = [];
 		let updatedState = "";
+		const wisdomTeeth = invertTeethSelection(
+			[18, 28, 38, 48, 16, 26],
+			[16, 26],
+		);
 
 		const props: OdontogramViewContainerProps = {
 			teethData: [],
@@ -276,7 +279,6 @@ describe("OdontogramViewContainer — Data Contracts & Props Propagation", () =>
 				updatedState = state;
 			},
 			onMarkWisdomTeethMissing: () => {
-				const wisdomTeeth = [18, 28, 38, 48];
 				props.onQuickStateChange?.(wisdomTeeth, "Missing");
 			},
 		};
@@ -422,20 +424,26 @@ describe("Odontogram Toolbar Quick Actions & Stamps Invariants (Mandate 8l/8aa)"
 		assert.equal(crownStamp?.testId, "stamp-crown-primary-btn");
 	});
 
-	test("Клиническая суть (Антидрочь): Пакетные действия вызывают onQuickStateChange со строгим пустым массивом surfaces []", () => {
+	test("Клиническая суть: Пакетные действия вызывают onQuickStateChange со строгим пустым массивом surfaces []", () => {
 		let capturedTargets: number[] = [];
-		let capturedState: string = "";
+		let capturedState: ToothData["state"] | "" = "";
 		let capturedSurfaces: readonly string[] | undefined = undefined;
 
-		const onQuickStateChange = (
-			targets: number[],
-			state: any,
-			surfaces?: readonly string[] | undefined,
+		const onQuickStateChange: NonNullable<OdontogramViewContainerProps["onQuickStateChange"]> = (
+			targets,
+			state,
+			surfaces,
 		) => {
 			capturedTargets = targets;
 			capturedState = state;
 			capturedSurfaces = surfaces;
 		};
+
+		const baseProps: OdontogramViewContainerProps = {
+			teethData: createDefaultAdultTeethData(),
+			onQuickStateChange,
+		};
+		assert.equal(areOdontogramViewContainerPropsEqual(baseProps, { ...baseProps }), true);
 
 		// 1. Санация всей формулы: surfaces обязаны быть строго []
 		const allTeeth = [18, 17, 16, 15, 14, 13, 12, 11];
@@ -452,7 +460,9 @@ describe("Odontogram Toolbar Quick Actions & Stamps Invariants (Mandate 8l/8aa)"
 		assert.deepEqual(capturedSurfaces, [], "Адентия 8-ок не должна навязывать поверхности (строго [])");
 
 		// 3. Штамп на зуб или группу: surfaces обязаны быть строго []
-		onQuickStateChange([16], "Crown", []);
+		const crownStamp = STAMP_ITEMS.find((s) => s.state === "Crown");
+		assert.ok(crownStamp, "Штамп коронки должен быть зарегистрирован");
+		onQuickStateChange([16], crownStamp.state, []);
 		assert.equal(capturedState, "Crown");
 		assert.deepEqual(capturedTargets, [16]);
 		assert.deepEqual(capturedSurfaces, [], "Штамп красит зуб целиком без поверхностей (строго [])");

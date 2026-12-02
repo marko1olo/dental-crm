@@ -2,6 +2,7 @@ import type React from "react";
 import { Activity, Calendar, FileText, Sparkles } from "lucide-react";
 import type { DiaryState } from "../../../lib/protocols/protocolTypes";
 import { TOOTH_STATE_LABELS, type ToothState } from "../../odontogram/ToothChart";
+import { DenteButton } from "../../ui";
 import type { VisitSummaryToothItem } from "./types";
 
 export interface VisitRecommendationsSectionProps {
@@ -102,35 +103,38 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 					</div>
 				</div>
 				<div className="flex items-center gap-2 flex-wrap shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onScheduleNextStage}
-						className="secondary-button min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap"
+						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						title="Записать пациента на следующий этап лечения через 5-7 дней"
 						data-testid="summary-schedule-next-stage-btn"
 					>
-						<Calendar className="w-4 h-4 text-[var(--teal)]" />
+						<Calendar className="w-4 h-4 text-[var(--teal)] shrink-0" />
 						<span>След. этап (+5 дней)</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={onOpenProtocolGenerator}
-						className="primary-button min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap"
+						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						data-testid="summary-synthesize-protocol-btn"
 					>
-						<Sparkles className="w-4 h-4" />
+						<Sparkles className="w-4 h-4 shrink-0" />
 						<span>Заполнить дневник</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onOpenMemoModal}
-						className="secondary-button min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap"
+						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						data-testid="summary-quick-memo-btn"
 						title="Открыть памятку пациенту с рекомендациями после приёма"
 					>
-						<FileText className="w-4 h-4 text-[var(--teal)]" />
+						<FileText className="w-4 h-4 text-[var(--teal)] shrink-0" />
 						<span>Памятка пациенту</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

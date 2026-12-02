@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { ClinicalSoapPreset } from "../clinicalSoapPresets";
 import type { ClinicalSpecialtyItem } from "../clinicalSpecialtySections";
 
@@ -21,14 +22,16 @@ export const ClinicalSpecialtyCardItem: React.FC<ClinicalSpecialtyCardItemProps>
 	const serviceShortName = item.compactSubtext || item.subtext || service?.title || preset.title;
 
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
+			size="sm"
 			onClick={() => onSelectPreset(preset)}
 			data-testid={`btn-nosology-preset-${item.presetId}`}
-			className={`clinical-protocol-card min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors flex flex-col justify-between gap-0.5 cursor-pointer shadow-2xs active:scale-98 text-left ${
+			className={`clinical-protocol-card h-auto min-h-[38px] px-2.5 py-1.5 flex-col items-stretch justify-between gap-0.5 text-left ${
 				isApplied
 					? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]"
-					: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--teal)] hover:bg-[var(--paper-soft)]"
+					: "hover:border-[var(--teal)]"
 			}`}
 			title={`${preset.title} · МКБ-10: ${preset.icd10}${priceLabel ? ` · ${priceLabel}` : ""}`}
 		>
@@ -64,6 +67,6 @@ export const ClinicalSpecialtyCardItem: React.FC<ClinicalSpecialtyCardItemProps>
 					</span>
 				)}
 			</div>
-		</button>
+		</DenteButton>
 	);
 };

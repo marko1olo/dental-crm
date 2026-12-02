@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface EmkAnesthesiaAlertProps {
 	readonly anamnesisText?: string;
@@ -60,13 +61,15 @@ export function EmkAnesthesiaAlert({
 				<span className="font-medium break-words">{warningText}</span>
 			</div>
 			{onSelectSafeDrug && (hasSulfiteOrAsthma || hasCardio || hasNovocaine) && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onSelectSafeDrug("scandonest_3")}
-					className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[var(--warning-soft)] border border-[var(--warning-line)] text-[var(--warning-ink)] hover:bg-[var(--paper-soft)] shrink-0 cursor-pointer transition-colors"
+					className="bg-[var(--warning-soft)] border-[var(--warning-line)] text-[var(--warning-ink)] hover:bg-[var(--paper-soft)] shrink-0"
 				>
 					Скандонест 3%
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

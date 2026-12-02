@@ -9,6 +9,7 @@ import {
 	deductPeriodontalConsumablesSoftOverdraft,
 } from "../../perio/perioCatalogData";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface EmkPerioMeasurementsProps extends EmkSectionProps {
 	readonly activeTooth?: number | null | undefined;
@@ -181,18 +182,20 @@ export function EmkPerioMeasurements({
 				{quickToothCandidates.map((toothNum) => {
 					const isSel = selectedTeeth.includes(toothNum);
 					return (
-						<button
+						<DenteButton
 							key={toothNum}
 							type="button"
+							variant={isSel ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => toggleToothSelection(toothNum)}
-							className={`min-h-[36px] min-w-[36px] px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+							className={`min-h-[36px] min-w-[36px] px-2 font-bold ${
 								isSel
-									? "bg-[var(--primary)] text-white shadow-2xs"
-									: "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
+									? "shadow-2xs"
+									: "bg-[var(--paper-soft)] hover:border-[var(--primary)]"
 							}`}
 						>
 							#{toothNum}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -200,73 +203,83 @@ export function EmkPerioMeasurements({
 			{/* Параметры кармана и патологии */}
 			<div className="flex flex-wrap items-center gap-2 pt-1">
 				{/* Средний карман 4-5 мм */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setPocketDepthMm(4)}
-					className={`secondary-button min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+					className={`secondary-button min-h-[38px] px-3 font-bold ${
 						pocketDepthMm === 4
 							? "border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)]"
-							: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+							: "hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="emk-perio-pocket-moderate-btn"
 				>
 					Карман 4–5 мм (Средний)
-				</button>
+				</DenteButton>
 
 				{/* Тяжелый карман >= 6 мм */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setPocketDepthMm(6)}
-					className={`secondary-button min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+					className={`secondary-button min-h-[38px] px-3 font-bold ${
 						pocketDepthMm >= 6
 							? "border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]"
-							: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+							: "hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="emk-perio-pocket-severe-btn"
 				>
 					Карман ≥ 6 мм (Тяжелый)
-				</button>
+				</DenteButton>
 
 				{/* Переключатель кровоточивости BOP */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setHasBop((prev) => !prev)}
-					className={`secondary-button min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+					className={`secondary-button min-h-[38px] px-3 font-bold ${
 						hasBop
 							? "border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]"
-							: "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:bg-[var(--paper-soft)]"
+							: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="emk-perio-bop-btn"
 				>
 					<span className={`w-2 h-2 rounded-full ${hasBop ? "bg-[var(--danger)]" : "bg-[var(--line)]"}`} />
 					<span>Кровоточивость (BOP+)</span>
-				</button>
+				</DenteButton>
 
 				{/* Переключатель степени подвижности */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setMobilityLevel((prev) => ((prev + 1) % 4) as 0 | 1 | 2 | 3)}
-					className={`secondary-button min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+					className={`secondary-button min-h-[38px] px-3 font-bold ${
 						mobilityLevel > 0
 							? "border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)]"
-							: "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:bg-[var(--paper-soft)]"
+							: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="emk-perio-mobility-btn"
 				>
 					Подвижность: {mobilityLevel === 0 ? "0 ст. (нет)" : `${mobilityLevel} ст.`}
-				</button>
+				</DenteButton>
 
 				{/* Действие: Назначить кюретаж и план лечения */}
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					onClick={handleApplyPathologyJustification}
-					className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-[var(--primary-foreground)] text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-all ml-auto"
+					className="min-h-[38px] px-4 font-bold shadow-xs ml-auto"
 					data-testid="emk-perio-apply-treatment-plan-btn"
 					title="Автоматически сформировать план лечения, назначить закрытый кюретаж и внести в смету"
 				>
-					<Stethoscope size={14} className="shrink-0" />
+					<Stethoscope className="w-3.5 h-3.5 shrink-0" />
 					<span>Назначить кюретаж и план лечения</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

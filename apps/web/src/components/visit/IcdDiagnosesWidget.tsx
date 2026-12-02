@@ -1,7 +1,9 @@
 import { AlertCircle, RefreshCw, Stethoscope } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { DenteButton } from "../ui";
 
 export interface IcdDiagnosisItem {
 	id: string;
@@ -30,8 +32,16 @@ export function IcdDiagnosesWidget({ patientId }: { patientId?: string }) {
 			if (!res.ok) {
 				let msg = `Ошибка загрузки диагнозов (HTTP ${res.status})`;
 				try {
-					const errJson = (await res.json()) as { message?: string; error?: string };
-					if (errJson?.message || errJson?.error) msg = errJson.message || errJson.error || msg;
+					const errJson: unknown = await res.json();
+					if (isPlainRecord(errJson)) {
+						const errMsg =
+							typeof errJson.message === "string"
+								? errJson.message
+								: typeof errJson.error === "string"
+									? errJson.error
+									: "";
+						if (errMsg) msg = errMsg;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[IcdDiagnosesWidget] Non-JSON error response:", parseErr);
 				}
@@ -57,16 +67,18 @@ export function IcdDiagnosesWidget({ patientId }: { patientId?: string }) {
 					<Stethoscope className="w-3.5 h-3.5 text-[var(--teal,var(--brand-primary))]" />
 					Диагнозы МКБ-10 (Медицинская карта)
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					disabled={loading}
 					onClick={loadDiagnoses}
-					className="secondary-button p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
+					className="w-8 px-0 text-[var(--muted)] hover:text-[var(--ink)]"
 					title="Обновить реестр диагнозов МКБ-10"
 					aria-label="Обновить реестр диагнозов"
 				>
-					<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-				</button>
+					<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} />
+				</DenteButton>
 			</div>
 
 			{loading ? (

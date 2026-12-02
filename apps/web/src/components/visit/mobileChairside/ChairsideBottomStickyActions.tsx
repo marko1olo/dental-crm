@@ -10,6 +10,7 @@ import {
   CreditCard,
   Layers,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { ChairsideBottomStickyActionsProps } from "./types";
 
 export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActionsProps> = ({
@@ -24,49 +25,57 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
   return (
     <footer className="mobile-chairside-floating-bar" data-testid={`${testId}-bottom-bar`}>
       {currentStep !== "complaints" && (
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="lg"
           onClick={onPrevStep}
           className="mobile-chairside-secondary-cta"
           aria-label="Назад к предыдущему этапу"
           title="Назад"
         >
-          <ChevronLeft size={22} />
-        </button>
+          <ChevronLeft className="w-5 h-5 shrink-0" />
+        </DenteButton>
       )}
 
       {currentStep === "treatment" && loadedTreatmentPlan && !isStageTaken ? (
         <>
-          <button
+          <DenteButton
             type="button"
+            variant="primary"
+            size="lg"
             onClick={onTakeActivePlanStage}
             className="mobile-chairside-primary-cta"
             data-testid={`${testId}-bottom-take-stage-btn`}
           >
-            <Layers size={20} />
+            <Layers className="w-5 h-5 shrink-0" />
             <span>Взять этап в работу</span>
-          </button>
-          <button
+          </DenteButton>
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="lg"
             onClick={onNextStep}
             className="mobile-chairside-secondary-cta"
             aria-label="Далее: 5. Итог и Чек"
             title="Далее к чеку"
             data-testid={`${testId}-primary-cta-btn`}
           >
-            <ArrowRight size={22} />
-          </button>
+            <ArrowRight className="w-5 h-5 shrink-0" />
+          </DenteButton>
         </>
       ) : (
-        <button
+        <DenteButton
           type="button"
+          variant="primary"
+          size="lg"
           onClick={onNextStep}
           className="mobile-chairside-primary-cta"
           data-testid={`${testId}-primary-cta-btn`}
         >
           {currentStep === "checkout" ? (
             <>
-              <CreditCard size={20} className="shrink-0" />
+              <CreditCard className="w-5 h-5 shrink-0" />
               <span className="truncate">Завершить приём • В кассу</span>
             </>
           ) : (
@@ -77,10 +86,10 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
                 {currentStep === "diagnosis" && "Далее: 4. Лечение"}
                 {currentStep === "treatment" && "Далее: 5. Итог и Чек"}
               </span>
-              <ArrowRight size={18} className="shrink-0" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </>
           )}
-        </button>
+        </DenteButton>
       )}
     </footer>
   );

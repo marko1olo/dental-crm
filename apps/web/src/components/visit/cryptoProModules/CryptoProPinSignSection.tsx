@@ -28,7 +28,7 @@ export function CryptoProPinSignSection({
 
 			<label
 				htmlFor="cryptopro-pincode"
-				className="block text-xs font-semibold text-[var(--muted)] mb-2 uppercase tracking-wider"
+				className="block text-xs font-semibold text-[var(--muted)] mb-2"
 			>
 				ПИН-код сотрудника (опционально)
 			</label>

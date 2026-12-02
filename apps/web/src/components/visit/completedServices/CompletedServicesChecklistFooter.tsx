@@ -3,6 +3,7 @@ import React from "react";
 import { money } from "../../../AppHelpers";
 import { countLabel } from "../../../lib/russianPlural";
 import type { CompletedServicesSummary } from "../completedServicesPlan";
+import { DenteButton } from "../../ui";
 
 export interface CompletedServicesChecklistFooterProps {
 	readonly summary: CompletedServicesSummary;
@@ -13,8 +14,8 @@ export const CompletedServicesChecklistFooter: React.FC<
 	CompletedServicesChecklistFooterProps
 > = ({ summary, onPushAllToInvoice }) => {
 	return (
-		<div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-			<div className="text-xs text-slate-700 dark:text-slate-300">
+		<div className="mt-3 pt-3 border-t border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+			<div className="text-xs text-[var(--ink-muted)]">
 				{summary.count === 0 ? (
 					<span>Пока ничего не отмечено и не выполнено.</span>
 				) : (
@@ -43,17 +44,21 @@ export const CompletedServicesChecklistFooter: React.FC<
 					</span>
 				)}
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="md"
 				onClick={onPushAllToInvoice}
 				data-testid="push-all-to-invoice-btn"
-				className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors shrink-0"
+				className="w-full sm:w-auto max-sm:min-h-[44px] bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 font-semibold shadow-xs shrink-0"
 				title="Передать все выполненные услуги визита в кассовый счёт для оплаты"
 			>
-				<Receipt className="w-4 h-4" />
-				Внести всё в кассовый счёт{" "}
-				{summary.totalRub > 0 ? `(${money(summary.totalRub)})` : ""}
-			</button>
+				<Receipt className="w-4 h-4 shrink-0" />
+				<span>
+					Внести всё в кассовый счёт{" "}
+					{summary.totalRub > 0 ? `(${money(summary.totalRub)})` : ""}
+				</span>
+			</DenteButton>
 		</div>
 	);
 };

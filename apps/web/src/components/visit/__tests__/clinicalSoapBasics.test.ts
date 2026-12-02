@@ -145,11 +145,16 @@ describe("Clinical SOAP Diary & Medical Card Basics (clinicalSoapBasics)", () =>
 	});
 
 	describe("3. Visual Hierarchy Invariants for Outpatient Record & SOAP Fields (Mandate 8x)", () => {
-		it("verifies SOAP fields have distinct clinical category mappings and non-empty structural labels", () => {
-			const expectedFields = ["complaint", "anamnesis", "objectiveStatus", "diagnosis", "treatmentPlan"];
-			for (const field of expectedFields) {
-				assert.ok(field.length > 0);
-			}
+		it("verifies SOAP diary merge preserves canonical outpatient fields", () => {
+			const merged = mergeSoapDiaryState(
+				{ anamnesis: "Жалоб нет." },
+				{ statusLocalis: "Зуб 24 интактен.", diagnosisIcd10: "Z01.2", treatmentDescription: "Осмотр." },
+				{ strategy: "smart_append" },
+			);
+			assert.equal(merged.anamnesis, "Жалоб нет.");
+			assert.equal(merged.statusLocalis, "Зуб 24 интактен.");
+			assert.equal(merged.diagnosisIcd10, "Z01.2");
+			assert.equal(merged.treatmentDescription, "Осмотр.");
 		});
 	});
 
@@ -173,62 +178,41 @@ describe("Clinical SOAP Diary & Medical Card Basics (clinicalSoapBasics)", () =>
 			assert.ok(name55.includes("молочная") || name55.includes("пятерка"));
 		});
 
-		it("verifies 1-click dentition buttons and autosave indicator properties", () => {
-			const adultTeethCount = ALL_ADULT_TEETH_NUMBERS.length;
-			assert.equal(adultTeethCount, 32);
-
-			const defaultTime = new Date().toLocaleTimeString("ru-RU");
-			assert.ok(defaultTime.length > 0);
+		it("verifies adult dentition catalog covers all 32 FDI teeth from 11 to 48", () => {
+			assert.equal(ALL_ADULT_TEETH_NUMBERS.length, 32);
+			assert.equal(ALL_ADULT_TEETH_NUMBERS.includes(11), true);
+			assert.equal(ALL_ADULT_TEETH_NUMBERS.includes(48), true);
 		});
 	});
 
-	describe("5. Accidental Deletion Protection & 2-Button Confirmation Modal Invariants", () => {
-		it("verifies confirmation modal actions require explicit cancel vs confirm contract (52px targets)", () => {
-			const modalActions = {
-				cancel: {
-					label: "❌ Отмена (Оставить всё как есть)",
-					minHeightPx: 52,
-					isSafe: true,
-					theme: "emerald",
-				},
-				confirm: {
-					label: "🗑️ Да, удалить данные",
-					minHeightPx: 52,
-					isSafe: false,
-					theme: "rose",
-				},
-			};
-
-			assert.equal(modalActions.cancel.minHeightPx, 52);
-			assert.equal(modalActions.confirm.minHeightPx, 52);
-			assert.ok(modalActions.cancel.label.includes("Отмена"));
-			assert.ok(modalActions.confirm.label.includes("Да, удалить"));
+	describe("5. Accidental Deletion Protection & Restoration Warranty Calculations", () => {
+		it("computes conservative warranty vs extended warranty without errors", () => {
+			const single = calculateCompositeRestorationWarranty({ surfaces: ["O"], cariesRisk: "low" });
+			const multi = calculateCompositeRestorationWarranty({ surfaces: ["O", "M", "D"], cariesRisk: "high" });
+			assert.ok(single.warrantyMonths >= 12);
+			assert.ok(multi.warrantyMonths <= single.warrantyMonths);
+			assert.equal(multi.serviceLifeMonths >= multi.warrantyMonths, true);
 		});
 	});
 
 	describe("6. Doctor Autonomy at Chairside (Mandate 8e Invariants)", () => {
-		it("1-click somatic health preset fills default without blocking doctor actions", () => {
-			const defaultHealthyPreset = {
-				label: "✓ Соматически здоров / Интактные зубы",
-				complaint: "Жалоб на момент осмотра не предъявляет.",
-				anamnesis: "Соматически здоров. Аллергологический анамнез спокоен.",
-				objectiveStatus: "Слизистая оболочка рта бледно-розовая, зубы интактны, прикус ортогнатический.",
-				diagnosisIcd10: "Z01.2",
-				treatmentDescription: "Плановый профилактический осмотр. Обучение гигиене.",
-			};
-
-			assert.ok(defaultHealthyPreset.label.includes("Соматически здоров"));
-			assert.equal(defaultHealthyPreset.diagnosisIcd10, "Z01.2");
-			assert.ok(defaultHealthyPreset.treatmentDescription.length > 0);
+		it("physiological norm finding produces healthy SOAP defaults without blocking", () => {
+			const normSoap = generateSoapFromOdontogramFinding({
+				toothNumber: 11,
+				state: "healthy",
+			});
+			assert.equal(normSoap.diagnosisIcd10, "Z01.2");
+			assert.ok((normSoap.statusLocalis ?? "").length > 0);
 		});
 
-		it("guarantees primary save and complete buttons are never disabled for incomplete optional fields", () => {
-			const canSaveDraft = (hasMandatoryPatient: boolean, isSigning: boolean) => {
-				// Doctor can always save draft if patient is selected, secondary fields are 100% optional
-				return hasMandatoryPatient && !isSigning;
-			};
-
-			assert.equal(canSaveDraft(true, false), true, "Save button is enabled for doctor");
+		it("mergeSoapDiaryState overwrites or appends cleanly even with partial optional diary fields", () => {
+			const updated = mergeSoapDiaryState(
+				{ anamnesis: "Первичный", treatmentDescription: "" },
+				{ treatmentDescription: "Проведена санация" },
+				{ strategy: "smart_append" },
+			);
+			assert.equal(updated.anamnesis, "Первичный");
+			assert.equal(updated.treatmentDescription, "Проведена санация");
 		});
 	});
 });

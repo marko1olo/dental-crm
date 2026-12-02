@@ -127,7 +127,7 @@ test("WhatsAppChatPanel: WCAG AAA Light/Dark contrast tokens are strictly applie
 	);
 
 	assert.ok(
-		presetsHtml.includes("hover:bg-teal-50 dark:hover:bg-teal-950/40 text-[var(--ink)] hover:text-teal-700 dark:hover:text-teal-300"),
+		presetsHtml.includes("hover:bg-[var(--primary-soft)] text-[var(--ink)] hover:text-[var(--primary)]"),
 		"Template chip 1 hover must have high contrast in Light/Dark mode",
 	);
 	assert.ok(

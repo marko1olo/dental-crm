@@ -10,6 +10,7 @@ import {
 	type EruptionTimelineAnalysis,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { DenteBadge, DenteButton, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import { PEDIATRIC_AGE_PRESETS } from "./types";
 import { PediatricArchVisualizer } from "./PediatricArchVisualizer";
 
@@ -98,8 +99,10 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 											{preset.targetAge.toFixed(1)} лет
 										</span>
 										{onApplyAgeArch && (
-											<button
+											<DenteButton
 												type="button"
+												variant="secondary"
+												size="sm"
 												onClick={(e) => {
 													e.stopPropagation();
 													onSelectAge(preset.targetAge);
@@ -118,13 +121,13 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 														3000,
 													);
 												}}
-												className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[32px] px-3.5 py-2 text-xs font-bold transition-all cursor-pointer active:scale-95 flex items-center gap-1.5 shadow-2xs select-none touch-manipulation"
+												className="min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-bold gap-1.5 shadow-2xs touch-manipulation"
 												title={`Применить формулу «${preset.labelRu}»`}
 												data-testid={`pediatric-timeline-apply-${preset.id}`}
 											>
 												<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary,#0d9488)]" />
 												<span>Применить</span>
-											</button>
+											</DenteButton>
 										)}
 									</div>
 								</div>
@@ -202,64 +205,99 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 				<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted,var(--muted,#64748b))]">
 					Матрица смены зубов ({timelineAnalysis.toothStatuses.length} пар)
 				</h4>
-				<div className="overflow-x-auto rounded-2xl border border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] bg-[var(--odontogram-surface,var(--paper-soft,#f8fafc))]">
-					<table className="w-full text-left text-sm border-collapse">
-						<thead>
-							<tr className="border-b border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] bg-[var(--odontogram-surface-hover,var(--paper-strong,#f1f5f9))] text-[var(--odontogram-ink-muted,var(--muted,#64748b))] font-bold text-xs sm:text-sm">
-								<th className="p-3.5">Молочный зуб</th>
-								<th className="p-3.5">Постоянный наследник</th>
-								<th className="p-3.5">Норма смены</th>
-								<th className="p-3.5">Текущий статус</th>
-								<th className="p-3.5">Резорбция корня</th>
-							</tr>
-						</thead>
-						<tbody className="divide-y divide-[var(--odontogram-border-subtle,var(--line,#e2e8f0))]">
-							{timelineAnalysis.toothStatuses.map((st) => {
+				<DenteVirtualTable
+					rows={timelineAnalysis.toothStatuses}
+					getRowKey={(st) => String(st.fdiNumber)}
+					rowHeightPx={52}
+					containerHeightPx={420}
+					ariaLabel="Матрица смены зубов"
+					columns={[
+						{
+							key: "primary",
+							header: "Молочный зуб",
+							render: (st) => (
+								<span className="font-mono font-bold text-[var(--primary-text,var(--accent-text))]">
+									Зуб {st.predecessorPrimaryFdi}
+								</span>
+							),
+						},
+						{
+							key: "permanent",
+							header: "Постоянный наследник",
+							render: (st) => (
+								<span className="font-mono font-bold text-[var(--ink)]">
+									Зуб {st.successorPermanentFdi}
+								</span>
+							),
+						},
+						{
+							key: "norm",
+							header: "Норма смены",
+							render: (st) => (
+								<span className="font-mono font-semibold text-[var(--ink-muted)]">
+									{st.normalEruptionAgeRangeYears[0].toFixed(1)}–{st.normalEruptionAgeRangeYears[1].toFixed(1)} лет
+								</span>
+							),
+						},
+						{
+							key: "status",
+							header: "Текущий статус",
+							render: (st) => (
+								<DenteBadge
+									tone={
+										st.status === "exfoliating" || st.status === "erupting"
+											? "warning"
+											: "accent"
+									}
+								>
+									{st.labelRu}
+								</DenteBadge>
+							),
+						},
+						{
+							key: "resorption",
+							header: "Резорбция корня",
+							render: (st) => {
 								const resDef = RESORPTION_STAGE_DEFINITIONS[st.expectedResorptionPercent];
 								return (
-									<tr
-										key={st.fdiNumber}
-										className="hover:bg-[var(--odontogram-surface-hover,var(--paper-strong,#f1f5f9))]/60 transition-colors"
+									<span
+										className="px-2.5 py-1 rounded-lg font-bold text-xs inline-block"
+										style={{
+											backgroundColor: resDef.badgeBg,
+											color: resDef.badgeColor,
+										}}
 									>
-										<td className="p-3.5 font-mono font-bold text-[var(--primary,#0d9488)] text-sm sm:text-base">
-											Зуб {st.predecessorPrimaryFdi}
-										</td>
-										<td className="p-3.5 font-mono font-bold text-[var(--odontogram-ink,var(--ink,#0f172a))] text-sm sm:text-base">
-											Зуб {st.successorPermanentFdi}
-										</td>
-										<td className="p-3.5 font-mono font-semibold text-xs sm:text-sm text-[var(--odontogram-ink-muted,var(--muted,#64748b))]">
-											{st.normalEruptionAgeRangeYears[0].toFixed(1)}–{st.normalEruptionAgeRangeYears[1].toFixed(1)} лет
-										</td>
-										<td className="p-3.5">
-											<span
-												className={`px-3 py-1.5 rounded-lg font-bold text-xs sm:text-sm ${
-													st.status === "future_permanent"
-														? "bg-[var(--primary-soft)] text-[var(--primary)]"
-														: st.status === "exfoliating" || st.status === "erupting"
-															? "bg-[var(--warning-soft)] text-[var(--warning)]"
-															: "bg-[var(--primary-soft)] text-[var(--primary)]"
-												}`}
-											>
-												{st.labelRu}
-											</span>
-										</td>
-										<td className="p-3.5">
-											<span
-												className="px-3 py-1.5 rounded-lg font-bold text-xs sm:text-sm"
-												style={{
-													backgroundColor: resDef.badgeBg,
-													color: resDef.badgeColor,
-												}}
-											>
-												{st.expectedResorptionPercent}%
-											</span>
-										</td>
-									</tr>
+										{st.expectedResorptionPercent}%
+									</span>
 								);
-							})}
-						</tbody>
-					</table>
-				</div>
+							},
+						},
+					]}
+					renderMobileCard={(st) => {
+						const resDef = RESORPTION_STAGE_DEFINITIONS[st.expectedResorptionPercent];
+						return (
+							<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1.5 text-xs">
+								<div className="flex items-center justify-between gap-2">
+									<span className="font-mono font-bold text-[var(--ink)]">
+										Зуб {st.predecessorPrimaryFdi} → {st.successorPermanentFdi}
+									</span>
+									<span
+										className="px-2 py-0.5 rounded-md font-bold text-xs"
+										style={{ backgroundColor: resDef.badgeBg, color: resDef.badgeColor }}
+									>
+										{st.expectedResorptionPercent}%
+									</span>
+								</div>
+								<div className="flex items-center justify-between gap-2 text-[var(--ink-muted)]">
+									<span>Норма: {st.normalEruptionAgeRangeYears[0].toFixed(1)}–{st.normalEruptionAgeRangeYears[1].toFixed(1)} лет</span>
+									<DenteBadge tone={st.status === "exfoliating" || st.status === "erupting" ? "warning" : "accent"}>
+										{st.labelRu}
+									</DenteBadge>
+								</div>
+							</div>
+						);
+					}}
+				/>
 			</div>
 		</div>
 	);

@@ -26,6 +26,7 @@ import { Check, Layers, RotateCcw, X, ShieldCheck } from "lucide-react";
 import type { ToothState } from "./ToothChart";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 
 export interface OdontogramBatchBarProps {
 	readonly selectedTeeth?: readonly number[] | undefined;
@@ -204,58 +205,64 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 					</span>
 				</div>
 
-				{/* 1-Click Macro Target Buttons */}
+				{/* Macro Target Buttons */}
 				<div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Быстрый выбор групп зубов">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => handleSelectGroup(upperTeeth, "Верхняя челюсть")}
-						className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-bold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal,#0d9488)]/50 text-[var(--ink)] transition-all cursor-pointer shadow-2xs whitespace-nowrap active:scale-[0.98]"
 						title={`Выделить верхнюю зубную дугу (${upperTeeth.length} зубов)`}
 						data-testid="batch-select-upper-jaw-btn"
 					>
 						{`ВЧ (${upperTeeth.length})`}
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => handleSelectGroup(lowerTeeth, "Нижняя челюсть")}
-						className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-bold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal,#0d9488)]/50 text-[var(--ink)] transition-all cursor-pointer shadow-2xs whitespace-nowrap active:scale-[0.98]"
 						title={`Выделить нижнюю зубную дугу (${lowerTeeth.length} зубов)`}
 						data-testid="batch-select-lower-jaw-btn"
 					>
 						{`НЧ (${lowerTeeth.length})`}
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => handleSelectGroup(frontTeeth, "Фронтальный сектор")}
-						className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-bold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal,#0d9488)]/50 text-[var(--ink)] transition-all cursor-pointer shadow-2xs whitespace-nowrap active:scale-[0.98]"
 						title={`Выделить фронтальный сектор гигиены (${frontTeeth.length} зубов)`}
 						data-testid="batch-select-front-sector-btn"
 					>
 						{`Фронт (${frontTeeth.length})`}
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => handleSelectGroup(allDentitionTeeth, "Все зубы")}
-						className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-black border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal,#0d9488)]/50 text-[var(--ink)] transition-all cursor-pointer shadow-2xs whitespace-nowrap active:scale-[0.98]"
 						title={`Выделить всю зубную формулу (${allDentitionTeeth.length} зубов)`}
 						data-testid="batch-select-all-teeth-btn"
 					>
 						{`Все (${allDentitionTeeth.length})`}
-					</button>
+					</DenteButton>
 
 					{!isPediatric && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => handleSelectGroup(WISDOM_ADULT, "Зубы мудрости (8-ки)")}
-							className="min-h-[44px] sm:min-h-[32px] px-2 py-1 rounded-lg text-xs font-bold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] transition-all cursor-pointer shadow-2xs whitespace-nowrap hidden md:inline-flex active:scale-[0.98]"
+							className="hidden md:inline-flex"
 							title="Выделить 18, 28, 38, 48"
 							data-testid="batch-select-wisdom-btn"
 						>
-							{`Зубы мудрости (8-ки)`}
-						</button>
+							Зубы мудрости (8-ки)
+						</DenteButton>
 					)}
 				</div>
 
@@ -263,7 +270,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 				{hasSelection && (
 					<div className="flex items-center gap-1.5 pl-1 shrink-0 animate-in fade-in duration-150">
 						<span
-							className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 inline-flex items-center gap-1.5 rounded-lg bg-[var(--teal,#0d9488)]/15 border border-[var(--teal,#0d9488)]/40 text-[var(--teal,#0d9488)] font-mono font-black text-xs shadow-2xs whitespace-nowrap"
+							className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 inline-flex items-center gap-1.5 rounded-lg bg-[var(--teal,#0d9488)]/15 border border-[var(--teal,#0d9488)]/40 text-[var(--primary-text,var(--primary))] font-mono font-black text-xs shadow-2xs whitespace-nowrap"
 							title={`Выделены зубы: ${selectedTeeth.join(", ")}`}
 							data-testid="batch-selected-count-badge"
 						>
@@ -277,35 +284,37 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 						</span>
 
 						{onInvertSelection && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onInvertSelection}
-								className="min-h-[44px] sm:min-h-[32px] px-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-1 whitespace-nowrap active:scale-[0.98]"
 								title="Инвертировать выделение зубов"
 								data-testid="batch-invert-selection-btn"
 							>
-								<RotateCcw size={13} className="shrink-0" />
+								<RotateCcw className="w-3.5 h-3.5 shrink-0" />
 								<span className="hidden sm:inline">Инверт</span>
-							</button>
+							</DenteButton>
 						)}
 
 						{onClearSelection && (
-							<button
+							<DenteButton
 								type="button"
+								variant="destructive"
+								size="sm"
 								onClick={onClearSelection}
-								className="min-h-[44px] sm:min-h-[32px] px-2 py-1 rounded-lg border border-[var(--danger,#ef4444)]/30 bg-[var(--danger-soft,rgba(239,68,68,0.1))] hover:bg-[var(--danger-soft,rgba(239,68,68,0.2))] text-[var(--danger,#ef4444)] text-xs font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-1 whitespace-nowrap active:scale-[0.98]"
 								title="Снять выделение со всех зубов"
 								data-testid="batch-clear-selection-btn"
 							>
-								<X size={13} className="shrink-0 stroke-[2.5]" />
+								<X className="w-3.5 h-3.5 shrink-0" />
 								<span className="hidden sm:inline">Снять</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				)}
 			</div>
 
-			{/* Right Island: 1-Click Action Buttons for Selected Teeth */}
+			{/* Right Island: Action Buttons for Selected Teeth */}
 			{hasSelection && (
 				<div
 					className="flex items-center gap-1.5 flex-wrap shrink-0 animate-in fade-in duration-150"
@@ -317,15 +326,17 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 					</span>
 
 					{BATCH_STATUS_OPTIONS.map((opt) => (
-						<button
+						<DenteButton
 							key={opt.state}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => handleApplyBatchState(opt.state, opt.label)}
-							className={`min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-extrabold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal,#0d9488)] text-[var(--ink)] transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98] ${
+							className={
 								opt.state === "Healthy"
-									? "border-[var(--teal,#0d9488)]/40 text-[var(--teal,#0d9488)] bg-[var(--teal,#0d9488)]/10 hover:bg-[var(--teal,#0d9488)]/20"
+									? "!border-[var(--primary)]/40 !text-[var(--primary-text,var(--primary))] !bg-[var(--teal-surface)]"
 									: ""
-							}`}
+							}
 							title={`${opt.title} (применить к ${count} зубам)`}
 							data-testid={opt.testId}
 						>
@@ -338,7 +349,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 							<span className="whitespace-nowrap font-bold">
 								{opt.label}
 							</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			)}

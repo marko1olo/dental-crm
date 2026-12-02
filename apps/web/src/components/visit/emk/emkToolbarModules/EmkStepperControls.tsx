@@ -4,6 +4,7 @@ import {
 	isEmkTabFilled,
 	isEmkTabActive,
 } from "./emkToolbarTypes";
+import { DenteButton } from "../../../ui";
 
 export interface EmkStepperControlsProps {
 	activeEmkTab: string;
@@ -30,15 +31,17 @@ export function EmkStepperControls({
 					const isFilled = isEmkTabFilled(step.id, noteForm);
 					const isActive = isEmkTabActive(step.id, activeEmkTab, noteForm);
 					return (
-						<button
+						<DenteButton
 							key={step.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							role="tab"
 							aria-selected={isActive}
-							className={`mobile-segmented-btn flex-1 min-h-[40px] px-0.5 text-[11.5px] sm:text-[12px] rounded-lg transition-all cursor-pointer inline-flex items-center justify-center gap-0.5 touch-manipulation select-none border whitespace-nowrap overflow-hidden text-ellipsis ${
+							className={`mobile-segmented-btn flex-1 min-h-[40px] px-0.5 text-[11.5px] sm:text-[12px] gap-0.5 touch-manipulation select-none whitespace-nowrap overflow-hidden text-ellipsis ${
 								isActive
 									? "active bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] shadow-xs font-semibold"
-									: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent font-medium"
+									: "text-[var(--ink-muted)] hover:text-[var(--ink)] font-medium"
 							}`}
 							onClick={() => setActiveEmkTab(step.id)}
 						>
@@ -54,7 +57,7 @@ export function EmkStepperControls({
 									title="Раздел заполнен"
 								/>
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

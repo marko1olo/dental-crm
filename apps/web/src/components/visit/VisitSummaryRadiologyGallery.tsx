@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../ui";
 import {
 	AlertTriangle,
 	CheckCircle2,
@@ -55,7 +56,7 @@ export const VisitSummaryRadiologyGallery: React.FC<
 			data-testid="summary-radiology-section"
 		>
 			<div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
-				<h4 className="text-xs font-bold uppercase tracking-wider text-[var(--teal)] flex items-center gap-1.5">
+				<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
 					<Scan className="w-4 h-4" />
 					<span>
 						Рентгенологическое обследование и 3D-снимки
@@ -90,8 +91,9 @@ export const VisitSummaryRadiologyGallery: React.FC<
 									WebkitPrintColorAdjust: "exact",
 								}}
 							/>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
 								onClick={() =>
 									onZoomImage({
 										url: snap.imageDataUri,
@@ -100,12 +102,12 @@ export const VisitSummaryRadiologyGallery: React.FC<
 											: snap.title || "Рентгенологический снимок",
 									})
 								}
-								className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity no-print cursor-pointer"
+								className="absolute inset-0 h-full w-full rounded-none bg-black/40 hover:bg-black/50 opacity-0 group-hover:opacity-100 text-white no-print"
 								title="Увеличить снимок"
 								aria-label="Увеличить снимок"
 							>
-								<ZoomIn className="w-5 h-5" />
-							</button>
+								<ZoomIn className="w-5 h-5 shrink-0" />
+							</DenteButton>
 						</div>
 
 						<div className="flex-1 flex flex-col justify-between gap-1.5 min-w-0">
@@ -210,14 +212,16 @@ export const RadiologyZoomLightbox: React.FC<RadiologyZoomLightboxProps> = ({
 						{zoomImage.title ||
 							"Рентгенологический снимок (Высокое разрешение)"}
 					</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors flex items-center justify-center cursor-pointer"
+						className="max-md:min-h-[44px] max-md:min-w-[44px] w-9 h-9 px-0 text-neutral-400 hover:text-white hover:bg-neutral-800"
 						aria-label="Закрыть просмотр снимка"
 					>
-						<X className="w-5 h-5" />
-					</button>
+						<X className="w-5 h-5 shrink-0" />
+					</DenteButton>
 				</div>
 				<div className="flex-1 overflow-auto p-2 bg-black flex items-center justify-center min-h-0">
 					<img

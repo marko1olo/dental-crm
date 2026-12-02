@@ -7,6 +7,7 @@
 
 import { FileText, Printer } from "lucide-react";
 import React, { useEffect } from "react";
+import { DenteButton } from "../../ui";
 
 export interface WarrantyPreviewPrintProps {
 	certificateHtml: string;
@@ -39,15 +40,15 @@ export const WarrantyPreviewPrint: React.FC<WarrantyPreviewPrintProps> = ({
 					<span className="warranty-preview-format-pill">Формат: А4 / А5 (Печатный сертификат)</span>
 				</div>
 				{onPrint && (
-					<button
-						type="button"
-						className="warranty-btn-secondary"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onPrint}
 						title="Распечатать сертификат (Enter)"
+						leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
 					>
-						<Printer size={15} />
 						Распечатать сертификат (Enter)
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

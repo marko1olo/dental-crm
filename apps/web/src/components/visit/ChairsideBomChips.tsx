@@ -7,6 +7,7 @@ import React from "react";
 import { AlertCircle, Boxes, Zap } from "lucide-react";
 import type { ServiceBomMaterial } from "./chairsideBomMaterials.js";
 import type { VisitBillingServiceItem } from "./visitBillingTypes.js";
+import { DenteButton } from "../ui";
 
 interface ChairsideBomChipsProps {
 	item: VisitBillingServiceItem;
@@ -23,22 +24,24 @@ export const ChairsideBomChips: React.FC<ChairsideBomChipsProps> = ({
 }) => {
 	return (
 		<div className="pt-1.5 flex flex-col gap-1 text-[11px]" data-testid={`bom-deduction-info-${item.id}`}>
-			<div className="flex items-center justify-between gap-1.5 text-[var(--muted,#64748b)] font-semibold flex-wrap">
+			<div className="flex items-center justify-between gap-1.5 text-[var(--ink-muted)] font-semibold flex-wrap">
 				<div className="flex items-center gap-1.5">
 					<Boxes size={12} className="text-indigo-500 shrink-0" />
 					<span>Списание материалов по услуге:</span>
 				</div>
 				{onOpenMaterialDeduction && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onOpenMaterialDeduction(item)}
-						className="text-[10px] text-teal-700 dark:text-teal-300 hover:underline flex items-center gap-1 font-semibold cursor-pointer bg-teal-50 dark:bg-teal-950/40 px-1.5 py-0.5 rounded border border-teal-200 dark:border-teal-800 transition-colors"
+						className="h-6 px-1.5 text-[10px] text-teal-700 dark:text-teal-300 hover:underline font-semibold bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 gap-1"
 						title="Проверить нормы расхода и списать по FEFO"
 						data-testid={`btn-open-material-deduction-${item.id}`}
 					>
-						<Zap size={10} className="text-teal-600" />
+						<Zap className="w-2.5 h-2.5 shrink-0 text-teal-600" />
 						<span>Расходники</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 			<div className="flex flex-wrap gap-1">
@@ -59,7 +62,7 @@ export const ChairsideBomChips: React.FC<ChairsideBomChipsProps> = ({
 					data-testid={`overdraft-warning-${item.id}`}
 				>
 					<span
-						className="inline-flex items-center px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-900 dark:text-amber-200 font-bold uppercase tracking-wider text-[9px]"
+						className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-900 dark:text-amber-200 font-bold text-[10px]"
 						data-testid={`overdraft-badge-procurement-${item.id}`}
 					>
 						Требуется закупка

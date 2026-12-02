@@ -10,6 +10,7 @@ import {
 	type WarrantyCategory,
 	type WarrantyPreset,
 } from "../../warrantyPresets.js";
+import { DenteButton } from "../../../ui";
 
 export interface WarrantyCategoryPresetsBarProps {
 	activeCategory: WarrantyCategory;
@@ -41,13 +42,11 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 	onApplyStarQuickPreset,
 	onSelectCategory,
 }) => {
-	// Основные 4 популярных клинических пресета клиники (с полной преднастройкой материала и кода услуги)
 	const compositeQp = STAR_COMPOSITE_QUICK_PRESET;
 	const emaxQp = STAR_EMAX_QUICK_PRESET;
 	const zirconiaQp = STAR_ZIRCONIA_QUICK_PRESET;
 	const implantQp = STAR_IMPLANT_QUICK_PRESET;
 
-	// Все остальные клинические категории из реестра пресетов
 	const otherPresets = getAllWarrantyPresets().filter(
 		(p) =>
 			p.category !== "composite_restoration" &&
@@ -55,23 +54,26 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 			p.category !== "implant_fixture",
 	);
 
+	const cardBtnClass = (active: boolean) =>
+		`warranty-unified-card !h-auto !p-3 !flex-col !items-start !justify-between !text-left whitespace-normal ${
+			active ? "active border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs" : ""
+		}`;
+
 	return (
 		<div className="warranty-card-section">
 			<div className="warranty-section-header">
 				<h4>
-					<Layers size={16} />
+					<Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 					2. Категория стоматологической помощи и готовый регламент:
 				</h4>
 			</div>
 
 			<div className="warranty-presets-unified-grid">
-				{/* 1. Световая пломба (Композит) */}
 				{compositeQp && (
-					<button
-						type="button"
-						className={`warranty-unified-card ${
-							activeCategory === "composite_restoration" ? "active" : ""
-						}`}
+					<DenteButton
+						variant="secondary"
+						size="md"
+						className={cardBtnClass(activeCategory === "composite_restoration")}
 						onClick={() => {
 							onSelectCategory("composite_restoration");
 							onApplyStarQuickPreset(compositeQp);
@@ -86,16 +88,14 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 							<span>Гарантия: <strong>1 год (12 мес.)</strong></span>
 							<span>Срок службы: 3 года</span>
 						</div>
-					</button>
+					</DenteButton>
 				)}
 
-				{/* 2. Керамика E.max */}
 				{emaxQp && (
-					<button
-						type="button"
-						className={`warranty-unified-card ${
-							activeCategory === "ceramic_crown_veneer" && currentWorkTitle.includes("E.max") ? "active" : ""
-						}`}
+					<DenteButton
+						variant="secondary"
+						size="md"
+						className={cardBtnClass(activeCategory === "ceramic_crown_veneer" && currentWorkTitle.includes("E.max"))}
 						onClick={() => {
 							onSelectCategory("ceramic_crown_veneer");
 							onApplyStarQuickPreset(emaxQp);
@@ -110,16 +110,14 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 							<span>Гарантия: <strong>2 года (24 мес.)</strong></span>
 							<span>Срок службы: 10 лет</span>
 						</div>
-					</button>
+					</DenteButton>
 				)}
 
-				{/* 3. Диоксид циркония */}
 				{zirconiaQp && (
-					<button
-						type="button"
-						className={`warranty-unified-card ${
-							activeCategory === "ceramic_crown_veneer" && currentWorkTitle.includes("циркони") ? "active" : ""
-						}`}
+					<DenteButton
+						variant="secondary"
+						size="md"
+						className={cardBtnClass(activeCategory === "ceramic_crown_veneer" && currentWorkTitle.includes("циркони"))}
 						onClick={() => {
 							onSelectCategory("ceramic_crown_veneer");
 							onApplyStarQuickPreset(zirconiaQp);
@@ -134,16 +132,14 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 							<span>Гарантия: <strong>3 года (36 мес.)</strong></span>
 							<span>Срок службы: 15 лет</span>
 						</div>
-					</button>
+					</DenteButton>
 				)}
 
-				{/* 4. Дентальная имплантация */}
 				{implantQp && (
-					<button
-						type="button"
-						className={`warranty-unified-card ${
-							activeCategory === "implant_fixture" ? "active" : ""
-						}`}
+					<DenteButton
+						variant="secondary"
+						size="md"
+						className={cardBtnClass(activeCategory === "implant_fixture")}
 						onClick={() => {
 							onSelectCategory("implant_fixture");
 							onApplyStarQuickPreset(implantQp);
@@ -156,20 +152,20 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 						</div>
 						<div className="card-meta">
 							<span>Гарантия: <strong>5 лет (клиника)</strong></span>
-							<span className="text-[var(--teal,#0d9488)] font-semibold">Пожизненная завода</span>
+							<span className="text-[var(--primary)] font-semibold">Пожизненная завода</span>
 						</div>
-					</button>
+					</DenteButton>
 				)}
 
-				{/* 5-9. Прочие клинические категории */}
 				{otherPresets.map((preset) => {
 					const isSel = activeCategory === preset.category;
 					const { tag, title } = getCategoryLabel(preset);
 					return (
-						<button
+						<DenteButton
 							key={preset.category}
-							type="button"
-							className={`warranty-unified-card ${isSel ? "active" : ""}`}
+							variant="secondary"
+							size="md"
+							className={cardBtnClass(isSel)}
 							onClick={() => onSelectCategory(preset.category)}
 							title={preset.description}
 						>
@@ -185,7 +181,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 										: `Срок сл.: ${Math.round(preset.baseServiceLifeMonths / 12)} г.`}
 								</span>
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

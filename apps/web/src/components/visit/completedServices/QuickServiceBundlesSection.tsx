@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Zap } from "lucide-react";
 import React from "react";
 import { money } from "../../../AppHelpers";
 import type { ClinicalServiceBundle } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface QuickServiceBundlesSectionProps {
 	readonly resolvedBundles: readonly ClinicalServiceBundle[];
@@ -27,18 +28,20 @@ export const QuickServiceBundlesSection: React.FC<
 					<Zap className="w-3.5 h-3.5 text-[var(--primary)]" />
 					Комплексные клинические пакеты:
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onToggleBundlesExpanded}
-					className="text-[11px] text-[var(--primary)] hover:underline flex items-center gap-0.5"
+					className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary)] hover:underline gap-0.5"
 				>
-					{bundlesExpanded ? "Свернуть" : "Показать все 4 пакета"}
+					<span>{bundlesExpanded ? "Свернуть" : "Показать все 4 пакета"}</span>
 					{bundlesExpanded ? (
-						<ChevronUp className="w-3 h-3" />
+						<ChevronUp className="w-3 h-3 shrink-0" />
 					) : (
-						<ChevronDown className="w-3 h-3" />
+						<ChevronDown className="w-3 h-3 shrink-0" />
 					)}
-				</button>
+				</DenteButton>
 			</div>
 			<div
 				className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 ${
@@ -46,11 +49,13 @@ export const QuickServiceBundlesSection: React.FC<
 				}`}
 			>
 				{resolvedBundles.map((b) => (
-					<button
+					<DenteButton
 						key={b.id}
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onAddBundle(b)}
-						className="flex flex-col items-start p-2 rounded-md bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] transition-all text-left group min-h-[48px]"
+						className="flex-col items-start h-auto p-2 rounded-md hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] text-left group min-h-[48px] gap-0.5"
 						title={b.services
 							.map(
 								(s) =>
@@ -70,7 +75,7 @@ export const QuickServiceBundlesSection: React.FC<
 						<span className="text-[10px] text-[var(--ink-muted)] truncate max-w-full mt-0.5">
 							{b.badge}
 						</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

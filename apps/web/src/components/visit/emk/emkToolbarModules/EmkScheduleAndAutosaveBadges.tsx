@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, Check, Clock } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface EmkScheduleAndAutosaveBadgesProps {
 	specialtyFocusNode?: React.ReactNode | undefined;
@@ -22,17 +23,19 @@ export function EmkScheduleAndAutosaveBadges({
 				</div>
 			)}
 			{followupScheduleNode ?? (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleSchedule}
-					className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+					className="font-bold shadow-2xs hover:border-[var(--teal)]"
 					data-testid="btn-schedule-next-stage"
 					title="Выбрать ближайшее свободное окно для повторного визита"
 				>
-					<Calendar size={13} className="shrink-0 text-blue-500" />
+					<Calendar className="w-3.5 h-3.5 shrink-0 text-blue-500" />
 					<span className="hidden sm:inline">След. визит</span>
 					<span className="sm:hidden">Окна</span>
-				</button>
+				</DenteButton>
 			)}
 			<span
 				data-testid="emk-autosave-status-badge"

@@ -7,6 +7,7 @@
 import React from "react";
 import { Activity, Check, Plus } from "lucide-react";
 import { DENTAL_HISTORY_ITEMS } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface DentalHistorySectionProps {
 	readonly selectedHistory: readonly string[];
@@ -30,20 +31,22 @@ export const DentalHistorySection: React.FC<DentalHistorySectionProps> = ({
 						? "anamnesis-chip--active-purple-alert"
 						: "anamnesis-chip--active-purple";
 					return (
-						<button
+						<DenteButton
 							key={item.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => toggleHistory(item.label)}
 							data-testid={`toggle-history-${item.id}`}
 							className={`anamnesis-chip ${isSelected ? activeClass : ""}`}
 						>
 							{isSelected ? (
-								<Check className="w-3.5 h-3.5 text-[var(--primary)]" />
+								<Check className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 							) : (
-								<Plus className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+								<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 							)}
 							<span>{item.label}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

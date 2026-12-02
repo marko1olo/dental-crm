@@ -216,7 +216,7 @@ describe("PARITY-04: Auto-Treatment Plan Wizard from Pathologies (804n Nomenclat
 
 		assert.ok(html.length > 0);
 		assert.ok(html.includes("16"));
-		assert.strictEqual(/<button[^>]*\bdisabled\b[^>]*>/i.test(html), false);
+		assert.strictEqual(/<button\b[^>]*\sdisabled(?=[\s=>])/i.test(html), false);
 	});
 
 	it("applies 100% doctor discount correctly for warranty / corporate rework (Mandate 8e)", () => {

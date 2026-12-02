@@ -1,4 +1,5 @@
 import { Pause, UserCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface VisitDoctorPresenceButtonProps {
 	readonly isDoctorHere: boolean;
@@ -12,11 +13,13 @@ export function VisitDoctorPresenceButton({
 	onTogglePresence,
 }: VisitDoctorPresenceButtonProps) {
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
+			size="sm"
 			onClick={onTogglePresence}
 			data-testid="btn-toggle-doctor-presence"
-			className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all shrink-0 ${
+			className={`h-7 px-2 ${
 				isDoctorHere
 					? "bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
 					: "bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
@@ -30,8 +33,7 @@ export function VisitDoctorPresenceButton({
 			{isDoctorHere ? (
 				<>
 					<UserCheck
-						size={13}
-						className="shrink-0 text-emerald-600 dark:text-emerald-400"
+						className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
 					/>
 					<span>Врач: {doctorElapsed}</span>
 					<span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
@@ -39,12 +41,11 @@ export function VisitDoctorPresenceButton({
 			) : (
 				<>
 					<Pause
-						size={13}
-						className="shrink-0 text-amber-600 dark:text-amber-400"
+						className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400"
 					/>
 					<span>Врач (пауза): {doctorElapsed}</span>
 				</>
 			)}
-		</button>
+		</DenteButton>
 	);
 }

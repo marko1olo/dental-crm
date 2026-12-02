@@ -1,6 +1,7 @@
 import type { OdontogramViewMode } from "@dental/shared";
 import { Activity, Eye, EyeOff } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui";
 
 export interface DisplayModesTogglesProps {
 	readonly showWisdomTeeth: boolean;
@@ -19,73 +20,70 @@ export const DisplayModesToggles: React.FC<DisplayModesTogglesProps> = ({
 }) => {
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setShowWisdomTeeth((prev) => !prev)}
-				className={`min-h-[36px] max-md:min-h-[44px] flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer select-none text-left ${
+				className={`!h-auto min-h-[36px] max-md:min-h-[44px] !w-full !justify-between !text-left !whitespace-normal !px-2.5 !py-1.5 ${
 					showWisdomTeeth
-						? "bg-[var(--teal-soft,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)]/40 shadow-2xs"
-						: "bg-[var(--paper,#ffffff)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)]"
+						? "!bg-[var(--teal-surface)] !border-[var(--primary)]/40"
+						: ""
 				}`}
 				title="Скрыть или показать третьи моляры (18, 28, 38, 48) на схеме"
 				data-testid="btn-odontogram-wisdom-visibility"
 			>
 				<span className="flex items-center gap-2.5 min-w-0">
 					{showWisdomTeeth ? (
-						<Eye
-							size={16}
-							className="shrink-0 text-[var(--teal,#0d9488)]"
-						/>
+						<Eye className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 					) : (
-						<EyeOff
-							size={16}
-							className="shrink-0 text-[var(--ink-muted,#64748b)]"
-						/>
+						<EyeOff className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
 					)}
 					<div className="flex flex-col text-left min-w-0">
-						<span className="font-bold text-[12px] leading-tight text-[var(--ink,#0f172a)]">
+						<span className="font-bold text-xs leading-tight text-[var(--ink)]">
 							Показ зубов мудрости (8-ки)
 						</span>
-						<span className="text-[10px] font-normal text-[var(--ink-muted,#64748b)] truncate">
+						<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 							Отображение 18, 28, 38, 48 на схеме
 						</span>
 					</div>
 				</span>
-				<span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] shrink-0 ml-2 border border-[var(--line,#e2e8f0)]">
+				<span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)] shrink-0 ml-2 border border-[var(--line)]">
 					{showWisdomTeeth ? "ВКЛ" : "ВЫКЛ"}
 				</span>
-			</button>
+			</DenteButton>
 
 			{activeMode === "anatomical_svg" && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setShowPulpAndCanals((prev) => !prev)}
-					className={`min-h-[36px] max-md:min-h-[44px] flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer select-none text-left ${
+					className={`!h-auto min-h-[36px] max-md:min-h-[44px] !w-full !justify-between !text-left !whitespace-normal !px-2.5 !py-1.5 ${
 						showPulpAndCanals
-							? "bg-[var(--teal-soft,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)]/40 shadow-2xs"
-							: "bg-[var(--paper,#ffffff)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)]"
+							? "!bg-[var(--teal-surface)] !border-[var(--primary)]/40"
+							: ""
 					}`}
 					title="Рентген-прозрачность эмали для просмотра корневых каналов и пульпы"
 					data-testid="btn-odontogram-pulp-canals"
 				>
 					<span className="flex items-center gap-2.5 min-w-0">
 						<Activity
-							size={16}
-							className={`shrink-0 ${showPulpAndCanals ? "text-[var(--teal,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+							className={`w-4 h-4 shrink-0 ${showPulpAndCanals ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
 						/>
 						<div className="flex flex-col text-left min-w-0">
-							<span className="font-bold text-[12px] leading-tight text-[var(--ink,#0f172a)]">
+							<span className="font-bold text-xs leading-tight text-[var(--ink)]">
 								Каналы и пульпа
 							</span>
-							<span className="text-[10px] font-normal text-[var(--ink-muted,#64748b)] truncate">
+							<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 								Рентген-прозрачность эмали для эндодонтии
 							</span>
 						</div>
 					</span>
-					<span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] shrink-0 ml-2 border border-[var(--line,#e2e8f0)]">
+					<span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)] shrink-0 ml-2 border border-[var(--line)]">
 						{showPulpAndCanals ? "ВКЛ" : "ВЫКЛ"}
 					</span>
-				</button>
+				</DenteButton>
 			)}
 		</>
 	);

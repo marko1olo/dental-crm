@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { VisitTabItem, VisitTabNavProps } from "./types";
 
 export const VISIT_VIEW_TABS: VisitTabItem[] = [
@@ -15,15 +16,17 @@ export function VisitTabNav({ activeTab, onTabChange }: VisitTabNavProps) {
 		<div className="relative border-t border-[var(--line)] bg-[var(--paper-soft)] rounded-b-xl min-h-[36px] h-9 max-w-full overflow-hidden">
 			<div className="flex items-center gap-1.5 px-2.5 h-9 min-h-[36px] overflow-x-auto scrollbar-none flex-nowrap shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x">
 				{VISIT_VIEW_TABS.map((tab) => (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant={activeTab === tab.id ? "primary" : "ghost"}
+						size="sm"
 						data-testid={tab.testId}
-						className={`rounded-lg visit-subtab-btn ${activeTab === tab.id ? "active" : ""}`}
+						className={`h-7 px-2.5 visit-subtab-btn whitespace-nowrap ${activeTab === tab.id ? "active" : ""}`}
 						onClick={() => onTabChange(tab.id)}
 					>
 						{tab.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 			{/* Плавный градиентный фейд по правому краю на мобильных экранах для индикации горизонтального скролла */}

@@ -1,5 +1,6 @@
 import React from "react";
 import { Copy } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 interface VisitSurgeryProtocolEditorProps {
 	protocolText: string;
@@ -21,15 +22,16 @@ export const VisitSurgeryProtocolEditor: React.FC<VisitSurgeryProtocolEditorProp
 				>
 					Текст протокола операции:
 				</label>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onCopy}
-					className="px-3 py-1 rounded-lg text-xs font-bold border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] flex items-center gap-1 cursor-pointer"
 					data-testid="btn-copy-protocol-text"
 				>
-					<Copy size={13} />
+					<Copy className="w-3.5 h-3.5 shrink-0" />
 					<span>Скопировать</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<textarea

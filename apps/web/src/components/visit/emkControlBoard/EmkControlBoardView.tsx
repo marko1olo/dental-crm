@@ -12,6 +12,7 @@ import { EmkMetricsSummaryStrip } from "./EmkMetricsSummaryStrip";
 import { EmkVisitCard } from "./EmkVisitCard";
 import { EmkVisitHandoffModal } from "./EmkVisitHandoffModal";
 import type { useEmkControlBoard } from "./useEmkControlBoard";
+import { DenteButton } from "../../ui";
 
 export interface EmkControlBoardViewProps {
 	readonly board: ReturnType<typeof useEmkControlBoard>;
@@ -108,32 +109,18 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 
 				{/* Primary Batch Action CTA */}
 				{metrics.instantApprovalEligibleCount > 0 && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={handleBatchApproveAllEligible}
-						disabled={batchSubmitting}
-						style={{
-							background: "var(--teal, #0d9488)",
-							color: "var(--paper-strong, #ffffff)",
-							border: "none",
-							padding: "10px 18px",
-							borderRadius: "8px",
-							fontSize: "14px",
-							fontWeight: 600,
-							cursor: batchSubmitting ? "not-allowed" : "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: "8px",
-							boxShadow: "0 4px 12px rgba(13, 148, 136, 0.25)",
-							transition: "all 0.2s ease",
-							minHeight: "44px",
-						}}
+						loading={batchSubmitting}
+						className="min-h-[44px] md:min-h-0 shadow-sm"
 					>
-						<Zap size={18} />
+						<Zap className="w-4 h-4 shrink-0" />
 						{batchSubmitting
 							? "Утверждение..."
 							: `Утвердить проверенные карты (${metrics.instantApprovalEligibleCount})`}
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -155,98 +142,46 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 				}}
 			>
 				{/* Status Tabs */}
-				<div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-					<button
+				<div className="inline-flex flex-wrap p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] gap-1">
+					<DenteButton
 						type="button"
+						variant={selectedTab === "pending" ? "primary" : "ghost"}
+						size="sm"
 						onClick={() => setSelectedTab("pending")}
-						style={{
-							padding: "8px 14px",
-							borderRadius: "8px",
-							fontSize: "13px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							background:
-								selectedTab === "pending"
-									? "var(--teal, #0d9488)"
-									: "var(--paper-strong, #f1f5f9)",
-							color:
-								selectedTab === "pending"
-									? "var(--paper-strong, #ffffff)"
-									: "var(--ink, #0f172a)",
-						}}
+						className={selectedTab === "pending" ? "shadow-2xs" : ""}
 					>
 						На проверке ({metrics.pendingReviewCount})
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant={selectedTab === "needs_correction" ? "destructive" : "ghost"}
+						size="sm"
 						onClick={() => setSelectedTab("needs_correction")}
-						style={{
-							padding: "8px 14px",
-							borderRadius: "8px",
-							fontSize: "13px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							background:
-								selectedTab === "needs_correction"
-									? "var(--bad, #ef4444)"
-									: "var(--paper-strong, #f1f5f9)",
-							color:
-								selectedTab === "needs_correction"
-									? "var(--paper-strong, #ffffff)"
-									: "var(--ink, #0f172a)",
-						}}
+						className={selectedTab === "needs_correction" ? "shadow-2xs" : ""}
 					>
 						На доработке ({metrics.needsCorrectionCount})
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant={selectedTab === "approved" ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => setSelectedTab("approved")}
-						style={{
-							padding: "8px 14px",
-							borderRadius: "8px",
-							fontSize: "13px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							background:
-								selectedTab === "approved"
-									? "var(--good, #10b981)"
-									: "var(--paper-strong, #f1f5f9)",
-							color:
-								selectedTab === "approved"
-									? "var(--paper-strong, #ffffff)"
-									: "var(--ink, #0f172a)",
-						}}
+						className={selectedTab === "approved" ? "bg-[var(--paper)] text-[var(--good)] border border-[var(--good)]/40 shadow-2xs" : ""}
 					>
 						Утверждено ({metrics.approvedCount})
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant={selectedTab === "all" ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => setSelectedTab("all")}
-						style={{
-							padding: "8px 14px",
-							borderRadius: "8px",
-							fontSize: "13px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							background:
-								selectedTab === "all"
-									? "var(--ink, #0f172a)"
-									: "var(--paper-strong, #f1f5f9)",
-							color:
-								selectedTab === "all"
-									? "var(--paper-strong, #ffffff)"
-									: "var(--ink, #0f172a)",
-						}}
+						className={selectedTab === "all" ? "bg-[var(--paper)] text-[var(--ink)] shadow-2xs" : ""}
 					>
 						Все карты ({metrics.totalVisitsCount})
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Search Input */}
@@ -300,20 +235,15 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 						<AlertCircle size={16} />
 						<span>{error}</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="destructive-ghost"
+						size="sm"
 						onClick={loadVisits}
-						style={{
-							background: "transparent",
-							border: "none",
-							textDecoration: "underline",
-							color: "inherit",
-							cursor: "pointer",
-							fontWeight: 600,
-						}}
+						className="underline font-semibold"
 					>
 						Повторить
-					</button>
+					</DenteButton>
 				</div>
 			)}
 

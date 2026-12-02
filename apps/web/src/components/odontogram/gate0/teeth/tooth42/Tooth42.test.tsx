@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import React from "react";
-(globalThis as any).React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
 import {
@@ -11,9 +10,10 @@ import {
 
 describe("Tooth42 Wheeler Ch. 10 Mandibular Lateral Incisor Anatomical Invariants", () => {
 	it("enforces chisel-shaped crown with rounded distoincisal angle", () => {
-		assert.ok(TOOTH42_GEOMETRY.labialGrooveMesial);
-		assert.ok(TOOTH42_GEOMETRY.labialGrooveDistal);
-		assert.ok(TOOTH42_GEOMETRY.incisalHighlight);
+		assert.equal(TOOTH42_GEOMETRY.viewBox, "0 0 100 218");
+		assert.ok(TOOTH42_GEOMETRY.labialGrooveMesial.startsWith("M 41.0,"));
+		assert.ok(TOOTH42_GEOMETRY.labialGrooveDistal.startsWith("M 59.0,"));
+		assert.equal(TOOTH42_GEOMETRY.incisalHighlight, "M 34.0,22.0 L 66.0,23.8");
 	});
 
 	it("maintains Wheeler Ch. 10 anatomical crown width corridor (42px, 5.5mm scale)", () => {

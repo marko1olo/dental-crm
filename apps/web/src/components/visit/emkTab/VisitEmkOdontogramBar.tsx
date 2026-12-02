@@ -31,8 +31,10 @@ import {
 	buildOdontogramFormulaSummary,
 } from "./visitEmkOdontogramBarHelpers";
 import type { VisitEmkOdontogramBarProps } from "./types";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../ui";
 
 export function VisitEmkOdontogramBar({
 	activePatient,
@@ -195,7 +197,11 @@ export function VisitEmkOdontogramBar({
 
 				if (soap.anamnesis) {
 					const currentComp = String(
-						visitNoteForm?.complaint || (visitNoteForm as { complaints?: string } | undefined)?.complaints || "",
+						visitNoteForm?.complaint ||
+							(isPlainRecord(visitNoteForm) && typeof visitNoteForm.complaints === "string"
+								? visitNoteForm.complaints
+								: "") ||
+							"",
 					).trim();
 					if (
 						!currentComp ||
@@ -383,71 +389,77 @@ export function VisitEmkOdontogramBar({
 					</span>
 				</div>
 				<div className="flex items-center gap-1.5 shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleMarkAllIntact}
 						data-testid="btn-mark-all-teeth-intact"
-						className="border border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:bg-teal-500/20 hover:border-teal-500 transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
+						className="border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 hover:bg-teal-500/20 hover:border-teal-500"
 						title="Отметить все зубы интактными и заполнить протокол нормы (Дневник визита)"
 					>
-						<ShieldCheck size={13} className="shrink-0 text-teal-600 dark:text-teal-400" />
+						<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
 						<span>Санирован</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => {
 							emitClinicEvent("visit:tab-change", { tab: "odontogram" });
 						}}
 						data-testid="btn-open-odontogram-tab"
-						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
 						title="Перейти во вкладку полной зубной формулы"
 					>
 						<span className="hidden md:inline">Зубная формула</span>
-						<ArrowUpRight size={13} className="shrink-0" />
-					</button>
-					<button
+						<ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => {
 							useModalOrchestratorStore.getState().openStudio({ kind: "perio" });
 						}}
 						data-testid="btn-open-perio-modal"
-						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
 						title="Открыть подробную пародонтограмму и скрининг карманов"
 					>
-						<Activity size={13} className="shrink-0 text-teal-600 dark:text-teal-400" />
+						<Activity className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
 						<span className="hidden sm:inline">Пародонтограмма</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => {
 							useModalOrchestratorStore.getState().openStudio({ kind: "hygiene" });
 						}}
 						data-testid="btn-open-hygiene-studio"
-						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
 						title="Открыть студию профессиональной гигиены и индекса OHI-S"
 					>
-						<Sparkles size={13} className="shrink-0 text-teal-600 dark:text-teal-400" />
+						<Sparkles className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
 						<span className="hidden sm:inline">Профгигиена</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsOdontogramCollapsed((v) => !v)}
 						data-testid="btn-toggle-odontogram-collapse"
-						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
 						title={isOdontogramCollapsed ? "Развернуть одонтограмму" : "Свернуть одонтограмму"}
 					>
 						{isOdontogramCollapsed ? (
 							<>
 								<span className="hidden sm:inline">Развернуть</span>
-								<ChevronDown size={13} />
+								<ChevronDown className="w-3.5 h-3.5 shrink-0" />
 							</>
 						) : (
 							<>
 								<span className="hidden sm:inline">Свернуть</span>
-								<ChevronUp size={13} />
+								<ChevronUp className="w-3.5 h-3.5 shrink-0" />
 							</>
 						)}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 			{!isOdontogramCollapsed && (
@@ -465,42 +477,48 @@ export function VisitEmkOdontogramBar({
 							aria-label="Переключение прикуса"
 							className="inline-flex p-0.5 sm:p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] gap-1 text-xs font-medium"
 						>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setDentitionMode("adult")}
 								data-testid="emk-dentition-mode-adult"
-								className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg transition-colors cursor-pointer ${
+								className={`h-7 px-2 sm:px-2.5 ${
 									dentitionMode === "adult"
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-2xs font-semibold"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								Постоянный
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setDentitionMode("pediatric")}
 								data-testid="emk-dentition-mode-pediatric"
-								className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg transition-colors cursor-pointer ${
+								className={`h-7 px-2 sm:px-2.5 ${
 									dentitionMode === "pediatric"
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-2xs font-semibold"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								Молочный
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setDentitionMode("mixed")}
 								data-testid="emk-dentition-mode-mixed"
-								className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg transition-colors cursor-pointer ${
+								className={`h-7 px-2 sm:px-2.5 ${
 									dentitionMode === "mixed"
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-2xs font-semibold"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								Сменный
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 					{activePatient?.id ? (

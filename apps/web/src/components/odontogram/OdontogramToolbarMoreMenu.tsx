@@ -6,6 +6,7 @@
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { DenteButton } from "../ui";
 import { MoreMenuClinicalModules } from "./MoreMenuClinicalModules";
 import { MoreMenuDisplayModes } from "./MoreMenuDisplayModes";
 import type { OdontogramToolbarMoreMenuProps } from "./OdontogramToolbarMoreMenuTypes.js";
@@ -113,12 +114,14 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 
 		return (
 			<div className="relative shrink-0" ref={moreMenuRef}>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => props.setIsMoreMenuOpen((prev) => !prev)}
 					className={`odontogram-tools-trigger-btn ${
 						props.isMoreMenuOpen || isActiveIndicator
-							? "odontogram-tools-trigger-btn--active"
+							? "odontogram-tools-trigger-btn--active !border-[var(--primary)]/40"
 							: ""
 					}`}
 					title="Дополнительные инструменты, модули анализа и настройки"
@@ -127,18 +130,16 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					aria-haspopup="true"
 				>
 					<SlidersHorizontal
-						size={14}
-						className={`shrink-0 ${props.isMoreMenuOpen ? "text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+						className={`w-4 h-4 shrink-0 ${props.isMoreMenuOpen ? "text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
 					/>
 					<span className="font-bold">Инструменты</span>
 					<ChevronDown
-						size={13}
-						className={`shrink-0 transition-transform duration-200 ${props.isMoreMenuOpen ? "rotate-180 text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+						className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${props.isMoreMenuOpen ? "rotate-180 text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
 					/>
 					{isActiveIndicator && (
 						<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary,#0d9488)] animate-pulse shrink-0 ml-0.5" />
 					)}
-				</button>
+				</DenteButton>
 
 				{portalMenuContent &&
 					(typeof document !== "undefined" && document.body

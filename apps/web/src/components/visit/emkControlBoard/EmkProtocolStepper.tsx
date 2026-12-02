@@ -2,6 +2,7 @@ import React from "react";
 import { Check, Circle } from "lucide-react";
 import { DEFAULT_EMK_PROTOCOL_STEPS } from "./constants";
 import type { EmkProtocolStep, EmkProtocolStepId } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface EmkProtocolStepperProps {
 	readonly steps?: readonly EmkProtocolStep[];
@@ -33,19 +34,17 @@ export function EmkProtocolStepper({
 				const isCompleted = step.isCompleted || step.completionPercent >= 100;
 
 				return (
-					<button
+					<DenteButton
 						key={step.id}
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onSelectStep?.(step.id)}
 						disabled={!onSelectStep}
+						className={`h-auto py-1.5 px-3 rounded-lg text-xs whitespace-nowrap shrink-0 gap-1.5 ${
+							isActive ? "font-bold" : "font-medium"
+						}`}
 						style={{
-							display: "flex",
-							alignItems: "center",
-							gap: "6px",
-							padding: "6px 12px",
-							borderRadius: "8px",
-							fontSize: "12px",
-							fontWeight: isActive ? 700 : 500,
 							border: isActive
 								? "1px solid var(--teal, #0d9488)"
 								: "1px solid var(--line, #e2e8f0)",
@@ -59,10 +58,6 @@ export function EmkProtocolStepper({
 								: isCompleted
 									? "var(--good, #10b981)"
 									: "var(--ink-2, #64748b)",
-							cursor: onSelectStep ? "pointer" : "default",
-							whiteSpace: "nowrap",
-							flexShrink: 0,
-							transition: "all 0.15s ease",
 						}}
 					>
 						<span
@@ -86,7 +81,7 @@ export function EmkProtocolStepper({
 							{isCompleted ? <Check size={10} strokeWidth={3} /> : idx + 1}
 						</span>
 						<span>{step.shortTitleRu}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

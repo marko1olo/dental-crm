@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { TOOTH46_PRESETS } from "./Tooth46ClinicalPresets";
 import { Tooth46CariesBar } from "./Tooth46CariesBar";
 import { Tooth46ProstheticBar } from "./Tooth46ProstheticBar";
@@ -42,20 +43,17 @@ export const Tooth46StandToggles: React.FC<Tooth46StandTogglesProps> = ({
 				{TOOTH46_PRESETS.map((preset) => {
 					const isCurrent = activePreset === preset.id;
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant={isCurrent ? "primary" : "secondary"}
+							size="sm"
 							data-preset-id={preset.id}
 							onClick={() => onSelectPreset(preset.id)}
 							title={preset.description}
-							className={`text-xs px-3 py-1.5 min-h-[44px] sm:min-h-[30px] rounded-lg border font-medium transition-all whitespace-nowrap shrink-0 flex items-center justify-center ${
-								isCurrent
-									? "bg-teal-600 text-white border-teal-500 shadow-sm"
-									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
-							}`}
 						>
 							{preset.badge}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -82,19 +80,21 @@ export const Tooth46StandToggles: React.FC<Tooth46StandTogglesProps> = ({
 				{LAYER_ITEMS.map(([key, label]) => {
 					const active = Boolean(layers[key]);
 					return (
-						<button
+						<DenteButton
 							key={key}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggle(key)}
-							className={`text-xs px-2.5 py-1 min-h-[44px] sm:min-h-[26px] rounded-md border transition-all whitespace-nowrap shrink-0 md:shrink flex items-center justify-center ${
+							className={
 								active
-									? "bg-teal-500/15 border-teal-500/50 text-teal-600 dark:text-teal-300 font-medium"
-									: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] opacity-70 hover:opacity-100 hover:bg-[var(--paper-soft)]"
-							}`}
+									? "!bg-[var(--teal-surface)] !border-[var(--primary)]/50 !text-[var(--primary-text,var(--primary))]"
+									: "opacity-75 hover:opacity-100"
+							}
 						>
 							{active ? "✓ " : ""}
 							{label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

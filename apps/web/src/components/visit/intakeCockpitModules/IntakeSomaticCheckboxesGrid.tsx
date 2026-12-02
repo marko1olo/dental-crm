@@ -14,6 +14,7 @@ import {
 	DENTAL_SOMATIC_STOP_FACTOR_CATALOG,
 	SOMATIC_QUICK_CHIPS,
 } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import type {
 	IntakeSomaticCheckboxesGridProps,
 	IntakeSomaticQuestionnaireState,
@@ -203,22 +204,23 @@ export function IntakeSomaticCheckboxesGrid({
 					</span>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onApplyHealthyNorm}
-					className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+					className={`max-md:min-h-[44px] ${
 						state.isHealthyNorm
-							? "bg-emerald-600 text-white border-emerald-700"
-							: "bg-[var(--paper-soft)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
+							? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700"
+							: "text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
 					}`}
 					data-testid="btn-intake-somatic-norm-one-click"
 				>
-					<Check size={14} className="shrink-0" />
+					<Check className="w-4 h-4 shrink-0" />
 					<span>Соматически здоров / Норма</span>
-				</button>
+				</DenteButton>
 			</div>
 
-			{/* Сетка быстрых переключателей соматических рисков и аллергий (>= 44x44px) */}
+			{/* Сетка быстрых переключателей соматических рисков и аллергий (>= 44x44px на мобильных) */}
 			<div
 				className="grid grid-cols-2 sm:grid-cols-4 gap-2"
 				role="group"
@@ -227,27 +229,28 @@ export function IntakeSomaticCheckboxesGrid({
 				{SOMATIC_QUICK_CHIPS.map((chip) => {
 					const isSelected = state.selectedQuickChipIds.includes(chip.id);
 					return (
-						<button
+						<DenteButton
 							key={chip.id}
 							type="button"
+							variant="secondary"
 							onClick={() => onToggleQuickChip(chip.id)}
-							className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border text-left transition-colors cursor-pointer flex items-center justify-between gap-1.5 ${
+							className={`max-md:min-h-[44px] h-auto py-2 px-3 text-xs justify-between text-left ${
 								isSelected
 									? chip.riskLevel === "critical"
-										? "bg-rose-600 text-white border-rose-700"
-										: "bg-amber-600 text-white border-amber-700"
-									: "bg-[var(--paper-soft)] hover:bg-[var(--surface-hover)] text-[var(--ink)] border-[var(--line)]"
+										? "bg-rose-600 hover:bg-rose-700 text-white border-rose-700"
+										: "bg-amber-600 hover:bg-amber-700 text-white border-amber-700"
+									: "bg-[var(--paper-soft)]"
 							}`}
 							data-testid={`intake-somatic-toggle-${chip.id}`}
 							title={chip.label}
 						>
 							<span className="leading-tight">{chip.label}</span>
 							{isSelected ? (
-								<AlertTriangle size={14} className="shrink-0" />
+								<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
 							) : (
 								<span className="w-3.5 h-3.5 rounded border border-[var(--line)] shrink-0" />
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -257,42 +260,46 @@ export function IntakeSomaticCheckboxesGrid({
 				{DENTAL_ALLERGEN_CATALOG.slice(0, 3).map((allergen) => {
 					const isSelected = state.selectedAllergenIds.includes(allergen.id);
 					return (
-						<button
+						<DenteButton
 							key={allergen.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleAllergen(allergen.id)}
-							className={`min-h-[44px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+							className={`max-md:min-h-[44px] text-[11px] ${
 								isSelected
-									? "bg-rose-600 text-white border-rose-700"
-									: "bg-[var(--paper-soft)] hover:bg-[var(--surface-hover)] text-[var(--muted)] hover:text-[var(--ink)] border-[var(--line)]"
+									? "bg-rose-600 hover:bg-rose-700 text-white border-rose-700"
+									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 							data-testid={`intake-allergen-toggle-${allergen.id}`}
 							title={allergen.tradeNamesHint || allergen.name}
 						>
-							{isSelected && <AlertTriangle size={12} className="shrink-0" />}
+							{isSelected && <AlertTriangle className="w-3 h-3 shrink-0" />}
 							<span>{allergen.name}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 
 				{DENTAL_SOMATIC_STOP_FACTOR_CATALOG.slice(0, 3).map((factor) => {
 					const isSelected = state.selectedStopFactorIds.includes(factor.id);
 					return (
-						<button
+						<DenteButton
 							key={factor.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleStopFactor(factor.id)}
-							className={`min-h-[44px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+							className={`max-md:min-h-[44px] text-[11px] ${
 								isSelected
-									? "bg-amber-600 text-white border-amber-700"
-									: "bg-[var(--paper-soft)] hover:bg-[var(--surface-hover)] text-[var(--muted)] hover:text-[var(--ink)] border-[var(--line)]"
+									? "bg-amber-600 hover:bg-amber-700 text-white border-amber-700"
+									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 							data-testid={`intake-stop-factor-toggle-${factor.id}`}
 							title={factor.hint || factor.label}
 						>
-							{isSelected && <AlertTriangle size={12} className="shrink-0" />}
+							{isSelected && <AlertTriangle className="w-3 h-3 shrink-0" />}
 							<span>{factor.shortBadge || factor.label}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

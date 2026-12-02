@@ -1,5 +1,6 @@
 import React from "react";
 import { Play, HeartPulse, UserCheck, UserPlus } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { IntakeDoctorInfo } from "./intakeCockpitTypes";
 
 export interface IntakeCockpitHeaderProps {
@@ -45,41 +46,43 @@ export function IntakeCockpitHeader({
 			{/* Быстрые действия дежурного врача */}
 			<div className="flex items-center gap-2 flex-wrap">
 				{hasAppointments && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={onStartNextInQueue}
 						id="btn-intake-start-next"
-						className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand)] hover:opacity-95 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
 					>
-						<Play size={15} fill="currentColor" />
+						<Play className="w-4 h-4 shrink-0" fill="currentColor" />
 						<span>Пригласить следующего</span>
-					</button>
+					</DenteButton>
 				)}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onToggleChairsideTriage}
-					className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+					className={
 						isChairsideTriageOpen
-							? "bg-[var(--brand)] text-white border-[var(--brand)]"
-							: "bg-[var(--paper-soft)] hover:bg-[var(--surface-hover)] text-[var(--ink)] border-[var(--line)]"
-					}`}
+							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+							: ""
+					}
 					data-testid="btn-toggle-chairside-triage"
 				>
-					<HeartPulse size={15} />
+					<HeartPulse className="w-4 h-4 shrink-0" />
 					<span>{isChairsideTriageOpen ? "Скрыть триаж" : "Триаж: АД и аллергии"}</span>
-				</button>
+				</DenteButton>
 
 				{onEmergencyIntake && (
-					<button
+					<DenteButton
 						type="button"
+						variant="destructive-ghost"
 						onClick={onEmergencyIntake}
-						className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition-all cursor-pointer inline-flex items-center gap-1.5"
+						className="border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20"
 						data-testid="btn-intake-cito-emergency"
 					>
-						<UserPlus size={15} />
-						<span>+ Острая боль (CITO)</span>
-					</button>
+						<UserPlus className="w-4 h-4 shrink-0" />
+						<span>Острая боль (CITO)</span>
+					</DenteButton>
 				)}
 			</div>
 		</header>

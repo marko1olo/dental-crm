@@ -37,7 +37,7 @@ describe("Chairside Autonomy Wave 310: Zero-disabled EMK controls & real diary s
 		assert.ok(html.includes("Зуб FDI:"));
 		assert.ok(html.includes('value="16"'));
 		assert.ok(html.includes("K02.1"));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 		assert.equal(html.includes("043/у"), false);
 		assert.equal(/1 клик|в 1 клик/i.test(html), false);
 	});
@@ -54,7 +54,7 @@ describe("Chairside Autonomy Wave 310: Zero-disabled EMK controls & real diary s
 		);
 		assert.ok(html.includes("Жалобы пациента"));
 		assert.ok(html.includes("Чувствительность зуба 46 на холодное"));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 
 	it("3. clinicalDiaryTemplatesEngine synthesizes anatomical description, norm, and clinical templates cleanly", () => {
@@ -101,6 +101,6 @@ describe("Chairside Autonomy Wave 310: Zero-disabled EMK controls & real diary s
 		assert.equal(html.includes("043/у"), false);
 		assert.equal(html.includes("804н"), false);
 		assert.equal(html.includes("54-ФЗ"), false);
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 });

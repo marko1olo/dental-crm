@@ -1,6 +1,7 @@
 import { Banknote, Check, CheckCircle2, CreditCard, Layers, Lightbulb, Plus, QrCode, Wallet } from "lucide-react";
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import type { ConsumablesReconciliationResult } from "../../odontogram/treatmentEstimatorReconciler";
+import { DenteButton } from "../../ui";
 
 export interface VisitBillingSummarySectionProps {
 	isVisitPaid: boolean;
@@ -116,16 +117,18 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 						</div>
 					</div>
 					{onAddAllUnbilledToBill && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onAddAllUnbilledToBill}
-							className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[32px] rounded-lg bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white font-bold text-xs shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+							className="hover:border-[var(--primary)] whitespace-nowrap shrink-0"
 							data-testid="add-unbilled-consumables-btn"
 							title="Добавить все расходники в смету и чек"
 						>
-							<Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-							<span>+ Добавить всё в счёт</span>
-						</button>
+							<Plus className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+							<span>Добавить всё в счёт</span>
+						</DenteButton>
 					)}
 				</div>
 			)}
@@ -136,14 +139,15 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 						<CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
 						<span>Оплата приёма принята · Чек сформирован и выдан</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onOpenPaymentModal(paidTenderMethod)}
-						className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] font-bold text-xs cursor-pointer transition-colors shadow-2xs"
 						data-testid="chairside-view-receipt-btn"
 					>
 						Повторный чек / Документы
-					</button>
+					</DenteButton>
 				</div>
 			) : (
 				<div className="mt-3 space-y-2">
@@ -157,46 +161,50 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 					</div>
 					<div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
 						{/* SBP QR */}
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={() => onOpenPaymentModal("sbp_qr")}
-							className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-[0.98]"
+							className="max-md:min-h-[44px] text-xs font-bold"
 							data-testid="chairside-pay-sbp-qr-btn"
 							title="Сформировать QR-код для оплаты через СБП"
 						>
 							<QrCode className="w-4 h-4 shrink-0" />
 							<span>Оплатить по QR (СБП)</span>
-						</button>
+						</DenteButton>
 
 						{/* Card Terminal */}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => onOpenPaymentModal("card_terminal")}
-							className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+							className="max-md:min-h-[44px] text-xs font-bold"
 							data-testid="chairside-pay-card-btn"
 							title="Оплата банковской картой через POS-терминал"
 						>
 							<CreditCard className="w-4 h-4 text-blue-500 shrink-0" />
 							<span>Банковская карта</span>
-						</button>
+						</DenteButton>
 
 						{/* Cash */}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => onOpenPaymentModal("cash")}
-							className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+							className="max-md:min-h-[44px] text-xs font-bold"
 							data-testid="chairside-pay-cash-btn"
 							title="Оплата наличными средствами"
 						>
 							<Banknote className="w-4 h-4 text-emerald-600 shrink-0" />
 							<span>Наличные</span>
-						</button>
+						</DenteButton>
 
 						{/* Patient Family Deposit */}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => onOpenPaymentModal("family_deposit")}
-							className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-[0.98]"
+							className="max-md:min-h-[44px] text-xs font-bold"
 							data-testid="chairside-pay-deposit-btn"
 							title={
 								effectiveDepositRub > 0
@@ -210,19 +218,20 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 									? `Списать с депозита (${effectiveDepositRub.toLocaleString("ru-RU")} ₽)`
 									: "Списать с депозита"}
 							</span>
-						</button>
+						</DenteButton>
 
 						{/* Split / Combo */}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => onOpenPaymentModal("split")}
-							className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-700 dark:text-teal-400 border border-teal-500/30 text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-[0.98] col-span-2 sm:col-span-1"
+							className="max-md:min-h-[44px] bg-teal-500/10 hover:bg-teal-500/20 text-teal-700 dark:text-teal-400 border-teal-500/30 text-xs font-bold col-span-2 sm:col-span-1"
 							data-testid="chairside-pay-split-btn"
 							title="Комбинированная сплит-оплата (несколько способов)"
 						>
 							<Layers className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
 							<span>Сплит (Комбо)</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

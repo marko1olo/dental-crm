@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 interface VisitSurgeryToothSelectorProps {
 	effectiveTooth: number;
@@ -24,19 +25,17 @@ export const VisitSurgeryToothSelector: React.FC<VisitSurgeryToothSelectorProps>
 
 			<div className="flex items-center gap-1.5 flex-wrap">
 				{commonTeeth.map((t) => (
-					<button
+					<DenteButton
 						key={t}
 						type="button"
+						variant={effectiveTooth === t ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => onSelectTooth(t)}
-						className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-mono font-semibold cursor-pointer touch-manipulation transition-all ${
-							effectiveTooth === t
-								? "bg-[var(--primary)] text-white shadow-xs"
-								: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-						}`}
+						className="font-mono max-md:min-h-[44px]"
 						data-testid={`btn-select-tooth-${t}`}
 					>
 						{t}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

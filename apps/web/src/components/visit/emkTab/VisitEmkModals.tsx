@@ -8,6 +8,8 @@ import { ClinicalProtocolsCatalogModal } from "../clinicalCatalog/ClinicalProtoc
 import { appendClinicalText } from "../emk";
 import type { VisitEmkModalsProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { DenteButton } from "../../ui";
 
 export function VisitEmkModals({
 	isSbpQrModalOpen,
@@ -65,14 +67,16 @@ export function VisitEmkModals({
 									Оплата через СБП (QR-код)
 								</h3>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setIsSbpQrModalOpen(false)}
-								className="w-8 h-8 rounded-lg hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer"
+								className="w-8 px-0 text-[var(--muted)] hover:text-[var(--ink)]"
 								aria-label="Закрыть окно оплаты СБП"
 							>
-								<X size={18} />
-							</button>
+								<X className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						</div>
 
 						<div className="p-3 rounded-xl bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 text-xs text-[var(--ok-fg)] font-medium">
@@ -121,15 +125,17 @@ export function VisitEmkModals({
 						</div>
 
 						<div className="pt-3 border-t border-[var(--line)] flex gap-2">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => setIsSbpQrModalOpen(false)}
-								className="min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-medium bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] transition-colors cursor-pointer"
+								className="min-h-[44px]"
 							>
 								Закрыть
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="primary"
 								onClick={() => {
 									setIsSbpQrModalOpen(false);
 									if (typeof window !== "undefined") {
@@ -144,12 +150,12 @@ export function VisitEmkModals({
 									}
 									showToast("Переход в кассовую студию для чекаута", "info", 3000);
 								}}
-								className="flex-1 min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+								className="flex-1 min-h-[48px]"
 								data-testid="btn-confirm-sbp-paid"
 							>
-								<Check size={16} className="shrink-0" />
+								<Check className="w-4 h-4 shrink-0" />
 								<span>Подтвердить оплату в кассе</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				</div>
@@ -188,28 +194,24 @@ export function VisitEmkModals({
 				visitId={dashboard?.activeVisit?.id ?? undefined}
 				patient={
 					activePatient
-						? {
-								id: activePatient.id || undefined,
-								fullName: activePatient.fullName || undefined,
-								birthDate: activePatient.birthDate ?? undefined,
-								passport:
-									typeof (activePatient as Record<string, unknown>).passport === "string"
-										? ((activePatient as Record<string, unknown>).passport as string)
-										: undefined,
-								phone: activePatient.phone ?? undefined,
-								snils:
-									typeof (activePatient as Record<string, unknown>).snils === "string"
-										? ((activePatient as Record<string, unknown>).snils as string)
-										: undefined,
-								address: activePatient.address ?? undefined,
-								cardNumber:
-									(typeof (activePatient as Record<string, unknown>).medicalCardNumber === "string" &&
-										((activePatient as Record<string, unknown>).medicalCardNumber as string)) ||
-									(typeof (activePatient as Record<string, unknown>).cardNumber === "string" &&
-										((activePatient as Record<string, unknown>).cardNumber as string)) ||
-									activePatient.id ||
-									undefined,
-							}
+						? (() => {
+								const extra = isPlainRecord(activePatient) ? activePatient : null;
+								const passportVal = extra && typeof extra.passport === "string" ? extra.passport : undefined;
+								const snilsVal = extra && typeof extra.snils === "string" ? extra.snils : undefined;
+								const medCardNum =
+									extra && typeof extra.medicalCardNumber === "string" ? extra.medicalCardNumber : undefined;
+								const cardNum = extra && typeof extra.cardNumber === "string" ? extra.cardNumber : undefined;
+								return {
+									id: activePatient.id || undefined,
+									fullName: activePatient.fullName || undefined,
+									birthDate: activePatient.birthDate ?? undefined,
+									passport: passportVal,
+									phone: activePatient.phone ?? undefined,
+									snils: snilsVal,
+									address: activePatient.address ?? undefined,
+									cardNumber: medCardNum || cardNum || activePatient.id || undefined,
+								};
+							})()
 						: undefined
 				}
 				doctorName={doctorFullName}
@@ -264,30 +266,30 @@ export function VisitEmkModals({
 				}}
 				initialData={{
 					...(activePatient
-						? {
-								passport: {
-									patientFullName: activePatient.fullName || "",
-									patientBirthDate: activePatient.birthDate || "",
-									medicalCardNumber:
-										(typeof (activePatient as Record<string, unknown>).medicalCardNumber === "string" &&
-											((activePatient as Record<string, unknown>).medicalCardNumber as string)) ||
-										(typeof (activePatient as Record<string, unknown>).cardNumber === "string" &&
-											((activePatient as Record<string, unknown>).cardNumber as string)) ||
-										activePatient.id ||
-										"",
-									patientPhone: activePatient.phone || "",
-									primaryDiagnosisText:
-										typeof visitNoteForm?.diagnosis === "string"
-											? visitNoteForm.diagnosis
-											: "",
-									primaryDiagnosisIcd10:
-										typeof visitNoteForm?.diagnosis === "string" && visitNoteForm.diagnosis
-											? visitNoteForm.diagnosis.split(" ")[0] ?? ""
-											: "",
-									attendingDoctorFullName: doctorFullName,
-									attendingDoctorSpecialty: doctorSpecialty,
-								},
-						  }
+						? (() => {
+								const extra = isPlainRecord(activePatient) ? activePatient : null;
+								const medCardNum =
+									extra && typeof extra.medicalCardNumber === "string" ? extra.medicalCardNumber : undefined;
+								const cardNum = extra && typeof extra.cardNumber === "string" ? extra.cardNumber : undefined;
+								return {
+									passport: {
+										patientFullName: activePatient.fullName || "",
+										patientBirthDate: activePatient.birthDate || "",
+										medicalCardNumber: medCardNum || cardNum || activePatient.id || "",
+										patientPhone: activePatient.phone || "",
+										primaryDiagnosisText:
+											typeof visitNoteForm?.diagnosis === "string"
+												? visitNoteForm.diagnosis
+												: "",
+										primaryDiagnosisIcd10:
+											typeof visitNoteForm?.diagnosis === "string" && visitNoteForm.diagnosis
+												? visitNoteForm.diagnosis.split(" ")[0] ?? ""
+												: "",
+										attendingDoctorFullName: doctorFullName,
+										attendingDoctorSpecialty: doctorSpecialty,
+									},
+								};
+							})()
 						: {}),
 					anamnesis: {
 						chiefComplaint:

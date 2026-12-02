@@ -1,6 +1,7 @@
 import { AlertTriangle, Columns2, FlaskConical, UserCheck } from "lucide-react";
 import type { VisitPatientEntity } from "../VisitViewProps";
 import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../../ui";
 
 export interface VisitHeaderMoreActionsNavItemsProps {
 	activePatient: VisitPatientEntity | null | undefined;
@@ -27,8 +28,10 @@ export function VisitHeaderMoreActionsNavItems({
 }: VisitHeaderMoreActionsNavItemsProps) {
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					setIsQueueCockpitForced(true);
@@ -37,49 +40,55 @@ export function VisitHeaderMoreActionsNavItems({
 				}}
 				data-testid="visit-more-action-change-patient"
 				id="btn-visit-change-patient"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<UserCheck className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold">Сменить пациента / Очередь</span>
-					<span className="text-[10px] text-[var(--muted)]">Открыть клинический кокпит смены</span>
-				</div>
-			</button>
-			<button
+					<span className="text-[10px] font-normal text-[var(--muted)]">Открыть клинический кокпит смены</span>
+				</span>
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="destructive-ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					setIsEmergencyModalOpen(true);
 				}}
 				data-testid="visit-more-action-emergency"
-				className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer text-[var(--ink)] transition-colors"
+				className="w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold text-rose-700 dark:text-rose-300">Экстренная помощь у кресла</span>
-					<span className="text-[10px] text-[var(--muted)]">Шпаргалка 112, аптечка первой линии</span>
-				</div>
-			</button>
-			<button
+					<span className="text-[10px] font-normal text-[var(--muted)]">Шпаргалка 112, аптечка первой линии</span>
+				</span>
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					handleOpenLabOrder();
 				}}
 				data-testid="visit-more-action-lab-order"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<FlaskConical className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold">Наряд в зуботехническую лабораторию (ЗТЛ)</span>
-					<span className="text-[10px] text-[var(--muted)]">Заказ коронок, мостов, вкладок, All-on-4</span>
-				</div>
-			</button>
-			<button
+					<span className="text-[10px] font-normal text-[var(--muted)]">Заказ коронок, мостов, вкладок, All-on-4</span>
+				</span>
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					if (onOpenVisiographComparison) onOpenVisiographComparison();
@@ -87,15 +96,15 @@ export function VisitHeaderMoreActionsNavItems({
 					else if (typeof window !== "undefined") useModalOrchestratorStore.getState().open({ kind: "visiograph_comparison" });
 				}}
 				data-testid="visit-more-action-compare-visiograph"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<Columns2 className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold">Сравнить снимки визиографа (До/После)</span>
-					<span className="text-[10px] text-[var(--muted)]">Сплит-контроль эндодонтии и пломбировки каналов</span>
-				</div>
-			</button>
+					<span className="text-[10px] font-normal text-[var(--muted)]">Сплит-контроль эндодонтии и пломбировки каналов</span>
+				</span>
+			</DenteButton>
 		</>
 	);
 }

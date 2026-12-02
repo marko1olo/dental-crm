@@ -1,6 +1,7 @@
 import type React from "react";
 import { MoreHorizontal } from "lucide-react";
 import type { VisitPatientEntity } from "../VisitViewProps";
+import { DenteButton } from "../../../ui";
 import { VisitHeaderMoreActionsClinicalItems } from "./VisitHeaderMoreActionsClinicalItems";
 import { VisitHeaderMoreActionsFinanceItems } from "./VisitHeaderMoreActionsFinanceItems";
 
@@ -33,17 +34,19 @@ export function VisitHeaderMoreActionsDropdown(props: VisitHeaderMoreActionsDrop
 
 	return (
 		<div className="relative shrink-0" ref={headerMoreMenuRef}>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setIsHeaderMoreMenuOpen((prev) => !prev)}
 				data-testid="visit-header-more-actions-btn"
-				className="secondary-button h-9 min-h-[36px] min-w-[36px] w-9 p-0 text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] flex items-center justify-center cursor-pointer shrink-0 rounded-xl shadow-xs transition-colors"
+				className="h-9 min-h-[36px] min-w-[36px] w-9 px-0 rounded-xl shadow-xs"
 				title="Дополнительные действия"
 				aria-label="Дополнительные действия"
 				aria-expanded={isHeaderMoreMenuOpen}
 			>
 				<MoreHorizontal className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
-			</button>
+			</DenteButton>
 
 			{isHeaderMoreMenuOpen && (
 				<div

@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import type { ToothState } from "../ToothChart";
 import type { RadialMenuItem } from "./radialMenuTypes";
 
@@ -31,10 +32,12 @@ export const ToothRadialSecondaryAccordion: React.FC<ToothRadialSecondaryAccordi
 
 	return (
 		<div className="flex flex-col gap-1">
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => setIsOpen((prev) => !prev)}
-				className="flex items-center justify-between px-3 py-2 min-h-[44px] sm:min-h-[32px] rounded-lg text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer select-none border-0 bg-transparent"
+				className="w-full flex items-center justify-between px-3 py-2 min-h-[44px] sm:min-h-[32px] text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)]"
 			>
 				<span className="flex items-center gap-1">
 					<span>Другие клинические статусы</span>
@@ -43,20 +46,21 @@ export const ToothRadialSecondaryAccordion: React.FC<ToothRadialSecondaryAccordi
 					</span>
 				</span>
 				{isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-			</button>
+			</DenteButton>
 
 			{isOpen && (
 				<div className="grid grid-cols-2 gap-1.5 p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 					{secondaryItems.map((item) => {
 						const isCurrent = currentState === item.state;
 						return (
-							<button
+							<DenteButton
 								key={item.id}
 								type="button"
+								variant="ghost"
 								onClick={() => item.state && onSelectWithHaptic(item.state, activeSurfaces)}
 								className={`${
-									isMobile ? "min-h-[44px] text-xs px-2.5 py-1.5" : "min-h-[32px] text-xs px-2 py-1"
-								} rounded-lg font-bold flex items-center justify-between gap-1.5 transition-all cursor-pointer border ${
+									isMobile ? "min-h-[44px] text-xs px-2.5 py-1.5 h-auto" : "min-h-[32px] text-xs px-2 py-1 h-auto"
+								} rounded-lg font-bold flex items-center justify-between gap-1.5 border ${
 									isCurrent
 										? "bg-[var(--paper)] border-teal-500 font-black ring-1 ring-teal-500/30 text-[var(--ink)]"
 										: "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/40 text-[var(--ink)]"
@@ -78,7 +82,7 @@ export const ToothRadialSecondaryAccordion: React.FC<ToothRadialSecondaryAccordi
 								<span className="text-[9px] px-1 py-0.2 rounded bg-[var(--paper-soft)] text-[var(--muted)] font-mono font-bold">
 									{item.hotkey}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

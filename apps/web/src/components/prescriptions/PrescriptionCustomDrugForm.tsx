@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface PrescriptionCustomDrugFormProps {
 	readonly isAddingCustom: boolean;
@@ -35,7 +36,7 @@ export const PrescriptionCustomDrugForm: React.FC<
 	if (!isAddingCustom) return null;
 
 	return (
-		<div className="p-3 rounded-xl border border-[var(--teal)] bg-[var(--teal-surface)] flex flex-col gap-2">
+		<div className="p-3 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] flex flex-col gap-2">
 			<div className="text-xs font-bold text-[var(--ink)]">
 				Добавление нестандартного препарата:
 			</div>
@@ -69,13 +70,15 @@ export const PrescriptionCustomDrugForm: React.FC<
 					className="w-1/2 px-3 py-1.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
 				/>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onAddCustomDrug}
-				className="secondary-button btn btn--secondary h-8 px-3.5 text-xs font-semibold rounded-lg transition-all cursor-pointer self-end"
+				className="secondary-button self-end"
 			>
 				Добавить в рецепт
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

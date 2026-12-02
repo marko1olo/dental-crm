@@ -4,6 +4,7 @@ import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
 import { DiagnosticsPhotoCard } from "./DiagnosticsStudyCard";
 import type { PhotoStageType } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface DiagnosticsPhotoSectionProps {
 	isVisible: boolean;
@@ -61,8 +62,10 @@ export function DiagnosticsPhotoSection({
 					</div>
 
 					<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								if (typeof window !== "undefined") {
 									emitClinicEvent("ui:open-lan-qr");
@@ -70,29 +73,31 @@ export function DiagnosticsPhotoSection({
 								onOpenLanQr?.();
 							}}
 							data-testid="btn-visit-photo-lan-qr"
-							className="diag-btn-teal flex items-center gap-1.5"
+							className="diag-btn-teal"
 							title="Снять фото с телефона по Wi-Fi (LAN QR)"
 						>
-							<QrCode size={14} />
+							<QrCode className="w-3.5 h-3.5 shrink-0" />
 							<span>Снять фото с телефона по Wi-Fi</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={onOpenPhotoProtocol}
 							data-testid="open-visit-photo-protocol-modal-btn"
 							className="diag-btn-teal"
 							title="Сетка фотопротокола (12 слотов)"
 						>
-							<Camera size={14} />
+							<Camera className="w-3.5 h-3.5 shrink-0" />
 							<span>Сетка протокола (12 слотов)</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
 				{/* Quick-Attach Form */}
 				<div className="pt-2.5 border-t border-[var(--line-subtle)] flex flex-wrap items-center gap-2">
-					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] font-medium">
+					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] font-medium">
 						<span>Зуб:</span>
 						<select
 							id="photo-tooth-select"
@@ -109,7 +114,7 @@ export function DiagnosticsPhotoSection({
 						</select>
 					</div>
 
-					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] font-medium">
+					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] font-medium">
 						<span>Этап:</span>
 						<select
 							id="photo-stage-select"
@@ -132,18 +137,20 @@ export function DiagnosticsPhotoSection({
 							placeholder="Клинический комментарий (цвет, анатомическая моделировка)..."
 							value={photoComment}
 							onChange={(e) => setPhotoComment(e.target.value)}
-							className="w-full h-8 px-2.5 text-xs font-medium rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--teal)]"
+							className="w-full h-8 px-2.5 text-xs font-medium rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--teal)]"
 						/>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={onAddPhoto}
 						className="diag-btn-teal"
 					>
-						<Plus size={14} />
+						<Plus className="w-3.5 h-3.5 shrink-0" />
 						<span>Привязать</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* List of Attached Photos or Quiet State */}

@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface SinusMembraneSelectorProps {
 	readonly selectedMembrane: string;
@@ -28,36 +29,36 @@ export const SinusMembraneSelector: React.FC<SinusMembraneSelectorProps> = ({
 				{MEMBRANE_OPTIONS.map((m) => {
 					const isSel = selectedMembrane.includes(m.short) || selectedMembrane === m.label;
 					return (
-						<button
+						<DenteButton
 							key={m.short}
 							type="button"
+							variant={isSel ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onMembraneSelect(m.label)}
-							className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation flex items-center gap-1.5 ${
-								isSel
-									? "bg-[var(--primary)] text-white shadow-xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-							}`}
+							className="max-md:min-h-[44px]"
 							data-testid={`btn-membrane-${m.short.replace(/[\s×]+/g, "-")}`}
 						>
-							{isSel && <CheckCircle2 size={13} className="shrink-0" />}
+							{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 							<span>{m.short}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onTogglePins}
-					className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation flex items-center gap-1.5 ml-auto ${
+					className={`max-md:min-h-[44px] ml-auto ${
 						hasPins
-							? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]"
-							: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
+							? "text-[var(--primary)] border-[var(--primary)]"
+							: "text-[var(--muted)]"
 					}`}
 					data-testid="btn-toggle-titanium-pins"
 				>
-					<ShieldCheck size={14} />
+					<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 					<span>{hasPins ? "Пины титановые: 2 шт" : "Без пинов"}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

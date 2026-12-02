@@ -1,12 +1,22 @@
 import { Activity, ChevronDown, ChevronUp } from "lucide-react";
 import React, { useState } from "react";
 import { formatShortDate, type WarrantyCalculationResult, type WarrantyRiskFactors } from "../../warrantyEngine.js";
+import { DenteButton } from "../../../ui";
 
 export interface WarrantyRiskFactorsPanelProps {
 	riskFactors: WarrantyRiskFactors;
 	onRiskFactorsChange: React.Dispatch<React.SetStateAction<WarrantyRiskFactors>>;
 	calculation: WarrantyCalculationResult;
 }
+
+const parseSmoking = (v: string): WarrantyRiskFactors["smoking"] =>
+	v === "light" || v === "heavy" ? v : "none";
+
+const parseDiabetes = (v: string): WarrantyRiskFactors["diabetes"] =>
+	v === "compensated" || v === "decompensated" ? v : "none";
+
+const parsePeriodontitis = (v: string): WarrantyRiskFactors["periodontitis"] =>
+	v === "mild" || v === "moderate" || v === "severe" ? v : "none";
 
 export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> = ({
 	riskFactors,
@@ -48,7 +58,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 				}}
 			>
 				<div className="warranty-risk-header-left">
-					<Activity size={16} className="text-[var(--teal,#0d9488)] shrink-0" />
+					<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
 					<span className="font-semibold text-sm text-[var(--ink)]">
 						Клинические условия и факторы риска (OHI-S, соматика):
 					</span>
@@ -66,18 +76,23 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 					<span className="text-xs text-[var(--ink-muted)] hidden md:inline">
 						Гарантия: {calculation.adjustedWarrantyMonths} мес. • Срок службы: {Math.round(calculation.adjustedServiceLifeMonths / 12)} лет
 					</span>
-					<button
-						type="button"
-						className="warranty-btn-secondary dente-btn-secondary"
-						style={{ height: "28px", minHeight: "28px", padding: "0 10px", fontSize: "12px" }}
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							setIsExpanded(!isExpanded);
 						}}
+						rightIcon={
+							isExpanded ? (
+								<ChevronUp className="w-3.5 h-3.5" strokeWidth={1.75} />
+							) : (
+								<ChevronDown className="w-3.5 h-3.5" strokeWidth={1.75} />
+							)
+						}
 					>
 						{isExpanded ? "Свернуть" : "Настроить риски"}
-						{isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -86,9 +101,9 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 					<div className="warranty-risk-factors-grid">
 						{/* 1. OHI-S Индекс гигиены */}
 						<div className="warranty-slider-wrap">
-							<div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px" }}>
-								<span className="warranty-label">Индекс гигиены OHI-S (Green-Vermillion):</span>
-								<strong style={{ color: "var(--teal)" }}>{riskFactors.hygieneScore.toFixed(1)}</strong>
+							<div className="flex justify-between text-xs">
+								<span className="warranty-label">Индекс гигиены OHI-S:</span>
+								<strong className="text-[var(--primary)]">{riskFactors.hygieneScore.toFixed(1)}</strong>
 							</div>
 							<input
 								type="range"
@@ -102,7 +117,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 										hygieneScore: Number.parseFloat(e.target.value),
 									}))
 								}
-								style={{ width: "100%", accentColor: "var(--teal)" }}
+								className="w-full accent-[var(--primary)]"
 							/>
 							<div className="warranty-slider-labels">
 								<span>0.0 (Отл.)</span>
@@ -115,20 +130,28 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 						{/* 2. Бруксизм & Защитная каппа */}
 						<div className="flex flex-col gap-2">
 							<div className="warranty-toggle-row">
-								<span>Бруксизм / Гипертонус</span>
-								<button
-									type="button"
-									className={`warranty-toggle-switch ${riskFactors.bruxism ? "active" : ""}`}
-									onClick={() => onRiskFactorsChange((prev) => ({ ...prev, bruxism: !prev.bruxism }))}
+								<span>Бруксизм и гипертонус</span>
+								<DenteButton
+									variant={riskFactors.bruxism ? "secondary" : "ghost"}
+									size="sm"
+									role="switch"
+									aria-checked={riskFactors.bruxism}
 									aria-label="Бруксизм"
-								/>
+									onClick={() => onRiskFactorsChange((prev) => ({ ...prev, bruxism: !prev.bruxism }))}
+									className={riskFactors.bruxism ? "border-[var(--primary)] bg-[var(--paper-soft)]" : ""}
+								>
+									{riskFactors.bruxism ? "Да" : "Нет"}
+								</DenteButton>
 							</div>
 							{riskFactors.bruxism && (
-								<div className="warranty-toggle-row" style={{ paddingLeft: "14px", background: "var(--paper-soft)" }}>
+								<div className="warranty-toggle-row pl-3.5 bg-[var(--paper-soft)]">
 									<span>Ношение защитной каппы</span>
-									<button
-										type="button"
-										className={`warranty-toggle-switch ${riskFactors.nightGuardUsed ? "active" : ""}`}
+									<DenteButton
+										variant={riskFactors.nightGuardUsed ? "secondary" : "ghost"}
+										size="sm"
+										role="switch"
+										aria-checked={Boolean(riskFactors.nightGuardUsed)}
+										aria-label="Ночная каппа"
 										onClick={() =>
 											onRiskFactorsChange((prev) => ({
 												...prev,
@@ -136,18 +159,25 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 												nightGuardPrescribed: true,
 											}))
 										}
-										aria-label="Ночная каппа"
-									/>
+										className={riskFactors.nightGuardUsed ? "border-[var(--primary)] bg-[var(--paper)]" : ""}
+									>
+										{riskFactors.nightGuardUsed ? "Да" : "Нет"}
+									</DenteButton>
 								</div>
 							)}
 							<div className="warranty-toggle-row">
 								<span>Травматический прикус</span>
-								<button
-									type="button"
-									className={`warranty-toggle-switch ${riskFactors.malocclusion ? "active" : ""}`}
-									onClick={() => onRiskFactorsChange((prev) => ({ ...prev, malocclusion: !prev.malocclusion }))}
+								<DenteButton
+									variant={riskFactors.malocclusion ? "secondary" : "ghost"}
+									size="sm"
+									role="switch"
+									aria-checked={riskFactors.malocclusion}
 									aria-label="Малокклюзия"
-								/>
+									onClick={() => onRiskFactorsChange((prev) => ({ ...prev, malocclusion: !prev.malocclusion }))}
+									className={riskFactors.malocclusion ? "border-[var(--primary)] bg-[var(--paper-soft)]" : ""}
+								>
+									{riskFactors.malocclusion ? "Да" : "Нет"}
+								</DenteButton>
 							</div>
 						</div>
 
@@ -161,7 +191,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 									onChange={(e) =>
 										onRiskFactorsChange((prev) => ({
 											...prev,
-											smoking: e.target.value as "none" | "light" | "heavy",
+											smoking: parseSmoking(e.target.value),
 										}))
 									}
 								>
@@ -179,7 +209,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 									onChange={(e) =>
 										onRiskFactorsChange((prev) => ({
 											...prev,
-											diabetes: e.target.value as "none" | "compensated" | "decompensated",
+											diabetes: parseDiabetes(e.target.value),
 										}))
 									}
 								>
@@ -197,7 +227,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 									onChange={(e) =>
 										onRiskFactorsChange((prev) => ({
 											...prev,
-											periodontitis: e.target.value as "none" | "mild" | "moderate" | "severe",
+											periodontitis: parsePeriodontitis(e.target.value),
 										}))
 									}
 								>

@@ -12,6 +12,7 @@ import {
 	UPPER_PRIMARY_TEETH,
 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 
 export interface PediatricResorptionTabProps {
 	readonly selectedPrimaryTooth: number;
@@ -98,14 +99,15 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 				const expectedStage = physiologicalResorptionMap.get(num) ?? 0;
 				const stageDef = RESORPTION_STAGE_DEFINITIONS[expectedStage];
 				return (
-					<button
+					<DenteButton
 						key={num}
 						type="button"
+						variant={isSelected ? "primary" : "secondary"}
 						onClick={() => onSelectPrimaryTooth(num)}
-						className={`min-w-[56px] min-h-[50px] px-2.5 py-1.5 rounded-xl text-sm font-mono font-black border transition-all cursor-pointer active:scale-95 flex flex-col items-center justify-center select-none ${
+						className={`min-w-[56px] min-h-[50px] h-auto px-2.5 py-1.5 rounded-xl text-sm font-mono font-black flex-col gap-0.5 ${
 							isSelected
-								? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-md shadow-[var(--primary)]/30 scale-105"
-								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
+								? "shadow-md shadow-[var(--primary)]/30 scale-105"
+								: "hover:border-[var(--primary)]"
 						}`}
 					>
 						<div className="flex items-center gap-1 leading-none">
@@ -121,7 +123,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 						>
 							{expectedStage}%
 						</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>
@@ -157,20 +159,22 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							(preset.id === "early_mixed" && currentAge >= 5.8 && currentAge < 8.5) ||
 							(preset.id === "late_mixed" && currentAge >= 8.5);
 						return (
-							<button
+							<DenteButton
 								key={preset.id}
 								type="button"
+								variant={isSelected ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => handleAgeChange(preset.targetAge)}
-								className={`min-h-[44px] sm:min-h-[32px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer select-none active:scale-95 flex items-center gap-1.5 ${
+								className={`min-h-[44px] sm:min-h-[32px] px-3.5 rounded-xl text-xs sm:text-sm font-bold gap-1.5 ${
 									isSelected
-										? "bg-[var(--primary)] text-white font-black border-[var(--primary)] shadow-sm shadow-[var(--primary)]/30 ring-2 ring-[var(--primary)]/20"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
+										? "font-black shadow-sm shadow-[var(--primary)]/30 ring-2 ring-[var(--primary)]/20"
+										: "hover:border-[var(--primary)]"
 								}`}
 								title={preset.descriptionRu}
 							>
 								<span>{preset.label}</span>
 								<span className="opacity-80 font-normal">({preset.ageRange})</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -190,24 +194,26 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 					</div>
 
 					<div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={handleApplyPhysiologicalNorm}
-							className="dente-btn dente-btn-secondary min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2 select-none"
+							className="min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold gap-2"
 						>
 							<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 							<span>Физиологическая норма ({currentAge.toFixed(1)} лет)</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={handleApplyAllZero}
-							className="dente-btn dente-btn-secondary min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 select-none"
+							className="min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold gap-1.5"
 							title="Установить 0% для всех 20 зубов (интактные корни)"
 						>
 							<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>Все 0% (Интактные)</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>
@@ -218,11 +224,12 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 					const def = RESORPTION_STAGE_DEFINITIONS[stage];
 					const isSelected = selectedResorptionStage === stage;
 					return (
-						<button
+						<DenteButton
 							key={stage}
 							type="button"
+							variant="ghost"
 							onClick={() => handleStageClick(stage)}
-							className={`min-h-[110px] p-4 rounded-2xl border-2 flex flex-col justify-between text-left transition-all cursor-pointer select-none active:scale-[0.98] ${
+							className={`min-h-[110px] h-auto p-4 rounded-2xl border-2 flex-col items-stretch justify-between text-left ${
 								isSelected
 									? "border-[var(--primary)] bg-[var(--primary)]/10 shadow-md shadow-[var(--primary)]/10 ring-2 ring-[var(--primary)]/20"
 									: "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
@@ -253,7 +260,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 								{isSelected ? <Check className="w-4 h-4 shrink-0" /> : null}
 								<span>{isSelected ? "Выбрано" : "Выбрать"}</span>
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -270,23 +277,25 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 						</p>
 					</div>
 					<div className="flex flex-wrap items-center gap-2 shrink-0">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={handleApplyExpectedForSelected}
-							className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-95 flex items-center gap-1.5 select-none"
+							className="min-h-[44px] sm:min-h-[36px] px-4 rounded-xl text-xs sm:text-sm font-bold gap-1.5"
 						>
 							<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 							<span>Норма ({expectedForSelected}%) к зубу {selectedPrimaryTooth}</span>
-						</button>
+						</DenteButton>
 						{Boolean(onUpdateToothResorption) && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
 								onClick={handleApplyCurrent}
-								className="dente-btn dente-btn-primary bg-[var(--primary)] text-white hover:bg-[var(--primary-strong)] min-h-[44px] sm:min-h-[36px] px-5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-[var(--primary)]/20 transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2 shrink-0 select-none"
+								className="min-h-[44px] sm:min-h-[36px] px-5 rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-[var(--primary)]/20 gap-2 shrink-0"
 							>
 								<Check className="w-4 h-4 shrink-0" />
 								<span>Применить {selectedResorptionStage}% к зубу {selectedPrimaryTooth}</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>

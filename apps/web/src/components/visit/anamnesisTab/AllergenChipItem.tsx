@@ -7,6 +7,7 @@
 import React from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { ALLERGY_REACTIONS, type DentalAllergen } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface AllergenChipItemProps {
 	readonly item: DentalAllergen;
@@ -25,31 +26,35 @@ export const AllergenChipItem: React.FC<AllergenChipItemProps> = ({
 }) => {
 	if (!isSelected) {
 		return (
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onToggle}
 				className="anamnesis-chip"
 				title={item.tradeNamesHint}
 				data-testid={`toggle-allergy-${item.id}`}
 			>
-				<Plus className="w-3.5 h-3.5 text-[var(--muted,#64748b)]" />
+				<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>{item.name}</span>
-			</button>
+			</DenteButton>
 		);
 	}
 
 	return (
 		<div className="anamnesis-allergen-item">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onToggle}
 				className="anamnesis-chip anamnesis-chip--active-danger"
 				title={item.tradeNamesHint}
 				data-testid={`toggle-allergy-${item.id}`}
 			>
-				<Check className="w-3.5 h-3.5 text-[#ef4444]" />
+				<Check className="w-3.5 h-3.5 shrink-0 text-[var(--danger)]" />
 				<span>{item.name}</span>
-			</button>
+			</DenteButton>
 			<div className="anamnesis-reaction-selector" title="Тип аллергической реакции">
 				<span>{currentReaction}</span>
 				<ChevronDown className="anamnesis-reaction-arrow" />
@@ -64,7 +69,7 @@ export const AllergenChipItem: React.FC<AllergenChipItemProps> = ({
 						<option
 							key={reaction}
 							value={reaction}
-							className="text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+							className="text-[var(--ink)] bg-[var(--paper)]"
 						>
 							{reaction}
 						</option>

@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { ClinicalChunk1142 } from "../clinicalProtocolsCatalog";
+import { DenteButton } from "../../../ui";
 
 export interface ClinicalDiagnosesGridProps {
 	filteredDiagnoses: readonly ClinicalChunk1142[];
@@ -47,28 +48,32 @@ export function ClinicalDiagnosesGrid({
 							</h4>
 						</div>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onApplyDiagnosis(diag)}
-							className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] dark:bg-white/5 hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+							className="dark:bg-white/5 shrink-0"
 							title="Установить этот диагноз в карту приёма"
 						>
-							<Check size={13} className="shrink-0" />
+							<Check className="w-3.5 h-3.5 shrink-0" />
 							<span>Выбрать</span>
-						</button>
+						</DenteButton>
 					</div>
 				))}
 			</div>
 
 			{filteredDiagnoses.length > paginatedDiagnoses.length && (
 				<div className="text-center pt-4">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onShowMore}
-						className="h-8 px-4 rounded-lg text-xs font-bold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] transition-colors cursor-pointer"
+						className="px-4 font-bold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 					>
 						Показать ещё {Math.min(pageSize, filteredDiagnoses.length - paginatedDiagnoses.length)} из {filteredDiagnoses.length}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</>

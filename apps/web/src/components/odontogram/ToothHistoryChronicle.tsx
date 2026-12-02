@@ -23,6 +23,7 @@ import { isDemoPatientId, isDemoShowcaseMode } from "../../lib/demoMode";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { PanelLoadFailure } from "../PanelLoadFailure";
+import { DenteButton } from "../ui";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 import {
 	type ToothHistoryEvent,
@@ -172,19 +173,29 @@ export function ToothHistoryChronicle({
 					<h3>История зуба {toothNumber}</h3>
 				</div>
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="btn-chronicle-direct-rvg"
 						onClick={() => setIsDirectRvgOpen(true)}
-						className="secondary-button min-h-[28px] h-7 px-2.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10"
+						className="text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 gap-1.5"
 						title={`Сделать снимок RVG датчиком для зуба #${toothNumber}`}
 					>
 						<Radio className="w-3.5 h-3.5 text-emerald-500" />
 						<span>Снимок RVG (#{toothNumber})</span>
-					</button>
-					<button type="button" onClick={onClose} className="history-close-btn" title="Закрыть историю">
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={onClose}
+						className="history-close-btn w-8 h-8 p-0"
+						title="Закрыть историю"
+						aria-label="Закрыть историю"
+					>
 						<X className="w-5 h-5" />
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

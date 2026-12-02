@@ -1,5 +1,6 @@
 import { FileText, Mic } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui";
 
 export interface ClinicalDiaryAndVoiceButtonsProps {
 	readonly onSyncAllToDiary?: (() => void) | undefined;
@@ -19,13 +20,15 @@ export const ClinicalDiaryAndVoiceButtons: React.FC<
 	onCloseMenu,
 }) => {
 	const itemCls =
-		"min-h-[36px] max-md:min-h-[44px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border transition-all shrink-0 cursor-pointer select-none text-left bg-[var(--paper-soft,#f8fafc)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:border-[var(--primary,#0d9488)]/40";
+		"!h-auto min-h-[36px] max-md:min-h-[44px] !w-full !justify-start !text-left !whitespace-normal !px-2.5 !py-1.5";
 
 	return (
 		<>
 			{onSyncAllToDiary && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => {
 						onSyncAllToDiary();
 						onCloseMenu();
@@ -35,47 +38,47 @@ export const ClinicalDiaryAndVoiceButtons: React.FC<
 					data-testid="btn-hotpath-sync-all-to-diary"
 				>
 					<FileText
-						size={16}
-						className="text-[var(--primary,#0d9488)] shrink-0"
+						className="w-4 h-4 text-[var(--primary,#0d9488)] shrink-0"
 					/>
 					<div className="flex flex-col min-w-0">
-						<span className="font-bold text-[12px] leading-tight text-[var(--ink,#0f172a)]">
+						<span className="font-bold text-xs leading-tight text-[var(--ink,#0f172a)]">
 							В дневник приёма
 						</span>
-						<span className="text-[10px] font-normal text-[var(--ink-muted,#64748b)] truncate">
+						<span className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] truncate">
 							Синхронизация формулы с дневником
 						</span>
 					</div>
-				</button>
+				</DenteButton>
 			)}
-			<button
+			<DenteButton
 				type="button"
+				variant={isVoiceListening ? "destructive" : "secondary"}
+				size="sm"
 				onClick={() => {
 					if (onOpenVoiceDictation) onOpenVoiceDictation();
 					else toggleVoiceEngine();
 					onCloseMenu();
 				}}
-				className={`${itemCls} ${isVoiceListening ? "bg-[var(--danger-soft,rgba(244,63,94,0.12))] border-[var(--danger,#e11d48)]/40 text-[var(--danger,#e11d48)]" : ""}`}
+				className={itemCls}
 				title="Голосовая диктовка формулы"
 				data-testid="odontogram-voice-dictation-btn"
 			>
 				<Mic
-					size={16}
-					className={
+					className={`w-4 h-4 shrink-0 ${
 						isVoiceListening
-							? "text-[var(--danger,#e11d48)] shrink-0"
-							: "text-[var(--primary,#0d9488)] shrink-0"
-					}
+							? "text-current"
+							: "text-[var(--primary,#0d9488)]"
+					}`}
 				/>
 				<div className="flex flex-col min-w-0">
-					<span className="font-bold text-[12px] leading-tight text-[var(--ink,#0f172a)]">
+					<span className="font-bold text-xs leading-tight">
 						{isVoiceListening ? "Остановить диктовку" : "Голосовая диктовка"}
 					</span>
-					<span className="text-[10px] font-normal text-[var(--ink-muted,#64748b)] truncate">
+					<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 						Ввод патологий голосом
 					</span>
 				</div>
-			</button>
+			</DenteButton>
 		</>
 	);
 };

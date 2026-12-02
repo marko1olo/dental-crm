@@ -14,6 +14,7 @@ import type {
 	LiveInvoiceCashierExport,
 	LiveInvoiceItem,
 } from "./odontogramLiveInvoiceCalculations";
+import { areNumberArraysEqual } from "./chart/types/areToothChartPropsEqual";
 
 export interface OdontogramViewOption {
 	mode: OdontogramViewMode;
@@ -243,33 +244,9 @@ export function areOdontogramViewContainerPropsEqual(
 	if (prev.allergyText !== next.allergyText) return false;
 	if (prev.contextDrawerTooth !== next.contextDrawerTooth) return false;
 
-	// Compare selectedTeeth array
-	if (prev.selectedTeeth !== next.selectedTeeth) {
-		const prevLen = prev.selectedTeeth?.length ?? 0;
-		const nextLen = next.selectedTeeth?.length ?? 0;
-		if (prevLen !== nextLen) return false;
-		for (let i = 0; i < prevLen; i++) {
-			if (prev.selectedTeeth![i] !== next.selectedTeeth![i]) return false;
-		}
-	}
-
-	// Compare topTeeth & bottomTeeth
-	if (prev.topTeeth !== next.topTeeth) {
-		const pLen = prev.topTeeth?.length ?? 0;
-		const nLen = next.topTeeth?.length ?? 0;
-		if (pLen !== nLen) return false;
-		for (let i = 0; i < pLen; i++) {
-			if (prev.topTeeth![i] !== next.topTeeth![i]) return false;
-		}
-	}
-	if (prev.bottomTeeth !== next.bottomTeeth) {
-		const pLen = prev.bottomTeeth?.length ?? 0;
-		const nLen = next.bottomTeeth?.length ?? 0;
-		if (pLen !== nLen) return false;
-		for (let i = 0; i < pLen; i++) {
-			if (prev.bottomTeeth![i] !== next.bottomTeeth![i]) return false;
-		}
-	}
+	if (!areNumberArraysEqual(prev.selectedTeeth, next.selectedTeeth)) return false;
+	if (!areNumberArraysEqual(prev.topTeeth, next.topTeeth)) return false;
+	if (!areNumberArraysEqual(prev.bottomTeeth, next.bottomTeeth)) return false;
 
 	// Compare teethData
 	if (!areTeethDataEqual(prev.teethData, next.teethData)) return false;

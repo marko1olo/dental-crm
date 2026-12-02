@@ -60,7 +60,7 @@ describe("Solo-Doctor & Small-Clinic Ergonomics Audit (Real Engines & UI Renders
 		assert.ok(html.includes("sanpin-container"));
 		assert.equal(html.includes("Форма 257/у"), false);
 		assert.equal(html.includes("043/у"), false);
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 
 	it("4. DoctorShiftRosterModal renders solo-friendly shift matrix and Apply & Close CTA", () => {
@@ -74,7 +74,7 @@ describe("Solo-Doctor & Small-Clinic Ergonomics Audit (Real Engines & UI Renders
 		);
 		assert.ok(html.includes('data-testid="roster-apply-close-btn"'));
 		assert.ok(html.includes("Применить и закрыть"));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 
 	it("5. QuickBookingDrawer renders fast booking flow without mandatory assistant gates", () => {
@@ -151,7 +151,7 @@ describe("Solo-Doctor & Small-Clinic Ergonomics Audit (Real Engines & UI Renders
 			assert.equal(html.includes("804н"), false);
 			assert.equal(html.includes("54-ФЗ"), false);
 			assert.equal(/1 клик|в 1 клик/i.test(html), false);
-			assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+			assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 		}
 	});
 });

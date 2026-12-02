@@ -1,5 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
+import { DenteButton } from "../ui";
 import { PediatricParentMemoModal } from "../pediatric";
 import { PediatricResorptionTab } from "./PediatricResorptionTab";
 import {
@@ -120,21 +121,23 @@ export const PediatricMixedDentitionModal: React.FC<PediatricMixedDentitionModal
 					</div>
 
 					<div className="flex items-center gap-3">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onClose}
-							className="dente-btn dente-btn-secondary border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] min-h-[44px] sm:min-h-[36px] px-5 py-2 text-sm font-medium transition-all cursor-pointer select-none active:scale-95"
+							className="min-h-[44px] sm:min-h-[36px] px-5"
 						>
 							Отмена
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={onClose}
-							className="dente-btn dente-btn-primary bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] min-h-[44px] sm:min-h-[36px] px-7 py-2 text-sm font-medium shadow-md shadow-[var(--primary)]/20 transition-all cursor-pointer select-none active:scale-95"
+							className="min-h-[44px] sm:min-h-[36px] px-7 shadow-md shadow-[var(--primary)]/20"
 						>
 							Готово
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>

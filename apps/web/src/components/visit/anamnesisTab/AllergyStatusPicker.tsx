@@ -26,9 +26,9 @@ export const AllergyStatusPicker: React.FC<AllergyStatusPickerProps> = ({
 	const materials = DENTAL_ALLERGENS.filter((a) => a.category !== "anesthetics");
 
 	return (
-		<div className="space-y-3 p-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-800/50 border border-[var(--line,#e2e8f0)] dark:border-slate-800">
+		<div className="space-y-3 p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 			<div className="flex items-center justify-between">
-				<label className="text-xs font-bold text-[var(--ink,#0f172a)] dark:text-slate-200 flex items-center gap-2 uppercase tracking-wider">
+				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-2">
 					<Pill className="w-4 h-4 text-rose-500" />
 					<span>1. Аллергологический статус (Стоматологические препараты)</span>
 				</label>

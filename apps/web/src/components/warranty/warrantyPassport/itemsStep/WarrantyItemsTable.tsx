@@ -1,6 +1,7 @@
 import { FileText, Trash2 } from "lucide-react";
 import type React from "react";
 import type { WarrantyCalculationResult, WarrantyItem } from "../../warrantyEngine.js";
+import { DenteBadge, DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../../ui";
 
 export interface WarrantyItemsTableProps {
 	items: WarrantyItem[];
@@ -13,75 +14,138 @@ export const WarrantyItemsTable: React.FC<WarrantyItemsTableProps> = ({
 	calculation,
 	onRemoveItem,
 }) => {
+	const columns: readonly DenteVirtualColumn<WarrantyItem>[] = [
+		{
+			key: "tooth",
+			header: "Зуб",
+			widthClass: "w-[72px]",
+			render: (it) => <strong className="font-mono">{it.toothNumber}</strong>,
+		},
+		{
+			key: "work",
+			header: "Вид работы и код",
+			render: (it) => (
+				<div className="min-w-0 max-w-[200px]">
+					<div className="truncate font-medium text-[var(--ink)]" title={it.clinicalWorkTitle}>
+						{it.clinicalWorkTitle}
+					</div>
+					{it.serviceCode804n ? (
+						<DenteBadge tone="neutral" className="mt-0.5">
+							Код: {it.serviceCode804n}
+						</DenteBadge>
+					) : null}
+				</div>
+			),
+		},
+		{
+			key: "material",
+			header: "Материал и ЗТЛ",
+			render: (it) => (
+				<div className="min-w-0 max-w-[220px]">
+					<div className="truncate text-[var(--ink)]" title={it.materialName}>
+						{it.materialName}
+					</div>
+					{it.labOrderNumber ? (
+						<DenteBadge tone="info" className="mt-0.5">
+							ЗТЛ: {it.labOrderNumber}
+						</DenteBadge>
+					) : null}
+				</div>
+			),
+		},
+		{
+			key: "shade",
+			header: "Оттенок и партия",
+			render: (it) => (
+				<div>
+					{it.vitaShade ? <span>Шейд: <strong>{it.vitaShade}</strong></span> : "—"}
+					{it.lotNumber ? (
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+							Партия: {it.lotNumber}
+						</div>
+					) : null}
+				</div>
+			),
+		},
+		{
+			key: "warranty",
+			header: "Гарантия",
+			widthClass: "w-[96px]",
+			render: (it) => (
+				<span className="font-mono tabular-nums">
+					{it.customWarrantyMonths ?? calculation.adjustedWarrantyMonths} мес.
+				</span>
+			),
+		},
+		{
+			key: "actions",
+			header: "Действия",
+			align: "right",
+			widthClass: "w-[72px]",
+			render: (it) => (
+				<DenteButton
+					variant="destructive-ghost"
+					size="sm"
+					onClick={() => onRemoveItem(it.id)}
+					title="Удалить позицию"
+					aria-label="Удалить позицию"
+					leftIcon={<Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />}
+				/>
+			),
+		},
+	];
+
 	return (
-		<div className="warranty-card-section">
+		<div className="warranty-card-section space-y-3">
 			<div className="warranty-section-header">
 				<h4>
-					<FileText size={16} />
+					<FileText className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 					Позиции гарантийного сертификата ({items.length}):
 				</h4>
 			</div>
 
-			{items.length === 0 ? (
-				<div style={{ color: "var(--ink-2)", fontSize: "13px", padding: "10px 0" }}>
-					Позиции не добавлены. Выберите зубы и нажмите «Добавить в гарантийный паспорт».
-				</div>
-			) : (
-				<table className="warranty-items-table">
-					<thead>
-						<tr>
-							<th>Зуб</th>
-							<th>Вид работы и код</th>
-							<th>Материал и ЗТЛ</th>
-							<th>Оттенок и LOT (МДЛП)</th>
-							<th>Гарантия</th>
-							<th>Действия</th>
-						</tr>
-					</thead>
-					<tbody>
-						{items.map((it) => (
-							<tr key={it.id}>
-								<td><strong>{it.toothNumber}</strong></td>
-								<td style={{ maxWidth: "200px" }}>
-									<div className="truncate min-w-0" title={it.clinicalWorkTitle}>{it.clinicalWorkTitle}</div>
-									{it.serviceCode804n && (
-										<div className="warranty-804n-badge" title="Код услуги">
-											Код: {it.serviceCode804n}
-										</div>
-									)}
-								</td>
-								<td style={{ maxWidth: "220px" }}>
-									<div className="truncate min-w-0" title={it.materialName}>{it.materialName}</div>
-									{it.labOrderNumber && (
-										<div className="warranty-ztl-badge" title="Номер наряда зуботехнической лаборатории">
-											ЗТЛ: {it.labOrderNumber}
-										</div>
-									)}
-								</td>
-								<td>
-									{it.vitaShade ? <span>Шейд: <strong>{it.vitaShade}</strong></span> : "—"}
-									{it.lotNumber && (
-										<div style={{ fontSize: "11px", color: "var(--ink-2)", marginTop: "2px" }}>
-											Партия/МДЛП: {it.lotNumber}
-										</div>
-									)}
-								</td>
-								<td>{it.customWarrantyMonths ?? calculation.adjustedWarrantyMonths} мес.</td>
-								<td>
-									<button
-										type="button"
-										className="warranty-btn-icon"
-										onClick={() => onRemoveItem(it.id)}
-										title="Удалить позицию"
-									>
-										<Trash2 size={14} />
-									</button>
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			)}
+			<DenteVirtualTable<WarrantyItem>
+				rows={items}
+				columns={columns}
+				getRowKey={(it) => it.id}
+				rowHeightPx={64}
+				containerHeightPx={340}
+				emptyState={
+					<DenteEmptyState
+						icon={<FileText className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
+						title="Позиции не добавлены"
+						description="Выберите зубы и нажмите «Добавить в гарантийный паспорт»."
+					/>
+				}
+				renderMobileCard={(it) => (
+					<div className="space-y-2">
+						<div className="flex items-start justify-between gap-2">
+							<div className="min-w-0">
+								<div className="text-sm font-semibold text-[var(--ink)]">
+									Зуб {it.toothNumber} • {it.clinicalWorkTitle}
+								</div>
+								<div className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+									{it.materialName}
+								</div>
+							</div>
+							<DenteButton
+								variant="destructive-ghost"
+								size="sm"
+								onClick={() => onRemoveItem(it.id)}
+								aria-label="Удалить позицию"
+								leftIcon={<Trash2 className="w-4 h-4" strokeWidth={1.75} />}
+							/>
+						</div>
+						<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+							<DenteBadge tone="success">
+								{it.customWarrantyMonths ?? calculation.adjustedWarrantyMonths} мес.
+							</DenteBadge>
+							{it.vitaShade ? <span>Шейд: {it.vitaShade}</span> : null}
+							{it.labOrderNumber ? <span>ЗТЛ: {it.labOrderNumber}</span> : null}
+						</div>
+					</div>
+				)}
+			/>
 		</div>
 	);
 };

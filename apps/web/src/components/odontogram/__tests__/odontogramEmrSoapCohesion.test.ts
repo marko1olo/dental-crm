@@ -27,6 +27,7 @@ import {
 	toOdontogramToothState,
 	inferProcedureServiceFromStamp,
 } from "../../visit/useVisitEmkToothSync";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { useVisitStore } from "../../../store/visitStore";
 
 const ALL_17_CLINICAL_STATES = [
@@ -89,38 +90,18 @@ describe("Red Team Inquisition: EMR & Odontogram Cohesion", () => {
 	});
 
 	it("dispatchOdontogramSoapAndBundle dispatches events and updates useVisitStore seamlessly", () => {
-		const capturedEvents: Record<string, any[]> = {};
-		const eventNames = [
-			"dente-apply-soap-protocol",
-			"dente-add-services-to-invoice",
-			"dente-update-tooth-state",
-			"dente-odontogram-update",
-		];
-		for (const name of eventNames) {
-			capturedEvents[name] = [];
-		}
-
-		const originalWindow = (globalThis as any).window;
-		const mockEventListeners: Record<string, ((e: any) => void)[]> = {};
-
-		(globalThis as any).window = {
-			dispatchEvent: (event: any) => {
-				const type = event.type || event.name;
-				if (!capturedEvents[type]) capturedEvents[type] = [];
-				capturedEvents[type].push(event.detail);
-				const handlers = mockEventListeners[type] || [];
-				for (const h of handlers) h(event);
-				return true;
-			},
-			addEventListener: (type: string, handler: (e: any) => void) => {
-				if (!mockEventListeners[type]) mockEventListeners[type] = [];
-				mockEventListeners[type].push(handler);
-			},
-			removeEventListener: (type: string, handler: (e: any) => void) => {
-				if (!mockEventListeners[type]) return;
-				mockEventListeners[type] = mockEventListeners[type].filter((h) => h !== handler);
-			},
+		const capturedEvents: Record<string, any[]> = {
+			"soap:apply-protocol": [],
+			"billing:add-services-to-invoice": [],
+			"odontogram:update-tooth": [],
+			"odontogram:update": [],
 		};
+		const unsubs = [
+			onClinicEvent("soap:apply-protocol", (d) => capturedEvents["soap:apply-protocol"]!.push(d)),
+			onClinicEvent("billing:add-services-to-invoice", (d) => capturedEvents["billing:add-services-to-invoice"]!.push(d)),
+			onClinicEvent("odontogram:update-tooth", (d) => capturedEvents["odontogram:update-tooth"]!.push(d)),
+			onClinicEvent("odontogram:update", (d) => capturedEvents["odontogram:update"]!.push(d)),
+		];
 
 		try {
 			// 1. Dispatch Caries on tooth 36
@@ -131,19 +112,19 @@ describe("Red Team Inquisition: EMR & Odontogram Cohesion", () => {
 				patientId: "patient-rt-1",
 			});
 
-			assert.equal(capturedEvents["dente-apply-soap-protocol"]!.length, 1);
-			const soapDetail = capturedEvents["dente-apply-soap-protocol"]![0];
+			assert.equal(capturedEvents["soap:apply-protocol"]!.length, 1);
+			const soapDetail = capturedEvents["soap:apply-protocol"]![0];
 			assert.equal(soapDetail.finding.toothNumber, 36);
 			assert.equal(soapDetail.soap.diagnosisIcd10, "K02.1");
 
-			assert.equal(capturedEvents["dente-add-services-to-invoice"]!.length, 1);
-			const invDetail = capturedEvents["dente-add-services-to-invoice"]![0];
+			assert.equal(capturedEvents["billing:add-services-to-invoice"]!.length, 1);
+			const invDetail = capturedEvents["billing:add-services-to-invoice"]![0];
 			assert.equal(invDetail.bundleId, "caries");
 			assert.equal(invDetail.toothNumber, 36);
 			assert.ok(invDetail.services.length > 0);
 
-			assert.equal(capturedEvents["dente-update-tooth-state"]!.length, 1);
-			assert.equal(capturedEvents["dente-odontogram-update"]!.length, 1);
+			assert.equal(capturedEvents["odontogram:update-tooth"]!.length, 1);
+			assert.equal(capturedEvents["odontogram:update"]!.length, 1);
 
 			// Check useVisitStore synchronization
 			const storeState = useVisitStore.getState();
@@ -154,7 +135,7 @@ describe("Red Team Inquisition: EMR & Odontogram Cohesion", () => {
 			assert.equal(toothRecord.diagnosisIcd10, "K02.1");
 			assert.ok(toothRecord.treatmentPlan?.includes("Препарирование"));
 		} finally {
-			(globalThis as any).window = originalWindow;
+			for (const unsub of unsubs) unsub();
 		}
 	});
 

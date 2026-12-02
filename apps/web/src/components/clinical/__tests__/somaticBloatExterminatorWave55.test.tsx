@@ -13,10 +13,7 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
@@ -26,16 +23,22 @@ import {
 	evaluatePatientSafetyFlags,
 	formatSafetyProfileToDiaryText,
 	isSomaticProfilePhysiologicalNorm,
-	parseSafetyProfileFromText,
 } from "../../patients/safetyMath";
 import { SomaticAnamnesisCard } from "../SomaticAnamnesisCard";
 import { PatientSafetyBanner } from "../../patients/tabs/generalInfo/PatientSafetyBanner";
 import { validatePatientIntakeQuestionnaire } from "../../../documentValidators";
+import { requiredDocumentField } from "../../../documentLogic/documentStateHydrator";
+import {
+	buildConsolidatedAllergyChip,
+	buildConsolidatedSomaticChip,
+} from "../../visit/view/viewStateModules/visitCriticalChipsBuilder";
+import {
+	DENTAL_ALLERGENS,
+	DENTAL_HISTORY_ITEMS,
+	PATIENT_COMPLAINTS_LIST,
+	SOMATIC_STOP_FACTORS,
+} from "../../visit/VisitAnamnesisTab";
 import { executeApplySomaticNormAutonomy } from "../../../VisitView";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const webSrcRoot = path.resolve(__dirname, "../../..");
 
 // Cartoon emoji regex per Mandate 8d item 7
 const CARTOON_EMOJI_REGEX =
@@ -43,35 +46,6 @@ const CARTOON_EMOJI_REGEX =
 
 function hasCartoonEmojis(text: string): boolean {
 	return CARTOON_EMOJI_REGEX.test(text);
-}
-
-function getSomaticCardSource(): string {
-	const filePath = path.join(webSrcRoot, "components/clinical/SomaticAnamnesisCard.tsx");
-	let content = fs.readFileSync(filePath, "utf8");
-	const cardDir = path.join(webSrcRoot, "components/clinical/somaticCard");
-	if (fs.existsSync(cardDir)) {
-		for (const f of fs.readdirSync(cardDir)) {
-			content += `\n${fs.readFileSync(path.join(cardDir, f), "utf8")}`;
-		}
-	}
-	return content;
-}
-
-function getVisitViewSource(): string {
-	const filePath = path.join(webSrcRoot, "VisitView.tsx");
-	let content = fs.readFileSync(filePath, "utf8");
-	const viewDir = path.join(webSrcRoot, "components/visit/view");
-	const scan = (d: string) => {
-		for (const item of fs.readdirSync(d, { withFileTypes: true })) {
-			const p = path.join(d, item.name);
-			if (item.isDirectory() && item.name !== "__tests__") scan(p);
-			else if (item.isFile() && (item.name.endsWith(".tsx") || item.name.endsWith(".ts"))) {
-				content += `\n${fs.readFileSync(p, "utf8")}`;
-			}
-		}
-	};
-	if (fs.existsSync(viewDir)) scan(viewDir);
-	return content;
 }
 
 describe("Wave 55: Somatic & Anamnesis Bloat Exterminator", () => {
@@ -180,103 +154,84 @@ describe("Wave 55: Somatic & Anamnesis Bloat Exterminator", () => {
 	});
 
 	describe("3. Outpatient Dental Context Only & Zero Hospital Inpatient Bloat (Mandate 8i)", () => {
-		it("safetyMath.ts contains zero hospital inpatient bloat fields", () => {
-			const filePath = path.join(webSrcRoot, "components/patients/safetyMath.ts");
-			const content = fs.readFileSync(filePath, "utf8");
+		it("safetyMath profile & evaluatePatientSafetyFlags focus strictly on outpatient dental risks without hospital bloat", () => {
+			const profile = createHealthySomaticNormProfile();
+			const keys = Object.keys(profile);
 
-			assert.strictEqual(
-				content.includes("bloodGroup"),
-				false,
-				"Must not contain bloodGroup (hospital bloat)",
-			);
-			assert.strictEqual(
-				content.includes("rhFactor"),
-				false,
-				"Must not contain rhFactor (hospital bloat)",
-			);
-			assert.strictEqual(
-				content.includes("transfusionHistory"),
-				false,
-				"Must not contain transfusionHistory (hospital bloat)",
-			);
-			assert.strictEqual(
-				content.includes("palliativeCare"),
-				false,
-				"Must not contain palliativeCare (hospital bloat)",
-			);
-			assert.strictEqual(
-				content.includes("kellAntigen"),
-				false,
-				"Must not contain kellAntigen (hospital bloat)",
-			);
+			assert.strictEqual(keys.includes("bloodGroup"), false, "Must not contain bloodGroup (hospital bloat)");
+			assert.strictEqual(keys.includes("rhFactor"), false, "Must not contain rhFactor (hospital bloat)");
+			assert.strictEqual(keys.includes("transfusionHistory"), false, "Must not contain transfusionHistory (hospital bloat)");
+			assert.strictEqual(keys.includes("palliativeCare"), false, "Must not contain palliativeCare (hospital bloat)");
+			assert.strictEqual(keys.includes("kellAntigen"), false, "Must not contain kellAntigen (hospital bloat)");
+
+			const highRiskEval = evaluatePatientSafetyFlags({
+				...profile,
+				hasArticaineAllergy: true,
+				hasPacemakerExs: true,
+				takesAnticoagulants: true,
+				takesBisphosphonates: true,
+				hasDiabetesMellitus: true,
+				pregnancyTrimester: 2,
+			});
+			assert.strictEqual(highRiskEval.hasAnyRisk, true);
+			assert.ok(highRiskEval.criticalBadges.length >= 4);
 		});
 
-		it("SomaticAnamnesisCard contains only outpatient dental pathologies", () => {
-			const content = getSomaticCardSource();
+		it("SomaticAnamnesisCard renders outpatient dental pathologies cleanly via SSR", () => {
+			const html = renderToString(React.createElement(SomaticAnamnesisCard, {}));
 
-			// Positive dental assertions
-			assert.ok(content.includes("hasArticaineAllergy"), "Must include articaine allergy");
-			assert.ok(content.includes("hasPacemakerExs"), "Must include pacemaker check");
-			assert.ok(content.includes("takesAnticoagulants"), "Must include anticoagulants");
-			assert.ok(content.includes("takesBisphosphonates"), "Must include bisphosphonates");
-			assert.ok(content.includes("hasDiabetesMellitus"), "Must include diabetes");
-			assert.ok(content.includes("pregnancyTrimester"), "Must include pregnancy trimester");
+			assert.ok(html.includes('data-testid="somatic-anamnesis-card"'), "Must render somatic-anamnesis-card");
+			assert.ok(html.includes("Артикаин"), "Must include articaine allergy control");
+			assert.ok(html.includes("ЭКС") || html.includes("Кардиостимулятор"), "Must include pacemaker check");
+			assert.ok(html.includes("Антикоагулянты"), "Must include anticoagulants");
+			assert.ok(html.includes("Бисфосфонаты"), "Must include bisphosphonates");
+			assert.ok(html.includes("Сахарный диабет") || html.includes("Диабет"), "Must include diabetes");
+			assert.ok(html.includes("Беременность"), "Must include pregnancy trimester");
 
-			// Negative hospital bloat assertions
-			assert.strictEqual(content.includes("грудь_пальпация"), false);
-			assert.strictEqual(content.includes("койко_день"), false);
-			assert.strictEqual(content.includes("гемотрансфузия"), false);
+			assert.strictEqual(html.includes("грудь_пальпация"), false);
+			assert.strictEqual(html.includes("койко_день"), false);
+			assert.strictEqual(html.includes("гемотрансфузия"), false);
 		});
 	});
 
 	describe("4. Tier 1 Critical Badges & Doctor Autonomy in VisitView (Mandates 8e, 8i)", () => {
-		it("VisitView.tsx calculates activePatientCriticalBadges and renders red alert badges in Tier 1", () => {
-			const content = getVisitViewSource();
+		it("visitCriticalChipsBuilder separates allergy vs somatic critical badges cleanly", () => {
+			const badges = evaluatePatientSafetyFlags({
+				...createHealthySomaticNormProfile(),
+				hasArticaineAllergy: true,
+				hasPacemakerExs: true,
+				takesAnticoagulants: true,
+				hasDiabetesMellitus: true,
+				pregnancyTrimester: 1,
+				takesBisphosphonates: true,
+			}).criticalBadges;
 
-			assert.ok(
-				content.includes("activePatientCriticalBadges"),
-				"VisitView must compute activePatientCriticalBadges",
-			);
-			assert.ok(
-				content.includes("visit-focus-allergy-alert"),
-				"VisitView must render visit-focus-allergy-alert",
-			);
-			assert.ok(
-				content.includes("visit-focus-pacemaker-alert"),
-				"VisitView must support pacemaker badge in Tier 1",
-			);
-			assert.ok(
-				content.includes("visit-focus-anticoagulant-alert"),
-				"VisitView must support anticoagulant badge in Tier 1",
-			);
-			assert.ok(
-				content.includes("visit-focus-diabetes-alert"),
-				"VisitView must support diabetes badge in Tier 1",
-			);
-			assert.ok(
-				content.includes("visit-focus-pregnancy-alert"),
-				"VisitView must support pregnancy badge in Tier 1",
-			);
-			assert.ok(
-				content.includes("visit-focus-bisphosphonates-alert"),
-				"VisitView must support bisphosphonates badge in Tier 1",
-			);
+			const allergyChip = buildConsolidatedAllergyChip({ allergies: "Лидокаин" }, badges);
+			const somaticChip = buildConsolidatedSomaticChip(badges);
+
+			assert.ok(allergyChip && allergyChip.includes("Аллергия:"));
+			assert.ok(somaticChip && somaticChip.includes("Риск:"));
+			assert.strictEqual(allergyChip.includes("ЭКС"), false, "Allergy chip must not absorb somatic pacemaker flag");
+			assert.strictEqual(somaticChip.includes("Лидокаин"), false, "Somatic chip must not absorb drug allergy");
 		});
 
-		it("VisitView.tsx preserves 1-click somatic norm button in toolbar", () => {
-			const content = getVisitViewSource();
-
-			assert.ok(
-				content.includes('data-testid="btn-somatic-norm-one-click"'),
-				"VisitView toolbar must contain btn-somatic-norm-one-click",
+		it("PatientSafetyBanner renders 1-click somatic norm button in full mode", () => {
+			const html = renderToString(
+				React.createElement(PatientSafetyBanner, {
+					currentProfile: createHealthySomaticNormProfile(),
+					mode: "full",
+					onToggleAllergy: () => {},
+				}),
 			);
+
+			assert.ok(html.includes('data-testid="btn-somatic-healthy-norm"'), "PatientSafetyBanner must render btn-somatic-healthy-norm");
+			assert.ok(html.includes('data-testid="somatic-anamnesis-card"'), "Full mode must embed SomaticAnamnesisCard");
 		});
 	});
 
 	describe("5. Document Validation Autonomy & Zero Disabled Buttons (Mandate 8e)", () => {
 		it("validatePatientIntakeQuestionnaire does not block document generation on intakeAccuracyConfirmed", () => {
-			// Fake DocumentState satisfying string fields
-			const fakeState: any = {
+			const intakeState: Parameters<typeof validatePatientIntakeQuestionnaire>[0] = {
 				intakeChiefComplaint: "Первичный осмотр",
 				intakeAllergyStatus: "Аллергии отрицает",
 				intakeCurrentMedications: "Не принимает",
@@ -284,11 +239,11 @@ describe("Wave 55: Somatic & Anamnesis Bloat Exterminator", () => {
 				intakeAnticoagulants: "Не принимает",
 				intakeInfectiousRiskNotes: "Инфекционные риски отрицает",
 				intakeCardioEndocrineNotes: "Соматически здоров",
-				intakeAccuracyConfirmed: false, // Even if false, must NOT block!
-				requiredDocumentField: (_val: string, _field: string) => null,
+				intakeAccuracyConfirmed: false,
+				requiredDocumentField,
 			};
 
-			const result = validatePatientIntakeQuestionnaire(fakeState);
+			const result = validatePatientIntakeQuestionnaire(intakeState);
 			assert.strictEqual(
 				result,
 				null,
@@ -296,57 +251,61 @@ describe("Wave 55: Somatic & Anamnesis Bloat Exterminator", () => {
 			);
 		});
 
-		it("PatientSafetyBanner and SomaticAnamnesisCard have 0 disabled buttons", () => {
-			const bannerPath = path.join(
-				webSrcRoot,
-				"components/patients/tabs/generalInfo/PatientSafetyBanner.tsx",
+		it("PatientSafetyBanner and SomaticAnamnesisCard render 0 disabled buttons", () => {
+			const bannerHtml = renderToString(
+				React.createElement(PatientSafetyBanner, {
+					currentProfile: createHealthySomaticNormProfile(),
+					mode: "full",
+					onToggleAllergy: () => {},
+				}),
 			);
-			const bannerSource = fs.readFileSync(bannerPath, "utf8");
+			const cardHtml = renderToString(React.createElement(SomaticAnamnesisCard, {}));
 
 			assert.strictEqual(
-				bannerSource.includes("disabled={true}"),
+				/disabled\s*=|disabled[\s>]/i.test(bannerHtml),
 				false,
-				"PatientSafetyBanner must never hardcode disabled={true}",
+				"PatientSafetyBanner must render 0 disabled controls",
 			);
-
-			const somaticCardSource = getSomaticCardSource();
-
 			assert.strictEqual(
-				somaticCardSource.includes("disabled={true}"),
+				/disabled\s*=|disabled[\s>]/i.test(cardHtml),
 				false,
-				"SomaticAnamnesisCard must never hardcode disabled={true}",
+				"SomaticAnamnesisCard must render 0 disabled controls",
 			);
 		});
 	});
 
 	describe("6. Sanctity of Medical Records & Zero Cartoon Emojis (Mandate 8d item 7)", () => {
-		it("safetyMath.ts contains zero cartoon emojis", () => {
-			const content = fs.readFileSync(
-				path.join(webSrcRoot, "components/patients/safetyMath.ts"),
-				"utf8",
-			);
-			assert.strictEqual(hasCartoonEmojis(content), false);
+		it("formatSafetyProfileToDiaryText contains zero cartoon emojis", () => {
+			const text = formatSafetyProfileToDiaryText(createHealthySomaticNormProfile());
+			assert.strictEqual(hasCartoonEmojis(text), false);
+			assert.ok(text.includes("Соматически здоров"));
 		});
 
-		it("SomaticAnamnesisCard.tsx contains zero cartoon emojis", () => {
-			const content = getSomaticCardSource();
-			assert.strictEqual(hasCartoonEmojis(content), false);
+		it("SomaticAnamnesisCard rendered markup contains zero cartoon emojis", () => {
+			const html = renderToString(React.createElement(SomaticAnamnesisCard, {}));
+			assert.strictEqual(hasCartoonEmojis(html), false);
 		});
 
-		it("PatientSafetyBanner.tsx contains zero cartoon emojis", () => {
-			const content = fs.readFileSync(
-				path.join(webSrcRoot, "components/patients/tabs/generalInfo/PatientSafetyBanner.tsx"),
-				"utf8",
+		it("PatientSafetyBanner rendered markup contains zero cartoon emojis", () => {
+			const html = renderToString(
+				React.createElement(PatientSafetyBanner, {
+					currentProfile: createHealthySomaticNormProfile(),
+					mode: "full",
+					onToggleAllergy: () => {},
+				}),
 			);
-			assert.strictEqual(hasCartoonEmojis(content), false);
+			assert.strictEqual(hasCartoonEmojis(html), false);
 		});
 
-		it("VisitAnamnesisTab.tsx contains zero cartoon emojis", () => {
-			const content = fs.readFileSync(
-				path.join(webSrcRoot, "components/visit/VisitAnamnesisTab.tsx"),
-				"utf8",
-			);
-			assert.strictEqual(hasCartoonEmojis(content), false);
+		it("VisitAnamnesisTab clinical dictionaries contain zero cartoon emojis", () => {
+			const combined = [
+				...DENTAL_ALLERGENS.map((x) => `${x.label} ${x.value}`),
+				...SOMATIC_STOP_FACTORS.map((x) => `${x.label} ${x.key}`),
+				...DENTAL_HISTORY_ITEMS.map((x) => `${x.label} ${x.key}`),
+				...PATIENT_COMPLAINTS_LIST,
+			].join(" ");
+			assert.ok(DENTAL_ALLERGENS.length > 0 && SOMATIC_STOP_FACTORS.length > 0);
+			assert.strictEqual(hasCartoonEmojis(combined), false);
 		});
 	});
 });

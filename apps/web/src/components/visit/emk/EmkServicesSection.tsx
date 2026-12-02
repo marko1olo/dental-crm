@@ -12,6 +12,7 @@ import { VisitServiceBillingWidget } from "../VisitServiceBillingWidget";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 type LiveCatalogItemLike = ServiceCatalogItem & {
 	code804n?: string;
@@ -163,23 +164,27 @@ export function EmkServicesSection({
 				</summary>
 				<div className="py-2.5 px-1 flex flex-col gap-2.5 border-t border-[var(--line)]/50">
 					<div className="flex items-center justify-between gap-2 flex-wrap">
-						<span className="text-xs text-[var(--muted)]">Быстрое добавление услуг в дневник приёма:</span>
-						<button
+						<span className="text-xs text-[var(--ink-muted)]">Быстрое добавление услуг в дневник приёма:</span>
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={onOpenPriceSearchModal}
 							className="primary-button"
 							data-testid="btn-open-price-search-treatment-plan"
 						>
-							<Search size={14} />
+							<Search className="w-3.5 h-3.5 shrink-0" />
 							<span>+ Каталог прайса</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					<div className="dente-filter-chips">
 						{defaultPriceServices.map((srv) => (
-							<button
+							<DenteButton
 								key={srv.id}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => handleAddServiceToPlan(srv)}
 								className="dente-filter-chip"
 								title={`Добавить «${srv.title}» (${srv.basePriceRub.toLocaleString("ru-RU")} ₽) в протокол`}
@@ -190,7 +195,7 @@ export function EmkServicesSection({
 								<span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--ok-bg)] text-[var(--ok-fg)] font-bold">
 									{srv.basePriceRub.toLocaleString("ru-RU")} ₽
 								</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 
@@ -201,27 +206,29 @@ export function EmkServicesSection({
 								<Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
 								Стандартные клинические пакеты:
 							</span>
-							<span className="text-[10px] text-[var(--muted)]">Каталог услуг</span>
+							<span className="text-[10px] text-[var(--ink-muted)]">Каталог услуг</span>
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
 							{resolvedClinicalBundles.map((bundle) => (
-								<button
+								<DenteButton
 									key={bundle.id}
 									type="button"
+									variant="secondary"
+									size="md"
 									onClick={() => handleAddBundleToPlan(bundle)}
-									className="flex items-center justify-between p-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--teal)] hover:bg-[var(--paper-soft)] active:scale-98 transition-all cursor-pointer text-left shadow-2xs touch-manipulation group"
+									className="h-auto justify-between p-2 hover:border-[var(--teal)] hover:bg-[var(--paper-soft)] text-left shadow-2xs touch-manipulation group"
 									data-testid={`clinical-bundle-btn-${bundle.id}`}
 								>
 									<div className="flex flex-col min-w-0 pr-1">
 										<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--teal-dark)] dark:group-hover:text-[var(--teal)] truncate">
 											{bundle.shortLabel}
 										</span>
-										<span className="text-[10px] text-[var(--muted)] truncate">{bundle.badge}</span>
+										<span className="text-[10px] text-[var(--ink-muted)] truncate">{bundle.badge}</span>
 									</div>
 									<span className="text-xs font-bold font-mono px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--teal-dark)] dark:text-[var(--teal)] shrink-0">
 										{bundle.totalPriceRub.toLocaleString("ru-RU")} ₽
 									</span>
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>

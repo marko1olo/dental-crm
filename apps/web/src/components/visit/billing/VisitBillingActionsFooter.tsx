@@ -8,6 +8,7 @@ import React from "react";
 import { Check, Printer, ShieldCheck, CreditCard } from "lucide-react";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile.js";
 import type { VisitBillingTotals } from "../visitBillingTypes.js";
+import { DenteButton } from "../../ui";
 
 export interface VisitBillingActionsFooterProps {
 	isSaving: boolean;
@@ -38,70 +39,80 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 	const showDmsAttach = !readOnly && (Boolean(flags?.hasInsuranceCoPay) || effectiveDmsCoverage > 0);
 
 	return (
-		<div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[var(--line,#e2e8f0)]">
+		<div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[var(--line)]">
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onSave}
 					title={isSaving ? "Идет сохранение расчёта визита..." : "Сохранить позиции услуг и цены визита"}
-					className="h-9 px-4 rounded-xl bg-[var(--paper,#ffffff)] hover:bg-[var(--line,#e2e8f0)] border border-[var(--line,#e2e8f0)] text-xs font-bold text-[var(--ink,#0f172a)] cursor-pointer transition-all flex items-center gap-1.5"
+					className="rounded-xl font-bold"
 					data-testid="btn-save-visit-billing"
 				>
-					<Check size={14} className="text-emerald-600" />
+					<Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
 					<span>{isSaving ? "Сохранение..." : "Сохранить расчёт"}</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onPrintEstimate}
 					title="Распечатать смету оказанных стоматологических услуг"
-					className="h-9 px-4 rounded-xl bg-[var(--paper,#ffffff)] hover:bg-[var(--line,#e2e8f0)] border border-[var(--line,#e2e8f0)] text-xs font-bold text-[var(--ink,#0f172a)] cursor-pointer transition-all flex items-center gap-1.5"
+					className="rounded-xl font-bold"
 					data-testid="btn-print-visit-billing-estimate"
 				>
-					<Printer size={14} className="text-[var(--teal,var(--brand-primary,#0d9488))]" />
+					<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--teal,var(--brand-primary,#0d9488))]" />
 					<span>Печать сметы</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
 				{effectiveDmsCoverage > 0 ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onOpenDmsModal}
-						className="h-9 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-500/30 text-teal-800 dark:text-teal-300 text-xs font-semibold flex items-center gap-1.5 shadow-2xs hover:bg-teal-100 dark:hover:bg-teal-900/50 cursor-pointer transition-all"
+						className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border-teal-500/30 text-teal-800 dark:text-teal-300 shadow-2xs hover:bg-teal-100 dark:hover:bg-teal-900/50"
 						data-testid="badge-visit-dms-coverage"
 						title={`Гарантийное письмо № ${effectiveDmsNumber || ""} (${effectiveDmsInsurer || ""}) — нажмите для просмотра или изменения`}
 					>
-						<ShieldCheck size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
+						<ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 						<span>ДМС: {effectiveDmsInsurer || "ГП"} ({effectiveDmsCoverage.toLocaleString("ru-RU")} ₽)</span>
-					</button>
+					</DenteButton>
 				) : showDmsAttach ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onOpenDmsModal}
-						className="h-9 px-3 rounded-xl bg-[var(--paper,#ffffff)] hover:bg-[var(--line,#e2e8f0)] border border-[var(--line,#e2e8f0)] text-xs font-bold text-[var(--ink,#0f172a)] cursor-pointer transition-all flex items-center gap-1.5"
+						className="rounded-xl font-bold"
 						data-testid="btn-attach-visit-dms"
 						title="Прикрепить или согласовать гарантийное письмо ДМС для пациента без перезагрузки визита"
 					>
-						<ShieldCheck size={14} className="text-teal-600" />
+						<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-teal-600" />
 						<span>+ ДМС / Полис</span>
-					</button>
+					</DenteButton>
 				) : null}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					onClick={onOpenPaymentModal}
 					title={totals.isWarranty100 ? "Закрыть визит по 100% гарантии (0 ₽)" : `Перейти к оплате ${totals.totalDueRub.toLocaleString("ru-RU")} ₽ в кассу`}
-					className={`h-9 px-5 rounded-xl text-white text-xs font-bold cursor-pointer transition-all flex items-center gap-2 shadow-sm ${totals.isWarranty100 ? "bg-emerald-600 hover:bg-emerald-700" : "bg-teal-600 hover:bg-teal-700"}`}
+					className={`px-5 rounded-xl font-bold shadow-sm ${totals.isWarranty100 ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
 					data-testid="btn-open-payment-modal"
 					data-tour="cashier-pay"
 				>
 					{totals.isWarranty100 ? (
-						<><ShieldCheck size={16} /><span>Закрыть по гарантии (0 ₽)</span></>
+						<><ShieldCheck className="w-4 h-4 shrink-0" /><span>Закрыть по гарантии (0 ₽)</span></>
 					) : (
-						<><CreditCard size={16} /><span>Оплатить в кассу ({totals.totalDueRub.toLocaleString("ru-RU")} ₽)</span></>
+						<><CreditCard className="w-4 h-4 shrink-0" /><span>Оплатить в кассу ({totals.totalDueRub.toLocaleString("ru-RU")} ₽)</span></>
 					)}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

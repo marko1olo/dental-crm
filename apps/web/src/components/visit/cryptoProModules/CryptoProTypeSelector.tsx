@@ -1,3 +1,5 @@
+import { DenteButton } from "../../ui";
+
 export interface CryptoProTypeSelectorProps {
 	signatureType: "crypto" | "pin";
 	setSignatureType: (type: "crypto" | "pin") => void;
@@ -17,8 +19,10 @@ export function CryptoProTypeSelector({
 }: CryptoProTypeSelectorProps) {
 	return (
 		<div className="flex gap-2 mb-6 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="md"
 				disabled={lockInProgress}
 				onClick={() => {
 					setSignatureType("crypto");
@@ -26,30 +30,32 @@ export function CryptoProTypeSelector({
 					setPinCode("");
 					loadCertificates();
 				}}
-				className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-colors disabled:opacity-60 cursor-pointer min-h-[40px] ${
+				className={`flex-1 font-semibold min-h-[40px] ${
 					signatureType === "crypto"
 						? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xs"
-						: "text-[var(--muted)] hover:text-[var(--ink)]"
+						: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
 			>
 				КриптоПро / Рутокен (УКЭП)
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="md"
 				disabled={lockInProgress}
 				onClick={() => {
 					setSignatureType("pin");
 					setFailureText(null);
 					setPinCode("");
 				}}
-				className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-colors disabled:opacity-60 cursor-pointer min-h-[40px] ${
+				className={`flex-1 font-semibold min-h-[40px] ${
 					signatureType === "pin"
 						? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xs"
-						: "text-[var(--muted)] hover:text-[var(--ink)]"
+						: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
 			>
 				Внутренняя отметка (черновик)
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

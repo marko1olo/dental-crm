@@ -1,4 +1,5 @@
 import { Calculator, FileText, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface VisitHeaderMoreActionsPrintFinanceItemsProps {
 	onCloseMenu: () => void;
@@ -15,55 +16,61 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 }: VisitHeaderMoreActionsPrintFinanceItemsProps) {
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					handlePrintCompletedActFast();
 				}}
 				data-testid="visit-more-action-print-act"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<FileText className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold">Печать Акта выполненных работ</span>
-					<span className="text-[10px] text-[var(--muted)]">Реестр оказанных медицинских услуг</span>
-				</div>
-			</button>
-			<button
+					<span className="text-[10px] font-normal text-[var(--muted)]">Реестр оказанных медицинских услуг</span>
+				</span>
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					handlePrintEstimateFast();
 				}}
 				data-testid="visit-more-action-print-estimate"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<Calculator className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold">Печать Сметы и плана лечения</span>
-					<span className="text-[10px] text-[var(--muted)]">Финансовый расчёт и гарантийные сроки</span>
-				</div>
-			</button>
+					<span className="text-[10px] font-normal text-[var(--muted)]">Финансовый расчёт и гарантийные сроки</span>
+				</span>
+			</DenteButton>
 			{setIsWarrantyModalOpen && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						onCloseMenu();
 						setIsWarrantyModalOpen(true);
 					}}
 					data-testid="visit-more-action-warranty-passport"
-					className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+					className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 					role="menuitem"
 				>
 					<ShieldCheck className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-					<div className="flex flex-col">
+					<span className="flex flex-col">
 						<span className="font-semibold">Гарантийный паспорт</span>
-						<span className="text-[10px] text-[var(--muted)]">Оформить гарантию на лечение</span>
-					</div>
-				</button>
+						<span className="text-[10px] font-normal text-[var(--muted)]">Оформить гарантию на лечение</span>
+					</span>
+				</DenteButton>
 			)}
 		</>
 	);

@@ -5,6 +5,7 @@ import {
 	PRICE_UNKNOWN_TEXT,
 	type ParsedCompletedServiceLine,
 } from "./completedServicesPlan";
+import { DenteButton } from "../ui";
 
 export interface CompletedServicesListProps {
 	completedLinesList: readonly (ParsedCompletedServiceLine | null)[];
@@ -20,8 +21,8 @@ export const CompletedServicesList: React.FC<CompletedServicesListProps> = ({
 	if (completedLinesList.length === 0) return null;
 
 	return (
-		<div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800">
-			<div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
+		<div className="mt-3 pt-2.5 border-t border-[var(--line)]">
+			<div className="text-xs font-semibold text-[var(--ink)] mb-1.5 flex items-center justify-between">
 				<span>
 					Выполнено в этом приёме ({completedLinesList.length}):
 				</span>
@@ -35,7 +36,7 @@ export const CompletedServicesList: React.FC<CompletedServicesListProps> = ({
 					return (
 						<div
 							key={`${entry.rawLine}-${idx}`}
-							className="flex items-center justify-between gap-2 px-2 py-1 rounded-md bg-slate-50 dark:bg-slate-800/40 text-xs border border-slate-100 dark:border-slate-800 min-h-[32px] sm:h-[34px]"
+							className="flex items-center justify-between gap-2 px-2 py-1 rounded-md bg-[var(--paper-soft)] text-xs border border-[var(--line)] min-h-[32px] sm:h-[34px]"
 						>
 							<div className="flex items-center gap-2 flex-1 min-w-0">
 								<Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -44,39 +45,41 @@ export const CompletedServicesList: React.FC<CompletedServicesListProps> = ({
 										{entry.toothCode.includes(",") ? `Зубы ${entry.toothCode}:` : `Зуб ${entry.toothCode}:`}
 									</span>
 								) : (
-									<span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-200/60 dark:bg-slate-800">
+									<span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--line)]">
 										Общая
 									</span>
 								)}
 								<span className="truncate flex-1">
-									<span className="font-medium text-slate-900 dark:text-slate-100 mr-1.5">{entry.title}</span>
+									<span className="font-medium text-[var(--ink)] mr-1.5">{entry.title}</span>
 									{entry.code804n && (
-										<span className="font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+										<span className="font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
 											[{entry.code804n}]
 										</span>
 									)}
 									{entry.quantity > 1 && (
-										<span className="text-slate-500 ml-1 text-[10px]">
+										<span className="text-[var(--ink-muted)] ml-1 text-[10px]">
 											× {entry.quantity} шт.
 										</span>
 									)}
 								</span>
 							</div>
 							<div className="flex items-center gap-1.5 shrink-0">
-								<span className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+								<span className="font-mono text-xs font-semibold text-[var(--ink)]">
 									{entry.priceRub === null
 										? PRICE_UNKNOWN_TEXT
 										: money(entry.priceRub)}
 								</span>
-								<button
+								<DenteButton
 									type="button"
+									variant="destructive-ghost"
+									size="sm"
 									onClick={() => onRemoveCompletedLine(entry.rawLine)}
-									className="min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] sm:w-7 sm:h-7 flex items-center justify-center text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded transition-colors"
+									className="max-sm:w-11 max-sm:h-11 sm:w-7 sm:h-7 px-0 text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
 									title="Удалить из выполненного"
 									aria-label={`Удалить выполненную услугу ${entry.title}`}
 								>
-									<Trash2 className="w-3.5 h-3.5" />
-								</button>
+									<Trash2 className="w-3.5 h-3.5 shrink-0" />
+								</DenteButton>
 							</div>
 						</div>
 					);

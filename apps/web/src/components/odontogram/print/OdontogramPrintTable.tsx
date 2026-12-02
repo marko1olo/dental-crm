@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import {
 	TOOTH_STATE_LABELS,
 	type ToothData,
@@ -45,7 +46,7 @@ export const OdontogramPrintTable: React.FC<OdontogramPrintTableProps> = ({ teet
 			</div>
 
 			<div>
-				<h3 className="font-bold text-[var(--ink)] print:text-slate-900 mb-1.5 text-[11px] tracking-wide">
+				<h3 className="font-bold text-[var(--ink)] print:text-slate-900 mb-1.5 text-xs tracking-wide">
 					Таблица выявленных патологий и анатомический статус:
 				</h3>
 				{pathologyTeeth.length === 0 ? (
@@ -53,35 +54,51 @@ export const OdontogramPrintTable: React.FC<OdontogramPrintTableProps> = ({ teet
 						Все зубы зубного ряда интактны (клинически здоровы, патологий не выявлено).
 					</div>
 				) : (
-					<table className="w-full border-collapse text-left text-xs border border-[var(--line)] print:border-slate-300">
-						<thead>
-							<tr className="bg-[var(--paper-soft)] print:bg-slate-100 border-b border-[var(--line)] print:border-slate-300 text-[var(--ink)] print:text-slate-900 font-bold">
-								<th className="py-1.5 px-2 border-r border-[var(--line)] print:border-slate-300 w-16 text-center">Зуб</th>
-								<th className="py-1.5 px-2 border-r border-[var(--line)] print:border-slate-300">Народное / Обиходное название</th>
-								<th className="py-1.5 px-2 border-r border-[var(--line)] print:border-slate-300">Анатомическое название</th>
-								<th className="py-1.5 px-2 border-r border-[var(--line)] print:border-slate-300">Поверхности</th>
-								<th className="py-1.5 px-2">Клинический статус / Диагноз</th>
-							</tr>
-						</thead>
-						<tbody>
-							{pathologyTeeth.map((t) => {
-								const folkAndAnat = getToothFolkAndAnatomicalNameRu(t.toothNumber);
-								const anatName = getToothAnatomicalNameRu(t.toothNumber);
-								const surfacesStr = t.surfaces && t.surfaces.length > 0 ? t.surfaces.join(", ") : "—";
-								return (
-									<tr key={t.toothNumber} className="border-b border-[var(--line)] print:border-slate-200 even:bg-[var(--paper-soft)]/60 print:even:bg-slate-50">
-										<td className="py-1.5 px-2 font-mono font-bold text-center border-r border-[var(--line)] print:border-slate-200">{t.toothNumber}</td>
-										<td className="py-1.5 px-2 font-medium border-r border-[var(--line)] print:border-slate-200">{folkAndAnat}</td>
-										<td className="py-1.5 px-2 text-[var(--ink-2)] print:text-slate-700 border-r border-[var(--line)] print:border-slate-200">{anatName}</td>
-										<td className="py-1.5 px-2 text-[var(--ink-muted)] print:text-slate-600 border-r border-[var(--line)] print:border-slate-200">{surfacesStr}</td>
-										<td className="py-1.5 px-2 font-bold text-[var(--ink)] print:text-slate-900">
-											{TOOTH_STATE_LABELS[t.state as ToothState] || t.state}
-										</td>
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
+					<DenteVirtualTable
+						rows={pathologyTeeth}
+						getRowKey={(t) => String(t.toothNumber)}
+						rowHeightPx={40}
+						containerHeightPx={1800}
+						className="print:border-slate-300"
+						ariaLabel="Таблица выявленных патологий и анатомический статус"
+						columns={[
+							{
+								key: "toothNumber",
+								header: "Зуб",
+								align: "center",
+								widthClass: "w-16",
+								render: (t) => <span className="font-mono font-bold">{t.toothNumber}</span>,
+							},
+							{
+								key: "folkName",
+								header: "Обиходное название",
+								render: (t) => <span className="font-medium">{getToothFolkAndAnatomicalNameRu(t.toothNumber)}</span>,
+							},
+							{
+								key: "anatName",
+								header: "Анатомическое название",
+								render: (t) => <span className="text-[var(--ink-2)] print:text-slate-700">{getToothAnatomicalNameRu(t.toothNumber)}</span>,
+							},
+							{
+								key: "surfaces",
+								header: "Поверхности",
+								render: (t) => (
+									<span className="text-[var(--ink-muted)] print:text-slate-600">
+										{t.surfaces && t.surfaces.length > 0 ? t.surfaces.join(", ") : "—"}
+									</span>
+								),
+							},
+							{
+								key: "state",
+								header: "Клинический статус",
+								render: (t) => (
+									<span className="font-bold text-[var(--ink)] print:text-slate-900">
+										{TOOTH_STATE_LABELS[t.state as ToothState] || t.state}
+									</span>
+								),
+							},
+						]}
+					/>
 				)}
 			</div>
 		</div>

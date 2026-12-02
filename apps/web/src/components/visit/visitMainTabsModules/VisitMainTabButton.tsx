@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { TabItemConfig, VisitSubViewTab } from "./visitMainTabDefinitions";
 
 export interface VisitMainTabButtonProps {
@@ -10,19 +11,17 @@ export interface VisitMainTabButtonProps {
 export function VisitMainTabButton({ tab, isActive, onSelect }: VisitMainTabButtonProps) {
 	const Icon = tab.icon;
 	return (
-		<button
+		<DenteButton
 			type="button"
 			role="tab"
+			variant={isActive ? "primary" : "secondary"}
+			size="sm"
 			data-testid={tab.testId}
 			aria-selected={isActive}
-			className={`secondary-button shrink-0 whitespace-nowrap text-xs sm:text-sm px-2 sm:px-3 py-1 ${tab.minHeightClass || "min-h-[38px] sm:min-h-[32px] h-9 sm:h-8"} inline-flex items-center justify-center gap-1 sm:gap-1.5 touch-manipulation focus:ring-2 focus:ring-[var(--teal,var(--brand-primary))] focus:outline-none transition-colors ${isActive ? "active" : ""}`}
-			style={{
-				background: isActive ? "var(--teal-dark)" : undefined,
-				color: isActive ? "var(--on-teal)" : undefined,
-			}}
+			className={`shrink-0 whitespace-nowrap ${tab.minHeightClass || "max-md:min-h-[38px] sm:h-8"} ${isActive ? "active" : ""}`}
 			onClick={() => onSelect(tab.id)}
 		>
-			<Icon size={14} className="shrink-0" />
+			<Icon className="w-3.5 h-3.5 shrink-0" />
 			<span className="whitespace-nowrap flex-shrink-0 min-w-max">
 				{tab.shortLabel === tab.fullLabel ? (
 					tab.shortLabel
@@ -33,6 +32,6 @@ export function VisitMainTabButton({ tab, isActive, onSelect }: VisitMainTabButt
 					</>
 				)}
 			</span>
-		</button>
+		</DenteButton>
 	);
 }

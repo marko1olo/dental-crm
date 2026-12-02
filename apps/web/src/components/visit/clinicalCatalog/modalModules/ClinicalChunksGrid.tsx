@@ -1,5 +1,6 @@
 import { Zap } from "lucide-react";
 import type { ClinicalChunk1142 } from "../clinicalProtocolsCatalog";
+import { DenteButton } from "../../../ui";
 
 export interface ClinicalChunksGridProps {
 	filteredChunks: readonly ClinicalChunk1142[];
@@ -52,15 +53,17 @@ export function ClinicalChunksGrid({
 						</div>
 
 						<div className="pt-2 border-t border-[var(--glass-border)] mt-auto">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onApplySingleChunk(chunk)}
-								className="w-full h-8 px-3 rounded-lg text-xs font-bold bg-[var(--teal-soft)] hover:bg-[var(--teal-fill)] hover:text-[var(--on-teal)] text-[var(--teal-dark)] transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98]"
+								className="w-full font-bold bg-[var(--teal-soft)] hover:bg-[var(--teal-fill)] hover:text-[var(--on-teal)] text-[var(--teal-dark)] border-transparent"
 								title="Вставить блок в соответствующий раздел карты"
 							>
-								<Zap size={13} />
+								<Zap className="w-3.5 h-3.5 shrink-0" />
 								<span>Вставить в дневник</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				))}
@@ -68,13 +71,15 @@ export function ClinicalChunksGrid({
 
 			{filteredChunks.length > paginatedChunks.length && (
 				<div className="text-center pt-4">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onShowMore}
-						className="h-8 px-4 rounded-lg text-xs font-bold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] transition-colors cursor-pointer"
+						className="px-4 font-bold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 					>
 						Показать ещё {Math.min(pageSize, filteredChunks.length - paginatedChunks.length)} из {filteredChunks.length}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</>

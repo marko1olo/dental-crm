@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { AUTHED_API_FILE_FAILURE } from "../../../lib/authedApiFile";
 import { requestFailureCause } from "../../../lib/panelStateText";
+import { DenteButton } from "../../ui";
 import type {
 	Attachment,
 	AttachmentsLoadState,
@@ -89,8 +90,10 @@ export function VisitDiaryPhotoThumbnailGrid({
 									/>
 
 									<div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 text-white">
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={() =>
 												onZoomChange({
 													id: att.id,
@@ -98,14 +101,17 @@ export function VisitDiaryPhotoThumbnailGrid({
 													name: att.name,
 												})
 											}
-											className="cursor-pointer p-2 rounded-lg bg-black/60 hover:bg-black/80 text-white transition-colors"
+											className="w-8 h-8 px-0 rounded-lg bg-black/60 hover:bg-black/80 text-white"
 											title="Увеличить снимок на весь экран"
+											aria-label="Увеличить снимок на весь экран"
 										>
-											<Search className="w-4 h-4 drop-shadow-md" />
-										</button>
+											<Search className="w-4 h-4 shrink-0 drop-shadow-md" />
+										</DenteButton>
 										{onDsdPhotoOpen && (
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												onClick={() =>
 													onDsdPhotoOpen({
 														id: att.id,
@@ -113,12 +119,13 @@ export function VisitDiaryPhotoThumbnailGrid({
 														name: att.name,
 													})
 												}
-												className="cursor-pointer p-2 rounded-lg bg-teal-600/80 hover:bg-teal-600 text-white transition-colors"
+												className="w-8 h-8 px-0 rounded-lg bg-teal-600/80 hover:bg-teal-600 text-white"
 												title="DSD: Анализ эстетики улыбки для этого фото"
+												aria-label="Анализ эстетики улыбки"
 												data-testid={`btn-dsd-photo-${att.id}`}
 											>
-												<Sparkles className="w-4 h-4 text-teal-200" />
-											</button>
+												<Sparkles className="w-4 h-4 shrink-0 text-teal-200" />
+											</DenteButton>
 										)}
 									</div>
 
@@ -126,35 +133,42 @@ export function VisitDiaryPhotoThumbnailGrid({
 										<div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
 											{isConfirmingDelete ? (
 												<div className="flex items-center gap-1 bg-black/80 rounded-md p-1 shadow-md">
-													<button
+													<DenteButton
 														type="button"
+														variant="destructive"
+														size="sm"
 														onClick={() => {
 															onDeletePhoto(att.id);
 															setConfirmDeleteId(null);
 														}}
-														className="cursor-pointer text-[10px] bg-[var(--bad-fg)] hover:opacity-90 text-white px-1.5 py-0.5 rounded"
+														className="h-5 min-h-0 px-1.5 text-[10px] rounded"
 														title="Подтвердить удаление"
 													>
 														Да
-													</button>
-													<button
+													</DenteButton>
+													<DenteButton
 														type="button"
+														variant="secondary"
+														size="sm"
 														onClick={() => setConfirmDeleteId(null)}
-														className="cursor-pointer text-[10px] bg-[var(--paper-strong)] text-[var(--ink)] px-1.5 py-0.5 rounded"
+														className="h-5 min-h-0 px-1.5 text-[10px] rounded"
 														title="Отмена"
 													>
 														Нет
-													</button>
+													</DenteButton>
 												</div>
 											) : (
-												<button
+												<DenteButton
 													type="button"
+													variant="ghost"
+													size="sm"
 													onClick={() => setConfirmDeleteId(att.id)}
-													className="cursor-pointer p-1.5 rounded-md bg-black/60 hover:bg-[var(--bad-fg)] text-white transition-colors"
+													className="w-6 h-6 min-h-0 px-0 rounded-md bg-black/60 hover:bg-[var(--bad-fg)] text-white"
 													title="Удалить фото из дневника (с защитой от случайного клика)"
+													aria-label="Удалить фото из дневника"
 												>
-													<Trash2 className="w-3.5 h-3.5" />
-												</button>
+													<Trash2 className="w-3.5 h-3.5 shrink-0" />
+												</DenteButton>
 											)}
 										</div>
 									)}
@@ -162,13 +176,15 @@ export function VisitDiaryPhotoThumbnailGrid({
 
 								{/* Бейдж и переключатель "В карту приёма" с тач-таргетом */}
 								<div className="p-1.5 bg-[var(--paper)] border-t border-[var(--line)]">
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => onTogglePrint(att.id)}
-										className={`cursor-pointer w-full text-[11px] py-1 px-1 rounded flex items-center justify-between gap-1 transition-colors min-h-[32px] ${
+										className={`w-full text-[11px] py-1 px-1 justify-between gap-1 ${
 											isSelectedForPrint
 												? "bg-[var(--paper-strong)] text-[var(--ink)] font-medium"
-												: "text-[var(--muted)] hover:bg-[var(--paper-soft)]"
+												: "text-[var(--muted)]"
 										}`}
 										title="Включать ли данный снимок в печать медицинской карты приёма"
 									>
@@ -181,7 +197,7 @@ export function VisitDiaryPhotoThumbnailGrid({
 										) : (
 											<Square className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
 										)}
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 						);
@@ -196,10 +212,11 @@ export function VisitDiaryPhotoThumbnailGrid({
 						aria-label={zoomPhoto.name}
 						className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-xs p-4 animate-in fade-in duration-150"
 					>
-						<button
+						<DenteButton
 							type="button"
-							className="absolute inset-0 w-full h-full cursor-default bg-transparent border-0 p-0 m-0"
+							variant="ghost"
 							onClick={() => onZoomChange(null)}
+							className="absolute inset-0 w-full h-full cursor-default bg-transparent hover:bg-transparent border-0 p-0 m-0 rounded-none"
 							aria-label="Закрыть полноэкранный просмотр"
 						/>
 						<div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center bg-[var(--paper)] rounded-2xl p-3 shadow-2xl border border-[var(--line)] z-10">
@@ -217,14 +234,17 @@ export function VisitDiaryPhotoThumbnailGrid({
 										<Download className="w-3.5 h-3.5" />
 										<span>Скачать</span>
 									</a>
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => onZoomChange(null)}
-										className="cursor-pointer p-2 rounded-lg hover:bg-[var(--paper-strong)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+										className="w-9 h-9 px-0 text-[var(--muted)] hover:text-[var(--ink)]"
 										title="Закрыть просмотр"
+										aria-label="Закрыть просмотр"
 									>
-										<X className="w-5 h-5" />
-									</button>
+										<X className="w-5 h-5 shrink-0" />
+									</DenteButton>
 								</div>
 							</div>
 							<div className="overflow-auto max-h-[75vh] flex items-center justify-center">
@@ -260,14 +280,16 @@ export function VisitDiaryPhotoThumbnailGrid({
 						: ""}
 					. Не считайте, что снимков нет — они могли остаться на сервере.
 				</p>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onReload}
-					className="cursor-pointer text-xs px-3 py-2 min-h-[44px] rounded-lg bg-[var(--paper-strong)] hover:bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] inline-flex items-center gap-1.5 active:scale-[0.98]"
+					className="max-md:min-h-[44px]"
 				>
-					<RefreshCw className="w-3.5 h-3.5" />
+					<RefreshCw className="w-3.5 h-3.5 shrink-0" />
 					<span>Повторить</span>
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}

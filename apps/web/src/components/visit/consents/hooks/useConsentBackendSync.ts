@@ -1,5 +1,6 @@
 import { useEffect, useCallback } from "react";
-import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 import { safeLocalStorageSetItem } from "../../../../lib/safeLocalStorage";
 import { generateSha256 } from "../../../consents/consentIntegrityHash";
 import { showToast } from "../../../GlobalToast";
@@ -20,6 +21,24 @@ interface UseConsentBackendSyncParams {
 	setConsentRecords: React.Dispatch<React.SetStateAction<Record<string, ConsentRecordState>>>;
 }
 
+interface BackendDocumentEntry {
+	id?: string | undefined;
+	kind?: string | undefined;
+	title?: string | undefined;
+	status?: string | undefined;
+	hash?: string | undefined;
+	signatureAttestation?: { signedAt?: string; staffFullName?: string; mode?: string; note?: string } | undefined;
+	payload?: Record<string, unknown> | undefined;
+	createdAt?: string | undefined;
+}
+
+function extractBackendDocuments(raw: unknown): BackendDocumentEntry[] {
+	if (typeof raw !== "object" || raw === null) return [];
+	const maybeDocs = "documents" in raw ? raw.documents : undefined;
+	if (!Array.isArray(maybeDocs)) return [];
+	return maybeDocs.filter((item): item is BackendDocumentEntry => typeof item === "object" && item !== null);
+}
+
 export function useConsentBackendSync({
 	patientId, storageKey, substitutionContext, activeAppointment, setConsentRecords,
 }: UseConsentBackendSyncParams) {
@@ -30,18 +49,12 @@ export function useConsentBackendSync({
 		async function loadExistingDocuments() {
 			try {
 				const res = await fetch(`/api/documents?patientId=${encodeURIComponent(patientId)}`, {
-					headers: getDenteAuthHeaders(),
+					headers: denteClinicalReadHeaders(),
 				});
 				if (!res.ok) return;
-				const data = (await res.json()) as {
-					documents?: Array<{
-						id?: string; kind?: string; title?: string; status?: string; hash?: string;
-						signatureAttestation?: { signedAt?: string; staffFullName?: string; mode?: string; note?: string };
-						payload?: Record<string, unknown>; createdAt?: string;
-					}>;
-				};
-				const docs = data?.documents;
-				if (!isSubscribed || !docs || !Array.isArray(docs)) return;
+				const parsed: unknown = await res.json();
+				const docs = extractBackendDocuments(parsed);
+				if (!isSubscribed || docs.length === 0) return;
 
 				setConsentRecords((prev) => {
 					const next = { ...prev };
@@ -69,12 +82,18 @@ export function useConsentBackendSync({
 						}
 					}
 					if (hasUpdates) {
-						try { safeLocalStorageSetItem(storageKey, JSON.stringify(next)); } catch { /* ignore */ }
+						try {
+							safeLocalStorageSetItem(storageKey, JSON.stringify(next));
+						} catch (storageErr: unknown) {
+							clientLogger.warn("[ConsentBackendSync] Не удалось кэшировать согласия в localStorage", { storageErr });
+						}
 						return next;
 					}
 					return prev;
 				});
-			} catch { /* offline fallback */ }
+			} catch (err: unknown) {
+				clientLogger.warn("[ConsentBackendSync] Не удалось загрузить реестр документов (offline fallback)", { err });
+			}
 		}
 		void loadExistingDocuments();
 		return () => { isSubscribed = false; };
@@ -96,11 +115,10 @@ export function useConsentBackendSync({
 
 			const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
 				method: "POST",
-				headers: {
+				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-					"Idempotency-Key": crypto.randomUUID(),
-					...getDenteAuthHeaders(),
-				},
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					kind,
 					consentType: key,

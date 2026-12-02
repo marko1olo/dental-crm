@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 const it = test;
 
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 import {
 	dispatchOdontogramSoapAndBundle,
 	getClinicalBundleForToothState,
@@ -27,20 +28,15 @@ describe("Red Team Inquisition: SCH-02, CLN-02, CLN-01 Invariants", () => {
 	// =========================================================================
 	it("[CLN-02]: Фиксация анамнеза пациента (старая коронка 16, старая пломба 24) НЕ выставляет счет на оплату", () => {
 		const capturedEvents: Record<string, any[]> = {
-			"dente-add-services-to-invoice": [],
-			"dente-apply-soap-protocol": [],
-			"dente-update-tooth-state": [],
+			"billing:add-services-to-invoice": [],
+			"soap:apply-protocol": [],
+			"odontogram:update-tooth": [],
 		};
-
-		const originalWindow = (globalThis as any).window;
-		(globalThis as any).window = {
-			dispatchEvent: (event: any) => {
-				const type = event.type || event.name;
-				if (!capturedEvents[type]) capturedEvents[type] = [];
-				capturedEvents[type].push(event.detail);
-				return true;
-			},
-		};
+		const unsubs = [
+			onClinicEvent("billing:add-services-to-invoice", (d) => capturedEvents["billing:add-services-to-invoice"]!.push(d)),
+			onClinicEvent("soap:apply-protocol", (d) => capturedEvents["soap:apply-protocol"]!.push(d)),
+			onClinicEvent("odontogram:update-tooth", (d) => capturedEvents["odontogram:update-tooth"]!.push(d)),
+		];
 
 		try {
 			// 1. Врач осматривает зуб 16 со старой коронкой 5-летней давности
@@ -72,39 +68,34 @@ describe("Red Team Inquisition: SCH-02, CLN-02, CLN-01 Invariants", () => {
 
 			// ПРОВЕРКА: Ни одного счета на оплату выставлено быть не должно!
 			assert.equal(
-				(capturedEvents["dente-add-services-to-invoice"] ?? []).length,
+				(capturedEvents["billing:add-services-to-invoice"] ?? []).length,
 				0,
 				"За старые коронки, пломбы и отсутствующие зубы СТРОГО 0 ₽ начислений!",
 			);
 
 			// При этом клинический протокол SOAP и зубная формула обновлены корректно
-			assert.equal((capturedEvents["dente-apply-soap-protocol"] ?? []).length, 3);
-			assert.equal((capturedEvents["dente-update-tooth-state"] ?? []).length, 3);
+			assert.equal((capturedEvents["soap:apply-protocol"] ?? []).length, 3);
+			assert.equal((capturedEvents["odontogram:update-tooth"] ?? []).length, 3);
 			assert.equal(
-				capturedEvents["dente-update-tooth-state"]?.[0]?.isTreatmentPerformedToday,
+				capturedEvents["odontogram:update-tooth"]?.[0]?.isTreatmentPerformedToday,
 				false,
 			);
 		} finally {
-			(globalThis as any).window = originalWindow;
+			for (const unsub of unsubs) unsub();
 		}
 	});
 
 	it("[CLN-02]: Реальное лечение сегодня (постановка пломбы / изготовление коронки) штатно добавляется в счет", () => {
 		const capturedEvents: Record<string, any[]> = {
-			"dente-add-services-to-invoice": [],
-			"dente-apply-soap-protocol": [],
-			"dente-update-tooth-state": [],
+			"billing:add-services-to-invoice": [],
+			"soap:apply-protocol": [],
+			"odontogram:update-tooth": [],
 		};
-
-		const originalWindow = (globalThis as any).window;
-		(globalThis as any).window = {
-			dispatchEvent: (event: any) => {
-				const type = event.type || event.name;
-				if (!capturedEvents[type]) capturedEvents[type] = [];
-				capturedEvents[type].push(event.detail);
-				return true;
-			},
-		};
+		const unsubs = [
+			onClinicEvent("billing:add-services-to-invoice", (d) => capturedEvents["billing:add-services-to-invoice"]!.push(d)),
+			onClinicEvent("soap:apply-protocol", (d) => capturedEvents["soap:apply-protocol"]!.push(d)),
+			onClinicEvent("odontogram:update-tooth", (d) => capturedEvents["odontogram:update-tooth"]!.push(d)),
+		];
 
 		try {
 			// Врач провел лечение кариеса сегодня
@@ -116,14 +107,14 @@ describe("Red Team Inquisition: SCH-02, CLN-02, CLN-01 Invariants", () => {
 				isTreatmentPerformedToday: true, // Выполнено лечение сегодня!
 			});
 
-			assert.equal((capturedEvents["dente-add-services-to-invoice"] ?? []).length, 1);
-			const inv = capturedEvents["dente-add-services-to-invoice"]?.[0];
+			assert.equal((capturedEvents["billing:add-services-to-invoice"] ?? []).length, 1);
+			const inv = capturedEvents["billing:add-services-to-invoice"]?.[0];
 			assert.ok(inv, "Invoice event must exist");
 			assert.equal(inv.toothNumber, 46);
 			assert.equal(inv.bundleId, "caries");
 			assert.ok(inv.services.length > 0);
 		} finally {
-			(globalThis as any).window = originalWindow;
+			for (const unsub of unsubs) unsub();
 		}
 	});
 

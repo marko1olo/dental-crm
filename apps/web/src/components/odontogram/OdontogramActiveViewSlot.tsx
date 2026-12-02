@@ -1,6 +1,7 @@
 import type { OdontogramViewMode } from "@dental/shared";
 import React, { useState, useEffect, useCallback } from "react";
 import { showToast } from "../../components/GlobalToast";
+import { DenteButton } from "../ui";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { useAppStore } from "../../store/appStore";
 import { WheelerToothArch } from "./WheelerToothArch";
@@ -172,29 +173,32 @@ export const OdontogramActiveViewSlot: React.FC<
 							</span>
 						</div>
 						<div className="flex items-center gap-2 shrink-0">
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="sm"
 								data-testid="live-estimate-open-btn"
 								onClick={() => {
 									setIsLiveInvoiceOpen(true);
 									setLiveEstimateToast(null);
 									setIsToastHovered(false);
 								}}
-								className="h-7 px-2.5 rounded-lg bg-[var(--primary,#0d9488)] hover:bg-[var(--primary-hover,#0f766e)] text-white text-xs font-medium transition-colors inline-flex items-center gap-1 shadow-2xs"
 							>
 								Показать смету
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								aria-label="Закрыть уведомление о смете"
 								onClick={() => {
 									setLiveEstimateToast(null);
 									setIsToastHovered(false);
 								}}
-								className="w-6 h-6 rounded-md hover:bg-[var(--paper-soft,#f1f5f9)] dark:hover:bg-[var(--paper-soft)] text-[var(--ink-muted,#94a3b8)] hover:text-[var(--ink,#0f172a)] flex items-center justify-center transition-colors text-sm"
+								className="!px-1.5"
 							>
 								✕
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				)}

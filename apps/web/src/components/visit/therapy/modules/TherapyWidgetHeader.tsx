@@ -1,6 +1,7 @@
 import type React from "react";
 import { Zap, ShieldCheck, ChevronUp, ChevronDown } from "lucide-react";
 import type { BlackCavityClass } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 interface TherapyWidgetHeaderProps {
 	effectiveTooth: number;
@@ -60,15 +61,16 @@ export const TherapyWidgetHeader: React.FC<TherapyWidgetHeaderProps> = ({
 					<span>Гарантия {warranty.warrantyMonths} мес.</span>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onToggleDetails}
-					className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--paper-soft)] cursor-pointer"
 					title="Показать / скрыть подробности протокола"
 				>
 					<span>Параметры</span>
-					{showDetailsAccordion ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-				</button>
+					{showDetailsAccordion ? <ChevronUp className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -1,5 +1,6 @@
 import React from "react";
-import { Printer, Award } from "lucide-react";
+import { Printer, Award, FileCheck2 } from "lucide-react";
+import { DenteBadge, DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import type { ConsentTemplateKey } from "../../consents/consentTemplates";
 import type { ConsentRecordState } from "./visitConsentTypes";
 
@@ -23,100 +24,127 @@ export function ConsentArchiveSection({
 	onPrintSingleFilled,
 	onOpenWarrantyModal,
 }: ConsentArchiveSectionProps) {
+	const columns: readonly DenteVirtualColumn<ConsentArchiveItem>[] = [
+		{
+			key: "title",
+			header: "Код и наименование",
+			widthClass: "min-w-[200px]",
+			render: (doc) => (
+				<div className="flex items-center gap-2">
+					<DenteBadge tone="neutral">{doc.code}</DenteBadge>
+					<span className="font-semibold text-[var(--ink)]">{doc.title}</span>
+				</div>
+			),
+		},
+		{
+			key: "basis",
+			header: "Нормативное основание",
+			render: (doc) => <span className="text-xs text-[var(--muted)]">{doc.statutoryBasis}</span>,
+		},
+		{
+			key: "signedAt",
+			header: "Дата и время",
+			render: (doc) => <span className="font-mono text-xs">{doc.record.signedAt || "—"}</span>,
+		},
+		{
+			key: "method",
+			header: "Способ",
+			render: (doc) => (
+				<DenteBadge tone="success">
+					{doc.record.method === "paper" ? "На бумаге" : "Планшет Touch"}
+				</DenteBadge>
+			),
+		},
+		{
+			key: "hash",
+			header: "Хеш целостности SHA-256",
+			render: (doc) => (
+				<span className="font-mono text-xs text-[var(--primary-text,var(--accent-text))]">
+					{doc.record.integrityHash ? `${doc.record.integrityHash.slice(0, 16)}...` : "—"}
+				</span>
+			),
+		},
+		{
+			key: "actions",
+			header: "Действия",
+			align: "right",
+			render: (doc) => (
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => onPrintSingleFilled(doc.key)}
+					leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					title="Повторная печать согласия из архива"
+				>
+					<span>Печать</span>
+				</DenteButton>
+			),
+		},
+	];
+
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-			<div className="vct-archive-container">
-				<table className="vct-archive-table">
-					<thead>
-						<tr>
-							<th>Код / Наименование</th>
-							<th>Нормативное основание</th>
-							<th>Дата и время</th>
-							<th>Способ</th>
-							<th>Хеш целостности SHA-256</th>
-							<th style={{ textAlign: "right" }}>Действия</th>
-						</tr>
-					</thead>
-					<tbody>
-						{archiveList.length === 0 ? (
-							<tr>
-								<td colSpan={6} className="vct-archive-empty">
-									У пациента пока нет архивных подписанных согласий
-								</td>
-							</tr>
-						) : (
-							archiveList.map((doc) => (
-								<tr key={doc.key}>
-									<td>
-										<span className="vct-code-pill" style={{ marginRight: "6px" }}>
-											{doc.code}
-										</span>
-										<strong>{doc.title}</strong>
-									</td>
-									<td style={{ color: "var(--muted)", fontSize: "11px" }}>
-										{doc.statutoryBasis}
-									</td>
-									<td>{doc.record.signedAt || "—"}</td>
-									<td>
-										<span className="vct-badge vct-badge-signed">
-											{doc.record.method === "paper" ? "На бумаге" : "Планшет Touch"}
-										</span>
-									</td>
-									<td style={{ fontFamily: "monospace", fontSize: "11px", color: "var(--teal)" }}>
-										{doc.record.integrityHash ? `${doc.record.integrityHash.slice(0, 16)}...` : "—"}
-									</td>
-									<td style={{ textAlign: "right" }}>
-										<button
-											type="button"
-											onClick={() => onPrintSingleFilled(doc.key)}
-											className="vct-btn vct-btn-secondary"
-											title="Повторная печать согласия из архива"
-										>
-											<Printer size={13} />
-											<span>Печать</span>
-										</button>
-									</td>
-								</tr>
-							))
-						)}
-					</tbody>
-				</table>
-			</div>
+		<div className="flex flex-col gap-3.5">
+			<DenteVirtualTable
+				rows={archiveList}
+				columns={columns}
+				getRowKey={(doc) => doc.key}
+				rowHeightPx={54}
+				containerHeightPx={360}
+				ariaLabel="Архив подписанных согласий"
+				emptyState={
+					<DenteEmptyState
+						icon={<FileCheck2 className="w-10 h-10 stroke-1" />}
+						title="У пациента пока нет архивных подписанных согласий"
+						description="После подписания согласия здесь появится запись с хешем целостности."
+					/>
+				}
+				renderMobileCard={(doc) => (
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2 text-xs">
+						<div className="flex items-start justify-between gap-2">
+							<span className="font-semibold text-[var(--ink)]">{doc.title}</span>
+							<DenteBadge tone="success">
+								{doc.record.method === "paper" ? "На бумаге" : "Планшет Touch"}
+							</DenteBadge>
+						</div>
+						<div className="text-[var(--muted)]">{doc.record.signedAt || "—"}</div>
+						<div className="flex justify-end">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => onPrintSingleFilled(doc.key)}
+								leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							>
+								<span>Печать</span>
+							</DenteButton>
+						</div>
+					</div>
+				)}
+			/>
 
 			{/* Блок гарантийного паспорта */}
-			<div
-				style={{
-					background: "var(--paper-soft)",
-					border: "1px solid var(--glass-border)",
-					borderRadius: "10px",
-					padding: "14px 16px",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "space-between",
-					gap: "16px",
-					flexWrap: "wrap",
-				}}
-			>
-				<div style={{ display: "flex", alignItems: "center", gap: "12px", maxWidth: "600px" }}>
-					<Award size={28} style={{ color: "var(--teal)", flexShrink: 0 }} />
+			<div className="bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl px-4 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+				<div className="flex items-center gap-3 max-w-[600px]">
+					<Award className="w-7 h-7 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
 					<div>
-						<div style={{ fontSize: "13.5px", fontWeight: 700, color: "var(--ink)" }}>
+						<div className="text-sm font-semibold text-[var(--ink)]">
 							Гарантийный паспорт и сроки службы стоматологических услуг
 						</div>
-						<div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "2px" }}>
+						<div className="text-xs text-[var(--muted)] mt-0.5">
 							В соответствии со ст. 5, 10, 29 Закона РФ «О защите прав потребителей» и протоколами СтАР. Световые пломбы: гарантия 12–24 мес., металлокерамика и диоксид циркония: 12–36 мес.
 						</div>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={onOpenWarrantyModal}
-					className="vct-btn vct-btn-primary"
+					leftIcon={<Award className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					title="Оформить официальный гарантийный паспорт на оказанные услуги"
 				>
-					<Award size={14} />
 					<span>Оформить гарантийный паспорт</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -2,6 +2,7 @@ import React from "react";
 import { useVisitStore } from "../../../store/visitStore";
 import { CLINICAL_SPECIALTY_SECTIONS, type ClinicalSpecialtySection } from "../clinicalSpecialtySections";
 import { CLINICAL_SOAP_PRESETS, type ClinicalSoapPreset } from "../clinicalSoapPresets";
+import { DenteButton } from "../../ui";
 import { ClinicalSpecialtyCardItem } from "./ClinicalSpecialtyCardItem";
 
 export interface ClinicalSpecialtySectionPanelProps {
@@ -33,21 +34,23 @@ export const ClinicalSpecialtySectionPanel: React.FC<ClinicalSpecialtySectionPan
 							const IconComponent = sec.icon;
 							const isActive = activeSpecialtyCategory === sec.id;
 							return (
-								<button
+								<DenteButton
 									key={sec.id}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setActiveSpecialtyCategory(sec.id)}
 									data-testid={`btn-specialty-category-${sec.id}`}
 									data-active={isActive}
-									className={`flex items-center gap-1.5 text-xs font-bold rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer select-none shadow-2xs border ${
+									className={`font-bold ${
 										isActive
 											? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]"
-											: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--teal)] hover:bg-[var(--paper-soft)]"
+											: "hover:border-[var(--teal)]"
 									}`}
 								>
-									<IconComponent size={13} className="shrink-0 text-[var(--teal)]" />
+									<IconComponent className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 									<span className="whitespace-nowrap">{sec.label}</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

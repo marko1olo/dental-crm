@@ -1,15 +1,20 @@
 import { useCallback, type MutableRefObject } from "react";
-import type { DentalSpecialty, VisitDraftAutosave, VisitDraftAutosaveResponse } from "@dental/shared";
+import { dentalSpecialtySchema, generateUuidV7, type DentalSpecialty, type VisitDraftAutosave } from "@dental/shared";
 import type { VisitNoteForm } from "../../../AppHelpers";
 import { queuePendingVisitSave, visitNoteDraftFromForm } from "../../../AppHelpers";
 import { enqueueOfflineMutation } from "../../../services/offline/offlineStorage";
 import { mergeClinical043DiariesNonDestructive } from "../../../services/sync/conflictResolver";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
 import { broadcastClinicalEntityChange } from "../../../services/storage";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { logger } from "../../../utils/logger";
 import type { SaveSyncState } from "./visitSaveTypes.js";
+
+function toDentalSpecialty(value: DentalSpecialty | string | null | undefined): DentalSpecialty {
+	const parsed = dentalSpecialtySchema.safeParse(value);
+	return parsed.success ? parsed.data : "universal";
+}
 
 const UUID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,6 +39,25 @@ interface UseVisitSaveExecutorParams {
 	setLastServerDraftSavedAt: (iso: string) => void;
 	onSaveSuccess?: ((savedDraft?: VisitDraftAutosave | null) => void) | undefined;
 	onSaveError?: ((error: unknown) => void) | undefined;
+}
+
+function isVisitDraftAutosave(val: unknown): val is VisitDraftAutosave {
+	return (
+		typeof val === "object" &&
+		val !== null &&
+		"serverSavedAt" in val &&
+		typeof val.serverSavedAt === "string" &&
+		"draft" in val &&
+		typeof val.draft === "object" &&
+		val.draft !== null
+	);
+}
+
+function extractServerDraftFromResponse(raw: unknown): VisitDraftAutosave | null {
+	if (typeof raw !== "object" || raw === null || !("serverDraft" in raw)) {
+		return null;
+	}
+	return isVisitDraftAutosave(raw.serverDraft) ? raw.serverDraft : null;
 }
 
 export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
@@ -68,12 +92,13 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 			setServerDraftSyncState("saving");
 
 			const queueSave = async () => {
+				const specialty = toDentalSpecialty(selectedSpecialty);
 				if (draftPayload) {
 					await queuePendingVisitSave({
 						visitId: effectiveVisitId, clientMutationId: `save-${Date.now()}`,
 						baseRevision: activeVisit?.revision ?? null, draft: draftPayload,
 						doctorSummary: null, transcript: tr,
-						selectedSpecialty: (selectedSpecialty as DentalSpecialty) || "universal",
+						selectedSpecialty: specialty,
 					}, effectiveOrgId);
 
 					// Канонический Outbox для syncGateway и CRDT 3-Way merge
@@ -87,7 +112,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 							draft: draftPayload,
 							transcript: tr,
 							baseRevision: activeVisit?.revision ?? null,
-							selectedSpecialty: (selectedSpecialty as DentalSpecialty) || "universal",
+							selectedSpecialty: specialty,
 							updatedAt: clientSavedAt,
 						},
 						organizationId: effectiveOrgId || undefined,
@@ -101,24 +126,25 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 
 			if (!isOnline || !hasValidPatientUuid || !hasValidVisitUuid) {
 				try { await queueSave(); return { success: true }; }
-				catch (e) { setSaveState("error"); setServerDraftSyncState("error"); return { success: false, error: "Не удалось сохранить локально" }; }
+				catch (e) {
+					logger.warn("[useVisitSaveExecutor] Failed to enqueue offline visit save:", e);
+					setSaveState("error");
+					setServerDraftSyncState("error");
+					return { success: false, error: "Не удалось сохранить локально" };
+				}
 			}
 
 			try {
-				const idempotencyKey =
-					typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-						? crypto.randomUUID()
-						: `draft-save-${effectiveVisitId}-${Date.now()}`;
+				const idempotencyKey = generateUuidV7();
 				const response = await fetchWithHandling(`/api/visits/${effectiveVisitId}/draft/autosave`, {
 					method: "PUT",
-					headers: {
+					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
 						"Idempotency-Key": idempotencyKey,
-						...getDenteAuthHeaders(),
-					},
+					}),
 					body: JSON.stringify({
 						patientId: effectivePatientId,
-						selectedSpecialty: (selectedSpecialty as DentalSpecialty) || "universal",
+						selectedSpecialty: toDentalSpecialty(selectedSpecialty),
 						transcript: tr,
 						draft: draftPayload,
 						baseRevision: activeVisit?.revision ?? null,
@@ -128,19 +154,16 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 				});
 
 				if (response.status === 409) {
-					let conflictJson: {
-						conflict?: boolean;
-						serverDraft?: VisitDraftAutosave;
-						message?: string;
-					} | null = null;
+					let serverConflictDraft: VisitDraftAutosave | null = null;
 					try {
-						conflictJson = (await response.json()) as typeof conflictJson;
+						const rawConflict: unknown = await response.json();
+						serverConflictDraft = extractServerDraftFromResponse(rawConflict);
 					} catch (parseErr) {
 						logger.warn("[useVisitSaveExecutor] Failed to parse 409 conflict JSON:", parseErr);
 					}
 
-					if (conflictJson?.serverDraft?.draft && draftPayload) {
-						const serverDraft = conflictJson.serverDraft.draft;
+					if (serverConflictDraft?.draft && draftPayload) {
+						const serverDraft = serverConflictDraft.draft;
 						// CRDT 3-Way Merge: объединяем локальный дневник врача и серверную версию без потери данных
 						const mergedDiary = mergeClinical043DiariesNonDestructive(
 							{
@@ -177,15 +200,16 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-				const result = (await response.json()) as VisitDraftAutosaveResponse;
-				const savedAtIso = result.serverDraft?.serverSavedAt ?? clientSavedAt;
+				const rawResult: unknown = await response.json();
+				const serverDraft = extractServerDraftFromResponse(rawResult);
+				const savedAtIso = serverDraft?.serverSavedAt ?? clientSavedAt;
 				lastSavedSignatureRef.current = signature;
 				if (isMountedRef.current) {
 					setSaveState("saved"); setLastSavedAt(new Date(savedAtIso));
 					setHasUnsavedChanges(computeSignature(currentFormRef.current, currentTranscriptRef.current) !== signature);
 				}
 				setServerDraftSyncState("saved"); setLastServerDraftSavedAt(savedAtIso);
-				onSaveSuccess?.(result.serverDraft);
+				onSaveSuccess?.(serverDraft);
 				try {
 					broadcastClinicalEntityChange({
 						entityType: "visit_draft",

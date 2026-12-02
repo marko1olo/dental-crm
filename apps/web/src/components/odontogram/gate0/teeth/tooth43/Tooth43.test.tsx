@@ -11,8 +11,9 @@ import {
 
 describe("Tooth43 Wheeler Ch. 11 Mandibular Canine Anatomical Invariants", () => {
 	it("enforces spear crown with sharp tearing cusp apex (Y=8)", () => {
-		assert.ok(TOOTH43_GEOMETRY.labialRidge);
-		assert.ok(TOOTH43_GEOMETRY.labialRidgeHighlight);
+		assert.equal(TOOTH43_GEOMETRY.labialRidge.startsWith("M 50.0,8.0"), true);
+		assert.equal(TOOTH43_GEOMETRY.labialRidgeHighlight.startsWith("M 48.5,10.0"), true);
+		assert.equal(TOOTH43_GEOMETRY.crownMonolithPath.includes("50.0,8.0"), true);
 	});
 
 	it("maintains Wheeler Ch. 11 massive crown width (54px, 7.0mm scale)", () => {
@@ -25,7 +26,8 @@ describe("Tooth43 Wheeler Ch. 11 Mandibular Canine Anatomical Invariants", () =>
 		const apex = TOOTH43_GEOMETRY.apex;
 		assert.equal(apex.x, 39.0);
 		assert.equal(apex.y, 161.5);
-		assert.ok(TOOTH43_GEOMETRY.rootSulcus);
+		assert.equal(TOOTH43_GEOMETRY.rootSulcus.startsWith("M 50.0,78.0"), true);
+		assert.equal(TOOTH43_GEOMETRY.rootMonolithPath.includes("39.0,161.5"), true);
 	});
 
 	it("defines 1 massive canal down to Y=158", () => {

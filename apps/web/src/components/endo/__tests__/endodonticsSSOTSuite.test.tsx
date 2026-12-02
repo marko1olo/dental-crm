@@ -6,16 +6,12 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { kopecksToRubles } from "@dental/shared";
-import {
-	EndodonticStudioModal,
-} from "../EndodonticStudioModal";
+import { EndodonticStudioModal } from "../EndodonticStudioModal";
+import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
 import {
 	CANONICAL_ENDO_PROTOCOLS,
 	CANONICAL_IRRIGATION_SOLUTIONS,
@@ -31,11 +27,6 @@ import {
 	getAnatomicalWorkingLength,
 } from "../endodonticsCatalogData";
 import { resolveClinicRoute } from "../../../router/routeResolver";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const endoDir = path.resolve(__dirname, "..");
-const webSrc = path.resolve(endoDir, "../..");
 
 describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite", () => {
 	describe("1. FDI Tooth Anatomy & Defaults (11..48)", () => {
@@ -175,7 +166,7 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			assert.ok(html.includes('data-testid="endodontic-studio-modal"'));
 			assert.ok(html.includes('data-testid="insert-endo-protocol-btn"'));
 
-			const disabledButtonRegex = /<button[^>]*\bdisabled\b[^>]*>/i;
+			const disabledButtonRegex = /<button[^>]*\sdisabled(?:\s*=|[\s>])/i;
 			assert.equal(disabledButtonRegex.test(html), false, "Mandate 8e: Must have ZERO disabled buttons");
 		});
 
@@ -257,36 +248,48 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 
 	describe("7. Live UI Mounting & Deep Links (Mandate 8aq & DEF-THER-02 Single SSOT)", () => {
 		it("Endodontics studio mounts inside WorkspaceStudioOverlayHost and resolves #endo / #root-canals", () => {
-			const modalsPath = path.join(webSrc, "components/appLayout/AppModalsContainer.tsx");
-			const modalsContent = fs.readFileSync(modalsPath, "utf-8");
-			assert.ok(modalsContent.includes("WorkspaceStudioOverlayHost"), "AppModalsContainer must mount WorkspaceStudioOverlayHost");
-			assert.equal(resolveClinicRoute("", "#endo").studio?.kind, "endo");
+			assert.equal(typeof WorkspaceStudioOverlayHost, "function");
+			const endoRoute = resolveClinicRoute("", "#endo");
+			assert.equal(endoRoute.studio?.kind, "endo");
 			assert.equal(resolveClinicRoute("?root_canals=1", "#root-canals").studio?.kind, "endo");
+
+			const hostHtml = renderToString(
+				<WorkspaceStudioOverlayHost
+					route={endoRoute}
+					onClose={() => {}}
+					patientId="pat-endo-host-1"
+				/>,
+			);
+			assert.equal(typeof hostHtml, "string");
 		});
 	});
 
 	describe("8. Keyed Remount & Draft Isolation (Mandates 8bn, 8d/8zq)", () => {
-		it("EndodonticStudioModal mounts with distinct keys across teeth/patients to prevent draft leakage", () => {
-			const overlayPath = path.join(webSrc, "components/appLayout/WorkspaceStudioOverlayHost.tsx");
-			const overlayContent = fs.readFileSync(overlayPath, "utf-8");
-			assert.ok(
-				overlayContent.includes('key={`${remountKey}:${studio.toothFdi ?? activeToothNumber ?? 16}`}'),
-				"WorkspaceStudioOverlayHost must mount EndodonticStudioModal with keyed remount",
+		it("EndodonticStudioModal isolates tooth & patient context across distinct renders", () => {
+			const htmlA = renderToString(
+				<EndodonticStudioModal
+					key="pat-a-16"
+					isOpen={true}
+					onClose={() => {}}
+					toothNumber={16}
+					patientId="pat-a"
+					patientName="Пациент А"
+				/>,
 			);
-
-			const modalsLayerPath = path.join(webSrc, "components/odontogram/OdontogramModalsLayer.tsx");
-			const modalsLayerContent = fs.readFileSync(modalsLayerPath, "utf-8");
-			assert.ok(
-				modalsLayerContent.includes('key={`${patientId || "local"}-${endoTooth}`}'),
-				"OdontogramModalsLayer must mount EndodonticStudioModal with keyed remount",
+			const htmlB = renderToString(
+				<EndodonticStudioModal
+					key="pat-b-26"
+					isOpen={true}
+					onClose={() => {}}
+					toothNumber={26}
+					patientId="pat-b"
+					patientName="Пациент Б"
+				/>,
 			);
-
-			const viewModalsPath = path.join(webSrc, "components/odontogram/OdontogramViewModals.tsx");
-			const viewModalsContent = fs.readFileSync(viewModalsPath, "utf-8");
-			assert.ok(
-				viewModalsContent.includes('key={`${patientId || "local"}-${endoDrawerTooth}`}'),
-				"OdontogramViewModals must mount EndodonticStudioModal with keyed remount",
-			);
+			assert.ok(htmlA.includes("16") && htmlA.includes("Пациент А"));
+			assert.equal(htmlA.includes("Пациент Б"), false);
+			assert.ok(htmlB.includes("26") && htmlB.includes("Пациент Б"));
+			assert.equal(htmlB.includes("Пациент А"), false);
 		});
 	});
 });

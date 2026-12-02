@@ -1,6 +1,7 @@
 import { Calendar, Eye, FileCheck, Sliders, Sparkles } from "lucide-react";
 import type React from "react";
 import type { WarrantyTab } from "../types";
+import { DenteSegmented } from "../../../ui";
 
 export interface WarrantyModalTabsProps {
 	activeTab: WarrantyTab;
@@ -16,42 +17,44 @@ export const WarrantyModalTabs: React.FC<WarrantyModalTabsProps> = ({
 	remediationsCount,
 }) => {
 	return (
-		<div className="warranty-tabs-bar">
-			<button
-				type="button"
-				className={`warranty-tab-btn ${activeTab === "editor" ? "active" : ""}`}
-				onClick={() => setActiveTab("editor")}
-			>
-				<Sliders size={16} /> Позиции и регламент гарантии
-			</button>
-			<button
-				type="button"
-				className={`warranty-tab-btn ${activeTab === "preview" ? "active" : ""}`}
-				onClick={() => setActiveTab("preview")}
-			>
-				<Eye size={16} /> Гарантийный паспорт (A4 / A5)
-			</button>
-			<button
-				type="button"
-				className={`warranty-tab-btn ${activeTab === "schedule" ? "active" : ""}`}
-				onClick={() => setActiveTab("schedule")}
-			>
-				<Calendar size={16} /> График чекапов ({checkupScheduleCount})
-			</button>
-			<button
-				type="button"
-				className={`warranty-tab-btn ${activeTab === "conditions" ? "active" : ""}`}
-				onClick={() => setActiveTab("conditions")}
-			>
-				<FileCheck size={16} /> Правила ухода и гарантии клиники
-			</button>
-			<button
-				type="button"
-				className={`warranty-tab-btn warranty-tab-remediation ${activeTab === "remediation" ? "active" : ""}`}
-				onClick={() => setActiveTab("remediation")}
-			>
-				<Sparkles size={16} /> Гарантийная переделка (0 ₽) {remediationsCount > 0 ? `(${remediationsCount})` : ""}
-			</button>
-		</div>
+		<DenteSegmented<WarrantyTab>
+			ariaLabel="Разделы гарантийного паспорта"
+			value={activeTab}
+			onChange={setActiveTab}
+			options={[
+				{
+					value: "editor",
+					label: "Позиции и регламент гарантии",
+					shortLabel: "Позиции",
+					icon: <Sliders className="w-4 h-4" strokeWidth={1.75} />,
+				},
+				{
+					value: "preview",
+					label: "Гарантийный паспорт (A4 / A5)",
+					shortLabel: "Паспорт",
+					icon: <Eye className="w-4 h-4" strokeWidth={1.75} />,
+				},
+				{
+					value: "schedule",
+					label: "График чекапов",
+					shortLabel: "Чекапы",
+					count: checkupScheduleCount,
+					icon: <Calendar className="w-4 h-4" strokeWidth={1.75} />,
+				},
+				{
+					value: "conditions",
+					label: "Правила ухода и гарантии клиники",
+					shortLabel: "Правила",
+					icon: <FileCheck className="w-4 h-4" strokeWidth={1.75} />,
+				},
+				{
+					value: "remediation",
+					label: "Гарантийная переделка (0 ₽)",
+					shortLabel: "Переделка",
+					...(remediationsCount > 0 ? { count: remediationsCount } : {}),
+					icon: <Sparkles className="w-4 h-4" strokeWidth={1.75} />,
+				},
+			]}
+		/>
 	);
 };

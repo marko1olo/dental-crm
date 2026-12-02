@@ -6,6 +6,7 @@
 
 import { AlertTriangle, Check, PenTool, Pill, Plus, Printer, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import { isDrugConflictingWithAllergies } from "./prescriptionAllergyChecker";
 import type { DentalFastPrescriptionSet } from "./prescriptionDataSets";
 
@@ -52,14 +53,16 @@ export const PrescriptionExpressPillCard: React.FC<PrescriptionExpressPillCardPr
 				isConflict
 					? "border-rose-500/40 bg-rose-500/5 hover:border-rose-500/60"
 					: isSelected
-						? "border-[var(--teal)] bg-[var(--teal-surface)] shadow-xs"
-						: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--teal)] hover:bg-[var(--paper)]"
+						? "border-[var(--primary)] bg-[var(--primary-soft)] shadow-xs"
+						: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--primary)] hover:bg-[var(--paper)]"
 			}`}
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => onSelectPreset(preset)}
-				className="text-left w-full flex flex-col gap-1.5 cursor-pointer bg-transparent border-0 p-0 focus:outline-hidden"
+				className="text-left w-full h-auto px-0 py-0 flex-col items-stretch justify-start gap-1.5 bg-transparent hover:bg-transparent border-0"
 			>
 				<div className="flex items-start justify-between gap-1.5 w-full flex-wrap sm:flex-nowrap">
 					<span className="text-xs font-bold text-[var(--ink)] leading-snug">{preset.label}</span>
@@ -73,30 +76,35 @@ export const PrescriptionExpressPillCard: React.FC<PrescriptionExpressPillCardPr
 						</span>
 					)}
 				</div>
-				<p className="text-[11.5px] text-[var(--muted)] line-clamp-2 leading-tight">{preset.desc}</p>
-			</button>
+				<p className="text-[11.5px] text-[var(--muted)] line-clamp-2 leading-tight whitespace-normal">{preset.desc}</p>
+			</DenteButton>
 			{(onApplyAndPrint || onApplyAndInsertToDiary) && (
 				<div role="toolbar" aria-label="Действия с набором" className="flex items-center gap-2 pt-1 border-t border-[var(--line-subtle,var(--line))] mt-0.5">
 					{onApplyAndInsertToDiary && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onApplyAndInsertToDiary(preset)}
-							className="secondary-button btn btn--secondary h-7 px-2 text-[11px] font-semibold rounded-lg flex items-center gap-1 text-[var(--ink)] hover:text-[var(--teal)] cursor-pointer"
+							leftIcon={<PenTool className="w-3 h-3 text-[var(--primary)]" />}
+							className="secondary-button h-7 px-2 text-[11px] font-semibold rounded-lg text-[var(--ink)] hover:text-[var(--primary)]"
 							title="Вставить назначения пакета в дневник"
 						>
-							<PenTool className="w-3 h-3 text-[var(--teal)]" />В дневник
-						</button>
+							В дневник
+						</DenteButton>
 					)}
 					{onApplyAndPrint && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onApplyAndPrint(preset)}
-							className="secondary-button btn btn--secondary h-7 px-2 text-[11px] font-semibold rounded-lg flex items-center gap-1 cursor-pointer"
+							leftIcon={<Printer className="w-3 h-3 text-[var(--primary)]" />}
+							className="secondary-button h-7 px-2 text-[11px] font-semibold rounded-lg"
 							title="Печать пакета"
 						>
-							<Printer className="w-3 h-3 text-[var(--teal,#0d9488)]" />
 							Печать
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			)}
@@ -159,20 +167,22 @@ export const PrescriptionExpressPills: React.FC<PrescriptionExpressPillsProps> =
 						{QUICK_SOLO_DRUGS.map((drug) => {
 							const isSelected = selectedDrugIds.includes(drug.id);
 							return (
-								<button
+								<DenteButton
 									key={drug.id}
 									type="button"
+									variant={isSelected ? "primary" : "secondary"}
+									size="sm"
 									onClick={() => onToggleDrug(drug.id)}
 									data-testid={`quick-drug-pill-${drug.id}`}
-									className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 shrink-0 ${
+									leftIcon={isSelected ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Plus className="w-3.5 h-3.5 shrink-0" />}
+									className={`px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-semibold shrink-0 ${
 										isSelected
-											? "bg-[var(--primary)] text-white shadow-xs border border-[var(--primary)]"
-											: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
+											? "shadow-xs"
+											: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)]"
 									}`}
 								>
-									{isSelected ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Plus className="w-3.5 h-3.5 shrink-0" />}
-									<span>{drug.label}</span>
-								</button>
+									{drug.label}
+								</DenteButton>
 							);
 						})}
 					</div>

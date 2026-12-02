@@ -5,6 +5,7 @@
 
 import React from "react";
 import type { PrescriptionFormType } from "./prescriptionPreviewTypes";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface PrescriptionChronicOptionsProps {
 	readonly isChronicSpecialCare: boolean;
@@ -28,7 +29,7 @@ export const PrescriptionChronicOptions: React.FC<
 					type="checkbox"
 					checked={isChronicSpecialCare}
 					onChange={onToggleChronicSpecialCare}
-					className="rounded text-[var(--teal)] focus:ring-[var(--teal)]"
+					className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
 				/>
 				Спец. отметка «По специальному назначению» (хронические заболевания)
 			</label>
@@ -114,15 +115,17 @@ export const PrescriptionValidityDetails: React.FC<PrescriptionValidityDetailsPr
 						className="dente-segmented-bar w-full"
 					>
 						{VALIDITY_OPTIONS.map((opt) => (
-							<button
+							<DenteButton
 								key={opt.days}
 								type="button"
+								variant={validityDays === opt.days ? "secondary" : "ghost"}
+								size="sm"
 								onClick={() => onValidityDaysChange(opt.days)}
-								className={`dente-segmented-item ${validityDays === opt.days ? "active" : ""}`}
+								className={`dente-segmented-item h-auto ${validityDays === opt.days ? "active" : ""}`}
 								data-active={validityDays === opt.days}
 							>
 								{opt.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

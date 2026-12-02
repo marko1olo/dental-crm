@@ -6,6 +6,7 @@ import {
 	Sparkles,
 	Zap,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface PediatricQuickProtocolsProps {
 	onApplyPrimaryNorm: () => void;
@@ -25,12 +26,14 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 	onInsertCariogramToClinicalNote,
 }) => {
 	const handleInsertToCard = onInsertCariogramToClinicalNote || (() => {});
+	const cardBtnCls = "!h-auto min-h-[44px] sm:min-h-[36px] !px-3 !py-2 !rounded-xl !justify-between !text-left !whitespace-normal";
+
 	return (
 		<div className="p-3 sm:p-4 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft,#f8fafc))] dark:bg-slate-900/60 border border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] dark:border-slate-800 space-y-2.5 shadow-2xs">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2">
-					<Zap className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-					<span className="text-xs font-black text-[var(--teal,#0d9488)]">
+					<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<span className="text-xs font-black text-[var(--primary-text,var(--primary))]">
 						Клинические протоколы и физиологическая норма
 					</span>
 				</div>
@@ -42,10 +45,12 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 			{/* Quick Action Buttons Grid */}
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
 				{/* 1. 3 года: Временный прикус — норма */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onApplyPrimaryNorm}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
+					className={cardBtnCls}
 					title="Установить норму временного прикуса (3 года): 20 интактных молочных зубов (51–85), кариеса нет, резорбция 0%"
 					data-testid="pediatric-preset-3y-btn"
 				>
@@ -53,18 +58,20 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
 							3 года: Молочный
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							51–85 интактны
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 
 				{/* 2. 6 лет: Первый моляр — норма */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onApplyFirstMolarNorm}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
+					className={cardBtnCls}
 					title="Установить норму (6 лет): прорезывание первых моляров (16, 26, 36, 46) + 20 молочных зубов"
 					data-testid="pediatric-preset-6y-btn"
 				>
@@ -72,18 +79,20 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
 							6 лет: 1-й моляр
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							16, 26, 36, 46 интактны
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 
 				{/* 3. 9 лет: Сменный прикус — норма */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onApplyEarlyMixedNorm}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
+					className={cardBtnCls}
 					title="Установить норму сменного прикуса (9 лет): резцы 11..42, моляры 16..46, молочные 53..85"
 					data-testid="pediatric-preset-9y-btn"
 				>
@@ -91,18 +100,20 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
 							9 лет: Сменный
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							11..42, моляры 16..46
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 
 				{/* 4. 12 лет: Постоянный прикус — норма */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onApplyPermanentNorm}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
+					className={cardBtnCls}
 					title="Установить норму постоянного прикуса (12 лет): 28 постоянных зубов 17..27, 47..37 без 8-ок"
 					data-testid="pediatric-preset-12y-btn"
 				>
@@ -110,88 +121,96 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
 							12 лет: Постоянный
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							28 зубов без 8-ок
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 
-				{/* 5. Серебрение Saforide (серебрение резцов) */}
-				<button
+				{/* 5. Серебрение */}
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyProcedurePreset("saforide")}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
-					title="Клинический протокол: Серебрение эмали Saforide 38% (51, 52, 61, 62)"
+					className={cardBtnCls}
+					title="Клинический протокол: Серебрение эмали (51, 52, 61, 62)"
 					data-testid="pediatric-preset-saforide-btn"
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
-							Saforide серебро
+							Серебрение эмали
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							Резцы 51, 52, 61, 62
 						</div>
 					</div>
-					<Sparkles className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 
-				{/* 6. Герметизация фиссур Fissurit (герметизация моляров) */}
-				<button
+				{/* 6. Герметизация фиссур */}
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyProcedurePreset("fissurit")}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
-					title="Клинический протокол: Запечатывание фиссур Fissurit FX (16, 26, 36, 46)"
+					className={cardBtnCls}
+					title="Клинический протокол: Запечатывание фиссур (16, 26, 36, 46)"
 					data-testid="pediatric-preset-fissurit-btn"
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
-							Fissurit герметик
+							Герметизация фиссур
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							Моляры 16, 26, 36, 46
 						</div>
 					</div>
-					<ShieldCheck className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 
-				{/* 7. Витальная пульпотомия Pulpotec */}
-				<button
+				{/* 7. Витальная пульпотомия */}
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyProcedurePreset("pulpotec")}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
-					title="Клинический протокол: Пульпотомия (ампутация пульпы) препаратом Pulpotec"
+					className={cardBtnCls}
+					title="Клинический протокол: Витальная пульпотомия"
 					data-testid="pediatric-preset-pulpotec-btn"
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
-							Pulpotec витальный
+							Пульпотомия витальная
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							Моляр 54 витальный
 						</div>
 					</div>
-					<Activity className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 
 				{/* 8. Вставить протокол в медицинскую карту */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleInsertToCard}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs text-left"
+					className={cardBtnCls}
 					title="Мгновенно перенести текущий протокол, Cariogram и поведение по Франклу в дневник приёма"
 					data-testid="pediatric-preset-insert-card-btn"
 				>
 					<div className="min-w-0">
-						<div className="font-bold whitespace-nowrap text-[var(--teal,#0d9488)]">
+						<div className="font-bold whitespace-nowrap text-[var(--primary-text,var(--primary))]">
 							В карту
 						</div>
-						<div className="text-[10px] text-[var(--ink-muted,#64748b)] whitespace-nowrap">
+						<div className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] whitespace-nowrap">
 							Перенос в дневник
 						</div>
 					</div>
-					<Zap className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-				</button>
+					<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				</DenteButton>
 			</div>
 		</div>
 	);

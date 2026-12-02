@@ -15,6 +15,7 @@ import {
 import { showToast } from "../../GlobalToast";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
+import { DenteButton } from "../../ui";
 import { VisitPlanStageHandoffBanner } from "../VisitPlanStageHandoffBanner";
 import { VisitDiaryAnesthesiaBar } from "../anesthesiaBar/VisitDiaryAnesthesiaBar";
 import { postQuickCarpuleWriteoff } from "../../anesthesia/anesthesiaEngine";
@@ -306,14 +307,16 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                   <span className="text-[14px] font-bold font-mono text-[var(--ink)]">
                     {(item.priceRub * item.quantity).toLocaleString("ru-RU")} ₽
                   </span>
-                  <button
+                  <DenteButton
                     type="button"
+                    variant="destructive-ghost"
+                    size="sm"
                     onClick={() => onRemoveBillingItem(item.id)}
-                    className="w-11 h-11 min-w-[44px] min-h-[44px] sm:w-8 sm:h-8 sm:min-w-[32px] sm:min-h-[32px] rounded-xl sm:rounded-lg bg-transparent border-0 flex items-center justify-center text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] sm:w-8 sm:h-8 sm:min-w-[32px] sm:min-h-[32px] px-0 rounded-xl sm:rounded-lg"
                     aria-label="Удалить услугу"
                   >
-                    <Trash2 size={15} />
-                  </button>
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                  </DenteButton>
                 </div>
               </div>
             ))}
@@ -322,21 +325,22 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
           {/* Quick 1-Tap Services Adding */}
           <div className="mobile-chairside-grouped-card p-3">
             <div className="text-[13px] font-bold text-[var(--muted)] mb-2">
-              + Быстрое добавление услуг
+              Быстрое добавление услуг
             </div>
             <div className="mobile-quick-services-grid">
               {QUICK_CHAIRSIDE_SERVICES.map((srv) => (
-                <button
+                <DenteButton
                   key={srv.code804n}
                   type="button"
+                  variant="secondary"
                   onClick={() => onAddBillingItem(srv)}
-                  className="mobile-quick-service-btn"
+                  className="mobile-quick-service-btn h-auto"
                 >
                   <span className="mobile-quick-service-title">{srv.shortTitle || srv.title}</span>
                   <span className="mobile-quick-service-price">
                     + {srv.priceRub.toLocaleString("ru-RU")} ₽
                   </span>
-                </button>
+                </DenteButton>
               ))}
             </div>
           </div>
@@ -352,15 +356,17 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
         subtitle={`Пациент: ${activePatient?.fullName || "Пациент"}`}
         testId={`${testId}-final-checkout-sheet`}
         footer={
-          <button
+          <DenteButton
             type="button"
+            variant="primary"
+            size="lg"
             className="mobile-chairside-primary-cta w-full"
             onClick={() => onConfirmCheckout(selectedPaymentMethod)}
             data-testid={`${testId}-confirm-checkout-btn`}
           >
-            <CheckCircle2 size={20} />
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
             <span>Оплатить {totalBillingAmountRub.toLocaleString("ru-RU")} ₽ и закрыть</span>
-          </button>
+          </DenteButton>
         }
       >
         <div className="space-y-3 py-2">

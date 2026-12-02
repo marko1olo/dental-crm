@@ -11,6 +11,7 @@ import {
 	CLINICAL_SOAP_PRESETS,
 	type ClinicalQuickPreset,
 } from "../clinicalSoapPresets";
+import { DenteButton } from "../../ui";
 
 interface ClinicalAllPresetsGridProps {
 	readonly currentTooth: number | null;
@@ -43,18 +44,20 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 						{ id: "periodontology", label: "Пародонтология" },
 						{ id: "hygiene", label: "Гигиена" },
 					].map((cat) => (
-						<button
+						<DenteButton
 							key={cat.id}
 							type="button"
+							variant={activeCategory === cat.id ? "primary" : "ghost"}
+							size="sm"
 							onClick={() => setActiveCategory(cat.id)}
-							className={`min-h-[44px] sm:min-h-[28px] sm:h-7 px-3 sm:px-2.5 py-1 sm:py-0 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap touch-manipulation ${
+							className={`max-md:min-h-[44px] sm:h-7 whitespace-nowrap ${
 								activeCategory === cat.id
-									? "bg-[var(--teal-fill,var(--teal))] text-[var(--on-teal,white)] shadow-xs"
-									: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+									? "shadow-xs"
+									: "text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 						>
 							{cat.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 				<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] flex-wrap">
@@ -65,15 +68,17 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 					<span className="text-[11px] sm:text-xs">
 						Полный поиск по 1 142 федеральным протоколам — в{" "}
 						{onOpenProtocolsCatalog ? (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onOpenProtocolsCatalog}
-								className="text-[var(--teal)] hover:underline font-bold cursor-pointer inline-flex items-center underline decoration-dotted underline-offset-2"
+								className="h-auto px-1 py-0 text-[var(--teal)] hover:underline hover:bg-transparent font-bold inline-flex underline decoration-dotted underline-offset-2"
 								data-testid="btn-grid-link-protocols-catalog"
 								title="Открыть полный федеральный реестр клинических протоколов Минздрава РФ и СтАР (1 142 протокола)"
 							>
 								Реестре Минздрава РФ
-							</button>
+							</DenteButton>
 						) : (
 							<span className="font-bold text-[var(--teal)]">Реестре Минздрава РФ</span>
 						)}
@@ -89,11 +94,13 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 							: preset.shortBadge;
 
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onSelectPreset(preset)}
-							className="min-h-[48px] sm:min-h-[32px] sm:h-8 px-3 sm:px-2.5 py-1 sm:py-0 rounded-lg text-xs font-bold border transition-all flex items-center justify-between gap-2 cursor-pointer shadow-2xs active:scale-95 min-w-0 break-words touch-manipulation bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border-[var(--line)] hover:border-[var(--teal)] text-[var(--ink)]"
+							className="max-md:min-h-[48px] sm:h-8 px-3 sm:px-2.5 justify-between gap-2 min-w-0 bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
 							title={`${preset.title} · МКБ-10: ${preset.icd10}${preset.service804n ? ` · Услуга: ${preset.service804n.title}` : ""}`}
 							data-testid={`quick-preset-${preset.id}`}
 						>
@@ -121,7 +128,7 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 							<span className="text-[10px] sm:text-[11px] font-mono px-1 py-0.2 rounded bg-[var(--paper)] text-[var(--muted)] border border-[var(--border)] shrink-0 font-bold">
 								{preset.icd10}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

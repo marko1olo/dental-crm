@@ -8,6 +8,15 @@ import { Tooth11Container } from "../gate0/teeth/tooth11/Tooth11Container";
 import { Tooth46Container } from "../gate0/teeth/tooth46/Tooth46Container";
 import { Tooth41Container } from "../gate0/teeth/tooth41/Tooth41Container";
 import { LiveInvoiceFiscalBridge } from "../LiveInvoiceFiscalBridge";
+import { dispatchVoiceTeethUpdatesBatch } from "../useGlobalVoiceListener";
+import {
+	ODONTOGRAM_STORAGE_DEBOUNCE_MS,
+	clearStoredTeethData,
+	configureOdontogramStorage,
+	flushStoredTeethData,
+	loadStoredTeethData,
+	saveStoredTeethData,
+} from "../odontogramStorage";
 
 describe("Odontogram Wheeler 2.5D Red Team Fixes Verification Suite", () => {
 	describe("ДЕФЕКТ 1 [SEV-2]: Инверсия координаты бейджа статуса для верхних зубов", () => {
@@ -109,54 +118,42 @@ describe("Odontogram Wheeler 2.5D Red Team Fixes Verification Suite", () => {
 	});
 
 	describe("ДЕФЕКТ 5 [SEV-4]: Дебаунс-батчинг при частых кликах по зубам в SOAP протокол", () => {
-		it("батчит множественные быстрые клики через 250мс дебаунс-таймер", async () => {
-			vi.useFakeTimers();
-			const events: unknown[] = [];
-			const eventTarget = new EventTarget();
+		it("батчит множественные быстрые клики через реальный dispatchVoiceTeethUpdatesBatch и 250мс дебаунс odontogramStorage", () => {
+			assert.equal(ODONTOGRAM_STORAGE_DEBOUNCE_MS, 250);
+			configureOdontogramStorage({ immediateFlush: false });
+			clearStoredTeethData("patient-debounce-sut");
 
-			// Эмулируем внутренний дебаунс-батчер useOdontogramSync
-			const pending: Array<{ toothNumber: number; state: string }> = [];
-			let timer: ReturnType<typeof setTimeout> | null = null;
+			const batches: Array<{ targets: number[]; state: string; surfaces?: readonly string[] | undefined }> = [];
+			const notifications: string[] = [];
+			const groupCount = dispatchVoiceTeethUpdatesBatch(
+				[
+					{ toothNumber: 11, state: "Caries", surfaces: ["O"] },
+					{ toothNumber: 12, state: "Caries", surfaces: ["O"] },
+				],
+				(targets, state, surfaces) => {
+					batches.push({ targets, state, surfaces });
+				},
+				false,
+				(summary) => notifications.push(summary),
+			);
 
-			function simulateToothClick(num: number, state: string) {
-				pending.push({ toothNumber: num, state });
-				if (timer) clearTimeout(timer);
-				timer = setTimeout(() => {
-					const batch = [...pending];
-					pending.length = 0;
-					for (const item of batch) {
-						eventTarget.dispatchEvent(
-							new CustomEvent("dente-apply-soap-protocol", {
-								detail: { finding: item, mode: "smart_append", immediate: true },
-							})
-						);
-					}
-				}, 250);
-			}
+			assert.equal(groupCount, 1);
+			assert.equal(batches.length, 1);
+			assert.deepEqual(batches[0]?.targets, [11, 12]);
+			assert.equal(batches[0]?.state, "Caries");
+			assert.equal(notifications[0], "Зуб 11: Caries, Зуб 12: Caries");
 
-			const listener = (e: Event) => {
-				events.push((e as CustomEvent).detail);
-			};
-			eventTarget.addEventListener("dente-apply-soap-protocol", listener);
+			saveStoredTeethData("patient-debounce-sut", [
+				{ toothNumber: 11, state: "Caries" },
+				{ toothNumber: 12, state: "Caries" },
+			]);
+			const cached = loadStoredTeethData("patient-debounce-sut");
+			assert.equal(cached?.length, 2);
+			assert.equal(cached?.[0]?.toothNumber, 11);
+			assert.equal(cached?.[1]?.toothNumber, 12);
 
-			// Клик 1: зуб 11 (кариес)
-			simulateToothClick(11, "Caries");
-			// Через 50мс клик 2: зуб 12 (кариес)
-			vi.advanceTimersByTime(50);
-			simulateToothClick(12, "Caries");
-			// До истечения 250мс событий отправлено быть не должно!
-			assert.equal(events.length, 0);
-
-			// Прокручиваем время на 250мс
-			vi.advanceTimersByTime(250);
-
-			// Оба события отправлены в одном батче
-			assert.equal(events.length, 2);
-			assert.equal((events[0] as { finding: { toothNumber: number } }).finding.toothNumber, 11);
-			assert.equal((events[1] as { finding: { toothNumber: number } }).finding.toothNumber, 12);
-
-			eventTarget.removeEventListener("dente-apply-soap-protocol", listener);
-			vi.useRealTimers();
+			flushStoredTeethData("patient-debounce-sut");
+			clearStoredTeethData("patient-debounce-sut");
 		});
 	});
 });

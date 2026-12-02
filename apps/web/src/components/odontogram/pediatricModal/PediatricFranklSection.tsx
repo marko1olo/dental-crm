@@ -1,6 +1,7 @@
 import React from "react";
 import { Printer } from "lucide-react";
 import { FranklBehaviorBadge } from "../../pediatric";
+import { DenteButton } from "../../ui";
 import type { FranklRating } from "@dental/shared";
 
 export interface PediatricFranklSectionProps {
@@ -25,7 +26,7 @@ export const PediatricFranklSection: React.FC<PediatricFranklSectionProps> = ({
 			<div className="p-5 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft,#f8fafc))] border border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] space-y-4">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div>
-						<span className="text-xs sm:text-sm font-bold tracking-wider text-[var(--teal,#0d9488)]">
+						<span className="text-xs sm:text-sm font-bold tracking-wider text-[var(--primary-text,var(--primary))]">
 							Рекомендации родителям
 						</span>
 						<h4 className="text-base font-extrabold text-[var(--odontogram-ink,var(--ink,#0f172a))]">
@@ -36,14 +37,15 @@ export const PediatricFranklSection: React.FC<PediatricFranklSectionProps> = ({
 						</p>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onOpenParentMemo}
-						className="dente-btn dente-btn-secondary min-h-[48px] px-6 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0 shadow-2xs"
+						className="shrink-0"
 					>
-						<Printer className="w-4 h-4 text-[var(--teal,#0d9488)]" />
+						<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Открыть генератор памятки</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

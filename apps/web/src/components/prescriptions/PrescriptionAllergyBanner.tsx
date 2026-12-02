@@ -6,6 +6,7 @@
 
 import React from "react";
 import { AlertTriangle } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type {
 	PrescriptionAllergyConflict,
 	PrescriptionSomaticWarning,
@@ -140,13 +141,15 @@ export const PrescriptionAllergyBanner: React.FC<
 					</div>
 					<div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
 						{onAddGastroprotection && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onAddGastroprotection}
-								className="secondary-button btn btn--secondary h-7 px-2.5 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition-colors cursor-pointer"
+								className="secondary-button h-7 px-2.5 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white border-amber-700 shadow-xs"
 							>
 								+ Омепразол 20 мг
-							</button>
+							</DenteButton>
 						)}
 						<span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40">
 							Автономия врача

@@ -1,5 +1,6 @@
 import type { ClinicalChunk1142, GroupedClinicalProcedure } from "../clinicalProtocolsCatalog";
 import { ClinicalProcedureCard } from "./ClinicalProcedureCard";
+import { DenteButton } from "../../../ui";
 
 export interface ClinicalProceduresGridProps {
 	filteredProcedures: readonly GroupedClinicalProcedure[];
@@ -50,13 +51,15 @@ export function ClinicalProceduresGrid({
 
 			{filteredProcedures.length > paginatedProcedures.length && (
 				<div className="text-center pt-4">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onShowMore}
-						className="h-8 px-4 rounded-lg text-xs font-bold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] transition-colors cursor-pointer"
+						className="px-4 font-bold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 					>
 						Показать ещё {Math.min(pageSize, filteredProcedures.length - paginatedProcedures.length)} из {filteredProcedures.length}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</>

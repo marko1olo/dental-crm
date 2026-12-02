@@ -1,6 +1,7 @@
 import { ShieldAlert, X } from "lucide-react";
 import React from "react";
 import type { SomaticSafetyEvaluation } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { SomaticFactorCard } from "./SomaticFactorCard";
 import { SomaticPopoverActions } from "./SomaticPopoverActions";
 
@@ -31,19 +32,21 @@ export const SomaticSafetyPopover: React.FC<SomaticSafetyPopoverProps> = ({
 		>
 			<div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
 				<div className="flex items-center gap-1.5">
-					<ShieldAlert size={16} className="text-[var(--danger)] shrink-0" />
+					<ShieldAlert className="w-4 h-4 text-[var(--danger)] shrink-0" aria-hidden="true" />
 					<span className="font-semibold text-xs text-[var(--ink)]">
 						Стоп-факторы у кресла ({evaluation.stopFactors.length})
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-md p-1 transition-colors cursor-pointer"
+					className="!w-8 !h-8 !p-0"
 					aria-label="Закрыть подсказку"
 				>
-					<X size={14} />
-				</button>
+					<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			</div>
 
 			<div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-0.5">

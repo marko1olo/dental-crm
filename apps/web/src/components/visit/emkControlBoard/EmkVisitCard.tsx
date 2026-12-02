@@ -9,6 +9,7 @@ import {
 import type { CmoAuditEvaluatedVisit } from "./cmoAuditEngine.js";
 import { ClinicalAiImageAnalysisWidget } from "./ClinicalAiImageAnalysisWidget";
 import { EmkPatientSummaryHeader } from "./EmkPatientSummaryHeader";
+import { DenteButton } from "../../ui";
 
 export interface EmkVisitCardProps {
 	readonly visit: CmoAuditEvaluatedVisit;
@@ -72,72 +73,43 @@ export function EmkVisitCard({
 					}}
 				>
 					{visit.qualityControlStatus !== "approved" && (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={() => onApprove(visit.id)}
-							disabled={submittingId === visit.id}
-							style={{
-								background: "var(--teal, #0d9488)",
-								color: "var(--paper-strong, #ffffff)",
-								border: "none",
-								padding: "8px 14px",
-								borderRadius: "6px",
-								fontSize: "13px",
-								fontWeight: 600,
-								cursor: submittingId === visit.id ? "not-allowed" : "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "6px",
-								minHeight: "44px",
-							}}
+							loading={submittingId === visit.id}
+							className="min-h-[44px] md:min-h-0"
 						>
-							<CheckCircle2 size={16} />
+							<CheckCircle2 className="w-4 h-4 shrink-0" />
 							{submittingId === visit.id ? "Сохранение..." : "Утвердить"}
-						</button>
+						</DenteButton>
 					)}
 
 					{visit.qualityControlStatus !== "needs_correction" && (
-						<button
+						<DenteButton
 							type="button"
+							variant="destructive-ghost"
+							size="sm"
 							onClick={() => onReject(visit)}
 							disabled={submittingId === visit.id}
-							style={{
-								background: "transparent",
-								color: "var(--bad, #ef4444)",
-								border: "1px solid var(--bad-line, #fecaca)",
-								padding: "8px 12px",
-								borderRadius: "6px",
-								fontSize: "13px",
-								fontWeight: 600,
-								cursor: "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "6px",
-								minHeight: "44px",
-							}}
+							className="border border-[var(--bad-line)] min-h-[44px] md:min-h-0"
 						>
-							<AlertTriangle size={15} />
+							<AlertTriangle className="w-4 h-4 shrink-0" />
 							На доработку
-						</button>
+						</DenteButton>
 					)}
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onToggleExpand}
-						style={{
-							background: "var(--paper-strong, #f1f5f9)",
-							border: "1px solid var(--line, #e2e8f0)",
-							borderRadius: "6px",
-							padding: "8px 10px",
-							cursor: "pointer",
-							color: "var(--ink, #0f172a)",
-							minHeight: "44px",
-							display: "flex",
-							alignItems: "center",
-						}}
+						className="w-9 px-0 min-h-[44px] md:min-h-0"
+						aria-label={isExpanded ? "Свернуть детали визита" : "Развернуть детали визита"}
 					>
-						{isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-					</button>
+						{isExpanded ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+					</DenteButton>
 				</div>
 			</div>
 

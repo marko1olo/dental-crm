@@ -8,6 +8,7 @@ import React from "react";
 import { Plus, ShieldAlert, ShieldCheck, Sparkles, Stethoscope } from "lucide-react";
 import { SomaticSafetyBanner } from "./SomaticSafetyBanner";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../ui";
 
 export interface SomaticQuickNormBarProps {
 	readonly activePat?: { fullName?: string | undefined; [key: string]: unknown } | null | undefined;
@@ -66,20 +67,24 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 				</div>
 
 				<div className="flex items-center gap-2 flex-wrap shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={openTemplates}
 						className="anamnesis-top-btn anamnesis-top-btn--teal"
 						data-testid="btn-open-stomt-templates-anamnesis"
 						title="Открыть каталог клинических шаблонов (Терапия, Ортопедия, Хирургия, Имплантология, Пародонтология)"
 						data-catalog-source="Клинические шаблоны DENTE"
 					>
-						<Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+						<Sparkles className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
 						<span>Клинические шаблоны (448)</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={onApplyPhysiologicalNorm}
 						className="anamnesis-top-btn anamnesis-top-btn--norm"
 						data-testid="btn-somatic-norm-one-click"
@@ -87,18 +92,20 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 					>
 						<ShieldCheck className="w-4 h-4 shrink-0" />
 						<span>Соматически здоров / Норма</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onApplyToDiary}
 						className="anamnesis-top-btn anamnesis-top-btn--secondary"
 						data-testid="btn-apply-anamnesis-to-diary"
 						title="Перенести данные в дневник приёма и синхронизировать с ЭМК"
 					>
-						<Plus className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+						<Plus className="w-3.5 h-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
 						<span>В дневник приёма</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

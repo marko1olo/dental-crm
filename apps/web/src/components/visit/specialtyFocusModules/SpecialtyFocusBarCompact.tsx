@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, FileText } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface SpecialtyFocusBarCompactProps {
 	specialtyName: string;
@@ -32,20 +33,22 @@ export function SpecialtyFocusBarCompact({
 			</div>
 
 			<div className="flex items-center gap-1.5 shrink-0 ml-auto">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="toggle-specialty-protocol-drawer"
 					onClick={() => setIsProtocolDrawerOpen((prev: boolean) => !prev)}
-					className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] hover:text-[var(--teal)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+					className="h-6 px-2.5 font-bold hover:border-[var(--teal)] hover:text-[var(--teal)]"
 					title="Развернуть специализированный бланк приема"
 					aria-expanded={isProtocolDrawerOpen}
 					aria-label="Специализированный клинический бланк"
 				>
-					<FileText size={12} className="text-[var(--teal)] shrink-0" />
+					<FileText className="w-3 h-3 text-[var(--teal)] shrink-0" />
 					<span className="hidden sm:inline">Бланк: {specialtyName}</span>
 					<span className="sm:hidden">Бланк</span>
-					<ChevronDown size={11} className={`shrink-0 transition-transform duration-150 ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />
-				</button>
+					<ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-150 ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />
+				</DenteButton>
 			</div>
 		</div>
 	);

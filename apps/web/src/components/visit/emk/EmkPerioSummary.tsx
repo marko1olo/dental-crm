@@ -5,6 +5,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
 import { deductPeriodontalConsumablesSoftOverdraft } from "../../perio/perioCatalogData";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface EmkPerioSummaryProps extends EmkSectionProps {
 	readonly perioStatus: "healthy" | "gingivitis" | "periodontitis_mild" | "periodontitis_moderate" | "periodontitis_severe" | "custom";
@@ -141,36 +142,40 @@ export function EmkPerioSummary({
 			{/* РЯД 1: Физиологическая норма и профгигиена */}
 			<div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--paper-soft)] p-2.5 rounded-xl border border-[var(--line)]/60">
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant={perioStatus === "healthy" ? "primary" : "secondary"}
+						size="md"
 						onClick={handleApplyHealthyNorm}
-						className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs ${
+						className={`min-h-[44px] rounded-xl font-bold shadow-xs ${
 							perioStatus === "healthy"
-								? "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
-								: "bg-[var(--paper)] border border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--paper-soft)]"
+								? ""
+								: "border-[var(--primary)]/40 text-[var(--primary)]"
 						}`}
 						data-testid="emk-perio-norm-btn"
 						title="Отметить пародонт интактным и зафиксировать норму в дневнике"
 					>
-						<ShieldCheck size={16} className="shrink-0" />
+						<ShieldCheck className="w-4 h-4 shrink-0" />
 						<span>✓ Пародонт в норме / Интактен</span>
-					</button>
+					</DenteButton>
 
-					<span className="text-[11px] text-[var(--muted)] hidden md:inline">
+					<span className="text-[11px] text-[var(--ink-muted)] hidden md:inline">
 						Бороздка ≤ 2 мм • Кровоточивость 0% • Подвижность 0 ст.
 					</span>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={handleAddProphyService}
-					className="secondary-button min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+					className="secondary-button min-h-[44px] rounded-xl hover:border-[var(--primary)] font-bold"
 					data-testid="emk-hygiene-prophy-btn"
 					title="Назначить профессиональную гигиену полости рта и пародонтологический протокол"
 				>
-					<Sparkles size={14} className="shrink-0 text-[var(--primary)]" />
+					<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 					<span>Назначить пародонтологический протокол</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* РЯД 2: Экспресс-индекс гигиены OHI-S в 3 клика */}
@@ -179,74 +184,80 @@ export function EmkPerioSummary({
 					<span className="text-xs font-bold text-[var(--ink)]">
 						Экспресс-индекс гигиены полости рта (OHI-S):
 					</span>
-					<span className="text-[11px] text-[var(--muted)]">
+					<span className="text-[11px] text-[var(--ink-muted)]">
 						6 индексных зубов (16, 11, 26, 36, 31, 46)
 					</span>
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => handleApplyHygieneLevel("good")}
-						className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center transition-all cursor-pointer ${
+						className={`min-h-[44px] h-auto px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
 							hygieneLevel === "good"
 								? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)] font-bold ring-1 ring-[var(--success-line)]"
-								: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
+								: ""
 						}`}
 						data-testid="emk-hygiene-good-btn"
 					>
-						<div className="flex items-center justify-between">
+						<div className="flex items-center justify-between w-full">
 							<span className="text-xs font-bold">1. Хорошая гигиена</span>
 							<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]">
 								0.0 – 0.6
 							</span>
 						</div>
-						<span className="text-[11px] text-[var(--muted)] leading-tight mt-0.5">
+						<span className="text-[11px] text-[var(--ink-muted)] leading-tight">
 							Налёта нет или незначительный
 						</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => handleApplyHygieneLevel("fair")}
-						className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center transition-all cursor-pointer ${
+						className={`min-h-[44px] h-auto px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
 							hygieneLevel === "fair"
 								? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] font-bold ring-1 ring-[var(--warning-line)]"
-								: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
+								: ""
 						}`}
 						data-testid="emk-hygiene-fair-btn"
 					>
-						<div className="flex items-center justify-between">
+						<div className="flex items-center justify-between w-full">
 							<span className="text-xs font-bold">2. Удовлетворительная</span>
 							<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">
 								0.7 – 1.6
 							</span>
 						</div>
-						<span className="text-[11px] text-[var(--muted)] leading-tight mt-0.5">
+						<span className="text-[11px] text-[var(--ink-muted)] leading-tight">
 							Умеренный налёт на пришеечной 1/3
 						</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => handleApplyHygieneLevel("poor")}
-						className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center transition-all cursor-pointer ${
+						className={`min-h-[44px] h-auto px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
 							hygieneLevel === "poor"
 								? "border-[var(--danger-line)] bg-[var(--danger-soft)] text-[var(--danger-ink)] font-bold ring-1 ring-[var(--danger-line)]"
-								: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
+								: ""
 						}`}
 						data-testid="emk-hygiene-poor-btn"
 					>
-						<div className="flex items-center justify-between">
+						<div className="flex items-center justify-between w-full">
 							<span className="text-xs font-bold">3. Неудовлетворительная</span>
 							<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--danger-soft)] text-[var(--danger-ink)] border border-[var(--danger-line)]">
 								≥ 1.7
 							</span>
 						</div>
-						<span className="text-[11px] text-[var(--muted)] leading-tight mt-0.5">
+						<span className="text-[11px] text-[var(--ink-muted)] leading-tight">
 							Обильные зубные отложения и камень
 						</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

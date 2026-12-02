@@ -6,6 +6,7 @@
 import { AlertTriangle, Award, CheckCircle2, Plus, Search, X } from "lucide-react";
 import React from "react";
 import { getDrugAllergyConflictType } from "./prescriptionAllergyChecker";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface PrescriptionCatalogListItemProps {
 	readonly drug: {
@@ -34,16 +35,18 @@ export const PrescriptionCatalogListItem: React.FC<
 	);
 
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="ghost"
+			size="md"
 			onClick={() => onToggle(drug.id)}
-			className={`w-full text-left p-2.5 min-h-[44px] rounded-xl border text-xs cursor-pointer transition-all flex items-center justify-between gap-2 ${
+			className={`w-full text-left p-2.5 min-h-[44px] h-auto rounded-xl border text-xs flex items-center justify-between gap-2 ${
 				isSelected
-					? "bg-[var(--teal-surface)] border-[var(--teal)] text-[var(--ink)] font-semibold shadow-xs"
+					? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--ink)] font-semibold shadow-xs"
 					: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--line-strong)]"
 			}`}
 		>
-			<div className="min-w-0">
+			<div className="min-w-0 flex-1 text-left">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<span className="font-bold truncate">{drug.tradeNameRu}</span>
 					{conflict && (
@@ -67,14 +70,14 @@ export const PrescriptionCatalogListItem: React.FC<
 				<div
 					className={`w-4 h-4 rounded-md border flex items-center justify-center ${
 						isSelected
-							? "bg-[var(--teal)] border-[var(--teal)] text-[var(--ink-inverse)]"
+							? "bg-[var(--primary)] border-[var(--primary)] text-white"
 							: "border-[var(--line)]"
 					}`}
 				>
 					{isSelected && <CheckCircle2 className="w-3 h-3" />}
 				</div>
 			</div>
-		</button>
+		</DenteButton>
 	);
 };
 
@@ -108,18 +111,20 @@ export const PrescriptionCatalogList: React.FC<
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between">
-				<span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
-					<Award className="w-3.5 h-3.5 text-[var(--teal)]" />
+				<span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
+					<Award className="w-3.5 h-3.5 text-[var(--primary)]" />
 					Каталог препаратов
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onToggleAddingCustom}
-					className="secondary-button btn btn--secondary h-8 px-3 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer select-none"
+					leftIcon={<Plus className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					className="secondary-button rounded-lg select-none"
 				>
-					<Plus className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" />
-					<span>Свой препарат</span>
-				</button>
+					Свой препарат
+				</DenteButton>
 			</div>
 
 			<div className="dente-search-wrap w-full">
@@ -132,14 +137,16 @@ export const PrescriptionCatalogList: React.FC<
 					className="dente-search-input"
 				/>
 				{searchQuery && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSearchQueryChange("")}
-						className="dente-search-clear"
+						className="dente-search-clear h-auto min-h-0 px-1 border-0 bg-transparent"
 						aria-label="Очистить поиск"
 					>
 						<X className="w-3.5 h-3.5" />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

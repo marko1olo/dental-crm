@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, Zap } from "lucide-react";
 import type { ClinicalChunk1142, GroupedClinicalProcedure } from "../clinicalProtocolsCatalog";
+import { DenteButton } from "../../../ui";
 
 export interface ClinicalProcedureCardProps {
 	proc: GroupedClinicalProcedure;
@@ -43,33 +44,33 @@ export function ClinicalProcedureCard({
 			</div>
 
 			<div className="flex items-center gap-1 flex-wrap pt-2 border-t border-[var(--glass-border)] text-xs">
-				<span className="text-[10px] font-bold text-[var(--muted)] mr-0.5">Этапы:</span>
+				<span className="text-[10px] font-bold text-[var(--ink-muted)] mr-0.5">Этапы:</span>
 				{proc.complaints && (
-					<button type="button" onClick={() => proc.complaints && onApplyChunk(proc.complaints)} className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] text-[var(--ink)] transition-colors cursor-pointer" title="Вставить только жалобы">+ Жалобы</button>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => proc.complaints && onApplyChunk(proc.complaints)} className="h-6 min-h-[24px] px-1.5 text-[10px] font-semibold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)]" title="Вставить только жалобы">+ Жалобы</DenteButton>
 				)}
 				{proc.anamnesis && (
-					<button type="button" onClick={() => proc.anamnesis && onApplyChunk(proc.anamnesis)} className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] text-[var(--ink)] transition-colors cursor-pointer" title="Вставить только анамнез">+ Анамнез</button>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => proc.anamnesis && onApplyChunk(proc.anamnesis)} className="h-6 min-h-[24px] px-1.5 text-[10px] font-semibold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)]" title="Вставить только анамнез">+ Анамнез</DenteButton>
 				)}
 				{proc.objective && (
-					<button type="button" onClick={() => proc.objective && onApplyChunk(proc.objective)} className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] text-[var(--ink)] transition-colors cursor-pointer" title="Вставить только объективный статус">+ Статус</button>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => proc.objective && onApplyChunk(proc.objective)} className="h-6 min-h-[24px] px-1.5 text-[10px] font-semibold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)]" title="Вставить только объективный статус">+ Статус</DenteButton>
 				)}
 				{proc.treatment && (
-					<button type="button" onClick={() => proc.treatment && onApplyChunk(proc.treatment)} className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] text-[var(--ink)] transition-colors cursor-pointer" title="Вставить только протокол лечения">+ Лечение</button>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => proc.treatment && onApplyChunk(proc.treatment)} className="h-6 min-h-[24px] px-1.5 text-[10px] font-semibold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)]" title="Вставить только протокол лечения">+ Лечение</DenteButton>
 				)}
 				{proc.recommendations && (
-					<button type="button" onClick={() => proc.recommendations && onApplyChunk(proc.recommendations)} className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] text-[var(--ink)] transition-colors cursor-pointer" title="Вставить только рекомендации">+ Рекомендации</button>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => proc.recommendations && onApplyChunk(proc.recommendations)} className="h-6 min-h-[24px] px-1.5 text-[10px] font-semibold border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)]" title="Вставить только рекомендации">+ Рекомендации</DenteButton>
 				)}
 			</div>
 
 			<div className="flex items-center gap-1.5 pt-2 border-t border-[var(--glass-border)] mt-auto">
-				<button type="button" onClick={() => onApplyFull(proc)} className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] dark:bg-white/5 hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1 transition-colors" title="Вставка всех этапов" data-testid={`btn-apply-full-proc-${proc.id}`}>
-					<Zap size={13} className="shrink-0" />
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onApplyFull(proc)} className="dark:bg-white/5 flex-1" title="Вставка всех этапов" data-testid={`btn-apply-full-proc-${proc.id}`}>
+					<Zap className="w-3.5 h-3.5 shrink-0" />
 					<span>Применить</span>
-				</button>
-				<button type="button" onClick={() => onToggleExpand(proc.id)} className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1 shrink-0 ${isExpanded ? "border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--teal-dark)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"}>
+				</DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onToggleExpand(proc.id)} className={`font-semibold gap-1 shrink-0 ${isExpanded ? "border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--teal-dark)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"}>
 					<span>{isExpanded ? "Свернуть" : "Детали"}</span>
-					{isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-				</button>
+					{isExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
+				</DenteButton>
 			</div>
 
 			{isExpanded && (
@@ -80,15 +81,19 @@ export function ClinicalProcedureCard({
 						{ label: "Объективный статус", chunk: proc.objective },
 						{ label: "Проведенное лечение", chunk: proc.treatment },
 						{ label: "Рекомендации", chunk: proc.recommendations },
-					].filter((item) => Boolean(item.chunk)).map((item) => (
-						<div key={item.label} className="p-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--glass-border)]">
-							<div className="flex items-center justify-between mb-1">
-								<span className="font-bold text-[11px] text-[var(--teal-dark)]">{item.label}</span>
-								<button type="button" onClick={() => onApplyChunk(item.chunk!)} className="text-[10px] font-bold text-[var(--teal-dark)] hover:underline cursor-pointer">+ Вставить</button>
+					].map((item) => {
+						const chunk = item.chunk;
+						if (!chunk) return null;
+						return (
+							<div key={item.label} className="p-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--glass-border)]">
+								<div className="flex items-center justify-between mb-1">
+									<span className="font-bold text-[11px] text-[var(--teal-dark)]">{item.label}</span>
+									<DenteButton type="button" variant="ghost" size="sm" onClick={() => onApplyChunk(chunk)} className="h-6 min-h-[24px] px-1.5 text-[10px] font-bold text-[var(--teal-dark)] hover:underline">+ Вставить</DenteButton>
+								</div>
+								<p className="text-[11px] text-[var(--ink)] leading-relaxed whitespace-pre-wrap">{chunk.text}</p>
 							</div>
-							<p className="text-[11px] text-[var(--ink)] leading-relaxed whitespace-pre-wrap">{item.chunk!.text}</p>
-						</div>
-					))}
+						);
+					})}
 				</div>
 			)}
 		</div>

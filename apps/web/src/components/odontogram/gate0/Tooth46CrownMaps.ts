@@ -72,10 +72,10 @@ export const getGlazeStroke = (mat: CrownMaterial): string => {
 	return "rgba(255, 255, 255, 0.85)";
 };
 
-export const getCuspSlopeColors = (mat: CrownMaterial) => ({
+export const getCuspSlopeColors = (mat: CrownMaterial, prefix = "") => ({
 	highlight:
 		mat === "emax"
-			? "url(#dente-emax-opalescent)"
+			? `url(#${scopeOdontogramId(prefix, "dente-emax-opalescent")})`
 			: "rgba(255, 255, 255, 0.16)",
 	shadow: mat === "gold" ? "rgba(146, 64, 14, 0.08)" : "rgba(15, 23, 42, 0.04)",
 });

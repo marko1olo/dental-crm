@@ -1,5 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import { SomaticSafetyAlertWidget } from "../../../clinical/SomaticSafetyAlertWidget";
+import { DenteButton } from "../../../ui";
 import type { VisitViewHeaderProps } from "../types";
 import { VisitHeaderFastPrintCluster } from "./VisitHeaderFastPrintCluster";
 import { VisitHeaderMoreActionsDropdown } from "./VisitHeaderMoreActionsDropdown";
@@ -50,8 +51,10 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				/>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={handleApplySomaticNormQuick}
 				data-testid="btn-somatic-norm-one-click"
 				className="sr-only"
@@ -59,7 +62,7 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				tabIndex={-1}
 			>
 				Заполнить нормой
-			</button>
+			</DenteButton>
 
 			<VisitHeaderFastPrintCluster
 				handlePrintForm043uFast={handlePrintForm043uFast}
@@ -75,8 +78,10 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				appLogic={appLogic}
 			/>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => setIsEmergencyModalOpen(true)}
 				data-testid="btn-visit-emergency-rescue"
 				className="sr-only"
@@ -84,19 +89,20 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				tabIndex={-1}
 			>
 				Аптечка
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
 				onClick={handleFinishVisitAction}
 				data-testid="btn-complete-visit-header"
-				className="primary-button h-9 min-h-[36px] px-3.5 py-0 text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover,var(--primary-strong))] text-white !hidden sm:!inline-flex items-center gap-1.5 shrink-0 cursor-pointer rounded-xl whitespace-nowrap shadow-xs transition-all active:scale-[0.98]"
+				className="primary-button h-9 px-3.5 text-xs font-semibold !hidden sm:!inline-flex rounded-xl whitespace-nowrap shadow-xs"
 				title="Завершить приём и сформировать чек"
 			>
 				<CheckCircle2 className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
 				<span className="hidden 2xl:inline">Завершить приём и чек</span>
 				<span className="hidden sm:inline 2xl:hidden">Завершить приём</span>
-			</button>
+			</DenteButton>
 
 			<VisitHeaderMoreActionsDropdown {...props} />
 		</div>

@@ -6,6 +6,7 @@ import { executePolishTranscriptAutonomy } from "./visitViewAutonomyActions";
 import { showToast } from "../../GlobalToast";
 import type { VisitActionFooterProps, VisitNoteForm, VisitNoteFormExtended } from "./types";
 import { useVisitStore } from "../../../store/visitStore";
+import { DenteButton } from "../../ui";
 import {
 	createSmartSequentialAppointment,
 	detectRecommendedProtocol,
@@ -108,10 +109,12 @@ export function VisitActionFooter({
 					<div className="flex items-center gap-2 flex-wrap" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
 						{REPEAT_INTERVAL_PRESETS.map((preset) => {
 							return (
-								<button
+								<DenteButton
 									key={preset.id}
 									type="button"
-									className="border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-semibold rounded-lg px-2.5 py-1.5 shadow-2xs hover:border-[var(--line-strong)] transition-all cursor-pointer inline-flex items-center gap-1.5 text-xs whitespace-nowrap"
+									variant="secondary"
+									size="sm"
+									className="whitespace-nowrap"
 									data-testid={`visit-repeat-btn-${preset.id}`}
 									onClick={() => {
 										createSmartSequentialAppointment({
@@ -122,14 +125,16 @@ export function VisitActionFooter({
 									}}
 									title={`Запланировать повторный визит через ${preset.days} дн`}
 								>
-									<CalendarPlus size={14} className="text-[var(--ink-muted)]" />
+									<CalendarPlus className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 									<span>{preset.buttonLabel}</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="visit-smart-next-stage-primary-btn"
 							onClick={() => {
 								createSmartSequentialAppointment({
@@ -137,17 +142,16 @@ export function VisitActionFooter({
 									protocolKey: recommendedKey,
 								});
 							}}
-							className="border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-semibold rounded-lg px-2.5 py-1.5 shadow-2xs hover:border-[var(--line-strong)] transition-all cursor-pointer inline-flex items-center gap-1.5 text-xs whitespace-nowrap"
+							className="whitespace-nowrap"
 							title={`Запланировать «${recommendedProtocol.title}» через ${recommendedProtocol.defaultIntervalDays} дней`}
 						>
-							<FastForward size={14} className="text-[var(--ink-muted)]" />
+							<FastForward className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 							<span>
-								+{" "}
 								{recommendedProtocol.shortLabel.includes("(")
 									? recommendedProtocol.shortLabel
 									: `${recommendedProtocol.shortLabel} (${recommendedProtocol.defaultIntervalDays} дн)`}
 							</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -159,46 +163,48 @@ export function VisitActionFooter({
 				style={{ display: visitSubViewTab === "odontogram" ? "none" : "block" }}
 			>
 				<div className="flex items-center gap-3 flex-wrap">
-					<button
-						className="primary-button visit-primary-action min-h-[44px] px-3 py-2"
+					<DenteButton
+						variant="primary"
+						className="visit-primary-action max-md:min-h-[44px]"
 						type="button"
 						onClick={safeVisitPrimaryAction.onClick}
 						disabled={false}
 						data-testid="visit-primary-action"
 					>
 						{safeVisitPrimaryAction.label}
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						data-testid="visit-footer-print-insert-btn"
 						onClick={() => {
 							setFastPrintDocType("medical_card");
 							setIsFastPrintModalOpen(true);
 						}}
-						className="h-9 min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
 						title="Распечатать дневник визита в медицинскую карту (A5 / A4 с линией отреза)"
 					>
-						<Printer size={15} className="text-[var(--ink-muted)]" />
+						<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 						<span>Дневник визита (вклейка)</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						data-testid="visit-footer-fast-vector-print-btn"
 						onClick={() => {
 							setFastPrintDocType("medical_card");
 							setIsFastPrintModalOpen(true);
 						}}
-						className="h-9 min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
 						title="Печать документов (Медкарта, Акт с чеком, Смета)"
 					>
-						<Printer size={15} className="text-[var(--ink-muted)]" />
+						<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 						<span>Печать (Медкарта, Акт, Смета)</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						data-testid="btn-polish-transcript"
-						className="secondary-button min-h-[44px] px-3 py-2"
-						disabled={isTranscriptPolishing}
+						className="max-md:min-h-[44px]"
+						loading={isTranscriptPolishing}
 						onClick={() =>
 							executePolishTranscriptAutonomy({
 								hasVisitTranscriptText: Boolean(transcript),
@@ -211,9 +217,9 @@ export function VisitActionFooter({
 						}
 						title="Полировать аудиозапись/диктовку приёма с помощью ИИ"
 					>
-						<Sparkles size={15} className="text-[var(--ink-muted)]" />
+						{!isTranscriptPolishing && <Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 						<span>{isTranscriptPolishing ? "Обработка..." : "Полировать ИИ"}</span>
-					</button>
+					</DenteButton>
 					<span className="text-xs text-[var(--muted)]">{safeVisitPrimaryAction.detail}</span>
 				</div>
 				{isTreatmentPlanExpiredSoft && (

@@ -5,6 +5,7 @@ import {
 	type TherapyProtocolPreset,
 	THERAPY_PROTOCOL_PRESETS,
 } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 interface TherapyPresetSelectorProps {
 	activePresetId: TherapyPresetId;
@@ -24,14 +25,15 @@ export const TherapyPresetSelector: React.FC<TherapyPresetSelectorProps> = ({
 				{THERAPY_PROTOCOL_PRESETS.map((preset) => {
 					const isCurrent = activePresetId === preset.id;
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="secondary"
 							onClick={() => onSelectPreset(preset)}
-							className={`flex min-h-[52px] flex-col justify-center rounded-xl border p-2.5 text-left transition active:scale-[0.98] cursor-pointer touch-manipulation ${
+							className={`h-auto min-h-[52px] flex-col items-stretch justify-center rounded-xl p-2.5 text-left ${
 								isCurrent
-									? "border-[var(--primary)] bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--primary)]"
-									: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+									? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs ring-1 ring-[var(--primary)]"
+									: ""
 							}`}
 							data-testid={`therapy-preset-btn-${preset.id}`}
 						>
@@ -39,7 +41,7 @@ export const TherapyPresetSelector: React.FC<TherapyPresetSelectorProps> = ({
 								<Sparkles className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
 								<span className="truncate">{preset.shortLabelRu}</span>
 							</div>
-							<div className="mt-0.5 text-[11px] text-[var(--ink-muted)] truncate">
+							<div className="mt-0.5 text-[11px] font-normal text-[var(--ink-muted)] truncate">
 								{preset.id === "caries_composite"
 									? "Тотальное травление + Нанокомпозит"
 									: preset.id === "failed_filling_replacement"
@@ -48,7 +50,7 @@ export const TherapyPresetSelector: React.FC<TherapyPresetSelectorProps> = ({
 											? "Самопротравливание + Bulk-fill"
 											: "Ключ + Анатомическая стратификация"}
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

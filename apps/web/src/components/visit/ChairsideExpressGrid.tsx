@@ -16,6 +16,7 @@ import {
 	resolveExpressServicesAgainstCatalog,
 	type ChairsideExpressService,
 } from "./completedServicesPlan";
+import { DenteButton } from "../ui";
 
 export function getExpressIcon(id: string) {
 	switch (id) {
@@ -82,11 +83,13 @@ export const ChairsideExpressGrid: React.FC<ChairsideExpressGridProps> = ({
 			</div>
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
 				{expressServices.map((s) => (
-					<button
+					<DenteButton
 						key={s.id}
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onAddExpressService(s)}
-						className="flex flex-col justify-between p-2 rounded-md bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] transition-all text-left group min-h-[48px]"
+						className="flex-col items-stretch justify-between h-auto p-2 rounded-md hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] text-left group min-h-[48px]"
 						title={`${s.title} (${money(s.priceRub)})${selectedTooth ? ` (зуб ${selectedTooth})` : ""}`}
 					>
 						<div className="w-full flex items-start justify-between gap-1.5">
@@ -114,7 +117,7 @@ export const ChairsideExpressGrid: React.FC<ChairsideExpressGridProps> = ({
 								</span>
 							</div>
 						) : null}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

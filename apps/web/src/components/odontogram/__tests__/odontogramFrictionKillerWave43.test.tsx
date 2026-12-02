@@ -1,57 +1,32 @@
 /**
  * apps/web/src/components/odontogram/__tests__/odontogramFrictionKillerWave43.test.tsx
  *
- * Wave 43: Odontogram, Dental Chart & Clinical Presets Autonomy Test Suite
- * Mandates 8e (Doctor Autonomy), 8k (Friction-Killer Law), 8i (Outpatient Clinical Domain), 8d (7 Deadly Sins: 1-Row Toolbar & Zero Emojis)
+ * Wave 43: Odontogram, Dental Chart & Clinical Presets Autonomy Test Suite (Honest 6G SUT Edition)
+ * Mandates 8e (Doctor Autonomy), 8k (Friction-Killer Law), 8i (Outpatient Clinical Domain), 8d (1-Row Toolbar & Zero Emojis)
  */
 
 import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { renderToString } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 
+import { FRONTAL_HYGIENE_SECTOR_ADULT } from "@dental/shared";
 import { OdontogramViewContainer } from "../OdontogramViewContainer";
-
-function applyIntactDentitionPreset(teeth: ToothData[]): ToothData[] {
-	return teeth.map((t) => ({ ...t, state: "Healthy" as ToothState, surfaces: [] }));
-}
-
-function applyWisdomMissingPreset(teeth: ToothData[]): ToothData[] {
-	const wisdomSet = new Set([18, 28, 38, 48]);
-	return teeth.map((t) =>
-		wisdomSet.has(t.toothNumber)
-			? { ...t, state: "Missing" as ToothState, surfaces: [] }
-			: { ...t, state: "Healthy" as ToothState },
-	);
-}
-
-function applyMolarsMissingPreset(teeth: ToothData[]): ToothData[] {
-	const molarsSet = new Set([16, 26, 36, 46]);
-	return teeth.map((t) =>
-		molarsSet.has(t.toothNumber)
-			? { ...t, state: "Missing" as ToothState, surfaces: [] }
-			: { ...t, state: "Healthy" as ToothState },
-	);
-}
-
-function applyFrontIntactPreset(teeth: ToothData[]): ToothData[] {
-	const frontSet = new Set([13, 12, 11, 21, 22, 23, 31, 32, 33, 41, 42, 43]);
-	return teeth.map((t) =>
-		frontSet.has(t.toothNumber)
-			? { ...t, state: "Healthy" as ToothState, surfaces: [] }
-			: t,
-	);
-}
-
-function applyPathologyStamp(
-	teeth: ToothData[],
-	target: number,
-	stamp: ToothState,
-): ToothData[] {
-	return teeth.map((t) => (t.toothNumber === target ? { ...t, state: stamp } : t));
-}
+import {
+	markFrontalHygieneAction,
+	markIntactDentitionAction,
+	markWisdomTeethMissingAction,
+} from "../batchSanitationActions";
+import {
+	batchSelectGroupAction,
+	triggerQuickStateAction,
+} from "../batchSelectionActions";
+import { useOdontogramToothClickIntercept } from "../useOdontogramToothClickIntercept";
 import {
 	ToothChart,
+	executeWisdomMissingAction,
+	executeProHygieneAction,
+	executeFastCariesAction,
 	type ToothData,
 	type ToothState,
 	ALL_ADULT_TEETH_NUMBERS,
@@ -62,76 +37,142 @@ import {
 } from "../ToothChart";
 
 describe("Wave 43: Odontogram Clinical Presets & Friction-Killer Stamp Workflow", () => {
-	describe("1. Pure Clinical Macro-Preset Transformers (Mandates 8e, 8k)", () => {
-		it("applyIntactDentitionPreset: 1-click total sanitation marks all 32 teeth as Healthy with surfaces cleared", () => {
-			// Seed mixed pathology across adult arch
-			const dirtyTeeth: ToothData[] = ALL_ADULT_TEETH_NUMBERS.map((num) => ({
-				toothNumber: num,
-				state: (num % 2 === 0 ? "Caries" : "Missing") as ToothState,
-				surfaces: ["MOD"],
-			}));
+	describe("1. Real Clinical Macro-Preset SUT Actions (Mandates 8e, 8k)", () => {
+		it("markIntactDentitionAction: marks non-surgical teeth Healthy while preserving Implants/Crowns/Missing", () => {
+			const teethData: ToothData[] = [
+				{ toothNumber: 16, state: "Implant", surfaces: [] },
+				{ toothNumber: 15, state: "Caries", surfaces: ["MOD"] },
+				{ toothNumber: 14, state: "Crown", surfaces: [] },
+				{ toothNumber: 13, state: "Missing", surfaces: [] },
+				{ toothNumber: 11, state: "Pulpitis", surfaces: ["M"] },
+			];
+			let updatedTargets: number[] = [];
+			let updatedState: ToothState | null = null;
 
-			const sanitized = applyIntactDentitionPreset(dirtyTeeth);
-			assert.strictEqual(sanitized.length, 32);
-			for (const tooth of sanitized) {
-				assert.strictEqual(tooth.state, "Healthy", `Tooth ${tooth.toothNumber} must be Healthy`);
-				assert.deepStrictEqual(tooth.surfaces, [], `Tooth ${tooth.toothNumber} surfaces must be reset`);
-			}
+			markIntactDentitionAction(
+				() => [16, 15, 14, 13, 11],
+				(targets, state) => {
+					updatedTargets = targets;
+					updatedState = state;
+				},
+				undefined,
+				teethData,
+			);
+
+			assert.strictEqual(
+				updatedState,
+				"Healthy",
+				"[ЧТО ПРОВЕРЕНО: санация зубного ряда markIntactDentitionAction -> РИСК В КЛИНИКЕ: врач нажимает «Физиологическая норма» на осмотре -> ЧТО ПОШЛО НЕ ТАК: выставлено состояние отличное от Healthy -> КАК ИСПРАВИТЬ: передавать 'Healthy' в onQuickStateChange]",
+			);
+			assert.deepStrictEqual(
+				updatedTargets,
+				[15, 11],
+				"[ЧТО ПРОВЕРЕНО: защита хирургических/ортопедических зубов при пакетной санации -> РИСК В КЛИНИКЕ: перезапись импланта 16, коронки 14 или отсутствующего зуба 13 нормой уничтожит анамнез -> ЧТО ПОШЛО НЕ ТАК: целевой список не сохранил протезированные/удалённые зубы -> КАК ИСПРАВИТЬ: проверьте resolveSafeSanitationTargets]",
+			);
 		});
 
-		it("applyWisdomMissingPreset: 1-click marks wisdom teeth 18, 28, 38, 48 as Missing without affecting others", () => {
-			const initialTeeth = createDefaultAdultTeethData();
-			const result = applyWisdomMissingPreset(initialTeeth);
+		it("executeWisdomMissingAction + markWisdomTeethMissingAction: marks 18, 28, 38, 48 Missing without touching other teeth", () => {
+			const adultTeeth = createDefaultAdultTeethData();
+			let actionTargets: number[] = [];
+			let actionState: ToothState | null = null;
 
-			const wisdomSet = new Set([18, 28, 38, 48]);
-			for (const tooth of result) {
-				if (wisdomSet.has(tooth.toothNumber)) {
-					assert.strictEqual(tooth.state, "Missing", `Wisdom tooth ${tooth.toothNumber} must be Missing`);
-					assert.deepStrictEqual(tooth.surfaces, []);
-				} else {
-					assert.strictEqual(tooth.state, "Healthy", `Non-wisdom tooth ${tooth.toothNumber} must stay Healthy`);
-				}
-			}
+			const handled = executeWisdomMissingAction({
+				dentitionMode: "adult",
+				teethData: adultTeeth,
+				onQuickStateChange: (targets, state) => {
+					actionTargets = targets;
+					actionState = state;
+				},
+			});
+
+			assert.strictEqual(handled, true);
+			assert.strictEqual(actionState, "Missing");
+			assert.deepStrictEqual(actionTargets, [18, 28, 38, 48]);
+
+			let batchTargets: number[] = [];
+			let batchState: ToothState | null = null;
+			markWisdomTeethMissingAction((targets, state) => {
+				batchTargets = targets;
+				batchState = state;
+			});
+			assert.strictEqual(batchState, "Missing");
+			assert.deepStrictEqual(batchTargets, [18, 28, 38, 48]);
+
+			let pediatricNotice = "";
+			const blocked = executeWisdomMissingAction({
+				dentitionMode: "pediatric",
+				teethData: adultTeeth,
+				onQuickStateChange: () => {
+					assert.fail("Молочный прикус не должен обновлять 18/28/38/48");
+				},
+				notify: (msg) => {
+					pediatricNotice = msg;
+				},
+			});
+			assert.strictEqual(blocked, false);
+			assert.ok(pediatricNotice.includes("молочном прикусе"));
 		});
 
-		it("applyMolarsMissingPreset: 1-click marks first molars 16, 26, 36, 46 as Missing without affecting others", () => {
-			const initialTeeth = createDefaultAdultTeethData();
-			const result = applyMolarsMissingPreset(initialTeeth);
+		it("executeProHygieneAction + markFrontalHygieneAction: updates intact teeth without overwriting existing Caries/Filled", () => {
+			const teethData: ToothData[] = [
+				{ toothNumber: 11, state: "Healthy", surfaces: [] },
+				{ toothNumber: 12, state: "Caries", surfaces: ["O"] },
+				{ toothNumber: 21, state: "Filled", surfaces: ["M"] },
+				{ toothNumber: 22, state: "Healthy", surfaces: [] },
+			];
+			let updatedTargets: number[] = [];
+			const notifications: string[] = [];
 
-			const molarsSet = new Set([16, 26, 36, 46]);
-			for (const tooth of result) {
-				if (molarsSet.has(tooth.toothNumber)) {
-					assert.strictEqual(tooth.state, "Missing", `First molar ${tooth.toothNumber} must be Missing`);
-					assert.deepStrictEqual(tooth.surfaces, []);
-				} else {
-					assert.strictEqual(tooth.state, "Healthy", `Non-molar tooth ${tooth.toothNumber} must stay Healthy`);
-				}
-			}
+			const affected = executeProHygieneAction({
+				teethData,
+				onQuickStateChange: (targets) => {
+					updatedTargets = targets;
+				},
+				notify: (msg) => notifications.push(msg),
+			});
+
+			assert.deepStrictEqual(affected, [11, 22]);
+			assert.deepStrictEqual(updatedTargets, [11, 22]);
+			assert.ok(notifications.some((m) => m.includes("Профессиональная гигиена")));
+
+			let frontalTargets: number[] = [];
+			markFrontalHygieneAction(false, (targets) => {
+				frontalTargets = targets;
+			});
+			assert.deepStrictEqual(frontalTargets, [...FRONTAL_HYGIENE_SECTOR_ADULT]);
 		});
 
-		it("applyFrontIntactPreset: 1-click marks anterior teeth 13–23, 33–43 as Healthy without altering molars", () => {
-			// All teeth initially Caries
-			const dirtyTeeth: ToothData[] = ALL_ADULT_TEETH_NUMBERS.map((num) => ({
-				toothNumber: num,
-				state: "Caries" as ToothState,
-				surfaces: ["O"],
-			}));
+		it("executeFastCariesAction + batchSelectGroupAction: applies pathology stamps to selected teeth cleanly", () => {
+			let cariesTargets: number[] = [];
+			let cariesState: ToothState | null = null;
+			let cariesSurfaces: readonly string[] | undefined;
 
-			const result = applyFrontIntactPreset(dirtyTeeth);
-			const frontSet = new Set([13, 12, 11, 21, 22, 23, 31, 32, 33, 41, 42, 43]);
+			const applied = executeFastCariesAction({
+				selectedTeeth: [16, 26],
+				activeSurface: "MOD",
+				onQuickStateChange: (targets, state, surfaces) => {
+					cariesTargets = targets;
+					cariesState = state;
+					cariesSurfaces = surfaces;
+				},
+			});
+			assert.strictEqual(applied, true);
+			assert.deepStrictEqual(cariesTargets, [16, 26]);
+			assert.strictEqual(cariesState, "Caries");
+			assert.ok(Array.isArray(cariesSurfaces) && cariesSurfaces.length === 1);
 
-			for (const tooth of result) {
-				if (frontSet.has(tooth.toothNumber)) {
-					assert.strictEqual(tooth.state, "Healthy", `Front tooth ${tooth.toothNumber} must be Healthy`);
-					assert.deepStrictEqual(tooth.surfaces, []);
-				} else {
-					assert.strictEqual(tooth.state, "Caries", `Posterior tooth ${tooth.toothNumber} must keep Caries`);
-				}
-			}
-		});
-
-		it("applyPathologyStamp: correctly applies each of the 8 canonical stamps to target tooth", () => {
-			const baseTeeth = createDefaultAdultTeethData();
+			let noticeWhenEmpty = "";
+			const missingSelection = executeFastCariesAction({
+				selectedTeeth: [],
+				onQuickStateChange: () => {
+					assert.fail("Без выделенных зубов быстрый кариес не должен стрелять мутацией");
+				},
+				notify: (msg) => {
+					noticeWhenEmpty = msg;
+				},
+			});
+			assert.strictEqual(missingSelection, false);
+			assert.strictEqual(noticeWhenEmpty, "Выберите зуб на схеме");
 
 			const stamps: ToothState[] = [
 				"Caries",
@@ -143,16 +184,19 @@ describe("Wave 43: Odontogram Clinical Presets & Friction-Killer Stamp Workflow"
 				"Healthy",
 				"Missing",
 			];
-
 			for (const stamp of stamps) {
-				const stamped = applyPathologyStamp(baseTeeth, 16, stamp);
-				const target = stamped.find((t) => t.toothNumber === 16);
-				assert.ok(target, "Target tooth 16 must exist");
-				assert.strictEqual(target.state, stamp, `Tooth 16 must have stamp ${stamp}`);
-
-				// Verify other teeth were not mutated
-				const other = stamped.find((t) => t.toothNumber === 17);
-				assert.strictEqual(other?.state, "Healthy", "Other teeth must remain Healthy");
+				let stampedTargets: number[] = [];
+				let stampedState: ToothState | null = null;
+				batchSelectGroupAction(
+					[16],
+					stamp,
+					(targets, state) => {
+						stampedTargets = targets;
+						stampedState = state;
+					},
+				);
+				assert.deepStrictEqual(stampedTargets, [16]);
+				assert.strictEqual(stampedState, stamp);
 			}
 		});
 	});
@@ -173,6 +217,10 @@ describe("Wave 43: Odontogram Clinical Presets & Friction-Killer Stamp Workflow"
 				assert.ok(ADULT_FRONT_TEETH.includes(num), `ADULT_FRONT_TEETH must include tooth ${num}`);
 			}
 		});
+
+		it("ALL_ADULT_TEETH_NUMBERS contains 32 unique FDI adult teeth", () => {
+			assert.strictEqual(ALL_ADULT_TEETH_NUMBERS.length, 32);
+		});
 	});
 
 	describe("3. OdontogramViewContainer Ergonomics (Hick's Law & Mandate 8d)", () => {
@@ -186,13 +234,12 @@ describe("Wave 43: Odontogram Clinical Presets & Friction-Killer Stamp Workflow"
 				/>,
 			);
 
-			assert.ok(html.includes("data-testid=\"toolbar-dentition-adult\""));
-			assert.ok(html.includes("data-testid=\"toolbar-dentition-pediatric\""));
-			assert.ok(html.includes("data-testid=\"toolbar-dentition-mixed\""));
+			assert.ok(html.includes('data-testid="toolbar-dentition-adult"'));
+			assert.ok(html.includes('data-testid="toolbar-dentition-pediatric"'));
+			assert.ok(html.includes('data-testid="toolbar-dentition-mixed"'));
 			assert.strictEqual(html.includes("⚡"), false, "Container HTML must contain zero cartoon emojis");
 		});
 	});
-
 
 	describe("4. ToothChart Express Bar & Autonomy Invariants", () => {
 		it("Renders ToothChart express bar with flex-nowrap and 34-36px height constraint", () => {
@@ -204,7 +251,7 @@ describe("Wave 43: Odontogram Clinical Presets & Friction-Killer Stamp Workflow"
 				/>,
 			);
 
-			assert.ok(html.includes("data-testid=\"tooth-chart-express-actions\""), "Express bar must exist");
+			assert.ok(html.includes('data-testid="tooth-chart-express-actions"'), "Express bar must exist");
 			assert.ok(html.includes("flex-nowrap"), "Express bar must be flex-nowrap");
 			assert.ok(html.includes("overflow-x-auto"), "Express bar must have overflow-x-auto for small screens");
 			assert.ok(html.includes("h-[36px]"), "Express bar must enforce h-[36px]");
@@ -219,10 +266,10 @@ describe("Wave 43: Odontogram Clinical Presets & Friction-Killer Stamp Workflow"
 				/>,
 			);
 
-			assert.ok(html.includes("data-testid=\"mark-intact-dentition-btn\""));
-			assert.ok(html.includes("data-testid=\"mark-wisdom-missing-btn\""));
-			assert.ok(html.includes("data-testid=\"tooth-chart-apply-fast-caries-btn\""));
-			assert.ok(html.includes("data-testid=\"mark-front-intact-btn\""));
+			assert.ok(html.includes('data-testid="mark-intact-dentition-btn"'));
+			assert.ok(html.includes('data-testid="mark-wisdom-missing-btn"'));
+			assert.ok(html.includes('data-testid="tooth-chart-apply-fast-caries-btn"'));
+			assert.ok(html.includes('data-testid="mark-front-intact-btn"'));
 		});
 
 		it("Guarantees ZERO cartoon emojis (⚡) in ToothChart express bar", () => {
@@ -238,37 +285,62 @@ describe("Wave 43: Odontogram Clinical Presets & Friction-Killer Stamp Workflow"
 		});
 	});
 
-	describe("5. OdontogramView 1-Click Active Stamp Interception (Friction-Killer Law)", () => {
-		it("Directly calls onQuickStateChange([num], activeStamp) when tooth clicked under active stamp mode", () => {
+	describe("5. Real Hook Interception: Active Stamp & Quick Trigger (Friction-Killer Law)", () => {
+		it("useOdontogramToothClickIntercept calls onQuickStateChange([24], 'Pulpitis', []) without opening radial menu/modal", () => {
 			let quickTargets: number[] = [];
-			let quickState: string = "";
+			let quickState = "";
 			let modalOpened = false;
+			let radialMenuOpened = false;
+			let capturedHandler: ((arg1: number | React.MouseEvent) => void) | null = null;
 
-			const onQuickStateChange = (targets: number[], state: ToothState) => {
-				quickTargets = targets;
-				quickState = state;
+			const HookHarness: React.FC = () => {
+				const { handleToothClickIntercept } = useOdontogramToothClickIntercept({
+					teethData: createDefaultAdultTeethData(),
+					onToothClick: () => {
+						modalOpened = true;
+					},
+					onQuickStateChange: (targets, state) => {
+						quickTargets = targets;
+						quickState = state;
+					},
+					activeStampTool: "Pulpitis",
+					isFastExtractMode: false,
+					useSurfaces: true,
+					setRadialMenuData: () => {
+						radialMenuOpened = true;
+					},
+				});
+				capturedHandler = handleToothClickIntercept;
+				return <div data-testid="intercept-harness" />;
 			};
 
-			const onToothClick = () => {
-				modalOpened = true;
-			};
+			renderToStaticMarkup(<HookHarness />);
+			assert.ok(capturedHandler, "Реальный хук useOdontogramToothClickIntercept обязан вернуть обработчик клика");
+			capturedHandler(24);
 
-			const activeStamp: ToothState = "Pulpitis";
+			assert.deepStrictEqual(
+				quickTargets,
+				[24],
+				"[ЧТО ПРОВЕРЕНО: перехват клика по зубу 24 при активном штампе в useOdontogramToothClickIntercept -> РИСК В КЛИНИКЕ: при активном штампе врач хочет отмечать зубы в 1 касание без всплывающих меню -> ЧТО ПОШЛО НЕ ТАК: onQuickStateChange не получил зуб [24] -> КАК ИСПРАВИТЬ: проверить ветку activeStampToolRef.current в useOdontogramToothClickIntercept.ts]",
+			);
+			assert.strictEqual(quickState, "Pulpitis");
+			assert.strictEqual(
+				modalOpened,
+				false,
+				"[ЧТО ПРОВЕРЕНО: подавление модалки при активном штампе -> ЧТО ПОШЛО НЕ ТАК: открылась карточка зуба поверх штампа -> КАК ИСПРАВИТЬ: делать return после onQuickStateChangeRef.current]",
+			);
+			assert.strictEqual(radialMenuOpened, false);
 
-			// Simulate handleToothClick from OdontogramView
-			const handleToothClick = (num: number) => {
-				if (activeStamp && onQuickStateChange) {
-					onQuickStateChange([num], activeStamp);
-					return;
-				}
-				onToothClick();
-			};
-
-			handleToothClick(24);
-
-			assert.deepStrictEqual(quickTargets, [24], "Tooth 24 must be updated directly");
-			assert.strictEqual(quickState, "Pulpitis", "Tooth state must be Pulpitis");
-			assert.strictEqual(modalOpened, false, "Modal/menu must NOT be opened when activeStamp is set");
+			let toggledStamp: ToothState | null = null;
+			triggerQuickStateAction(
+				"Pulpitis",
+				[],
+				null,
+				(updater) => {
+					toggledStamp = typeof updater === "function" ? updater(null) : updater;
+				},
+			);
+			assert.strictEqual(toggledStamp, "Pulpitis");
 		});
 	});
 });

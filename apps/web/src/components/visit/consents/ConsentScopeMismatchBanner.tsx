@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, FileText, Check } from "lucide-react";
 import type { ConsentScopeMismatchResult } from "../../consents/consentSummaryHelper";
+import { DenteButton } from "../../ui";
 
 export interface ConsentScopeMismatchBannerProps {
 	readonly mismatch: ConsentScopeMismatchResult;
@@ -63,31 +64,29 @@ export function ConsentScopeMismatchBanner({
 				</div>
 			</div>
 			<div className="vct-package-actions">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onFormAddendumConsent}
 					data-testid="btn-create-addendum-consent"
-					className="vct-btn vct-btn-primary"
-					style={{
-						background: "var(--amber, #d97706)",
-						borderColor: "var(--amber-dark, #b45309)",
-						color: "#ffffff",
-						fontWeight: 700,
-					}}
+					className="vct-btn vct-btn-primary bg-amber-600 hover:bg-amber-700 border-amber-700 text-white font-bold"
 					title="Сформировать дополнительное согласие на новые процедуры и отправить на печать"
 				>
-					<FileText size={14} />
+					<FileText className="w-3.5 h-3.5 shrink-0" />
 					<span>{mismatch.suggestedActionLabel}</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onMarkAddendumSigned}
 					className="vct-btn vct-btn-secondary"
 					title="Отметить доп. согласие на бумаге подписанным пациентом"
 				>
-					<Check size={14} />
+					<Check className="w-3.5 h-3.5 shrink-0" />
 					<span>Отметить на бумаге</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

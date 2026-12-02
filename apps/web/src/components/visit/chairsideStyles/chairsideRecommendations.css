@@ -12,13 +12,10 @@
 }
 
 .mobile-chairside-steps-scroll {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 2px; width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  scroll-snap-type: x mandatory; scroll-padding: 0 2px;
-  padding: 1px 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap;
+  gap: 4px; width: 100%;
+  padding: 2px 0; box-sizing: border-box;
 }
-.mobile-chairside-steps-scroll::-webkit-scrollbar { display: none; }
 
 .mobile-chairside-step-chip {
   min-height: 44px; padding: 6px 10px; border-radius: 10px;
@@ -27,13 +24,13 @@
   gap: 4px; border: 1px solid var(--line, #e2e8f0);
   background: var(--paper, #ffffff); color: var(--muted, #64748b);
   cursor: pointer; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  flex: 0 0 auto; flex-shrink: 0; scroll-snap-align: start;
+  flex: 0 0 auto; flex-shrink: 0;
 }
 
 .mobile-chairside-step-chip.is-active {
-  background: var(--primary, #0f766e); color: #ffffff;
+  background: var(--teal-surface, rgba(13, 148, 136, 0.14)); color: var(--ink, #111827);
   border-color: var(--primary, #0f766e); font-weight: 700;
-  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.28);
+  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.15);
 }
 
 .mobile-chairside-step-chip.is-completed:not(.is-active) {
@@ -55,15 +52,15 @@
 /* ── Dark Mode Overrides ── */
 [data-theme="dark"] .mobile-chairside-steps-container,
 .dark .mobile-chairside-steps-container {
-  background: rgba(15, 23, 42, 0.85); border-bottom-color: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--paper) 92%, transparent); border-bottom-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-chairside-step-chip,
 .dark .mobile-chairside-step-chip {
-  background: #131c2e; border-color: rgba(255, 255, 255, 0.1); color: #94a3b8;
+  background: var(--paper-soft); border-color: var(--line); color: var(--muted);
 }
 
 [data-theme="dark"] .mobile-chairside-step-chip.is-active,
 .dark .mobile-chairside-step-chip.is-active {
-  background: var(--primary, #0f766e); color: #ffffff; border-color: var(--primary, #0f766e);
+  background: var(--teal-surface, rgba(13, 148, 136, 0.16)); color: var(--ink); border-color: var(--primary, #0f766e);
 }

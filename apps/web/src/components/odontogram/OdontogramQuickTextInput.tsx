@@ -23,6 +23,7 @@ import {
 } from "@dental/shared";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import { CANONICAL_STAMP_MATRIX } from "@dental/shared";
 import type { ToothState } from "./ToothChart";
 
@@ -84,7 +85,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 
 	return (
 		<div
-			className={`odontogram-quick-text-input flex flex-col gap-1.5 w-full bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-900/60 p-2 sm:p-2.5 rounded-2xl border border-[var(--line,#e2e8f0)] dark:border-slate-800 transition-all ${
+			className={`odontogram-quick-text-input flex flex-col gap-1.5 w-full bg-[var(--paper-soft)] p-2 sm:p-2.5 rounded-2xl border border-[var(--line)] transition-all ${
 				isFocused
 					? "ring-2 ring-teal-500/40 border-teal-500/50 shadow-xs"
 					: ""
@@ -93,7 +94,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 		>
 			<div className="flex items-center gap-1.5 w-full md:pr-44">
 				<div className="relative flex-1 flex items-center min-w-0">
-					<div className="absolute left-3 pointer-events-none flex items-center justify-center text-slate-400 dark:text-slate-500">
+					<div className="absolute left-3 pointer-events-none flex items-center justify-center text-[var(--ink-muted)]">
 						<Keyboard className="w-4 h-4 shrink-0" />
 					</div>
 					<input
@@ -107,35 +108,38 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 						data-testid="odontogram-quick-input-field"
 						id="odontogram-quick-formula-input"
 						style={{ paddingLeft: "42px", paddingRight: "36px" }}
-						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 pl-12 pr-8 rounded-xl bg-[var(--paper,#ffffff)] dark:bg-slate-950 text-xs sm:text-sm font-medium text-[var(--ink,#0f172a)] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-[var(--line,#e2e8f0)] dark:border-slate-800 focus:outline-hidden focus:border-teal-500 transition-all"
+						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 pl-12 pr-8 rounded-xl bg-[var(--paper)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)] border border-[var(--line)] focus:outline-hidden focus:border-[var(--primary)] transition-all"
 					/>
 					{text && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setText("")}
-							className="absolute right-2.5 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+							className="absolute right-1.5 !px-1.5"
 							title="Очистить ввод"
+							aria-label="Очистить ввод"
 						>
-							<X className="w-3.5 h-3.5" />
-						</button>
+							<X className="w-3.5 h-3.5 shrink-0" />
+						</DenteButton>
 					)}
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={handleApply}
 					data-testid="odontogram-quick-input-apply-btn"
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 sm:px-4 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 active:scale-98"
 					title={
 						parseResult.items.length > 0
-							? `Применить ${parseResult.items.length} зубных статусов [Enter]`
+							? `Применить ${parseResult.items.length} зубных статусов`
 							: "Применить формулу (нажмите для подсказки)"
 					}
 				>
-					<Check className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+					<Check className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 					<span className="hidden sm:inline">Применить к формуле</span>
 					<span className="sm:hidden">Применить</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Realtime Parsed Chips Preview */}

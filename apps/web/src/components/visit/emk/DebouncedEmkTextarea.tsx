@@ -5,6 +5,7 @@ import { ClinicalStenographerBar } from "./ClinicalStenographerBar";
 import { useClinicalStenographer } from "./useClinicalStenographer";
 import type { DebouncedEmkTextareaProps } from "./EmkTypes";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 export type { DebouncedEmkTextareaProps };
 
 function inferTargetFieldFromKey(key: string): ClinicalFormFieldTarget {
@@ -168,8 +169,10 @@ export function DebouncedEmkTextarea({
 				/>
 
 				{/* 1-Click Chairside Voice Button with Wave Animation */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={(e) => {
 						e.preventDefault();
 						if (isListening) {
@@ -178,12 +181,12 @@ export function DebouncedEmkTextarea({
 							void toggleVoiceDictation();
 						}
 					}}
-					className={`absolute right-2.5 bottom-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs select-none ${
+					className={`absolute right-2.5 bottom-2.5 w-7 h-7 sm:w-8 sm:h-8 min-h-0 px-0 rounded-full shadow-2xs select-none ${
 						isListening
-							? "bg-rose-500 text-white animate-pulse ring-2 ring-rose-400/50"
+							? "bg-rose-500 border-rose-500 text-white animate-pulse ring-2 ring-rose-400/50 hover:bg-rose-600"
 							: isProcessing
 								? "bg-teal-500/20 text-teal-600 animate-spin"
-								: "bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--teal)] hover:bg-[var(--paper-soft)] border border-[var(--line)]"
+								: "text-[var(--ink-muted)] hover:text-[var(--teal)] hover:bg-[var(--paper-soft)]"
 					}`}
 					title={
 						isListening
@@ -200,9 +203,9 @@ export function DebouncedEmkTextarea({
 							<span className="w-0.5 h-2.5 bg-white animate-pulse delay-150" />
 						</span>
 					) : (
-						<Mic size={14} className="shrink-0" />
+						<Mic className="w-3.5 h-3.5 shrink-0" />
 					)}
-				</button>
+				</DenteButton>
 			</div>
 
 			{enableStenographer && showStenographerChips && (

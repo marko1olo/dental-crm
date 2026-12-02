@@ -1,5 +1,6 @@
 import { SlidersHorizontal, Trash2 } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui";
 
 export interface DisplayModesSelectionProps {
 	readonly isFastExtractMode: boolean;
@@ -16,39 +17,40 @@ export const DisplayModesSelection: React.FC<DisplayModesSelectionProps> = ({
 }) => {
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setIsFastExtractMode((prev) => !prev)}
-				className={`min-h-[36px] max-md:min-h-[44px] flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer select-none text-left ${
+				className={`!h-auto min-h-[36px] max-md:min-h-[44px] !w-full !justify-between !text-left !whitespace-normal !px-2.5 !py-1.5 ${
 					isFastExtractMode
-						? "bg-[var(--teal-soft,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)] shadow-2xs"
-						: "bg-[var(--paper,#ffffff)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)]"
+						? "!bg-[var(--teal-surface)] !border-[var(--primary)]"
+						: ""
 				}`}
 				title="Режим быстрого удаления зубов (экспресс-экстракция)"
 				data-testid="btn-odontogram-fast-extract"
 			>
 				<span className="flex items-center gap-2.5 min-w-0">
 					<Trash2
-						size={16}
-						className={`shrink-0 ${isFastExtractMode ? "text-[var(--teal,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+						className={`w-4 h-4 shrink-0 ${isFastExtractMode ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
 					/>
 					<div className="flex flex-col text-left min-w-0">
 						<span
-							className={`font-bold text-[12px] leading-tight ${isFastExtractMode ? "text-[var(--teal-dark,#0f766e)]" : "text-[var(--ink,#0f172a)]"}`}
+							className={`font-bold text-xs leading-tight ${isFastExtractMode ? "text-[var(--primary-text,var(--primary))]" : "text-[var(--ink)]"}`}
 						>
 							Быстрое удаление зубов
 						</span>
 						<span
-							className={`text-[10px] font-normal truncate ${isFastExtractMode ? "text-[var(--teal,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+							className={`text-[11px] font-normal truncate ${isFastExtractMode ? "text-[var(--primary-text,var(--primary))]" : "text-[var(--ink-muted)]"}`}
 						>
 							Экспресс-экстракция кликом по зубу
 						</span>
 					</div>
 				</span>
-				<span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] shrink-0 ml-2 border border-[var(--line,#e2e8f0)]">
+				<span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)] shrink-0 ml-2 border border-[var(--line)]">
 					{isFastExtractMode ? "ВКЛ" : "ВЫКЛ"}
 				</span>
-			</button>
+			</DenteButton>
 
 			{onToggleMultiSelect && (
 				<label

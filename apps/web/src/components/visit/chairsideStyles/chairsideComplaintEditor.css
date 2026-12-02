@@ -65,13 +65,4 @@
   background: var(--line-subtle, #e2e8f0); transform: scale(0.96);
 }
 
-/* ── Dark Mode Overrides ── */
-[data-theme="dark"] .mobile-smart-mic-card,
-.dark .mobile-smart-mic-card {
-  background: #0f172a; border-color: rgba(255, 255, 255, 0.08); color: #f8fafc;
-}
-
-[data-theme="dark"] .mobile-smart-mic-chip,
-.dark .mobile-smart-mic-chip {
-  background: #1e293b; border-color: rgba(255, 255, 255, 0.1); color: #f1f5f9;
-}
+/* ── Dark Mode uses canonical --paper / --paper-soft tokens above ── */

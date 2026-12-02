@@ -56,21 +56,6 @@ export function hasCartoonEmojis(text: string): boolean {
 }
 
 describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () => {
-	const somaticCardPath = path.resolve(__dirname, "../SomaticAnamnesisCard.tsx");
-	let somaticCardSource = fs.readFileSync(somaticCardPath, "utf8");
-	const somaticCardDir = path.resolve(__dirname, "../somaticCard");
-	if (fs.existsSync(somaticCardDir)) {
-		for (const f of fs.readdirSync(somaticCardDir)) {
-			somaticCardSource += `\n${fs.readFileSync(path.join(somaticCardDir, f), "utf8")}`;
-		}
-	}
-
-	const presetsPath = path.resolve(__dirname, "../../visit/ClinicalQuickPresetsBar.tsx");
-	const presetsSource = fs.readFileSync(presetsPath, "utf8");
-
-	const selectorPath = path.resolve(__dirname, "../../diagnostics/Icd10ClinicalSelector.tsx");
-	const selectorSource = fs.readFileSync(selectorPath, "utf8");
-
 	// ─────────────────────────────────────────────────────────────────────────────
 	// Suite 1: Somatic Anamnesis 1-Click Physiological Norm & Anti-Bloat (Mandates 8e, 8i, 8k)
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -85,16 +70,17 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 			assert.equal(evaluation.activeFlags.length, 0);
 		});
 
-		it("1.2. SomaticAnamnesisCard source code contains mark-somatic-norm-btn (Mandate 8e, 8k)", () => {
+		it("1.2. SomaticAnamnesisCard rendered output contains mark-somatic-norm-btn (Mandate 8e, 8k)", () => {
+			const html = renderToString(<SomaticAnamnesisCard />);
 			assert.equal(
-				somaticCardSource.includes('data-testid="mark-somatic-norm-btn"'),
+				html.includes('data-testid="mark-somatic-norm-btn"'),
 				true,
-				"SomaticAnamnesisCard must contain button with data-testid='mark-somatic-norm-btn'",
+				"SomaticAnamnesisCard must render button with data-testid='mark-somatic-norm-btn'",
 			);
 			assert.equal(
-				somaticCardSource.includes("Соматически здоров / норма"),
+				html.includes("Физиологическая норма"),
 				true,
-				"Must display clinical norm label",
+				"Must render clinical norm label",
 			);
 		});
 
@@ -117,22 +103,23 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 			assert.equal(html.includes("Обнаружено клинических факторов риска"), true);
 		});
 
-		it("1.5. limits toggles strictly to dental outpatient safety risks (Mandate 8i)", () => {
+		it("1.5. limits rendered toggles strictly to dental outpatient safety risks (Mandate 8i)", () => {
+			const html = renderToString(<SomaticAnamnesisCard />);
 			// Must include key dental risks
-			assert.equal(somaticCardSource.includes("toggle-allergy-articaine"), true);
-			assert.equal(somaticCardSource.includes("toggle-allergy-lidocaine"), true);
-			assert.equal(somaticCardSource.includes("toggle-allergy-mepivacaine"), true);
-			assert.equal(somaticCardSource.includes("toggle-allergy-sulfites"), true);
-			assert.equal(somaticCardSource.includes("toggle-hypertension"), true);
-			assert.equal(somaticCardSource.includes("toggle-anticoagulants"), true);
-			assert.equal(somaticCardSource.includes("toggle-bisphosphonates"), true);
-			assert.equal(somaticCardSource.includes("toggle-pacemaker"), true);
-			assert.equal(somaticCardSource.includes("toggle-diabetes"), true);
+			assert.equal(html.includes('data-testid="toggle-allergy-articaine"'), true);
+			assert.equal(html.includes('data-testid="toggle-allergy-lidocaine"'), true);
+			assert.equal(html.includes('data-testid="toggle-allergy-mepivacaine"'), true);
+			assert.equal(html.includes('data-testid="toggle-allergy-sulfites"'), true);
+			assert.equal(html.includes('data-testid="toggle-hypertension"'), true);
+			assert.equal(html.includes('data-testid="toggle-anticoagulants"'), true);
+			assert.equal(html.includes('data-testid="toggle-bisphosphonates"'), true);
+			assert.equal(html.includes('data-testid="toggle-pacemaker"'), true);
+			assert.equal(html.includes('data-testid="toggle-diabetes"'), true);
 
 			// Must NOT contain general hospital inpatient bloat questionnaires (Form 025/u, transfusions, etc.)
-			assert.equal(somaticCardSource.includes("трансфузиология"), false);
-			assert.equal(somaticCardSource.includes("коечный режим"), false);
-			assert.equal(somaticCardSource.includes("полостная операция"), false);
+			assert.equal(html.includes("трансфузиология"), false);
+			assert.equal(html.includes("коечный режим"), false);
+			assert.equal(html.includes("полостная операция"), false);
 		});
 	});
 
@@ -195,8 +182,8 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 	describe("3. Doctor Autonomy & Zero Disabled Buttons (Mandate 8e)", () => {
 		it("3.1. guarantees NO action buttons are disabled in SomaticAnamnesisCard", () => {
 			const html = renderToString(<SomaticAnamnesisCard />);
-			// Parse all button disabled states
-			const disabledButtonMatches = html.match(/<button[^>]*disabled[^>]*>/gi);
+			// Parse actual HTML disabled attributes (avoid matching Tailwind disabled:* classes)
+			const disabledButtonMatches = html.match(/<button\b[^>]*\sdisabled(?=[\s=>])/gi);
 			assert.equal(
 				disabledButtonMatches,
 				null,
@@ -206,7 +193,7 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 
 		it("3.2. guarantees NO action buttons are disabled in ClinicalQuickPresetsBar", () => {
 			const html = renderToString(<ClinicalQuickPresetsBar onSelectPreset={() => {}} />);
-			const disabledButtonMatches = html.match(/<button[^>]*disabled[^>]*>/gi);
+			const disabledButtonMatches = html.match(/<button\b[^>]*\sdisabled(?=[\s=>])/gi);
 			assert.equal(
 				disabledButtonMatches,
 				null,
@@ -218,7 +205,7 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 			const html = renderToString(
 				<Icd10ClinicalSelector onSelect={() => {}} />,
 			);
-			const disabledButtonMatches = html.match(/<button[^>]*disabled[^>]*>/gi);
+			const disabledButtonMatches = html.match(/<button\b[^>]*\sdisabled(?=[\s=>])/gi);
 			assert.equal(
 				disabledButtonMatches,
 				null,
@@ -231,12 +218,7 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 	// Suite 4: Zero Cartoon Emojis (Mandate 8d п. 7)
 	// ─────────────────────────────────────────────────────────────────────────────
 	describe("4. Zero Cartoon Emojis Mandate (Mandate 8d п. 7)", () => {
-		it("4.1. guarantees ZERO cartoon emojis in SomaticAnamnesisCard source and HTML", () => {
-			assert.equal(
-				hasCartoonEmojis(somaticCardSource),
-				false,
-				"SomaticAnamnesisCard source contains forbidden cartoon emojis",
-			);
+		it("4.1. guarantees ZERO cartoon emojis in SomaticAnamnesisCard rendered HTML", () => {
 			const html = renderToString(<SomaticAnamnesisCard />);
 			assert.equal(
 				hasCartoonEmojis(html),
@@ -245,12 +227,14 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 			);
 		});
 
-		it("4.2. guarantees ZERO cartoon emojis in ClinicalQuickPresetsBar source and HTML", () => {
-			assert.equal(
-				hasCartoonEmojis(presetsSource),
-				false,
-				"ClinicalQuickPresetsBar source contains forbidden cartoon emojis",
-			);
+		it("4.2. guarantees ZERO cartoon emojis in ClinicalQuickPresetsBar presets and HTML", () => {
+			for (const preset of CLINICAL_SOAP_PRESETS) {
+				assert.equal(
+					hasCartoonEmojis(`${preset.title} ${preset.description}`),
+					false,
+					`Preset ${preset.id} contains forbidden cartoon emojis`,
+				);
+			}
 			const html = renderToString(<ClinicalQuickPresetsBar onSelectPreset={() => {}} />);
 			assert.equal(
 				hasCartoonEmojis(html),
@@ -259,12 +243,14 @@ describe("Wave 44: Clinical Friction-Killer & Outpatient Bounded Context", () =>
 			);
 		});
 
-		it("4.3. guarantees ZERO cartoon emojis in Icd10ClinicalSelector source and HTML", () => {
-			assert.equal(
-				hasCartoonEmojis(selectorSource),
-				false,
-				"Icd10ClinicalSelector source contains forbidden cartoon emojis",
-			);
+		it("4.3. guarantees ZERO cartoon emojis in Icd10ClinicalSelector presets and HTML", () => {
+			for (const item of TOP_12_AMBULATORY_PRESETS) {
+				assert.equal(
+					hasCartoonEmojis(`${item.code} ${item.label}`),
+					false,
+					`ICD10 preset ${item.code} contains forbidden cartoon emojis`,
+				);
+			}
 			const html = renderToString(
 				<Icd10ClinicalSelector onSelect={() => {}} />,
 			);

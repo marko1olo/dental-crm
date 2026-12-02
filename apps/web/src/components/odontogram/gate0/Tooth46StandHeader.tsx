@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton, DenteSegmented } from "../../ui";
 
 export interface Tooth46StandHeaderProps {
 	zoom: number;
@@ -35,73 +36,44 @@ export const Tooth46StandHeader: React.FC<Tooth46StandHeaderProps> = ({
 
 			{/* Mode Switcher */}
 			{onSelectStandMode && (
-				<div className="flex rounded-xl border border-current/15 p-0.5 text-xs font-semibold">
-					<button
-						type="button"
-						onClick={() => onSelectStandMode("single")}
-						className={`h-9 sm:h-8 px-3 rounded-lg transition-colors flex items-center gap-1.5 ${
-							standMode === "single"
-								? "bg-teal-500 text-white shadow-xs"
-								: "hover:bg-black/5 dark:hover:bg-white/5 opacity-80"
-						}`}
-					>
-						<span>🦷</span>
-						<span>Детальный зуб 4.6</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => onSelectStandMode("arch32")}
-						className={`h-9 sm:h-8 px-3 rounded-lg transition-colors flex items-center gap-1.5 ${
-							standMode === "arch32"
-								? "bg-teal-500 text-white shadow-xs"
-								: "hover:bg-black/5 dark:hover:bg-white/5 opacity-80"
-						}`}
-					>
-						<span>🏛️</span>
-						<span>Формула 32</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => onSelectStandMode("mandible")}
-						className={`h-9 sm:h-8 px-3 rounded-lg transition-colors flex items-center gap-1.5 ${
-							standMode === "mandible"
-								? "bg-teal-500 text-white shadow-xs"
-								: "hover:bg-black/5 dark:hover:bg-white/5 opacity-80"
-						}`}
-					>
-						<span>🦴</span>
-						<span>Нижняя челюсть</span>
-					</button>
-				</div>
+				<DenteSegmented<"single" | "arch32" | "mandible">
+					size="sm"
+					value={standMode}
+					onChange={onSelectStandMode}
+					ariaLabel="Режим стенда"
+					options={[
+						{ value: "single", label: "Детальный зуб 4.6" },
+						{ value: "arch32", label: "Формула 32" },
+						{ value: "mandible", label: "Нижняя челюсть" },
+					]}
+				/>
 			)}
 
 			<div className="flex items-center gap-2">
 				{standMode === "single" && (
-					<div className="flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 text-xs font-semibold">
+					<div className="flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 text-xs font-semibold gap-0.5">
 						{([1, 2, 4] as const).map((z) => (
-							<button
+							<DenteButton
 								key={z}
 								type="button"
+								variant={zoom === z ? "primary" : "ghost"}
+								size="sm"
 								onClick={() => onZoomChange(z)}
-								className={`h-11 sm:h-8 px-3.5 sm:px-2.5 min-w-[44px] sm:min-w-[32px] rounded transition-colors flex items-center justify-center ${
-									zoom === z
-										? "bg-[var(--primary)] text-white font-medium shadow-sm"
-										: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-								}`}
 							>
 								{z}x
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onToggleTheme}
 					aria-label="Переключить тему оформления"
-					className="h-11 sm:h-8 px-4 sm:px-3 min-w-[44px] text-xs font-medium rounded-lg border bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors flex items-center justify-center"
 				>
 					{isDark ? "Тёмная" : "Светлая"}
-				</button>
+				</DenteButton>
 			</div>
 		</header>
 	);

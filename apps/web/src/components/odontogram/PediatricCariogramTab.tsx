@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, Check, Info, ShieldCheck, Sparkles } from "lucide-react";
+import { DenteButton } from "../ui";
 import {
 	type CariogramInput,
 	type CariogramResult,
@@ -58,11 +59,12 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 				{/* 3 Radio Chips */}
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
 					{/* 1. Low Risk */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={() => handleSelectRiskLevel("low")}
 						data-testid="cariogram-risk-low-btn"
-						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] cursor-pointer flex items-center justify-between gap-3 ${
+						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] h-auto cursor-pointer flex items-center justify-between gap-3 ${
 							currentLevel === "low"
 								? "bg-[var(--success-soft)] border-[var(--success)] ring-2 ring-[var(--success)]/30 text-[var(--success)] font-bold"
 								: "bg-[var(--odontogram-paper,var(--paper,#ffffff))] border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] hover:border-[var(--success)]/50 text-[var(--odontogram-ink,var(--ink,#0f172a))]"
@@ -82,14 +84,15 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						{currentLevel === "low" && (
 							<Check className="w-5 h-5 text-[var(--success)] shrink-0" />
 						)}
-					</button>
+					</DenteButton>
 
 					{/* 2. Moderate Risk */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={() => handleSelectRiskLevel("moderate")}
 						data-testid="cariogram-risk-moderate-btn"
-						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] cursor-pointer flex items-center justify-between gap-3 ${
+						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] h-auto cursor-pointer flex items-center justify-between gap-3 ${
 							currentLevel === "moderate"
 								? "bg-[var(--warning-soft)] border-[var(--warning)] ring-2 ring-[var(--warning)]/30 text-[var(--warning)] font-bold"
 								: "bg-[var(--odontogram-paper,var(--paper,#ffffff))] border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] hover:border-[var(--warning)]/50 text-[var(--odontogram-ink,var(--ink,#0f172a))]"
@@ -109,14 +112,15 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						{currentLevel === "moderate" && (
 							<Check className="w-5 h-5 text-[var(--warning)] shrink-0" />
 						)}
-					</button>
+					</DenteButton>
 
 					{/* 3. High Risk */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={() => handleSelectRiskLevel("high")}
 						data-testid="cariogram-risk-high-btn"
-						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] cursor-pointer flex items-center justify-between gap-3 ${
+						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] h-auto cursor-pointer flex items-center justify-between gap-3 ${
 							currentLevel === "high"
 								? "bg-[var(--danger-soft)] border-[var(--danger)] ring-2 ring-[var(--danger)]/30 text-[var(--danger)] font-bold"
 								: "bg-[var(--odontogram-paper,var(--paper,#ffffff))] border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] hover:border-[var(--danger)]/50 text-[var(--odontogram-ink,var(--ink,#0f172a))]"
@@ -136,7 +140,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						{currentLevel === "high" && (
 							<Check className="w-5 h-5 text-[var(--danger)] shrink-0" />
 						)}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -187,14 +191,15 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 
 				{handleInsert && (
 					<div className="flex items-center justify-end pt-3">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={handleInsert}
-							className="dente-btn dente-btn-secondary min-h-[44px] px-5 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2 cursor-pointer active:scale-95 shadow-2xs"
+							className="min-h-[44px] px-5 rounded-xl font-semibold text-sm shadow-2xs"
 						>
-							<Check className="w-4 h-4 text-[var(--primary,#0d9488)]" />
+							<Check className="w-4 h-4 shrink-0 text-[var(--primary,#0d9488)]" />
 							<span>Вставить протокол Cariogram в карту</span>
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>

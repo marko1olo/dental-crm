@@ -2,6 +2,7 @@ import { Camera, MoveHorizontal, Paperclip, QrCode, Sparkles } from "lucide-reac
 import type React from "react";
 import { useRef } from "react";
 import { navigateToStudio } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface VisitDiaryPhotoActionsToolbarProps {
 	isLocked: boolean;
@@ -68,32 +69,38 @@ export function VisitDiaryPhotoActionsToolbar({
 					</span>
 
 					{attachmentsCount >= 2 && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onBeforeAfterOpen}
-							className="cursor-pointer text-xs min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-lg transition-colors border border-[var(--line-strong)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] flex items-center gap-1.5 active:scale-[0.98]"
+							className="max-md:min-h-[44px]"
 							title="Сравнить снимки До/После (интерактивная шторка для экрана пациента)"
 						>
 							<MoveHorizontal className="w-4 h-4 shrink-0" />
 							<span>До / После</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{onQrBridgeOpen && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onQrBridgeOpen}
-							className="cursor-pointer text-xs min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-lg transition-colors border border-[var(--line-strong)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] flex items-center gap-1.5 active:scale-[0.98]"
+							className="max-md:min-h-[44px]"
 							title="Загрузка фото со смартфона врача через динамический QR-код (Chairside QR Bridge)"
 							data-testid="btn-visit-diary-qr-bridge"
 						>
 							<QrCode className="w-4 h-4 shrink-0" />
 							<span>Телефон (QR)</span>
-						</button>
+						</DenteButton>
 					)}
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => {
 							if (onDsdOpen) {
 								onDsdOpen();
@@ -101,37 +108,39 @@ export function VisitDiaryPhotoActionsToolbar({
 								navigateToStudio({ kind: "photo_protocol", mode: "dsd" });
 							}
 						}}
-						className="cursor-pointer text-xs min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-lg transition-colors border border-[var(--line-strong)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] flex items-center gap-1.5 active:scale-[0.98]"
+						className="max-md:min-h-[44px]"
 						title="Digital Smile Design (DSD): эстетический дизайн улыбки и золотое сечение"
 						data-testid="btn-visit-diary-open-dsd"
 					>
 						<Sparkles className="w-4 h-4 shrink-0" />
 						<span>DSD Эстетика</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						loading={isUploading}
 						onClick={handleCameraClick}
-						className={`cursor-pointer text-xs min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-lg transition-colors border border-[var(--line-strong)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] flex items-center gap-1.5 active:scale-[0.98] ${
-							isUploading ? "opacity-60 cursor-wait" : ""
-						}`}
+						className="max-md:min-h-[44px]"
 						title="Сделать снимок с интраоральной USB/UVC камеры или веб-камеры (WebRTC захват, на мобильном — камера планшета)"
 					>
-						<Camera className="w-4 h-4 shrink-0" />
+						{!isUploading && <Camera className="w-4 h-4 shrink-0" />}
 						<span>{isUploading ? "Сжатие..." : "Снимок с камеры"}</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						loading={isUploading}
 						onClick={handleAttachClick}
-						className={`cursor-pointer text-xs min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-lg transition-colors border border-[var(--line-strong)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] flex items-center gap-1.5 active:scale-[0.98] ${
-							isUploading ? "opacity-60 cursor-wait" : ""
-						}`}
+						className="max-md:min-h-[44px]"
 						title="Выбрать готовое фото из галереи или файлов"
 					>
-						<Paperclip className="w-4 h-4" />
+						{!isUploading && <Paperclip className="w-4 h-4 shrink-0" />}
 						<span>{isUploading ? "Сжатие..." : "Прикрепить фото"}</span>
-					</button>
+					</DenteButton>
 
 					<input
 						ref={fileInputRef}

@@ -10,6 +10,7 @@ import { getToothBadgeColor } from "./chairsideToothColors.js";
 import { ChairsideToothQuickGroups } from "./ChairsideToothQuickGroups.js";
 import { ChairsideToothQuickChips } from "./ChairsideToothQuickChips.js";
 import { ChairsideToothFdiGrid } from "./ChairsideToothFdiGrid.js";
+import { DenteButton } from "../ui";
 
 export * from "./chairsideToothColors.js";
 
@@ -45,6 +46,7 @@ export const ChairsideToothSelector: React.FC<ChairsideToothSelectorProps> = ({
 		useVisitStore.getState().setActiveToothNumber(null);
 	};
 	const firstTooth = selectedTeethList[0];
+	const firstToothBadgeColor = firstTooth !== undefined ? getToothBadgeColor(toothStateByCode[firstTooth]) : null;
 
 	return (
 		<div className="mb-3 p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
@@ -59,34 +61,38 @@ export const ChairsideToothSelector: React.FC<ChairsideToothSelectorProps> = ({
 							{selectedTeethList.length === 1 && firstTooth !== undefined ? (
 								<>
 									<span>Зуб {firstTooth}</span>
-									{getToothBadgeColor(toothStateByCode[firstTooth]) && (
-										<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: getToothBadgeColor(toothStateByCode[firstTooth])! }} />
+									{firstToothBadgeColor && (
+										<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: firstToothBadgeColor }} />
 									)}
 								</>
 							) : <span>Зубы: {selectedTeethList.join(", ")} ({selectedTeethList.length})</span>}
-							<button type="button" onClick={handleClear} className="hover:text-[var(--ink)] p-0.5 rounded-full min-w-[20px] min-h-[20px] inline-flex items-center justify-center cursor-pointer" title="Сбросить">
-								<X className="w-3.5 h-3.5" />
-							</button>
+							<DenteButton type="button" variant="ghost" size="sm" onClick={handleClear} className="w-5 h-5 min-h-[20px] p-0 rounded-full hover:text-[var(--ink)]" title="Сбросить" aria-label="Сбросить выбор зуба">
+								<X className="w-3.5 h-3.5 shrink-0" />
+							</DenteButton>
 						</span>
 					) : <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]">Без зуба (общая услуга)</span>}
 				</div>
 
 				<div className="flex items-center gap-2 flex-wrap">
-					<button
+					<DenteButton
 						type="button"
+						variant={isMultiSelect ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => setIsMultiSelect(!isMultiSelect)}
-						className={`dente-filter-chip text-xs min-h-[32px] sm:min-h-[36px] h-8 sm:h-9 px-3 rounded-lg font-medium flex items-center gap-1.5 transition-colors cursor-pointer border ${isMultiSelect ? "bg-[var(--teal,#0d9488)] text-white border-[var(--teal-strong,#0f766e)] shadow-xs font-bold" : "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--teal)]"}`}
+						className={`dente-filter-chip sm:h-9 ${isMultiSelect ? "font-bold shadow-xs" : "hover:border-[var(--teal)]"}`}
 					>
-						<Layers className="w-3.5 h-3.5" />
+						<Layers className="w-3.5 h-3.5 shrink-0" />
 						<span>{isMultiSelect ? "Группа (вкл.)" : "Выбор группы"}</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onToggleToothGrid}
-						className="dente-filter-chip text-xs text-[var(--ink)] hover:text-[var(--teal)] font-medium flex items-center gap-1 min-h-[32px] sm:min-h-[36px] h-8 sm:h-9 px-3 rounded-lg bg-[var(--paper)] transition-colors cursor-pointer border border-[var(--line)] hover:border-[var(--teal)]"
+						className="dente-filter-chip sm:h-9 hover:text-[var(--teal)] hover:border-[var(--teal)]"
 					>
-						{isToothGridOpen ? <>Скрыть формулу <ChevronUp className="w-3.5 h-3.5" /></> : <>Все 32 зуба (11–48) <ChevronDown className="w-3.5 h-3.5" /></>}
-					</button>
+						{isToothGridOpen ? <><span>Скрыть формулу</span> <ChevronUp className="w-3.5 h-3.5 shrink-0" /></> : <><span>Все 32 зуба (11–48)</span> <ChevronDown className="w-3.5 h-3.5 shrink-0" /></>}
+					</DenteButton>
 				</div>
 			</div>
 

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface DiagnosticsPatientAlertsProps {
 	readonly target: string;
@@ -30,13 +31,15 @@ export function DiagnosticsPatientAlerts({
 						{selectedPatientName ?? "другого человека"}.
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => visitPatientId && setSelectedPatientId(visitPatientId)}
-					className="h-7 px-3 rounded-lg text-xs font-medium border border-rose-400 bg-[var(--paper)] text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+					className="h-7 min-h-[28px] border-rose-400 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 shrink-0"
 				>
 					Писать в карту {visitPatientName ?? "пациента приёма"}
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}
@@ -49,13 +52,15 @@ export function DiagnosticsPatientAlerts({
 				className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-3 flex-wrap"
 			>
 				<span>Карта пациента не открыта: заключение потеряется после закрытия страницы.</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => visitPatientId && setSelectedPatientId(visitPatientId)}
-					className="secondary-button h-7 px-3 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer shrink-0"
+					className="secondary-button h-7 min-h-[28px] shrink-0"
 				>
 					Открыть карту {visitPatientName ?? "пациента приёма"}
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}

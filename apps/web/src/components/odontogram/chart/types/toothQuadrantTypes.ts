@@ -48,10 +48,12 @@ export function getQuadrantForTooth(toothNumber: number, pediatricMode?: boolean
 }
 
 export function getAdjacentQuadrant(current: OdontogramQuadrantId, direction: "next" | "prev", pediatricMode?: boolean): OdontogramQuadrantId {
-	const order: OdontogramQuadrantId[] = pediatricMode ? ["Q5", "Q6", "Q7", "Q8"] : ["Q1", "Q2", "Q3", "Q4"];
+	const order: readonly OdontogramQuadrantId[] = pediatricMode ? ["Q5", "Q6", "Q7", "Q8"] : ["Q1", "Q2", "Q3", "Q4"];
+	const fallback: OdontogramQuadrantId = pediatricMode ? "Q5" : "Q1";
 	const idx = order.indexOf(current);
-	if (idx === -1) return order[0]!;
-	return direction === "next" ? order[(idx + 1) % order.length]! : order[(idx - 1 + order.length) % order.length]!;
+	if (idx === -1) return order[0] ?? fallback;
+	const targetIdx = direction === "next" ? (idx + 1) % order.length : (idx - 1 + order.length) % order.length;
+	return order[targetIdx] ?? fallback;
 }
 
 export function isQuadrantTop(quadrant: OdontogramQuadrantId): boolean {

@@ -27,6 +27,7 @@ import { PatientMemoPrintModal } from "../PatientMemoPrintModal";
 import { VisitFollowUpSection } from "./VisitFollowUpSection";
 import { VisitRecommendationsSection } from "./VisitRecommendationsSection";
 import { VisitBillingSummarySection } from "./VisitBillingSummarySection";
+import { DenteButton } from "../../ui";
 import type { VisitSummaryModalProps } from "./types";
 import type { VisitSummaryModalState } from "./useVisitSummaryModalState";
 
@@ -125,14 +126,16 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] w-11 h-11 rounded-xl text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors cursor-pointer"
+						className="w-9 h-9 px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 						aria-label="Закрыть сводку"
 					>
-						<X className="w-5 h-5" />
-					</button>
+						<X className="w-5 h-5 shrink-0" />
+					</DenteButton>
 				</div>
 
 				{/* Modal Scrollable Content */}
@@ -257,29 +260,31 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 
 				{/* Modal Footer */}
 				<div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--line)] bg-[var(--paper-soft)] no-print">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onClose}
-						className="inline-flex items-center justify-center px-5 py-2.5 min-h-[48px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-strong)] text-sm font-bold transition-colors cursor-pointer"
+						className="max-md:min-h-[44px] text-[var(--muted)] hover:text-[var(--ink)] font-bold"
 					>
 						Закрыть
-					</button>
+					</DenteButton>
 					<div className="flex flex-wrap items-center gap-3">
-						{/* Dropup Menu: Документы и справки ▾ */}
+						{/* Dropup Menu: Документы и справки */}
 						<div className="relative" ref={docsDropupRef}>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => setIsDocsDropupOpen((prev) => !prev)}
-								className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[48px] rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+								className="max-md:min-h-[44px]"
 								data-testid="summary-docs-dropup-btn"
 								aria-haspopup="true"
 								aria-expanded={isDocsDropupOpen}
 								title="Сопутствующие документы и справки"
 							>
-								<FileText className="w-4 h-4 text-[var(--muted)]" />
+								<FileText className="w-4 h-4 text-[var(--muted)] shrink-0" />
 								<span>Документы и справки</span>
-								{isDocsDropupOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-							</button>
+								{isDocsDropupOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+							</DenteButton>
 
 							{isDocsDropupOpen && (
 								<div
@@ -289,8 +294,10 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 									<div className="px-3 py-1.5 text-[11px] font-bold text-[var(--muted)] border-b border-[var(--line)]">
 										Документы и направления
 									</div>
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => {
 											setIsDocsDropupOpen(false);
 											if (onOpenProtocolGenerator) {
@@ -300,85 +307,95 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 												state.setIsProtocolGeneratorOpen(true);
 											}
 										}}
-										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors text-left cursor-pointer"
+										className="justify-start px-3 py-2 text-xs font-semibold"
 										data-testid="summary-open-protocol-generator-btn"
 									>
 										<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />
 										<span>Дневник приёма (по диагнозу)</span>
-									</button>
+									</DenteButton>
 									{onOpenPrescription ? (
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={() => {
 												setIsDocsDropupOpen(false);
 												onClose();
 												onOpenPrescription();
 											}}
-											className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors text-left cursor-pointer"
+											className="justify-start px-3 py-2 text-xs font-semibold"
 											data-testid="summary-prescription-btn"
 										>
 											<Pill className="w-4 h-4 text-blue-500 shrink-0" />
 											<span>Рецепт на лекарства</span>
-										</button>
+										</DenteButton>
 									) : null}
 									{onOpenRadiologyReferral ? (
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={() => {
 												setIsDocsDropupOpen(false);
 												onClose();
 												onOpenRadiologyReferral();
 											}}
-											className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors text-left cursor-pointer"
+											className="justify-start px-3 py-2 text-xs font-semibold"
 											data-testid="summary-radiology-btn"
 										>
 											<Scan className="w-4 h-4 text-teal-500 shrink-0" />
 											<span>Направление на снимок (КЛКТ/ОПТГ)</span>
-										</button>
+										</DenteButton>
 									) : null}
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => {
 											setIsDocsDropupOpen(false);
 											setIsMemoModalOpen(true);
 										}}
-										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors text-left cursor-pointer"
+										className="justify-start px-3 py-2 text-xs font-semibold"
 										data-testid="summary-print-memo-btn"
 									>
 										<FileText className="w-4 h-4 text-indigo-500 shrink-0" />
 										<span>Памятка пациенту</span>
-									</button>
+									</DenteButton>
 									{onOpenEgiszExport ? (
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={() => {
 												setIsDocsDropupOpen(false);
 												onClose();
 												onOpenEgiszExport();
 											}}
-											className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors text-left cursor-pointer"
+											className="justify-start px-3 py-2 text-xs font-semibold"
 											data-testid="summary-egisz-btn"
 										>
 											<ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
 											<span>Электронная карта (Госуслуги)</span>
-										</button>
+										</DenteButton>
 									) : null}
 
 									{/* Quick Chairside POS inside Dropup */}
 									{!isVisitPaid ? (
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={() => {
 												setIsDocsDropupOpen(false);
 												handleOpenPaymentModal("sbp_qr");
 											}}
-											className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors text-left cursor-pointer border-t border-[var(--line)]"
+											className="justify-start px-3 py-2 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-t-none border-t border-[var(--line)]"
 											data-testid="summary-quick-pay-btn"
 											title="Оплатить приём в кресле"
 										>
 											<CreditCard className="w-4 h-4 text-teal-600 shrink-0" />
 											<span>Оплата приёма ({effectiveTotalDueRub.toLocaleString("ru-RU")} ₽)</span>
-										</button>
+										</DenteButton>
 									) : (
 										<div
 											className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-600 border-t border-[var(--line)]"
@@ -393,8 +410,9 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 						</div>
 
 						{/* Secondary CTA: Печать медицинской карты */}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => {
 								if (onPrint) {
 									onClose();
@@ -403,27 +421,28 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 									window.print();
 								}
 							}}
-							className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] sm:min-h-[36px] sm:h-9 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-semibold hover:bg-[var(--paper-soft)] transition-colors shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+							className="max-md:min-h-[44px] whitespace-nowrap shrink-0"
 							data-testid="summary-print-btn"
 							title="Печать медицинской карты приёма"
 							aria-label="Печать медицинской карты приёма"
 						>
-							<Printer className="w-4 h-4 text-[var(--muted)]" />
+							<Printer className="w-4 h-4 text-[var(--muted)] shrink-0" />
 							<span>Печать медицинской карты</span>
-						</button>
+						</DenteButton>
 
 						{/* Primary CTA: Завершить приём */}
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={handleCompleteVisitAction}
-							disabled={isCompleting}
-							className="inline-flex items-center justify-center gap-2 px-5 py-2 min-h-[44px] sm:min-h-[36px] sm:h-9 min-w-[190px] rounded-xl bg-[var(--primary)] hover:opacity-95 text-white text-sm font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+							loading={isCompleting}
+							className="max-md:min-h-[44px] min-w-[190px] whitespace-nowrap shrink-0"
 							data-testid="summary-complete-visit-btn"
 							title="Завершить приём и сформировать чек"
 						>
-							<CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
+							{!isCompleting && <CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" />}
 							<span>{isCompleting ? "Завершаю..." : "Завершить приём и чек"}</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 

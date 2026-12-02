@@ -2,6 +2,7 @@ import React from "react";
 import { formatKopecksToRub } from "@dental/shared";
 import { AlertTriangle, Check, ChevronRight, FileCheck, Loader2, QrCode, RefreshCw } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
+import { DenteButton } from "../../ui";
 import type { VisitEmkCompletionSectionProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -59,18 +60,21 @@ export function VisitEmkCompletionSection({
 						</div>
 					</div>
 					<div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setIsSbpQrModalOpen(true)}
-							className="secondary-button min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
 							data-testid="btn-reopen-sbp-qr"
 							title="Показать QR-код СБП"
 						>
-							<QrCode size={14} className="shrink-0" />
+							<QrCode className="w-4 h-4 shrink-0" />
 							<span>QR-код СБП</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={() => {
 								useAppStore.getState().setCurrentView("finance");
 								if (typeof window !== "undefined") {
@@ -78,12 +82,11 @@ export function VisitEmkCompletionSection({
 									(useAppStore.getState().setCurrentView("finance"), (window.location.hash = "finance"));
 								}
 							}}
-							className="primary-button min-h-[38px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[var(--primary)] text-white hover:opacity-90 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
 							data-testid="btn-goto-cashbox"
 						>
 							<span>Перейти в кассу</span>
-							<ChevronRight size={15} className="shrink-0" />
-						</button>
+							<ChevronRight className="w-4 h-4 shrink-0" />
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -99,21 +102,22 @@ export function VisitEmkCompletionSection({
 						<AlertTriangle size={14} className="text-[var(--danger)] shrink-0" />
 						<span className="truncate">{completionError}</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="destructive"
+						size="sm"
 						onClick={handleCompleteVisitAndGenerateReceipt}
 						disabled={false}
 						aria-busy={isCompletingVisit}
-						className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--danger)] hover:opacity-90 text-white transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0"
 						data-testid="btn-retry-visit-estimate"
 					>
 						{isCompletingVisit ? (
-							<Loader2 size={12} className="shrink-0 animate-spin" />
+							<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
 						) : (
-							<RefreshCw size={12} className="shrink-0" />
+							<RefreshCw className="w-3.5 h-3.5 shrink-0" />
 						)}
 						<span>Повторить расчёт сметы</span>
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -139,21 +143,25 @@ export function VisitEmkCompletionSection({
 						</span>
 					</div>
 					{isRevisingVisitNote ? (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setIsRevisingVisitNote(false)}
-							className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--warning)]/20 hover:bg-[var(--warning)]/30 text-[var(--ink)] transition-colors cursor-pointer"
+							className="h-7 px-2 text-[11px] bg-[var(--warning)]/20 hover:bg-[var(--warning)]/30"
 						>
 							Завершить правку
-						</button>
+						</DenteButton>
 					) : (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setIsRevisingVisitNote(true)}
-							className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer"
+							className="h-7 px-2 text-[11px]"
 						>
 							Внести исправление
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			)}
@@ -166,85 +174,89 @@ export function VisitEmkCompletionSection({
 							className="flex items-center gap-1.5"
 							data-testid="signed-visit-revision-actions"
 						>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setIsRevisingVisitNote(false)}
-								className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition-all cursor-pointer inline-flex items-center justify-center shrink-0"
 								data-testid="btn-cancel-revision"
 							>
 								Отмена
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={handleSaveVisitNote}
 								disabled={false}
 								aria-busy={isDraftAccepting}
-								className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--warning)] hover:opacity-90 text-white border border-[var(--warning)]/30 transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs shrink-0"
+								className="bg-[var(--warning)] hover:opacity-90 text-white border-[var(--warning)]/30 shadow-xs"
 								data-testid="btn-save-revision-note"
 							>
 								{isDraftAccepting ? (
-									<Loader2 size={14} className="shrink-0 animate-spin" />
+									<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
 								) : (
-									<FileCheck size={14} className="shrink-0" />
+									<FileCheck className="w-3.5 h-3.5 shrink-0" />
 								)}
 								<span>Сохранить («Исправленному верить»)</span>
-							</button>
+							</DenteButton>
 						</div>
 					) : (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setIsRevisingVisitNote(true)}
-							className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--warning)]/10 hover:bg-[var(--warning)]/20 text-[var(--ink)] border border-[var(--warning)]/30 transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0"
+							className="bg-[var(--warning)]/10 hover:bg-[var(--warning)]/20 border-[var(--warning)]/30"
 							data-testid="btn-begin-revision-note"
 						>
-							<FileCheck size={14} className="shrink-0" />
+							<FileCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Внести исправление («Исправленному верить»)</span>
-						</button>
+						</DenteButton>
 					))}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={handleSaveVisitNote}
 					disabled={false}
 					aria-busy={isDraftAccepting}
-					className="secondary-button h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-all cursor-pointer inline-flex items-center justify-center gap-2 shadow-2xs shrink-0"
+					className="secondary-button"
 					data-testid="btn-save-visit-note"
 				>
 					{isDraftAccepting ? (
-						<Loader2 size={16} className="shrink-0 text-[var(--primary)] animate-spin" />
+						<Loader2 className="w-4 h-4 shrink-0 text-[var(--primary)] animate-spin" />
 					) : (
-						<FileCheck size={16} className="shrink-0 text-[var(--primary)]" />
+						<FileCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 					)}
 					<span>Сохранить запись приёма</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={handleCompleteVisitAndGenerateReceipt}
-					disabled={isCompletingVisit}
+					loading={isCompletingVisit}
 					aria-busy={isCompletingVisit}
-					className="primary-button h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] hover:opacity-90 text-white transition-all cursor-pointer inline-flex items-center justify-center gap-2 shadow-sm shrink-0"
+					className="primary-button"
 					data-testid="btn-complete-visit-emk"
 				>
-					{isCompletingVisit ? (
-						<Loader2 size={16} className="shrink-0 animate-spin" />
-					) : (
-						<Check size={16} className="shrink-0" />
-					)}
+					{!isCompletingVisit && <Check className="w-4 h-4 shrink-0" />}
 					<span>Завершить приём</span>
-				</button>
+				</DenteButton>
 
 				{completionResult && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => setIsSbpQrModalOpen(true)}
-						className="h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success)]/40 hover:bg-[var(--success-soft)] transition-all cursor-pointer inline-flex items-center justify-center gap-2 shadow-xs shrink-0"
+						className="bg-[var(--success-soft)] text-[var(--success)] border-[var(--success)]/40 hover:bg-[var(--success-soft)] shadow-xs"
 						data-testid="btn-reopen-sbp-qr"
 						title="Показать чек и QR-код СБП для оплаты"
 					>
-						<QrCode size={16} className="shrink-0" />
+						<QrCode className="w-4 h-4 shrink-0" />
 						<span>СБП QR и чек ({completionResult.receiptNumber})</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -255,8 +267,10 @@ export function VisitEmkCompletionSection({
 			>
 				{completionResult ? (
 					<div className="flex flex-col gap-2 w-full" data-testid="mobile-completed-checkout-bar">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="lg"
 							onClick={() => {
 								useAppStore.getState().setCurrentView("finance");
 								if (typeof window !== "undefined") {
@@ -264,37 +278,41 @@ export function VisitEmkCompletionSection({
 									(useAppStore.getState().setCurrentView("finance"), (window.location.hash = "finance"));
 								}
 							}}
-							className="mobile-bottom-cta-primary min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
+							className="mobile-bottom-cta-primary w-full rounded-xl"
 							data-testid="btn-mobile-goto-cashbox"
 						>
 							<span>Перейти в кассу (Счёт №{completionResult.receiptNumber || completionResult.invoiceId})</span>
-							<ChevronRight size={16} className="shrink-0" />
-						</button>
+							<ChevronRight className="w-4 h-4 shrink-0" />
+						</DenteButton>
 						<div className="mobile-bottom-secondary-strip">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => setIsSbpQrModalOpen(true)}
-								className="min-h-[44px] flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-98"
+								className="flex-1 rounded-xl text-xs font-bold"
 								data-testid="btn-mobile-reopen-sbp"
 							>
-								<QrCode size={16} className="text-[var(--primary)] shrink-0" />
+								<QrCode className="w-4 h-4 text-[var(--primary)] shrink-0" />
 								<span>СБП QR</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={handleSaveVisitNote}
 								disabled={false}
 								aria-busy={isDraftAccepting}
-								className="min-h-[44px] flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-98"
+								className="flex-1 rounded-xl text-xs font-bold"
 								data-testid="btn-mobile-sticky-save"
 							>
 								{isDraftAccepting ? (
-									<Loader2 size={16} className="text-[var(--primary)] shrink-0 animate-spin" />
+									<Loader2 className="w-4 h-4 text-[var(--primary)] shrink-0 animate-spin" />
 								) : (
-									<FileCheck size={16} className="text-[var(--primary)] shrink-0" />
+									<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 								)}
 								<span>Сохранить в карте</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				) : (
@@ -303,82 +321,88 @@ export function VisitEmkCompletionSection({
 						{(activeEmkTab === "complaints" ||
 							activeEmkTab === "complaint" ||
 							activeEmkTab === "anamnesis") && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="lg"
 								onClick={() => setActiveEmkTab("objectiveStatus")}
-								className="mobile-bottom-cta-next min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
+								className="mobile-bottom-cta-next w-full rounded-xl"
 								data-testid="btn-mobile-next-step"
 							>
 								<span>Далее: Осмотр и статус</span>
-								<ChevronRight size={16} />
-							</button>
+								<ChevronRight className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						)}
 
 						{(activeEmkTab === "objectiveStatus" ||
 							activeEmkTab === "status" ||
 							activeEmkTab === "objective") && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="lg"
 								onClick={() => setActiveEmkTab("diagnosis")}
-								className="mobile-bottom-cta-next min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
+								className="mobile-bottom-cta-next w-full rounded-xl"
 								data-testid="btn-mobile-next-step"
 							>
 								<span>Далее: Диагноз (МКБ-10)</span>
-								<ChevronRight size={16} />
-							</button>
+								<ChevronRight className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						)}
 
 						{activeEmkTab === "diagnosis" && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="lg"
 								onClick={() => setActiveEmkTab("treatmentPlan")}
-								className="mobile-bottom-cta-next min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
+								className="mobile-bottom-cta-next w-full rounded-xl"
 								data-testid="btn-mobile-next-step"
 							>
 								<span>Далее: Лечение и протокол</span>
-								<ChevronRight size={16} />
-							</button>
+								<ChevronRight className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						)}
 
 						{(activeEmkTab === "treatmentPlan" ||
 							activeEmkTab === "diary" ||
 							activeEmkTab === "recommendations" ||
 							activeEmkTab === "all") && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="lg"
 								onClick={handleCompleteVisitAndGenerateReceipt}
-								disabled={isCompletingVisit}
+								loading={isCompletingVisit}
 								aria-busy={isCompletingVisit}
-								className="mobile-bottom-cta-primary min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
+								className="mobile-bottom-cta-primary w-full rounded-xl"
 								data-testid="btn-mobile-primary-complete"
 							>
-								{isCompletingVisit ? (
-									<Loader2 size={18} className="shrink-0 animate-spin" />
-								) : (
-									<Check size={18} className="shrink-0" />
-								)}
+								{!isCompletingVisit && <Check className="w-4 h-4 shrink-0" />}
 								<span>Завершить приём и сформировать счёт</span>
-								<ChevronRight size={16} className="shrink-0" />
-							</button>
+								<ChevronRight className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						)}
 
 						{/* Вспомогательная полоса действий: ровно 1 нейтральная Secondary кнопка сохранения черновика (ноль конкуренции с Primary) */}
 						<div className="mobile-bottom-secondary-strip">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={handleSaveVisitNote}
 								disabled={false}
 								aria-busy={isDraftAccepting}
-								className="min-h-[44px] flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-98"
+								className="flex-1 rounded-xl text-xs font-bold"
 								data-testid="btn-mobile-sticky-save"
 							>
 								{isDraftAccepting ? (
-									<Loader2 size={15} className="text-[var(--primary)] shrink-0 animate-spin" />
+									<Loader2 className="w-4 h-4 text-[var(--primary)] shrink-0 animate-spin" />
 								) : (
-									<FileCheck size={15} className="text-[var(--primary)] shrink-0" />
+									<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 								)}
 								<span>Сохранить черновик</span>
-							</button>
+							</DenteButton>
 						</div>
 					</>
 				)}

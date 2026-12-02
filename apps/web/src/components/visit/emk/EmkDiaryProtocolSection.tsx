@@ -2,6 +2,7 @@ import React from "react";
 import { Bold, BookOpen, Eraser, FileCheck, Italic, List, Pill, Tag } from "lucide-react";
 import { DebouncedEmkTextarea } from "./DebouncedEmkTextarea";
 import type { EmkSectionProps } from "./EmkTypes";
+import { DenteButton } from "../../ui";
 
 export interface EmkDiaryProtocolSectionProps extends EmkSectionProps {
 	onOpenTemplatesModal?: (() => void) | undefined;
@@ -47,34 +48,42 @@ export function EmkDiaryProtocolSection({
 				/>
 
 				<div className="flex flex-wrap gap-1.5 text-[11px] pt-1">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => updateVisitNoteField?.("diagnosis", "K02.1 Кариес дентина")}
-						className="dente-btn-pill text-[10px] py-0.5 px-2"
+						className="dente-btn-pill h-6 min-h-[24px] text-[10px] py-0.5 px-2"
 					>
 						K02.1 Кариес дентина
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => updateVisitNoteField?.("diagnosis", "K04.0 Пульпит")}
-						className="dente-btn-pill text-[10px] py-0.5 px-2"
+						className="dente-btn-pill h-6 min-h-[24px] text-[10px] py-0.5 px-2"
 					>
 						K04.0 Пульпит
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => updateVisitNoteField?.("diagnosis", "K04.5 Хронический периодонтит")}
-						className="dente-btn-pill text-[10px] py-0.5 px-2"
+						className="dente-btn-pill h-6 min-h-[24px] text-[10px] py-0.5 px-2"
 					>
 						K04.5 Хронический периодонтит
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => updateVisitNoteField?.("diagnosis", "K05.1 Хронический катаральный гингивит")}
-						className="dente-btn-pill text-[10px] py-0.5 px-2"
+						className="dente-btn-pill h-6 min-h-[24px] text-[10px] py-0.5 px-2"
 					>
 						K05.1 Хронический катаральный гингивит
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -87,53 +96,67 @@ export function EmkDiaryProtocolSection({
 							<span>Протокол лечения и манипуляций</span>
 						</label>
 						{onOpenTemplatesModal && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onOpenTemplatesModal}
 								className="emk-toolbar-btn"
 								data-testid="btn-open-protocols-catalog-diary"
 								title="Открыть полный каталог клинических протоколов (1 142 шаблона)"
 							>
-								<BookOpen size={13} className="text-[var(--teal)]" />
+								<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 								<span>Каталог протоколов (1 142)</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 
 					{/* 28px compact formatting toolbar */}
 					<div className="flex items-center gap-1 bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg px-1.5 py-0.5 h-[28px]">
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => applyFormatting("**", "**")}
-							className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Жирный"
+							aria-label="Жирный"
 						>
-							<Bold size={12} />
-						</button>
-						<button
+							<Bold className="w-3 h-3 shrink-0" />
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => applyFormatting("_", "_")}
-							className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Курсив"
+							aria-label="Курсив"
 						>
-							<Italic size={12} />
-						</button>
-						<button
+							<Italic className="w-3 h-3 shrink-0" />
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => applyFormatting("\n• ")}
-							className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Список"
+							aria-label="Список"
 						>
-							<List size={12} />
-						</button>
-						<button
+							<List className="w-3 h-3 shrink-0" />
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="destructive-ghost"
+							size="sm"
 							onClick={() => updateVisitNoteField?.("treatmentPlan", "")}
-							className="p-1 rounded text-[var(--muted)] hover:text-red-500 cursor-pointer transition-colors"
+							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-red-500"
 							title="Очистить"
+							aria-label="Очистить"
 						>
-							<Eraser size={12} />
-						</button>
+							<Eraser className="w-3 h-3 shrink-0" />
+						</DenteButton>
 					</div>
 				</div>
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import {
 	SURGICAL_HEMOSTASIS_OPTIONS,
 	type SurgicalHemostasisMethod,
@@ -32,21 +33,19 @@ export const ExtractionHemostasisSelector: React.FC<ExtractionHemostasisSelector
 				{SURGICAL_HEMOSTASIS_OPTIONS.map((opt) => {
 					const isSel = selectedHemostasis.includes(opt.id);
 					return (
-						<button
+						<DenteButton
 							key={opt.id}
 							type="button"
+							variant={isSel ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onToggleHemostasis(opt.id)}
-							className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer touch-manipulation flex items-center gap-1.5 ${
-								isSel
-									? "bg-[var(--primary)] text-white shadow-xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-							}`}
+							className="max-md:min-h-[44px]"
 							data-testid={`btn-hemostasis-${opt.id}`}
 							title={opt.descriptionRu}
 						>
-							{isSel && <CheckCircle2 size={13} className="shrink-0" />}
+							{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 							<span>{opt.shortBadge}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 
@@ -55,19 +54,17 @@ export const ExtractionHemostasisSelector: React.FC<ExtractionHemostasisSelector
 					{SUTURE_OPTIONS.map((s) => {
 						const isSelected = sutureMaterial === s.label || sutureMaterial === s.short || (sutureMaterial && sutureMaterial.includes(s.short));
 						return (
-							<button
+							<DenteButton
 								key={s.short}
 								type="button"
+								variant={isSelected ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => onSelectSutureMaterial(s.label)}
-								className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer touch-manipulation ${
-									isSelected
-										? "bg-[var(--primary)] text-white"
-										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
-								}`}
+								className="max-md:min-h-[44px]"
 								data-testid={`btn-suture-${s.short.replace(/[\s./()]+/g, "-")}`}
 							>
 								{s.short}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

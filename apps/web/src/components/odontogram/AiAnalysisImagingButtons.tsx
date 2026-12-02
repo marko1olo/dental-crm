@@ -7,6 +7,7 @@
 
 import { Printer, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui";
 import { triggerOdontogramPrint } from "./print/triggerOdontogramPrint";
 
 export interface AiAnalysisImagingButtonsProps {
@@ -29,62 +30,62 @@ export const AiAnalysisImagingButtons: React.FC<
 	onCloseMenu,
 }) => {
 	const itemCls =
-		"min-h-[44px] sm:min-h-[38px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border transition-all shrink-0 cursor-pointer select-none text-left bg-[var(--paper-soft,#f8fafc)] dark:bg-zinc-800/60 border-[var(--line,#e2e8f0)] dark:border-zinc-700/60 hover:bg-[var(--paper,#ffffff)] dark:hover:bg-zinc-800 hover:border-teal-500/40";
+		"!h-auto min-h-[44px] sm:min-h-[38px] !w-full !justify-start !text-left !whitespace-normal !px-2.5 !py-1.5";
 
 	return (
 		<>
 			{setIsSmartOpgOpen && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => {
 						setIsSmartOpgOpen(true);
 						onCloseMenu();
 					}}
-					className={`${itemCls} ${isSmartOpgOpen ? "bg-teal-500/15 border-teal-500/40 shadow-xs" : ""}`}
+					className={`${itemCls} ${isSmartOpgOpen ? "!bg-[var(--teal-surface)] !border-[var(--primary)]/40" : ""}`}
 					title="Умный анализ ОПТГ: разметка 32 зубов, детекция патологий"
 					data-testid="btn-open-smart-opg"
 				>
-					<Sparkles
-						size={16}
-						className="text-teal-600 dark:text-teal-400 shrink-0"
-					/>
+					<Sparkles className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />
 					<div className="flex flex-col min-w-0">
-						<span className="font-bold text-[12px] leading-tight text-slate-900 dark:text-slate-100">
+						<span className="font-bold text-xs leading-tight text-[var(--ink)]">
 							Панорама ОПТГ AI
 						</span>
-						<span className="text-[10px] font-normal text-slate-700 dark:text-slate-300 truncate">
+						<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 							ИИ-разметка 32 зубов, детекция патологий
 						</span>
 					</div>
-				</button>
+				</DenteButton>
 			)}
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => {
 					setIsOrthoCephOpen((prev) => !prev);
 					onCloseMenu();
 				}}
-				className={`${itemCls} ${isOrthoCephOpen ? "bg-teal-500/15 border-teal-500/40 shadow-xs" : ""}`}
+				className={`${itemCls} ${isOrthoCephOpen ? "!bg-[var(--teal-surface)] !border-[var(--primary)]/40" : ""}`}
 				title="Цефалометрия ТРГ: анализ Штайнера, Твида, Wits"
 				data-testid="btn-open-ortho-ceph"
 			>
-				<Sparkles
-					size={16}
-					className="text-teal-600 dark:text-teal-400 shrink-0"
-				/>
+				<Sparkles className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />
 				<div className="flex flex-col min-w-0">
-					<span className="font-bold text-[12px] leading-tight text-slate-900 dark:text-slate-100">
+					<span className="font-bold text-xs leading-tight text-[var(--ink)]">
 						Цефалометрия ТРГ
 					</span>
-					<span className="text-[10px] font-normal text-slate-700 dark:text-slate-300 truncate">
+					<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 						Углы SNA/SNB/ANB, Wits, Штайнер и Твид
 					</span>
 				</div>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					triggerOdontogramPrint(onPrintOdontogramA4);
@@ -93,19 +94,16 @@ export const AiAnalysisImagingButtons: React.FC<
 				title="Распечатать графическую одонтограмму на лист A4"
 				data-testid="print-odontogram-a4-btn"
 			>
-				<Printer
-					size={16}
-					className="text-teal-600 dark:text-teal-400 shrink-0"
-				/>
+				<Printer className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />
 				<div className="flex flex-col min-w-0">
-					<span className="font-bold text-[12px] leading-tight text-slate-900 dark:text-slate-100">
+					<span className="font-bold text-xs leading-tight text-[var(--ink)]">
 						Печать зубной формулы (А4)
 					</span>
-					<span className="text-[10px] font-normal text-slate-700 dark:text-slate-300 truncate">
+					<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 						Схема для амбулаторной карты
 					</span>
 				</div>
-			</button>
+			</DenteButton>
 		</>
 	);
 };

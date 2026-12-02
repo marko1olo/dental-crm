@@ -5,6 +5,7 @@ import { useAudioFeedback } from "../../hooks/useAudioFeedback";
 import type { UnifiedAudioMode } from "../../services/voice/UnifiedAudioClient";
 import { parseDentalVoiceSpeech } from "../../services/voice/dentalGrammarParser";
 import { useCopilotStore } from "../../store/copilotStore";
+import { DenteButton } from "../ui";
 import { voiceMeterHeights } from "../workspaceActions/voiceMeter";
 
 export function VoiceDictationOverlay({
@@ -145,31 +146,15 @@ export function VoiceDictationOverlay({
 					boxShadow: "0 24px 60px rgba(0, 0, 0, 0.4)",
 				}}
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onClose}
 					aria-label="Закрыть голосовую надиктовку ДЕНТА"
-					style={{
-						position: "absolute",
-						top: 16,
-						right: 16,
-						background: "var(--paper-soft)",
-						border: "1px solid var(--line)",
-						borderRadius: "50%",
-						minWidth: 44,
-						minHeight: 44,
-						width: 44,
-						height: 44,
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-						cursor: "pointer",
-						color: "var(--ink)",
-						transition: "all 0.2s ease",
-					}}
+					className="absolute top-4 right-4 min-w-[44px] min-h-[44px] w-11 h-11 rounded-full p-0"
 				>
 					<X size={20} />
-				</button>
+				</DenteButton>
 
 			{/* Real Live VU Equalizer Waveform (Mandate 8s & 8zb: Deterministic volume heights) */}
 			{(() => {
@@ -349,81 +334,37 @@ export function VoiceDictationOverlay({
 			{/* Actions Bar */}
 			<div style={{ display: "flex", gap: 14, marginTop: 32 }}>
 				{isRecording ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={handleStop}
-						style={{
-							minHeight: "44px",
-							minWidth: "44px",
-							padding: "12px 28px",
-							borderRadius: 24,
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							border: "1px solid var(--line)",
-							fontSize: 16,
-							fontWeight: 600,
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: 8,
-							transition: "all 0.15s ease",
-						}}
+						className="min-h-[44px] min-w-[44px] px-7 py-3 rounded-3xl text-base font-semibold gap-2"
 					>
 						<MicOff size={18} />
 						<span>Остановить</span>
-					</button>
+					</DenteButton>
 				) : (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => void startDictation(preferredAudioMode)}
-						style={{
-							minHeight: "44px",
-							minWidth: "44px",
-							padding: "12px 28px",
-							borderRadius: 24,
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							border: "1px solid var(--line)",
-							fontSize: 16,
-							fontWeight: 600,
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: 8,
-						}}
+						className="min-h-[44px] min-w-[44px] px-7 py-3 rounded-3xl text-base font-semibold gap-2"
 					>
 						<Mic size={18} />
 						<span>Продолжить запись</span>
-					</button>
+					</DenteButton>
 				)}
 
 				{(displayText || interim) && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={handleConfirm}
-						style={{
-							minHeight: "44px",
-							minWidth: "44px",
-							padding: "12px 28px",
-							borderRadius: 24,
-							background: "var(--teal)",
-							color: "var(--paper)",
-							border: "none",
-							fontSize: 16,
-							fontWeight: 700,
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: 8,
-							cursor: "pointer",
-							boxShadow: "0 2px 10px var(--teal-soft)",
-						}}
+						className="min-h-[44px] min-w-[44px] px-7 py-3 rounded-3xl text-base font-bold gap-2 shadow-md"
 					>
 						<Check size={20} />
 						<span>Применить</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 			</div>

@@ -7,6 +7,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import {
 	CLINICAL_FAST_SETS,
 	type DentalFastPrescriptionSet,
@@ -39,16 +40,18 @@ export const PrescriptionQuickSets: React.FC<PrescriptionQuickSetsProps> = ({
 						(hasPenicillinAllergy && set.drugIds.some((id) => id.includes("amoxiclav"))) ||
 						(hasNsaidAllergy && set.drugIds.some((id) => id.includes("nimesulide")));
 					return (
-						<button
+						<DenteButton
 							key={set.id}
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => onSelectFastSet(set)}
-							className="rx-express-card min-h-[48px]"
+							className="rx-express-card min-h-[48px] h-auto flex-col items-stretch text-left"
 							data-testid={isSetConflicting ? `preset-allergy-badge-${set.id}` : undefined}
 						>
 							<div className="rx-express-card-title">{set.label}</div>
-							<div className="rx-express-card-desc">{set.desc}</div>
-						</button>
+							<div className="rx-express-card-desc whitespace-normal">{set.desc}</div>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -24,8 +24,8 @@ export const PrescriptionPatientMemoCard: React.FC<
 			className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] flex flex-col gap-2.5 font-sans shadow-sm"
 		>
 			<div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
-				<span className="text-xs font-bold uppercase tracking-wider text-[var(--teal)] flex items-center gap-1.5">
-					<FileText className="w-3.5 h-3.5 text-[var(--teal)]" />
+				<span className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
+					<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />
 					Памятка пациенту (без латыни):
 				</span>
 				<span className="text-xs text-[var(--muted)]">

@@ -36,10 +36,15 @@
   overflow: hidden; word-break: break-word;
 }
 
+.mobile-chairside-patient-meta-row {
+  display: flex; align-items: center; justify-content: flex-start;
+  padding: 0 12px 2px 12px; width: 100%; box-sizing: border-box;
+}
+
 .mobile-chairside-patient-subtext {
   display: flex; align-items: center; justify-content: flex-start;
-  gap: 5px; font-size: 11px; color: var(--muted, #64748b);
-  margin-top: 2px; white-space: nowrap;
+  gap: 6px; font-size: 12px; color: var(--muted, #64748b);
+  margin-top: 0; white-space: nowrap; width: 100%;
 }
 
 .mobile-chairside-timer-wrap {
@@ -47,9 +52,9 @@
 }
 
 .mobile-chairside-phone-link {
-  color: var(--primary, #0f766e); font-weight: 600; text-decoration: none;
+  color: var(--primary-text, var(--accent-text, #0f766e)); font-weight: 600; text-decoration: none;
   display: inline-flex; align-items: center; gap: 4px;
-  min-height: 44px; padding: 0 4px; min-width: 0; overflow: hidden; white-space: nowrap;
+  min-height: 36px; padding: 0 4px; white-space: nowrap; flex-shrink: 0;
 }
 .mobile-chairside-phone-link > span { overflow: hidden; text-overflow: ellipsis; }
 .mobile-chairside-phone-link:active { opacity: 0.7; }

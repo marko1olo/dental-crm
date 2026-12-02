@@ -18,6 +18,7 @@ import {
 	type PostOpMemoId,
 } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 
 export interface PatientMemoPrintModalProps {
 	readonly isOpen: boolean;
@@ -176,14 +177,16 @@ export function PatientMemoPrintModal({
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-10 h-10 rounded-xl hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex items-center justify-center cursor-pointer"
+						className="w-9 h-9 px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 						aria-label="Закрыть окно печати памятки"
 					>
-						<X size={20} />
-					</button>
+						<X className="w-5 h-5 shrink-0" />
+					</DenteButton>
 				</div>
 
 				{/* 3 Memo Selector Tabs */}
@@ -197,29 +200,30 @@ export function PatientMemoPrintModal({
 								? HeartPulse
 								: Sparkles;
 						return (
-							<button
+							<DenteButton
 								key={memo.id}
 								type="button"
+								variant="secondary"
 								onClick={() => setSelectedMemoId(memo.id)}
-								className={`p-3 rounded-xl border text-left transition-all min-h-[48px] flex items-start gap-2.5 cursor-pointer touch-manipulation ${
+								className={`h-auto p-3 rounded-xl text-left items-start justify-start gap-2.5 ${
 									isSelected
 										? "bg-[var(--teal-surface)] border-[var(--teal)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--teal)]"
-										: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--teal,var(--brand-primary))]/40"
+										: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--teal,var(--brand-primary))]/40"
 								}`}
 								data-testid={`btn-memo-tab-${memo.id}`}
 							>
 								<div className="p-1.5 rounded-lg bg-[var(--paper)] text-[var(--teal)] border border-[var(--line)] shrink-0 mt-0.5">
-									<MemoIcon className="w-4 h-4" />
+									<MemoIcon className="w-4 h-4 shrink-0" />
 								</div>
-								<div className="min-w-0 flex-1">
-									<div className="text-xs sm:text-sm font-extrabold leading-snug break-words">
+								<div className="min-w-0 flex-1 font-normal">
+									<div className="text-xs sm:text-sm font-extrabold leading-snug break-words whitespace-normal">
 										{memo.shortTitle}
 									</div>
-									<div className="text-[11px] opacity-80 leading-snug mt-0.5 break-words">
+									<div className="text-[11px] opacity-80 leading-snug mt-0.5 break-words whitespace-normal">
 										{memo.summary}
 									</div>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -299,47 +303,51 @@ export function PatientMemoPrintModal({
 				{/* Modal Footer Controls */}
 				<div className="pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2.5 flex-wrap">
 					<div className="flex items-center gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={handleCopy}
-							className="min-h-[48px] px-4 py-2 text-xs sm:text-sm font-bold rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-strong)] active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+							className="max-md:min-h-[44px]"
 							data-testid="btn-copy-memo-text"
 							title="Скопировать текст памятки для отправки в WhatsApp / Telegram"
 						>
-							{isCopied ? <Check size={16} className="text-[var(--ok-fg)]" /> : <Copy size={16} />}
+							{isCopied ? <Check className="w-4 h-4 shrink-0 text-[var(--ok-fg)]" /> : <Copy className="w-4 h-4 shrink-0" />}
 							<span>{isCopied ? "Скопировано!" : "Скопировать текст"}</span>
-						</button>
+						</DenteButton>
 
 						{onApplyToSoap && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={handleApplySoap}
-								className="min-h-[48px] px-4 py-2 text-xs sm:text-sm font-bold rounded-xl border border-[var(--primary)]/30 bg-[var(--teal-surface)] text-[var(--primary)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+								className="max-md:min-h-[44px] border-[var(--primary)]/30 bg-[var(--teal-surface)] text-[var(--primary)]"
 								data-testid="btn-apply-memo-soap"
 							>
-								<Sparkles size={16} className="text-[var(--primary)]" />
+								<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 								<span>В дневник приёма</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 
 					<div className="flex items-center gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onClose}
-							className="min-h-[48px] px-4 py-2 text-xs sm:text-sm font-bold rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] hover:bg-[var(--paper-strong)] text-[var(--ink)] transition-colors cursor-pointer"
+							className="max-md:min-h-[44px]"
 						>
 							Закрыть
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={handlePrint}
-							className="min-h-[48px] px-5 py-2.5 text-xs sm:text-sm font-black rounded-xl bg-[var(--teal-fill,var(--teal))] hover:bg-[var(--teal-dark,var(--teal))] text-[var(--on-teal,white)] shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+							className="max-md:min-h-[44px]"
 							data-testid="btn-print-active-memo"
 						>
-							<Printer size={18} />
+							<Printer className="w-4 h-4 shrink-0" />
 							<span>Распечатать памятку (А4 / А5)</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>

@@ -13,6 +13,7 @@ import { VisitSurgeryCategoryCockpit } from "./modules/VisitSurgeryCategoryCockp
 import { VisitSurgeryProtocolEditor } from "./modules/VisitSurgeryProtocolEditor";
 import { VisitSurgeryFooterActions } from "./modules/VisitSurgeryFooterActions";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export interface VisitSurgeryProtocolTabProps {
 	patientId?: string | undefined;
@@ -127,15 +128,18 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 									#{s.effectiveTooth}
 								</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => s.setIsImplantModalOpen(false)}
-								className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+								className="w-8 px-0 text-[var(--muted)] hover:text-[var(--ink)]"
 								title="Закрыть"
+								aria-label="Закрыть паспорт имплантата"
 								data-testid="btn-close-passport-dialog"
 							>
-								<X size={18} />
-							</button>
+								<X className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						</div>
 
 						{/* Card content */}
@@ -149,8 +153,9 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 								Формат А5 • Официальный гарантийный сертификат
 							</div>
 							<div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
 									onClick={() => {
 										onAddToInvoice?.([
 											{
@@ -163,14 +168,15 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 										]);
 										showToast(`Услуга имплантации #${passportData.toothFdi} добавлена в смету`, "success");
 									}}
-									className="px-3 py-2 rounded-xl text-xs font-bold border border-[var(--primary)] bg-[var(--paper)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white flex items-center gap-1.5 cursor-pointer min-h-[44px] touch-manipulation transition-all"
+									className="border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white max-md:min-h-[44px]"
 									data-testid="btn-passport-add-to-invoice"
 								>
-									<Plus size={16} />
-									<span>+ В смету</span>
-								</button>
-								<button
+									<Plus className="w-4 h-4 shrink-0" />
+									<span>В смету</span>
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="primary"
 									onClick={() => {
 										const text = `Операция дентальной имплантации в области зуба FDI #${passportData.toothFdi}. Установлен имплантат ${passportData.brand} Ø${passportData.diameterMm}x${passportData.lengthMm}мм. Торк ${passportData.torqueNcm} Н·см.`;
 										s.setProtocolText((prev) => (prev ? `${prev}\n\n${text}` : text));
@@ -178,12 +184,12 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 										s.setIsImplantModalOpen(false);
 										showToast("Паспорт внесен в дневник приёма", "success");
 									}}
-									className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-white flex items-center gap-1.5 cursor-pointer min-h-[44px] touch-manipulation shadow-xs hover:opacity-90 transition-all"
+									className="max-md:min-h-[44px]"
 									data-testid="btn-passport-apply-diary"
 								>
-									<FileText size={16} />
+									<FileText className="w-4 h-4 shrink-0" />
 									<span>Внести в карту</span>
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					</div>

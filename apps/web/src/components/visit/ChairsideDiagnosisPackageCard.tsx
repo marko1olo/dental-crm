@@ -15,6 +15,7 @@ import {
 import { ChairsidePackageHeader } from "./ChairsidePackageHeader.js";
 import { ChairsidePackageServiceList } from "./ChairsidePackageServiceList.js";
 import type { Cashier54FzBundleExport } from "@dental/shared";
+import { DenteButton } from "../ui";
 
 export interface ChairsideDiagnosisPackageCardProps {
 	selectedTooth: string | null;
@@ -64,27 +65,31 @@ export const ChairsideDiagnosisPackageCard: React.FC<ChairsideDiagnosisPackageCa
 				</div>
 
 				<div className="flex items-center gap-2 w-full sm:w-auto">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={p.handleApplyToPlan}
 						data-testid="apply-diagnosis-bundle-btn"
-						className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors shrink-0"
+						className="flex-1 sm:flex-initial max-sm:min-h-[44px] shadow-sm shrink-0"
 						title="Дописать выбранный пакет в карту приёма и передать в счёт"
 					>
 						<Check className="w-4 h-4 shrink-0" />
-						Внести в карту и счёт ({money(p.customized.totalRub)})
-					</button>
+						<span>Внести в карту и счёт ({money(p.customized.totalRub)})</span>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={p.handleExportToCashier}
 						data-testid="export-diagnosis-bundle-cashier-btn"
-						className="secondary-button flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors shrink-0"
+						className="secondary-button flex-1 sm:flex-initial max-sm:min-h-[44px] shadow-2xs shrink-0"
 						title="Передать пакет услуг в кассу с точным расчётом в копейках"
 					>
 						<Receipt className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
-						В кассу
-					</button>
+						<span>В кассу</span>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo } from "react";
 import { Search, Sparkles, Trash2, Plus, Check } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	CANONICAL_DENTAL_DRUGS,
 	CLINICAL_FAST_SETS,
@@ -54,8 +55,8 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 		<div className={`flex flex-col min-h-0 bg-[var(--paper)] ${className}`}>
 			{/* 1-Click Fast Sets */}
 			<div className="p-4 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-				<span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5 mb-2">
-					<Sparkles className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
+				<span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 mb-2">
+					<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
 					Готовые клинические схемы
 				</span>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -67,14 +68,16 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 									(id) => id.includes("nime") || id.includes("ibu") || id.includes("keto"),
 								));
 						return (
-							<button
+							<DenteButton
 								key={set.id}
 								type="button"
+								variant="ghost"
+								size="md"
 								onClick={() => onSelectFastSet(set)}
-								className="min-h-[44px] p-2.5 text-left rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] border border-[var(--line)] hover:border-[var(--teal,#0d9488)] transition-all flex flex-col justify-between group shadow-2xs cursor-pointer"
+								className="min-h-[44px] h-auto p-2.5 text-left rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] border border-[var(--line)] hover:border-[var(--primary)] flex flex-col items-stretch justify-between group shadow-2xs"
 							>
 								<div className="flex items-center justify-between gap-1 w-full">
-									<div className="font-semibold text-xs text-[var(--ink)] group-hover:text-[var(--teal,#0d9488)] truncate">
+									<div className="font-semibold text-xs text-[var(--ink)] group-hover:text-[var(--primary)] truncate">
 										{set.label}
 									</div>
 									{isSetConflicting && (
@@ -86,10 +89,10 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 										</span>
 									)}
 								</div>
-								<div className="text-[11px] text-[var(--muted)] truncate w-full mt-0.5">
+								<div className="text-[11px] text-[var(--muted)] truncate w-full mt-0.5 text-left">
 									{set.desc}
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -105,7 +108,7 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 						onChange={(e) => setSearchQuery(e.target.value)}
 						placeholder="Поиск по названию или действию..."
 						style={{ paddingLeft: "36px" }}
-						className="w-full pr-3 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
+						className="w-full pr-3 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
 					/>
 				</div>
 				<select
@@ -131,13 +134,15 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 							Выписанные препараты ({selectedDrugs.length}):
 						</h4>
 						{selectedDrugs.length > 0 && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onClearDrugs}
-								className="bg-transparent border-0 text-[11px] text-[var(--muted)] hover:text-red-500 cursor-pointer"
+								className="h-auto min-h-0 px-1 py-0.5 bg-transparent border-0 text-[11px] text-[var(--muted)] hover:text-red-500"
 							>
 								Очистить всё
-							</button>
+							</DenteButton>
 						)}
 					</div>
 					{selectedDrugs.length === 0 ? (
@@ -175,21 +180,23 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 													{drug.quantityLabel}
 												</span>
 											</div>
-											<div className="text-[11px] text-[var(--teal,#0d9488)] font-mono italic mt-1 truncate">
+											<div className="text-[11px] text-[var(--primary)] font-mono italic mt-1 truncate">
 												{drug.latinName}
 											</div>
 											<div className="text-[11px] text-[var(--ink)] mt-1 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
 												<strong>Режим:</strong> {drug.signaRussian}
 											</div>
 										</div>
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={() => onRemoveDrug(drug.id)}
-											className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-transparent border-0 rounded-lg text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
+											className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 bg-transparent border-0 rounded-lg text-[var(--muted)] hover:text-red-500"
 											aria-label={`Удалить ${drug.tradeName}`}
 										>
 											<Trash2 className="w-4 h-4" />
-										</button>
+										</DenteButton>
 									</div>
 								);
 							})}
@@ -234,27 +241,20 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 											{drug.categoryLabelRu} · {drug.signaRussian}
 										</div>
 									</div>
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => (isSelected ? onRemoveDrug(drug.id) : onAddDrug(drug))}
-										className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+										leftIcon={isSelected ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+										className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold ${
 											isSelected
-												? "bg-teal-500/15 text-[var(--teal,#0d9488)] border border-teal-500/30"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30"
 												: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)]"
 										}`}
 									>
-										{isSelected ? (
-											<>
-												<Check className="w-3.5 h-3.5" />
-												<span>В бланке</span>
-											</>
-										) : (
-											<>
-												<Plus className="w-3.5 h-3.5" />
-												<span>Добавить</span>
-											</>
-										)}
-									</button>
+										{isSelected ? "В бланке" : "Добавить"}
+									</DenteButton>
 								</div>
 							);
 						})}

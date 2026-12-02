@@ -8,6 +8,7 @@ import { CheckCircle2, Clock, FlaskConical, ShieldCheck } from "lucide-react";
 import { useVisitPlanStageHandoff } from "./useVisitPlanStageHandoff";
 import { VisitPlanStageHandoffChips } from "./VisitPlanStageHandoffChips";
 import { VisitPlanStageHandoffItemsPreview } from "./VisitPlanStageHandoffItemsPreview";
+import { DenteButton } from "../ui";
 
 import type { TreatmentPlanLike, AppointmentStageLike, PlanStageItem } from "./visitPlanStageHandoff";
 import type { HandoffPatientLike } from "./visitPlanStageHandoffEvents";
@@ -85,31 +86,33 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 				</div>
 
 				<div className="flex items-center gap-2 w-full sm:w-auto">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						data-testid="take-stage-to-visit-btn"
 						onClick={h.handleExecuteTakeStage}
-						className="primary-button min-h-[44px] h-11 flex-1 sm:flex-none px-4 rounded-xl text-sm font-bold cursor-pointer transition-all flex items-center justify-center gap-2 shadow-2xs active:scale-95 shrink-0"
+						className="max-md:min-h-[44px] flex-1 sm:flex-none font-bold shrink-0"
 						title="Перенести выбранный этап плана лечения в текущий визит и счет"
 					>
-						<CheckCircle2 size={16} />
+						<CheckCircle2 className="w-4 h-4 shrink-0" />
 						<span>
 							{h.activeStage?.isCompleted
 								? (typeof h.selectedStageKey === "number" ? `Повторить Этап ${h.selectedStageKey} в визите` : "Повторить этап в визите")
 								: (typeof h.selectedStageKey === "number" ? `Взять Этап ${h.selectedStageKey} в работу визита` : "Взять этап в работу визита")}
 						</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						data-testid="handoff-stage-lab-order-btn"
 						onClick={h.handleOpenLabOrderForStage}
-						className="secondary-button min-h-[44px] h-11 px-3.5 rounded-xl text-xs font-semibold cursor-pointer transition-all flex items-center justify-center gap-1.5 shadow-2xs active:scale-95 shrink-0 border border-[var(--teal,#0d9488)]/40 bg-[var(--paper,#ffffff)] dark:bg-[var(--paper-soft,#1e293b)] text-[var(--teal-dark,#0f766e)] dark:text-teal-300 hover:bg-[var(--teal,#0d9488)]/10"
+						className="max-md:min-h-[44px] shrink-0 border-[var(--teal,#0d9488)]/40 text-[var(--teal-dark,#0f766e)] dark:text-teal-300 hover:bg-[var(--teal,#0d9488)]/10"
 						title="Сформировать наряд-заказ в зуботехническую лабораторию (ЗТЛ)"
 					>
-						<FlaskConical size={15} />
+						<FlaskConical className="w-4 h-4 shrink-0" />
 						<span>Заказ в ЗТЛ</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

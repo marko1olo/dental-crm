@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import type React from "react";
 import { getToothFolkAndAnatomicalNameRu } from "../../../lib/clinicalProtocols";
+import { DenteButton } from "../../ui";
 import { TOOTH_STATE_LABELS, type ToothState } from "../ToothChart";
 
 export interface ToothRadialHeaderProps {
@@ -48,15 +49,17 @@ export const ToothRadialHeader: React.FC<ToothRadialHeaderProps> = ({
 					</span>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
-				className={`${isMobile ? "min-w-[44px] min-h-[44px] w-11 h-11 rounded-full" : "w-7 h-7 rounded-lg"} bg-[var(--paper-soft)] hover:bg-rose-500 hover:text-white text-[var(--muted)] flex items-center justify-center transition-all cursor-pointer shrink-0 border border-[var(--line)]`}
+				className={`${isMobile ? "min-w-[44px] min-h-[44px] w-11 h-11 rounded-full" : "w-8 h-8 rounded-lg"} bg-[var(--paper-soft)] hover:bg-rose-500 hover:text-white text-[var(--muted)] p-0 shrink-0 border border-[var(--line)]`}
 				title="Закрыть (Esc)"
 				aria-label="Закрыть меню"
 			>
 				<X size={isMobile ? 20 : 15} />
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

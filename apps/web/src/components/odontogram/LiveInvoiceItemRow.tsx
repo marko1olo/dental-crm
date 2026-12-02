@@ -1,5 +1,6 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui";
 import type { LiveInvoiceItem } from "./odontogramLiveInvoiceCalculations";
 
 export interface LiveInvoiceItemRowProps {
@@ -35,37 +36,43 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 				</span>
 				<div className="flex items-center gap-2 mt-1">
 					<div className="flex items-center gap-1 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--border,#cbd5e1)] rounded-md px-1 py-0.5">
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onUpdateQty(itemKey, -1)}
-							className="min-h-[44px] sm:min-h-[32px] min-w-[44px] flex items-center justify-center p-1 text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] cursor-pointer"
+							className="!px-1.5"
 							title="Уменьшить количество"
 							aria-label={`Уменьшить количество для зуба ${item.toothNumber}`}
 						>
-							<Minus size={13} />
-						</button>
+							<Minus className="w-3.5 h-3.5 shrink-0" />
+						</DenteButton>
 						<span className="text-xs font-mono font-bold px-1.5">
 							{item.quantity}
 						</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onUpdateQty(itemKey, 1)}
-							className="min-h-[44px] sm:min-h-[32px] min-w-[44px] flex items-center justify-center p-1 text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] cursor-pointer"
+							className="!px-1.5"
 							title="Увеличить количество"
 							aria-label={`Увеличить количество для зуба ${item.toothNumber}`}
 						>
-							<Plus size={13} />
-						</button>
+							<Plus className="w-3.5 h-3.5 shrink-0" />
+						</DenteButton>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onExcludeItem(itemKey)}
-						className="min-h-[44px] sm:min-h-[32px] px-2 text-xs font-bold text-rose-500 hover:text-rose-600 flex items-center gap-1 cursor-pointer ml-1"
+						className="text-rose-500 hover:text-rose-600 ml-1"
 						title="Исключить из сметы"
 					>
-						<Trash2 size={12} />
+						<Trash2 className="w-3.5 h-3.5 shrink-0" />
 						<span>Убрать</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 			<div className="text-right shrink-0">

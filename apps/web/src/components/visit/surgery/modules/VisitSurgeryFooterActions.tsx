@@ -9,6 +9,7 @@ import {
 } from "./visitSurgeryActions";
 import { dispatchSurgicalServicesToInvoice } from "../../../surgery/surgeryCatalogData";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 import type { SurgicalServiceItem } from "@dental/shared";
 import type { useVisitSurgeryState } from "./useVisitSurgeryState";
 
@@ -67,19 +68,21 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={() => executePrintIds(patientName, doctorName, s.currentNorm.title, s.effectiveTooth)}
-					className={`${BTN_BASE} border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)]`}
+					className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 					data-testid="btn-tab-print-ids"
 					title="Печать комплекта ИДС и памятки пациента (3 бланка)"
 				>
-					<FileCheck size={16} />
+					<FileCheck className="w-4 h-4 shrink-0" />
 					<span>Печать ИДС</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={() =>
 						executePrintProtocol({
 							patientName,
@@ -101,55 +104,59 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 									: undefined,
 						})
 					}
-					className={`${BTN_BASE} border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)]`}
+					className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 					data-testid="btn-tab-print-protocol"
 					title="Печать протокола операции"
 				>
-					<Printer size={16} />
+					<Printer className="w-4 h-4 shrink-0" />
 					<span>Печать протокола</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={handleDeduct}
-					className={`${BTN_BASE} ${
+					className={`max-md:min-h-[48px] text-xs font-bold ${
 						s.isMaterialsDeducted
 							? "border-[var(--primary)] bg-[var(--primary-soft,rgba(var(--primary-rgb),0.1))] text-[var(--primary)]"
-							: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)]"
+							: "hover:border-[var(--primary)]"
 					}`}
 					data-testid="btn-tab-deduct-materials"
 					title="Списание материалов операции со склада"
 				>
-					<PackageMinus size={16} />
+					<PackageMinus className="w-4 h-4 shrink-0" />
 					<span>{s.isMaterialsDeducted ? "Материалы списаны" : "Списать со склада"}</span>
-				</button>
+				</DenteButton>
 
 				{s.currentNorm.category === "implant" && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => s.setIsImplantModalOpen(true)}
-						className={`${BTN_BASE} border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)]`}
+						className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 						data-testid="btn-open-implant-passport-modal open-implant-passport-modal-btn"
 						title="Открыть хирургический паспорт имплантата"
 					>
-						<DentalImplant size={16} />
+						<DentalImplant className="w-4 h-4 shrink-0" />
 						<span>Паспорт имплантата</span>
-					</button>
+					</DenteButton>
 				)}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={handleAddServices}
-					className={`${BTN_BASE} border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)]`}
+					className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 					data-testid="btn-tab-add-to-invoice-surgery"
 					title="Добавить хирургические услуги в смету визита"
 				>
-					<Plus size={16} />
+					<Plus className="w-4 h-4 shrink-0" />
 					<span>В смету</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={() =>
 						executeApplyToVisitDiary(s.protocolText, {
 							onApplyToDiary,
@@ -164,12 +171,12 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 							isImplant: s.currentNorm.category === "implant",
 						})
 					}
-					className="visit-surgery-btn-action bg-[var(--primary)] text-white shadow-xs min-h-[48px] touch-manipulation cursor-pointer"
+					className="visit-surgery-btn-action max-md:min-h-[48px]"
 					data-testid="btn-apply-to-visit-diary"
 				>
-					<FileText size={16} />
+					<FileText className="w-4 h-4 shrink-0" />
 					<span>Внести в карту</span>
-				</button>
+				</DenteButton>
 			</div>
 		</footer>
 	);

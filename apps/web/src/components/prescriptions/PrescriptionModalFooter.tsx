@@ -6,6 +6,7 @@
 
 import { Check, Copy, Printer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface PrescriptionModalFooterProps {
 	readonly isMemoCopied: boolean;
@@ -23,92 +24,108 @@ export const PrescriptionModalFooter: React.FC<PrescriptionModalFooterProps> = (
 			{/* Mobile layout: Secondary row (3 items) + Full-width Primary CTA in Thumb Zone */}
 			<div className="flex sm:hidden flex-col gap-2 w-full">
 				<div className="grid grid-cols-3 gap-1.5 w-full">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="med-rx-copy-patient-btn"
 						onClick={onCopyPatientMemo}
 						title="Скопировать памятку для пациента в мессенджер"
-						className="secondary-button btn btn--secondary h-9 px-2 text-xs font-medium rounded-xl inline-flex items-center gap-1 cursor-pointer justify-center"
+						leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						className="secondary-button px-2 rounded-xl"
 					>
-						<Copy className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
-						<span className="truncate">{isMemoCopied ? "Скопировано!" : "Копия"}</span>
-					</button>
-					<button
+						{isMemoCopied ? "Скопировано!" : "Копия"}
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="insert-to-diary-btn"
 						onClick={onInsertToDiary}
 						title="Сохранить назначения в карту пациента"
-						className="secondary-button btn btn--secondary h-9 px-1.5 text-xs font-semibold rounded-xl inline-flex items-center gap-1 cursor-pointer justify-center"
+						leftIcon={<Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+						className="secondary-button px-1.5 font-semibold rounded-xl whitespace-nowrap"
 					>
-						<Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-						<span className="whitespace-nowrap">В карту</span>
-					</button>
-					<button
+						В карту
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="print-patient-memo-btn"
 						onClick={onPrintPatientMemo}
 						title="Распечатать памятку пациенту"
-						className="secondary-button btn btn--secondary h-9 px-2 text-xs font-medium rounded-xl inline-flex items-center gap-1 cursor-pointer justify-center"
+						leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						className="secondary-button px-2 rounded-xl"
 					>
-						<Printer className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
-						<span className="truncate">Памятка</span>
-					</button>
+						Памятка
+					</DenteButton>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
 					data-testid="print-prescription-btn"
 					onClick={onPrintPrescription}
-					className="primary-button btn btn--primary w-full h-12 min-h-[48px] px-4 text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:opacity-95 text-white shadow-sm cursor-pointer transition-colors"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+					className="primary-button w-full h-12 min-h-[48px] px-4 text-sm font-bold rounded-xl shadow-sm"
 				>
-					<Printer className="w-4 h-4 shrink-0" />
-					<span>Печать рецепта</span>
-				</button>
+					Печать рецепта
+				</DenteButton>
 			</div>
 
 			{/* Desktop layout: Left actions + Right actions */}
 			<div className="hidden sm:flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="med-rx-copy-patient-btn-desktop"
 					onClick={onCopyPatientMemo}
 					title="Скопировать схему приёма и памятку для отправки пациенту в WhatsApp/Telegram"
-					className="secondary-button btn btn--secondary h-9 min-h-[36px] px-3.5 text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer justify-center"
+					leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					className="secondary-button text-xs rounded-xl"
 				>
-					<Copy className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-					<span>{isMemoCopied ? "Скопировано!" : "Скопировать для пациента"}</span>
-				</button>
-				<button
+					{isMemoCopied ? "Скопировано!" : "Скопировать для пациента"}
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="insert-to-diary-btn-desktop"
 					onClick={onInsertToDiary}
-					title="Перенести назначения в дневник приёма (SOAP Plan)"
-					className="secondary-button btn btn--secondary h-9 min-h-[36px] px-3.5 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 cursor-pointer justify-center hover:border-[var(--primary)]"
+					title="Перенести назначения в дневник приёма"
+					leftIcon={<Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+					className="secondary-button text-xs font-semibold rounded-xl hover:border-[var(--primary)]"
 				>
-					<Check className="w-4 h-4 text-emerald-600 shrink-0" />
-					<span>Перенести в дневник визита</span>
-				</button>
+					Перенести в дневник визита
+				</DenteButton>
 			</div>
 
 			<div className="hidden sm:flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="print-patient-memo-btn-desktop"
 					onClick={onPrintPatientMemo}
 					title="Распечатать понятную памятку со схемой приёма для пациента"
-					className="secondary-button btn btn--secondary h-9 min-h-[36px] px-3 text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer justify-center"
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					className="secondary-button px-3 text-xs rounded-xl"
 				>
-					<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-					<span>Печать памятки</span>
-				</button>
-				<button
+					Печать памятки
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					data-testid="print-prescription-btn-desktop"
 					onClick={onPrintPrescription}
-					className="primary-button btn btn--primary h-9 min-h-[36px] px-4 text-xs font-bold rounded-xl inline-flex items-center gap-1.5 bg-[var(--primary)] hover:opacity-95 text-white shadow-sm cursor-pointer transition-colors"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+					className="primary-button px-4 text-xs font-bold rounded-xl shadow-sm"
 				>
-					<Printer className="w-4 h-4 shrink-0" />
-					<span>Печать рецепта</span>
-				</button>
+					Печать рецепта
+				</DenteButton>
 			</div>
 		</div>
 	);

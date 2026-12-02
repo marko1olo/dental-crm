@@ -7,6 +7,7 @@ import {
 	type CryptoProSignerProps,
 } from "./cryptoProModules/cryptoProSigningTypes";
 import { useCryptoProSignerState } from "./cryptoProModules/useCryptoProSignerState";
+import { DenteButton } from "../ui";
 
 export * from "./cryptoProModules/cryptoProSigningTypes";
 export * from "./cryptoProModules/CryptoProLockedBanner";
@@ -37,8 +38,10 @@ export const CryptoProSigner: React.FC<CryptoProSignerProps> = (props) => {
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="md"
 				id="crypto-pro-sign-btn"
 				data-testid="crypto-pro-sign-btn"
 				disabled={lockInProgress}
@@ -46,12 +49,12 @@ export const CryptoProSigner: React.FC<CryptoProSignerProps> = (props) => {
 					state.setFailureText(null);
 					state.setShowPinDialog(true);
 				}}
-				className="flex items-center gap-2 px-3.5 py-2 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] hover:border-[var(--line-strong)] rounded-xl transition-colors shadow-2xs min-h-[44px] cursor-pointer font-medium text-xs sm:text-sm"
+				className="rounded-xl shadow-2xs min-h-[44px]"
 				title="Добровольное подписание дневника приёма ЭЦП (КЭП / ГОСТ)"
 			>
 				<Lock className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 				<span>Подписать ЭЦП</span>
-			</button>
+			</DenteButton>
 
 			<CryptoProSignerModal state={state} onPrintDraft={onPrintDraft} />
 		</>

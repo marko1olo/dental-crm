@@ -1,6 +1,20 @@
 import type { ToothChartProps } from "./toothRendererTypes";
 import { areSurfacesEqual } from "./toothSurfaceTypes";
 
+export function areNumberArraysEqual(
+	a: readonly number[] | undefined,
+	b: readonly number[] | undefined,
+): boolean {
+	if (a === b) return true;
+	const aLen = a?.length ?? 0;
+	const bLen = b?.length ?? 0;
+	if (aLen !== bLen) return false;
+	for (let i = 0; i < aLen; i++) {
+		if (a?.[i] !== b?.[i]) return false;
+	}
+	return true;
+}
+
 export function areToothChartPropsEqual(
 	prev: ToothChartProps,
 	next: ToothChartProps,
@@ -23,33 +37,9 @@ export function areToothChartPropsEqual(
 	if (prev.hideExpressActions !== next.hideExpressActions) return false;
 	if (prev.className !== next.className) return false;
 
-	// Compare selectedTeeth array
-	if (prev.selectedTeeth !== next.selectedTeeth) {
-		const prevLen = prev.selectedTeeth?.length ?? 0;
-		const nextLen = next.selectedTeeth?.length ?? 0;
-		if (prevLen !== nextLen) return false;
-		for (let i = 0; i < prevLen; i++) {
-			if (prev.selectedTeeth![i] !== next.selectedTeeth![i]) return false;
-		}
-	}
-
-	// Compare topTeeth & bottomTeeth
-	if (prev.topTeeth !== next.topTeeth) {
-		const pLen = prev.topTeeth?.length ?? 0;
-		const nLen = next.topTeeth?.length ?? 0;
-		if (pLen !== nLen) return false;
-		for (let i = 0; i < pLen; i++) {
-			if (prev.topTeeth![i] !== next.topTeeth![i]) return false;
-		}
-	}
-	if (prev.bottomTeeth !== next.bottomTeeth) {
-		const pLen = prev.bottomTeeth?.length ?? 0;
-		const nLen = next.bottomTeeth?.length ?? 0;
-		if (pLen !== nLen) return false;
-		for (let i = 0; i < pLen; i++) {
-			if (prev.bottomTeeth![i] !== next.bottomTeeth![i]) return false;
-		}
-	}
+	if (!areNumberArraysEqual(prev.selectedTeeth, next.selectedTeeth)) return false;
+	if (!areNumberArraysEqual(prev.topTeeth, next.topTeeth)) return false;
+	if (!areNumberArraysEqual(prev.bottomTeeth, next.bottomTeeth)) return false;
 
 	// Compare teethData
 	if (prev.teethData !== next.teethData) {

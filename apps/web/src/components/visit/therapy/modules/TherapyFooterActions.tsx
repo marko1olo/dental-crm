@@ -1,6 +1,7 @@
 import type React from "react";
 import { FileText, Coins } from "lucide-react";
 import { BLACK_CAVITY_CLASS_LABELS, type BlackCavityClass } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 interface TherapyFooterActionsProps {
 	onInsertToClinicalDiary: () => void;
@@ -20,25 +21,27 @@ export const TherapyFooterActions: React.FC<TherapyFooterActionsProps> = ({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--line)]">
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={onInsertToClinicalDiary}
-					className="inline-flex min-h-[44px] h-11 px-4 rounded-xl text-sm font-medium sm:min-h-0 sm:h-9 sm:px-3.5 sm:rounded-lg sm:text-sm items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs transition active:scale-[0.98] cursor-pointer touch-manipulation shrink-0"
+					className="min-h-[44px] h-11 sm:h-9 sm:min-h-0"
 					data-testid="therapy-btn-apply-diary"
 				>
 					<FileText className="h-4 w-4 shrink-0" />
 					<span>Внести в дневник</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onAddServicesToInvoice}
-					className="inline-flex min-h-[44px] h-11 px-4 rounded-xl text-sm font-medium sm:min-h-0 sm:h-9 sm:px-3.5 sm:rounded-lg sm:text-sm items-center justify-center gap-2 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition active:scale-[0.98] cursor-pointer touch-manipulation shrink-0"
+					className="min-h-[44px] h-11 sm:h-9 sm:min-h-0"
 					data-testid="therapy-btn-add-invoice"
 				>
 					<Coins className="h-4 w-4 shrink-0" />
 					<span>В смету ({servicesCount})</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="text-right shrink-0 max-w-[340px]">

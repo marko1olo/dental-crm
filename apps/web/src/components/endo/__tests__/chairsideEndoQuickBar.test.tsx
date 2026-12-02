@@ -32,7 +32,8 @@ describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live
 		const html = renderToStaticMarkup(createElement(ChairsideEndoQuickBar, { activeTooth: 16, toothState: "Пульпит" }));
 		assert.ok(html.includes("btn-endo-transfer-to-diary"), "Has Primary CTA button");
 		assert.ok(html.includes("Перенести в дневник"), "Has clear action title");
-		assert.ok(!html.includes("disabled"), "Mandate 8e: Primary CTA is NEVER disabled");
+		const disabledButtonRegex = /<button[^>]*\sdisabled(?:\s*=|[\s>])/i;
+		assert.equal(disabledButtonRegex.test(html), false, "Mandate 8e: Primary CTA is NEVER disabled");
 	});
 
 	it("5. Express presets in header: Pulpitis 1-visit, Periodontitis Bio, Ca(OH)2, Norm", () => {
@@ -64,7 +65,8 @@ describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live
 
 		const incisorHtml = renderToStaticMarkup(createElement(ChairsideEndoQuickBar, { activeTooth: 21 }));
 		assert.ok(incisorHtml.includes("Зуб #21"));
-		assert.ok(incisorHtml.includes("Основной канал"));
+		assert.ok(incisorHtml.includes("Канал Main"));
+		assert.equal(incisorHtml.includes("Канал MB1"), false);
 
 		const fallbackCanals = getChairsideDefaultCanals(0);
 		assert.ok(fallbackCanals.length >= 1);

@@ -1,5 +1,6 @@
 import React from "react";
 import { CLINICAL_SOAP_PRESETS } from "../clinicalSoapPresets";
+import { DenteButton } from "../../ui";
 
 export interface ClinicalPresetsModeTabsProps {
 	readonly presetViewMode: "specialty" | "express" | "all";
@@ -11,11 +12,9 @@ export const ClinicalPresetsModeTabs: React.FC<ClinicalPresetsModeTabsProps> = (
 	onSelectMode,
 }) => {
 	const tabClass = (mode: string) =>
-		`px-2.5 py-1 text-xs font-bold rounded-lg border transition-colors cursor-pointer ${
-			presetViewMode === mode
-				? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]"
-				: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--teal)] hover:bg-[var(--paper-soft)]"
-		}`;
+		presetViewMode === mode
+			? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]"
+			: "hover:border-[var(--teal)]";
 
 	return (
 		<div
@@ -24,9 +23,11 @@ export const ClinicalPresetsModeTabs: React.FC<ClinicalPresetsModeTabsProps> = (
 			aria-label="Режим отображения клинических протоколов"
 			data-testid="presets-view-mode-segmented-bar"
 		>
-			<button
+			<DenteButton
 				type="button"
 				role="tab"
+				variant="secondary"
+				size="sm"
 				aria-selected={presetViewMode === "specialty"}
 				onClick={() => onSelectMode("specialty")}
 				className={tabClass("specialty")}
@@ -34,10 +35,12 @@ export const ClinicalPresetsModeTabs: React.FC<ClinicalPresetsModeTabsProps> = (
 				data-testid="btn-mode-specialty"
 			>
 				По специальностям
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
 				role="tab"
+				variant="secondary"
+				size="sm"
 				aria-selected={presetViewMode === "express"}
 				onClick={() => onSelectMode("express")}
 				className={tabClass("express")}
@@ -45,10 +48,12 @@ export const ClinicalPresetsModeTabs: React.FC<ClinicalPresetsModeTabsProps> = (
 				data-testid="btn-mode-express"
 			>
 				Экспресс-сценарии
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
 				role="tab"
+				variant="secondary"
+				size="sm"
 				aria-selected={presetViewMode === "all"}
 				onClick={() => onSelectMode("all")}
 				className={tabClass("all")}
@@ -56,7 +61,7 @@ export const ClinicalPresetsModeTabs: React.FC<ClinicalPresetsModeTabsProps> = (
 				data-testid="btn-mode-all"
 			>
 				Экспресс-шаблоны SOAP ({CLINICAL_SOAP_PRESETS.length})
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

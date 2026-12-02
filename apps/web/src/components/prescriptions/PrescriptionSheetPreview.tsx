@@ -23,7 +23,7 @@ export const PrescriptionSheetPreview: React.FC<
 			className={`w-full lg:w-1/2 p-4 sm:p-6 bg-[var(--paper-soft)] overflow-y-auto flex flex-col gap-3 ${props.className || ""}`}
 		>
 			<div className="flex items-center justify-between gap-2">
-				<span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5 shrink-0">
+				<span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 shrink-0">
 					<FileText className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
 					<span className="hidden sm:inline">Живой предпросмотр бланка:</span>
 					<span className="sm:hidden">Предпросмотр:</span>

@@ -5,6 +5,7 @@ import {
 	COMPOSITE_MATERIALS_CATALOG,
 	ADHESIVE_SYSTEMS_CATALOG,
 } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 interface TherapyDetailsAccordionProps {
 	showDetailsAccordion: boolean; isAnterior: boolean;
@@ -33,19 +34,21 @@ export const TherapyDetailsAccordion: React.FC<TherapyDetailsAccordionProps> = (
 						const isSelected = selectedComposite === matId;
 						const label = info.shortLabelRu ?? info.tradeNameRu;
 						return (
-							<button
+							<DenteButton
 								key={matId}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onSelectComposite(matId)}
-								className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition whitespace-normal break-words leading-snug flex items-center cursor-pointer ${
+								className={`h-auto max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold text-[var(--ink)] ring-1 ring-[var(--primary)]"
-										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--primary)]"
+										: ""
 								}`}
 								title={info.indicationRu}
 							>
 								{label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -59,19 +62,21 @@ export const TherapyDetailsAccordion: React.FC<TherapyDetailsAccordionProps> = (
 						const isSelected = selectedAdhesive === adhId;
 						const label = info.shortLabelRu ?? info.tradeNameRu;
 						return (
-							<button
+							<DenteButton
 								key={adhId}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onSelectAdhesive(adhId)}
-								className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition whitespace-normal break-words leading-snug flex items-center cursor-pointer ${
+								className={`h-auto max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold text-[var(--ink)] ring-1 ring-[var(--primary)]"
-										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--primary)]"
+										: ""
 								}`}
 								title={info.protocolSummaryRu}
 							>
 								{label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

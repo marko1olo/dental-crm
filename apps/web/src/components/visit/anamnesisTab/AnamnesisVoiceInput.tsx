@@ -9,6 +9,7 @@ import { Check, Plus, Stethoscope } from "lucide-react";
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
 import { PATIENT_COMPLAINTS_LIST } from "./types";
 import { AnamnesisBottomBar } from "./AnamnesisBottomBar";
+import { DenteButton } from "../../ui";
 
 export interface AnamnesisVoiceInputProps {
 	readonly selectedComplaints: readonly string[];
@@ -40,19 +41,21 @@ export const AnamnesisVoiceInput: React.FC<AnamnesisVoiceInputProps> = ({
 					{PATIENT_COMPLAINTS_LIST.map((item) => {
 						const isSelected = selectedComplaints.includes(item);
 						return (
-							<button
+							<DenteButton
 								key={item}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => toggleComplaint(item)}
 								className={`anamnesis-chip ${isSelected ? "anamnesis-chip--active-teal" : ""}`}
 							>
 								{isSelected ? (
-									<Check className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
+									<Check className="w-3.5 h-3.5 shrink-0 text-[var(--teal,#0d9488)]" />
 								) : (
-									<Plus className="w-3.5 h-3.5 text-[var(--muted,#64748b)]" />
+									<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 								)}
 								<span>{item}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -78,7 +81,7 @@ export const AnamnesisVoiceInput: React.FC<AnamnesisVoiceInputProps> = ({
 					value={customNotes}
 					onChange={(e) => setCustomNotes(e.target.value)}
 					placeholder="Индивидуальные особенности, перенесенные операции, реакция на анестезию, принимаемые препараты..."
-					className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-[var(--teal,#0d9488)] outline-none resize-y transition-all placeholder:text-[var(--muted,#64748b)]"
+					className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm focus:ring-2 focus:ring-[var(--primary)] outline-none resize-y transition-all placeholder:text-[var(--muted)]"
 					data-testid="anamnesis-custom-notes"
 				/>
 			</div>

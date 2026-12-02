@@ -1,6 +1,7 @@
 import { FileCheck, Printer } from "lucide-react";
 import type React from "react";
 import { formatShortDate, type WarrantyRemediationOrder } from "../../warrantyEngine.js";
+import { DenteButton } from "../../../ui";
 
 export interface WarrantyRemediationsHistoryProps {
 	certificateId: string;
@@ -45,15 +46,15 @@ export const WarrantyRemediationsHistory: React.FC<WarrantyRemediationsHistoryPr
 							</p>
 						</div>
 						<div className="rem-card-actions">
-							<button
-								type="button"
-								className="warranty-btn-secondary"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => onPrintRemediationAct(rem)}
 								title="Распечатать отдельный Акт устранения дефекта (0 ₽)"
+								leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
 							>
-								<Printer size={14} />
 								Печать Акта (0 ₽)
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				))}

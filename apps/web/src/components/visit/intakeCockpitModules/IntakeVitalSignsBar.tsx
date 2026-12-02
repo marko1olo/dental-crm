@@ -8,6 +8,7 @@
 
 import React from "react";
 import { Activity, AlertTriangle, Check, HeartPulse } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type {
 	IntakeAdrenalineAssessment,
 	IntakeVitalSignsBarProps,
@@ -185,16 +186,17 @@ export function IntakeVitalSignsBar({
 					<span className="text-[10px] text-[var(--muted)]">°C</span>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onApplyNormalVitals}
-					className="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--surface-hover)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer inline-flex items-center gap-1"
 					data-testid="btn-intake-vitals-norm"
 					title="Установить норму: АД 120/80, пульс 72 уд/мин, температура 36.6 °C"
 				>
-					<Check size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+					<Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
 					<span>Норма 120/80</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Индикатор переносимости вазоконстриктора (адреналина) */}

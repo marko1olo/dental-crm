@@ -15,6 +15,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { CheckCircle2, ShieldCheck, Stethoscope, Zap, Crown, Syringe, Camera } from "lucide-react";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
+import { DenteButton } from "../../ui";
 import { TOOTH_STATUS_OPTIONS, type ToothStatusOptionItem } from "./types";
 import { getToothFolkAndAnatomicalNameRu } from "../../../lib/clinicalProtocols";
 import { compressChairsidePhoto } from "../../photography/chairsidePhotoCompressor";
@@ -128,8 +129,10 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
 
   const footerAction = (
     <div className="flex gap-2 w-full">
-      <button
+      <DenteButton
         type="button"
+        variant="secondary"
+        size="lg"
         onClick={() => {
           const healthyItem = TOOTH_STATUS_OPTIONS.find((i) => i.id === "Healthy");
           if (healthyItem) {
@@ -137,19 +140,21 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
             onSelectStatus("Healthy", healthyItem);
           }
         }}
-        className="flex-1 min-h-[50px] h-[50px] rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-bold text-sm flex items-center justify-center gap-2 active:scale-98 transition-transform cursor-pointer"
+        className="flex-1 min-h-[50px] h-[50px] rounded-xl bg-emerald-500/15 border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-bold text-sm"
         data-testid={`${testId}-healthy-norm-btn`}
       >
-        <ShieldCheck size={18} className="text-emerald-600 shrink-0" />
-        <span>✓ Здоров / Интактный (Норма)</span>
-      </button>
-      <button
+        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+        <span>Здоров / Интактный (Норма)</span>
+      </DenteButton>
+      <DenteButton
         type="button"
+        variant="secondary"
+        size="lg"
         onClick={onClose}
-        className="min-h-[50px] h-[50px] px-5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-bold text-sm flex items-center justify-center active:scale-98 transition-transform cursor-pointer"
+        className="min-h-[50px] h-[50px] px-5 rounded-xl font-bold text-sm"
       >
         Отмена
-      </button>
+      </DenteButton>
     </div>
   );
 
@@ -165,16 +170,18 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
       <div className="w-full max-w-full overflow-x-clip box-border space-y-4 pb-4">
         {/* Quick Instant Tooth Snapshot from Camera (Apple HIG & Mandates 8e, 8aw) */}
         <div className="pt-1">
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="lg"
             onClick={() => cameraInputRef.current?.click()}
-            disabled={isPhotoCapturing}
-            className="w-full min-h-[44px] h-11 px-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] font-semibold text-sm flex items-center justify-center gap-2 active:scale-98 transition-transform cursor-pointer"
+            loading={isPhotoCapturing}
+            className="w-full min-h-[44px] h-11 rounded-xl font-semibold text-sm"
             data-testid={`${testId}-photo-btn`}
           >
-            <Camera size={18} className="text-[var(--primary)] shrink-0" />
+            <Camera className="w-4 h-4 text-[var(--primary)] shrink-0" />
             <span>{isPhotoCapturing ? "Сжатие снимка..." : `Сделать фото зуба ${toothNumber} с камеры`}</span>
-          </button>
+          </DenteButton>
           <input
             ref={cameraInputRef}
             type="file"
@@ -196,18 +203,19 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
               {group.items.map((item) => {
                 const isCurrent = currentStatus === item.id;
                 return (
-                  <button
+                  <DenteButton
                     key={item.id}
                     type="button"
+                    variant="ghost"
                     onClick={() => handleSelect(item)}
-                    className={`w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer active:bg-[var(--paper-soft)] select-none ${
+                    className={`w-full h-auto min-h-[52px] px-4 py-3 rounded-none justify-between gap-3 text-left select-none ${
                       isCurrent
                         ? "bg-[var(--primary)]/10"
                         : "bg-transparent"
                     }`}
                     data-testid={`${testId}-item-${item.id}`}
                   >
-                    <div className="flex-1 min-w-0 pr-1">
+                    <div className="flex-1 min-w-0 pr-1 font-normal">
                       <div className="flex items-center gap-2">
                         <span className={`text-[15px] font-bold leading-snug break-words ${
                           isCurrent ? "text-[var(--primary)] font-black" : "text-[var(--ink)]"
@@ -220,18 +228,18 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="text-[12px] text-[var(--muted)] mt-0.5 leading-snug break-words">
+                      <div className="text-[12px] text-[var(--muted)] mt-0.5 leading-snug break-words whitespace-normal">
                         {item.desc}
                       </div>
                     </div>
                     <div className="shrink-0 flex items-center justify-center w-6 h-6">
                       {isCurrent ? (
-                        <CheckCircle2 size={20} className="text-[var(--primary)]" />
+                        <CheckCircle2 className="w-5 h-5 text-[var(--primary)] shrink-0" />
                       ) : (
                         <div className="w-4 h-4 rounded-full border-2 border-[var(--line)]" />
                       )}
                     </div>
-                  </button>
+                  </DenteButton>
                 );
               })}
             </div>

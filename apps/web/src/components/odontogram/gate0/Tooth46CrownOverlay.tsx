@@ -35,7 +35,7 @@ export const Tooth46CrownOverlay: React.FC<Tooth46CrownOverlayProps> = ({
 	const stroke = getCrownStroke(material, isDark);
 	const fissureColor = getCrownFissureStroke(material, isDark);
 	const glazeStroke = getGlazeStroke(material);
-	const slopes = getCuspSlopeColors(material);
+	const slopes = getCuspSlopeColors(material, prefix);
 	const shell = isImplant ? r.implantCrownShell : r.zirconiaCrownShell;
 	const shoulder = isImplant
 		? r.implantCervicalShoulder

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { CrownMaterial, Tooth46LayerFlags } from "./tooth46Types";
 
 const CROWN_MATS: readonly [CrownMaterial, string][] = [
@@ -31,32 +32,36 @@ export const Tooth46ProstheticBar: React.FC<Tooth46ProstheticBarProps> = ({
 						Материал:
 					</span>
 					{CROWN_MATS.map(([mat, name]) => (
-						<button
+						<DenteButton
 							key={mat}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onChangeCrownMaterial?.(mat)}
-							className={`px-3 py-1.5 min-h-[44px] sm:min-h-[28px] rounded border transition-all flex items-center justify-center shrink-0 ${
+							className={
 								layers.crownMaterial === mat
-									? "bg-amber-600 text-white border-amber-500 font-semibold"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-							}`}
+									? "!bg-amber-600 !text-white !border-amber-500 font-semibold"
+									: ""
+							}
 						>
 							{name}
-						</button>
+						</DenteButton>
 					))}
-					<button
+					<DenteButton
 						type="button"
+						variant={layers.crownCondition === "defective" ? "destructive" : "secondary"}
+						size="sm"
 						onClick={() => onToggleCondition?.("crown")}
-						className={`px-3 py-1.5 min-h-[44px] sm:min-h-[28px] rounded border font-semibold ml-1.5 shrink-0 flex items-center justify-center ${
+						className={
 							layers.crownCondition === "defective"
-								? "bg-rose-600 text-white border-rose-500"
-								: "bg-emerald-600 text-white border-emerald-500"
-						}`}
+								? "ml-1.5"
+								: "!bg-emerald-600 !text-white !border-emerald-500 ml-1.5"
+						}
 					>
 						{layers.crownCondition === "defective"
 							? "Несостоятельная (скол)"
 							: "Состоятельная"}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 			{layers.composite && (
@@ -64,19 +69,21 @@ export const Tooth46ProstheticBar: React.FC<Tooth46ProstheticBarProps> = ({
 					<span className="font-semibold text-muted-foreground mr-1">
 						Пломба:
 					</span>
-					<button
+					<DenteButton
 						type="button"
+						variant={layers.compositeCondition === "defective" ? "destructive" : "secondary"}
+						size="sm"
 						onClick={() => onToggleCondition?.("composite")}
-						className={`px-3 py-1.5 min-h-[44px] sm:min-h-[28px] rounded border font-semibold shrink-0 flex items-center justify-center ${
+						className={
 							layers.compositeCondition === "defective"
-								? "bg-rose-600 text-white border-rose-500"
-								: "bg-emerald-600 text-white border-emerald-500"
-						}`}
+								? ""
+								: "!bg-emerald-600 !text-white !border-emerald-500"
+						}
 					>
 						{layers.compositeCondition === "defective"
 							? "Несостоятельная (вторичный кариес)"
 							: "Состоятельная"}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</div>

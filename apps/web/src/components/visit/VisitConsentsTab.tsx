@@ -34,6 +34,7 @@ import { ConsentPackageBatchBanner } from "./consents/ConsentPackageBatchBanner"
 import { ConsentItemRow } from "./consents/ConsentItemRow";
 import { ConsentArchiveSection } from "./consents/ConsentArchiveSection";
 import { useVisitConsentsLogic } from "./consents/useVisitConsentsLogic";
+import { DenteButton } from "../ui";
 
 export function VisitConsentsTab(props: VisitConsentsTabProps) {
 	const {
@@ -80,26 +81,28 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 					</p>
 				</div>
 				<div className="vct-header-actions">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenInformedConsentModal}
 						data-testid="btn-visit-open-consent-modal"
-						className="vct-btn vct-btn-secondary"
 						title="Открыть каталог бланков согласий (печать А4 и архив)"
 					>
-						<FileText size={14} />
+						<FileText className="w-3.5 h-3.5 shrink-0" />
 						<span>Бланки согласий ИДС</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenWarrantyModal}
 						data-testid="btn-visit-warranty-passport"
-						className="vct-btn vct-btn-secondary"
 						title="Открыть гарантийный паспорт пациента"
 					>
-						<Award size={14} />
+						<Award className="w-3.5 h-3.5 shrink-0" />
 						<span>Гарантийный паспорт</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -121,24 +124,28 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 			{/* ═══ НАВИГАЦИОННАЯ СТРОКА: АКТУАЛЬНЫЕ СОГЛАСИЯ / АРХИВ ═══ */}
 			<div className="vct-nav-row">
 				<div className="vct-tabs-nav">
-					<button
+					<DenteButton
 						type="button"
+						variant={activeSubTab === "current" ? "primary" : "ghost"}
+						size="sm"
 						className={`vct-tab-trigger ${activeSubTab === "current" ? "active" : ""}`}
 						onClick={() => setActiveSubTab("current")}
 					>
-						<FileCheck size={14} />
+						<FileCheck className="w-3.5 h-3.5 shrink-0" />
 						<span>Актуальные согласия приёма</span>
 						<span className="vct-counter-badge">{itemsWithStatus.length}</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant={activeSubTab === "archive" ? "primary" : "ghost"}
+						size="sm"
 						className={`vct-tab-trigger ${activeSubTab === "archive" ? "active" : ""}`}
 						onClick={() => setActiveSubTab("archive")}
 					>
-						<History size={14} />
+						<History className="w-3.5 h-3.5 shrink-0" />
 						<span>Архив и гарантии</span>
 						<span className="vct-counter-badge">{archiveList.length}</span>
-					</button>
+					</DenteButton>
 				</div>
 				<div style={{ fontSize: "11.5px", color: "var(--muted)" }}>
 					Пациент: <strong>{substitutionContext.patientName}</strong> | Врач: <strong>{substitutionContext.doctorName}</strong>
@@ -183,36 +190,39 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 					<span>Все согласия сохраняются в истории электронной медицинской карты (срок хранения 25 лет)</span>
 				</div>
 				<div className="vct-footer-actions">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onFastPrintMedicalCard ?? onFastPrint043u}
 						data-testid="btn-visit-consents-print-medical-card"
 						data-legacy-testid="btn-visit-consents-print-043u"
-						className="vct-btn vct-btn-secondary"
 						title="Печать полного дневника приёма (медицинская карта)"
 						aria-label="Печать медицинской карты"
 					>
-						<Printer size={13} />
+						<Printer className="w-3.5 h-3.5 shrink-0" />
 						<span>Печать дневника</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenWarrantyModal}
-						className="vct-btn vct-btn-secondary"
 						title="Гарантийный талон и паспорт"
 					>
-						<Award size={13} />
+						<Award className="w-3.5 h-3.5 shrink-0" />
 						<span>Гарантии</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenInformedConsentModal}
-						className="vct-btn vct-btn-secondary"
 						title="Открыть каталог всех бланков информированных добровольных согласий (ИДС)"
 					>
-						<FileText size={13} />
+						<FileText className="w-3.5 h-3.5 shrink-0" />
 						<span>Все бланки ИДС</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

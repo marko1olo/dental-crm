@@ -8,6 +8,7 @@ import {
 	executeChairsideTransferToDiary,
 	type QuickCanalState,
 } from "../ChairsideEndoQuickBar";
+import { onClinicEvent, type BillingAddServicesPayload } from "../../../lib/clinicEventBus";
 
 describe("ChairsideEndoChips & Invoice Bridge (Mandates 8e, 8n)", () => {
 	it("1. 1-Click Quick-Pick Chips: Working Length (19, 20, 21, 21.5, 22 mm)", () => {
@@ -53,30 +54,10 @@ describe("ChairsideEndoChips & Invoice Bridge (Mandates 8e, 8n)", () => {
 	});
 
 	it("6. Seamless bridge to cashier: executeChairsideTransferToDiary dispatches invoice event", () => {
-		interface DispatchedInvoiceItem {
-			readonly code804n?: string;
-			readonly nameRu?: string;
-			readonly category?: string;
-			readonly priceRub?: number;
-			readonly quantity?: number;
-			readonly toothNumber?: number;
-		}
-		interface DispatchedInvoiceDetail {
-			readonly toothNumber: number;
-			readonly teethNumbers?: readonly number[];
-			readonly services: readonly DispatchedInvoiceItem[];
-		}
-		let capturedEvent: CustomEvent<DispatchedInvoiceDetail> | null = null;
-		const originalWindow = Reflect.get(globalThis, "window");
-		const mockWindow = {
-			dispatchEvent: (ev: Event) => {
-				if (ev.type === "dente-add-services-to-invoice") {
-					capturedEvent = ev as CustomEvent<DispatchedInvoiceDetail>;
-				}
-				return true;
-			},
-		};
-		Reflect.set(globalThis, "window", mockWindow);
+		let capturedPayload: BillingAddServicesPayload | null = null;
+		const unsubscribe = onClinicEvent("billing:add-services-to-invoice", (payload) => {
+			capturedPayload = payload;
+		});
 
 		try {
 			const canals: QuickCanalState[] = [
@@ -90,17 +71,12 @@ describe("ChairsideEndoChips & Invoice Bridge (Mandates 8e, 8n)", () => {
 				canals,
 				patientId: "pat-123",
 			});
-			assert.ok(capturedEvent, "Event dente-add-services-to-invoice must be dispatched");
-			const detail = (capturedEvent as CustomEvent<DispatchedInvoiceDetail>).detail;
-			assert.equal(detail.toothNumber, 16);
-			assert.ok(detail.services.length > 0, "Dispatched services to cashier");
-			assert.ok(detail.services.some((s) => s.category === "Эндодонтия"));
+			assert.ok(capturedPayload, "Event billing:add-services-to-invoice must be dispatched");
+			assert.equal(capturedPayload.toothNumber, 16);
+			assert.ok(capturedPayload.services.length > 0, "Dispatched services to cashier");
+			assert.ok(capturedPayload.services.some((s) => s.category === "Эндодонтия"));
 		} finally {
-			if (originalWindow === undefined) {
-				Reflect.deleteProperty(globalThis, "window");
-			} else {
-				Reflect.set(globalThis, "window", originalWindow);
-			}
+			unsubscribe();
 		}
 	});
 });

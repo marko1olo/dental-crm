@@ -5,6 +5,7 @@
 
 import React from "react";
 import { FDI_LOWER_TEETH, FDI_UPPER_TEETH } from "./completedServicesPlan.js";
+import { DenteButton } from "../ui";
 
 interface ChairsideToothQuickGroupsProps {
 	onSelectGroup: (teeth: readonly number[]) => void;
@@ -22,42 +23,52 @@ export const ChairsideToothQuickGroups: React.FC<ChairsideToothQuickGroupsProps>
 			<span className="text-[11px] font-semibold text-[var(--ink-muted)] mr-1">
 				Быстрые группы:
 			</span>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectGroup([13, 12, 11, 21, 22, 23])}
-				className="min-h-[32px] sm:min-h-[32px] h-8 px-2.5 py-1 rounded-lg bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)] transition-colors cursor-pointer text-xs font-medium"
+				className="hover:border-[var(--teal)]"
 			>
 				Фронт в/ч (13–23)
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectGroup([43, 42, 41, 31, 32, 33])}
-				className="min-h-[32px] sm:min-h-[32px] h-8 px-2.5 py-1 rounded-lg bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)] transition-colors cursor-pointer text-xs font-medium"
+				className="hover:border-[var(--teal)]"
 			>
 				Фронт н/ч (33–43)
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectGroup(FDI_UPPER_TEETH)}
-				className="min-h-[32px] sm:min-h-[32px] h-8 px-2.5 py-1 rounded-lg bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)] transition-colors cursor-pointer text-xs font-medium"
+				className="hover:border-[var(--teal)]"
 			>
 				Вся в/ч (18–28)
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectGroup(FDI_LOWER_TEETH)}
-				className="min-h-[32px] sm:min-h-[32px] h-8 px-2.5 py-1 rounded-lg bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)] transition-colors cursor-pointer text-xs font-medium"
+				className="hover:border-[var(--teal)]"
 			>
 				Вся н/ч (48–38)
-			</button>
+			</DenteButton>
 			{hasSelectedTeeth && (
-				<button
+				<DenteButton
 					type="button"
+					variant="destructive"
+					size="sm"
 					onClick={onClear}
-					className="min-h-[32px] sm:min-h-[32px] h-8 px-2.5 py-1 rounded-lg bg-[var(--paper)] text-[var(--danger)] border border-[var(--danger)]/30 hover:bg-[var(--danger-soft)] transition-colors cursor-pointer text-xs font-medium ml-auto"
+					className="ml-auto"
 				>
 					Сбросить
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

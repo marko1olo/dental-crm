@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { DenteButton } from "../ui";
 import type { OdontogramQuadrantId } from "./chart/toothChartTypes";
 import type { MobileQuadrantItem } from "./mobileQuadrantData";
 
@@ -15,27 +16,24 @@ export const MobileQuadrantGrid: React.FC<MobileQuadrantGridProps> = memo(
 				{quadrants.map((quad) => {
 					const isActive = currentQuadrant === quad.id;
 					return (
-						<button
+						<DenteButton
 							key={quad.id}
 							type="button"
+							variant="secondary"
 							onClick={() => onSelectQuadrant(quad.id)}
 							title={quad.title}
 							data-testid={quad.testId}
-							className={`mobile-quadrant-btn min-h-[44px] h-[44px] px-2.5 py-1.5 rounded-xl font-bold flex items-center justify-between gap-1.5 border transition-all cursor-pointer touch-manipulation active:scale-[0.98] ${
+							className={`mobile-quadrant-btn !h-[44px] !min-h-[44px] !px-2.5 !py-1.5 !rounded-xl !justify-between gap-1.5 ${
 								isActive
-									? "active bg-[var(--teal,#0d9488)] text-white border-[var(--teal-strong,#0f766e)] shadow-sm font-black ring-2 ring-[var(--teal)]/40"
-									: "bg-[var(--odontogram-paper,var(--paper))] text-[var(--odontogram-ink,var(--ink))] border-[var(--odontogram-border,var(--line))] hover:border-[var(--teal)] hover:bg-[var(--odontogram-surface-hover,var(--paper-strong))]"
+									? "active !bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--primary))] font-bold"
+									: ""
 							}`}
 						>
 							<div className="flex items-center gap-1.5 min-w-0">
-								<span
-									className={`text-[14px] font-black font-mono leading-none ${isActive ? "text-white" : "text-[var(--odontogram-ink,var(--ink))]"}`}
-								>
+								<span className="text-sm font-black font-mono leading-none">
 									{quad.label}
 								</span>
-								<span
-									className={`text-[12px] font-extrabold truncate leading-none ${isActive ? "text-white/95" : "text-[var(--odontogram-ink,var(--ink))]"}`}
-								>
+								<span className="text-xs font-extrabold truncate leading-none">
 									{quad.jawName}
 								</span>
 							</div>
@@ -43,13 +41,13 @@ export const MobileQuadrantGrid: React.FC<MobileQuadrantGridProps> = memo(
 							<span
 								className={`text-[11px] font-bold font-mono px-1.5 py-0.5 rounded-md shrink-0 ${
 									isActive
-										? "bg-black/30 text-white"
+										? "bg-[var(--primary)]/15 text-[var(--primary-text,var(--primary))]"
 										: "bg-[var(--odontogram-surface,var(--paper-soft))] text-[var(--odontogram-ink-muted,var(--muted))] border border-[var(--odontogram-border-subtle,var(--line))]"
 								}`}
 							>
 								{quad.teethRange}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -4,6 +4,7 @@ import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { ChairsideDiagnosisPackageCard } from "./ChairsideDiagnosisPackageCard";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 
 export interface StandaloneClinicalBundlesHostProps {
 	readonly onClose: () => void;
@@ -23,15 +24,15 @@ export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHo
 				<h2 className="text-base font-semibold m-0">
 					Готовые пакеты клинических услуг
 				</h2>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onClose}
 					aria-label="Закрыть пакеты клинических услуг"
-					className="h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-2 cursor-pointer"
 				>
 					<X className="w-4 h-4 shrink-0" />
 					<span>Закрыть</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="w-full max-w-5xl mx-auto p-3 sm:p-6 space-y-4" data-testid="clinical-bundles-workspace">
@@ -57,18 +58,16 @@ export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHo
 
 					<div className="flex items-center gap-1.5 flex-wrap">
 						{["16", "26", "36", "46", "11", "21"].map((tooth) => (
-							<button
+							<DenteButton
 								key={tooth}
 								type="button"
+								variant={activeTooth === tooth ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => setActiveTooth(tooth)}
-								className={`min-h-[36px] sm:min-h-[32px] h-9 sm:h-8 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-									activeTooth === tooth
-										? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
-								}`}
+								className="font-bold"
 							>
 								#{tooth}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

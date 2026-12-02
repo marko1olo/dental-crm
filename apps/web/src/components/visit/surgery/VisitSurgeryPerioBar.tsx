@@ -5,6 +5,7 @@ import { getSurgicalCatalogServices, dispatchSurgicalServicesToInvoice } from ".
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export interface VisitSurgeryPerioBarProps {
 	readonly effectiveTooth: number;
@@ -102,19 +103,17 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 				<div className="space-y-1.5" data-testid="emergency-controls">
 					<span className="text-[11px] font-bold text-[var(--muted)]">Экстренная тактика и дренирование:</span>
 					<div className="flex items-center gap-2 flex-wrap">
-						<button
+						<DenteButton
 							type="button"
+							variant={isRubberDrainActive ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => setIsRubberDrainActive(!isRubberDrainActive)}
-							className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation flex items-center gap-1.5 ${
-								isRubberDrainActive
-									? "bg-[var(--primary)] text-white shadow-xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
-							}`}
+							className="max-md:min-h-[44px]"
 							data-testid="btn-toggle-rubber-drain"
 						>
-							{isRubberDrainActive && <CheckCircle2 size={13} className="shrink-0" />}
+							{isRubberDrainActive && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 							<span>Резиновый ленточный выпускник (дренаж)</span>
-						</button>
+						</DenteButton>
 						<span className="text-[11px] text-[var(--muted)]">Антисептическая обработка хлоргексидином 0.05%</span>
 					</div>
 				</div>
@@ -126,20 +125,18 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 							{SOFT_TISSUE_TECHNIQUES.map((tech) => {
 								const isSel = selectedTechnique === tech.id;
 								return (
-									<button
+									<DenteButton
 										key={tech.id}
 										type="button"
+										variant={isSel ? "primary" : "secondary"}
+										size="sm"
 										onClick={() => setSelectedTechnique(tech.id)}
-										className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation flex items-center gap-1.5 ${
-											isSel
-												? "bg-[var(--primary)] text-white shadow-xs"
-												: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-										}`}
+										className="max-md:min-h-[44px]"
 										data-testid={`btn-technique-${tech.id}`}
 									>
-										{isSel && <CheckCircle2 size={13} className="shrink-0" />}
+										{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 										<span>{tech.label}</span>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -151,20 +148,18 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 							{PERIO_SUTURE_OPTIONS.map((sut) => {
 								const isSel = selectedSuture === sut;
 								return (
-									<button
+									<DenteButton
 										key={sut}
 										type="button"
+										variant={isSel ? "primary" : "secondary"}
+										size="sm"
 										onClick={() => setSelectedSuture(sut)}
-										className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer touch-manipulation flex items-center gap-1.5 ${
-											isSel
-												? "bg-[var(--primary)] text-white shadow-xs"
-												: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-										}`}
+										className="max-md:min-h-[44px]"
 										data-testid={`btn-suture-${sut.replace(/\s+/g, "_")}`}
 									>
-										{isSel && <CheckCircle2 size={13} className="shrink-0" />}
+										{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 										<span>{sut}</span>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -189,24 +184,26 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 				</div>
 
 				<div className="flex items-center gap-2 flex-wrap">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => {
 							triggerHaptic("selection");
 							setIsMobileSheetOpen(true);
 						}}
-						className="sm:hidden min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--primary)] bg-[var(--paper)] text-[var(--primary)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+						className="sm:hidden max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary)]"
 						data-testid="btn-open-perio-mobile-sheet"
 						title="Открыть параметры операции в шторке"
 					>
-						<SlidersHorizontal size={14} />
+						<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 						<span>Параметры</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={handleApplyUncomplicatedNorm}
-						className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] flex items-center gap-2 cursor-pointer shadow-xs transition-all touch-manipulation"
+						className="max-md:min-h-[44px]"
 						data-testid="btn-uncomplicated-perio-norm"
 						title={
 							isEmergency
@@ -214,34 +211,36 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 								: "Физиологическая норма: протокол применен, швы наложены, гемостаз полный"
 						}
 					>
-						<Zap size={14} className="shrink-0" />
+						<Zap className="w-3.5 h-3.5 shrink-0" />
 						<span>
 							{isEmergency
 								? "Норма периостотомии: дренаж установлен, гемостаз полный"
 								: "Норма операции: лоскут адаптирован, швы без натяжения, гемостаз полный"}
 						</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={handleCopyPatientMemo}
-						className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+						className="max-md:min-h-[44px]"
 						data-testid="btn-copy-perio-post-op-memo"
 						title="Скопировать памятку пациенту для мессенджера"
 					>
-						<MessageSquare size={14} className="text-[var(--primary)]" />
+						<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>Памятка пациенту</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={handleAddServicesToInvoice}
-						className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+						className="max-md:min-h-[44px]"
 						data-testid="btn-perio-bar-add-to-invoice"
 						title="Добавить хирургические услуги в смету визита"
 					>
 						<span>В смету</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -255,17 +254,19 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 				testId="perio-bottom-sheet"
 				footer={
 					<div className="flex items-center gap-2 w-full">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="lg"
 							onClick={() => {
 								handleAddServicesToInvoice();
 								setIsMobileSheetOpen(false);
 							}}
-							className="flex-1 min-h-[48px] py-3 rounded-xl font-bold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs touch-manipulation"
+							className="flex-1 min-h-[48px]"
 							data-testid="btn-mobile-apply-perio-sheet"
 						>
 							Применить в протокол и смету
-						</button>
+						</DenteButton>
 					</div>
 				}
 			>

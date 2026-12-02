@@ -16,6 +16,7 @@ import React, { useEffect, useCallback, useState, useMemo, useRef } from "react"
 import { createPortal } from "react-dom";
 import { MousePointer, Sparkles, X, Check, ChevronDown, Search } from "lucide-react";
 import { findClinicalDefectByAlias, CLINICAL_TOOTH_DEFECTS } from "@dental/shared";
+import { DenteButton, DenteSegmented } from "../ui";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import type { ToothState } from "./ToothChart";
 import { TOOTH_STATE_LABELS } from "./chart/toothChartTypes";
@@ -53,8 +54,8 @@ export interface StampCategoryTab {
 export const STAMP_CATEGORIES: readonly StampCategoryTab[] = [
 	{ id: "all", label: "Все", testId: "stamp-category-all" },
 	{ id: "therapy", label: "Терапия", testId: "stamp-category-therapy" },
-	{ id: "endo_surgery", label: "Эндо / Хирургия", testId: "stamp-category-endo-surgery" },
-	{ id: "ortho_perio", label: "Ортопедия / Паро", testId: "stamp-category-ortho-perio" },
+	{ id: "endo_surgery", label: "Эндо и хирургия", testId: "stamp-category-endo-surgery" },
+	{ id: "ortho_perio", label: "Ортопедия и паро", testId: "stamp-category-ortho-perio" },
 ];
 
 export interface StampOption {
@@ -433,43 +434,28 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 			{/* Left section: Title + Category Segmented Tabs + Stamp Buttons */}
 			<div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
 				<div className="flex items-center gap-1.5 text-xs font-semibold shrink-0">
-					<Sparkles size={14} className="text-[var(--primary)] shrink-0" />
+					<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
 					<span className="font-semibold text-xs text-[var(--ink)] hidden sm:inline">
 						Штамп:
 					</span>
 				</div>
 
 				{/* Segmented Category Filter Tabs */}
-				<div
-					className="inline-flex items-center p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] max-w-full overflow-x-auto scrollbar-none shrink-0"
-					role="tablist"
-					aria-label="Категории клинических штампов"
-				>
-					{STAMP_CATEGORIES.map((cat) => {
-						const isSelected = activeCategory === cat.id;
-						return (
-							<button
-								key={cat.id}
-								type="button"
-								role="tab"
-								aria-selected={isSelected}
-								onClick={() => setActiveCategory(cat.id)}
-								data-testid={cat.testId}
-								className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer select-none whitespace-nowrap shrink-0 ${
-									isSelected
-										? "bg-[var(--paper)] text-[var(--primary)] shadow-xs border border-[var(--line-subtle)]"
-										: "border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								{cat.label}
-							</button>
-						);
-					})}
-				</div>
+				<DenteSegmented
+					size="sm"
+					value={activeCategory}
+					onChange={setActiveCategory}
+					ariaLabel="Категории клинических штампов"
+					options={STAMP_CATEGORIES.map((cat) => ({
+						value: cat.id,
+						label: cat.id === "endo_surgery" ? "Эндо и хирургия" : cat.id === "ortho_perio" ? "Ортопедия и паро" : cat.label,
+						testId: cat.testId,
+					}))}
+				/>
 
 				<div className="hidden lg:block h-4 w-px bg-[var(--line)] shrink-0" aria-hidden="true" />
 
-				{/* Clinical Pathology Triggers — Tactile 32px Delimited Tile Cards */}
+				{/* Clinical Pathology Triggers — Neutral Clinical Chips with Colored Dot */}
 				<div
 					className="flex flex-wrap items-center gap-1.5"
 					role="group"
@@ -478,9 +464,11 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 					{visibleStamps.map((opt) => {
 						const isActive = activeStampTool === opt.state;
 						return (
-							<button
+							<DenteButton
 								key={opt.state}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => {
 									setSelectedCatalogDefect(null);
 									handleQuickTriggerState(opt.state);
@@ -496,38 +484,39 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 								data-testid={opt.testId}
 								aria-pressed={isActive}
 							>
-								{/* Strict Pure CSS Circle Indicator with crisp border — Zero Cartoon Emojis */}
+								{/* Pure CSS Circle Indicator with crisp border — Zero Rainbow Confetti */}
 								<span
 									className={`w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs ring-1 ring-black/10 dark:ring-white/20 ${opt.colorDotClass}`}
 								/>
-								<span className="text-[10px] font-mono font-bold opacity-60 shrink-0 hidden md:inline">
+								<span className="text-xs font-mono font-semibold opacity-70 shrink-0 hidden md:inline">
 									{opt.abbr}
 								</span>
-								<span className="whitespace-nowrap font-bold">
+								<span className="whitespace-nowrap font-semibold">
 									<span className="hidden md:inline">{opt.label}</span>
 									<span className="md:hidden">{opt.shortLabel}</span>
 								</span>
 								{isActive && (
-									<Check size={13} className="stroke-[3] shrink-0 ml-0.5 text-white" />
+									<Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0 ml-0.5" aria-hidden="true" />
 								)}
-							</button>
+							</DenteButton>
 						);
 					})}
 
 					{/* Full catalog defects selector (loaded from /api/catalogs/tooth-defects with shared fallback) */}
 					<div className="relative">
-						<button
+						<DenteButton
 							ref={triggerRef}
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="odontogram-all-defects-trigger"
 							aria-expanded={isCatalogOpen}
 							onClick={() => setIsCatalogOpen((prev) => !prev)}
-							className="h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0 whitespace-nowrap"
+							rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							title="Полный клинический классификатор дефектов зубного ряда"
 						>
 							<span>Классификатор ({catalogDefects.length})</span>
-							<ChevronDown className="w-3.5 h-3.5 shrink-0" />
-						</button>
+						</DenteButton>
 
 						{isCatalogOpen && (() => {
 							const popoverNode = (
@@ -554,10 +543,11 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 									</div>
 									<div className="max-h-60 overflow-y-auto divide-y divide-[var(--line-subtle)]">
 										{filteredCatalogDefects.map((defect) => (
-											<button
+											<DenteButton
 												key={`${defect.id}-${defect.alias}`}
 												type="button"
-												data-testid={`catalog-defect-item-${defect.alias}`}
+												variant="ghost"
+												size="sm"
 												onClick={() => {
 													setSelectedCatalogDefect(defect);
 													if (onApplyCatalogDefect) {
@@ -571,13 +561,14 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 													setIsCatalogOpen(false);
 													setCatalogSearch("");
 												}}
-												className="odontogram-catalog-popover__item w-full px-2.5 py-2 text-left text-xs flex items-center justify-between gap-2 bg-transparent border-0 hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer rounded-md"
+												className="odontogram-catalog-popover__item !w-full !justify-between !text-left !font-normal"
+												data-testid={`catalog-defect-item-${defect.alias}`}
 											>
 												<span className="font-medium truncate">{defect.name}</span>
-												<span className="text-[11px] font-mono text-[var(--ink-muted)] shrink-0">
+												<span className="text-xs font-mono text-[var(--ink-muted)] shrink-0">
 													{TOOTH_STATE_LABELS[defect.mappedState] || defect.mappedState}
 												</span>
-											</button>
+											</DenteButton>
 										))}
 										{filteredCatalogDefects.length === 0 && (
 											<div className="py-4 text-center text-xs text-[var(--ink-muted)]">
@@ -611,29 +602,33 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 									: TOOTH_STATE_LABELS[activeStampTool] || activeStampTool}
 							</strong>
 						</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={handleResetStamp}
-							className="ml-1 px-2 py-0.5 rounded-md border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-all cursor-pointer flex items-center gap-1 font-medium text-xs"
-							title="Сбросить штамп (Режим осмотра) [Esc]"
+							className="!h-7 !min-h-[28px] !px-2 ml-1"
+							leftIcon={<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							title="Сбросить активный штамп и вернуться в режим осмотра"
 							aria-label="Сбросить активный штамп"
 							data-testid="clear-active-stamp-btn"
 						>
-							<X size={12} className="shrink-0 stroke-[2.5]" />
-							<span className="hidden sm:inline">Сброс (Esc)</span>
-						</button>
+							<span className="hidden sm:inline">Сбросить</span>
+						</DenteButton>
 					</div>
 				) : (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleResetStamp}
 						className="odontogram-stamp-inspection-btn"
-						title="Режим стандартного осмотра и выделения зубов (без штампа) [Esc]"
+						leftIcon={<MousePointer className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text,var(--accent-text))]" aria-hidden="true" />}
+						title="Режим стандартного осмотра и выделения зубов"
 						data-testid="clear-active-stamp-btn"
 					>
-						<MousePointer size={14} className="shrink-0 text-[var(--primary)] stroke-[2.5]" />
-						<span className="whitespace-nowrap font-medium">Режим осмотра [Esc]</span>
-					</button>
+						<span className="whitespace-nowrap font-medium">Режим осмотра</span>
+					</DenteButton>
 				)}
 			</div>
 		</div>

@@ -192,7 +192,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 						{/* Окклюзионная плоскость смыкания */}
 						<div className="w-full max-w-4xl flex items-center justify-center gap-3 my-0.5 order-2" title="Окклюзионная плоскость смыкания">
 							<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
-							<span className="text-[10px] font-medium tracking-wide text-[var(--ink-muted)] select-none">
+							<span className="text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none">
 								Окклюзионная линия
 							</span>
 							<div className="flex-1 h-px bg-[var(--line)] opacity-80" />

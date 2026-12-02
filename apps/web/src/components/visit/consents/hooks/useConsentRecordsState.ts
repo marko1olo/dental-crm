@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../../../lib/safeLocalStorage";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { ConsentRecordState, VisitConsentsTabPatient, VisitConsentsTabAppointment, VisitConsentsTabNoteForm } from "../visitConsentTypes";
 
 export function useConsentRecordsState(
@@ -17,7 +18,7 @@ export function useConsentRecordsState(
 	useEffect(() => {
 		if (!activeDropdownKey) return;
 		const handleClickOutside = (e: MouseEvent) => {
-			const target = e.target as HTMLElement | null;
+			const target = e.target instanceof HTMLElement ? e.target : null;
 			if (!target?.closest(".vct-dropdown-wrapper")) {
 				setActiveDropdownKey(null);
 			}
@@ -29,9 +30,14 @@ export function useConsentRecordsState(
 	const [consentRecords, setConsentRecords] = useState<Record<string, ConsentRecordState>>(() => {
 		try {
 			const saved = safeLocalStorageGetItem(storageKey);
-			if (saved) return JSON.parse(saved);
-		} catch {
-			// ignore json error
+			if (saved) {
+				const parsed: unknown = JSON.parse(saved);
+				if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+					return parsed as Record<string, ConsentRecordState>;
+				}
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[useConsentRecordsState] Failed to parse saved consents state", err);
 		}
 		return {};
 	});
@@ -40,8 +46,8 @@ export function useConsentRecordsState(
 		setConsentRecords(nextRecords);
 		try {
 			safeLocalStorageSetItem(storageKey, JSON.stringify(nextRecords));
-		} catch {
-			// ignore storage errors
+		} catch (err: unknown) {
+			clientLogger.warn("[useConsentRecordsState] Failed to persist consents state", err);
 		}
 	}, [storageKey]);
 

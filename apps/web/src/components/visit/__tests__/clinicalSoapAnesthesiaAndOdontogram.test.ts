@@ -239,19 +239,17 @@ describe("Clinical Odontogram & Anesthesia Invariants (clinicalSoapAnesthesiaAnd
 			}
 		});
 
-		it("verifies directional navigation across 11..48 and 1..5 surface key bindings", () => {
-			const surfaceKeyMap: Record<string, string> = {
-				"1": "O",
-				"2": "M",
-				"3": "D",
-				"4": "V",
-				"5": "L",
-			};
-			assert.equal(surfaceKeyMap["1"], "O");
-			assert.equal(surfaceKeyMap["2"], "M");
-			assert.equal(surfaceKeyMap["3"], "D");
-			assert.equal(surfaceKeyMap["4"], "V");
-			assert.equal(surfaceKeyMap["5"], "L");
+		it("verifies directional navigation across 11..48 and canonical 5-surface formatting", () => {
+			assert.equal(getNextFocusedTooth(18, "right"), 17);
+			assert.equal(getNextFocusedTooth(11, "right"), 21);
+			assert.equal(getNextFocusedTooth(21, "left"), 11);
+			assert.equal(getNextFocusedTooth(16, "down"), 46);
+			assert.equal(getNextFocusedTooth(46, "up"), 16);
+			assert.equal(getNextFocusedTooth(28, "tab"), 48);
+
+			assert.equal(formatSurfacesRu(["O"]), "окклюзионная (жевательная)");
+			assert.equal(formatSurfacesRu(["M", "O", "D"]), "мезиальная (медиальная), окклюзионная (жевательная), дистальная");
+			assert.equal(formatSurfacesRu(["V", "L"]).includes("вестибулярная"), true);
 		});
 	});
 

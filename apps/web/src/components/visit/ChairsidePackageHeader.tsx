@@ -6,6 +6,7 @@
 import React from "react";
 import { Zap } from "lucide-react";
 import { CANONICAL_DIAGNOSIS_BUNDLES, type CanonicalDiagnosisBundle } from "@dental/shared";
+import { DenteButton } from "../ui";
 
 interface ChairsidePackageHeaderProps {
 	activeBundle: CanonicalDiagnosisBundle;
@@ -26,7 +27,7 @@ export const ChairsidePackageHeader: React.FC<ChairsidePackageHeaderProps> = ({
 				</div>
 				<div>
 					<div className="flex items-center gap-1.5 flex-wrap">
-						<span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+						<span className="text-xs font-bold text-[var(--ink)]">
 							Готовый чек-лист клинических услуг
 						</span>
 						<span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 border border-teal-300 dark:border-teal-700">
@@ -48,18 +49,18 @@ export const ChairsidePackageHeader: React.FC<ChairsidePackageHeaderProps> = ({
 				{CANONICAL_DIAGNOSIS_BUNDLES.map((b) => {
 					const isSelected = b.id === activeBundle.id;
 					return (
-						<button
+						<DenteButton
 							key={b.id}
 							type="button"
+							variant={isSelected ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onSelectBundle(b)}
-							className={`px-2 py-1 rounded-md text-[11px] font-medium transition-all shrink-0 min-h-[32px] sm:min-h-[28px] ${
-								isSelected
-									? "bg-[var(--primary)] text-white font-semibold shadow-2xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
+							className={`px-2 py-1 text-[11px] shrink-0 h-7 ${
+								isSelected ? "font-semibold shadow-2xs" : "hover:border-[var(--primary)]"
 							}`}
 						>
 							{b.diagnosisTitle.split(" ")[0]} ({b.diagnosisIcd10})
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

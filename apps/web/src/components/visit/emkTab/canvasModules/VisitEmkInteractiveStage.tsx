@@ -18,6 +18,17 @@ import { OrthopedicsChairsidePanel } from "../../../orthopedics/OrthopedicsChair
 import { VisitEmkServicesBilling } from "../VisitEmkServicesBilling";
 import type { VisitEmkInteractiveStageProps } from "./visitEmkCanvasTypes";
 import type { DiaryState } from "../../../../lib/protocols/protocolTypes";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { DenteButton } from "../../../ui";
+
+function resolveActiveDoctorName(dashboard: unknown): string {
+	if (!isPlainRecord(dashboard)) return "Лечащий врач";
+	const doc = dashboard.activeDoctor;
+	if (isPlainRecord(doc) && typeof doc.fullName === "string" && doc.fullName.trim()) {
+		return doc.fullName;
+	}
+	return "Лечащий врач";
+}
 
 export function VisitEmkInteractiveStage({
 	activeEmkTab,
@@ -81,7 +92,7 @@ export function VisitEmkInteractiveStage({
 					fieldsDisabled={isLocked}
 					activePatient={activePatient}
 					diary={visitNoteForm ?? {}}
-					doctorName={((dashboard as Record<string, unknown> | null | undefined)?.activeDoctor as { fullName?: string } | undefined)?.fullName || "Лечащий врач"}
+					doctorName={resolveActiveDoctorName(dashboard)}
 					isLocked={isLocked}
 					isRevising={Boolean(visitNoteForm?.isRevising)}
 					beginRevise={() => {
@@ -147,19 +158,20 @@ export function VisitEmkInteractiveStage({
 							<div className="text-xs font-bold text-[var(--ink)]">Шаг 1 из 4: Жалобы и анамнез</div>
 							<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Subjective</span>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => {
 								updateVisitNoteField("complaint", "Жалоб на момент осмотра активно не предъявляет (профилактический осмотр).");
 								updateVisitNoteField("anamnesis", "Соматически здоров. Аллергоанамнез не отягощен.");
 								showToast("Норма жалоб и анамнеза заполнена", "success", 2000);
 							}}
-							className="mobile-norm-action-btn mb-2"
+							className="mobile-norm-action-btn mb-2 w-full justify-start"
 							data-testid="btn-mobile-norm-step1"
 						>
-							<Check size={16} />
+							<Check className="w-4 h-4 shrink-0" />
 							<span>Норма: Жалоб нет, соматически здоров</span>
-						</button>
+						</DenteButton>
 						<div className="horizontal-chip-scroller mb-1">
 							{[
 								"Острая зубная боль",
@@ -170,16 +182,18 @@ export function VisitEmkInteractiveStage({
 								"Кровоточивость дёсен",
 								"Плановый осмотр",
 							].map((phrase) => (
-								<button
+								<DenteButton
 									key={phrase}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => {
 										updateVisitNoteField("complaint", appendClinicalText(String(visitNoteForm?.complaint || ""), phrase, ", "));
 									}}
 									className="mobile-phrase-chip"
 								>
-									+ {phrase}
-								</button>
+									{phrase}
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -201,18 +215,19 @@ export function VisitEmkInteractiveStage({
 							<div className="text-xs font-bold text-[var(--ink)]">Шаг 2 из 4: Осмотр и статус</div>
 							<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Objective</span>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => {
 								updateVisitNoteField("objectiveStatus", "Слизистая оболочка полости рта бледно-розовая, влажная. Зондирование безболезненно. Зубной ряд интактен.");
 								showToast("Норма осмотра заполнена", "success", 2000);
 							}}
-							className="mobile-norm-action-btn mb-2"
+							className="mobile-norm-action-btn mb-2 w-full justify-start"
 							data-testid="btn-mobile-norm-step2"
 						>
-							<Check size={16} />
+							<Check className="w-4 h-4 shrink-0" />
 							<span>Норма: Слизистая розовая, КПУ норма</span>
-						</button>
+						</DenteButton>
 						<div className="horizontal-chip-scroller mb-1">
 							{[
 								"Слизистая б/о, розовая",
@@ -222,16 +237,18 @@ export function VisitEmkInteractiveStage({
 								"Зубной налёт и камень",
 								"Десна гиперемирована",
 							].map((phrase) => (
-								<button
+								<DenteButton
 									key={phrase}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => {
 										updateVisitNoteField("objectiveStatus", appendClinicalText(String(visitNoteForm?.objectiveStatus || ""), phrase, ", "));
 									}}
 									className="mobile-phrase-chip"
 								>
-									+ {phrase}
-								</button>
+									{phrase}
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -286,18 +303,19 @@ export function VisitEmkInteractiveStage({
 								<div className="text-xs font-bold text-[var(--ink)]">Шаг 3 из 4: Клинический диагноз</div>
 								<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Assessment</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => {
 									updateVisitNoteField("diagnosis", "Z01.2 Стоматологическое обследование (Здоров)");
 									showToast("Диагноз нормы установлен", "success", 2000);
 								}}
-								className="mobile-norm-action-btn mb-2"
+								className="mobile-norm-action-btn mb-2 w-full justify-start"
 								data-testid="btn-mobile-norm-step3"
 							>
-								<Check size={16} />
+								<Check className="w-4 h-4 shrink-0" />
 								<span>Норма: Стоматологический осмотр</span>
-							</button>
+							</DenteButton>
 							<div className="horizontal-chip-scroller mb-1">
 								{[
 									"K02.1 Кариес дентина",
@@ -308,16 +326,18 @@ export function VisitEmkInteractiveStage({
 									"K05.3 Пародонтит",
 									"Z01.2 Здоров",
 								].map((diag) => (
-									<button
+									<DenteButton
 										key={diag}
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => {
 											updateVisitNoteField("diagnosis", diag);
 										}}
 										className="mobile-phrase-chip"
 									>
 										{diag}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -329,19 +349,20 @@ export function VisitEmkInteractiveStage({
 								<div className="text-xs font-bold text-[var(--ink)]">Шаг 4 из 4: Лечение и протокол</div>
 								<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Plan</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => {
 									updateVisitNoteField("treatmentPlan", "Проведена профессиональная гигиена и профилактика полости рта. Обучение гигиене.");
 									updateVisitNoteField("recommendations", "Плановый профилактический осмотр через 6 месяцев.");
 									showToast("Норма лечения и рекомендаций заполнена", "success", 2000);
 								}}
-								className="mobile-norm-action-btn mb-2"
+								className="mobile-norm-action-btn mb-2 w-full justify-start"
 								data-testid="btn-mobile-norm-step4"
 							>
-								<Check size={16} />
+								<Check className="w-4 h-4 shrink-0" />
 								<span>Норма: Профосмотр, профгигиена</span>
-							</button>
+							</DenteButton>
 							<div className="horizontal-chip-scroller mb-1">
 								{[
 									"Анестезия Артикаин 1.8 мл",
@@ -351,16 +372,18 @@ export function VisitEmkInteractiveStage({
 									"Шлифовка и полировка",
 									"Щадящая диета 24 ч",
 								].map((item) => (
-									<button
+									<DenteButton
 										key={item}
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => {
 											updateVisitNoteField("treatmentPlan", appendClinicalText(String(visitNoteForm?.treatmentPlan || ""), item, ", "));
 										}}
 										className="mobile-phrase-chip"
 									>
-										+ {item}
-									</button>
+										{item}
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -378,7 +401,7 @@ export function VisitEmkInteractiveStage({
 								fieldsDisabled={isLocked}
 								activePatient={activePatient}
 								diary={visitNoteForm ?? {}}
-								doctorName={((dashboard as Record<string, unknown> | null | undefined)?.activeDoctor as { fullName?: string } | undefined)?.fullName || "Лечащий врач"}
+								doctorName={resolveActiveDoctorName(dashboard)}
 								isLocked={isLocked}
 								isRevising={Boolean(visitNoteForm?.isRevising)}
 								beginRevise={() => {
@@ -425,7 +448,7 @@ export function VisitEmkInteractiveStage({
 						selectedTeeth={effectiveActiveTooth ? [effectiveActiveTooth] : []}
 						patientId={activePatient?.id}
 						patientName={activePatient?.fullName}
-						doctorName={((dashboard as Record<string, unknown> | null | undefined)?.activeDoctor as { fullName?: string } | undefined)?.fullName || "Лечащий врач"}
+						doctorName={resolveActiveDoctorName(dashboard)}
 						isLocked={isLocked}
 					/>
 				</div>

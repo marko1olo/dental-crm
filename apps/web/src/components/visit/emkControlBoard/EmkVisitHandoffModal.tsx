@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Send, X } from "lucide-react";
 import { type EmkDefectTag, EMK_DEFECT_TAGS_CATALOG } from "./cmoAuditEngine.js";
 import { showToast } from "../../GlobalToast";
 import type { RejectionModalProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export function EmkVisitHandoffModal({
 	visit,
@@ -116,20 +117,16 @@ export function EmkVisitHandoffModal({
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						style={{
-							background: "transparent",
-							border: "none",
-							cursor: "pointer",
-							color: "var(--ink-2, #64748b)",
-							padding: "6px",
-							borderRadius: "6px",
-						}}
+						className="w-8 px-0 text-[var(--ink-muted)]"
+						aria-label="Закрыть окно возврата на доработку"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				{/* Body */}
@@ -166,55 +163,29 @@ export function EmkVisitHandoffModal({
 							{EMK_DEFECT_TAGS_CATALOG.map((meta) => {
 								const isSelected = selectedTags.includes(meta.tag);
 								return (
-									<button
+									<DenteButton
 										key={meta.tag}
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => toggleTag(meta.tag)}
-										style={{
-											display: "flex",
-											alignItems: "center",
-											gap: "8px",
-											padding: "8px 10px",
-											borderRadius: "6px",
-											fontSize: "12px",
-											textAlign: "left",
-											cursor: "pointer",
-											transition: "all 0.15s ease",
-											border: isSelected
-												? "1px solid var(--bad, #ef4444)"
-												: "1px solid var(--line, #e2e8f0)",
-											background: isSelected
-												? "rgba(239, 68, 68, 0.08)"
-												: "var(--paper, #ffffff)",
-											color: isSelected
-												? "var(--bad, #ef4444)"
-												: "var(--ink, #0f172a)",
-											fontWeight: isSelected ? 600 : 400,
-										}}
+										className={`justify-start text-left h-auto min-h-[36px] py-2 px-2.5 text-xs ${
+											isSelected
+												? "border-[var(--bad)] bg-rose-500/10 text-[var(--bad)] font-semibold"
+												: "font-normal"
+										}`}
 									>
-										<div
-											style={{
-												width: "14px",
-												height: "14px",
-												borderRadius: "3px",
-												border: isSelected
-													? "1px solid var(--bad, #ef4444)"
-													: "1px solid var(--ink-2, #64748b)",
-												background: isSelected
-													? "var(--bad, #ef4444)"
-													: "transparent",
-												display: "flex",
-												alignItems: "center",
-												justifyContent: "center",
-												color: "#ffffff",
-												fontSize: "10px",
-												flexShrink: 0,
-											}}
+										<span
+											className={`w-3.5 h-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
+												isSelected
+													? "border-[var(--bad)] bg-[var(--bad)] text-white"
+													: "border-[var(--ink-muted)] bg-transparent"
+											}`}
 										>
-											{isSelected && <Check size={10} strokeWidth={3} className="text-white" />}
-										</div>
-										<span>{meta.labelRu}</span>
-									</button>
+											{isSelected && <Check className="w-2.5 h-2.5 shrink-0 text-white" strokeWidth={3} />}
+										</span>
+										<span className="truncate">{meta.labelRu}</span>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -267,45 +238,23 @@ export function EmkVisitHandoffModal({
 						background: "var(--paper-strong, #f8fafc)",
 					}}
 				>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onClose}
 						disabled={isSubmitting}
-						style={{
-							padding: "8px 16px",
-							fontSize: "13px",
-							fontWeight: 500,
-							borderRadius: "6px",
-							border: "1px solid var(--line, #cbd5e1)",
-							background: "var(--paper, #ffffff)",
-							color: "var(--ink, #0f172a)",
-							cursor: "pointer",
-						}}
 					>
 						Отмена
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="destructive"
 						onClick={handleSend}
-						disabled={isSubmitting}
-						style={{
-							padding: "8px 16px",
-							fontSize: "13px",
-							fontWeight: 600,
-							borderRadius: "6px",
-							border: "none",
-							background: "var(--bad, #ef4444)",
-							color: "var(--paper-strong, #ffffff)",
-							cursor: isSubmitting ? "not-allowed" : "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: "6px",
-							opacity: isSubmitting ? 0.6 : 1,
-						}}
+						loading={isSubmitting}
 					>
-						<Send size={14} />
+						<Send className="w-4 h-4 shrink-0" />
 						{isSubmitting ? "Отправка..." : "Отправить на доработку"}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

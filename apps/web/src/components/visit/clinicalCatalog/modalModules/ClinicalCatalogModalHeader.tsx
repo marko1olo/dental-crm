@@ -1,4 +1,5 @@
 import { ArrowLeft, BookOpen, X } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface ClinicalCatalogModalHeaderProps {
 	activeTooth?: number | null;
@@ -19,15 +20,17 @@ export function ClinicalCatalogModalHeader({
 				</div>
 				<div className="min-w-0 flex-1">
 					{embedded && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onClose}
 							data-testid="btn-catalog-back-to-protocol"
-							className="md:hidden mb-2 h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] dark:bg-white/5 hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+							className="md:hidden mb-2 h-9 px-3 dark:bg-white/5"
 						>
 							<ArrowLeft className="w-3.5 h-3.5 shrink-0" />
 							<span>Назад к протоколу</span>
-						</button>
+						</DenteButton>
 					)}
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<h3 className="text-sm sm:text-base font-extrabold text-[var(--ink)] leading-tight">
@@ -42,21 +45,23 @@ export function ClinicalCatalogModalHeader({
 							</span>
 						)}
 					</div>
-					<p className="text-[11px] text-[var(--muted)] mt-0.5">
+					<p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
 						Заполнение карты и дневника приёма: жалобы • анамнез • объективно • лечение • рекомендации
 					</p>
 				</div>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onClose}
-				className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg border border-[var(--line)] bg-[var(--paper)] dark:bg-white/5 hover:bg-[var(--paper-soft)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer shrink-0"
+				className="w-8 px-0 dark:bg-white/5 text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
 				aria-label="Закрыть"
 				data-testid="btn-close-protocols-catalog-modal"
 			>
-				<X size={18} />
-			</button>
+				<X className="w-4 h-4 shrink-0" />
+			</DenteButton>
 		</div>
 	);
 }

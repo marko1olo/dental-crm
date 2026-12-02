@@ -1,5 +1,6 @@
 import type React from "react";
 import { RESTORATION_SURFACE_PRESETS } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 interface TherapySurfaceSelectorProps {
 	selectedSurfaces: string[];
@@ -48,20 +49,18 @@ export const TherapySurfaceSelector: React.FC<TherapySurfaceSelectorProps> = ({
 						preset.surfaces.length === selectedSurfaces.length &&
 						preset.surfaces.every((s) => selectedSurfaces.includes(s));
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant={isMatch ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onApplySurfacePreset(preset.surfaces)}
-							className={`min-h-[44px] h-11 px-3.5 rounded-xl text-xs sm:min-h-0 sm:h-8 sm:px-2.5 sm:rounded-md sm:text-[11px] font-mono font-bold border transition cursor-pointer select-none shrink-0 flex items-center justify-center touch-manipulation ${
-								isMatch
-									? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
-							}`}
+							className="min-h-[44px] h-11 sm:h-8 sm:min-h-0 font-mono font-bold"
 							title={preset.descriptionRu}
 							data-testid={`therapy-surf-preset-${preset.id}`}
 						>
 							[{preset.labelRu}]
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -72,19 +71,17 @@ export const TherapySurfaceSelector: React.FC<TherapySurfaceSelectorProps> = ({
 				{individualSurfaces.map((surf) => {
 					const isActive = selectedSurfaces.includes(surf);
 					return (
-						<button
+						<DenteButton
 							key={surf}
 							type="button"
+							variant={isActive ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onToggleSurface(surf)}
-							className={`min-h-[44px] h-11 min-w-[44px] px-3.5 rounded-xl text-xs sm:min-h-0 sm:h-8 sm:min-w-[32px] sm:px-2 sm:rounded-md sm:text-[11px] font-mono font-bold border transition cursor-pointer select-none shrink-0 flex items-center justify-center touch-manipulation ${
-								isActive
-									? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
-							}`}
+							className="min-h-[44px] h-11 sm:h-8 sm:min-h-0 max-md:min-w-[44px] min-w-[32px] px-2 font-mono font-bold"
 							title={`Поверхность ${surf} (нажмите для переключения)`}
 						>
 							{surf}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -6,6 +6,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { triggerHaptic } from "../../../native/mobileBridge";
+import { DenteButton } from "../../ui";
 import type { ChairsideStepItem, ChairsideStepNavProps } from "./types";
 
 export const CHAIRSIDE_STEP_ITEMS: ChairsideStepItem[] = [
@@ -50,9 +51,11 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
             (step.id === "checkout" && billingItemsCount > 0);
 
           return (
-            <button
+            <DenteButton
               key={step.id}
               type="button"
+              variant={isActive ? "primary" : "secondary"}
+              size="sm"
               onClick={() => {
                 triggerHaptic("selection");
                 onStepSelect(step.id);
@@ -63,8 +66,8 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
               data-testid={`${testId}-step-${step.id}`}
             >
               <span className="whitespace-nowrap">{`${step.number}. ${step.label}`}</span>
-              {isCompleted && !isActive && <Check size={11} className="stroke-[2.5] shrink-0" />}
-            </button>
+              {isCompleted && !isActive && <Check className="w-3 h-3 stroke-[2.5] shrink-0" />}
+            </DenteButton>
           );
         })}
       </div>

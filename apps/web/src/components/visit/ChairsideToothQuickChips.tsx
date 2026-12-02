@@ -9,6 +9,7 @@ import { getToothBadgeColor, toAnatomicalToothState } from "./chairsideToothColo
 import { AnatomicalTooth } from "../odontogram/gate0/AnatomicalTooth";
 import { toothDataToGate0Flags } from "../odontogram/gate0/gate0ToothFlagsConverter";
 import type { ToothState } from "../../store/visitStore";
+import { DenteButton } from "../ui";
 
 interface ChairsideToothQuickChipsProps {
 	selectedTeethList: string[];
@@ -25,31 +26,31 @@ export const ChairsideToothQuickChips: React.FC<ChairsideToothQuickChipsProps> =
 }) => {
 	return (
 		<div className="flex flex-wrap items-center gap-1.5">
-			<button
+			<DenteButton
 				type="button"
+				variant={selectedTeethList.length === 0 ? "primary" : "secondary"}
+				size="sm"
 				onClick={onClear}
-				className={`dente-filter-chip min-w-[44px] min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center justify-center ${
-					selectedTeethList.length === 0
-						? "bg-[var(--teal,#0d9488)] text-white border-[var(--teal-strong,#0f766e)] shadow-xs font-bold"
-						: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--teal)]"
+				className={`dente-filter-chip min-w-[44px] min-h-[44px] px-2.5 py-1 ${
+					selectedTeethList.length === 0 ? "font-bold shadow-xs" : "hover:border-[var(--teal)]"
 				}`}
 			>
 				Без зуба
-			</button>
+			</DenteButton>
 			{[11, 16, 21, 26, 31, 36, 41, 46].map((t) => {
 				const active = selectedTeethList.includes(String(t));
 				const state = toothStateByCode[String(t)];
 				const badgeColor = getToothBadgeColor(state);
 				const anatomicalState = toAnatomicalToothState(state);
 				return (
-					<button
+					<DenteButton
 						key={t}
 						type="button"
+						variant={active ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => onToothClick(t)}
-						className={`dente-filter-chip min-w-[44px] min-h-[44px] px-2 py-1 rounded-lg text-xs font-mono font-semibold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-							active
-								? "bg-[var(--teal,#0d9488)] text-white border-[var(--teal-strong,#0f766e)] shadow-xs font-bold"
-								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--teal)]"
+						className={`dente-filter-chip min-w-[44px] min-h-[44px] px-2 py-1 font-mono gap-1.5 ${
+							active ? "font-bold shadow-xs" : "font-semibold hover:border-[var(--teal)]"
 						}`}
 						title={state ? `Зуб ${t} (${state})` : `Зуб ${t}`}
 					>
@@ -65,7 +66,7 @@ export const ChairsideToothQuickChips: React.FC<ChairsideToothQuickChipsProps> =
 						{badgeColor && (
 							<span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: badgeColor }} />
 						)}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

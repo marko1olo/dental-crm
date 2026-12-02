@@ -1,5 +1,6 @@
 import { CheckCircle2, Copy, FileText } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface SomaticPopoverActionsProps {
 	readonly onSyncToDiary: (e?: React.MouseEvent) => void;
@@ -15,41 +16,47 @@ export const SomaticPopoverActions: React.FC<SomaticPopoverActionsProps> = ({
 	return (
 		<div className="flex items-center justify-between gap-1.5 border-t border-[var(--line)] pt-2 flex-wrap">
 			<div className="flex items-center gap-1.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onSyncToDiary}
 					data-testid="btn-somatic-copy-diary"
-					className="secondary-button h-7 px-2 text-xs font-medium flex items-center gap-1 cursor-pointer rounded-md text-sky-700 dark:text-sky-300 border-sky-500/40 hover:bg-sky-50 dark:hover:bg-sky-950/30"
+					className="!h-7 !min-h-[28px] !px-2"
+					leftIcon={<Copy className="w-3 h-3 shrink-0" aria-hidden="true" />}
 					title="Скопировать предупреждения и рекомендации в дневник приёма"
 				>
-					<Copy size={12} className="shrink-0" />
 					<span>В дневник приёма</span>
-				</button>
+				</DenteButton>
 
 				{onOpenAnamnesisModal && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenAnamnesisModal}
 						data-testid="btn-somatic-open-modal"
-						className="secondary-button h-7 px-2 text-xs font-medium flex items-center gap-1 cursor-pointer rounded-md text-[var(--ink)]"
+						className="!h-7 !min-h-[28px] !px-2"
+						leftIcon={<FileText className="w-3 h-3 shrink-0" aria-hidden="true" />}
 						title="Редактировать анкету здоровья пациента"
 					>
-						<FileText size={12} className="shrink-0" />
 						<span>Анкета</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onApplyNorm}
 				data-testid="btn-somatic-confirm-norm"
-				className="secondary-button h-7 px-2 text-xs font-bold flex items-center gap-1 cursor-pointer rounded-md text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+				className="!h-7 !min-h-[28px] !px-2 !text-emerald-700 dark:!text-emerald-300 !border-emerald-500/40"
+				leftIcon={<CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />}
 				title="Патология исключена: зафиксировать норму"
 			>
-				<CheckCircle2 size={12} className="shrink-0" />
 				<span>Норма (патология исключена)</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

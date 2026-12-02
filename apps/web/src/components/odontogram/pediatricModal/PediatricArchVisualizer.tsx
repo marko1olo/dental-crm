@@ -1,5 +1,6 @@
 import React from "react";
 import { Sparkles } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	isPrimaryTooth,
 	type EruptionTimelineAnalysis,
@@ -103,19 +104,20 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 			{/* Big Tactile Action Button */}
 			{onApplyAgeArch && (
 				<div className="pt-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() =>
 							onApplyAgeArch([
 								...timelineAnalysis.expectedUpperArchTeeth,
 								...timelineAnalysis.expectedLowerArchTeeth,
 							])
 						}
-						className="dente-btn dente-btn-secondary w-full min-h-[48px] flex items-center justify-center gap-2.5 px-6 py-3 rounded-2xl text-sm sm:text-base font-bold transition-all cursor-pointer active:scale-[0.98] shadow-2xs"
+						className="w-full min-h-[48px] px-6 py-3 rounded-2xl text-sm sm:text-base font-bold shadow-2xs"
 					>
 						<Sparkles className="w-5 h-5 shrink-0 text-[var(--primary,#0d9488)]" />
 						<span>Применить возрастную формулу ({selectedAge.toFixed(1)} лет) к одонтограмме</span>
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</div>

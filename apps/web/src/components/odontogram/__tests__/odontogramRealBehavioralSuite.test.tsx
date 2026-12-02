@@ -71,7 +71,7 @@ describe("OdontogramModule & QuickActionsBatchOps (React 19)", () => {
 				onFrontalHygiene={() => {}}
 			/>,
 		);
-		const disabledButtons = html.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+		const disabledButtons = html.match(/<button\b[^>]*\sdisabled(?=[\s=>])/gi);
 		assert.equal(
 			disabledButtons,
 			null,

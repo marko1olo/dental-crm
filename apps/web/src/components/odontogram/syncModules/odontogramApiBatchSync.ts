@@ -8,6 +8,7 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import type { ToothData, ToothState } from "../ToothChart";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -48,27 +49,30 @@ function extractServerErrorMessage(rawBody: string): string | null {
 	if (!rawBody || !rawBody.trim()) return null;
 	try {
 		const parsed: unknown = JSON.parse(rawBody);
-		if (!parsed || typeof parsed !== "object") return null;
+		if (!isPlainRecord(parsed)) return null;
 		if (
-			"error" in parsed &&
-			typeof parsed.error === "object" &&
-			parsed.error !== null &&
-			"message" in parsed.error &&
+			isPlainRecord(parsed.error) &&
 			typeof parsed.error.message === "string"
 		) {
 			const msg = parsed.error.message.trim();
 			if (msg) return msg;
 		}
-		if ("message" in parsed && typeof parsed.message === "string" && parsed.message.trim()) {
+		if (typeof parsed.message === "string" && parsed.message.trim()) {
 			return parsed.message.trim();
 		}
-		if ("error" in parsed && typeof parsed.error === "string" && parsed.error.trim()) {
+		if (typeof parsed.error === "string" && parsed.error.trim()) {
 			return parsed.error.trim();
 		}
-	} catch {
-		// Non-JSON error body
+	} catch (err: unknown) {
+		logger.debug("[odontogramApiBatchSync] Error body is non-JSON:", err);
 	}
 	return null;
+}
+
+function isToothBatchOptions(
+	value: readonly string[] | string[] | ToothBatchOptions | undefined,
+): value is ToothBatchOptions {
+	return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
 /**
@@ -84,18 +88,12 @@ export async function sendToothStatesBatch(
 ): Promise<boolean> {
 	if (!patientId || toothNumbers.length === 0) return true;
 
-	const isOptions =
-		surfacesOrOptions &&
-		typeof surfacesOrOptions === "object" &&
-		!Array.isArray(surfacesOrOptions);
-
-	const surfaces = isOptions
-		? (surfacesOrOptions as ToothBatchOptions).surfaces
+	const options = isToothBatchOptions(surfacesOrOptions) ? surfacesOrOptions : undefined;
+	const surfaces = options
+		? options.surfaces
 		: Array.isArray(surfacesOrOptions)
 			? surfacesOrOptions
 			: undefined;
-
-	const options = isOptions ? (surfacesOrOptions as ToothBatchOptions) : undefined;
 
 	const apiPayload: Record<string, unknown> = {
 		toothNumbers,
@@ -219,57 +217,56 @@ export async function flushPendingOdontogramMutations(
 		let failedCount = 0;
 
 		for (const mut of mutations) {
-			const payload = mut.payload as {
-				patientId: string;
-				toothNumber?: number;
-				toothNumbers?: number[];
-				state: ToothState;
-				surfaces?: string[];
-				resorptionStage?: number;
-				mobility?: number;
-				mobilityDegree?: number;
-				isPrimaryPediatric?: boolean;
-				notes?: string;
-				reason?: string;
-				updates?: unknown[];
-			} | undefined;
+			const payload = isPlainRecord(mut.payload) ? mut.payload : null;
+			const payloadPatientId =
+				payload && typeof payload.patientId === "string" ? payload.patientId : "";
 
-			if (!payload || !payload.patientId) {
+			if (!payload || !payloadPatientId) {
 				await removeOfflineMutation(mut.mutationId);
 				continue;
 			}
 
-			if (targetPatientId && payload.patientId !== targetPatientId) {
+			if (targetPatientId && payloadPatientId !== targetPatientId) {
 				continue;
 			}
 
 			const hasUpdates = Array.isArray(payload.updates) && payload.updates.length > 0;
-			const toothNums = payload.toothNumbers || (payload.toothNumber ? [payload.toothNumber] : []);
+			const toothNums = Array.isArray(payload.toothNumbers)
+				? payload.toothNumbers
+				: typeof payload.toothNumber === "number"
+					? [payload.toothNumber]
+					: [];
 			if (!hasUpdates && toothNums.length === 0) {
 				await removeOfflineMutation(mut.mutationId);
 				continue;
 			}
 
+			const payloadSurfaces = Array.isArray(payload.surfaces) ? payload.surfaces : [];
 			const flushBody = hasUpdates
 				? { updates: payload.updates }
 				: {
 						toothNumbers: toothNums,
 						state: payload.state,
-						...(payload.surfaces && payload.surfaces.length > 0 ? { surfaces: payload.surfaces } : {}),
-						...(payload.resorptionStage !== undefined ? { resorptionStage: payload.resorptionStage } : {}),
-						...(payload.mobility !== undefined
+						...(payloadSurfaces.length > 0 ? { surfaces: payloadSurfaces } : {}),
+						...(typeof payload.resorptionStage === "number" ? { resorptionStage: payload.resorptionStage } : {}),
+						...(typeof payload.mobility === "number"
 							? {
 									mobility: payload.mobility,
-									mobilityDegree: payload.mobilityDegree ?? payload.mobility,
+									mobilityDegree:
+										typeof payload.mobilityDegree === "number"
+											? payload.mobilityDegree
+											: payload.mobility,
 								}
 							: {}),
-						...(payload.isPrimaryPediatric !== undefined ? { isPrimaryPediatric: payload.isPrimaryPediatric } : {}),
-						...(payload.notes ? { notes: payload.notes } : {}),
-						...(payload.reason ? { reason: payload.reason } : {}),
+						...(typeof payload.isPrimaryPediatric === "boolean"
+							? { isPrimaryPediatric: payload.isPrimaryPediatric }
+							: {}),
+						...(typeof payload.notes === "string" && payload.notes ? { notes: payload.notes } : {}),
+						...(typeof payload.reason === "string" && payload.reason ? { reason: payload.reason } : {}),
 					};
 
 			try {
-				const res = await fetch(`/api/patients/${payload.patientId}/tooth-states/batch`, {
+				const res = await fetch(`/api/patients/${payloadPatientId}/tooth-states/batch`, {
 					method: "POST",
 					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
@@ -468,22 +465,19 @@ export async function fetchToothStatesFromServer(
 		let data: unknown = null;
 		try {
 			data = rawBody.trim() === "" ? null : JSON.parse(rawBody);
-		} catch {
+		} catch (parseErr: unknown) {
+			logger.warn("[odontogramApiBatchSync] Invalid JSON from server tooth-states endpoint:", parseErr);
 			data = null;
 		}
 
-		const body =
-			typeof data === "object" && data !== null && !Array.isArray(data)
-				? (data as Record<string, unknown>)
-				: null;
-
-		const rawStates: ToothData[] | null = Array.isArray(data)
-			? (data as ToothData[])
+		const body = isPlainRecord(data) ? data : null;
+		const rawArray: unknown[] | null = Array.isArray(data)
+			? data
 			: body
 				? Array.isArray(body.states)
-					? (body.states as ToothData[])
+					? body.states
 					: Array.isArray(body.data)
-						? (body.data as ToothData[])
+						? body.data
 						: Object.keys(body).length === 0 || body.success === true
 							? []
 							: null
@@ -491,23 +485,25 @@ export async function fetchToothStatesFromServer(
 					? []
 					: null;
 
-		const incomingStates: ToothData[] | null = rawStates
-			? rawStates.map((tooth) => {
-					const clin = (tooth.clinicalData ?? {}) as Record<string, unknown>;
+		const isToothDataLike = (v: unknown): v is ToothData =>
+			isPlainRecord(v) && typeof v.toothNumber === "number" && typeof v.state === "string";
+
+		const incomingStates: ToothData[] | null = rawArray
+			? rawArray.filter(isToothDataLike).map((tooth) => {
+					const clin = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : {};
+					const rawResorp = clin.resorptionStage;
 					const resorption =
 						tooth.rootResorptionStage ??
 						tooth.rootResorption ??
-						(typeof clin.resorptionStage === "number"
-							? (clin.resorptionStage as ToothData["rootResorptionStage"])
+						(rawResorp === 0 || rawResorp === 25 || rawResorp === 50 || rawResorp === 75 || rawResorp === 100
+							? rawResorp
 							: undefined);
+					const rawMob = clin.mobility;
+					const rawMobDeg = clin.mobilityDegree;
 					const mobility =
 						tooth.mobility ??
-						(typeof clin.mobility === "number"
-							? (clin.mobility as 0 | 1 | 2 | 3)
-							: undefined) ??
-						(typeof clin.mobilityDegree === "number"
-							? (clin.mobilityDegree as 0 | 1 | 2 | 3)
-							: undefined);
+						(rawMob === 0 || rawMob === 1 || rawMob === 2 || rawMob === 3 ? rawMob : undefined) ??
+						(rawMobDeg === 0 || rawMobDeg === 1 || rawMobDeg === 2 || rawMobDeg === 3 ? rawMobDeg : undefined);
 					return {
 						...tooth,
 						...(resorption !== undefined ? { rootResorptionStage: resorption, rootResorption: resorption } : {}),
@@ -517,8 +513,9 @@ export async function fetchToothStatesFromServer(
 			: null;
 
 		return { states: incomingStates, status, rawBody };
-	} catch (err) {
-		const status = (err as { status?: number })?.status ?? null;
+	} catch (err: unknown) {
+		const rawStatus = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
+		const status = typeof rawStatus === "number" ? rawStatus : null;
 		return { states: null, status, rawBody: String(err) };
 	}
 }

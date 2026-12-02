@@ -6,6 +6,7 @@ import {
 	type WarrantyDefectType,
 	type WarrantyRemediationMaterialItem,
 } from "../../warrantyPresets.js";
+import { DenteButton, DenteInput } from "../../../ui";
 
 export interface WarrantyRemediationFormProps {
 	items: WarrantyItem[];
@@ -29,46 +30,60 @@ export const WarrantyRemediationForm: React.FC<WarrantyRemediationFormProps> = (
 	onActionChange, remediationMaterials, remediationNotes, onNotesChange, onCreateRemediation,
 }) => {
 	return (
-		<div className="warranty-remediation-form-card">
+		<div className="warranty-remediation-form-card space-y-4">
 			<div className="warranty-section-header">
-				<h4><Award size={16} /> 1. Выберите зуб и причину гарантийного обращения:</h4>
+				<h4><Award className="w-4 h-4 shrink-0" strokeWidth={1.75} /> 1. Выберите зуб и причину гарантийного обращения:</h4>
 			</div>
 
-			<div className="warranty-form-group" style={{ marginBottom: "12px" }}>
-				<label className="warranty-label">Зуб / Исходная позиция гарантийного паспорта:</label>
+			<div className="warranty-form-group">
+				<label className="warranty-label">Зуб и исходная позиция гарантийного паспорта:</label>
 				<div className="warranty-remediation-teeth-row">
 					{items.length === 0 ? (
-						<div style={{ color: "var(--ink-2)", fontSize: "12px" }}>
+						<div className="text-xs text-[var(--ink-muted)]">
 							В паспорте нет сохраненных позиций. Выберите зуб в редакторе или введите номер.
 						</div>
 					) : (
-						items.map((it) => (
-							<button
-								key={it.id} type="button"
-								className={`warranty-remediation-tooth-btn ${selectedRemediationTooth === it.toothNumber ? "active" : ""}`}
-								onClick={() => onSelectRemediationTooth(it.toothNumber)}
-							>
-								<strong>Зуб {it.toothNumber}</strong>
-								<span>{it.clinicalWorkTitle}</span>
-							</button>
-						))
+						items.map((it) => {
+							const active = selectedRemediationTooth === it.toothNumber;
+							return (
+								<DenteButton
+									key={it.id}
+									variant="secondary"
+									size="sm"
+									className={`!h-auto !py-2 !px-3 !flex-col !items-start !text-left whitespace-normal ${
+										active ? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs" : ""
+									}`}
+									onClick={() => onSelectRemediationTooth(it.toothNumber)}
+								>
+									<strong>Зуб {it.toothNumber}</strong>
+									<span className="text-xs font-normal text-[var(--ink-muted)]">{it.clinicalWorkTitle}</span>
+								</DenteButton>
+							);
+						})
 					)}
 				</div>
 			</div>
 
-			<div className="warranty-form-group" style={{ marginBottom: "16px" }}>
+			<div className="warranty-form-group">
 				<label className="warranty-label">Причина гарантийного обращения (0 ₽):</label>
 				<div className="warranty-defect-templates-grid">
-					{getAllWarrantyDefectTemplates().map((tmpl) => (
-						<button
-							key={tmpl.defectType} type="button"
-							className={`warranty-defect-btn ${selectedDefectType === tmpl.defectType ? "active" : ""}`}
-							onClick={() => onSelectDefectType(tmpl.defectType)}
-						>
-							<span className="defect-btn-title">{tmpl.shortTitle}</span>
-							<span className="defect-btn-sub">{tmpl.code}</span>
-						</button>
-					))}
+					{getAllWarrantyDefectTemplates().map((tmpl) => {
+						const active = selectedDefectType === tmpl.defectType;
+						return (
+							<DenteButton
+								key={tmpl.defectType}
+								variant="secondary"
+								size="sm"
+								className={`!h-auto !py-2 !px-3 !flex-col !items-start !text-left whitespace-normal ${
+									active ? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs" : ""
+								}`}
+								onClick={() => onSelectDefectType(tmpl.defectType)}
+							>
+								<span className="defect-btn-title">{tmpl.shortTitle}</span>
+								<span className="defect-btn-sub">{tmpl.code}</span>
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 
@@ -83,7 +98,7 @@ export const WarrantyRemediationForm: React.FC<WarrantyRemediationFormProps> = (
 				</div>
 			</div>
 
-			<div className="warranty-form-group" style={{ marginBottom: "16px" }}>
+			<div className="warranty-form-group">
 				<label className="warranty-label">Стоматологические материалы, списываемые со склада по факту:</label>
 				<div className="warranty-materials-pills-list">
 					{remediationMaterials.map((mat, i) => (
@@ -95,20 +110,28 @@ export const WarrantyRemediationForm: React.FC<WarrantyRemediationFormProps> = (
 				</div>
 			</div>
 
-			<div className="warranty-form-group" style={{ marginBottom: "16px" }}>
-				<label className="warranty-label">Клинические примечания врача (опционально):</label>
-				<input type="text" className="warranty-input" value={remediationNotes} onChange={(e) => onNotesChange(e.target.value)} placeholder="Например: Пациент обратился по гарантии..." />
-			</div>
+			<DenteInput
+				label="Клинические примечания врача (опционально)"
+				type="text"
+				value={remediationNotes}
+				onChange={(e) => onNotesChange(e.target.value)}
+				placeholder="Например: Пациент обратился по гарантии..."
+			/>
 
 			<div className="warranty-remediation-action-bar">
 				<div className="warranty-zero-cost-block">
 					<span className="zero-cost-lbl">К оплате пациентом:</span>
 					<strong className="zero-cost-val">0 ₽</strong>
-					<span className="zero-cost-note">Гарантия клиники 100% • Без паролей</span>
+					<span className="zero-cost-note">Гарантия клиники 100%</span>
 				</div>
-				<button type="button" className="warranty-btn-remediation-submit" onClick={onCreateRemediation}>
-					<CheckCircle2 size={18} /> Оформить гарантийную переделку (0 ₽) & Списать материалы
-				</button>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					onClick={onCreateRemediation}
+					leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" strokeWidth={1.75} />}
+				>
+					Оформить гарантийную переделку (0 ₽) и списать материалы
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -108,16 +108,22 @@ export function useOdontogramHydration({
 						showToast("Не удалось загрузить зубную формулу пациента", "error");
 						return;
 					}
-					let data: { success?: boolean; states?: ToothData[] } | null = null;
+					let rawJson: unknown = null;
 					try {
-						data = (await res.json()) as { success?: boolean; states?: ToothData[] } | null;
+						rawJson = await res.json();
 					} catch (parseErr) {
 						clientLogger.warn("Failed to parse tooth states JSON", parseErr, { module: "useOdontogramHydration" });
 					}
-					if (data?.success && Array.isArray(data.states)) {
-						if (data.states.length > 0) {
-							saveStoredTeethData(patientId, data.states);
-							syncStateMap(data.states);
+					const rootObj = typeof rawJson === "object" && rawJson !== null ? rawJson : null;
+					const isSuccess = Boolean(rootObj && "success" in rootObj && rootObj.success);
+					const rawStates = rootObj && "states" in rootObj && Array.isArray(rootObj.states) ? rootObj.states : null;
+					if (isSuccess && rawStates) {
+						const validStates = rawStates.filter(
+							(item): item is ToothData => typeof item === "object" && item !== null && "toothNumber" in item,
+						);
+						if (validStates.length > 0) {
+							saveStoredTeethData(patientId, validStates);
+							syncStateMap(validStates);
 						}
 						fetchSucceeded = true;
 					}

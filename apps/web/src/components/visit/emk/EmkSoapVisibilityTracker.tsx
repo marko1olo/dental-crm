@@ -6,6 +6,7 @@ import {
 	getUnfinishedEndoSnapshot,
 } from "../../../lib/clinicalProtocols";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface EmkSoapVisitNoteLike extends Partial<VisitNoteForm> {
 	readonly treatmentDescription?: string;
@@ -122,21 +123,23 @@ export const EmkSoapVisibilityTracker: React.FC<
 				</span>
 
 				{/* 1. Жалобы (S) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => scrollToSection("emk-complaints-section")}
-					className={`soap-status-chip inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.5 rounded-md text-[10.5px] sm:text-[11px] font-medium transition-colors cursor-pointer border whitespace-nowrap ${
+					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasComplaint
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
-							: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]"
+							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
 					}`}
 					title={visitNoteForm?.complaint || "Жалобы не заполнены"}
 					data-testid="chip-soap-status-complaint"
 				>
 					{hasComplaint ? (
-						<CheckCircle2 size={11} className="text-[var(--success-ink)] shrink-0" />
+						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
 					) : (
-						<Circle size={11} className="text-[var(--muted)] shrink-0 opacity-60" />
+						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
 					)}
 					<span className="font-semibold hidden sm:inline">
 						{hasComplaint ? "Жалобы заполнены" : "Жалобы: нет"}
@@ -144,24 +147,26 @@ export const EmkSoapVisibilityTracker: React.FC<
 					<span className="font-semibold sm:hidden">
 						{hasComplaint ? "Жалобы" : "Жалобы"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* 2. Осмотр (O) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => scrollToSection("emk-objective-status-section")}
-					className={`soap-status-chip inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.5 rounded-md text-[10.5px] sm:text-[11px] font-medium transition-colors cursor-pointer border whitespace-nowrap ${
+					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasObjective
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
-							: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]"
+							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
 					}`}
 					title={visitNoteForm?.objectiveStatus || "Объективный статус не заполнен"}
 					data-testid="chip-soap-status-objective"
 				>
 					{hasObjective ? (
-						<CheckCircle2 size={11} className="text-[var(--success-ink)] shrink-0" />
+						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
 					) : (
-						<Circle size={11} className="text-[var(--muted)] shrink-0 opacity-60" />
+						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
 					)}
 					<span className="font-semibold hidden sm:inline">
 						{hasObjective ? "Осмотр заполнен" : "Осмотр: нет"}
@@ -169,39 +174,43 @@ export const EmkSoapVisibilityTracker: React.FC<
 					<span className="font-semibold sm:hidden">
 						{hasObjective ? "Осмотр" : "Осмотр"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* 3. Диагноз (A) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => scrollToSection("emk-diagnosis-protocol-section")}
-					className={`soap-status-chip inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.5 rounded-md text-[10.5px] sm:text-[11px] font-medium transition-colors cursor-pointer border whitespace-nowrap ${
+					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasDiagnosis
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
-							: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]"
+							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
 					}`}
 					title={visitNoteForm?.diagnosis || "Диагноз не указан"}
 					data-testid="chip-soap-status-diagnosis"
 				>
 					{hasDiagnosis ? (
-						<CheckCircle2 size={11} className="text-[var(--success-ink)] shrink-0" />
+						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
 					) : (
-						<Circle size={11} className="text-[var(--muted)] shrink-0 opacity-60" />
+						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
 					)}
 					<span className="font-semibold hidden sm:inline">Диагноз: {diagnosisText}</span>
 					<span className="font-semibold sm:hidden">
 						{hasDiagnosis ? (diagnosisText.startsWith("K") ? `${diagnosisText.split(" ")[0]}` : "Диагноз") : "Диагноз"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* 4. Лечение (P) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => scrollToSection("emk-treatment-section")}
-					className={`soap-status-chip inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.5 rounded-md text-[10.5px] sm:text-[11px] font-medium transition-colors cursor-pointer border whitespace-nowrap ${
+					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasTreatment
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
-							: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]"
+							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
 					}`}
 					title={
 						treatmentDesc ||
@@ -211,31 +220,33 @@ export const EmkSoapVisibilityTracker: React.FC<
 					data-testid="chip-soap-status-treatment"
 				>
 					{hasTreatment ? (
-						<CheckCircle2 size={11} className="text-[var(--success-ink)] shrink-0" />
+						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
 					) : (
-						<Circle size={11} className="text-[var(--muted)] shrink-0 opacity-60" />
+						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
 					)}
 					<span className="font-semibold hidden sm:inline">Лечение: {treatmentText}</span>
 					<span className="font-semibold sm:hidden">
 						{hasTreatment ? "План" : "План"}
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 
-			{/* Правая часть: Кнопка продолжения эндодонтии + Сводный бейдж готовности Формы 043/у */}
+			{/* Правая часть: Кнопка продолжения эндодонтии + Сводный бейдж готовности */}
 			<div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
 				{showContinueButton && effectiveSnapshot && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={handleContinueClick}
 						data-testid="continue-endo-btn"
-						className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-md text-[10.5px] sm:text-[11px] font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap active:scale-95"
+						className="h-6 min-h-[24px] px-2 sm:px-2.5 rounded-md text-[10.5px] sm:text-[11px] font-bold shadow-xs whitespace-nowrap"
 						title={`Продолжить 2-й этап эндодонтического лечения зуба ${effectiveSnapshot.toothNumber} с визита от ${effectiveSnapshot.date}`}
 					>
-						<RotateCw size={12} className="shrink-0" />
+						<RotateCw className="w-3 h-3 shrink-0" />
 						<span className="hidden sm:inline">Продолжить лечение зуба {effectiveSnapshot.toothNumber} с визита от {effectiveSnapshot.date}</span>
 						<span className="sm:hidden">Зуб {effectiveSnapshot.toothNumber}</span>
-					</button>
+					</DenteButton>
 				)}
 				{activeTooth && (
 					<span className="text-[11px] font-mono text-[var(--muted)] shrink-0 hidden xl:inline">

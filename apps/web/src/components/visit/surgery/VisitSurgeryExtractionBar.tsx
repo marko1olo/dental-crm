@@ -6,6 +6,7 @@ import { triggerHaptic } from "../../../native/mobileBridge";
 import { useExtractionBarState } from "./barModules/useExtractionBarState";
 import { ExtractionComplexitySelector } from "./barModules/ExtractionComplexitySelector";
 import { ExtractionHemostasisSelector } from "./barModules/ExtractionHemostasisSelector";
+import { DenteButton } from "../../ui";
 
 export interface VisitSurgeryExtractionBarProps {
 	readonly effectiveTooth: number;
@@ -51,46 +52,50 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 				</div>
 				<div className="flex items-center gap-2 flex-wrap">
 					{state.isMobile && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => { triggerHaptic("selection"); state.setIsMobileSheetOpen(true); }}
-							className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+							className="max-md:min-h-[44px]"
 							data-testid="btn-open-extraction-mobile-sheet"
 							title="Открыть параметры сложности и гемостаза в Bottom Sheet"
 						>
-							<SlidersHorizontal size={14} />
+							<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 							<span>Шторка параметров</span>
-						</button>
+						</DenteButton>
 					)}
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={state.handleApplyUncomplicatedNorm}
-						className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] flex items-center gap-2 cursor-pointer shadow-xs transition-all touch-manipulation"
+						className="max-md:min-h-[44px]"
 						data-testid="btn-uncomplicated-extraction-norm"
 						title="Физиологическая норма: лунка ушита, Альвожил, гемостаз полный"
 					>
-						<Zap size={14} className="text-amber-300" />
+						<Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
 						<span>Протокол без осложнений: лунка ушита, гемостаз полный</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={state.handleCopyPatientMemo}
-						className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+						className="max-md:min-h-[44px] hover:border-[var(--primary)]"
 						data-testid="btn-copy-post-op-memo"
 						title="Скопировать памятку пациенту для мессенджера"
 					>
-						<MessageSquare size={14} className="text-[var(--primary)]" />
+						<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>Памятка пациенту (WhatsApp)</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={state.handleAddServicesToInvoice}
-						className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+						className="max-md:min-h-[44px]"
 						data-testid="btn-extraction-bar-add-to-invoice"
 						title="Добавить хирургические услуги в смету визита"
 					>
 						<span>В смету</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 			{renderControls()}
@@ -102,14 +107,16 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 				testId="extraction-bottom-sheet"
 				footer={
 					<div className="flex items-center gap-2 w-full">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="lg"
 							onClick={() => { state.handleAddServicesToInvoice(); state.setIsMobileSheetOpen(false); }}
-							className="flex-1 min-h-[48px] py-3 rounded-xl font-semibold text-sm bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs touch-manipulation"
+							className="flex-1 min-h-[48px]"
 							data-testid="btn-mobile-apply-extraction-sheet"
 						>
 							Применить в протокол и смету
-						</button>
+						</DenteButton>
 					</div>
 				}
 			>

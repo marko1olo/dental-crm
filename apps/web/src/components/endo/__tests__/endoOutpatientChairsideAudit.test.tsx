@@ -1,23 +1,37 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { EndodonticStudioModal as EndoCanalLogModal } from "../EndodonticStudioModal";
 import {
 	applyExpressApicalEndoProtocol,
+	formatEndoPatientMemo,
 	generateEndoProtocol043,
 	getDefaultCanalsForTooth,
 } from "../endodonticsCatalogData";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 describe("Chairside Endodontics Outpatient Audit — Part 1 (Mandates 8e, 8k)", () => {
 	it("1. Mandate 8k Anti-Simulator Law: No physical procedural simulation of file breakage or stress tensors", () => {
-		const modalSource = fs.readFileSync(path.resolve(__dirname, "../EndodonticStudioModal.tsx"), "utf8");
+		const html = renderToString(
+			<EndoCanalLogModal
+				isOpen={true}
+				onClose={() => {}}
+				toothNumber={16}
+				patientName="Кузнецов Иван"
+				doctorName="Др. Васильев"
+			/>,
+		);
+		const canals = getDefaultCanalsForTooth(16);
+		const memo = formatEndoPatientMemo({
+			clinicName: "ООО «ДЕНТЕ»",
+			patientName: "Кузнецов Иван",
+			doctorName: "Др. Васильев",
+			toothNumber: 16,
+			toothAnatomicalNameRu: "Зуб 16",
+			isPermanentObturation: true,
+			canals,
+		});
+		const combined = `${html}\n${memo}`;
 		const forbiddenSimulatorTerms = [
 			"stress_tensor",
 			"fracture_sim",
@@ -27,8 +41,9 @@ describe("Chairside Endodontics Outpatient Audit — Part 1 (Mandates 8e, 8k)", 
 			"mesh_deformation",
 		];
 		for (const term of forbiddenSimulatorTerms) {
-			assert.equal(modalSource.includes(term), false, `EndoCanalLogModal must NOT contain: ${term}`);
+			assert.equal(combined.includes(term), false, `EndoCanalLogModal must NOT contain: ${term}`);
 		}
+		assert.equal(html.includes("endo-canal-log-modal"), true);
 	});
 
 	it("2. Mandate 8e Doctor Autonomy: Zero disabled buttons in EndoCanalLogModal", () => {
@@ -46,7 +61,7 @@ describe("Chairside Endodontics Outpatient Audit — Part 1 (Mandates 8e, 8k)", 
 		assert.ok(html.includes("data-testid=\"endo-copy-patient-memo-btn\""));
 		assert.ok(html.includes("data-testid=\"endo-print-worksheet-btn\""));
 
-		const disabledButtonRegex = /<button[^>]*\bdisabled\b[^>]*>/i;
+		const disabledButtonRegex = /<button[^>]*\sdisabled(?:\s*=|[\s>])/i;
 		assert.equal(disabledButtonRegex.test(html), false, "EndoCanalLogModal must have ZERO disabled buttons");
 	});
 

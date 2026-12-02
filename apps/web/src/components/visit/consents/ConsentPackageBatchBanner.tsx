@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, CheckCircle2, Printer, FileText } from "lucide-react";
 import type { ClinicalConsentConfig } from "./visitConsentTypes";
+import { DenteButton } from "../../ui";
 
 export interface ConsentPackageBatchBannerProps {
 	readonly unsignedRequiredItems: readonly ClinicalConsentConfig[];
@@ -44,33 +45,39 @@ export function ConsentPackageBatchBanner({
 					</div>
 				</div>
 				<div className="vct-package-actions">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={onPrintTodayPackage}
 						className="vct-btn vct-btn-primary"
 						title="Сформировать и отправить на печать единый комплекс документов на сегодня"
 					>
-						<Printer size={14} />
+						<Printer className="w-3.5 h-3.5 shrink-0" />
 						<span>Печать пакета на сегодня ({unsignedRequiredItems.length})</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onMarkAllRequiredTodaySigned}
 						className="vct-btn vct-btn-success"
 						title="Отметить: пациент лично подписал бумажный пакет у кресла или на стойке"
 					>
-						<CheckCircle2 size={14} />
+						<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 						<span>Отметить пакет: Подписано на бумаге</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenInformedConsentModal}
 						className="vct-btn vct-btn-secondary"
 						title="Открыть каталог согласий на лечение (печать бланков или подпись на экране при наличии планшета)"
 					>
-						<FileText size={14} />
+						<FileText className="w-3.5 h-3.5 shrink-0" />
 						<span>Бланки / Экран</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		);
@@ -92,15 +99,17 @@ export function ConsentPackageBatchBanner({
 				</div>
 			</div>
 			<div className="vct-package-actions">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onPrintTodayPackage}
 					className="vct-btn vct-btn-secondary"
 					title="Распечатать повторную копию комплекта согласий"
 				>
-					<Printer size={14} />
+					<Printer className="w-3.5 h-3.5 shrink-0" />
 					<span>Повторная печать комплекта</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

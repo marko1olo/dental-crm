@@ -1,6 +1,7 @@
 import { Camera, Columns2, FileText, FolderInput, Plus } from "lucide-react";
 import React from "react";
 import type { DiagnosticTabMode } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface DiagnosticsActionButtonsProps {
 	readonly diagnosticMode: DiagnosticTabMode;
@@ -25,79 +26,91 @@ export function DiagnosticsActionButtons({
 		<div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
 			{/* ЕДИНСТВЕННЫЙ Primary CTA в панели диагностики */}
 			{diagnosticMode === "rvg" && onOpenDirectRvg && (
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onOpenDirectRvg}
 					data-testid="btn-open-direct-rvg-modal"
-					className="diag-btn-teal h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0"
+					className="diag-btn-teal h-7 min-h-[28px] px-2.5 font-semibold shrink-0"
 					title="Прямой захват снимка с датчика визиографа"
 				>
-					<Camera size={14} />
+					<Camera className="w-3.5 h-3.5 shrink-0" />
 					<span>+ Захват с датчика</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{/* Вторичные нейтральные действия: тонкий 1px бордер var(--line), без радуги */}
 			{diagnosticMode === "rvg" && onOpenHotFolder && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenHotFolder}
 					data-testid="btn-open-hot-folder-modal"
-					className="diag-btn h-7 px-2 rounded-lg text-xs font-medium flex items-center gap-1 shrink-0"
+					className="diag-btn h-7 min-h-[28px] px-2 font-medium gap-1 shrink-0"
 					title="Папка автозахвата снимков: автоматический импорт из каталога визиографа"
 				>
-					<FolderInput size={13} className="text-[var(--muted)]" />
+					<FolderInput className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 					<span>Автозахват</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{onOpenComparison && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenComparison}
 					data-testid="btn-compare-visiograph-scans"
-					className="diag-btn h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0"
+					className="diag-btn h-7 min-h-[28px] px-2.5 font-medium shrink-0"
 					title="Сравнение прицельных снимков визиографа До / После лечения (EzDent-i Dual View)"
 				>
-					<Columns2 size={13} className="text-[var(--muted)]" />
+					<Columns2 className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 					<span>Сравнить (До/После)</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{onOpenDicomViewer && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenDicomViewer}
 					data-testid="btn-open-dicom-viewer-modal"
-					className="diag-btn h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1 shrink-0"
+					className="diag-btn h-7 min-h-[28px] px-2.5 font-medium gap-1 shrink-0"
 					title="Открыть просмотрщик DICOM снимков"
 				>
-					<FileText size={13} className="text-[var(--muted)]" />
+					<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 					<span>DICOM</span>
-				</button>
+				</DenteButton>
 			)}
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onOpenReportStudio}
-				className="diag-btn h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1 shrink-0"
+				className="diag-btn h-7 min-h-[28px] px-2.5 font-medium gap-1 shrink-0"
 				data-testid="btn-open-radiology-report-studio"
 				title="Открыть студию радиологического отчёта и печати бланка A4"
 			>
-				<FileText size={13} className="text-[var(--muted)]" />
+				<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Отчёт (A4)</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onOpenRadiologyReferral}
-				className="diag-btn h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1 shrink-0"
+				className="diag-btn h-7 min-h-[28px] px-2.5 font-medium gap-1 shrink-0"
 				data-testid="btn-open-radiology-referral-modal"
 				title="Выписать направление на КЛКТ / ОПТГ / ТРГ"
 			>
-				<Plus size={13} className="text-[var(--muted)]" />
+				<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Направление</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

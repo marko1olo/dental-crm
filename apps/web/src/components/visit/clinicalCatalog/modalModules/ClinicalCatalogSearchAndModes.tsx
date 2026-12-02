@@ -1,4 +1,5 @@
 import { Activity, FileText, Layers, Search, X } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface ClinicalCatalogSearchAndModesProps {
 	searchQuery: string;
@@ -39,48 +40,56 @@ export function ClinicalCatalogSearchAndModes({
 					data-testid="input-search-protocols"
 				/>
 				{searchQuery && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setSearchQuery("")}
-						className="dente-search-clear"
+						className="dente-search-clear w-7 h-7 px-0"
 						aria-label="Очистить поиск"
 					>
-						<X size={14} />
-					</button>
+						<X className="w-3.5 h-3.5 shrink-0" />
+					</DenteButton>
 				)}
 			</div>
 
 			<div className="dente-segmented-bar w-full shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setViewMode("procedures")}
 					className={`dente-segmented-item ${stacked ? "flex-1 justify-center !px-2 !text-xs" : ""} ${viewMode === "procedures" ? "active" : ""}`}
 					title={`Процедуры (${proceduresCount})`}
 					data-testid="btn-view-mode-procedures"
 				>
-					<Layers size={13} className="shrink-0" />
+					<Layers className="w-3.5 h-3.5 shrink-0" />
 					<span>{stacked ? "Процедуры" : `Процедуры (${proceduresCount})`}</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setViewMode("chunks")}
 					className={`dente-segmented-item ${stacked ? "flex-1 justify-center !px-2 !text-xs" : ""} ${viewMode === "chunks" ? "active" : ""}`}
 					title={`Все блоки (${chunksCount})`}
 					data-testid="btn-view-mode-chunks"
 				>
-					<FileText size={13} className="shrink-0" />
+					<FileText className="w-3.5 h-3.5 shrink-0" />
 					<span>{stacked ? "Блоки" : `Все блоки (${chunksCount})`}</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setViewMode("diagnoses")}
 					className={`dente-segmented-item ${stacked ? "flex-1 justify-center !px-2 !text-xs" : ""} ${viewMode === "diagnoses" ? "active" : ""}`}
 					title={`МКБ-10 (${diagnosesCount})`}
 					data-testid="btn-view-mode-diagnoses"
 				>
-					<Activity size={13} className="shrink-0" />
+					<Activity className="w-3.5 h-3.5 shrink-0" />
 					<span>{stacked ? "МКБ-10" : `МКБ-10 (${diagnosesCount})`}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

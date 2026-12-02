@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { SURFACE_CHIPS } from "./radialMenuPresets";
 
 export interface ToothRadialSurfaceBarProps {
@@ -34,24 +35,23 @@ export const ToothRadialSurfaceBar: React.FC<ToothRadialSurfaceBarProps> = ({
 						chip.surfs.length === selectedSurfaces.length &&
 						chip.surfs.every((s) => selectedSurfaces.includes(s));
 					return (
-						<button
+						<DenteButton
 							key={chip.label}
 							type="button"
+							variant={isMatch ? "primary" : "secondary"}
 							onClick={() => {
 								const next = isMatch ? [] : [...chip.surfs];
 								setSelectedSurfaces(next);
 								onSelectSurfaces?.(next);
 							}}
-							className={`${isMobile ? "min-h-[44px] min-w-[44px] text-xs px-3 py-1.5" : "min-h-[26px] text-[11px] px-2 py-0.5"} rounded-md font-mono font-black border transition-all cursor-pointer select-none flex items-center justify-center ${
-								isMatch
-									? "bg-teal-600 text-white border-teal-600 shadow-2xs scale-105"
-									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-hover)]"
+							className={`${isMobile ? "min-h-[44px] min-w-[44px] text-xs px-3 py-1.5 h-auto" : "min-h-[26px] text-[11px] px-2 py-0.5 h-auto"} rounded-md font-mono font-black ${
+								isMatch ? "shadow-2xs scale-105" : ""
 							}`}
 							title={chip.title}
 							data-testid={`${testIdPrefix}-${chip.label.replace("/", "-")}`}
 						>
 							[{chip.label}]
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

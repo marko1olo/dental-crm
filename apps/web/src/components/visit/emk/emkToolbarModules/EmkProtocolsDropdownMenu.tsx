@@ -5,6 +5,7 @@ import { CLINICAL_SOAP_PRESETS } from "../../clinicalSoapPresets";
 import type { ClinicalSoapPreset } from "../../clinicalSoapTypes";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { useDoctorPreferencesStore } from "../../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../../ui";
 
 export interface EmkProtocolsDropdownMenuProps {
 	isOpen: boolean;
@@ -74,20 +75,22 @@ export function EmkProtocolsDropdownMenu({
 						Личные макросы врача
 					</div>
 					{personalMacros.map((macro) => (
-						<button
+						<DenteButton
 							key={macro.id}
 							type="button"
-							data-testid={`btn-doctor-macro-${macro.id}`}
+							variant="ghost"
+							size="sm"
 							onClick={() => {
 								if (onApplySoapPreset) onApplySoapPreset(macro);
 								else applyPresetFallback(macro, updateVisitNoteField);
 								onClose();
 							}}
-							className="w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+							data-testid={`btn-doctor-macro-${macro.id}`}
+							className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						>
 							<Star className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 							<span className="truncate">{macro.title}</span>
-						</button>
+						</DenteButton>
 					))}
 					<div className="h-px bg-[var(--line)] my-1" />
 				</>
@@ -97,44 +100,50 @@ export function EmkProtocolsDropdownMenu({
 				Клинические пространства
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				data-testid="btn-open-perio-chart-toolbar"
 				onClick={() => {
 					emitClinicEvent("studio:open", { studio: { kind: "perio" } });
 					onClose();
 				}}
-				className="w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+				className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 			>
 				<Activity className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Пародонтограмма и скрининг</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				data-testid="btn-open-prescriptions-toolbar"
 				onClick={() => {
 					emitClinicEvent("studio:open", { studio: { kind: "prescriptions" } });
 					onClose();
 				}}
-				className="w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+				className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 			>
 				<Pill className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Выписать рецепт на лекарства</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				data-testid="btn-open-implant-passport-toolbar"
 				onClick={() => {
 					emitClinicEvent("studio:open", { studio: { kind: "surgery", initialTab: "passport" } });
 					onClose();
 				}}
-				className="w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+				className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 			>
 				<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Паспорт имплантата</span>
-			</button>
+			</DenteButton>
 
 			<div className="h-px bg-[var(--line)] my-1" />
 
@@ -143,59 +152,67 @@ export function EmkProtocolsDropdownMenu({
 			</div>
 
 			{onToggleStarProtocols && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					data-testid="btn-toggle-star-protocols-toolbar"
 					onClick={() => {
 						onToggleStarProtocols();
 						onClose();
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--primary)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+					className="w-full justify-start px-2.5 text-[var(--primary)] hover:bg-[var(--paper-soft)]"
 				>
 					<Sparkles className="w-3.5 h-3.5 shrink-0" />
 					<span>Клинические протоколы</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{onOpenConsent && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					data-testid="btn-open-consent-toolbar"
 					onClick={() => {
 						onOpenConsent();
 						onClose();
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+					className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 				>
 					<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 					<span>Согласие пациента</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{onPrintMedicalCard && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					data-testid="btn-print-medical-card-toolbar"
 					onClick={() => {
 						onPrintMedicalCard();
 						onClose();
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+					className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 				>
 					<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 					<span>Печать медицинской карты</span>
-				</button>
+				</DenteButton>
 			)}
 
 			<div className="h-px bg-[var(--line)] my-1" />
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					if (canUndo) handleUndo();
 					onClose();
 				}}
-				className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-between cursor-pointer transition-colors ${
+				className={`w-full justify-between px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)] ${
 					!canUndo ? "opacity-50" : ""
 				}`}
 			>
@@ -204,15 +221,17 @@ export function EmkProtocolsDropdownMenu({
 					<span>Отменить ввод</span>
 				</span>
 				<kbd className="text-[10px] font-mono text-[var(--ink-muted)]">Ctrl+Z</kbd>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					if (canRedo) handleRedo();
 					onClose();
 				}}
-				className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-between cursor-pointer transition-colors ${
+				className={`w-full justify-between px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)] ${
 					!canRedo ? "opacity-50" : ""
 				}`}
 			>
@@ -221,7 +240,7 @@ export function EmkProtocolsDropdownMenu({
 					<span>Вернуть ввод</span>
 				</span>
 				<kbd className="text-[10px] font-mono text-[var(--ink-muted)]">Ctrl+Y</kbd>
-			</button>
+			</DenteButton>
 		</div>,
 		document.body,
 	);

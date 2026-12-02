@@ -5,6 +5,7 @@ import { is3DScanUrl } from "../../lab/LabAttachScanModal";
 import { openCbctPopoutWindow } from "../../../native/desktopBridge";
 import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
 import type { DiagnosticStudy } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface DiagnosticsStudyCardProps {
 	study: DiagnosticStudy;
@@ -101,8 +102,10 @@ export function DiagnosticsStudyCard({
 			<div className="absolute bottom-0 inset-x-0 p-1 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex items-center justify-end text-white text-[9px]">
 				<div className="flex items-center gap-1">
 					{isCbct && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={(e) => {
 								e.stopPropagation();
 								openCbctPopoutWindow({
@@ -112,25 +115,29 @@ export function DiagnosticsStudyCard({
 									title: `3D КТ - ${study.title || "Исследование"}`,
 								});
 							}}
-							className="text-cyan-300 hover:text-white font-semibold flex items-center gap-0.5 transition-colors cursor-pointer"
+							className="w-4 h-4 min-h-0 px-0 text-cyan-300 hover:text-white hover:bg-transparent"
 							title="Открыть на 2-м мониторе (в отдельном окне)"
+							aria-label="Открыть на 2-м мониторе"
 							data-testid={`visit-scan-popout-${study.id}`}
 						>
-							<ExternalLink size={9} />
-						</button>
+							<ExternalLink className="w-2.5 h-2.5 shrink-0" />
+						</DenteButton>
 					)}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onOpenDicom(thumbSrc);
 						}}
-						className="text-zinc-300 hover:text-[var(--teal,#0d9488)] font-semibold flex items-center transition-colors cursor-pointer p-0.5"
+						className="w-4 h-4 min-h-0 px-0 text-zinc-300 hover:text-[var(--teal,#0d9488)] hover:bg-transparent"
 						title="На весь экран / окно"
+						aria-label="На весь экран"
 						data-testid={`visit-scan-maximize-${study.id}`}
 					>
-						<Maximize2 size={9} />
-					</button>
+						<Maximize2 className="w-2.5 h-2.5 shrink-0" />
+					</DenteButton>
 					<span className="text-[var(--teal,#0d9488)] group-hover:text-white transition-colors" title="Открыть во вьюере">
 						<Eye size={9} />
 					</span>
@@ -220,17 +227,20 @@ export function DiagnosticsPhotoCard({
 									: "Макро"
 						: `Фото${photo.toothNumber ? ` #${photo.toothNumber}` : ""}`}
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onRemovePhoto(photo.id);
 					}}
-					className="pointer-events-auto p-1 rounded-md bg-black/70 hover:bg-rose-600 text-rose-300 hover:text-white transition-colors cursor-pointer"
+					className="pointer-events-auto w-6 h-6 min-h-0 px-0 rounded-md bg-black/70 hover:bg-rose-600 text-rose-300 hover:text-white"
 					title="Удалить снимок"
+					aria-label="Удалить снимок"
 				>
-					<Trash2 size={11} />
-				</button>
+					<Trash2 className="w-3 h-3 shrink-0" />
+				</DenteButton>
 			</div>
 			{variant === "gallery" ? (
 				<div className="absolute bottom-0 inset-x-0 p-1 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex items-center justify-end text-white text-[9px]">

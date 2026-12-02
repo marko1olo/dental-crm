@@ -18,6 +18,7 @@ import {
 	type CanonicalClinicalDiagnosis,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { EmkDiaryProtocolSection } from "../emk/EmkDiaryProtocolSection";
 import type {
 	EmkAppliedDiagnosisProtocol,
@@ -148,36 +149,36 @@ export function EmkDiagnosisAndProtocolSection(
 					{quickSsotEntries.map((entry) => {
 						const isSelected = currentDiagnosisText.includes(entry.icd10);
 						return (
-							<button
+							<DenteButton
 								key={entry.id}
 								type="button"
+								variant={isSelected ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => handleSelectSsotDiagnosis(entry)}
-								className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1 ${
-									isSelected
-										? "bg-[var(--teal,#0d9488)] text-white border-[var(--teal,#0d9488)]"
-										: "bg-[var(--paper)] hover:bg-[var(--surface-hover)] text-[var(--ink)] border-[var(--line)]"
-								}`}
+								className="text-[11px]"
 								data-testid={`emk-ssot-diag-${entry.id}`}
 								title={`${entry.icd10} — ${entry.title}`}
 							>
-								{isSelected && <Check size={12} className="shrink-0" />}
+								{isSelected && <Check className="w-3 h-3 shrink-0" />}
 								<span>
 									{entry.icd10} {entry.shortTitle}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 
 					{onOpenTemplatesModal && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onOpenTemplatesModal}
-							className="min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--paper)] hover:bg-[var(--surface-hover)] text-[var(--teal,#0d9488)] border border-[var(--line)] transition-colors cursor-pointer inline-flex items-center gap-1"
+							className="text-[11px] font-bold text-[var(--teal,#0d9488)]"
 							data-testid="btn-open-ssot-protocols-catalog"
 						>
-							<BookOpen size={12} className="shrink-0" />
+							<BookOpen className="w-3 h-3 shrink-0" />
 							<span>Все шаблоны</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

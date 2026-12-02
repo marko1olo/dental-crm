@@ -29,6 +29,7 @@ import {
 	ToothContextDrawer as ToothCardModal,
 	getSuggestedRecallForToothState,
 } from "../../diagnostics/ToothContextDrawer";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import type { ToothData } from "../ToothChart";
 
 interface MockDomNode {
@@ -472,8 +473,9 @@ describe("WAVE 107: 1-Click Treatment Recall Scheduling from ToothCardModal", ()
 			});
 		});
 
-		it("dispatches dente-open-recall-modal CustomEvent when onSetRecall is not provided", async () => {
-			const { doc, dispatchedEvents } = setupMockDom();
+		it("opens recalls studio in useModalOrchestratorStore when onSetRecall is not provided", async () => {
+			useModalOrchestratorStore.getState().closeAll();
+			const { doc } = setupMockDom();
 			const container = doc.createElement("div");
 			doc.body.appendChild(container);
 
@@ -494,21 +496,13 @@ describe("WAVE 107: 1-Click Treatment Recall Scheduling from ToothCardModal", ()
 
 			await clickNode(btn);
 
-			const recallEv = dispatchedEvents.find(
-				(ev) => ev.type === "dente-open-recall-modal",
-			);
-			assert.ok(recallEv, "Must dispatch dente-open-recall-modal CustomEvent");
-			assert.deepStrictEqual(
-				// biome-ignore lint/suspicious/noExplicitAny: event detail check
-				(recallEv as any).detail,
-				{
-					toothNumber: 26,
-					cycleType: "implant_monitoring",
-					monthsOffset: 3,
-				},
-				"Dispatched event detail must match tooth and suggested recall parameters",
+			assert.strictEqual(
+				useModalOrchestratorStore.getState().active?.kind,
+				"recalls",
+				"Must open recalls studio in modalOrchestratorStore",
 			);
 
+			useModalOrchestratorStore.getState().closeAll();
 			await act(async () => {
 				root.unmount();
 			});

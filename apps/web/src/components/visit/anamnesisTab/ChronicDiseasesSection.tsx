@@ -9,6 +9,7 @@ import { Check, HeartPulse, Plus } from "lucide-react";
 import { type PregnancyTrimester, SOMATIC_STOP_FACTORS } from "./types";
 import { SomaticRiskClarifyInputs } from "./SomaticRiskClarifyInputs";
 import { DentalHistorySection } from "./DentalHistorySection";
+import { DenteButton } from "../../ui";
 
 export interface ChronicDiseasesSectionProps {
 	readonly selectedRisks: readonly string[];
@@ -37,9 +38,9 @@ export const ChronicDiseasesSection: React.FC<ChronicDiseasesSectionProps> = ({
 }) => {
 	return (
 		<>
-			<div className="space-y-3 p-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-800/50 border border-[var(--line,#e2e8f0)] dark:border-slate-800">
+			<div className="space-y-3 p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 				<div className="flex items-center justify-between">
-					<label className="text-xs font-bold text-[var(--ink,#0f172a)] dark:text-slate-200 flex items-center gap-2 uppercase tracking-wider">
+					<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-2">
 						<HeartPulse className="w-4 h-4 text-amber-500" />
 						<span>2. Клинические стоп-факторы и соматический статус</span>
 					</label>
@@ -55,9 +56,11 @@ export const ChronicDiseasesSection: React.FC<ChronicDiseasesSectionProps> = ({
 							? "anamnesis-chip--active-danger"
 							: "anamnesis-chip--active-warning";
 						return (
-							<button
+							<DenteButton
 								key={item.id}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => toggleRisk(item.label)}
 								data-testid={`toggle-stop-${item.id}`}
 								title={item.hint}
@@ -65,15 +68,15 @@ export const ChronicDiseasesSection: React.FC<ChronicDiseasesSectionProps> = ({
 							>
 								{isSelected ? (
 									<Check
-										className={`w-3.5 h-3.5 ${
-											item.isCritical ? "text-[#ef4444]" : "text-amber-600 dark:text-amber-400"
+										className={`w-3.5 h-3.5 shrink-0 ${
+											item.isCritical ? "text-[var(--danger)]" : "text-amber-600 dark:text-amber-400"
 										}`}
 									/>
 								) : (
-									<Plus className="w-3.5 h-3.5 text-[var(--muted,#64748b)]" />
+									<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 								)}
 								<span>{item.label}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

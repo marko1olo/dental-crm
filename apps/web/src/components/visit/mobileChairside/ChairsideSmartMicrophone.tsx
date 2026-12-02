@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Mic, MicOff } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { ChairsideSmartMicrophoneProps } from "./types";
 
 export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> = ({
@@ -17,48 +18,58 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
   return (
     <div className="mobile-smart-mic-card" data-testid={`${testId}-smart-mic`}>
       <div className="mobile-smart-mic-header">
-        <button
+        <DenteButton
           type="button"
+          variant={isRecording ? "destructive" : "secondary"}
+          size="lg"
           onClick={onToggleRecording}
           className={`mobile-smart-mic-btn ${
             isRecording ? "is-listening" : "is-idle"
           }`}
           data-testid={`${testId}-mic-toggle-btn`}
         >
-          {isRecording ? <MicOff size={20} /> : <Mic size={20} />}
+          {isRecording ? <MicOff className="w-5 h-5 shrink-0" /> : <Mic className="w-5 h-5 shrink-0" />}
           <span>{isRecording ? "Идет запись диктовки..." : "Голосовая диктовка"}</span>
-        </button>
+        </DenteButton>
       </div>
 
       <div className="mobile-smart-mic-chips">
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           className="mobile-smart-mic-chip"
           onClick={() => onAppendPhrase("Перкуссия безболезненна")}
         >
-          + Перкуссия норм
-        </button>
-        <button
+          Перкуссия норм
+        </DenteButton>
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           className="mobile-smart-mic-chip"
           onClick={() => onAppendPhrase("Анестезия Артикаин 1.7мл")}
         >
-          + Анестезия 1.7мл
-        </button>
-        <button
+          Анестезия 1.7мл
+        </DenteButton>
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           className="mobile-smart-mic-chip"
           onClick={() => onAppendPhrase("Слизистая бледно-розовая, чистая")}
         >
-          + Слизистая норм
-        </button>
-        <button
+          Слизистая норм
+        </DenteButton>
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           className="mobile-smart-mic-chip"
           onClick={() => onAppendPhrase("Пломба световой полимеризации")}
         >
-          + Пломба композит
-        </button>
+          Пломба композит
+        </DenteButton>
       </div>
 
       {recognizedSnippet && (

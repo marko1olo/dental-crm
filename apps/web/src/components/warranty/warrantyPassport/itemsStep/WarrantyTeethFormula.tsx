@@ -11,6 +11,7 @@ import {
 	UPPER_LEFT_TEETH,
 	UPPER_RIGHT_TEETH,
 } from "../constants";
+import { DenteButton, DenteSegmented } from "../../../ui";
 
 export interface WarrantyTeethFormulaProps {
 	selectedTeeth: string[];
@@ -37,15 +38,22 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 		const isSel = selectedTeeth.some((st) => st.replace(".", "") === cleanTooth);
 		const hasW = items.some((it) => it.toothNumber.replace(".", "") === cleanTooth);
 		return (
-			<button
+			<DenteButton
 				key={cleanTooth}
-				type="button"
-				className={`warranty-tooth-chip ${isSel ? "selected" : ""} ${hasW ? "has-work" : ""}`}
+				variant={isSel ? "secondary" : "ghost"}
+				size="sm"
+				className={`!px-1.5 !min-w-[34px] max-md:!min-w-[44px] max-md:!min-h-[44px] font-mono tabular-nums ${
+					isSel
+						? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs text-[var(--ink)]"
+						: hasW
+							? "border border-[var(--primary)]/40 text-[var(--primary)]"
+							: "border border-[var(--line)]"
+				}`}
 				onClick={() => onToggleTooth(cleanTooth)}
 				title={`Зуб ${cleanTooth}`}
 			>
 				{cleanTooth}
-			</button>
+			</DenteButton>
 		);
 	};
 
@@ -63,31 +71,16 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 						1. Зубы в гарантийном паспорте (FDI):
 					</h4>
 				</div>
-				<div style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "2px", borderRadius: "8px", border: "1px solid var(--line)", background: "var(--paper-soft)", fontSize: "0.75rem" }}>
-					<button
-						type="button"
-						onClick={() => setDentition("permanent")}
-						className={`px-2.5 py-1 rounded-md font-medium transition-all ${
-							dentition === "permanent"
-								? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						Постоянные (11–48)
-					</button>
-					<button
-						type="button"
-						onClick={() => setDentition("deciduous")}
-						className={`px-2.5 py-1 rounded-md font-medium transition-all flex items-center gap-1 ${
-							dentition === "deciduous"
-								? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						<Baby size={13} />
-						Молочные (51–85)
-					</button>
-				</div>
+				<DenteSegmented<"permanent" | "deciduous">
+					ariaLabel="Выбор прикуса"
+					size="sm"
+					value={dentition}
+					onChange={setDentition}
+					options={[
+						{ value: "permanent", label: "Постоянные (11–48)" },
+						{ value: "deciduous", label: "Молочные (51–85)", icon: <Baby className="w-3.5 h-3.5" strokeWidth={1.75} /> },
+					]}
+				/>
 				<span className="warranty-label truncate min-w-0">
 					Выбрано: {selectedTeeth.length > 0 ? selectedTeeth.map((st) => st.replace(".", "")).join(", ") : "нет"}
 				</span>

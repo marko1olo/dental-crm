@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import {
 	type PatientClinicalSafetyProfile,
@@ -63,7 +64,11 @@ export function useSomaticCardState(props: SomaticAnamnesisCardProps) {
 
 	const handleSyncToDiary = useCallback(() => {
 		if (onSyncToDiary) onSyncToDiary(diaryText);
-		navigator.clipboard?.writeText?.(diaryText).catch(() => {});
+		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+			navigator.clipboard.writeText(diaryText).catch((err: unknown) => {
+				clientLogger.warn("[useSomaticCardState] Clipboard writeText failed", err);
+			});
+		}
 		showToast("Запись перенесена в дневник приёма", "success", 3000);
 	}, [diaryText, onSyncToDiary]);
 

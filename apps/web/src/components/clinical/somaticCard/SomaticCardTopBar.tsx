@@ -1,6 +1,7 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import React from "react";
 import type { PatientSafetyEvaluationResult } from "../../patients/safetyMath";
+import { DenteButton } from "../../ui";
 
 export interface SomaticCardTopBarProps {
 	readonly isNorm: boolean;
@@ -39,17 +40,17 @@ export const SomaticCardTopBar: React.FC<SomaticCardTopBarProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onApplyNorm}
-					className="inline-flex items-center justify-center gap-2 px-3.5 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] rounded-xl font-medium text-sm bg-[var(--success)] hover:bg-[var(--success)]/90 text-white shadow-xs transition-all cursor-pointer active:scale-98 select-none shrink-0"
 					data-testid="mark-somatic-norm-btn"
+					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--success)]" aria-hidden="true" />}
 					title="Соматически здоров, без отягощенного анамнеза (физиологическая норма)"
 					aria-label="Физиологическая норма"
 				>
-					<ShieldCheck className="w-4 h-4 shrink-0" />
-					<span>Соматически здоров / норма</span>
-				</button>
+					<span>Соматически здоров (норма)</span>
+				</DenteButton>
 			</div>
 		</div>
 	);

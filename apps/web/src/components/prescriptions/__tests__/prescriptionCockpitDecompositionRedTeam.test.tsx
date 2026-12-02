@@ -87,8 +87,9 @@ describe("Red Team Inquisition: Prescription Cockpit Live Render & Closed States
 				onSelectPreset: () => {},
 			}),
 		);
+		const decodedFullHtml = fullHtml.replace(/&amp;/g, "&");
 		for (const preset of DENTAL_FAST_PRESCRIPTION_SETS) {
-			assert.ok(fullHtml.includes(preset.label));
+			assert.ok(decodedFullHtml.includes(preset.label));
 		}
 	});
 });

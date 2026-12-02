@@ -8,6 +8,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { Calendar, Check, Clock, History, Loader2, X } from "lucide-react";
 import { formatKopecksToRub } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import {
 	formatSlotChipLabel,
 	type NextFreeSlotCandidate,
@@ -41,7 +42,8 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 		};
 		updatePos();
 		const handleOutside = (e: MouseEvent) => {
-			const target = e.target as Node;
+			const target = e.target;
+			if (!(target instanceof Node)) return;
 			if (
 				popoverRef.current && !popoverRef.current.contains(target) &&
 				buttonRef.current && !buttonRef.current.contains(target)
@@ -76,14 +78,16 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 		>
 			<div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--line)]">
 				<span className="text-xs font-semibold text-[var(--ink)]">Прошлые приёмы пациента</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setIsOpen(false)}
-					className="w-6 h-6 rounded-md inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть список прошлых приёмов"
 				>
 					<X className="w-3.5 h-3.5 shrink-0" />
-				</button>
+				</DenteButton>
 			</div>
 			<div className="flex flex-col gap-2 max-h-72 overflow-y-auto">
 				{recentVisits.map((visit) => {
@@ -126,18 +130,20 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 									))}
 								</div>
 							)}
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="sm"
 								onClick={() => {
 									onCopyRecentVisit(visit);
 									setIsOpen(false);
 								}}
 								data-testid={`btn-apply-recent-visit-${visit.id}`}
-								className="mt-1 h-8 px-2.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-white hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-1.5 cursor-pointer"
+								className="mt-1"
 							>
 								<Check className="w-3.5 h-3.5 shrink-0" />
 								<span>Перенести в текущий приём</span>
-							</button>
+							</DenteButton>
 						</div>
 					);
 				})}
@@ -147,18 +153,20 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 
 	return (
 		<>
-			<button
+			<DenteButton
 				ref={buttonRef}
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setIsOpen((prev) => !prev)}
 				data-testid="btn-copy-recent-visit"
-				className="secondary-button h-[28px] px-2.5 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+				className="h-7 px-2.5"
 				title="Скопировать жалобы, диагноз и услуги из последнего приёма"
 			>
 				<History className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 				<span className="hidden md:inline">Как в прошлый раз</span>
 				<span className="md:hidden">Прошлый приём</span>
-			</button>
+			</DenteButton>
 			{typeof document !== "undefined" && popoverContent
 				? createPortal(popoverContent, document.body)
 				: popoverContent}
@@ -198,7 +206,8 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 		};
 		updatePos();
 		const handleOutside = (e: MouseEvent) => {
-			const target = e.target as Node;
+			const target = e.target;
+			if (!(target instanceof Node)) return;
 			if (
 				popoverRef.current && !popoverRef.current.contains(target) &&
 				buttonRef.current && !buttonRef.current.contains(target)
@@ -236,14 +245,16 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 		>
 			<div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--line)]">
 				<span className="text-xs font-semibold text-[var(--ink)]">Свободные окна для записи</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setIsOpen(false)}
-					className="w-6 h-6 rounded-md inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть список свободных окон"
 				>
 					<X className="w-3.5 h-3.5 shrink-0" />
-				</button>
+				</DenteButton>
 			</div>
 			{isLoadingSlots ? (
 				<div className="py-4 flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
@@ -260,17 +271,19 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 						const slotKey = `${slot.offsetDays}-${slot.startsAt}`;
 						const isBooking = bookingSlotKey === slotKey;
 						return (
-							<button
+							<DenteButton
 								key={slotKey}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={async () => {
 									await onBookSlot(slot);
 									setIsOpen(false);
 								}}
 								data-testid={`followup-slot-chip-${slot.offsetDays}`}
-								className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
+								className="h-auto min-h-[38px] px-2.5 py-1.5 justify-between text-left hover:border-[var(--primary)]"
 							>
-								<div className="flex items-center gap-2 min-w-0">
+								<span className="flex items-center gap-2 min-w-0">
 									{isBooking ? (
 										<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[var(--primary)]" />
 									) : (
@@ -279,13 +292,13 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 									<span className="text-xs font-medium text-[var(--ink)] truncate">
 										{formatSlotChipLabel(slot)}
 									</span>
-								</div>
+								</span>
 								{slot.chairName && (
 									<span className="text-[11px] text-[var(--ink-muted)] shrink-0">
 										{slot.chairName}
 									</span>
 								)}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -295,18 +308,20 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 
 	return (
 		<>
-			<button
+			<DenteButton
 				ref={buttonRef}
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={handleToggle}
-				className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium rounded-lg px-2.5 py-1 text-xs shadow-2xs hover:bg-[var(--paper-soft)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+				className="h-7 px-2.5"
 				data-testid="btn-schedule-next-stage"
 				title="Выбрать ближайшее свободное окно для повторного визита"
 			>
 				<Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 				<span className="hidden sm:inline">След. визит</span>
 				<span className="sm:hidden">Окна</span>
-			</button>
+			</DenteButton>
 			{typeof document !== "undefined" && popoverContent
 				? createPortal(popoverContent, document.body)
 				: popoverContent}
@@ -333,12 +348,13 @@ export const EmkInlineFollowupChips: React.FC<EmkInlineFollowupChipsProps> = ({
 				const slotKey = `${slot.offsetDays}-${slot.startsAt}`;
 				const isBooking = bookingSlotKey === slotKey;
 				return (
-					<button
+					<DenteButton
 						key={slotKey}
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => void onBookSlot(slot)}
 						data-testid={`completion-slot-chip-${slot.offsetDays}`}
-						className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
 					>
 						{isBooking ? (
 							<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" />
@@ -346,7 +362,7 @@ export const EmkInlineFollowupChips: React.FC<EmkInlineFollowupChipsProps> = ({
 							<Calendar className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						)}
 						<span>{formatSlotChipLabel(slot)}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

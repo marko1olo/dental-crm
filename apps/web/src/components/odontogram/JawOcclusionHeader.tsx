@@ -1,5 +1,6 @@
 import React from "react";
 import { Compass, X, Zap } from "lucide-react";
+import { DenteButton } from "../ui";
 
 export interface JawOcclusionHeaderProps {
 	readonly targetLabelRu: string;
@@ -29,27 +30,30 @@ export const JawOcclusionHeader: React.FC<JawOcclusionHeaderProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onApplyNorm}
-					className="dente-btn dente-btn-secondary min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] transition-all cursor-pointer shadow-xs flex items-center gap-1.5 active:scale-95 touch-manipulation"
 					title="Физиологическая норма (ортогнатический прикус)"
 					data-testid="jaw-1click-norm-btn"
 				>
-					<Zap size={14} className="text-[var(--teal,#0d9488)]" />
+					<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					<span>Физиологическая норма</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="min-w-[44px] min-h-[44px] sm:min-h-[36px] w-9 h-9 rounded-xl bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)] flex items-center justify-center transition-all cursor-pointer shrink-0 border border-[var(--line,#e2e8f0)]"
+					className="!px-2 shrink-0"
 					title="Закрыть (Esc)"
 					aria-label="Закрыть"
 					data-testid="jaw-modal-close-btn"
 				>
-					<X size={18} />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 		</div>
 	);

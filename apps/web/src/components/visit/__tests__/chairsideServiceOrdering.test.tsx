@@ -254,7 +254,7 @@ describe("Wave 47: Chairside Service Ordering & Fast Catalog Search (Mandates 8e
 			assert.ok(buttonMatches.length > 0, "Buttons must be present");
 			for (const btn of buttonMatches) {
 				assert.strictEqual(
-					btn.includes("disabled"),
+					/\sdisabled(?==|[\s>])/i.test(btn),
 					false,
 					"Button must NOT be disabled on chairside hot-path: " + btn,
 				);

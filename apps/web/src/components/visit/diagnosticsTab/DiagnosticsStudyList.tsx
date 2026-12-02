@@ -3,6 +3,7 @@ import React from "react";
 import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
 import { DiagnosticsPhotoCard, DiagnosticsStudyCard } from "./DiagnosticsStudyCard";
 import type { DiagnosticStudy } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface DiagnosticsStudyListProps {
 	patientStudies: DiagnosticStudy[];
@@ -54,15 +55,17 @@ export function DiagnosticsStudyList({
 						<Camera size={13} className="text-[var(--muted)] opacity-60 shrink-0" />
 						<span className="text-[var(--muted)]">Нет прикрепленных снимков к приёму</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onQuickAdd || onOpenPhotoProtocol}
-						className="h-6 px-2 rounded text-[11px] font-semibold text-[var(--teal)] hover:bg-[var(--teal)]/10 border border-[var(--teal)]/30 transition-colors cursor-pointer flex items-center gap-1"
+						className="h-6 min-h-[24px] px-2 text-[11px] font-semibold text-[var(--teal)] hover:bg-[var(--teal)]/10 border-[var(--teal)]/30"
 						title="Добавить снимок или фото"
 					>
-						<Plus size={11} />
+						<Plus className="w-3 h-3 shrink-0" />
 						<span>Добавить</span>
-					</button>
+					</DenteButton>
 				</div>
 			) : (
 				<div
@@ -92,14 +95,17 @@ export function DiagnosticsStudyList({
 						/>
 					))}
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onQuickAdd || onOpenPhotoProtocol}
-						className="h-[42px] w-[32px] rounded-lg border border-dashed border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--teal)] transition-colors flex items-center justify-center shrink-0 cursor-pointer shadow-2xs"
+						className="h-[42px] w-[32px] px-0 border-dashed text-[var(--ink-muted)] hover:text-[var(--teal)] hover:border-[var(--teal)] shrink-0 shadow-2xs"
 						title="Добавить снимок или фотопротокол"
+						aria-label="Добавить снимок или фотопротокол"
 					>
-						<Plus size={13} />
-					</button>
+						<Plus className="w-3.5 h-3.5 shrink-0" />
+					</DenteButton>
 				</div>
 			)}
 		</div>

@@ -1,6 +1,7 @@
 import { Check, Pill } from "lucide-react";
 import React from "react";
 import type { PatientClinicalSafetyProfile } from "../../patients/safetyMath";
+import { DenteButton } from "../../ui";
 
 export interface SomaticAllergiesSectionProps {
 	readonly profile: PatientClinicalSafetyProfile;
@@ -45,12 +46,14 @@ export const SomaticAllergiesSection: React.FC<SomaticAllergiesSectionProps> = (
 					const checkBg = "bg-[var(--danger)] border-[var(--danger)]";
 
 					return (
-						<button
+						<DenteButton
 							key={item.key}
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid={item.testId}
 							onClick={() => onToggle(item.key)}
-							className={`flex items-center min-w-0 gap-2 p-2 sm:p-2.5 min-h-[44px] sm:min-h-[36px] rounded-xl border text-xs font-medium text-left transition-all cursor-pointer ${
+							className={`!w-full !justify-start min-w-0 gap-2 !px-2.5 !text-xs font-medium text-left ${
 								isActive ? activeBg : inactiveBg
 							}`}
 							title={item.title}
@@ -63,7 +66,7 @@ export const SomaticAllergiesSection: React.FC<SomaticAllergiesSectionProps> = (
 								{isActive ? <Check className="w-3 h-3" /> : null}
 							</div>
 							<span className="truncate min-w-0">{item.label}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

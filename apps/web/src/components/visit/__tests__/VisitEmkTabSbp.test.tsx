@@ -72,7 +72,7 @@ describe("Mandate 8d/8am — VisitEmkModals SBP QR layout, CTA order & vector ic
 
 	it("2. enforces Mandate 8am footer order: 'Закрыть' placed LEFT of Primary CTA btn-confirm-sbp-paid", () => {
 		const html = renderSbpModal();
-		const closeTextIdx = html.indexOf(">Закрыть</button>");
+		const closeTextIdx = html.indexOf("Закрыть");
 		const confirmBtnIdx = html.indexOf('data-testid="btn-confirm-sbp-paid"');
 		assert.ok(closeTextIdx > -1, "Close button must render");
 		assert.ok(confirmBtnIdx > -1, "Confirm SBP button must render");

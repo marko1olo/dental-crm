@@ -15,6 +15,7 @@ import {
 	ShieldAlert,
 } from "lucide-react";
 import { getSomaticBadgeInfo } from "../../../utils/somaticNorm";
+import { DenteButton } from "../../ui";
 import type { Appointment } from "@dental/shared";
 import type { IntakeDoctorInfo, IntakePatientExtended } from "./intakeCockpitTypes";
 
@@ -154,7 +155,7 @@ export function IntakeQueueListColumn({
 				</div>
 
 				<div
-					className="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] self-start sm:self-auto"
+					className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] self-start sm:self-auto"
 					role="tablist"
 				>
 					{[
@@ -166,22 +167,24 @@ export function IntakeQueueListColumn({
 					].map((tab) => {
 						const isActive = queueFilter === tab.id;
 						return (
-							<button
+							<DenteButton
 								key={tab.id}
 								type="button"
 								role="tab"
+								variant="ghost"
+								size="sm"
 								aria-selected={isActive}
 								onClick={() =>
 									setQueueFilter(tab.id as "all" | "waiting" | "my_doctor")
 								}
-								className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer border ${
+								className={`h-7 px-3 ${
 									isActive
-										? "bg-[var(--paper)] text-[var(--teal)] border-[var(--line)] shadow-xs font-bold"
-										: "text-[var(--muted)] hover:text-[var(--ink)] border-transparent hover:bg-[var(--surface-hover)]"
+										? "bg-[var(--paper)] text-[var(--teal)] shadow-xs font-bold"
+										: "text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								{tab.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -282,10 +285,10 @@ export function IntakeQueueListColumn({
 								</div>
 
 								<div className="flex items-center justify-end gap-2 shrink-0">
-									<button
+									<DenteButton
 										type="button"
+										variant="primary"
 										onClick={() => onSelectPatient(apt.patientId || "", apt.id)}
-										className="primary-button min-h-[36px] h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
 										data-testid={`btn-start-visit-apt-${apt.id}`}
 									>
 										<span>
@@ -293,8 +296,8 @@ export function IntakeQueueListColumn({
 												? "Вернуться в приём"
 												: "Начать приём"}
 										</span>
-										<ArrowRight size={14} className="shrink-0" />
-									</button>
+										<ArrowRight className="w-4 h-4 shrink-0" />
+									</DenteButton>
 								</div>
 							</div>
 						);

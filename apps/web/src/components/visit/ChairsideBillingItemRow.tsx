@@ -11,6 +11,7 @@ import { ChairsidePriceEditor } from "./ChairsidePriceEditor.js";
 import { ChairsideServiceHeader } from "./ChairsideServiceHeader.js";
 import type { VisitBillingServiceItem } from "./visitBillingTypes.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { DenteButton } from "../ui";
 
 export * from "./chairsideBomMaterials.js";
 
@@ -60,26 +61,30 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 				<div className="min-w-0 flex-1 space-y-1">
 					<ChairsideServiceHeader item={item} index={index} />
 					<div className="flex items-center gap-2 pt-0.5 flex-wrap">
-						<button
+						<DenteButton
 							type="button"
+							variant={item.isWarranty ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onToggleWarranty(item.id)}
 							title="Оформить по 100% гарантии (0 ₽)"
-							className={`min-h-[28px] sm:h-7 px-2.5 rounded-md text-xs font-bold cursor-pointer transition-all flex items-center gap-1 ${item.isWarranty ? "bg-emerald-600 text-white shadow-2xs" : "bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:border-emerald-400 text-emerald-700 dark:text-emerald-300"}`}
+							className={`h-7 px-2.5 text-xs font-bold ${item.isWarranty ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "hover:border-emerald-400 text-emerald-700 dark:text-emerald-300"}`}
 							data-testid={`btn-warranty-toggle-${item.id}`}
 						>
-							<ShieldCheck size={12} />
+							<ShieldCheck className="w-3 h-3 shrink-0" />
 							<span>{item.isWarranty ? "Гарантия 100% (0 ₽)" : "По гарантии"}</span>
-						</button>
+						</DenteButton>
 						{(item.labOrderNumber || item.code804n?.startsWith("A16.07.004")) && (
-							<button
+							<DenteButton
 								type="button"
+								variant={isFittingDone ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => setIsFittingDone((p) => !p)}
-								className={`min-h-[28px] sm:h-7 px-2.5 rounded-md text-xs font-bold cursor-pointer transition-all flex items-center gap-1 ${isFittingDone ? "bg-emerald-600 text-white shadow-2xs" : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100"}`}
+								className={`h-7 px-2.5 text-xs font-bold ${isFittingDone ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100"}`}
 								data-testid={`chairside-confirm-fitting-btn-${item.id}`}
 							>
-								<Check size={12} />
+								<Check className="w-3 h-3 shrink-0" />
 								<span>{isFittingDone ? "✓ Примерка выполнена" : "Подтвердить примерку"}</span>
-							</button>
+							</DenteButton>
 						)}
 						{item.labCostRub != null && item.labCostRub > 0 && (
 							<span
@@ -99,18 +104,20 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 					<div className="w-20 sm:w-24 text-right">
 						{item.isWarranty || isWarranty100 ? (
 							<div className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">0 ₽<div className="text-xs font-normal text-emerald-700 dark:text-emerald-500">Гарантия</div></div>
-						) : <div className="text-xs font-bold font-mono text-[var(--ink,#0f172a)]">{rowDueRub.toLocaleString("ru-RU")} ₽</div>}
+						) : <div className="text-xs font-bold font-mono text-[var(--ink)]">{rowDueRub.toLocaleString("ru-RU")} ₽</div>}
 					</div>
 					{!readOnly && (
-						<button
+						<DenteButton
 							type="button"
+							variant="destructive-ghost"
+							size="sm"
 							onClick={handleRemove}
 							title="Удалить услугу из визита"
-							className="w-7 h-7 rounded-lg text-[var(--muted,#64748b)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer transition-colors"
+							className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
 							data-testid={`btn-remove-service-${item.id}`}
 						>
-							<Trash2 size={14} />
-						</button>
+							<Trash2 className="w-3.5 h-3.5 shrink-0" />
+						</DenteButton>
 					)}
 				</div>
 			</div>

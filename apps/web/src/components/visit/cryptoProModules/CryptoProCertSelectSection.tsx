@@ -1,6 +1,7 @@
 import { AlertCircle, ExternalLink } from "lucide-react";
 import type { CertificateInfo } from "../../../lib/cryptopro";
 import { CRYPTO_SIGNING_UNAVAILABLE_TEXT } from "./cryptoProSigningTypes";
+import { DenteButton } from "../../ui";
 
 export interface CryptoProCertSelectSectionProps {
 	cryptoSigningUnavailable: boolean;
@@ -86,14 +87,16 @@ export function CryptoProCertSelectSection({
 						</p>
 					</div>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={loadCertificates}
 					disabled={isLoadingCerts || lockInProgress}
-					className="mt-2 text-xs text-[var(--primary)] hover:underline disabled:opacity-60 cursor-pointer"
+					className="mt-2 h-7 min-h-[28px] px-1 text-xs text-[var(--primary)] hover:underline"
 				>
 					{isLoadingCerts ? "Обновляю…" : "Обновить список"}
-				</button>
+				</DenteButton>
 			</div>
 			{needsTokenPin && (
 				<div>

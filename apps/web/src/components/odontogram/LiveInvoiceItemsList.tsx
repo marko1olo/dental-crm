@@ -1,5 +1,6 @@
 import { Calculator } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui";
 import { LiveInvoiceItemRow } from "./LiveInvoiceItemRow";
 import type { LiveInvoiceItem } from "./odontogramLiveInvoiceCalculations";
 
@@ -57,20 +58,22 @@ export const LiveInvoiceItemsList: React.FC<LiveInvoiceItemsListProps> = ({
 						Показано {visibleBaseItems.length} из {baseItems.length} позиций
 					</span>
 					<div className="flex items-center gap-1.5">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onSetVisibleItemsLimit((prev) => prev + 30)}
-							className="px-2.5 py-1 rounded bg-cyan-600 text-white font-medium hover:bg-cyan-700 transition-colors cursor-pointer"
 						>
 							Загрузить ещё 30
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onSetVisibleItemsLimit(baseItems.length)}
-							className="px-2 py-1 rounded bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] font-medium border border-[var(--border,#cbd5e1)] hover:bg-[var(--paper-soft,#f8fafc)] transition-colors cursor-pointer"
 						>
 							Все ({baseItems.length})
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

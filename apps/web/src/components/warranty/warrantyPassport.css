@@ -15,10 +15,10 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 
 /* --- 1. LAYOUT & MODAL STRUCTURE --- */
 .warranty-modal-overlay {
-	position: fixed; inset: 0; z-index: 100005 !important;
-	background: rgba(15, 23, 42, 0.78);
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
+	position: fixed; inset: 0; z-index: 50;
+	background: rgba(0, 0, 0, 0.5);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
 	display: flex; align-items: center; justify-content: center;
 	padding: 16px;
 	animation: warrantyFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -32,9 +32,9 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 
 .warranty-modal-window {
 	position: relative; z-index: 10;
-	background: var(--paper-strong, var(--paper, #ffffff));
-	color: var(--ink, #0f172a);
-	border: 1px solid var(--line-strong, var(--line, #e2e8f0));
+	background: var(--paper-strong, var(--paper));
+	color: var(--ink);
+	border: 1px solid var(--line-strong, var(--line));
 	border-radius: 14px;
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
 	width: 100%; max-width: 1140px;
@@ -45,9 +45,9 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 
 .dark .warranty-modal-window,
 [data-theme="dark"] .warranty-modal-window {
-	background: var(--paper-strong, var(--paper, #0f172a));
-	color: var(--ink, #f8fafc);
-	border-color: var(--line-strong, var(--line, #334155));
+	background: var(--paper-strong, var(--paper));
+	color: var(--ink);
+	border-color: var(--line-strong, var(--line));
 }
 
 .warranty-tabs-bar {
@@ -659,7 +659,7 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 
 .warranty-share-popover {
 	position: absolute; bottom: calc(100% + 8px); right: 0;
-	z-index: 10000; min-width: 260px;
+	z-index: 40; min-width: 260px;
 	background: var(--paper-strong, var(--paper));
 	border: 1px solid var(--line-strong, var(--line));
 	border-radius: 8px;

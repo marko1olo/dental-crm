@@ -1,4 +1,5 @@
 import { Printer, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface CryptoProModalHeaderAndDraftProps {
 	lockInProgress: boolean;
@@ -24,20 +25,22 @@ export function CryptoProModalHeaderAndDraft({
 				<ShieldCheck className="w-6 h-6 text-[var(--teal,var(--brand-primary))]" />
 				Подписание дневника
 			</h3>
-			<p className="text-[var(--muted)] text-sm mb-4">
+			<p className="text-[var(--ink-muted)] text-sm mb-4">
 				После подписания запись защищается от случайных правок. При необходимости исправления вносятся через «Исправленному верить».
 			</p>
 			<div className="mb-4">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					disabled={lockInProgress}
 					onClick={handlePrint}
-					className="w-full py-2.5 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors min-h-[44px]"
+					className="w-full rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] font-semibold min-h-[44px]"
 					title="Распечатать карту или протокол приёма со штампом черновика для бумажной подписи"
 				>
-					<Printer className="w-4 h-4 text-[var(--teal,var(--brand-primary))]" />
+					<Printer className="w-4 h-4 shrink-0 text-[var(--teal,var(--brand-primary))]" />
 					<span>Печать протокола (черновик со штампом врача)</span>
-				</button>
+				</DenteButton>
 			</div>
 		</>
 	);

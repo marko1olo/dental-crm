@@ -6,6 +6,7 @@
 
 import React from "react";
 import { Trash2 } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { DentalOutpatientDrug } from "../prescriptionCatalogData";
 
 export interface PrescriptionActiveItemsListProps {
@@ -32,14 +33,16 @@ export const PrescriptionActiveItemsList: React.FC<PrescriptionActiveItemsListPr
 					Выписанные препараты ({selectedDrugs.length}):
 				</h4>
 				{selectedDrugs.length > 0 && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						data-testid="clear-all-prescriptions-btn"
 						onClick={onClearDrugs}
-						className="min-h-[32px] px-2 bg-transparent border-0 text-[11px] text-[var(--muted)] hover:text-red-500 cursor-pointer transition-colors"
+						className="min-h-[32px] h-8 px-2 bg-transparent border-0 text-[11px] text-[var(--muted)] hover:text-red-500"
 					>
 						Очистить всё
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -82,22 +85,24 @@ export const PrescriptionActiveItemsList: React.FC<PrescriptionActiveItemsListPr
 											{drug.quantityLabel}
 										</span>
 									</div>
-									<div className="text-[11px] text-[var(--teal,#0d9488)] font-mono italic mt-1 truncate">
+									<div className="text-[11px] text-[var(--primary)] font-mono italic mt-1 truncate">
 										{drug.latinName}
 									</div>
 									<div className="text-[11px] text-[var(--ink)] mt-1 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
 										<strong>Режим:</strong> {drug.signaRussian}
 									</div>
 								</div>
-								<button
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									data-testid={`remove-drug-btn-${drug.id}`}
 									onClick={() => onRemoveDrug(drug.id)}
-									className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-transparent border-0 rounded-lg text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer shrink-0"
+									className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 bg-transparent border-0 rounded-lg text-[var(--muted)] hover:text-red-500 shrink-0"
 									aria-label={`Удалить ${drug.tradeName}`}
 								>
 									<Trash2 className="w-4 h-4" />
-								</button>
+								</DenteButton>
 							</div>
 						);
 					})}

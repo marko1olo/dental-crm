@@ -8,6 +8,7 @@
 
 import React from "react";
 import { Check, Copy, FileText, Printer } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface PrescriptionFooterActionsProps {
 	readonly onPrint: () => void;
@@ -35,60 +36,73 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 	return (
 		<footer className="rx-footer-bar" data-testid="prescription-footer-bar">
 			<div className="rx-footer-left-actions">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onPrint}
+					leftIcon={<Printer className="w-4 h-4" />}
 					className="rx-secondary-btn min-h-[44px]"
 					data-testid="print-prescription-btn"
 					title="Печать рецептурного бланка"
 				>
-					<Printer className="w-4 h-4" /> <span>Печать рецепта</span>
-				</button>
+					Печать рецепта
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={handlePrintMemo}
+					leftIcon={<FileText className="w-4 h-4" />}
 					className="rx-secondary-btn min-h-[44px]"
 					data-testid="print-patient-memo-btn"
 					title="Печать памятки для пациента"
 				>
-					<FileText className="w-4 h-4" /> <span>Печать памятки</span>
-				</button>
+					Печать памятки
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onCopyPatientMemo}
+					leftIcon={isMemoCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
 					className="rx-secondary-btn min-h-[44px]"
 					data-testid="med-rx-copy-patient-btn"
 					title="Скопировать схему приёма и памятку для отправки пациенту в WhatsApp/Telegram"
 				>
-					{isMemoCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-					<span>{isMemoCopied ? "Скопировано!" : "Скопировать для пациента"}</span>
-				</button>
+					{isMemoCopied ? "Скопировано!" : "Скопировать для пациента"}
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onCopySoap}
+					leftIcon={isSoapCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <FileText className="w-4 h-4" />}
 					className="rx-secondary-btn min-h-[44px]"
 					data-testid="insert-to-diary-btn"
 					id="med-rx-insert-diary-btn"
-					title="Вставить рецепты в дневник приёма SOAP"
+					title="Вставить назначения в дневник приёма"
 				>
-					{isSoapCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <FileText className="w-4 h-4" />}
-					<span>{isSoapCopied ? "Вставлено!" : "В дневник (SOAP)"}</span>
-				</button>
+					{isSoapCopied ? "Вставлено!" : "В дневник приёма"}
+				</DenteButton>
 			</div>
 
 			<div className="rx-footer-right-actions">
-				{/* РОVНО ОДНА PRIMARY CTA КНОПКА #0d9488 — МАНДАТ 8am & 8e */}
-				<button
+				{/* РОVНО ОДНА PRIMARY CTA КНОПКА var(--primary) — МАНДАТ 8am & 8e */}
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
 					onClick={onIssueAndSubmit}
+					leftIcon={<Check className="w-5 h-5" />}
 					className="rx-primary-cta-btn min-h-[48px]"
 					data-testid="med-rx-issue-btn"
 				>
-					<Check className="w-5 h-5" /> <span>{primaryCtaLabel}</span>
-				</button>
+					{primaryCtaLabel}
+				</DenteButton>
 			</div>
 		</footer>
 	);

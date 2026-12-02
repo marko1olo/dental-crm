@@ -18,6 +18,7 @@ import { calculateEndoBillingAndMaterialsEstimate, getChairsideDefaultCanals, ge
 import { generateSoapEndoProtocol } from "./chairsideEndoSoapBuilder";
 import { ChairsideCanalRow } from "./ChairsideCanalRow";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { DenteButton } from "../ui/DenteButton";
 export { getChairsideDefaultCanals, generateSoapEndoProtocol, type QuickCanalState, type EndoStageStamp };
 
 export interface ChairsideEndoQuickBarProps {
@@ -95,44 +96,42 @@ export function executeChairsideTransferToDiary({
 				clientLogger.error("Ошибка обновления стора визита услугами", err, { module: "ChairsideEndoQuickBar" });
 			}
 
-			if (typeof window !== "undefined") {
-				emitClinicEvent("billing:add-services-to-invoice", {
-						toothNumber: activeTooth, teethNumbers: [activeTooth],
-						services: billing.services804n.map((s) => ({
-							code: s.code804n,
-							code804n: s.code804n,
-							name: s.title,
-							nameRu: s.title,
-							price: s.priceRub,
-							priceRub: s.priceRub,
-							amountKopecks: Number(s.totalPriceKopecks ?? s.priceKopecks ?? rublesToKopecks(s.priceRub)),
-							quantity: s.quantity || 1,
-							toothNumber: activeTooth,
-							category: "Эндодонтия",
-						})),
+			emitClinicEvent("billing:add-services-to-invoice", {
+					toothNumber: activeTooth, teethNumbers: [activeTooth],
+					services: billing.services804n.map((s) => ({
+						code: s.code804n,
+						code804n: s.code804n,
+						name: s.title,
+						nameRu: s.title,
+						price: s.priceRub,
+						priceRub: s.priceRub,
+						amountKopecks: Number(s.totalPriceKopecks ?? s.priceKopecks ?? rublesToKopecks(s.priceRub)),
+						quantity: s.quantity || 1,
+						toothNumber: activeTooth,
+						category: "Эндодонтия",
+					})),
+				});
+
+			if (billing.materials.length > 0) {
+				emitClinicEvent("inventory:writeoff-batch", { toothNumber: activeTooth, stageStamp, materials: billing.materials, allowSoftOverdraft: true, reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})` });
+
+				const baseUrl = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" ? window.location.origin : "";
+				if (baseUrl) {
+					const idempotencyKey = generateUuidV7();
+					fetch(`${baseUrl}/api/inventory/deduct`, {
+						method: "POST",
+						headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
+						body: JSON.stringify({
+							materials: billing.materials.map((m) => ({ inventoryItemId: m.itemId, id: m.itemId, itemId: m.itemId, name: m.itemName, itemName: m.itemName, quantity: m.quantity, unitCostRub: m.costPriceKopecks ? kopecksToRubles(m.costPriceKopecks) : 0 })),
+							allowOverdraft: true, reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
+							notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
+						}),
+					}).then(async (res) => {
+						if (!res.ok) clientLogger.warn("Списание материалов завершилось с ошибкой", { status: res.status }, { module: "ChairsideEndoQuickBar" });
+					}).catch((err) => {
+						clientLogger.error("Ошибка списания материалов", err, { module: "ChairsideEndoQuickBar" });
+						showToast("Склад: задержка фонового списания (Soft Overdraft сохранён)", "warning", 3000);
 					});
-
-				if (billing.materials.length > 0) {
-					emitClinicEvent("inventory:writeoff-batch", { toothNumber: activeTooth, stageStamp, materials: billing.materials, allowSoftOverdraft: true, reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})` });
-
-					const baseUrl = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" ? window.location.origin : "";
-					if (baseUrl) {
-						const idempotencyKey = generateUuidV7();
-						fetch(`${baseUrl}/api/inventory/deduct`, {
-							method: "POST",
-							headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-							body: JSON.stringify({
-								materials: billing.materials.map((m) => ({ inventoryItemId: m.itemId, id: m.itemId, itemId: m.itemId, name: m.itemName, itemName: m.itemName, quantity: m.quantity, unitCostRub: m.costPriceKopecks ? kopecksToRubles(m.costPriceKopecks) : 0 })),
-								allowOverdraft: true, reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
-								notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-							}),
-						}).then(async (res) => {
-							if (!res.ok) clientLogger.warn("Списание материалов завершилось с ошибкой", { status: res.status }, { module: "ChairsideEndoQuickBar" });
-						}).catch((err) => {
-							clientLogger.error("Ошибка списания материалов", err, { module: "ChairsideEndoQuickBar" });
-							showToast("Склад: задержка фонового списания (Soft Overdraft сохранён)", "warning", 3000);
-						});
-					}
 				}
 			}
 		}
@@ -289,13 +288,15 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 					</div>
 				</div>
 				<div className="flex items-center gap-1.5 flex-wrap">
-					<button type="button" onClick={applyPulpitis1Visit} className="btn-quick-pulpitis-1visit min-h-[36px] h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer">Пульпит (1 визит)</button>
-					<button type="button" onClick={applyPeriodontitisAhPlus} className="btn-quick-periodontitis-ahplus min-h-[36px] h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer" data-testid="btn-quick-periodontitis-ahplus">Периодонтит (эпоксидный)</button>
-					<button type="button" onClick={applyPeriodontitisBio} className="btn-quick-periodontitis-bio min-h-[36px] h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer">Периодонтит (Био)</button>
-					<button type="button" onClick={applyCaOh2} className="btn-quick-caoh2 min-h-[36px] h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer">Ca(OH)2</button>
-					<button type="button" onClick={applyNorm} className="btn-quick-norm min-h-[36px] h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer" title="Восстановить анатомическую норму">Норма</button>
+					<DenteButton variant="secondary" size="sm" onClick={applyPulpitis1Visit} className="btn-quick-pulpitis-1visit max-md:min-h-[44px]">Пульпит (1 визит)</DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={applyPeriodontitisAhPlus} className="btn-quick-periodontitis-ahplus max-md:min-h-[44px]" data-testid="btn-quick-periodontitis-ahplus">Периодонтит (эпоксидный)</DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={applyPeriodontitisBio} className="btn-quick-periodontitis-bio max-md:min-h-[44px]">Периодонтит (Био)</DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={applyCaOh2} className="btn-quick-caoh2 max-md:min-h-[44px]">Ca(OH)2</DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={applyNorm} className="btn-quick-norm max-md:min-h-[44px]" title="Восстановить анатомическую норму">Норма</DenteButton>
 					{props.onOpenFullModal && (
-						<button type="button" onClick={props.onOpenFullModal} className="min-h-[36px] h-8 px-2 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] border border-[var(--line)] flex items-center gap-1 text-[11px] cursor-pointer" title="Развернуть полный журнал каналов"><ExternalLink size={13} /><span className="hidden md:inline">Журнал</span></button>
+						<DenteButton variant="ghost" size="sm" onClick={props.onOpenFullModal} className="max-md:min-h-[44px]" title="Развернуть полный журнал каналов" leftIcon={<ExternalLink className="w-3.5 h-3.5" />}>
+							<span className="hidden md:inline">Журнал</span>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -320,22 +321,28 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 			</details>
 
 			<div className="flex items-center justify-between gap-2 p-2.5 sm:p-3 border-t border-[var(--line)] bg-[var(--paper-soft)]">
-				<button type="button" onClick={addCanal} className="min-h-[44px] sm:min-h-[36px] h-10 sm:h-9 px-3 rounded-xl text-xs font-semibold bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] flex items-center gap-1.5 transition-colors cursor-pointer">
-					<Plus size={14} className="text-[var(--primary)]" />
-					<span>Добавить канал</span>
-				</button>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					onClick={addCanal}
+					className="max-md:min-h-[44px]"
+					leftIcon={<Plus className="w-4 h-4 text-[var(--primary)]" />}
+				>
+					Добавить канал
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={() => {
 						const effToothState = props.toothState || (explicitProtocolType === "periodontitis_ahplus" || explicitProtocolType === "periodontitis_bio" ? "Хронический апикальный периодонтит (K04.5)" : undefined);
 						executeChairsideTransferToDiary({ activeTooth, toothAnatomicalName, toothState: effToothState, canals, patientId: props.patientId, visitId: props.visitId, onInsertToDiary: props.onInsertToDiary });
 					}}
-					className="btn-endo-transfer-to-diary min-h-[44px] sm:min-h-[36px] h-10 sm:h-9 px-4 sm:px-5 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] hover:opacity-95 active:scale-98 text-white flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
+					className="btn-endo-transfer-to-diary max-md:min-h-[44px]"
 					title="Перенести протокол эндодонтии в карту приёма и начислить услуги"
+					leftIcon={<Check className="w-4 h-4" />}
 				>
-					<Check size={16} />
-					<span>Перенести в дневник</span>
-				</button>
+					Перенести в дневник
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -6,6 +6,7 @@ import { triggerHaptic } from "../../../native/mobileBridge";
 import { useSinusGbrBarState } from "./barModules/useSinusGbrBarState";
 import { SinusGraftSelector } from "./barModules/SinusGraftSelector";
 import { SinusMembraneSelector } from "./barModules/SinusMembraneSelector";
+import { DenteButton } from "../../ui";
 
 export interface VisitSurgerySinusGbrBarProps {
 	readonly effectiveTooth: number;
@@ -56,40 +57,43 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 
 				<div className="flex items-center gap-2 flex-wrap">
 					{state.isMobile && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => {
 								triggerHaptic("selection");
 								state.setIsMobileSheetOpen(true);
 							}}
-							className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--primary)] bg-[var(--paper)] text-[var(--primary)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+							className="max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary)]"
 							data-testid="btn-open-sinus-mobile-sheet"
 							title="Открыть параметры костной пластики в Bottom Sheet"
 						>
-							<SlidersHorizontal size={14} />
+							<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 							<span>Шторка НКР</span>
-						</button>
+						</DenteButton>
 					)}
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={state.handleApplyUncomplicatedGbrNorm}
-						className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] flex items-center gap-2 cursor-pointer shadow-xs transition-all touch-manipulation"
+						className="max-md:min-h-[44px]"
 						data-testid="btn-uncomplicated-gbr-norm"
 						title="Физиологическая норма: остеопластика, мембрана Шнайдера интактна, гемостаз полный"
 					>
-						<Zap size={14} className="shrink-0" />
+						<Zap className="w-3.5 h-3.5 shrink-0" />
 						<span>Норма НКР: мембрана Шнайдера интактна, графт внесен, гемостаз устойчивый</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={state.handleAddServicesToInvoice}
-						className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer touch-manipulation"
+						className="max-md:min-h-[44px]"
 						data-testid="btn-sinus-bar-add-to-invoice"
 						title="Добавить хирургические услуги в смету визита"
 					>
 						<span>В смету</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -103,17 +107,19 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 				testId="sinus-gbr-bottom-sheet"
 				footer={
 					<div className="flex items-center gap-2 w-full">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="lg"
 							onClick={() => {
 								state.handleAddServicesToInvoice();
 								state.setIsMobileSheetOpen(false);
 							}}
-							className="flex-1 min-h-[48px] py-3 rounded-xl font-bold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs touch-manipulation"
+							className="flex-1 min-h-[48px]"
 							data-testid="btn-mobile-apply-sinus-sheet"
 						>
 							Применить в протокол и смету
-						</button>
+						</DenteButton>
 					</div>
 				}
 			>

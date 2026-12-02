@@ -48,7 +48,7 @@ export const ToothCrownOverlay: React.FC<ToothCrownOverlayProps> = ({
 	const stroke = getCrownStroke(material, isDark);
 	const fissureColor = getCrownFissureStroke(material, isDark);
 	const glazeStroke = getGlazeStroke(material);
-	const slopes = getCuspSlopeColors(material);
+	const slopes = getCuspSlopeColors(material, prefix);
 	const highlightFill = material === "emax" ? `url(#${sid("dente-emax-opalescent")})` : slopes.highlight;
 
 	return (

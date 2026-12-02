@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock, Lock, Pill, Tablet } from "lucide-react";
 import type { VisitPatientEntity } from "../VisitViewProps";
 import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../../ui";
 
 export interface VisitHeaderMoreActionsBillingItemsProps {
 	activePatient: VisitPatientEntity | null | undefined;
@@ -21,47 +22,55 @@ export function VisitHeaderMoreActionsBillingItems({
 }: VisitHeaderMoreActionsBillingItemsProps) {
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					setIsDoctorShiftModalOpen(true);
 				}}
 				data-testid="visit-more-action-doctor-shift"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<Clock className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="font-semibold">Смена врача</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					setIsPriceValidatorModalOpen(true);
 				}}
 				data-testid="visit-more-action-price-lock"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<Lock className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="font-semibold">Контроль цен</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					setIsStagePaymentModalOpen(true);
 				}}
 				data-testid="visit-more-action-stage-payment"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<CheckCircle2 className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="font-semibold">Поэтапная оплата</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					useModalOrchestratorStore.getState().open({
@@ -70,31 +79,33 @@ export function VisitHeaderMoreActionsBillingItems({
 					});
 				}}
 				data-testid="visit-more-action-treatment-presenter"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<Tablet className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold">Презентация планов лечения</span>
-					<span className="text-[10px] text-[var(--muted)]">Студия у кресла: 3 тарифа, одонтограмма, смета</span>
-				</div>
-			</button>
-			<button
+					<span className="text-[10px] font-normal text-[var(--muted)]">Студия у кресла: 3 тарифа, одонтограмма, смета</span>
+				</span>
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onCloseMenu();
 					setIsPrescriptionModalOpen?.(true);
 				}}
 				data-testid="visit-more-action-prescription"
-				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"
+				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 			>
 				<Pill className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
-				<div className="flex flex-col">
+				<span className="flex flex-col">
 					<span className="font-semibold">Выписать рецепт</span>
-					<span className="text-[10px] text-[var(--muted)]">Рецептурные бланки, антибиотики, НПВС</span>
-				</div>
-			</button>
+					<span className="text-[10px] font-normal text-[var(--muted)]">Рецептурные бланки, антибиотики, НПВС</span>
+				</span>
+			</DenteButton>
 		</>
 	);
 }

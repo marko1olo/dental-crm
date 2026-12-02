@@ -21,6 +21,7 @@ import type {
 	VisitPatientEntity,
 } from "./types";
 import { useAppStore } from "../../../store/appStore";
+import { DenteButton } from "../../ui";
 
 export interface VisitTabContentProps {
 	visitSubViewTab: string;
@@ -118,29 +119,31 @@ export function VisitTabContent({
 							Комплексный план лечения пациента
 						</h3>
 						<div className="flex items-center gap-2">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => {
 									if (typeof window !== "undefined") {
 										(useAppStore.getState().setCurrentView("pipeline"), (window.location.hash = "treatment-plans"));
 									}
 									setIsPresenterModalOpen(true);
 								}}
-								className="secondary-button text-xs py-1 px-2.5 inline-flex items-center gap-1.5"
 								data-testid="btn-open-treatment-presenter-from-visit"
 							>
-								<Tablet size={13} className="shrink-0" />
+								<Tablet className="w-3.5 h-3.5 shrink-0" />
 								<span>Презентация вариантов лечения</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={handlePrintEstimateFast}
-								className="secondary-button text-xs py-1 px-2.5 inline-flex items-center gap-1.5"
 								data-testid="btn-plan-tab-print-estimate"
 							>
-								<Calculator size={13} className="shrink-0" />
+								<Calculator className="w-3.5 h-3.5 shrink-0" />
 								<span>Печать сметы</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 					<VisitPlanStageHandoffBanner

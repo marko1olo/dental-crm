@@ -6,6 +6,9 @@ import { EmkPerioSummary } from "./EmkPerioSummary";
 import { EmkPerioMeasurements } from "./EmkPerioMeasurements";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { DenteButton } from "../../ui";
 
 export interface EmkPerioSectionProps extends EmkSectionProps {
 	readonly onOpenPerioModal?: (() => void) | undefined;
@@ -39,25 +42,23 @@ function extractPerioTeethStats(teeth?: unknown[]): { maxDepth: number; anyBop: 
 	];
 
 	for (const t of teeth) {
-		if (!t || typeof t !== "object") continue;
-		const rec = t as Record<string, unknown>;
+		if (!isPlainRecord(t)) continue;
 
 		for (const key of siteKeys) {
-			const s = rec[key] as Record<string, unknown> | undefined;
-			if (s && typeof s === "object") {
+			const s = t[key];
+			if (isPlainRecord(s)) {
 				const depth = Number(s.probingDepthMm ?? s.probing_depth_mm ?? 0);
 				if (depth > maxDepth) maxDepth = depth;
 				if (s.bleedingOnProbing ?? s.bleeding_on_probing) anyBop = true;
 			}
 		}
 
-		if (Array.isArray(rec.sites)) {
-			for (const site of rec.sites) {
-				if (!site || typeof site !== "object") continue;
-				const s = site as Record<string, unknown>;
-				const depth = Number(s.probingDepthMm ?? s.probing_depth_mm ?? 0);
+		if (Array.isArray(t.sites)) {
+			for (const site of t.sites) {
+				if (!isPlainRecord(site)) continue;
+				const depth = Number(site.probingDepthMm ?? site.probing_depth_mm ?? 0);
 				if (depth > maxDepth) maxDepth = depth;
-				if (s.bleedingOnProbing ?? s.bleeding_on_probing) anyBop = true;
+				if (site.bleedingOnProbing ?? site.bleeding_on_probing) anyBop = true;
 			}
 		}
 	}
@@ -85,7 +86,8 @@ export function EmkPerioSection({
 	const [mobilityLevel, setMobilityLevel] = useState<0 | 1 | 2 | 3>(0);
 
 	const effectivePatientId = patientId?.trim() || (typeof visitNoteForm?.patientId === "string" ? visitNoteForm.patientId.trim() : "");
-	const effectivePatientName = patientName?.trim() || (typeof (visitNoteForm as Record<string, unknown> | null)?.patientName === "string" ? String((visitNoteForm as Record<string, unknown>).patientName).trim() : "");
+	const rawVisitPatientName = isPlainRecord(visitNoteForm) ? visitNoteForm.patientName : undefined;
+	const effectivePatientName = patientName?.trim() || (typeof rawVisitPatientName === "string" ? rawVisitPatientName.trim() : "");
 	const effectiveVisitId = typeof visitNoteForm?.visitId === "string" && visitNoteForm.visitId.trim() ? visitNoteForm.visitId.trim() : undefined;
 
 	// Загрузка последнего среза пародонта для пациента (SSOT)
@@ -94,19 +96,18 @@ export function EmkPerioSection({
 		let isMounted = true;
 		async function loadLatestSnapshot() {
 			try {
-				const token = typeof localStorage !== "undefined" ? localStorage.getItem("dente_token") : null;
 				const res = await fetch(`/api/periodontogram/${encodeURIComponent(effectivePatientId)}`, {
-					headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+					headers: denteClinicalReadHeaders(),
 				});
 				if (res.ok) {
-					const body = await res.json();
-					const data = body?.data ?? body;
-					if (isMounted && data) {
-						const ind = (data.indices as Record<string, unknown> | undefined) || {};
-						const sum = (data.summary as Record<string, unknown> | undefined) || {};
+					const rawBody: unknown = await res.json();
+					const data = unwrapApiEnvelope(rawBody);
+					if (isMounted && isPlainRecord(data)) {
+						const ind = isPlainRecord(data.indices) ? data.indices : {};
+						const sum = isPlainRecord(data.summary) ? data.summary : {};
 						const deepPockets = Number(ind.deep_pockets_count ?? ind.deepPocketsCount ?? sum.deepPocketsCount ?? 0);
 						const bopVal = Number(ind.bop_pct ?? ind.bopPercent ?? sum.bleedingSitesCount ?? 0);
-						const { maxDepth, anyBop } = extractPerioTeethStats(data.teeth);
+						const { maxDepth, anyBop } = extractPerioTeethStats(Array.isArray(data.teeth) ? data.teeth : undefined);
 						setPocketDepthMm(maxDepth);
 						setHasBop(anyBop);
 						if (deepPockets > 0 || maxDepth >= 5) setPerioStatus("periodontitis_moderate");
@@ -115,12 +116,14 @@ export function EmkPerioSection({
 						else setPerioStatus("healthy");
 					}
 				}
-			} catch {
+			} catch (fetchErr) {
+				clientLogger.warn("Failed to load periodontal snapshot, checking cache", fetchErr, { module: "EmkPerioSection" });
 				try {
 					const cached = localStorage.getItem(`dente_perio_cache_${effectivePatientId}`);
 					if (cached && isMounted) {
-						const parsed = JSON.parse(cached);
-						const { maxDepth, anyBop } = extractPerioTeethStats(parsed.teeth);
+						const parsed: unknown = JSON.parse(cached);
+						const parsedTeeth = isPlainRecord(parsed) && Array.isArray(parsed.teeth) ? parsed.teeth : undefined;
+						const { maxDepth, anyBop } = extractPerioTeethStats(parsedTeeth);
 						setPocketDepthMm(maxDepth);
 						setHasBop(anyBop);
 						if (maxDepth >= 5) setPerioStatus("periodontitis_moderate");
@@ -140,18 +143,14 @@ export function EmkPerioSection({
 	// Слушатель сохранения в подробной модалке (PerioStudioModal)
 	useEffect(() => {
 		return onClinicEvent("perio:snapshot-saved", (rawDetail) => {
-			if (!rawDetail || typeof rawDetail !== "object") return;
-			const detail = rawDetail as {
-				patientId?: unknown;
-				summary?: { bleedingSitesCount?: unknown; deepPocketsCount?: unknown };
-				teeth?: unknown[];
-			};
-			const savedPatientId = typeof detail.patientId === "string" ? detail.patientId : undefined;
+			if (!isPlainRecord(rawDetail)) return;
+			const savedPatientId = typeof rawDetail.patientId === "string" ? rawDetail.patientId : undefined;
 			if (savedPatientId && effectivePatientId && savedPatientId !== effectivePatientId) return;
-			const teeth = Array.isArray(detail.teeth) ? detail.teeth : undefined;
+			const teeth = Array.isArray(rawDetail.teeth) ? rawDetail.teeth : undefined;
 			const { maxDepth, anyBop } = extractPerioTeethStats(teeth);
-			const deepPockets = Number(detail.summary?.deepPocketsCount ?? 0);
-			const bopVal = Number(detail.summary?.bleedingSitesCount ?? 0);
+			const summaryObj = isPlainRecord(rawDetail.summary) ? rawDetail.summary : undefined;
+			const deepPockets = Number(summaryObj?.deepPocketsCount ?? 0);
+			const bopVal = Number(summaryObj?.bleedingSitesCount ?? 0);
 			if (deepPockets > 0 || maxDepth >= 5) setPerioStatus("periodontitis_moderate");
 			else if (maxDepth >= 4) setPerioStatus("periodontitis_mild");
 			else if (bopVal > 0 || anyBop) setPerioStatus("gingivitis");
@@ -166,13 +165,10 @@ export function EmkPerioSection({
 	// Слушатель применения скрининга из EmkPerioMeasurements
 	useEffect(() => {
 		return onClinicEvent("perio:measurements-applied", (rawDetail) => {
-			if (!rawDetail || typeof rawDetail !== "object") return;
-			const detail = rawDetail as {
-				affectedRecords?: Array<{ toothNumber: number; depthMm: number; bop: boolean }>;
-				pocketDepthMm?: number;
-				hasBop?: boolean;
-			};
-			const { affectedRecords, pocketDepthMm: depth, hasBop: bop } = detail;
+			if (!isPlainRecord(rawDetail)) return;
+			const affectedRecords = rawDetail.affectedRecords;
+			const depth = typeof rawDetail.pocketDepthMm === "number" ? rawDetail.pocketDepthMm : undefined;
+			const bop = typeof rawDetail.hasBop === "boolean" ? rawDetail.hasBop : undefined;
 			if (depth !== undefined) setPocketDepthMm(depth);
 			if (bop !== undefined) setHasBop(bop);
 			if (effectivePatientId) {
@@ -211,33 +207,37 @@ export function EmkPerioSection({
 						<h4 className="text-xs sm:text-sm font-bold text-[var(--ink)] m-0 leading-tight">
 							Пародонтологический скрининг и гигиена полости рта
 						</h4>
-						<p className="text-[11px] text-[var(--muted)] m-0 hidden sm:block">
+						<p className="text-[11px] text-[var(--ink-muted)] m-0 hidden sm:block">
 							физиологическая норма, индексы OHI-S и скрининг пародонтита
 						</p>
 					</div>
 				</div>
 
 				<div className="flex items-center gap-1.5 shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleOpenModal}
-						className="secondary-button min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[12px] font-semibold text-[var(--ink)] flex items-center gap-1.5 cursor-pointer transition-colors"
+						className="secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] font-semibold"
 						title="Открыть подробную пародонтограмму (6 точек на зуб)"
 						data-testid="emk-perio-open-chart-btn"
 					>
-						<BarChart2 size={13} className="text-[var(--primary)] shrink-0" />
+						<BarChart2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span className="hidden sm:inline">Подробная карта</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsExpanded((prev) => !prev)}
-						className="min-h-[32px] w-8 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
+						className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						title={isExpanded ? "Свернуть блок" : "Развернуть блок"}
 						aria-label="Свернуть/развернуть пародонтологический блок"
 					>
-						{isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-					</button>
+						{isExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
+					</DenteButton>
 				</div>
 			</div>
 

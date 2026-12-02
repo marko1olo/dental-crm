@@ -10,6 +10,7 @@ import { getToothBadgeColor, toAnatomicalToothState } from "./chairsideToothColo
 import { AnatomicalTooth } from "../odontogram/gate0/AnatomicalTooth";
 import { toothDataToGate0Flags } from "../odontogram/gate0/gate0ToothFlagsConverter";
 import type { ToothState } from "../../store/visitStore";
+import { DenteButton } from "../ui";
 
 interface ChairsideToothFdiGridProps {
 	selectedTeethList: string[];
@@ -30,14 +31,16 @@ export const ChairsideToothFdiGrid: React.FC<ChairsideToothFdiGridProps> = ({
 				const badgeColor = getToothBadgeColor(state);
 				const anatomicalState = toAnatomicalToothState(state);
 				return (
-					<button
+					<DenteButton
 						key={t}
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onToothClick(t)}
-						className={`min-w-[42px] min-h-[50px] px-1 py-1 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer inline-flex flex-col items-center justify-between gap-0.5 ${
+						className={`min-w-[42px] min-h-[50px] h-auto px-1 py-1 font-mono font-bold flex-col justify-between gap-0.5 ${
 							active
 								? "bg-teal-500/15 text-teal-800 dark:text-teal-200 border-teal-500 ring-2 ring-teal-500/40 shadow-xs"
-								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-teal-500 hover:bg-teal-50/20"
+								: "hover:border-teal-500 hover:bg-teal-50/20"
 						}`}
 						title={state ? `Зуб ${t} (${state})` : `Зуб ${t}`}
 					>
@@ -60,7 +63,7 @@ export const ChairsideToothFdiGrid: React.FC<ChairsideToothFdiGridProps> = ({
 								<span className="w-1.5 h-1.5 opacity-0" />
 							)}
 						</div>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

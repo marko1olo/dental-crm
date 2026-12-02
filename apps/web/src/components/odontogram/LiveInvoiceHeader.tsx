@@ -1,5 +1,6 @@
 import { Coins, X } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui";
 
 export interface LiveInvoiceHeaderProps {
 	readonly itemsCount: number;
@@ -24,19 +25,21 @@ export const LiveInvoiceHeader: React.FC<LiveInvoiceHeaderProps> = ({
 						</span>
 					</h3>
 					<p className="text-xs text-[var(--muted,#64748b)]">
-						Каталог услуг · Авторасчет по зубной формуле
+						Каталог услуг · Авторасчёт по зубной формуле
 					</p>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
-				className="min-h-[44px] sm:min-h-[32px] min-w-[44px] flex items-center justify-center p-2 rounded-lg text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-strong,#ffffff)] transition-colors cursor-pointer"
+				className="!px-2 shrink-0"
 				title="Скрыть смету"
 				aria-label="Закрыть смету"
 			>
-				<X size={18} />
-			</button>
+				<X className="w-4 h-4 shrink-0" />
+			</DenteButton>
 		</div>
 	);
 };

@@ -3,6 +3,7 @@ import React from "react";
 import { addCbctToFinanceAndPlan } from "../../radiology/ctImplantIntegrationBridge";
 import { routeOpenCbctPopout } from "../../../utils/runtimeRouter";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export interface DiagnosticsCbctSectionProps {
 	isVisible: boolean;
@@ -55,29 +56,33 @@ export function DiagnosticsCbctSection({
 					</div>
 
 					<div className="flex items-center gap-1.5 shrink-0">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onOpenRadiologyReferral}
 							className="diag-btn"
 							title="Выписать направление на КЛКТ / ОПТГ / ТРГ"
 						>
-							<Scan size={14} className="text-[var(--teal)]" />
+							<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>Направление на снимок</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
 				<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] flex flex-col sm:flex-row items-center justify-between gap-2.5">
 					<div className="text-xs text-[var(--ink)]">
 						<span className="font-semibold block sm:inline">3D КЛКТ и MPR-просмотр:</span>
-						<span className="text-[var(--muted)] ml-0 sm:ml-1">
+						<span className="text-[var(--ink-muted)] ml-0 sm:ml-1">
 							Полноэкранный мультипланарный анализ (аксиальный, сагиттальный, корональный срезы).
 						</span>
 					</div>
 
 					<div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap" ref={cbctMenuRef}>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								addCbctToFinanceAndPlan({
 									patientId: visitPatientId ?? activePatientId,
@@ -89,45 +94,53 @@ export function DiagnosticsCbctSection({
 							className="diag-btn-teal-soft"
 							title="Добавить услугу КЛКТ (3 800 ₽) в смету приёма"
 						>
-							<Receipt size={13} />
+							<Receipt className="w-3.5 h-3.5 shrink-0" />
 							<span>+ КЛКТ в смету (3 800 ₽)</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onOpenDicomViewer}
 							className="diag-btn"
 							title="Просмотр DICOM / КТ-серии"
 						>
-							<ImageIcon size={13} className="text-[var(--teal)]" />
+							<ImageIcon className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>Просмотр DICOM</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onOpenCtSelector}
 							data-testid="btn-open-ct-selector"
 							className="diag-btn"
 							title="Клинический КТ-селектор: забор из Загрузок, 2-й монитор, запуск Picasso/Ez3D"
 						>
-							<Scan size={13} className="text-[var(--teal)]" />
+							<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>КТ-селектор</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={onOpenCtSelector}
 							data-testid="btn-open-cbct-studio-modal"
 							id="open-visit-cbct-studio-btn"
 							className="diag-btn-teal"
 							title="3D КЛКТ (MPR-срезы и имплантация)"
 						>
-							<Activity size={14} />
+							<Activity className="w-3.5 h-3.5 shrink-0" />
 							<span>Открыть 3D КЛКТ</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={async () => {
 								const res = await routeOpenCbctPopout({
 									...(visitPatientId || activePatientId ? { patientId: visitPatientId ?? activePatientId } : {}),
@@ -144,9 +157,9 @@ export function DiagnosticsCbctSection({
 							title="Вынести 3D КЛКТ в отдельное окно (второй монитор)"
 							aria-label="В отдельное окно"
 						>
-							<ExternalLink size={13} className="text-cyan-500" />
+							<ExternalLink className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
 							<span>В окно</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>

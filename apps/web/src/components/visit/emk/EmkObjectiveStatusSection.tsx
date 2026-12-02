@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { DebouncedEmkTextarea } from "./DebouncedEmkTextarea";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
+import { DenteButton } from "../../ui";
 
 interface ObjectivePresetChip {
 	id: string;
@@ -129,16 +130,18 @@ export function EmkObjectiveStatusSection({
 						<span className="text-[11px] text-[var(--muted)] hidden md:inline">
 							Внешний осмотр, СОПР, зубные ряды
 						</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="btn-emk-full-objective-norm"
 							onClick={handleApplyFullObjectiveNorm}
 							className="emk-norm-button"
 							title="Полная норма осмотра: санирована, прикус ортогнатический, слизистая интактна"
 						>
-							<ShieldCheck size={14} className="shrink-0" />
+							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Физиологическая норма осмотра</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -153,65 +156,73 @@ export function EmkObjectiveStatusSection({
 
 				{/* Чипы быстрого статуса осмотра под спойлером для сохранения Fold Line */}
 				<details className="group text-xs transition-all pt-0.5" data-testid="emk-objective-quick-chips">
-					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--muted)] hover:text-[var(--teal)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
+					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--teal)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
 						<Sparkles size={12} className="text-[var(--teal,var(--brand-primary))]" />
 						<span>Шаблоны осмотра и статуса</span>
 					</summary>
 					<div className="pt-2 flex flex-col gap-2">
 						{/* Ряд базовых норм осмотра */}
 						<div className="dente-filter-chips">
-							<span className="text-[11px] font-semibold text-[var(--muted)] shrink-0 hidden sm:inline">
+							<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0 hidden sm:inline">
 								Норма:
 							</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="btn-emk-sanitized-norm"
 								onClick={handleApplySanitizedNorm}
 								className="dente-filter-chip"
 								title="Полость рта санирована / норма"
 							>
-								<Sparkles size={12} className="text-emerald-500 shrink-0" />
+								<Sparkles className="w-3 h-3 text-emerald-500 shrink-0" />
 								<span>Полость рта санирована</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="btn-emk-bite-norm"
 								onClick={handleApplyBiteNorm}
 								className="dente-filter-chip"
 								title="Прикус физиологический / ортогнатический"
 							>
-								<Sparkles size={12} className="text-blue-500 shrink-0" />
+								<Sparkles className="w-3 h-3 text-blue-500 shrink-0" />
 								<span>Прикус ортогнатический</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="btn-emk-mucosa-norm"
 								onClick={handleApplyMucosaNorm}
 								className="dente-filter-chip"
 								title="Слизистая интактна"
 							>
-								<Sparkles size={12} className="text-teal-500 shrink-0" />
+								<Sparkles className="w-3 h-3 text-teal-500 shrink-0" />
 								<span>Слизистая интактна</span>
-							</button>
+							</DenteButton>
 						</div>
 
 						{/* 8 ключевых чипов осмотра */}
 						<div className="dente-filter-chips">
-							<span className="text-[11px] font-semibold text-[var(--muted)] shrink-0 hidden sm:inline">
+							<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0 hidden sm:inline">
 								Статус зуба:
 							</span>
 							{OBJECTIVE_TARGET_CHIPS.map((chip) => (
-								<button
+								<DenteButton
 									key={chip.id}
 									type="button"
+									variant="secondary"
+									size="sm"
 									data-testid={`btn-objective-chip-${chip.id}`}
 									onClick={() => handleAddChip("objectiveStatus", chip.text(toothPrefix))}
 									className="dente-filter-chip"
 									title={chip.text(toothPrefix)}
 								>
-									<PlusCircle size={12} className="text-[var(--muted)] shrink-0" />
+									<PlusCircle className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
 									<span>{chip.label}</span>
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -225,7 +236,7 @@ export function EmkObjectiveStatusSection({
 						<Activity size={15} className="text-[var(--teal,var(--brand-primary))]" />
 						<span>Инструментальные и аппаратные исследования</span>
 					</label>
-					<span className="text-[11px] text-[var(--muted)] hidden sm:inline">
+					<span className="text-[11px] text-[var(--ink-muted)] hidden sm:inline">
 						Рентгенография, ЭОД, КЛКТ, термометрия
 					</span>
 				</div>
@@ -241,25 +252,27 @@ export function EmkObjectiveStatusSection({
 
 				{/* Быстрые шаблоны исследований */}
 				<details className="group text-xs transition-all pt-0.5">
-					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--muted)] hover:text-[var(--teal)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
+					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--teal)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
 						<Sparkles size={12} className="text-[var(--teal,var(--brand-primary))]" />
 						<span>Шаблоны исследований</span>
 					</summary>
 					<div className="pt-2 dente-filter-chips">
-						<span className="text-[11px] font-semibold text-[var(--muted)] shrink-0 hidden sm:inline">
+						<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0 hidden sm:inline">
 							Исследования:
 						</span>
 						{EXAMINATION_CHIPS.map((chip, idx) => (
-							<button
+							<DenteButton
 								key={idx}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => handleAddChip("examination", chip)}
 								className="dente-filter-chip"
 								title={chip}
 							>
-								<PlusCircle size={11} className="text-[var(--muted)] shrink-0" />
+								<PlusCircle className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
 								<span>{chip}</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</details>

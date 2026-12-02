@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import {
 	type SomaticSafetyEvaluation,
@@ -28,11 +29,12 @@ export function useSomaticSafetyState(props: SomaticSafetyAlertWidgetProps) {
 		};
 
 		const handleClickOutside = (e: MouseEvent) => {
+			const targetNode = e.target instanceof Node ? e.target : null;
 			if (
 				popoverRef.current &&
-				!popoverRef.current.contains(e.target as Node) &&
+				(!targetNode || !popoverRef.current.contains(targetNode)) &&
 				triggerRef.current &&
-				!triggerRef.current.contains(e.target as Node)
+				(!targetNode || !triggerRef.current.contains(targetNode))
 			) {
 				setIsPopoverOpen(false);
 			}
@@ -69,7 +71,9 @@ export function useSomaticSafetyState(props: SomaticSafetyAlertWidgetProps) {
 				onSyncToDiary(snippet);
 			}
 			if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-				navigator.clipboard.writeText(snippet).catch(() => {});
+				navigator.clipboard.writeText(snippet).catch((err: unknown) => {
+					clientLogger.warn("[useSomaticSafetyState] Clipboard writeText failed", err);
+				});
 			}
 			showToast("Стоп-факторы и рекомендации скопированы в карту", "success", 3000);
 		},

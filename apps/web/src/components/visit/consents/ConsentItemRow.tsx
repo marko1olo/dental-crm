@@ -19,6 +19,7 @@ import {
 import { showToast } from "../../GlobalToast";
 import type { ConsentSubstitutionContext, renderConsentTemplate } from "../../consents/consentTemplates";
 import type { ClinicalConsentConfig, ConsentRecordState, ConsentStatusType } from "./visitConsentTypes";
+import { DenteButton } from "../../ui";
 
 export interface ConsentItemRowProps {
 	readonly item: ClinicalConsentConfig & {
@@ -131,72 +132,86 @@ function ConsentItemRowActions({
 
 	return (
 		<div className="vct-card-actions">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onTogglePaperSigned}
 				className={`vct-btn ${isSigned ? "vct-btn-secondary" : "vct-btn-success"}`}
 				title={isSigned ? "Снять отметку о подписи" : "Отметка: пациент подписал согласие на бумаге"}
 			>
-				{isSigned ? <><RotateCcw size={13} /><span>Изменить</span></> : <><Check size={14} /><span>Отметить подписанным</span></>}
-			</button>
+				{isSigned ? <><RotateCcw className="w-3.5 h-3.5 shrink-0" /><span>Изменить</span></> : <><Check className="w-3.5 h-3.5 shrink-0" /><span>Отметить подписанным</span></>}
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onPrintSingleFilled}
 				className="vct-btn vct-btn-secondary"
 				data-testid={item.key === "CONSENT_INSPECTION_1051N" ? "btn-visit-fast-print-consent-1051n" : undefined}
 				title="Распечатать предварительно заполненный бланк согласия (А4)"
 			>
-				<Printer size={13} />
+				<Printer className="w-3.5 h-3.5 shrink-0" />
 				<span>Печать бланка</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onToggleExpand}
 				className={`vct-btn ${isExpanded ? "vct-btn-outline-teal" : "vct-btn-secondary"}`}
 				title={isExpanded ? "Скрыть текст согласия" : "Раскрыть текст согласия для ознакомления"}
 			>
-				{isExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+				{isExpanded ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
 				<span>{isExpanded ? "Скрыть" : "Быстрый просмотр"}</span>
-			</button>
+			</DenteButton>
 
 			<div className="vct-dropdown-wrapper">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onToggleDropdown}
-					className={`vct-btn-icon ${isDropdownOpen ? "active" : ""}`}
+					className={`vct-btn-icon w-8 px-0 ${isDropdownOpen ? "active" : ""}`}
 					title="Дополнительные действия"
 					aria-label="Дополнительные действия"
 					aria-expanded={isDropdownOpen}
 				>
-					<MoreVertical size={15} />
-				</button>
+					<MoreVertical className="w-4 h-4 shrink-0" />
+				</DenteButton>
 
 				{isDropdownOpen && (
 					<div className="vct-dropdown-menu" role="menu">
-						<button
+						<DenteButton
 							type="button"
-							className="vct-dropdown-item"
+							variant="ghost"
+							size="sm"
+							className="vct-dropdown-item w-full justify-start"
 							role="menuitem"
 							onClick={() => { onCloseDropdown(); onPrintSingleBlank(); }}
 						>
-							<FileText size={14} style={{ color: "var(--muted)" }} />
+							<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 							<span>Чистый бланк со строками</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="vct-dropdown-item"
+							variant="ghost"
+							size="sm"
+							className="vct-dropdown-item w-full justify-start"
 							role="menuitem"
 							onClick={() => { onCloseDropdown(); onOpenTabletModal?.(); }}
 						>
-							<Tablet size={14} style={{ color: "var(--teal)" }} />
+							<Tablet className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>Подпись на экране (если есть планшет)</span>
-						</button>
+						</DenteButton>
 						<div className="vct-dropdown-divider" />
-						<button
+						<DenteButton
 							type="button"
-							className="vct-dropdown-item"
+							variant="ghost"
+							size="sm"
+							className="vct-dropdown-item w-full justify-start"
 							role="menuitem"
 							onClick={() => {
 								onCloseDropdown();
@@ -207,9 +222,9 @@ function ConsentItemRowActions({
 								}
 							}}
 						>
-							<History size={14} style={{ color: "var(--muted)" }} />
+							<History className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 							<span>История и целостность</span>
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>
@@ -278,14 +293,14 @@ function ConsentItemRowPreview({
 				)}
 			</div>
 
-			<div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "4px" }}>
-				<button type="button" onClick={onPrintSingleFilled} className="vct-btn vct-btn-primary">
-					<Printer size={13} />
+			<div className="flex justify-end gap-2 pt-1">
+				<DenteButton type="button" variant="primary" size="sm" onClick={onPrintSingleFilled} className="vct-btn vct-btn-primary">
+					<Printer className="w-3.5 h-3.5 shrink-0" />
 					<span>Распечатать этот текст</span>
-				</button>
-				<button type="button" onClick={onToggleExpand} className="vct-btn vct-btn-secondary">
+				</DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={onToggleExpand} className="vct-btn vct-btn-secondary">
 					Закрыть превью
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

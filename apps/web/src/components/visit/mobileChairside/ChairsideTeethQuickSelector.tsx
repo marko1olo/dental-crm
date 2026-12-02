@@ -8,6 +8,7 @@ import { CheckCircle2 } from "lucide-react";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { showToast } from "../../GlobalToast";
 import { ToothQuickStatusSheet } from "./ToothQuickStatusSheet";
+import { DenteButton } from "../../ui";
 import type { ChairsideTeethQuickSelectorProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -102,22 +103,26 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
           {isChild ? "Зубная формула детского приёма (FDI 51–85)" : "Зубная формула по квадрантам (FDI)"}
         </div>
         <div className="p-3">
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="lg"
             onClick={handleMarkAllTeethHealthy}
-            className="mobile-chairside-teeth-norm-action"
+            className="mobile-chairside-teeth-norm-action w-full justify-between"
             data-testid={`${testId}-teeth-norm-btn`}
           >
-            <div className="flex items-center gap-2">
-              <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span className="font-bold text-[14px]">Интактный ряд (Физиологическая норма)</span>
-            </div>
+            </span>
             <span className="text-[12px] opacity-80 font-medium">Все 32</span>
-          </button>
+          </DenteButton>
 
           <div className="mobile-quadrant-tabs">
-            <button
+            <DenteButton
               type="button"
+              variant={activeQuadrant === 1 ? "primary" : "secondary"}
+              size="sm"
               onClick={() => {
                 triggerHaptic("selection");
                 onQuadrantChange(1);
@@ -125,9 +130,11 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
               className={`mobile-quadrant-tab ${activeQuadrant === 1 ? "is-active" : ""}`}
             >
               {q1Label}
-            </button>
-            <button
+            </DenteButton>
+            <DenteButton
               type="button"
+              variant={activeQuadrant === 2 ? "primary" : "secondary"}
+              size="sm"
               onClick={() => {
                 triggerHaptic("selection");
                 onQuadrantChange(2);
@@ -135,9 +142,11 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
               className={`mobile-quadrant-tab ${activeQuadrant === 2 ? "is-active" : ""}`}
             >
               {q2Label}
-            </button>
-            <button
+            </DenteButton>
+            <DenteButton
               type="button"
+              variant={activeQuadrant === 3 ? "primary" : "secondary"}
+              size="sm"
               onClick={() => {
                 triggerHaptic("selection");
                 onQuadrantChange(3);
@@ -145,9 +154,11 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
               className={`mobile-quadrant-tab ${activeQuadrant === 3 ? "is-active" : ""}`}
             >
               {q3Label}
-            </button>
-            <button
+            </DenteButton>
+            <DenteButton
               type="button"
+              variant={activeQuadrant === 4 ? "primary" : "secondary"}
+              size="sm"
               onClick={() => {
                 triggerHaptic("selection");
                 onQuadrantChange(4);
@@ -155,7 +166,7 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
               className={`mobile-quadrant-tab ${activeQuadrant === 4 ? "is-active" : ""}`}
             >
               {q4Label}
-            </button>
+            </DenteButton>
           </div>
 
           <div className="mobile-teeth-scroller-wrap" data-testid={`${testId}-teeth-scroller`}>
@@ -164,14 +175,16 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
               const status = toothStateByCode[tooth] || "Healthy";
               const isHealthy = status === "Healthy" || status === "watch";
               return (
-                <button
+                <DenteButton
                   key={tooth}
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     triggerHaptic("selection");
                     setSelectedToothModal(tooth);
                   }}
-                  className={`mobile-tooth-tile ${
+                  className={`mobile-tooth-tile h-auto flex-col ${
                     selectedToothModal === tooth ? "is-selected" : ""
                   }`}
                   data-testid={`${testId}-tooth-tile-${tooth}`}
@@ -186,7 +199,7 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
                   >
                     {status === "Healthy" ? "Норма" : status}
                   </span>
-                </button>
+                </DenteButton>
               );
             })}
             </div>

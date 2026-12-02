@@ -1,6 +1,7 @@
 import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
 import React from "react";
 import type { SomaticSafetyEvaluation } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface SomaticAlertTriggerBadgeProps {
 	readonly evaluation: SomaticSafetyEvaluation;
@@ -39,18 +40,24 @@ export const SomaticAlertTriggerBadge: React.FC<SomaticAlertTriggerBadgeProps> =
 			: evaluation.primaryAlertBadge.fullLabel;
 
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
+			size="sm"
 			ref={triggerRef}
 			onClick={onTogglePopover}
 			data-testid="somatic-safety-alert-badge"
-			className="inline-flex items-center gap-1 sm:gap-1.5 h-7 min-h-[28px] sm:min-h-0 sm:h-7 px-2 sm:px-2.5 py-0 rounded-lg bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-medium text-xs shadow-xs hover:bg-amber-500/20 transition-all cursor-pointer select-none shrink-0"
+			className="!h-7 !min-h-[28px] !px-2 sm:!px-2.5 !bg-amber-500/10 dark:!bg-amber-500/15 !border-amber-500/30 !text-amber-900 dark:!text-amber-200 hover:!bg-amber-500/20"
 			aria-expanded={isPopoverOpen}
 			aria-haspopup="dialog"
 			title={evaluation.primaryAlertBadge.title}
+			leftIcon={<AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />}
+			rightIcon={
+				isPopoverOpen
+					? <ChevronUp className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 shrink-0" aria-hidden="true" />
+					: <ChevronDown className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 shrink-0" aria-hidden="true" />
+			}
 		>
-			<AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-
 			{hasAllergy && <span data-testid="visit-focus-allergy-alert" className="sr-only" aria-hidden="true">visit-focus-allergy-alert</span>}
 			{hasCvd && <span data-testid="visit-focus-cvd-alert" className="sr-only" aria-hidden="true">visit-focus-cvd-alert</span>}
 			{hasAnticoagulant && <span data-testid="visit-focus-anticoagulant-alert" className="sr-only" aria-hidden="true">visit-focus-anticoagulant-alert</span>}
@@ -66,12 +73,6 @@ export const SomaticAlertTriggerBadge: React.FC<SomaticAlertTriggerBadgeProps> =
 			<span className="font-bold text-xs whitespace-nowrap" title={badgeTitle}>
 				{badgeText}
 			</span>
-
-			{isPopoverOpen ? (
-				<ChevronUp size={13} className="text-amber-700 dark:text-amber-300 shrink-0" />
-			) : (
-				<ChevronDown size={13} className="text-amber-700 dark:text-amber-300 shrink-0" />
-			)}
-		</button>
+		</DenteButton>
 	);
 };

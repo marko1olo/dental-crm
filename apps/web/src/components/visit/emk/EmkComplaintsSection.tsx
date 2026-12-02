@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, FileText } from "lucide-react";
 import { DebouncedEmkTextarea } from "./DebouncedEmkTextarea";
 import type { EmkSectionProps } from "./EmkTypes";
+import { DenteButton } from "../../ui";
 
 export function EmkComplaintsSection({
 	visitNoteForm,
@@ -36,16 +37,18 @@ export function EmkComplaintsSection({
 						<span className="text-[11px] text-[var(--muted)] hidden md:inline">
 							Симптомы со слов пациента
 						</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="btn-emk-complaints-norm"
 							onClick={handleFillComplaintsNorm}
 							className="emk-norm-button"
 							title="Заполнить жалобы нормой: Жалоб нет"
 						>
-							<CheckCircle2 size={14} className="shrink-0" />
+							<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 							<span>Жалоб нет</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -74,16 +77,18 @@ export function EmkComplaintsSection({
 						<span className="text-[11px] text-[var(--muted)] hidden md:inline">
 							Развитие заболевания и соматический статус
 						</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="btn-emk-anamnesis-norm"
 							onClick={handleFillAnamnesisNorm}
 							className="emk-norm-button"
 							title="Заполнить анамнез нормой: Соматически здоров"
 						>
-							<CheckCircle2 size={14} className="shrink-0" />
+							<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 							<span>Соматически здоров</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
