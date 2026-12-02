@@ -7,6 +7,7 @@
 import React, { useMemo, useState } from "react";
 import { X, ChevronDown, Check } from "lucide-react";
 import type { DentalArchCurve } from "../dentalCurveEngine";
+import { DenteButton } from "../../ui";
 
 export interface CbctPanoramicFdiRibbonProps {
 	readonly activeToothFdi?: string | number | undefined;
@@ -80,38 +81,42 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 					FDI:
 				</span>
 				<div className="inline-flex rounded-md p-0.5 bg-zinc-900 border border-zinc-800">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							setActiveJaw("mandible");
 							onSwitchJaw?.("mandible");
 						}}
-						className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${
+						className={`h-auto px-2 py-0.5 rounded text-[10px] font-bold ${
 							effectiveJaw === "mandible"
-								? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs"
+								? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs hover:bg-purple-950/80"
 								: "text-zinc-400 hover:text-zinc-200"
 						}`}
 						data-testid="cbct-fdi-tab-mandible"
 						title="Нижняя челюсть (48..38)"
 					>
 						Н/Ч
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							setActiveJaw("maxilla");
 							onSwitchJaw?.("maxilla");
 						}}
-						className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${
+						className={`h-auto px-2 py-0.5 rounded text-[10px] font-bold ${
 							effectiveJaw === "maxilla"
-								? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs"
+								? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs hover:bg-purple-950/80"
 								: "text-zinc-400 hover:text-zinc-200"
 						}`}
 						data-testid="cbct-fdi-tab-maxilla"
 						title="Верхняя челюсть (18..28)"
 					>
 						В/Ч
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -122,17 +127,19 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 					{rightTeeth.map((tooth) => {
 						const isSelected = activeFdiStr === String(tooth);
 						return (
-							<button
+							<DenteButton
 								key={tooth}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={(e) => {
 									e.stopPropagation();
 									handleToothClick(tooth);
 								}}
-								className={`min-w-[26px] h-7 px-1 rounded flex items-center justify-center text-[11px] font-mono font-bold transition-all cursor-pointer relative ${
+								className={`min-w-[26px] h-7 min-h-[28px] px-1 rounded text-[11px] font-mono font-bold relative shadow-none ${
 									isSelected
-										? "bg-purple-950/90 text-purple-200 border border-purple-500/80 shadow-md ring-1 ring-purple-400/50 scale-105 z-10"
-										: "bg-zinc-900/90 text-zinc-300 hover:text-zinc-200 hover:bg-zinc-800 border border-zinc-700/80 hover:border-purple-400/60"
+										? "bg-purple-950/90 text-purple-200 border-purple-500/80 shadow-md ring-1 ring-purple-400/50 scale-105 z-10 hover:bg-purple-950/95"
+										: "bg-zinc-900/90 text-zinc-300 hover:text-zinc-200 hover:bg-zinc-800 border-zinc-700/80 hover:border-purple-400/60"
 								}`}
 								title={`Сфокусировать срез и 3D-прицел на зубе #${tooth}`}
 								aria-label={`Зуб FDI ${tooth}`}
@@ -140,7 +147,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 								data-testid={`cbct-fdi-tooth-btn-${tooth}`}
 							>
 								{tooth}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -153,17 +160,19 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 					{leftTeeth.map((tooth) => {
 						const isSelected = activeFdiStr === String(tooth);
 						return (
-							<button
+							<DenteButton
 								key={tooth}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={(e) => {
 									e.stopPropagation();
 									handleToothClick(tooth);
 								}}
-								className={`min-w-[26px] h-7 px-1 rounded flex items-center justify-center text-[11px] font-mono font-bold transition-all cursor-pointer relative ${
+								className={`min-w-[26px] h-7 min-h-[28px] px-1 rounded text-[11px] font-mono font-bold relative shadow-none ${
 									isSelected
-										? "bg-purple-950/90 text-purple-200 border border-purple-500/80 shadow-md ring-1 ring-purple-400/50 scale-105 z-10"
-										: "bg-zinc-900/90 text-zinc-300 hover:text-zinc-200 hover:bg-zinc-800 border border-zinc-700/80 hover:border-purple-400/60"
+										? "bg-purple-950/90 text-purple-200 border-purple-500/80 shadow-md ring-1 ring-purple-400/50 scale-105 z-10 hover:bg-purple-950/95"
+										: "bg-zinc-900/90 text-zinc-300 hover:text-zinc-200 hover:bg-zinc-800 border-zinc-700/80 hover:border-purple-400/60"
 								}`}
 								title={`Сфокусировать срез и 3D-прицел на зубе #${tooth}`}
 								aria-label={`Зуб FDI ${tooth}`}
@@ -171,7 +180,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 								data-testid={`cbct-fdi-tooth-btn-${tooth}`}
 							>
 								{tooth}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -188,19 +197,21 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 					</span>
 				)}
 				{onClose && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onClose();
 						}}
-						className="w-6 h-6 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+						className="w-6 h-6 min-w-[24px] min-h-[24px] px-0 rounded text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 						title="Скрыть зубную формулу FDI"
 						aria-label="Закрыть ленту зубов"
 						data-testid="cbct-fdi-close-btn"
 					>
 						<X className="w-3.5 h-3.5" />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

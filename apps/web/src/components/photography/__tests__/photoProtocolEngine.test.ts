@@ -121,15 +121,17 @@ describe('Clinical Dental Photo Protocol & Before/After Engine (@dental/web)', (
 		});
 
 		it('provides fast dictionary lookup by key and slotId', () => {
-			assert.ok(STANDARD_8_ANGLES_MAP['portrait_rest']);
-			assert.ok(STANDARD_8_ANGLES_MAP['portrait_smile']);
-			assert.ok(STANDARD_8_ANGLES_MAP['profile']);
-			assert.ok(STANDARD_8_ANGLES_MAP['profile_90_rest']);
-			assert.ok(STANDARD_8_ANGLES_MAP['intraoral_frontal_occlusion']);
-			assert.ok(STANDARD_8_ANGLES_MAP['intraoral_right_buccal']);
-			assert.ok(STANDARD_8_ANGLES_MAP['intraoral_left_buccal']);
-			assert.ok(STANDARD_8_ANGLES_MAP['intraoral_maxillary_occlusal']);
-			assert.ok(STANDARD_8_ANGLES_MAP['intraoral_mandibular_occlusal']);
+			assert.equal(STANDARD_8_ANGLES_MAP['portrait_rest']?.key, 'portrait_rest');
+			assert.equal(STANDARD_8_ANGLES_MAP['portrait_smile']?.slotId, 'portrait_smile');
+			assert.equal(STANDARD_8_ANGLES_MAP['profile']?.slotId, 'profile_90_rest');
+			assert.equal(STANDARD_8_ANGLES_MAP['profile_90_rest']?.sequenceNumber, 3);
+			assert.equal(STANDARD_8_ANGLES_MAP['intraoral_frontal_occlusion']?.category, 'intraoral');
+			assert.equal(STANDARD_8_ANGLES_MAP['intraoral_right_buccal']?.slotId, 'intraoral_right_buccal');
+			assert.equal(STANDARD_8_ANGLES_MAP['intraoral_left_buccal']?.slotId, 'intraoral_left_buccal');
+			assert.equal(STANDARD_8_ANGLES_MAP['intraoral_maxillary_occlusal']?.slotId, 'intraoral_maxillary_occlusal');
+			assert.equal(STANDARD_8_ANGLES_MAP['intraoral_mandibular_occlusal']?.slotId, 'intraoral_mandibular_occlusal');
+			assert.equal(getStandard8Angle('profile_90_rest')?.sequenceNumber, 3);
+			assert.equal(getStandard8Angle('unknown_slot_missing'), undefined);
 		});
 	});
 

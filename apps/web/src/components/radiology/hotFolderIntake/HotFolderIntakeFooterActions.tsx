@@ -2,6 +2,7 @@ import React from "react";
 import { Check, Download, Send } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import type { HotFolderIntakeFooterActionsProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActionsProps> = ({
 	activeItem,
@@ -30,9 +31,11 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 
 	return (
 		<div className="hfi-right-footer">
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
 				onClick={onAttachToEmr}
+				clinicalAutonomy={false}
 				disabled={!activeItem}
 				className={`hfi-primary-attach-btn ${!activeItem ? "opacity-50 cursor-not-allowed" : ""}`}
 				data-testid="hfi-primary-attach-btn"
@@ -40,27 +43,31 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 			>
 				<Check className="w-4 h-4" />
 				<span>Сохранить в карту</span>
-			</button>
+			</DenteButton>
 
 			<div className="hfi-secondary-actions-row">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleExport}
 					className="hfi-secondary-btn"
 					data-testid="hfi-export-dicom-btn"
 				>
 					<Download className="w-3.5 h-3.5" />
 					<span>Экспорт DICOM</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleSendLab}
 					className="hfi-secondary-btn"
 					data-testid="hfi-send-lab-btn"
 				>
 					<Send className="w-3.5 h-3.5" />
 					<span>В лабораторию</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

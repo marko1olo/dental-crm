@@ -58,7 +58,7 @@ export const ExportActionButtons: React.FC<ExportActionButtonsProps> = ({
 					type="button"
 					onClick={() => onDownload(false)}
 					disabled={isSaving}
-					className="dente-btn-primary min-h-[44px] text-xs py-2 px-4 inline-flex items-center gap-1.5 font-bold cursor-pointer rounded-xl bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] text-white shadow-sm transition-colors"
+					className="dente-btn-primary min-h-[44px] text-xs py-2 px-4 inline-flex items-center gap-1.5 font-bold cursor-pointer rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-sm transition-colors"
 					data-testid="btn-download-imaging-file"
 				>
 					<Download className="w-4 h-4 text-current" />

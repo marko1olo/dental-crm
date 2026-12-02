@@ -9,7 +9,7 @@ import { ClinicalPhotoProtocolModal } from "../ClinicalPhotoProtocolModal";
 import { BeforeAfterComparisonView } from "../BeforeAfterComparisonView";
 import { BeforeAfterSplitSlider } from "../BeforeAfterSplitSlider";
 import { LabPhotoExportDrawer } from "../LabPhotoExportDrawer";
-import { PHOTO_PROTOCOL_PRESETS } from "../photoGridPresets";
+import { CLINICAL_PROTOCOLS_REGISTRY } from "../photoGridPresets";
 
 interface MiniNode {
 	nodeType: number;
@@ -91,8 +91,18 @@ function createMiniDom() {
 				delete node.attrs[k];
 			},
 			dispatchEvent(evt: unknown) {
-				const e = evt as { type: string; bubbles?: boolean; target?: unknown };
-				e.target = node;
+				const e = evt as {
+					type: string;
+					bubbles?: boolean;
+					target?: unknown;
+					currentTarget?: unknown;
+					stopPropagation?: () => void;
+					preventDefault?: () => void;
+				};
+				if (!e.target) e.target = node;
+				e.currentTarget = node;
+				if (!e.stopPropagation) e.stopPropagation = () => {};
+				if (!e.preventDefault) e.preventDefault = () => {};
 				for (const fn of node.listeners[e.type] ?? []) fn(e);
 				if (e.bubbles && node.parentNode) node.parentNode.dispatchEvent(e);
 				return true;
@@ -100,7 +110,25 @@ function createMiniDom() {
 		};
 		return node;
 	};
+	const docListeners: Record<string, Array<(evt: unknown) => void>> = {};
 	const doc = {
+		nodeType: 9,
+		body: null as unknown as MiniNode,
+		activeElement: null,
+		addEventListener: (type: string, fn: (evt: unknown) => void) => {
+			if (!docListeners[type]) docListeners[type] = [];
+			docListeners[type].push(fn);
+		},
+		removeEventListener: (type: string, fn: (evt: unknown) => void) => {
+			if (docListeners[type]) {
+				docListeners[type] = docListeners[type].filter((x) => x !== fn);
+			}
+		},
+		dispatchEvent: (evt: unknown) => {
+			const e = evt as { type: string };
+			for (const fn of docListeners[e.type] ?? []) fn(e);
+			return true;
+		},
 		createElement: (tag: string) => makeEl(tag, doc),
 		createElementNS: (_ns: string, tag: string) => makeEl(tag, doc),
 		createTextNode: (t: string): MiniNode => ({
@@ -114,7 +142,10 @@ function createMiniDom() {
 			textContent: t,
 		}),
 	};
-	return { doc, container: makeEl("div", doc) };
+	doc.body = makeEl("body", doc);
+	const container = makeEl("div", doc);
+	container.parentNode = doc as unknown as MiniNode;
+	return { doc, container };
 }
 
 function findByTestId(root: MiniNode, id: string): MiniNode | null {
@@ -132,6 +163,8 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 		const prevWin = globalThis.window;
 		const prevLocal = globalThis.localStorage;
 		const prevCustomEvent = globalThis.CustomEvent;
+		const prevElement = (globalThis as { Element?: unknown }).Element;
+		const prevHtmlElement = (globalThis as { HTMLElement?: unknown }).HTMLElement;
 
 		const storage = new Map<string, string>();
 		const dispatched: Array<{ type: string; detail: unknown }> = [];
@@ -160,10 +193,17 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 			}
 		}
 
+		class DummyDomElement {}
+		class DummyIframe {}
+		if (prevElement === undefined) (globalThis as { Element?: unknown }).Element = DummyDomElement;
+		if (prevHtmlElement === undefined) (globalThis as { HTMLElement?: unknown }).HTMLElement = DummyDomElement;
 		(globalThis as { document?: unknown }).document = doc;
 		(globalThis as { localStorage?: unknown }).localStorage = localStorageStub;
 		(globalThis as { CustomEvent?: unknown }).CustomEvent = TestCustomEvent;
 		(globalThis as { window?: unknown }).window = {
+			document: doc,
+			event: undefined,
+			HTMLIFrameElement: DummyIframe,
 			dispatchEvent: (ev: { type: string; detail?: unknown }) => {
 				dispatched.push({ type: ev.type, detail: ev.detail });
 				return true;
@@ -200,13 +240,18 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 			const labEvent = dispatched.find((e) => e.type === "dente-apply-lab-shade");
 			assert.ok(labEvent, "dente-apply-lab-shade CustomEvent must be dispatched");
 		} finally {
-			await act(async () => {
-				root?.unmount();
-			});
-			(globalThis as { document?: unknown }).document = prevDoc;
-			(globalThis as { window?: unknown }).window = prevWin;
-			(globalThis as { localStorage?: unknown }).localStorage = prevLocal;
-			(globalThis as { CustomEvent?: unknown }).CustomEvent = prevCustomEvent;
+			try {
+				await act(async () => {
+					root?.unmount();
+				});
+			} finally {
+				(globalThis as { document?: unknown }).document = prevDoc;
+				(globalThis as { window?: unknown }).window = prevWin;
+				(globalThis as { localStorage?: unknown }).localStorage = prevLocal;
+				(globalThis as { CustomEvent?: unknown }).CustomEvent = prevCustomEvent;
+				(globalThis as { Element?: unknown }).Element = prevElement;
+				(globalThis as { HTMLElement?: unknown }).HTMLElement = prevHtmlElement;
+			}
 		}
 	});
 
@@ -225,7 +270,7 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 	});
 
 	test("3. Comparison & Split Slider live rendering + clamp math boundaries", () => {
-		const preset = PHOTO_PROTOCOL_PRESETS[0];
+		const preset = CLINICAL_PROTOCOLS_REGISTRY[0];
 		assert.ok(preset);
 
 		const compHtml = renderToStaticMarkup(
@@ -254,7 +299,7 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 	});
 
 	test("4. LabPhotoExportDrawer renders PNG/PDF export and ZTL transfer actions with 0 disabled buttons", () => {
-		const preset = PHOTO_PROTOCOL_PRESETS[0];
+		const preset = CLINICAL_PROTOCOLS_REGISTRY[0];
 		assert.ok(preset);
 		const html = renderToStaticMarkup(
 			React.createElement(LabPhotoExportDrawer, {

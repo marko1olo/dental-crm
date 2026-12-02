@@ -21,6 +21,7 @@ import React, { useState } from "react";
 import type { Point3D } from "./cbctMprMath.js";
 import { formatNerveStepStatus } from "./mpr/cbctNerveHitTest.js";
 import type { NerveCanalSide, NerveTracingMode } from "./mpr/cbctStudioTypes.js";
+import { DenteButton } from "../ui";
 
 export interface CbctNerveTracingHudProps {
 	readonly activeTool: string;
@@ -86,32 +87,36 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 				role="group"
 				aria-label="Сторона нижнечелюстного канала"
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSwitchSide("right")}
-					className={`px-2.5 py-0.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 text-[11px] ${
+					className={`h-auto px-2.5 py-0.5 rounded font-semibold whitespace-nowrap shrink-0 text-[11px] ${
 						activeSide === "right"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs"
+							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-500"
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					title="Правый нижнечелюстной канал (квадрант 4)"
 					data-testid="cbct-nerve-hud-side-right-btn"
 				>
 					Правый
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSwitchSide("left")}
-					className={`px-2.5 py-0.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 text-[11px] ${
+					className={`h-auto px-2.5 py-0.5 rounded font-semibold whitespace-nowrap shrink-0 text-[11px] ${
 						activeSide === "left"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs"
+							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-500"
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					title="Левый нижнечелюстной канал (квадрант 3)"
 					data-testid="cbct-nerve-hud-side-left-btn"
 				>
 					Левый
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* 2. РЕЖИМ ТРАССИРОВКИ (МАНДАТ 8e: АВТОНОМИЯ ВРАЧА / РУЧНОЙ ФОЛБЕК) */}
@@ -120,32 +125,36 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 				role="group"
 				aria-label="Режим трассировки канала"
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => handleModeChange("auto")}
-					className={`px-2 py-0.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 text-[11px] flex items-center gap-1 ${
+					className={`h-auto px-2 py-0.5 rounded font-semibold whitespace-nowrap shrink-0 text-[11px] gap-1 ${
 						effectiveMode === "auto"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs"
+							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-500"
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
-					title="Автоматическая трассировка (2 точки: ментальное -> нижнечелюстное отверстие)"
+					title="Автоматическая трассировка (2 точки: ментальное к нижнечелюстному отверстию)"
 					data-testid="cbct-nerve-hud-mode-auto-btn"
 				>
 					<span>Авто (2 точки)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => handleModeChange("manual")}
-					className={`px-2 py-0.5 rounded font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 text-[11px] flex items-center gap-1 ${
+					className={`h-auto px-2 py-0.5 rounded font-semibold whitespace-nowrap shrink-0 text-[11px] gap-1 ${
 						effectiveMode === "manual"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs"
+							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-500"
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					title="Ручная разметка: кликайте по срезам вдоль канала, перетаскивайте узлы мышью"
 					data-testid="cbct-nerve-hud-mode-manual-btn"
 				>
 					<span>Вручную</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* 3. ИНДИКАТОР ТЕКУЩЕГО ШАГА / РЕЗУЛЬТАТА (Чистый аккуратный статический бейдж) */}
@@ -173,30 +182,34 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 				{selectedNerveNodeIdx !== null &&
 					selectedNerveNodeIdx !== undefined &&
 					onDeleteSelectedNode && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onDeleteSelectedNode}
-							className="h-7 px-2 rounded bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 hover:text-rose-100 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+							className="h-7 min-h-[28px] px-2 rounded bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 hover:text-rose-100 text-xs font-semibold gap-1 shrink-0"
 							style={{ whiteSpace: "nowrap" }}
 							title={`Удалить выбранный узел #${selectedNerveNodeIdx + 1} (Backspace)`}
 							data-testid="cbct-nerve-hud-delete-node-btn"
 						>
 							<Trash2 className="w-3 h-3" />
 							<span>Узел #{selectedNerveNodeIdx + 1}</span>
-						</button>
+						</DenteButton>
 					)}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onResetNerve}
-					className="h-7 px-2.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+					className="h-7 min-h-[28px] px-2.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 hover:text-white text-xs font-semibold gap-1 shrink-0"
 					style={{ whiteSpace: "nowrap" }}
 					title="Сбросить трассировку канала"
 					data-testid="cbct-nerve-hud-reset-btn"
 				>
 					<RotateCcw className="w-3 h-3 text-amber-400" />
 					<span>Сбросить</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* 5. ТИХАЯ ПОДСКАЗКА ВРАЧУ О ПОДГОНКЕ */}

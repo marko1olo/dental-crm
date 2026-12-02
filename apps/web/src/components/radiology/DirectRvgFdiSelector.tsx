@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Grid, User, Baby } from "lucide-react";
 import { ADULT_FDI_TEETH, FDI_TOOTH_NAMES } from "./radiologyMath";
+import { DenteButton } from "../ui";
 
 export const CHILD_FDI_TEETH = {
 	quadrant5: ["55", "54", "53", "52", "51"],
@@ -55,8 +56,10 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 
 			{/* Adult / Child Segmented Control */}
 			<div className="rvg-category-presets mb-1.5" data-testid="rvg-fdi-patient-category-presets">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => handleCategoryChange("adult")}
 					className={`rvg-category-btn ${activeCategory === "adult" ? "active" : ""}`}
 					title="Постоянный прикус взрослого пациента (FDI 11–48)"
@@ -64,9 +67,11 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 				>
 					<User className="w-3.5 h-3.5" />
 					<span>Взрослый (11–48)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => handleCategoryChange("child")}
 					className={`rvg-category-btn ${activeCategory === "child" ? "active" : ""}`}
 					title="Сменный и молочный прикус ребенка (FDI 51–85)"
@@ -74,7 +79,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 				>
 					<Baby className="w-3.5 h-3.5" />
 					<span>Детский (51–85)</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Tooth Formula Matrix */}
@@ -85,30 +90,34 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 						<div className="rvg-fdi-jaw-row">
 							<div className="rvg-fdi-quadrant">
 								{ADULT_FDI_TEETH.quadrant1.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={FDI_TOOTH_NAMES[tooth] || `Зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 							<div className="rvg-fdi-quadrant">
 								{ADULT_FDI_TEETH.quadrant2.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={FDI_TOOTH_NAMES[tooth] || `Зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -117,30 +126,34 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 						<div className="rvg-fdi-jaw-row">
 							<div className="rvg-fdi-quadrant">
 								{ADULT_FDI_TEETH.quadrant4.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={FDI_TOOTH_NAMES[tooth] || `Зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 							<div className="rvg-fdi-quadrant">
 								{ADULT_FDI_TEETH.quadrant3.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={FDI_TOOTH_NAMES[tooth] || `Зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -151,30 +164,34 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 						<div className="rvg-fdi-jaw-row">
 							<div className="rvg-fdi-quadrant">
 								{CHILD_FDI_TEETH.quadrant5.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={`Молочный зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 							<div className="rvg-fdi-quadrant">
 								{CHILD_FDI_TEETH.quadrant6.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={`Молочный зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -183,30 +200,34 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 						<div className="rvg-fdi-jaw-row">
 							<div className="rvg-fdi-quadrant">
 								{CHILD_FDI_TEETH.quadrant8.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={`Молочный зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 							<div className="rvg-fdi-quadrant">
 								{CHILD_FDI_TEETH.quadrant7.map((tooth) => (
-									<button
+									<DenteButton
 										key={tooth}
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={(e) => onToothToggle(tooth, e.shiftKey || e.ctrlKey || e.metaKey)}
 										className={`rvg-tooth-btn ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
 										title={`Молочный зуб ${tooth}`}
 										data-testid={`rvg-tooth-${tooth}`}
 									>
 										{tooth}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>

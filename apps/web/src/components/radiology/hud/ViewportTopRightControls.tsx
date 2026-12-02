@@ -1,6 +1,7 @@
 import React from "react";
 import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import type { CbctViewportType } from "../cbctMprMath";
+import { DenteButton } from "../../ui";
 
 export interface ViewportTopRightControlsProps {
 	readonly viewportType: CbctViewportType;
@@ -21,10 +22,12 @@ export const ViewportTopRightControls: React.FC<ViewportTopRightControlsProps> =
 	return (
 		<div className="absolute top-2 right-2 pointer-events-auto flex flex-col items-end gap-1 z-30 select-none">
 			{onToggleMaximize && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => { e.stopPropagation(); onToggleMaximize(); }}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 backdrop-blur-sm hover:bg-zinc-800 text-zinc-400 hover:text-cyan-300 hover:border-cyan-500/50 border border-zinc-700/80 shadow-xs transition-all flex items-center justify-center cursor-pointer"
+					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 backdrop-blur-sm hover:bg-zinc-800 text-zinc-400 hover:text-cyan-300 hover:border-cyan-500/50 border border-zinc-700/80 shadow-xs"
 					title={isMaximized ? "Свернуть квадрант в сетку (двойной клик)" : "Развернуть квадрант на весь экран (двойной клик)"}
 					data-testid={isMaximized ? `btn-viewport-collapse-${viewportType}` : `btn-viewport-expand-${viewportType}`}
 					data-legacy-testid={`cbct-maximize-${viewportType}-btn`}
@@ -37,25 +40,29 @@ export const ViewportTopRightControls: React.FC<ViewportTopRightControlsProps> =
 					) : (
 						<Maximize2 size={13} className="text-zinc-400 hover:text-cyan-300 transition-colors max-md:w-4 max-md:h-4" />
 					)}
-				</button>
+				</DenteButton>
 			)}
 
 			{onResetView && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => { e.stopPropagation(); onResetView(); }}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 backdrop-blur-sm hover:bg-zinc-800 text-zinc-400 hover:text-cyan-300 hover:border-cyan-500/50 border border-zinc-700/80 shadow-xs transition-all flex items-center justify-center cursor-pointer"
+					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 backdrop-blur-sm hover:bg-zinc-800 text-zinc-400 hover:text-cyan-300 hover:border-cyan-500/50 border border-zinc-700/80 shadow-xs"
 					title="Сбросить позицию среза: поворот 0.0°, масштаб 1.0x, перекрестие по центру"
 					data-testid={`cbct-reset-view-${viewportType}-btn`}
 					aria-label="Сбросить позицию среза"
 				>
 					<RotateCcw size={13} className="text-zinc-400 hover:text-cyan-300 transition-colors max-md:w-4 max-md:h-4" />
-				</button>
+				</DenteButton>
 			)}
 
 			{obliqueAngleDeg !== undefined && (Math.abs(obliqueAngleDeg) > 0.05 || isHandleHovered || isRotating) && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => { e.stopPropagation(); onResetAngle?.(); }}
 					className={`h-7 min-h-[28px] max-h-[28px] max-md:h-11 max-md:max-h-[44px] px-2 py-0.5 rounded-md bg-zinc-900/95 hover:bg-zinc-800 backdrop-blur-sm text-xs font-mono font-bold border ${
 						isRotating
@@ -63,14 +70,14 @@ export const ViewportTopRightControls: React.FC<ViewportTopRightControlsProps> =
 							: isHandleHovered
 								? "border-cyan-400 text-cyan-400 shadow-cyan-950/40"
 								: "border-cyan-500/50 hover:border-cyan-400 text-cyan-400 hover:text-cyan-200"
-					} shadow-md flex items-center gap-1 cursor-pointer transition-all`}
+					} shadow-md gap-1`}
 					title={`Угол поворота: ${obliqueAngleDeg > 0 ? "+" : ""}${obliqueAngleDeg.toFixed(1)}° (Нажмите для сброса в 0.0°)`}
 					data-testid={`cbct-reset-angle-badge-${viewportType}`}
 				>
 					<span>∡ {obliqueAngleDeg > 0 ? "+" : ""}{obliqueAngleDeg.toFixed(1)}°</span>
 					<RotateCcw size={10} className="inline text-slate-400 hover:text-zinc-200 shrink-0 ml-0.5" />
 					<span className="text-[10px] text-slate-400 hover:text-zinc-200 font-bold">0°</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{toolsSlot}

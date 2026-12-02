@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronRight, Layers, RefreshCw } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
 import type { CtRecentStudyItem } from "../types";
+import { DenteButton } from "../../../ui";
 
 export interface CtSelectorRecentStudiesSectionProps {
 	readonly patientStudies: readonly CtRecentStudyItem[];
@@ -20,7 +21,7 @@ export const CtSelectorRecentStudiesSection: React.FC<CtSelectorRecentStudiesSec
 			data-testid="ct-selector-recent-studies"
 		>
 			<div className="flex items-center justify-between">
-				<span className="text-xs font-bold text-[var(--ink)] uppercase tracking-wider">
+				<span className="text-xs font-bold text-[var(--ink)]">
 					Недавние исследования пациента
 				</span>
 				<span className="text-[11px] text-[var(--muted)]">
@@ -82,16 +83,18 @@ export const CtSelectorRecentStudiesSection: React.FC<CtSelectorRecentStudiesSec
 								</div>
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => launchStudy(study)}
-								className="h-8 px-3 rounded-lg bg-[var(--paper)] hover:bg-teal-600 hover:text-white text-[var(--ink)] border border-[var(--line)] hover:border-teal-600 font-semibold text-xs flex items-center gap-1 shrink-0 transition-all cursor-pointer shadow-2xs"
+								className="px-3 hover:bg-teal-600 hover:text-white hover:border-teal-600 font-semibold gap-1 shadow-2xs"
 								data-testid={`btn-open-recent-study-${study.id}`}
 								title="Открыть в выбранном режиме"
 							>
 								<ChevronRight size={14} />
 								<span>Открыть</span>
-							</button>
+							</DenteButton>
 						</div>
 					))}
 				</div>

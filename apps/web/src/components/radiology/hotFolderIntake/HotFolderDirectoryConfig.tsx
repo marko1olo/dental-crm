@@ -1,6 +1,7 @@
 import React from "react";
 import { Clock, RefreshCw } from "lucide-react";
 import type { HotFolderDirectoryConfigProps, HotFolderSource } from "./types";
+import { DenteButton } from "../../ui";
 
 export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> = ({
 	filteredItemsCount,
@@ -21,8 +22,10 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 					<span className="hfi-status-pulse-dot" />
 					<span>Папка автозахвата ({filteredItemsCount} снимков) · Бесконфликтно</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onRescanFolder}
 					className="hfi-rescan-btn"
 					data-testid="hfi-rescan-btn"
@@ -30,7 +33,7 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 				>
 					<RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin text-teal-400" : ""}`} />
 					<span>{isScanning ? "Поиск..." : "Обновить"}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<select
@@ -51,16 +54,20 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 
 			{/* Quick filter chips for fresh shots (< 15 mins) */}
 			<div className="hfi-fdi-quick-presets" style={{ marginTop: "0.25rem" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSourceFilterChange("all")}
 					className={`hfi-fdi-quick-chip ${activeSourceFilter === "all" ? "active" : ""}`}
 					data-testid="hfi-filter-all-btn"
 				>
 					Все ({totalItemsCount})
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSourceFilterChange("fresh_15m")}
 					className={`hfi-fdi-quick-chip ${activeSourceFilter === "fresh_15m" ? "active" : ""}`}
 					style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}
@@ -69,7 +76,7 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 				>
 					<Clock className="w-3 h-3" />
 					<span>Свежие &lt;15м ({freshCount})</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

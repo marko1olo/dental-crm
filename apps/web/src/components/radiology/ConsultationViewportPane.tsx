@@ -52,10 +52,10 @@ export const ConsultationViewportPane: React.FC<ConsultationViewportPaneProps> =
 			? "bg-cyan-950/80 text-cyan-400 border-cyan-800/60"
 			: "bg-sky-950/80 text-sky-400 border-sky-800/60";
 	const badgeLabel = isLeft
-		? "ДО ЛЕЧЕНИЯ"
+		? "До лечения"
 		: isAtlas
-			? "АТЛАС ПАТОЛОГИИ"
-			: "ПОСЛЕ ЛЕЧЕНИЯ";
+			? "Атлас патологии"
+			: "После лечения";
 
 	return (
 		<div
@@ -96,7 +96,7 @@ export const ConsultationViewportPane: React.FC<ConsultationViewportPaneProps> =
 						color: isLeft ? "#34d399" : isAtlas ? "#22d3ee" : "#38bdf8",
 						borderColor: isLeft ? "#059669" : isAtlas ? "#0891b2" : "#0284c7",
 					}}
-					className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${badgeBg}`}
+					className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeBg}`}
 				>
 					{badgeLabel}
 				</span>

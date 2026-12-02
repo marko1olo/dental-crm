@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, Layers, ZoomIn, ZoomOut } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface FilmstripTopBarProps {
 	totalCount: number;
@@ -59,34 +60,40 @@ export function FilmstripTopBar({
 					<ZoomIn size={12} className="text-[var(--ink-muted)]" />
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onScrollLeft}
-					className="p-1 rounded hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+					className="h-auto p-1 rounded border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					title="Прокрутить влево"
 					data-testid="filmstrip-scroll-left"
 				>
 					<ChevronLeft size={14} />
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onScrollRight}
-					className="p-1 rounded hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+					className="h-auto p-1 rounded border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					title="Прокрутить вправо"
 					data-testid="filmstrip-scroll-right"
 				>
 					<ChevronRight size={14} />
-				</button>
+				</DenteButton>
 
 				{onToggleCollapse && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onToggleCollapse}
-						className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] cursor-pointer ml-1"
+						className="h-auto px-1.5 py-0.5 rounded text-[10px] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] ml-1 shadow-none"
 						title="Свернуть ленту снимков"
 					>
 						Свернуть
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

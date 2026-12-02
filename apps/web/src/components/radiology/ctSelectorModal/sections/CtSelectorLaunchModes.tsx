@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, ExternalLink, MonitorUp, Sparkles } from "lucide-react";
 import type { CtLaunchMode } from "../types";
+import { DenteButton } from "../../../ui";
 
 export interface CtSelectorLaunchModesProps {
 	readonly launchMode: CtLaunchMode;
@@ -24,7 +25,7 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 			aria-label="Режим запуска КТ"
 		>
 			<div className="flex items-center justify-between">
-				<span className="text-xs font-bold text-[var(--ink)] uppercase tracking-wider">
+				<span className="text-xs font-bold text-[var(--ink)]">
 					Режим открытия КТ
 				</span>
 				<span className="text-[11px] text-[var(--muted)]">
@@ -38,14 +39,15 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
 				{/* Режим 1: В текущем окне CRM */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={() => setLaunchMode("crm_window")}
 					data-testid="mode-crm-window"
-					className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+					className={`h-auto p-3 rounded-xl justify-start items-start text-left gap-2.5 whitespace-normal shadow-none ${
 						launchMode === "crm_window"
-							? "border-[var(--teal,#0d9488)] bg-teal-500/10 shadow-xs"
-							: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--teal)]/40 hover:bg-[var(--paper)]"
+							? "border-[var(--teal,#0d9488)] bg-teal-500/10 hover:bg-teal-500/15 shadow-xs"
+							: "bg-[var(--paper-soft)] hover:border-[var(--teal)]/40 hover:bg-[var(--paper)]"
 					}`}
 				>
 					<div
@@ -65,17 +67,18 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 							Встроенная 3D Студия и MPR-срезы прямо в медкарте
 						</span>
 					</div>
-				</button>
+				</DenteButton>
 
 				{/* Режим 2: В отдельном окне DENTE (для 2-го монитора) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={() => setLaunchMode("standalone_window")}
 					data-testid="mode-standalone-window"
-					className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+					className={`h-auto p-3 rounded-xl justify-start items-start text-left gap-2.5 whitespace-normal shadow-none ${
 						launchMode === "standalone_window"
-							? "border-cyan-500 bg-cyan-500/10 shadow-xs"
-							: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-cyan-500/40 hover:bg-[var(--paper)]"
+							? "border-cyan-500 bg-cyan-500/10 hover:bg-cyan-500/15 shadow-xs"
+							: "bg-[var(--paper-soft)] hover:border-cyan-500/40 hover:bg-[var(--paper)]"
 					}`}
 				>
 					<div
@@ -100,17 +103,18 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 							Автономный полноэкранный вьюер без помех для CRM
 						</span>
 					</div>
-				</button>
+				</DenteButton>
 
 				{/* Режим 3: Внешний просмотрщик (Romexis / Ez3D / RadiAnt / 3Shape) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={() => setLaunchMode("external_app")}
 					data-testid="mode-external-app"
-					className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+					className={`h-auto p-3 rounded-xl justify-start items-start text-left gap-2.5 whitespace-normal shadow-none ${
 						launchMode === "external_app"
-							? "border-amber-500 bg-amber-500/10 shadow-xs"
-							: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-amber-500/40 hover:bg-[var(--paper)]"
+							? "border-amber-500 bg-amber-500/10 hover:bg-amber-500/15 shadow-xs"
+							: "bg-[var(--paper-soft)] hover:border-amber-500/40 hover:bg-[var(--paper)]"
 					}`}
 				>
 					<div
@@ -137,7 +141,7 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 								: "Доступно в приложении DENTE Desktop (.exe)"}
 						</span>
 					</div>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Выбор внешнего просмотрщика при активном external_app */}

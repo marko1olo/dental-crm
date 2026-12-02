@@ -55,17 +55,20 @@ export const DicomStudyCard: React.FC<DicomStudyCardProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2 self-end md:self-center">
-				{study.patientId && (
-					<button
-						type="button"
-						disabled={isPending}
-						onClick={() => onBind(study.id, study.patientId!)}
-						className="inline-flex items-center gap-1.5 h-8 px-3 text-[13px] font-semibold rounded-lg text-white bg-[var(--teal)] hover:opacity-95 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
-					>
-						<UserCheck className="w-3.5 h-3.5" />
-						<span>Привязать к карте</span>
-					</button>
-				)}
+				{study.patientId && (() => {
+					const targetPatientId = study.patientId;
+					return (
+						<button
+							type="button"
+							disabled={isPending}
+							onClick={() => onBind(study.id, targetPatientId)}
+							className="inline-flex items-center gap-1.5 h-8 px-3 text-[13px] font-semibold rounded-lg text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+						>
+							<UserCheck className="w-3.5 h-3.5" />
+							<span>Привязать к карте</span>
+						</button>
+					);
+				})()}
 				<button
 					type="button"
 					disabled={isPending}

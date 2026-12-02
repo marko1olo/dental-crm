@@ -20,6 +20,7 @@ import {
 	FolderOpen,
 	Box,
 } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type {
 	DentalArchLayer,
 	DentalMaterialMode,
@@ -114,47 +115,42 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 
 					{/* Right: Compact Icon Actions */}
 					<div className="flex items-center gap-1.5 shrink-0">
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={onOpenFilePicker}
-							className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer border"
-							style={{
-								backgroundColor: "var(--paper)",
-								borderColor: "var(--line)",
-								color: "var(--ink)",
-							}}
+							className="w-8 px-0"
 							title="Файл"
+							aria-label="Файл"
 							data-testid="btn-open-3d-file-mobile"
 						>
 							<FolderOpen className="w-3.5 h-3.5 text-[var(--muted)]" />
-						</button>
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={onResetCamera}
-							className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer border"
-							style={{
-								backgroundColor: "var(--paper)",
-								borderColor: "var(--line)",
-								color: "var(--ink)",
-							}}
+							className="w-8 px-0"
 							title="Сброс камеры"
+							aria-label="Сброс камеры"
 							data-testid="btn-reset-camera-mobile"
 						>
 							<RotateCcw className="w-3.5 h-3.5 text-[var(--muted)]" />
-						</button>
+						</DenteButton>
 
 						{onClose && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={onClose}
-								className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer border-0"
-								style={{ color: "var(--muted)", backgroundColor: "transparent" }}
+								className="w-8 px-0 text-[var(--muted)]"
 								title="Закрыть"
+								aria-label="Закрыть"
 								data-testid="btn-close-3d-viewer-mobile"
 							>
 								<X className="w-4 h-4" />
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>
@@ -180,23 +176,19 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 					{layerItems.map((layer) => {
 						const isVisible = layerVisibility[layer.id];
 						return (
-							<button
+							<DenteButton
 								key={layer.id}
-								type="button"
+								variant={isVisible ? "secondary" : "ghost"}
 								onClick={() => onToggleLayer(layer.id)}
-								className="min-h-[44px] h-11 rounded-md text-[11px] font-medium flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer border"
-								style={{
-									backgroundColor: isVisible ? "var(--paper)" : "transparent",
-									borderColor: isVisible ? "var(--line)" : "transparent",
-									color: isVisible ? "var(--ink)" : "var(--muted)",
-									fontWeight: isVisible ? 700 : 500,
-								}}
+								className={`min-h-[44px] h-11 px-1 rounded-md text-xs flex flex-col items-center justify-center gap-0.5 ${
+									isVisible ? "font-bold text-[var(--ink)] bg-[var(--paper)] border-[var(--line)]" : "font-medium text-[var(--muted)] border-transparent"
+								}`}
 								title={layer.label}
 								data-testid={`layer-toggle-mobile-${layer.id}`}
 							>
 								{isVisible ? <Eye className="w-3.5 h-3.5 text-[var(--primary)]" /> : <EyeOff className="w-3.5 h-3.5 text-[var(--muted)]" />}
 								<span className="truncate">{layer.shortLabel}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -212,71 +204,59 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 					{modeItems.map((mode) => {
 						const isActive = materialMode === mode.id;
 						return (
-							<button
+							<DenteButton
 								key={mode.id}
-								type="button"
+								variant={isActive ? "primary" : "ghost"}
 								onClick={() => onChangeMaterialMode(mode.id)}
-								className={`min-h-[44px] h-11 rounded-md text-xs font-medium transition-all flex items-center justify-center cursor-pointer border ${isActive ? "text-white" : ""}`}
-								style={{
-									backgroundColor: isActive ? "var(--primary)" : "transparent",
-									borderColor: isActive ? "var(--primary)" : "transparent",
-									color: isActive ? undefined : "var(--muted)",
-									fontWeight: isActive ? 700 : 500,
-								}}
+								className={`min-h-[44px] h-11 px-1 rounded-md text-xs ${
+									isActive ? "font-bold text-white" : "font-medium text-[var(--muted)]"
+								}`}
 								title={mode.label}
 								data-testid={`material-mode-mobile-${mode.id}`}
 							>
 								<span>{mode.shortLabel}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 
 				{/* Mobile Kinematic Actions */}
 				<div className="grid grid-cols-2 gap-1.5">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="lg"
 						onClick={onToggleBite}
-						className="min-h-[44px] h-11 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer border"
-						style={{
-							backgroundColor: isBiteClosed ? "var(--primary-soft)" : "var(--paper)",
-							borderColor: isBiteClosed ? "var(--primary-line)" : "var(--line)",
-							color: isBiteClosed ? "var(--primary)" : "var(--ink)",
-							fontWeight: isBiteClosed ? 600 : 500,
-						}}
+						className={isBiteClosed ? "border-[var(--primary-line)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}
 						data-testid="btn-toggle-bite-mobile"
 					>
 						<span>{isBiteClosed ? "Сомкнуты" : "Разомкнуты"}</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="lg"
 						onClick={onToggleCaliper}
-						className="min-h-[44px] h-11 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer border"
-						style={{
-							backgroundColor: isCaliperActive ? "var(--warning-soft)" : "var(--paper)",
-							borderColor: isCaliperActive ? "var(--warning-line)" : "var(--line)",
-							color: isCaliperActive ? "var(--warning)" : "var(--ink)",
-							fontWeight: isCaliperActive ? 600 : 500,
-						}}
+						className={isCaliperActive ? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning)] font-semibold" : ""}
+						leftIcon={<Ruler className="w-3.5 h-3.5" />}
 						data-testid="btn-toggle-caliper-mobile"
 					>
-						<Ruler className="w-3.5 h-3.5" />
 						<span>{isCaliperActive ? "Циркуль вкл." : "Циркуль"}</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Mobile Primary CTA: В лабораторию (if requested) */}
 				{onOpenLabOrder && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
 						onClick={onOpenLabOrder}
-						className="min-h-[48px] h-12 w-full rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer border-0 bg-[var(--primary)] text-white"
 						data-testid="btn-create-lab-order-from-3d-mobile"
+						leftIcon={<Send className="w-4 h-4" />}
 					>
-						<Send className="w-4 h-4" />
-						<span>В лабораторию</span>
-					</button>
+						В лабораторию
+					</DenteButton>
 				)}
 			</div>
 		</>

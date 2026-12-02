@@ -35,13 +35,19 @@ describe("Imaging Desktop Bridge — 1-Click External 3D CBCT Software Launch", 
 			viewerId: "dente-cbct-studio",
 			studyPath: "study_cbct_123",
 		});
-		assert.ok(typeof res.success === "boolean");
+		assert.equal(res.viewerName, "DENTE 3D MPR Studio (Web)");
+		assert.equal(typeof res.success, "boolean");
 	});
 
-	it("defines supported hardware vendors for 1-click launch (Planmeca, Vatech, Sirona)", () => {
-		const supportedVendors = ["planmeca", "vatech", "sirona", "carestream", "3shape"];
-		assert.ok(supportedVendors.includes("planmeca"));
-		assert.ok(supportedVendors.includes("vatech"));
-		assert.ok(supportedVendors.includes("sirona"));
+	it("launchExternalCtViewer returns desktop fallback guidance for external hardware vendors in web SSR", async () => {
+		for (const vendorId of ["planmeca", "vatech", "sirona"]) {
+			const res = await launchExternalCtViewer({
+				viewerId: vendorId,
+				studyPath: "study_cbct_123",
+			});
+			assert.equal(res.success, false);
+			assert.equal(res.canFallbackToInternalStudio, true);
+			assert.equal(res.error?.includes("DENTE Desktop"), true);
+		}
 	});
 });

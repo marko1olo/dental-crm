@@ -4,6 +4,7 @@ import { showToast } from "../../GlobalToast.js";
 import { MobileShowcaseBottomActions } from "./MobileShowcaseBottomActions.js";
 import { MobileShowcaseCanvas } from "./MobileShowcaseCanvas.js";
 import type { MobilePatientShowcaseOverlayProps } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export * from "./MobileShowcaseBottomActions.js";
 
@@ -73,15 +74,17 @@ export const MobilePatientShowcaseOverlay: React.FC<
 						{modalityTitle} · Наглядная демонстрация состояния
 					</p>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="w-11 h-11 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer"
+					className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-2xl bg-white/10 hover:bg-white/20 text-white"
 					data-testid="btn-close-patient-showcase"
 					aria-label="Закрыть режим презентации"
 				>
 					<X size={20} />
-				</button>
+				</DenteButton>
 			</div>
 
 			<MobileShowcaseCanvas

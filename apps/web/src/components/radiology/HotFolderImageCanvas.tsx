@@ -22,6 +22,7 @@ import {
 	createRvgGlRenderer,
 	type RvgGlRendererInstance,
 } from "./rvgGlShaderRenderer";
+import { DenteButton } from "../ui";
 
 export interface HotFolderImageCanvasProps {
 	activeItem: HotFolderItem | null;
@@ -274,16 +275,18 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 							const p = FILTER_PRESETS[key];
 							const isSelected = activePreset === key;
 							return (
-								<button
+								<DenteButton
 									key={key}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onApplyPreset(key)}
 									className={`hfi-preset-chip ${isSelected ? "active" : ""}`}
 									data-testid={`hfi-preset-chip-${key}`}
 									title={p.description}
 								>
 									{p.label}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -358,30 +361,36 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 					<div className="w-[1px] h-4 bg-slate-700" />
 
 					{/* Invert Button */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setInvert((prev) => !prev)}
 						className={`hfi-dock-btn ${invert ? "active" : ""}`}
 						data-testid="hfi-invert-btn"
 						title="Инвертировать ч/б (Негатив)"
 					>
 						<span>Негатив</span>
-					</button>
+					</DenteButton>
 
 					{/* Rotation CCW */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setRotation((prev) => (prev - 90 + 360) % 360)}
-						className="hfi-dock-btn"
+						className="hfi-dock-btn px-0"
 						data-testid="hfi-rotate-ccw-btn"
 						title="Повернуть на 90° против часовой (CCW)"
 					>
 						<RotateCcw className="w-3.5 h-3.5" />
-					</button>
+					</DenteButton>
 
 					{/* Rotation CW */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setRotation((prev) => (prev + 90) % 360)}
 						className="hfi-dock-btn"
 						data-testid="hfi-rotate-btn"
@@ -389,65 +398,75 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 					>
 						<RotateCw className="w-3.5 h-3.5" />
 						<span>{rotation}°</span>
-					</button>
+					</DenteButton>
 
 					{/* Flip Horizontal (Mirror X) */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setFlipH((prev) => !prev)}
-						className={`hfi-dock-btn ${flipH ? "active" : ""}`}
+						className={`hfi-dock-btn px-0 ${flipH ? "active" : ""}`}
 						data-testid="hfi-flip-btn"
 						title="Зеркальное отражение по горизонтали (Mirror X)"
 					>
 						<FlipHorizontal className="w-3.5 h-3.5" />
-					</button>
+					</DenteButton>
 
 					{/* Flip Vertical (Mirror Y) */}
 					{setFlipV && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setFlipV((prev) => !prev)}
-							className={`hfi-dock-btn ${flipV ? "active" : ""}`}
+							className={`hfi-dock-btn px-0 ${flipV ? "active" : ""}`}
 							data-testid="hfi-flip-v-btn"
 							title="Зеркальное отражение по вертикали (Mirror Y)"
 						>
 							<FlipVertical className="w-3.5 h-3.5" />
-						</button>
+						</DenteButton>
 					)}
 
 					<div className="w-[1px] h-4 bg-slate-700" />
 
 					{/* Zoom Controls */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setZoom((prev) => Math.max(50, prev - 25))}
-						className="hfi-dock-btn"
+						className="hfi-dock-btn px-0"
 						data-testid="hfi-zoom-out-btn"
 						title="Уменьшить масштаб"
 					>
 						<Minus className="w-3.5 h-3.5" />
-					</button>
+					</DenteButton>
 					<span className="font-mono text-[10px] text-gray-300 w-8 text-center">{zoom}%</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setZoom((prev) => Math.min(400, prev + 25))}
-						className="hfi-dock-btn"
+						className="hfi-dock-btn px-0"
 						data-testid="hfi-zoom-in-btn"
 						title="Увеличить масштаб"
 					>
 						<Plus className="w-3.5 h-3.5" />
-					</button>
+					</DenteButton>
 
 					{/* Reset */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onResetView}
 						className="hfi-dock-btn text-[var(--muted,#94a3b8)] hover:text-rose-400"
 						data-testid="hfi-reset-view-btn"
 						title="Сбросить масштаб и положение"
 					>
 						<span>Сброс</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</main>

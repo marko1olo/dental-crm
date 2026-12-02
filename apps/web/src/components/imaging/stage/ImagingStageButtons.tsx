@@ -25,11 +25,11 @@ export const ImagingStageButtons: React.FC<Props> = ({
 				type="button"
 				data-testid="btn-empty-state-upload-xray"
 				onClick={onPickFiles}
-				className="primary-button h-10 px-5 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white shadow-xs cursor-pointer transition-transform active:scale-98"
+				className="secondary-button h-10 px-5 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] shadow-xs cursor-pointer transition-colors active:scale-98"
 				title="Загрузить снимок RVG, КТ, ОПТГ, DICOM или фотопротокол"
 			>
-				<UploadCloud size={16} aria-hidden="true" />
-				<span>+ Загрузить снимок (DICOM/RVG)</span>
+				<UploadCloud size={16} aria-hidden="true" className="text-[var(--primary)] shrink-0" />
+				<span>Загрузить снимок</span>
 			</button>
 
 			<div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">

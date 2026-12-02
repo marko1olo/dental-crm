@@ -7,6 +7,7 @@ import { CtSelectorLaunchModes } from "./sections/CtSelectorLaunchModes";
 import { CtSelectorDownloadsSection } from "./sections/CtSelectorDownloadsSection";
 import { CtSelectorDropzoneSection } from "./sections/CtSelectorDropzoneSection";
 import { CtSelectorRecentStudiesSection } from "./sections/CtSelectorRecentStudiesSection";
+import { DenteButton } from "../../ui";
 
 export function CtSelectorModalUI(props: CtSelectorModalProps) {
 	const modalId = useId();
@@ -116,15 +117,17 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 						</div>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer shrink-0 border border-transparent hover:border-[var(--line)]"
+						className="w-8 h-8 px-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] shrink-0 hover:border-[var(--line)]"
 						data-testid="btn-close-ct-selector"
 						title="Закрыть окно селектора (Esc)"
 					>
 						<X size={18} />
-					</button>
+					</DenteButton>
 				</header>
 
 				{/* ТЕЛО МОДАЛКИ: Секции с декомпозированными модулями */}
@@ -175,13 +178,15 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 						</span>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onClose}
-						className="h-8 px-4 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-semibold text-xs transition-colors cursor-pointer"
+						className="px-4 font-semibold"
 					>
 						Закрыть
-					</button>
+					</DenteButton>
 				</footer>
 			</div>
 		</div>

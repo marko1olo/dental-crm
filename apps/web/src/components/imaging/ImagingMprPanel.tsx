@@ -6,6 +6,8 @@ import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { ImagingMprHeaderSummary } from "./imagingMprPanel/ImagingMprHeaderSummary";
 import { ImagingMprRoadmapSection } from "./imagingMprPanel/ImagingMprRoadmapSection";
 import type { ImagingMprPanelProps } from "./imagingMprPanel/types";
+import "../../styles/modules/imaging-mpr.css";
+import "../../styles/modules/mpr-crosshairs.css";
 
 export type { ImagingMprPanelProps };
 

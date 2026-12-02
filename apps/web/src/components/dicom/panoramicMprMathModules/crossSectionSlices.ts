@@ -16,7 +16,9 @@ export function generateCrossSectionSlicePlanes(
 	const width = Math.max(10.0, Math.min(80.0, options.widthMm ?? 30.0));
 	const height = Math.max(10.0, Math.min(80.0, options.heightMm ?? 40.0));
 
-	const totalLength = curvePoints[curvePoints.length - 1]!.arcLengthMm;
+	const lastPoint = curvePoints[curvePoints.length - 1];
+	if (!lastPoint) return [];
+	const totalLength = lastPoint.arcLengthMm;
 	const numSlices = Math.max(2, Math.floor(totalLength / stepInterval) + 1);
 
 	const slices: CrossSectionSlicePlane[] = [];
@@ -27,13 +29,14 @@ export function generateCrossSectionSlicePlanes(
 
 		while (
 			curveIdx < curvePoints.length - 1 &&
-			curvePoints[curveIdx + 1]!.arcLengthMm < targetArcLength
+			(curvePoints[curveIdx + 1]?.arcLengthMm ?? Infinity) < targetArcLength
 		) {
 			curveIdx++;
 		}
 
-		const pA = curvePoints[curveIdx]!;
-		const pB = curvePoints[Math.min(curvePoints.length - 1, curveIdx + 1)]!;
+		const pA = curvePoints[curveIdx];
+		const pB = curvePoints[Math.min(curvePoints.length - 1, curveIdx + 1)];
+		if (!pA || !pB) continue;
 		const segmentLen = pB.arcLengthMm - pA.arcLengthMm;
 		const alpha = segmentLen > 1e-6 ? (targetArcLength - pA.arcLengthMm) / segmentLen : 0;
 

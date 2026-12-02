@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, Layers } from "lucide-react";
 import { PROJECTION_TYPES, type ProjectionAngleType, type SensorCaptureStatus } from "./directRvgTypes";
+import { DenteButton } from "../ui";
 
 export type AnatomicalZone = "incisor" | "premolar" | "molar";
 export type PatientCategory = "adult" | "child";
@@ -54,16 +55,18 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 					{ANATOMICAL_ZONES.map((zone) => {
 						const isActive = anatomicalZone === zone.id;
 						return (
-							<button
+							<DenteButton
 								key={zone.id}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onChangeAnatomicalZone?.(zone.id)}
 								className={`rvg-zone-btn ${isActive ? "active" : ""}`}
 								data-testid={`rvg-zone-${zone.id}`}
 								title={zone.hint}
 							>
 								<span className="truncate">{zone.label}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -76,9 +79,11 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 					{PROJECTION_TYPES.map((proj) => {
 						const isActive = projectionType === proj.id;
 						return (
-							<button
+							<DenteButton
 								key={proj.id}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onSelectProjectionType(proj.id, proj.typicalExposureSec)}
 								className={`rvg-projection-btn ${isActive ? "active" : ""}`}
 								data-testid={`rvg-projection-${proj.id}`}
@@ -86,7 +91,7 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 								<span className="text-xs font-semibold truncate">
 									{proj.label}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

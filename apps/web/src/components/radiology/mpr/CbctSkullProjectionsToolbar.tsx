@@ -16,6 +16,7 @@
 
 import { RotateCcw } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export type SkullProjectionKey =
 	| "anterior" // Фас (0°, 0°)
@@ -298,16 +299,18 @@ export const CbctSkullProjectionsToolbar: React.FC<
 			{SKULL_PROJECTIONS.map((proj) => {
 				const active = isNear(proj.yaw, proj.pitch);
 				return (
-					<button
+					<DenteButton
 						key={proj.key}
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSelectProjection(proj.yaw, proj.pitch)}
 						title={proj.tooltip}
 						aria-label={proj.label}
 						data-testid={`cbct-skull-proj-${proj.key}`}
-						className={`w-8 h-7 min-w-[32px] min-h-[28px] rounded-md flex items-center justify-center transition-all cursor-pointer group ${
+						className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md group ${
 							active
-								? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold"
+								? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
 								: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
 						}`}
 					>
@@ -322,23 +325,25 @@ export const CbctSkullProjectionsToolbar: React.FC<
 						<span className="sr-only">
 							{proj.label} ({proj.shortLabel})
 						</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 
 			{onResetCamera && (
 				<>
 					<div className="w-[1px] h-4 bg-zinc-800/80 mx-0.5 shrink-0" />
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onResetCamera}
 						title="Сброс масштаба и угла камеры (30°, 12°, 1.0x)"
 						aria-label="Сброс камеры черепа"
 						data-testid="cbct-btn-reset-skull-proj"
-						className="w-8 h-7 min-w-[32px] min-h-[28px] rounded-md flex items-center justify-center text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80 bg-zinc-900/80 transition-all cursor-pointer"
+						className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80 bg-zinc-900/80"
 					>
 						<RotateCcw className="w-3.5 h-3.5" />
-					</button>
+					</DenteButton>
 				</>
 			)}
 		</div>

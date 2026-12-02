@@ -19,9 +19,9 @@ export function worldTriple(value: unknown): [number, number, number] | null {
 		? value
 		: value && typeof value === "object"
 			? [
-					(value as Record<string, unknown>)["0"],
-					(value as Record<string, unknown>)["1"],
-					(value as Record<string, unknown>)["2"],
+					Reflect.get(value, "0"),
+					Reflect.get(value, "1"),
+					Reflect.get(value, "2"),
 				]
 			: null;
 	if (!source) return null;
@@ -33,9 +33,10 @@ export function worldTriple(value: unknown): [number, number, number] | null {
 }
 
 export function worldPointOf(value: unknown): WorldPoint3 | null {
+	const maybeLength = value && typeof value === "object" ? Reflect.get(value, "length") : undefined;
 	const triple = worldTriple(
-		value && typeof value === "object" && "length" in (value as ArrayLike<number>)
-			? Array.from(value as ArrayLike<number>)
+		typeof maybeLength === "number" && value !== null && typeof value === "object"
+			? Array.from({ length: maybeLength }, (_, idx) => Reflect.get(value, String(idx)))
 			: value,
 	);
 	if (!triple) return null;

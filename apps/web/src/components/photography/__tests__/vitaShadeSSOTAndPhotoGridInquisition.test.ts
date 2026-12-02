@@ -25,7 +25,7 @@ import { ClinicalPhotoProtocolModal } from "../ClinicalPhotoProtocolModal";
 import { BeforeAfterComparisonView } from "../BeforeAfterComparisonView";
 import { VitaShadeSelector } from "../VitaShadeSelector";
 import { PhotoSlotCard } from "../PhotoSlotCard";
-import { PHOTO_PROTOCOL_PRESETS } from "../photoGridPresets";
+import { CLINICAL_PROTOCOLS_REGISTRY } from "../photoGridPresets";
 import { resolveClinicRoute } from "../../../router/routeResolver";
 
 const EMOJI_REGEX =
@@ -105,7 +105,7 @@ describe("Red Team Inquisition: Dental Photography, VITA Scale SSOT & Live UI (6
 	});
 
 	it("4. Doctor Autonomy & Zero Cartoon Emojis in live rendered ClinicalPhotoProtocolModal & BeforeAfterComparisonView", () => {
-		const preset = PHOTO_PROTOCOL_PRESETS[0];
+		const preset = CLINICAL_PROTOCOLS_REGISTRY[0];
 		assert.ok(preset);
 
 		const modalHtml = renderToStaticMarkup(
@@ -146,7 +146,7 @@ describe("Red Team Inquisition: Dental Photography, VITA Scale SSOT & Live UI (6
 		assert.strictEqual(vitaHtml.includes('disabled=""'), false);
 		assert.strictEqual(EMOJI_REGEX.test(vitaHtml), false);
 
-		const preset = PHOTO_PROTOCOL_PRESETS[0];
+		const preset = CLINICAL_PROTOCOLS_REGISTRY[0];
 		const slotDef = preset?.slots[0];
 		assert.ok(slotDef);
 		const slotHtml = renderToStaticMarkup(

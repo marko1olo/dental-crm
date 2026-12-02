@@ -1,6 +1,7 @@
 import React from "react";
 import { Sparkles } from "lucide-react";
 import { ADULT_FDI_TEETH, FDI_TOOTH_NAMES } from "./radiologyMath";
+import { DenteButton } from "../ui";
 
 export interface HotFolderFdiSelectorProps {
 	selectedTeeth: string[];
@@ -32,54 +33,66 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 
 			<div className="hfi-fdi-box">
 				<div className="hfi-fdi-quick-presets">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onSelectAllTeeth}
 						className="hfi-fdi-quick-chip"
 						data-testid="hfi-fdi-all-btn"
 					>
 						Все (ОПТГ)
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onSelectUpperArch}
 						className="hfi-fdi-quick-chip"
 						data-testid="hfi-fdi-upper-btn"
 					>
 						Верхняя (18-28)
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onSelectLowerArch}
 						className="hfi-fdi-quick-chip"
 						data-testid="hfi-fdi-lower-btn"
 					>
 						Нижняя (48-38)
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onSelectFrontal}
 						className="hfi-fdi-quick-chip"
 						data-testid="hfi-fdi-frontal-btn"
 					>
 						Фронтальный
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onSelectRightMolar}
 						className="hfi-fdi-quick-chip"
 						data-testid="hfi-fdi-right-molar-btn"
 					>
 						Прав. жеват.
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onSelectLeftMolar}
 						className="hfi-fdi-quick-chip"
 						data-testid="hfi-fdi-left-molar-btn"
 					>
 						Лев. жеват.
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* 4-Quadrant FDI Grid */}
@@ -89,32 +102,36 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						{ADULT_FDI_TEETH.quadrant1.map((tooth) => {
 							const isSelected = selectedTeeth.includes(tooth);
 							return (
-								<button
+								<DenteButton
 									key={tooth}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onToggleTooth(tooth)}
 									className={`hfi-tooth-btn ${isSelected ? "selected" : ""}`}
 									data-testid={`hfi-tooth-btn-${tooth}`}
 									title={`${tooth}: ${FDI_TOOTH_NAMES[tooth] ?? ""}`}
 								>
 									{tooth}
-								</button>
+								</DenteButton>
 							);
 						})}
 						<div className="w-1.5 h-6 bg-slate-700/80 mx-0.5 rounded-full" />
 						{ADULT_FDI_TEETH.quadrant2.map((tooth) => {
 							const isSelected = selectedTeeth.includes(tooth);
 							return (
-								<button
+								<DenteButton
 									key={tooth}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onToggleTooth(tooth)}
 									className={`hfi-tooth-btn ${isSelected ? "selected" : ""}`}
 									data-testid={`hfi-tooth-btn-${tooth}`}
 									title={`${tooth}: ${FDI_TOOTH_NAMES[tooth] ?? ""}`}
 								>
 									{tooth}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -126,32 +143,36 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						{ADULT_FDI_TEETH.quadrant4.map((tooth) => {
 							const isSelected = selectedTeeth.includes(tooth);
 							return (
-								<button
+								<DenteButton
 									key={tooth}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onToggleTooth(tooth)}
 									className={`hfi-tooth-btn ${isSelected ? "selected" : ""}`}
 									data-testid={`hfi-tooth-btn-${tooth}`}
 									title={`${tooth}: ${FDI_TOOTH_NAMES[tooth] ?? ""}`}
 								>
 									{tooth}
-								</button>
+								</DenteButton>
 							);
 						})}
 						<div className="w-1.5 h-6 bg-slate-700/80 mx-0.5 rounded-full" />
 						{ADULT_FDI_TEETH.quadrant3.map((tooth) => {
 							const isSelected = selectedTeeth.includes(tooth);
 							return (
-								<button
+								<DenteButton
 									key={tooth}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onToggleTooth(tooth)}
 									className={`hfi-tooth-btn ${isSelected ? "selected" : ""}`}
 									data-testid={`hfi-tooth-btn-${tooth}`}
 									title={`${tooth}: ${FDI_TOOTH_NAMES[tooth] ?? ""}`}
 								>
 									{tooth}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

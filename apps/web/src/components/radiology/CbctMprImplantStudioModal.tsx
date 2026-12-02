@@ -22,6 +22,7 @@ import { useCbctStudioModalState } from "./studioModal/useCbctStudioModalState";
 import { useCbctStudioController } from "./studioModal/useCbctStudioController";
 import { useCbctDicomLoader } from "./mpr/useCbctDicomLoader";
 import { CbctEmptyVolumeDropzone } from "./mpr/CbctEmptyVolumeDropzone";
+import "./tuner/cbctTunerStyles.css";
 
 export type { StudioMode, ViewLayoutMode, CbctMprImplantStudioModalProps };
 export { DEFAULT_IAN_NERVE_POINTS, formatNerveNodesPlural, ROTATE_CURSOR, getTissueNameFromHU };

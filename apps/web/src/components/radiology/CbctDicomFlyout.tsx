@@ -1,5 +1,6 @@
 import React from "react";
 import { FileArchive, FolderOpen, X } from "lucide-react";
+import { DenteButton } from "../ui";
 
 export interface CbctDicomFlyoutProps {
 	readonly onFolderUploadClick: () => void;
@@ -24,46 +25,52 @@ export const CbctDicomFlyout: React.FC<CbctDicomFlyoutProps> = ({
 					<FolderOpen className="w-4 h-4 text-cyan-400" />
 					Загрузить КТ / DICOM
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+					className="w-7 h-7 min-h-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] px-0 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
 					aria-label="Закрыть меню"
 				>
-					<X className="w-4 h-4" />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 
 			<div className="space-y-1.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onFolderUploadClick}
-					className="w-full px-3 py-2 max-md:py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-800 text-xs font-semibold flex items-center gap-2.5 transition-colors shadow-xs cursor-pointer"
+					className="w-full h-auto px-3 py-2 max-md:py-2.5 justify-start bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border-zinc-800 gap-2.5"
 					data-testid="cbct-dicom-folder-opt"
 				>
 					<FolderOpen className="w-4 h-4 text-cyan-400 shrink-0" />
-					<div className="flex flex-col text-left min-w-0">
+					<span className="flex flex-col text-left min-w-0">
 						<span className="font-bold truncate text-zinc-100">Папка DICOM</span>
-						<span className="text-[10px] text-zinc-400 truncate">
+						<span className="text-[10px] font-normal text-zinc-400 truncate">
 							Серия срезов .dcm
 						</span>
-					</div>
-				</button>
+					</span>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onZipUploadClick}
-					className="w-full px-3 py-2 max-md:py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-800 text-xs font-semibold flex items-center gap-2.5 transition-colors shadow-xs cursor-pointer"
+					className="w-full h-auto px-3 py-2 max-md:py-2.5 justify-start bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border-zinc-800 gap-2.5"
 					data-testid="cbct-dicom-zip-opt"
 				>
 					<FileArchive className="w-4 h-4 text-amber-400 shrink-0" />
-					<div className="flex flex-col text-left min-w-0">
+					<span className="flex flex-col text-left min-w-0">
 						<span className="font-bold truncate text-zinc-100">ZIP-архив КТ</span>
-						<span className="text-[10px] text-zinc-400 truncate">
+						<span className="text-[10px] font-normal text-zinc-400 truncate">
 							Архив исследования .zip
 						</span>
-					</div>
-				</button>
+					</span>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -27,6 +27,7 @@ import {
 } from "./RadiologyFilmstripDock.js";
 import type { RadiologyStudy } from "./types.js";
 import type { ConsultationSlot } from "./consultationCanvasRenderers.js";
+import { DenteButton } from "../ui";
 
 export interface ConsultationBottomDockProps {
 	readonly activeSlot: ConsultationSlot;
@@ -157,30 +158,34 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 										{/* Quick Slot Assign Overlay Buttons */}
 										{onAssignStudyToSlot && (
 											<div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1 transition-opacity">
-												<button
+												<DenteButton
 													type="button"
-												onClick={(e) => {
-													e.stopPropagation();
-													onAssignStudyToSlot(st, "left");
-												}}
-												className="p-1 rounded bg-[#064e3b] text-[#34d399] hover:bg-[#047857] text-[9px] font-bold cursor-pointer"
-												title="Назначить в левое окно (До)"
-											>
-												<ArrowLeftToLine size={12} />
-											</button>
-											<button
-												type="button"
-												onClick={(e) => {
-													e.stopPropagation();
-													onAssignStudyToSlot(st, "right");
-												}}
-												className="p-1 rounded bg-[#0c4a6e] text-[#38bdf8] hover:bg-[#0369a1] text-[9px] font-bold cursor-pointer"
-												title="Назначить в правое окно (После)"
-											>
-												<ArrowRightToLine size={12} />
-											</button>
-										</div>
-									)}
+													variant="ghost"
+													size="sm"
+													onClick={(e) => {
+														e.stopPropagation();
+														onAssignStudyToSlot(st, "left");
+													}}
+													className="h-auto p-1 rounded bg-[#064e3b] text-[#34d399] hover:bg-[#047857] text-[9px] font-bold"
+													title="Назначить в левое окно (До)"
+												>
+													<ArrowLeftToLine size={12} />
+												</DenteButton>
+												<DenteButton
+													type="button"
+													variant="ghost"
+													size="sm"
+													onClick={(e) => {
+														e.stopPropagation();
+														onAssignStudyToSlot(st, "right");
+													}}
+													className="h-auto p-1 rounded bg-[#0c4a6e] text-[#38bdf8] hover:bg-[#0369a1] text-[9px] font-bold"
+													title="Назначить в правое окно (После)"
+												>
+													<ArrowRightToLine size={12} />
+												</DenteButton>
+											</div>
+										)}
 								</div>
 
 								{/* Bottom Date Pill — Bright #00C853 in active state (Screenshot 25 parity) */}
@@ -291,10 +296,12 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 
 							{/* 8 Disciplines Category Selector (Screenshot 26) */}
 							<div className="relative" ref={disciplineRef}>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setDisciplineDropdownOpen((prev) => !prev)}
-									className="px-2 py-0.5 rounded bg-[var(--paper-soft)] hover:bg-[var(--line)] border border-[var(--line)] text-slate-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+									className="h-auto px-2 py-0.5 rounded bg-[var(--paper-soft)] hover:bg-[var(--line)] text-slate-200 text-[11px] font-semibold gap-1 shadow-none"
 									data-testid="btn-discipline-selector"
 								>
 									<span>Дисциплина:</span>
@@ -302,7 +309,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 										{activeDisciplineMeta.shortLabelRu}
 									</strong>
 									<ChevronDown size={11} />
-								</button>
+								</DenteButton>
 
 								{disciplineDropdownOpen && (
 									<div
@@ -325,16 +332,18 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 											8 клинических дисциплин
 										</div>
 										{DENTAL_DISCIPLINES.map((d) => (
-											<button
+											<DenteButton
 												key={d.id}
 												type="button"
+												variant="ghost"
+												size="sm"
 												onClick={() => {
 													onSelectDiscipline(d.id);
 													setDisciplineDropdownOpen(false);
 												}}
-												className={`w-full text-left px-2 py-1.5 rounded text-[11px] flex items-center justify-between cursor-pointer transition-colors ${
+												className={`w-full h-auto text-left px-2 py-1.5 rounded text-[11px] justify-between ${
 													selectedDiscipline === d.id
-														? "bg-[#134e4a] text-[#5eead4] font-bold"
+														? "bg-[#134e4a] text-[#5eead4] font-bold hover:bg-[#134e4a]"
 														: "text-slate-200 hover:bg-[var(--paper)]"
 												}`}
 												data-testid={`option-discipline-${d.id}`}
@@ -347,7 +356,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 													style={{ backgroundColor: d.badgeColor }}
 													className="w-2 h-2 rounded-full"
 												/>
-											</button>
+											</DenteButton>
 										))}
 									</div>
 								)}

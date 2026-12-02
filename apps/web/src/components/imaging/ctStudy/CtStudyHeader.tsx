@@ -83,7 +83,7 @@ export const CtStudyHeader: React.FC<Props> = ({
 					type="button"
 					data-testid={`btn-launch-3d-studio-${studyId}`}
 					onClick={() => { if (onOpenStudio) onOpenStudio(studyId); else onLaunchStudioModal(); }}
-					className="inline-flex items-center gap-1.5 h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--teal)] text-[var(--on-teal,#ffffff)] shadow-xs hover:opacity-95 active:scale-95 transition-all cursor-pointer"
+					className="inline-flex items-center gap-1.5 h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
 				>
 					<Box className="w-3.5 h-3.5" />
 					<span>3D КЛКТ Студия</span>

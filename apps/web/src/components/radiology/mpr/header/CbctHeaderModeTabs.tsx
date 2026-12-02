@@ -4,6 +4,7 @@
 
 import React from "react";
 import { CBCT_WORKSPACE_TABS, type StudioMode } from "../cbctStudioTypes";
+import { DenteButton } from "../../../ui";
 
 export interface CbctHeaderModeTabsProps {
 	readonly studioMode: StudioMode;
@@ -19,19 +20,21 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 			{CBCT_WORKSPACE_TABS.map((tab) => {
 				const isActive = studioMode === tab.studioMode;
 				return (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSelectStudioMode(tab.studioMode)}
-						className={`px-2 sm:px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap h-7 min-h-0 flex items-center gap-1.5 transition-colors cursor-pointer border ${
+						className={`px-2 sm:px-2.5 py-1 rounded text-[11px] font-medium h-7 min-h-0 gap-1.5 border ${
 							isActive
-								? "bg-zinc-800/90 text-zinc-200 border-zinc-700/80 shadow-xs"
+								? "bg-zinc-800/90 text-zinc-200 border-zinc-700/80 shadow-xs hover:bg-zinc-800/90"
 								: "bg-transparent border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
 						}`}
 						title={tab.description}
 					>
 						<span>{tab.label}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

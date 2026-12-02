@@ -1,6 +1,7 @@
 import React from "react";
 import type { ImagingStudy } from "../../imaging/types.js";
 import { kindShortMap, regionBadgeMap } from "./mobileRadiologyHelpers.js";
+import { DenteButton } from "../../ui";
 
 export interface MobileRadiologyCarouselProps {
 	activeImagingStudies: ImagingStudy[];
@@ -36,14 +37,15 @@ export const MobileRadiologyCarousel: React.FC<
 					? `#${study.toothCode}`
 					: (kindShortMap[study.kind] ?? "RVG");
 				return (
-					<button
+					<DenteButton
 						key={study.id}
 						type="button"
+						variant="ghost"
 						onClick={() => {
 							triggerHaptic();
 							onSelectStudy(study.id);
 						}}
-						className={`mobile-radiology-carousel-item ${isSelected ? "active" : ""}`}
+						className={`mobile-radiology-carousel-item h-auto p-0 ${isSelected ? "active" : ""}`}
 						data-testid={`mobile-carousel-study-${study.id}`}
 						aria-label={`Снимок ${study.title || toothLabel}`}
 						aria-current={isSelected ? "true" : undefined}
@@ -66,7 +68,7 @@ export const MobileRadiologyCarousel: React.FC<
 								{toothLabel}
 							</span>
 						</div>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</aside>

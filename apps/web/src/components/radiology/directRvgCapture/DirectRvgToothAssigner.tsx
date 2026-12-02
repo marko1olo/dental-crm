@@ -4,6 +4,7 @@ import { classifyMischBoneDensity } from "@dental/shared";
 import { DirectRvgFdiSelector } from "../DirectRvgFdiSelector";
 import { DirectRvgProjectionSelector } from "../DirectRvgProjectionSelector";
 import type { DirectRvgToothAssignerProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 	selectedTeeth,
@@ -113,17 +114,19 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 						<FileText className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400" />
 						Клиническое заключение
 					</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleAiClick}
 						disabled={isAnalyzingAi}
-						className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-teal-500/15 border border-teal-500/35 text-teal-300 hover:text-white hover:bg-teal-500/30 transition-all flex items-center gap-1 cursor-pointer"
+						className="h-auto text-[11px] font-semibold px-2 py-0.5 rounded-md bg-teal-500/15 border-teal-500/35 text-teal-300 hover:text-white hover:bg-teal-500/30 gap-1 shadow-none"
 						title="Запустить ИИ-детекцию находок (опционально по желанию врача)"
 						data-testid="rvg-ai-analysis-btn"
 					>
 						<Sparkles className="w-3 h-3 text-teal-400" />
 						<span>{isAnalyzingAi ? "Анализ..." : "ИИ-анализ (опц.)"}</span>
-					</button>
+					</DenteButton>
 				</div>
 				<textarea
 					value={clinicalNotes}

@@ -2,6 +2,7 @@ import React from "react";
 import { CLINICAL_PURPOSES } from "../hotFolderTypes";
 import { HotFolderFdiSelector } from "../HotFolderFdiSelector";
 import type { HotFolderPatientMatcherProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export const HotFolderPatientMatcher: React.FC<HotFolderPatientMatcherProps> = ({
 	selectedTeeth,
@@ -34,22 +35,26 @@ export const HotFolderPatientMatcher: React.FC<HotFolderPatientMatcherProps> = (
 
 			{/* Section: Bitewing Quick Presets */}
 			<div className="hfi-fdi-quick-presets">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectTeethBatch(["17", "16", "15", "14", "47", "46", "45", "44"])}
 					className="hfi-fdi-quick-chip"
 					data-testid="hfi-bw-right-quick-btn"
 				>
 					Bite-wing R (14-17 / 44-47)
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectTeethBatch(["24", "25", "26", "27", "34", "35", "36", "37"])}
 					className="hfi-fdi-quick-chip"
 					data-testid="hfi-bw-left-quick-btn"
 				>
 					Bite-wing L (24-27 / 34-37)
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Section: Clinical Purpose */}

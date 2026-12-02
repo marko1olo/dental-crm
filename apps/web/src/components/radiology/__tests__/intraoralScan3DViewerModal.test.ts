@@ -11,8 +11,15 @@ import {
 import { is3DScanUrl } from "../../lab/LabAttachScanModal";
 
 describe("IntraoralScan3DViewerModal Component Specs", () => {
-	test("IntraoralScan3DViewerModal is a valid React functional component", () => {
-		assert.equal(typeof IntraoralScan3DViewerModal, "function");
+	test("IntraoralScan3DViewerModal supports popout fallback and renders safely with default modelUrl", () => {
+		const html = renderToString(
+			React.createElement(IntraoralScan3DViewerModal, {
+				isOpen: true,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(html.includes('role="dialog"'), true);
+		assert.equal(html.includes("viewer3d.html"), true);
 	});
 
 	test("build3DViewerIframeSrc returns default /viewer3d.html when no modelUrl is passed", () => {

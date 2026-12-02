@@ -26,6 +26,7 @@ import {
 	CephTab1BottomActions,
 } from "./CephAnalysisControls";
 import type { CephalometricAnalysisModalProps } from "./types";
+import { DenteButton } from "../../ui";
 
 if (typeof document !== "undefined") {
 	import("./CephalometricAnalysisModal.css");
@@ -124,62 +125,71 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 								<span className="max-w-[180px] truncate">{voiceInterimText || "Слушаю («точка Назион», «точка А»)..."}</span>
 							</div>
 						)}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={toggleVoiceListening}
-							className={`secondary-button shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors ${isVoiceListening ? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary)] animate-pulse" : ""}`}
+							className={`px-3 text-xs ${isVoiceListening ? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary)] animate-pulse" : ""}`}
 							title="Голосовая диктовка ориентиров цефалометрии"
 							data-testid="ceph-voice-toggle-btn"
 						>
 							{isVoiceListening ? <MicOff size={14} /> : <Mic size={14} />}
 							<span className="hidden sm:inline">{isVoiceListening ? "Стоп голос" : "Голос"}</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={handleOpenPopoutStudio}
 							data-testid="btn-ceph-popout-window"
-							className="secondary-button shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors"
+							className="px-3 text-xs"
 							title="Открыть полноэкранную студию цефалометрии на втором мониторе для демонстрации пациенту"
 						>
 							<ExternalLink size={14} />
 							<span className="whitespace-nowrap">2-й монитор</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={handleSaveConsultationWithoutCeph}
 							data-testid="save-consultation-without-ceph-btn"
-							className="secondary-button shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors"
+							className="px-3 text-xs"
 							title="Сохранить консультацию ортодонта в карту без полного расчерчивания ТРГ"
 						>
 							<Save size={14} />
 							<span className="hidden xl:inline whitespace-nowrap">Консультация без ТРГ</span>
 							<span className="xl:hidden whitespace-nowrap">Без ТРГ</span>
-						</button>
+						</DenteButton>
 
 						{/* Ровно 1 Primary CTA в шапке (Мандаты 8b, 8e): сохранение в ЭМК и передача в дневник */}
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={handleInsertToChart}
 							data-testid="btn-insert-ceph-protocol"
-							className="primary-button shrink-0 flex items-center gap-1.5 h-9 px-4 text-xs font-bold rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover,var(--primary))] shadow-sm transition-all cursor-pointer"
+							className="px-4 text-xs font-bold"
 							title="Зафиксировать исследование: В медицинскую карту"
 							aria-label="В медицинскую карту / Сохранить в ЭМК"
 						>
 							<FileText size={14} />
 							<span className="whitespace-nowrap">Сохранить в ЭМК</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onClose}
 							data-testid="ceph-modal-close-btn"
 							aria-label="Закрыть окно цефалометрического анализа"
-							className="secondary-button min-h-[44px] min-w-[44px] !p-0 shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-center rounded-lg transition-colors cursor-pointer"
+							className="min-h-[44px] min-w-[44px] px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						>
 							<X size={18} />
-						</button>
+						</DenteButton>
 					</div>
 				</header>
 
@@ -245,40 +255,46 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 						className={`lg:col-span-5 flex-col bg-[var(--paper)] border-l border-[var(--line)] text-[var(--ink)] overflow-hidden ${mobileView !== "canvas" ? "flex flex-1" : "hidden lg:flex"}`}
 					>
 						<div className="grid grid-cols-3 border-b border-[var(--line)] bg-[var(--paper-strong)] px-2 pt-1.5 shrink-0 gap-1 w-full">
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => { setActiveTab("landmarks"); setMobileView("landmarks"); }}
-								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold border-b-2 flex items-center justify-center gap-1 transition-all cursor-pointer ${activeTab === "landmarks" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
+								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "landmarks" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Ориентиры ТРГ"
 							>
 								<span className="hidden sm:inline whitespace-nowrap">1. Ориентиры ({isImageLoaded ? analysis.placedCount : 0}/16)</span>
 								<span className="sm:hidden whitespace-nowrap">1. Точки ({isImageLoaded ? analysis.placedCount : 0})</span>
-							</button>
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => {
 									setActiveTab("metrics");
 									setMobileView("metrics");
 								}}
-								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold border-b-2 flex items-center justify-center gap-1 transition-all cursor-pointer ${activeTab === "metrics" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
+								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "metrics" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Расчет углов (Steiner, Tweed, Downs, McNamara)"
 							>
 								<span className="hidden sm:inline whitespace-nowrap">2. Расчет углов</span>
 								<span className="sm:hidden whitespace-nowrap">2. Углы</span>
 								{isImageLoaded && analysis.isComplete && <CheckCircle2 size={14} className="text-[var(--success-ink)] shrink-0" />}
-							</button>
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => { setActiveTab("report"); setMobileView("report"); }}
-								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold border-b-2 flex items-center justify-center gap-1 transition-all cursor-pointer ${activeTab === "report" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
+								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "report" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Ортодонтический протокол ТРГ для карты"
 							>
 								<FileText size={14} className="shrink-0" />
 								<span className="hidden sm:inline whitespace-nowrap">3. Медицинская карта</span>
 								<span className="sm:hidden whitespace-nowrap">3. Карта</span>
-							</button>
+							</DenteButton>
 						</div>
 
 						{/* Tab 1: Landmarks List & Placement Guidance */}

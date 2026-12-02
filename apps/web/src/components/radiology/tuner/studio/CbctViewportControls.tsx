@@ -116,7 +116,7 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 			>
 				{/* Panorama Metadata Overlay */}
 				<div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-black/85 px-2.5 py-1 rounded-md border border-zinc-800 text-[10px] sm:text-[11px] font-mono text-emerald-300 backdrop-blur-md pointer-events-none shadow-md">
-					<span className="font-bold text-zinc-100">ОПТГ ПАНОРАМА</span>
+					<span className="font-bold text-zinc-100">Панорама ОПТГ</span>
 					<span>• Слой: {params.sliceThicknessMm > 0 ? params.sliceThicknessMm.toFixed(1) : "1.0"} мм</span>
 					<span className="text-zinc-400 hidden sm:inline">• Горизонт: {currentZMm} мм</span>
 				</div>

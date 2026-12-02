@@ -6,6 +6,7 @@
 
 import React from "react";
 import { Box, FolderOpen, RotateCcw, Sparkles, UploadCloud } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface CbctEmptyVolumeDropzoneProps {
 	readonly dicomLoadingStatus?: string | null | undefined;
@@ -73,35 +74,38 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 						Перетащите папку со срезами DICOM (.dcm) или архив .zip сюда, либо выберите файлы для построения мультипланарной реконструкции (MPR) и имплантологического планирования.
 					</p>
 					<div className="flex items-center gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => folderInputRef.current?.click()}
-							className="px-3 py-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 hover:text-cyan-100 border border-cyan-500/50 font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer min-h-[36px]"
+							className="px-3 bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 hover:text-cyan-100 border-cyan-500/50 font-semibold text-xs gap-1.5"
 							data-testid="cbct-btn-select-folder-empty"
 						>
 							<FolderOpen className="w-4 h-4" />
 							<span>Выбрать папку DICOM</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => zipInputRef.current?.click()}
-							className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs flex items-center gap-1.5 transition-colors border border-zinc-700 shadow-xs cursor-pointer min-h-[36px]"
+							className="px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs border-zinc-700 gap-1.5"
 							data-testid="cbct-btn-select-zip-empty"
 						>
 							<UploadCloud className="w-4 h-4" />
 							<span>Архив .ZIP</span>
-						</button>
+						</DenteButton>
 						{onLoadDemoVolume && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={onLoadDemoVolume}
-								className="px-3 py-1.5 rounded-lg bg-amber-600/30 hover:bg-amber-600/40 text-amber-200 font-bold text-xs flex items-center gap-1.5 transition-colors border border-amber-500/40 shadow-xs cursor-pointer min-h-[36px]"
+								className="px-3 bg-amber-600/30 hover:bg-amber-600/40 text-amber-200 font-bold text-xs border-amber-500/40 gap-1.5"
 								data-testid="cbct-btn-load-demo-empty"
 								title="Загрузить синтетический демо-фантом КЛКТ челюсти"
 							>
 								<Sparkles className="w-4 h-4 text-amber-300" />
 								<span>Демо-исследование</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</>

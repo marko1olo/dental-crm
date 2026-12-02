@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronRight, FileArchive, FolderDown, FolderSearch, RefreshCw } from "lucide-react";
 import type { CtDownloadItem } from "../types";
+import { DenteButton } from "../../../ui";
 
 export interface CtSelectorDownloadsSectionProps {
 	readonly downloads: CtDownloadItem[];
@@ -32,10 +33,12 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 				</div>
 
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={refreshDownloads}
-						className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-colors cursor-pointer"
+						className="font-semibold"
 						data-testid="btn-refresh-downloads"
 						title="Повторно проверить папку Загрузки на наличие новых архивов КТ"
 					>
@@ -44,7 +47,7 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 							className={isScanningDownloads ? "animate-spin" : ""}
 						/>
 						<span>{isScanningDownloads ? "Сканирование..." : "Обновить Загрузки"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -87,16 +90,18 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 								</div>
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="sm"
 								onClick={() => launchStudy(item, undefined, item.filePath)}
-								className="h-8 px-3 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-semibold text-xs flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer active:scale-95 transition-all"
+								className="px-3 font-semibold"
 								data-testid="btn-open-quick-ct"
 								title="Открыть это исследование в выбранном режиме"
 							>
 								<ChevronRight size={14} />
 								<span>Открыть</span>
-							</button>
+							</DenteButton>
 						</div>
 					))}
 				</div>

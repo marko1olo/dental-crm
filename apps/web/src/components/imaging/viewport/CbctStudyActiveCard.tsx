@@ -60,7 +60,7 @@ export const CbctStudyActiveCard: React.FC<Props> = ({
 						type="button"
 						data-testid="btn-open-cbct-studio"
 						onClick={onOpenCbctStudio}
-						className="h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--teal)] hover:bg-[var(--teal-dark,var(--teal))] text-[var(--on-teal,white)] shadow-2xs active:scale-98 transition-all flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
+						className="h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-2xs active:scale-98 transition-all flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
 						title="Открыть Romexis 3D Студию с панорамой, осями и расчётом безопасности нерва"
 					>
 						<Sparkles size={14} className="shrink-0" />

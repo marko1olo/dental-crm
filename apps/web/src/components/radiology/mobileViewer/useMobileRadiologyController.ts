@@ -3,6 +3,8 @@ import type { ImagingStudy } from "../../imaging/types.js";
 import { showToast } from "../../GlobalToast.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
+	buildMobileRadiologyFilterString,
+	cycleMobileRadiologyZoom,
 	findComparisonStudy,
 	formatModalityTitle,
 	formatStudyDate,
@@ -68,11 +70,11 @@ export function useMobileRadiologyController(
 	const handleCycleZoom = useCallback(() => {
 		triggerHaptic();
 		s.setZoom((prev) => {
-			if (prev < 1.4) return 1.5;
-			if (prev < 1.9) return 2.0;
-			if (prev < 2.4) return 2.5;
-			s.setPan({ x: 0, y: 0 });
-			return 1.0;
+			const next = cycleMobileRadiologyZoom(prev);
+			if (next === 1.0) {
+				s.setPan({ x: 0, y: 0 });
+			}
+			return next;
 		});
 	}, [triggerHaptic, s]);
 
@@ -86,15 +88,16 @@ export function useMobileRadiologyController(
 		s.setContrast((prev) => (prev < 1.25 ? 1.35 : prev < 1.55 ? 1.7 : 1.0));
 	}, [triggerHaptic, s]);
 
-	const computedFilter = useMemo(() => {
-		const parts: string[] = [];
-		if (s.inverted) parts.push("invert(1)");
-		if (s.contrast !== 1.0) parts.push(`contrast(${s.contrast})`);
-		if (s.brightness !== 1.0) parts.push(`brightness(${s.brightness})`);
-		if (s.enhancementClahe)
-			parts.push("contrast(1.4) drop-shadow(0 0 1px var(--primary-hover, #14b8a6))");
-		return parts.length > 0 ? parts.join(" ") : "none";
-	}, [s.inverted, s.contrast, s.brightness, s.enhancementClahe]);
+	const computedFilter = useMemo(
+		() =>
+			buildMobileRadiologyFilterString(
+				s.inverted,
+				s.contrast,
+				s.brightness,
+				s.enhancementClahe,
+			),
+		[s.inverted, s.contrast, s.brightness, s.enhancementClahe],
+	);
 
 	const computedTransform = useMemo(
 		() =>

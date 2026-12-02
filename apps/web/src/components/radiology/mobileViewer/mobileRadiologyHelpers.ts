@@ -27,6 +27,42 @@ export function getPixelSpacingMm(kind?: string): number {
 	return 0.04;
 }
 
+export function calculateRulerDistanceMm(
+	distPx: number,
+	zoom: number,
+	pixelSpacingMm: number,
+): number {
+	const safeZoom = zoom > 0 ? zoom : 1;
+	return Number(((distPx / safeZoom) * pixelSpacingMm).toFixed(1));
+}
+
+export function cycleMobileRadiologyZoom(prev: number): number {
+	if (prev < 1.4) return 1.5;
+	if (prev < 1.9) return 2.0;
+	if (prev < 2.4) return 2.5;
+	return 1.0;
+}
+
+export function clampMobileRadiologyZoom(next: number): number {
+	return Number(Math.max(0.8, Math.min(4.5, next)).toFixed(2));
+}
+
+export function buildMobileRadiologyFilterString(
+	inverted: boolean,
+	contrast: number,
+	brightness: number,
+	enhancementClahe: boolean,
+): string {
+	const parts: string[] = [];
+	if (inverted) parts.push("invert(1)");
+	if (contrast !== 1.0) parts.push(`contrast(${contrast})`);
+	if (brightness !== 1.0) parts.push(`brightness(${brightness})`);
+	if (enhancementClahe) {
+		parts.push("contrast(1.4) drop-shadow(0 0 1px var(--primary-hover, #14b8a6))");
+	}
+	return parts.length > 0 ? parts.join(" ") : "none";
+}
+
 export function formatStudyToothBadge(study?: ImagingStudy | null): string {
 	if (!study) return "RVG";
 	if (study.toothCode) return `#${study.toothCode}`;

@@ -8,6 +8,11 @@ import {
 	MobileRadiologyFilterToolbar,
 	MobileStudiesDrawer,
 	MobilePatientShowcaseOverlay,
+	buildMobileRadiologyFilterString,
+	calculateRulerDistanceMm,
+	clampMobileRadiologyZoom,
+	cycleMobileRadiologyZoom,
+	getPixelSpacingMm,
 } from "../MobileChairsideRadiologyViewer.js";
 import * as mobileViewerModule from "../mobileViewer/index.js";
 
@@ -43,73 +48,37 @@ describe("MobileChairsideRadiologyViewer Decomposed Architecture & Ergonomics", 
 	});
 
 	it("2. Validates clinical pixel spacing resolution across imaging modalities", () => {
-		function resolvePixelSpacing(kind?: string): number {
-			if (kind === "periapical" || kind === "bitewing") return 0.04;
-			if (kind === "opg") return 0.1;
-			if (kind === "cbct") return 0.125;
-			return 0.04;
-		}
-
-		assert.equal(resolvePixelSpacing("periapical"), 0.04);
-		assert.equal(resolvePixelSpacing("bitewing"), 0.04);
-		assert.equal(resolvePixelSpacing("opg"), 0.1);
-		assert.equal(resolvePixelSpacing("cbct"), 0.125);
-		assert.equal(resolvePixelSpacing("unknown"), 0.04);
+		assert.equal(getPixelSpacingMm("periapical"), 0.04);
+		assert.equal(getPixelSpacingMm("bitewing"), 0.04);
+		assert.equal(getPixelSpacingMm("opg"), 0.1);
+		assert.equal(getPixelSpacingMm("cbct"), 0.125);
+		assert.equal(getPixelSpacingMm("unknown"), 0.04);
 	});
 
 	it("3. Validates caliper ruler distance conversion accurately", () => {
-		function calcRulerDistance(distPx: number, zoom: number, pixelSpacingMm: number): number {
-			return Number(((distPx / zoom) * pixelSpacingMm).toFixed(1));
-		}
-
-		assert.equal(calcRulerDistance(100, 1.0, 0.04), 4.0);
-		assert.equal(calcRulerDistance(200, 2.0, 0.04), 4.0);
-		assert.equal(calcRulerDistance(150, 1.5, 0.1), 10.0);
-		assert.equal(calcRulerDistance(400, 1.0, 0.125), 50.0);
+		assert.equal(calculateRulerDistanceMm(100, 1.0, 0.04), 4.0);
+		assert.equal(calculateRulerDistanceMm(200, 2.0, 0.04), 4.0);
+		assert.equal(calculateRulerDistanceMm(150, 1.5, 0.1), 10.0);
+		assert.equal(calculateRulerDistanceMm(400, 1.0, 0.125), 50.0);
 	});
 
 	it("4. Validates pinch-to-zoom step cycle and boundary clamping", () => {
-		function cycleZoom(prev: number): number {
-			if (prev < 1.4) return 1.5;
-			if (prev < 1.9) return 2.0;
-			if (prev < 2.4) return 2.5;
-			return 1.0;
-		}
+		assert.equal(cycleMobileRadiologyZoom(1.0), 1.5);
+		assert.equal(cycleMobileRadiologyZoom(1.5), 2.0);
+		assert.equal(cycleMobileRadiologyZoom(2.0), 2.5);
+		assert.equal(cycleMobileRadiologyZoom(2.5), 1.0);
 
-		assert.equal(cycleZoom(1.0), 1.5);
-		assert.equal(cycleZoom(1.5), 2.0);
-		assert.equal(cycleZoom(2.0), 2.5);
-		assert.equal(cycleZoom(2.5), 1.0);
-
-		function clampZoom(next: number): number {
-			return Math.max(0.8, Math.min(4.5, next));
-		}
-
-		assert.equal(clampZoom(0.2), 0.8);
-		assert.equal(clampZoom(1.5), 1.5);
-		assert.equal(clampZoom(5.8), 4.5);
+		assert.equal(clampMobileRadiologyZoom(0.2), 0.8);
+		assert.equal(clampMobileRadiologyZoom(1.5), 1.5);
+		assert.equal(clampMobileRadiologyZoom(5.8), 4.5);
 	});
 
 	it("5. Validates CSS diagnostic filter compilation (Negative, Contrast, CLAHE)", () => {
-		function buildFilterString(
-			inverted: boolean,
-			contrast: number,
-			brightness: number,
-			enhancementClahe: boolean
-		): string {
-			const parts: string[] = [];
-			if (inverted) parts.push("invert(1)");
-			if (contrast !== 1.0) parts.push(`contrast(${contrast})`);
-			if (brightness !== 1.0) parts.push(`brightness(${brightness})`);
-			if (enhancementClahe) parts.push("contrast(1.4) drop-shadow(0 0 1px #2dd4bf)");
-			return parts.length > 0 ? parts.join(" ") : "none";
-		}
-
-		assert.equal(buildFilterString(false, 1.0, 1.0, false), "none");
-		assert.equal(buildFilterString(true, 1.0, 1.0, false), "invert(1)");
+		assert.equal(buildMobileRadiologyFilterString(false, 1.0, 1.0, false), "none");
+		assert.equal(buildMobileRadiologyFilterString(true, 1.0, 1.0, false), "invert(1)");
 		assert.equal(
-			buildFilterString(false, 1.35, 1.1, true),
-			"contrast(1.35) brightness(1.1) contrast(1.4) drop-shadow(0 0 1px #2dd4bf)"
+			buildMobileRadiologyFilterString(false, 1.35, 1.1, true),
+			"contrast(1.35) brightness(1.1) contrast(1.4) drop-shadow(0 0 1px var(--primary-hover, #14b8a6))",
 		);
 	});
 

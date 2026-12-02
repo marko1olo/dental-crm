@@ -17,6 +17,7 @@ import {
 import { CephalometricPresetsBar } from "../CephalometricReportTab";
 import type { CephAiBackendPreference, CephBackendInfo } from "../../orthodontics/cephAiInferenceService";
 import type { CephAiStats } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface CephDesktopControlsStripProps {
 	readonly onApplyPreset: (preset: LandmarkMap, label: string) => void;
@@ -40,19 +41,21 @@ export function CephDesktopControlsStrip({
 			<div className="flex items-center gap-2">
 				<CephalometricPresetsBar variant="header" onApplyPreset={onApplyPreset} onResetLandmarks={onResetLandmarks} />
 				<div className="h-5 w-[1px] bg-[var(--line)] mx-1" />
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={onRunAiAutoPlacement}
-					disabled={isAiInferring}
+					disabled={false}
+					aria-busy={isAiInferring}
 					data-testid="header-ai-autoplacement-btn"
-					className={`h-9 px-3.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-all cursor-pointer border border-[var(--line)] whitespace-nowrap shadow-xs bg-[var(--primary)] text-white hover:brightness-105 ${
+					className={`px-3.5 text-sm font-medium ${
 						isAiInferring ? "animate-pulse" : ""
 					}`}
 					title="Применить анатомический шаблон нормы I класса"
 				>
 					<Zap size={14} className={isAiInferring ? "animate-spin text-amber-300" : "text-amber-300 fill-amber-300 shrink-0"} />
 					<span>{isAiInferring ? "Применение..." : "Применить анатомический шаблон нормы"}</span>
-				</button>
+				</DenteButton>
 			</div>
 			<div className="text-xs text-[var(--ink-muted)] font-medium hidden md:flex items-center gap-2 shrink-0 ml-4">
 				<span className="text-[var(--primary)] font-bold hidden xl:inline">16 анатомических ориентиров</span>
@@ -124,19 +127,21 @@ export function CephTab1TopControls({
 					</p>
 				</div>
 				<div className="flex items-center gap-1.5 shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onRunAiAutoPlacement}
-						disabled={isAiInferring}
+						disabled={false}
+						aria-busy={isAiInferring}
 						data-testid="tab1-ai-autoplacement-btn"
-						className={`h-9 px-3.5 rounded-lg text-sm font-medium flex items-center gap-2 shadow-xs transition-all cursor-pointer border border-[var(--line)] whitespace-nowrap bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] ${
+						className={`px-3.5 text-sm font-medium ${
 							isAiInferring ? "animate-pulse cursor-wait" : ""
 						}`}
 						title="Применить анатомический шаблон нормы I класса"
 					>
 						<Zap size={14} className={isAiInferring ? "animate-spin text-[var(--primary)]" : "text-[var(--primary)] shrink-0"} />
 						<span>{isAiInferring ? "Применение..." : "Применить анатомический шаблон нормы"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -164,8 +169,10 @@ export function CephTab1TopControls({
 								Цель: {activeLm.nameRu} ({activeLm.latinName})
 							</span>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="btn-skip-next-landmark"
 							onClick={() => {
 								const count = CEPHALOMETRIC_LANDMARKS.length;
@@ -176,11 +183,11 @@ export function CephTab1TopControls({
 								}).find((l) => l.key !== activeLm.key && !landmarks[l.key]);
 								if (next) setActiveTargetKey(next.key);
 							}}
-							className="text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--paper)] px-2 py-1 rounded border border-[var(--line)] bg-[var(--paper-soft)] transition-colors shrink-0 cursor-pointer"
+							className="h-auto px-2 py-1 rounded text-[11px] bg-[var(--paper-soft)] hover:bg-[var(--paper)] shadow-none shrink-0"
 							title="Перейти к следующему незаданному ориентиру"
 						>
 							След. точка →
-						</button>
+						</DenteButton>
 					</div>
 					<p className="text-xs text-[var(--ink)] leading-snug m-0">
 						<span className="font-semibold text-[var(--primary)]">Анатомия: </span>
@@ -199,13 +206,15 @@ export function CephTab1TopControls({
 						<Check size={16} className="text-[var(--success-ink)] shrink-0" />
 						<span className="font-bold">Все 16 анатомических ориентиров расставлены!</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onNavigateToMetrics}
-						className="px-2.5 py-1 rounded bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-bold text-[11px] transition-colors shrink-0 cursor-pointer"
+						className="h-auto px-2.5 py-1 rounded font-bold text-[11px] shadow-none shrink-0"
 					>
 						Смотреть углы →
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</>
@@ -223,25 +232,27 @@ export function CephTab1BottomActions({
 }: CephTab1BottomActionsProps) {
 	return (
 		<div className="mt-3 pt-3 border-t border-[var(--line)] shrink-0 flex flex-col gap-2">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={onSaveConsultationWithoutCeph}
 				data-testid="tab1-save-consultation-without-ceph-btn"
-				className="w-full h-9 py-1.5 px-3 rounded-lg bg-[var(--warning-soft)] hover:brightness-105 text-[var(--warning-ink)] border border-[var(--warning-line)] font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+				className="w-full py-1.5 px-3 bg-[var(--warning-soft)] hover:brightness-105 text-[var(--warning-ink)] border-[var(--warning-line)] text-xs sm:text-sm"
 				title="Сохранить предварительную консультацию ортодонта в карту без ожидания расстановки всех 16 точек"
 			>
 				<Save size={15} />
 				<span>Сохранить консультацию без полного ТРГ-расчета</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="primary"
 				onClick={onNavigateToMetrics}
-				className="w-full h-10 py-2 rounded-lg font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all bg-[var(--primary)] hover:brightness-105 text-white cursor-pointer"
+				className="w-full h-10 py-2 font-bold text-xs sm:text-sm"
 				data-testid="tab1-to-metrics-btn"
 			>
 				<span>Перейти к расчету углов (Steiner, Tweed, Downs, McNamara)</span>
 				<ArrowRight size={16} />
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

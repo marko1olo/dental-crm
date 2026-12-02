@@ -1,5 +1,6 @@
 import { Ruler, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface MobileRulerOverlayProps {
 	isRulerActive: boolean;
@@ -31,19 +32,21 @@ export const MobileRulerBanner: React.FC<MobileRulerOverlayProps> = ({
 					: "Проведите пальцем для замера (мм)"}
 			</span>
 			{savedRulerDistanceMm !== null && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						setSavedRulerDistanceMm(null);
 						setRulerStart(null);
 						setRulerCurrent(null);
 					}}
-					className="ml-1 p-0.5 rounded text-white/80 hover:text-white"
+					className="ml-1 h-auto p-0.5 rounded text-white/80 hover:text-white hover:bg-white/10"
 					title="Сбросить замер"
 				>
 					<X size={12} />
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

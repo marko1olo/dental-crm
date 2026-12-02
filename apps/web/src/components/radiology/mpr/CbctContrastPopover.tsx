@@ -5,6 +5,7 @@ import {
 	type SlabProjectionMode,
 } from "../cbctMprMath";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../ui";
 
 export interface CbctContrastPopoverProps {
 	readonly isOpen?: boolean | undefined;
@@ -57,22 +58,26 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					Настройка КЛКТ (W/L)
 				</span>
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							const url = new URL(window.location.href);
 							url.searchParams.set("cbct", "tuner");
 							window.history.pushState({}, "", url.toString());
 							useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
 						}}
-						className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold underline cursor-pointer"
+						className="h-auto px-1 py-0 text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold underline"
 						title="Открыть интерактивный тюнер КЛКТ (?cbct=tuner)"
 						data-testid="cbct-header-tuner-btn"
 					>
 						Тюнер
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							onSelectClinicalPreset?.("standard");
 							onChangeWindowWidth?.(4025);
@@ -81,11 +86,11 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							onChangeSlabMode?.("single");
 							onChangePanoThicknessMm?.(1.0);
 						}}
-						className="text-[10px] text-zinc-400 hover:text-cyan-300 underline cursor-pointer"
+						className="h-auto px-1 py-0 text-[10px] text-zinc-400 hover:text-cyan-300 underline"
 						title="Сбросить на базовый дефолт (W:4025, L:525, 1.0 мм)"
 					>
 						Дефолт (4025/525)
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -101,9 +106,11 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							(Math.abs(windowWidth - pr.windowWidth) <= 50 &&
 								Math.abs(windowLevel - pr.windowLevel) <= 30);
 						return (
-							<button
+							<DenteButton
 								key={pr.id}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => {
 									onSelectClinicalPreset?.(pr.id);
 									onChangeWindowWidth?.(pr.windowWidth);
@@ -112,9 +119,9 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 									onChangeSlabMode?.(pr.slabMode);
 									onChangePanoThicknessMm?.(pr.panoThicknessMm);
 								}}
-								className={`px-2 py-1 rounded text-xs font-medium text-left transition-all border cursor-pointer ${
+								className={`h-auto px-2 py-1 rounded text-xs font-medium justify-start text-left border ${
 									isSelected
-										? "bg-cyan-950/70 text-cyan-200 border-cyan-500/60 shadow-xs font-semibold"
+										? "bg-cyan-950/70 text-cyan-200 border-cyan-500/60 shadow-xs font-semibold hover:bg-cyan-950/80"
 										: "bg-zinc-850/80 text-zinc-400 border-zinc-750 hover:bg-zinc-800 hover:text-zinc-200"
 								}`}
 								title={pr.descriptionRu}
@@ -124,7 +131,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 								<div className="text-[9px] font-mono opacity-70">
 									{pr.slabThicknessMm} мм • {pr.slabMode}
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -143,20 +150,22 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						{[1.0, 2.0, 3.0, 5.0, 10.0].map((th) => {
 							const isCur = Math.abs(slabThicknessMm - th) < 0.1;
 							return (
-								<button
+								<DenteButton
 									key={th}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onChangeSlabThicknessMm(th)}
-									className={`py-1 px-1 rounded text-center text-xs font-medium font-mono border transition-all cursor-pointer ${
+									className={`h-auto py-1 px-1 rounded text-center text-xs font-medium font-mono border ${
 										isCur
-											? "bg-amber-950/70 text-amber-200 border-amber-500/60 shadow-xs font-semibold"
+											? "bg-amber-950/70 text-amber-200 border-amber-500/60 shadow-xs font-semibold hover:bg-amber-950/80"
 											: "bg-zinc-850/80 text-zinc-400 border-zinc-750 hover:bg-zinc-800 hover:text-zinc-200"
 									}`}
 									data-testid={`cbct-header-slab-thickness-${th}`}
 									title={`Толщина среза ${th} мм`}
 								>
 									{th} мм
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -218,20 +227,22 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						].map((m) => {
 							const isCur = slabMode === m.id;
 							return (
-								<button
+								<DenteButton
 									key={m.id}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onChangeSlabMode(m.id as SlabProjectionMode)}
-									className={`py-1 px-1.5 rounded text-center text-xs font-medium border transition-all cursor-pointer ${
+									className={`h-auto py-1 px-1.5 rounded text-center text-xs font-medium border ${
 										isCur
-											? "bg-purple-950/70 text-purple-200 border-purple-500/60 shadow-xs font-semibold"
+											? "bg-purple-950/70 text-purple-200 border-purple-500/60 shadow-xs font-semibold hover:bg-purple-950/80"
 											: "bg-zinc-850/80 text-zinc-400 border-zinc-750 hover:bg-zinc-800 hover:text-zinc-200"
 									}`}
 									title={m.title}
 									data-testid={`cbct-header-slab-mode-${m.id}`}
 								>
 									{m.label}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

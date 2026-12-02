@@ -1,5 +1,6 @@
 import { Check, FileText, Layers } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface MobileShowcaseBottomActionsProps {
 	comparisonMode: "single" | "split";
@@ -14,13 +15,14 @@ export const MobileShowcaseBottomActions: React.FC<
 	return (
 		<div className="space-y-2.5 pt-2 border-t border-white/10">
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onToggleMode}
-					className={`flex-1 min-h-[46px] rounded-xl px-3 font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+					className={`flex-1 min-h-[46px] rounded-xl px-3 font-semibold text-xs ${
 						comparisonMode === "split"
-							? "bg-teal-600 text-white shadow-md border border-teal-400"
-							: "bg-white/10 text-slate-200 border border-white/15 hover:bg-white/15"
+							? "bg-teal-600 text-white shadow-md border-teal-400 hover:bg-teal-600"
+							: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 					}`}
 					data-testid="btn-toggle-showcase-split"
 				>
@@ -30,14 +32,15 @@ export const MobileShowcaseBottomActions: React.FC<
 							? "Одиночный вид"
 							: "Сравнение 'До/После'"}
 					</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onToggleAttach}
-					className={`flex-1 min-h-[46px] rounded-xl px-3 font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+					className={`flex-1 min-h-[46px] rounded-xl px-3 font-semibold text-xs ${
 						attachedTo043
-							? "bg-emerald-600 text-white shadow-md border border-emerald-400"
-							: "bg-white/10 text-slate-200 border border-white/15 hover:bg-white/15"
+							? "bg-emerald-600 text-white shadow-md border-emerald-400 hover:bg-emerald-600"
+							: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 					}`}
 					data-testid="btn-toggle-attach-protocol-043"
 				>
@@ -45,7 +48,7 @@ export const MobileShowcaseBottomActions: React.FC<
 					<span>
 						{attachedTo043 ? "В медкарте приёма" : "+ В медкарту приёма"}
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

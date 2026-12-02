@@ -11,8 +11,8 @@ export function clipLineToAABB3D(
 	let tExit = Infinity;
 
 	for (let i = 0; i < 3; i++) {
-		const d = dir[i]!;
-		const p = p0[i]!;
+		const d = dir[i] ?? 0;
+		const p = p0[i] ?? 0;
 		const min = i === 0 ? box.xMin : i === 1 ? box.yMin : box.zMin;
 		const max = i === 0 ? box.xMax : i === 1 ? box.yMax : box.zMax;
 
@@ -52,8 +52,8 @@ export function clipSegment2D(
 	const q = [x1 - xMin, xMax - x1, y1 - yMin, yMax - y1];
 
 	for (let i = 0; i < 4; i++) {
-		const pi = p[i]!;
-		const qi = q[i]!;
+		const pi = p[i] ?? 0;
+		const qi = q[i] ?? 0;
 		if (Math.abs(pi) < 1e-12) {
 			if (qi < 0) return false;
 		} else {

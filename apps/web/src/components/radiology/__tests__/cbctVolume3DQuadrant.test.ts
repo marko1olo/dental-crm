@@ -18,6 +18,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { deriveAdaptiveRenderProfile } from "@dental/shared";
+import type { CbctVoxelVolume } from "../cbctMprMath";
+import type { Implant3DWorldProjection } from "../implantSafetyEngine";
 import {
 	CBCT_VOLUME_3D_PRESETS,
 	computeVolume3DRotationMatrix,
@@ -30,6 +32,33 @@ import {
 	convertImplantWorldToVolume3DParam,
 } from "../mpr/CbctVolume3DViewport";
 import { CbctVolume3DClippingPanel } from "../mpr/CbctVolume3DClippingPanel";
+
+function matrixCell(matrix: readonly number[][], row: number, col: number): number {
+	const r = matrix[row];
+	assert.ok(r, `Expected matrix row ${row}`);
+	const val = r[col];
+	assert.strictEqual(typeof val, "number", `Expected number at [${row}][${col}]`);
+	return val;
+}
+
+function makeTestVolume(width: number, height: number, depth: number, spacing: number): CbctVoxelVolume {
+	return {
+		id: "cbct-test-volume",
+		dimensions: { width, height, depth },
+		spacingMm: { x: spacing, y: spacing, z: spacing },
+		originMm: { x: 0, y: 0, z: 0 },
+		physicalSizeMm: {
+			x: width * spacing,
+			y: height * spacing,
+			z: depth * spacing,
+		},
+		data: new Int16Array(width * height * depth),
+		minHU: -1000,
+		maxHU: 3000,
+		patientName: "Test",
+		isDisposed: false,
+	};
+}
 
 describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 	// ─── 1. VOLUME 3D PRESETS & TRANSFER FUNCTIONS ────────────────────────────
@@ -64,47 +93,57 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 		it("returns coronal orthogonal matrix at yaw=0, pitch=0 in patient coordinates (+X lateral, +Y sagittal, +Z vertical)", () => {
 			const m = computeVolume3DRotationMatrix(0, 0);
 			assert.strictEqual(m.length, 3);
-			assert.strictEqual(m[0]!.length, 3);
+			assert.strictEqual(m[0]?.length, 3);
 
 			// At yaw=0, pitch=0 (Coronal view / Фас):
 			// col0: Camera Right is +X (Patient Right to Left)
-			assert.strictEqual(Math.round(m[0]![0]!), 1);
-			assert.strictEqual(Math.round(m[0]![1]!), 0);
-			assert.strictEqual(Math.round(m[0]![2]!), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 0, 0)), 1);
+			assert.strictEqual(Math.round(matrixCell(m, 0, 1)), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 0, 2)), 0);
 
 			// col1: Camera Up is +Z (Patient Inferior to Superior, UP)
-			assert.strictEqual(Math.round(m[1]![0]!), 0);
-			assert.strictEqual(Math.round(m[1]![1]!), 0);
-			assert.strictEqual(Math.round(m[1]![2]!), 1);
+			assert.strictEqual(Math.round(matrixCell(m, 1, 0)), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 1, 1)), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 1, 2)), 1);
 
 			// col2: Ray Direction is +Y (Patient Anterior to Posterior, marching into face)
-			assert.strictEqual(Math.round(m[2]![0]!), 0);
-			assert.strictEqual(Math.round(m[2]![1]!), 1);
-			assert.strictEqual(Math.round(m[2]![2]!), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 0)), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 1)), 1);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 2)), 0);
 		});
 
 		it("calculates orthogonal coronal view (yaw=0, pitch=0)", () => {
 			const m = computeVolume3DRotationMatrix(0, 0);
 			// Ray direction along +Y axis (into face)
-			assert.strictEqual(Math.round(m[2]![0]!), 0);
-			assert.strictEqual(Math.round(m[2]![1]!), 1);
-			assert.strictEqual(Math.round(m[2]![2]!), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 0)), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 1)), 1);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 2)), 0);
 		});
 
 		it("calculates orthogonal sagittal view (yaw=90, pitch=0)", () => {
 			const m = computeVolume3DRotationMatrix(90, 0);
 			// At yaw=90: camera views lateral profile, ray marches along -X
-			assert.strictEqual(Math.round(m[0]![0]!), 0);
-			assert.strictEqual(Math.round(m[0]![1]!), 1);
-			assert.strictEqual(Math.round(m[2]![0]!), -1);
-			assert.strictEqual(Math.round(m[2]![1]!), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 0, 0)), 0);
+			assert.strictEqual(Math.round(matrixCell(m, 0, 1)), 1);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 0)), -1);
+			assert.strictEqual(Math.round(matrixCell(m, 2, 1)), 0);
 		});
 	});
 
 	// ─── 3. CBCT VOLUME 3D VIEWPORT COMPONENT ─────────────────────────────────
 	describe("3. CbctVolume3DViewport Component Export & Elements", () => {
-		it("exports CbctVolume3DViewport as a valid React functional component", () => {
-			assert.strictEqual(typeof CbctVolume3DViewport, "function");
+		it("CbctVolume3DViewport renders 3D volume telemetry and active preset HUD when volume is supplied", () => {
+			const vol = makeTestVolume(120, 120, 100, 0.4);
+			const html = renderToStaticMarkup(
+				React.createElement(CbctVolume3DViewport, {
+					volume: vol,
+					forceHibernated: true,
+				}),
+			);
+			assert.ok(html.includes('data-testid="cbct-volume-3d-canvas"'));
+			assert.ok(html.includes('data-testid="cbct-volume-3d-overlay-canvas"'));
+			assert.ok(html.includes('data-testid="cbct-3d-fov-telemetry"'));
+			assert.ok(html.includes("48 × 40 мм"));
 		});
 
 		it("CbctVolume3DViewport renders interactive controls, HUD, maximize and MAR controls via SSR", () => {
@@ -350,21 +389,16 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 	// ─── 9. ANATOMICAL 4-IMPLANT ARRAY & VOLUMETRIC WEBGL2 RAYMARCHING ───────
 	describe("9. Anatomical 4-Implant Array & Volumetric WebGL2 Raymarching Engine", () => {
 		it("generate4JawImplants produces 4 realistic anatomical dental implants across the jaw arch", () => {
-			const mockVolume = {
-				dimensions: { width: 120, height: 120, depth: 100 },
-				spacingMm: { x: 0.4, y: 0.4, z: 0.4 },
-				originMm: { x: 0, y: 0, z: 0 },
-				data: new Int16Array(120 * 120 * 100),
-				metadata: { patientName: "Test", seriesInstanceUid: "1.2.3" },
-				isDisposed: false,
-			};
-			const implants = generate4JawImplants(mockVolume as any, null);
+			const mockVolume = makeTestVolume(120, 120, 100, 0.4);
+			const implants = generate4JawImplants(mockVolume, null);
 
 			assert.strictEqual(implants.length, 4, "Must generate exactly 4 anatomical implants");
-			assert.strictEqual(implants[0]!.targetToothFdi, 46, "First implant must be tooth #46");
-			assert.strictEqual(implants[1]!.targetToothFdi, 47, "Second implant must be tooth #47");
-			assert.strictEqual(implants[2]!.targetToothFdi, 36, "Third implant must be tooth #36");
-			assert.strictEqual(implants[3]!.targetToothFdi, 37, "Fourth implant must be tooth #37");
+			const [imp0, imp1, imp2, imp3] = implants;
+			assert.ok(imp0 && imp1 && imp2 && imp3);
+			assert.strictEqual(imp0.targetToothFdi, 46, "First implant must be tooth #46");
+			assert.strictEqual(imp1.targetToothFdi, 47, "Second implant must be tooth #47");
+			assert.strictEqual(imp2.targetToothFdi, 36, "Third implant must be tooth #36");
+			assert.strictEqual(imp3.targetToothFdi, 37, "Fourth implant must be tooth #37");
 
 			for (const imp of implants) {
 				assert.ok(imp.lengthMm >= 8.5 && imp.lengthMm <= 13.0, "Implant length must be clinical 8.5..13 mm");
@@ -375,23 +409,20 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 		});
 
 		it("convertImplantWorldToVolume3DParam maps physical mm into centered volume voxel space", () => {
-			const mockVolume = {
-				dimensions: { width: 100, height: 100, depth: 100 },
-				spacingMm: { x: 0.5, y: 0.5, z: 0.5 },
-				originMm: { x: 0, y: 0, z: 0 },
-				data: new Int16Array(100),
-				metadata: { patientName: "Test", seriesInstanceUid: "1.2.3" },
-				isDisposed: false,
-			};
-			const testProj = {
+			const mockVolume = makeTestVolume(100, 100, 100, 0.5);
+			const testProj: Implant3DWorldProjection = {
 				entry3D: { x: 25, y: 25, z: 40 },
 				apex3D: { x: 25, y: 25, z: 20 },
+				axisUnit3D: { x: 0, y: 0, z: -1 },
+				diameterMm: 4.2,
 				platformDiameterMm: 4.2,
 				apexDiameterMm: 3.2,
 				lengthMm: 10.0,
-				tiltDeg: 0,
+				angulationDeg: 0,
+				targetToothFdi: 46,
+				normal2D: { x: 0, y: 1 },
 			};
-			const param = convertImplantWorldToVolume3DParam(testProj as any, mockVolume as any);
+			const param = convertImplantWorldToVolume3DParam(testProj, mockVolume);
 
 			// Voxel coord = mm / spacing = 25/0.5 = 50
 			assert.strictEqual(param.entryVoxel[0], 50);

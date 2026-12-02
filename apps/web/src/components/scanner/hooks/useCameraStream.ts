@@ -8,6 +8,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
+export function stopMediaStreamTracks(
+	stream: { getTracks(): readonly { stop(): void }[] } | null | undefined,
+): number {
+	if (!stream) return 0;
+	let stoppedCount = 0;
+	for (const track of stream.getTracks()) {
+		try {
+			track.stop();
+			stoppedCount += 1;
+		} catch (err) {
+			clientLogger.warn("[useCameraStream] Track stop warning:", err);
+		}
+	}
+	return stoppedCount;
+}
+
 export function useCameraStream(isCapturing = true, isModalOpen = true) {
 	const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
 	const [cameraError, setCameraError] = useState<string | null>(null);

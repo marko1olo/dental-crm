@@ -6,6 +6,7 @@
 import { Check, Palette, X } from "lucide-react";
 import React from "react";
 import type { SlabProjectionMode } from "./cbctMprMath";
+import { DenteButton } from "../ui";
 import {
 	CBCT_COLORMAP_MODES,
 	type CbctColorMapMode,
@@ -90,25 +91,27 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 						Цветовые карты WebGL2
 					</span>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+					className="w-7 h-7 min-w-[28px] min-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
 					aria-label="Закрыть меню"
 				>
 					<X className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="space-y-1">
 				{CBCT_COLORMAP_PRESETS.map((p) => {
 					const isActive = activeColorMap === p.id;
 					return (
-						<button
+						<DenteButton
 							key={p.id}
-							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onSelectColorMap(p.id)}
-							className={`w-full px-2.5 py-1.5 max-md:py-2 rounded-lg text-left transition-colors flex items-center justify-between gap-2 border ${
+							className={`w-full h-auto px-2.5 py-1.5 max-md:py-2 rounded-lg text-left justify-between gap-2 border ${
 								isActive
 									? "bg-zinc-800 text-purple-300 border-purple-500/60 shadow-xs"
 									: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border-zinc-800"
@@ -139,7 +142,7 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 							{isActive && (
 								<Check className="w-4 h-4 text-purple-400 shrink-0" />
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

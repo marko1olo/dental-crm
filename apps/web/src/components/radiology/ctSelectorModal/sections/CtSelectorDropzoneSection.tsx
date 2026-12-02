@@ -1,5 +1,6 @@
 import React from "react";
 import { FileArchive, Folder, Scan, UploadCloud } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface CtSelectorDropzoneSectionProps {
 	readonly zipInputRef: React.RefObject<HTMLInputElement | null>;
@@ -32,7 +33,7 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 }) => {
 	return (
 		<section className="flex flex-col gap-2">
-			<span className="text-xs font-bold text-[var(--ink)] uppercase tracking-wider">
+			<span className="text-xs font-bold text-[var(--ink)]">
 				Добавление КТ вручную или перетаскиванием
 			</span>
 
@@ -122,35 +123,41 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 				)}
 
 				<div className="flex flex-wrap items-center justify-center gap-2 mt-1">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={() => zipInputRef.current?.click()}
-						className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+						className="px-3 font-bold"
 						data-testid="btn-pick-zip-archive"
 					>
 						<FileArchive size={14} />
 						<span>Выбрать ZIP-архив</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => folderInputRef.current?.click()}
-						className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-colors cursor-pointer"
+						className="px-3 font-semibold"
 						data-testid="btn-pick-dicom-folder"
 					>
 						<Folder size={14} />
 						<span>Выбрать папку DICOM</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => filesInputRef.current?.click()}
-						className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-colors cursor-pointer"
+						className="px-3 font-semibold"
 						data-testid="btn-pick-dcm-files"
 					>
 						<Scan size={14} />
 						<span>Файлы .dcm</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</section>

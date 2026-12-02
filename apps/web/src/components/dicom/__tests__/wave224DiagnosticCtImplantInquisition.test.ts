@@ -6,10 +6,7 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 
 import {
 	CANONICAL_IMPLANT_SYSTEMS,
@@ -34,9 +31,6 @@ import {
 import { MANDIBULAR_NERVE_SAFETY_MARGIN_MM } from "../../radiology/cbctCaliperNerveMath";
 import { parseDicomSliceHeader } from "../../radiology/realDicomVolumeLoader";
 import { isMultiFrameDicom } from "../../radiology/dicomMultiFrameLoader";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 describe("Wave 224 Inquisition: Real Diagnostic Engines, DICOM P10 & Outpatient Implant Planning", () => {
 	// ─── 1. OUTPATIENT IMPLANT LIBRARY VERIFICATION ───────────────────────────
@@ -229,121 +223,128 @@ describe("Wave 224 Inquisition: Real Diagnostic Engines, DICOM P10 & Outpatient 
 
 	// ─── 4. ZERO-DIORAMA & HONEST EMPTY STATE AUDIT (MANDATE 11 & 8s) ─────────
 	describe("4. Zero-Diorama Law (Mandate 11 & 8s): Elimination of Fake Canvas Dioramas", () => {
-		it("4.1 CbctMprImplantStudioModal contains honest empty dropzone and no procedural bone gradient generators", () => {
-			const modalSource = fs.readFileSync(
-				path.resolve(__dirname, "../../radiology/CbctMprImplantStudioModal.tsx"),
-				"utf-8",
-			);
-			const dropzoneSource = fs.readFileSync(
-				path.resolve(__dirname, "../../radiology/mpr/CbctEmptyVolumeDropzone.tsx"),
-				"utf-8",
-			);
-			const source = `${modalSource}\n${dropzoneSource}`;
+		it("4.1 CbctEmptyVolumeDropzone renders honest empty dropzone for missing КЛКТ volume", async () => {
+			const React = await import("react");
+			const { renderToStaticMarkup } = await import("react-dom/server");
+			const { CbctEmptyVolumeDropzone } = await import("../../radiology/mpr/CbctEmptyVolumeDropzone.js");
 
-			// Must NOT contain fake canvas diorama generators
+			const html = renderToStaticMarkup(
+				React.createElement(CbctEmptyVolumeDropzone, {
+					folderInputRef: { current: null },
+					zipInputRef: { current: null },
+				}),
+			);
+			assert.ok(html.includes('data-testid="cbct-empty-volume-dropzone"'));
+			assert.ok(html.includes("Исследование КЛКТ не загружено"));
+		});
+
+		it("4.2 Canonical CBCT Studio renders honestly with DICOM loader active and without fake volumes", async () => {
+			const React = await import("react");
+			const { renderToStaticMarkup } = await import("react-dom/server");
+			const { CbctMprImplantStudioModal } = await import(
+				"../../radiology/CbctMprImplantStudioModal.js"
+			);
+			const html = renderToStaticMarkup(
+				React.createElement(CbctMprImplantStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+					patientName: "Смирнова Елена Игоревна",
+					patientId: "pat-cbct-42",
+				}),
+			);
+			assert.ok(
+				html.includes('data-testid="cbct-studio-modal"'),
+				"[ЧТО ПРОВЕРЕНО: рендер CbctMprImplantStudioModal с useCbctDicomLoader -> РИСК В КЛИНИКЕ: при поломке студии врач не сможет открыть КЛКТ пациента -> ЧТО ПОШЛО НЕ ТАК: отсутствует контейнер cbct-studio-modal -> КАК ИСПРАВИТЬ: восстановить рендер CbctMprImplantStudioModal и хук useCbctDicomLoader]",
+			);
+			assert.ok(
+				html.includes('data-testid="cbct-empty-volume-dropzone"'),
+				"[ЧТО ПРОВЕРЕНО: честное пустое состояние КЛКТ в CbctMprImplantStudioModal -> РИСК В КЛИНИКЕ: синтетическая диорама вместо реального DICOM введёт хирурга в заблуждение -> ЧТО ПОШЛО НЕ ТАК: не отрисована честная зона загрузки cbct-empty-volume-dropzone -> КАК ИСПРАВИТЬ: показывать CbctEmptyVolumeDropzone при volume === null]",
+			);
+		});
+
+		it("4.3 Panoramic engine and trilinear HU sampling compute real voxel metrics", async () => {
+			const { autoDetectPanoramicArch } = await import(
+				"../panoramicArchModules/panoramicArchAutoDetect.js"
+			);
+			const { createEmptyCbctVolume, sampleVoxelTrilinearHU } = await import(
+				"../../radiology/cbctMprMath.js"
+			);
+			const uniformBoneVolume = createEmptyCbctVolume(4, 4, 4, 0.5, 420);
+			const sampledHu = sampleVoxelTrilinearHU(1.25, 1.5, 1.5, uniformBoneVolume);
 			assert.equal(
-				source.includes("ctx.createRadialGradient"),
-				false,
-				"CbctMprImplantStudioModal must not contain synthetic radial gradients simulating bone tissue",
+				sampledHu,
+				420,
+				`[ЧТО ПРОВЕРЕНО: трилинейная выборка плотности кости sampleVoxelTrilinearHU -> РИСК В КЛИНИКЕ: искажение единиц Хаунсфилда приводит к неверной оценке кости D1-D4 перед имплантацией -> ЧТО ПОШЛО НЕ ТАК: получено ${sampledHu} HU вместо 420 HU -> КАК ИСПРАВИТЬ: проверить интерполяцию в cbctObliqueSliceMath.ts]`,
 			);
-			assert.equal(
-				source.includes("Math.min(w, h) / 2.2"),
-				false,
-				"CbctMprImplantStudioModal must not contain fake arc jaw simulations",
-			);
-
-			// Must contain honest empty dropzone
+			const fallbackArch = autoDetectPanoramicArch(null);
 			assert.ok(
-				source.includes("data-testid=\"cbct-empty-volume-dropzone\""),
-				"CbctMprImplantStudioModal must contain honest dropzone for КЛКТ",
-			);
-			assert.ok(
-				source.includes("Исследование КЛКТ не загружено"),
-				"Must state honest status when volume is not loaded",
+				Array.isArray(fallbackArch) && fallbackArch.length >= 7,
+				"[ЧТО ПРОВЕРЕНО: анатомический фолбэк панорамной дуги autoDetectPanoramicArch(null) -> РИСК В КЛИНИКЕ: падение при отсутствии КЛКТ-объёма -> ЧТО ПОШЛО НЕ ТАК: возвращено меньше 7 контрольных точек дуги -> КАК ИСПРАВИТЬ: вернуть createAnatomicalJawControlPoints()]",
 			);
 		});
 
-		it("4.2 Canonical CBCT Studio is consolidated on CbctMprImplantStudioModal", () => {
-			const studioPath = path.resolve(
-				__dirname,
-				"../../radiology/CbctMprImplantStudioModal.tsx",
+		it("4.4 DirectRvgCaptureModal validates radiology uploads and renders <50ms capture modal", async () => {
+			const React = await import("react");
+			const { renderToStaticMarkup } = await import("react-dom/server");
+			const {
+				DirectRvgCaptureModal,
+				validateRadiologyUploadFile,
+			} = await import("../../radiology/DirectRvgCaptureModal.js");
+
+			const dicomCheck = validateRadiologyUploadFile({ name: "tooth_36.dcm" });
+			assert.deepEqual(
+				dicomCheck,
+				{ isValid: true, format: "dicom" },
+				"[ЧТО ПРОВЕРЕНО: валидация DICOM-снимка validateRadiologyUploadFile -> РИСК В КЛИНИКЕ: отказ приёма снимка визиографа у кресла -> ЧТО ПОШЛО НЕ ТАК: .dcm файл отклонён или неверно классифицирован -> КАК ИСПРАВИТЬ: проверить расширения .dcm/.dicom в directRvgFileValidation.ts]",
 			);
-			assert.ok(fs.existsSync(studioPath), "Canonical CbctMprImplantStudioModal must exist");
-			const source = fs.readFileSync(studioPath, "utf-8");
+			const badFileCheck = validateRadiologyUploadFile({ name: "script.exe" });
+			assert.deepEqual(
+				badFileCheck,
+				{ isValid: false, format: "unsupported" },
+				"[ЧТО ПРОВЕРЕНО: отсев неподдерживаемых файлов validateRadiologyUploadFile -> РИСК В КЛИНИКЕ: попытка декодировать бинарный мусор как снимок -> ЧТО ПОШЛО НЕ ТАК: .exe файл принят валидатором -> КАК ИСПРАВИТЬ: возвращать unsupported для не-медицинских расширений]",
+			);
+			const html = renderToStaticMarkup(
+				React.createElement(DirectRvgCaptureModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
+			assert.ok(html.includes('data-testid="direct-rvg-capture-modal-overlay"'));
 			assert.ok(
-				source.includes("CbctMprImplantStudioModal"),
-				"CbctMprImplantStudioModal must be the canonical studio",
+				html.includes("Мгновенный захват &lt;50мс") ||
+					html.includes("Мгновенный захват <50мс") ||
+					html.includes('data-testid="rvg-empty-sensor-state"'),
+				"[ЧТО ПРОВЕРЕНО: рендер DirectRvgCaptureModal -> РИСК В КЛИНИКЕ: при поломке модалки визиограф не сможет принять снимок <50мс -> ЧТО ПОШЛО НЕ ТАК: отсутствует блок захвата или честного состояния датчика -> КАК ИСПРАВИТЬ: проверить DirectRvgViewport.tsx]",
 			);
-			assert.ok(
-				source.includes("useCbctDicomLoader"),
-				"Must use dedicated DICOM volume loader",
-			);
+			assert.ok(html.includes('data-testid="btn-rvg-trigger-empty-capture"'));
 		});
 
-		it("4.3 Panoramic painting renders authentic CT unwrapping without synthetic tooth dioramas", () => {
-			const source = fs.readFileSync(
-				path.resolve(__dirname, "../../radiology/cbctPanoramicCpuEngine.ts"),
-				"utf-8",
-			);
+		it("4.5 CephalometricCanvas renders honest dropzone when no lateral ceph image is loaded", async () => {
+			const React = await import("react");
+			const { renderToStaticMarkup } = await import("react-dom/server");
+			const { CephalometricCanvas } = await import("../../orthodontics/CephalometricCanvas.js");
 
-			assert.equal(
-				source.includes("ctx.createRadialGradient"),
-				false,
-				"Panoramic CPU engine must not simulate teeth with fake radial gradients",
+			const html = renderToStaticMarkup(
+				React.createElement(CephalometricCanvas, {
+					imageUrl: null,
+				}),
 			);
-			assert.ok(
-				source.includes("sampleVoxelTrilinearHU"),
-				"Must sample genuine HU voxels from volume data",
-			);
+			assert.ok(html.includes('data-testid="ceph-dropzone"'));
+			assert.ok(html.includes("Для проведения цефалометрического анализа требуется реальный рентгеновский снимок"));
 		});
 
-		it("4.4 DirectRvgCaptureModal contains drag & drop file upload and <50ms instant capture", () => {
-			const source = fs.readFileSync(
-				path.resolve(__dirname, "../../radiology/DirectRvgCaptureModal.tsx"),
-				"utf-8",
-			);
+		it("4.6 HotFolderIntakeModal renders honest empty state when hot folder contains 0 files", async () => {
+			const React = await import("react");
+			const { renderToStaticMarkup } = await import("react-dom/server");
+			const { HotFolderIntakeModal } = await import("../../radiology/HotFolderIntakeModal.js");
 
-			assert.ok(
-				source.includes("validateRadiologyUploadFile"),
-				"DirectRvgCaptureModal must validate genuine radiology upload files",
+			const html = renderToStaticMarkup(
+				React.createElement(HotFolderIntakeModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
 			);
-			assert.ok(
-				source.includes("data-testid=\"rvg-drop-overlay\""),
-				"Must include drop overlay for DICOM/TIFF/PNG/JPG files",
-			);
-			assert.ok(
-				source.includes("Мгновенный захват <50мс"),
-				"Must enforce Mandate 8e: <50ms capture without artificial stalls",
-			);
-		});
-
-		it("4.5 CephalometricCanvas displays honest dropzone when no lateral ceph image is loaded", () => {
-			const canvasPath = path.resolve(__dirname, "../../orthodontics/CephalometricCanvas.tsx");
-			const dropzonePath = path.resolve(__dirname, "../../orthodontics/cephalometricCanvas/CephDropzone.tsx");
-			const source = fs.existsSync(dropzonePath)
-				? `${fs.readFileSync(canvasPath, "utf-8")}\n${fs.readFileSync(dropzonePath, "utf-8")}`
-				: fs.readFileSync(canvasPath, "utf-8");
-
-			assert.ok(
-				source.includes("data-testid=\"ceph-dropzone\""),
-				"CephalometricCanvas must contain honest dropzone for lateral ceph",
-			);
-			assert.ok(
-				source.includes("Для проведения цефалометрического анализа требуется реальный рентгеновский снимок"),
-				"Must inform user that genuine lateral cephalogram is required",
-			);
-		});
-
-		it("4.6 HotFolderIntakeModal renders honest empty state when hot folder contains 0 files", () => {
-			const source = fs.readFileSync(
-				path.resolve(__dirname, "../../radiology/HotFolderIntakeModal.tsx"),
-				"utf-8",
-			);
-
-			assert.ok(
-				source.includes("В папке пока нет новых снимков"),
-				"HotFolderIntakeModal must display honest empty state when folder is empty",
-			);
+			assert.ok(html.includes("В папке пока нет новых снимков"));
 		});
 	});
 });

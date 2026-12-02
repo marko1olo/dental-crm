@@ -6,6 +6,7 @@ import React from "react";
 import { CircleDot, Compass, Ruler } from "lucide-react";
 import { NerveCanal } from "../../icons/DentalIcons";
 import { DockTooltip, getToolBtnClass, type CbctToolMode } from "../CbctColormapFlyout";
+import { DenteButton } from "../../ui";
 
 export interface CbctLeftDockMeasureGroupProps {
 	readonly activeTool: CbctToolMode;
@@ -19,47 +20,55 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 	return (
 		<div className="flex flex-col gap-1 items-center">
 			<DockTooltip text="Линейка (M)">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectTool("ruler")}
-					className={getToolBtnClass(activeTool === "ruler")}
+					className={`px-0 ${getToolBtnClass(activeTool === "ruler")}`}
 					title="Измерительная линейка"
 				>
 					<Ruler className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</DockTooltip>
 
 			<DockTooltip text="Угломер (A)">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectTool("angle")}
-					className={getToolBtnClass(activeTool === "angle")}
+					className={`px-0 ${getToolBtnClass(activeTool === "angle")}`}
 					title="Угломер"
 				>
 					<Compass className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</DockTooltip>
 
 			<DockTooltip text="Трассировка нерва (N)">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectTool("nerve")}
-					className={getToolBtnClass(activeTool === "nerve")}
+					className={`px-0 ${getToolBtnClass(activeTool === "nerve")}`}
 					title="Нижнечелюстной канал"
 				>
 					<NerveCanal className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</DockTooltip>
 
 			<DockTooltip text="Денситометр HU (P)">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectTool("probe")}
-					className={getToolBtnClass(activeTool === "probe")}
+					className={`px-0 ${getToolBtnClass(activeTool === "probe")}`}
 					title="Замер плотности ткани HU"
 				>
 					<CircleDot className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</DockTooltip>
 		</div>
 	);

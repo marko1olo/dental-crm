@@ -3,6 +3,8 @@
  */
 
 import { validateImplantNerveSafety } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { logger } from "../../../utils/logger";
 import {
 	type WorldPoint3,
 	type StoredImplant,
@@ -15,20 +17,21 @@ export function parseJsonArray(value: unknown): unknown[] {
 	if (Array.isArray(value)) return value;
 	if (typeof value !== "string") return [];
 	try {
-		const parsed = JSON.parse(value);
+		const parsed: unknown = JSON.parse(value);
 		return Array.isArray(parsed) ? parsed : [];
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[markupParsers] Failed to parse CT markup JSON array:", err);
 		return [];
 	}
 }
 
 export function storedImplantOf(value: unknown): StoredImplant | null {
-	if (!value || typeof value !== "object") return null;
-	const raw = value as Record<string, unknown>;
+	if (!isPlainRecord(value)) return null;
+	const raw = value;
 	const startWorld = worldTriple(raw.startWorld);
 	const endWorld = worldTriple(raw.endWorld);
 	if (!startWorld || !endWorld) return null;
-	const density = (raw.boneDensity ?? {}) as Record<string, unknown>;
+	const density = isPlainRecord(raw.boneDensity) ? raw.boneDensity : {};
 	return {
 		id: typeof raw.id === "string" && raw.id ? raw.id : `restored-${startWorld.join("-")}`,
 		fdiCode: typeof raw.fdiCode === "string" ? raw.fdiCode : "",
@@ -52,8 +55,8 @@ export function storedImplantOf(value: unknown): StoredImplant | null {
 export function worldPointsOf(value: unknown): WorldPoint3[] {
 	const out: WorldPoint3[] = [];
 	for (const candidate of parseJsonArray(value)) {
-		if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
-			const raw = candidate as Record<string, unknown>;
+		if (isPlainRecord(candidate)) {
+			const raw = candidate;
 			const x = finiteNumber(raw.x);
 			const y = finiteNumber(raw.y);
 			const z = finiteNumber(raw.z);
@@ -69,8 +72,8 @@ export function worldPointsOf(value: unknown): WorldPoint3[] {
 }
 
 export function parseCtPlanningMarkup(planning: unknown): CtPlanningMarkup {
-	if (!planning || typeof planning !== "object") return emptyCtPlanningMarkup();
-	const row = planning as Record<string, unknown>;
+	if (!isPlainRecord(planning)) return emptyCtPlanningMarkup();
+	const row = planning;
 	const nervePoints = worldPointsOf(row.nervePointsJson);
 	const implants: StoredImplant[] = [];
 	for (const candidate of parseJsonArray(row.implantsJson)) {

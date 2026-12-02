@@ -1,6 +1,7 @@
 import React from "react";
 import { Camera, CheckCircle2, HardDrive, UploadCloud, X, Zap } from "lucide-react";
 import type { SensorCaptureStatus } from "./directRvgTypes";
+import { DenteButton } from "../ui";
 
 export interface DirectRvgSensorItem {
 	id: string;
@@ -163,37 +164,43 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 				{/* Discreet Hardware diagnostics actions */}
 				<div className="rvg-diagnostics-actions">
 					{onAutoDetectSensor && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onAutoDetectSensor}
 							className="rvg-chip-btn"
 							data-testid="btn-rvg-auto-detect-sensor"
 							title="Автоматический поиск подключенного USB/IP датчика"
 						>
 							{isDetectingSensor ? "Поиск..." : "Авто-детект"}
-						</button>
+						</DenteButton>
 					)}
 					{onTestSensorConnection && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onTestSensorConnection}
 							className="rvg-chip-btn"
 							data-testid="btn-rvg-test-connection"
 							title="Проверить отклик и калибровку датчика"
 						>
 							Проверить связь
-						</button>
+						</DenteButton>
 					)}
 					{onOpenCatalog && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onOpenCatalog}
 							className="rvg-chip-btn"
 							data-testid="btn-rvg-open-catalog"
 							title="Каталог 30+ моделей визиографов"
 						>
 							Каталог
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -201,8 +208,10 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 			{/* Right: Actions (Trigger, Upload, Close) */}
 			<div className="rvg-header-actions">
 				{/* Hardware Capture Trigger Button */}
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onTriggerCapture}
 					className="rvg-trigger-btn"
 					data-testid="rvg-trigger-exposure-btn"
@@ -216,12 +225,14 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 					<span>
 						{sensorStatus === "acquiring" ? "Экспонирование..." : "Захват (Space)"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* Disk Upload Button */}
 				{uploadAction ?? (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onUploadClick}
 						className="rvg-trigger-btn rvg-trigger-btn-secondary"
 						data-testid="rvg-upload-file-btn"
@@ -229,20 +240,22 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 					>
 						<UploadCloud className="w-3.5 h-3.5 text-[var(--muted)]" />
 						<span>Загрузить</span>
-					</button>
+					</DenteButton>
 				)}
 
 				{/* Close Button */}
 				{onClose && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="rvg-close-btn"
+						className="rvg-close-btn px-0"
 						aria-label="Закрыть окно захвата"
 						data-testid="rvg-modal-close-btn"
 					>
 						<X className="w-4 h-4" />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

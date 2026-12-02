@@ -41,7 +41,7 @@ export const DicomQuickAccessActions: React.FC<DicomQuickAccessActionsProps> = (
 					data-testid="btn-dicom-run-ai"
 					onClick={onAiAnalyze}
 					disabled={isAiAnalyzing}
-					className="primary-button h-8 px-3 rounded-lg border border-[var(--teal)] bg-[var(--teal)] text-[var(--on-teal,white)] text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90"
+					className="primary-button h-8 px-3 rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
 					title="Запустить ИИ-анализ снимка на кариес, периодонтит и пломбы"
 				>
 					{isAiAnalyzing ? (

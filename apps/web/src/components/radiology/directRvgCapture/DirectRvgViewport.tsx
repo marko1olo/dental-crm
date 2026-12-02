@@ -4,6 +4,7 @@ import { DirectRvgViewportToolbar } from "../DirectRvgViewportToolbar";
 import { RvgFiltersToolbar, DEFAULT_RVG_FILTERS } from "../RvgFiltersToolbar";
 import { PROJECTION_TYPES } from "../directRvgTypes";
 import type { DirectRvgViewportProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 	modalId,
@@ -145,8 +146,9 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 							</>
 						)}
 						<div className="flex gap-2.5 items-center flex-wrap justify-center">
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
 								data-testid="btn-rvg-trigger-empty-capture"
 								onClick={(e) => {
 									e.stopPropagation();
@@ -157,9 +159,10 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 							>
 								<Zap className="w-4 h-4 fill-current" />
 								<span>Захват снимка (Space) · &lt;50мс</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
 								data-testid="btn-rvg-upload-disk"
 								onClick={(e) => {
 									e.stopPropagation();
@@ -169,10 +172,11 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 							>
 								<UploadCloud className="w-4 h-4 text-teal-400" />
 								<span>Загрузить с диска</span>
-							</button>
+							</DenteButton>
 							{isDemo && (
-								<button
+								<DenteButton
 									type="button"
+									variant="ghost"
 									data-testid="btn-rvg-load-demo"
 									onClick={(e) => {
 										e.stopPropagation();
@@ -181,7 +185,7 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 									className="rvg-empty-btn-demo"
 								>
 									<span>Показать демо-снимок</span>
-								</button>
+								</DenteButton>
 							)}
 						</div>
 					</div>

@@ -10,7 +10,7 @@ import { DOCUMENT_PRESETS } from "../documentScannerEngine";
 import { ClinicalPhotoProtocolModal } from "../../photography/ClinicalPhotoProtocolModal";
 import { BeforeAfterComparisonView } from "../../photography/BeforeAfterComparisonView";
 import { LabPhotoExportDrawer } from "../../photography/LabPhotoExportDrawer";
-import { PHOTO_PROTOCOL_PRESETS } from "../../photography/photoGridPresets";
+import { CLINICAL_PROTOCOLS_REGISTRY } from "../../photography/photoGridPresets";
 
 const EMOJI_REGEX =
 	/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1FA70}-\u{1FAFF}]/u;
@@ -29,7 +29,7 @@ describe("Red Team Inquisitor: Clinical Imaging, Scanner & Visiograph Autonomy (
 		assert.strictEqual(scannerOpenHtml.includes('disabled=""'), false);
 		assert.strictEqual(EMOJI_REGEX.test(scannerOpenHtml), false);
 
-		const preset = PHOTO_PROTOCOL_PRESETS[0];
+		const preset = CLINICAL_PROTOCOLS_REGISTRY[0];
 		assert.ok(preset);
 		const photoHtml = renderToStaticMarkup(
 			React.createElement(ClinicalPhotoProtocolModal, {
@@ -54,14 +54,14 @@ describe("Red Team Inquisitor: Clinical Imaging, Scanner & Visiograph Autonomy (
 	});
 
 	it("2. ScannerDocumentPresets supports preset selection and multi-device USB camera dropdown", () => {
-		const fakeCameras = [
-			{ deviceId: "cam-usb-1", groupId: "g1", kind: "videoinput", label: "USB Document Camera", toJSON: () => ({}) },
-			{ deviceId: "cam-usb-2", groupId: "g2", kind: "videoinput", label: "Webcam HD", toJSON: () => ({}) },
-		] as MediaDeviceInfo[];
+		const fakeCameras: MediaDeviceInfo[] = [
+			{ deviceId: "cam-usb-1", kind: "videoinput", label: "USB Document Camera", groupId: "g1", toJSON: () => ({}) },
+			{ deviceId: "cam-usb-2", kind: "videoinput", label: "Webcam HD", groupId: "g2", toJSON: () => ({}) },
+		];
 
 		const html = renderToStaticMarkup(
 			React.createElement(ScannerDocumentPresets, {
-				selectedDocType: "passport",
+				selectedDocType: "passport_rf",
 				onSelectDocType: () => {},
 				availableCameras: fakeCameras,
 				selectedCameraId: "cam-usb-1",
@@ -70,7 +70,7 @@ describe("Red Team Inquisitor: Clinical Imaging, Scanner & Visiograph Autonomy (
 		);
 		assert.ok(html.includes("USB Document Camera"));
 		assert.ok(html.includes("Webcam HD"));
-		assert.ok(html.includes(DOCUMENT_PRESETS.passport.shortTitle));
+		assert.ok(html.includes(DOCUMENT_PRESETS.passport_rf.shortTitle));
 		assert.strictEqual(html.includes('disabled=""'), false);
 	});
 
@@ -83,7 +83,7 @@ describe("Red Team Inquisitor: Clinical Imaging, Scanner & Visiograph Autonomy (
 				fileInputRef: emptyRef,
 				isCapturing: true,
 				cameraError: "Камера не найдена",
-				preset: DOCUMENT_PRESETS.passport,
+				preset: DOCUMENT_PRESETS.passport_rf,
 				capturedDataUrl: null,
 				capturedBlob: null,
 				isDragOver: false,
@@ -105,7 +105,7 @@ describe("Red Team Inquisitor: Clinical Imaging, Scanner & Visiograph Autonomy (
 				fileInputRef: emptyRef,
 				isCapturing: false,
 				cameraError: null,
-				preset: DOCUMENT_PRESETS.oms,
+				preset: DOCUMENT_PRESETS.oms_policy,
 				capturedDataUrl: null,
 				capturedBlob: pdfBlob,
 				isDragOver: false,
@@ -165,7 +165,7 @@ describe("Red Team Inquisitor: Clinical Imaging, Scanner & Visiograph Autonomy (
 		);
 		assert.strictEqual(closedHtml, "");
 
-		const preset = PHOTO_PROTOCOL_PRESETS[0];
+		const preset = CLINICAL_PROTOCOLS_REGISTRY[0];
 		assert.ok(preset);
 		const drawerHtml = renderToStaticMarkup(
 			React.createElement(LabPhotoExportDrawer, {

@@ -3,6 +3,7 @@ import React, { useMemo, useState } from "react";
 import { MobileStudiesDrawerFooter } from "./MobileStudiesDrawerFooter.js";
 import { MobileStudiesListItems } from "./MobileStudiesListItems.js";
 import type { MobileStudiesDrawerProps } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export * from "./MobileStudiesDrawerFooter.js";
 
@@ -39,9 +40,10 @@ export const MobileStudiesDrawer: React.FC<MobileStudiesDrawerProps> = ({
 			className="mobile-radiology-drawer-overlay"
 			data-testid="mobile-studies-drawer-overlay"
 		>
-			<button
+			<DenteButton
 				type="button"
-				className="absolute inset-0 w-full h-full bg-transparent border-0 cursor-default"
+				variant="ghost"
+				className="absolute inset-0 w-full h-full bg-transparent border-0 cursor-default hover:bg-transparent p-0 rounded-none"
 				onClick={onClose}
 				aria-label="Закрыть шторку"
 			/>
@@ -63,26 +65,30 @@ export const MobileStudiesDrawer: React.FC<MobileStudiesDrawerProps> = ({
 							{activePatient?.fullName || "Пациент не выбран"}
 						</p>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-11 h-11 rounded-full flex items-center justify-center bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] active:scale-95 transition-transform cursor-pointer shrink-0"
+						className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] shrink-0"
 						aria-label="Закрыть шторку"
 					>
 						<X size={20} />
-					</button>
+					</DenteButton>
 				</div>
 
 				<div className="px-4 py-2 flex items-center gap-2 overflow-x-auto scrollbar-none border-b border-[var(--line-subtle)]">
 					{FILTER_KINDS.map((k) => (
-						<button
+						<DenteButton
 							key={k.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setFilter(k.id)}
 							className={`mobile-radiology-filter-chip ${filter === k.id ? "active" : ""}`}
 						>
 							{k.id === "all" ? `Все (${studies.length})` : k.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 

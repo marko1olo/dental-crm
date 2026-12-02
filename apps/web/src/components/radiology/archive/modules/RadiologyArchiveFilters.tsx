@@ -1,5 +1,6 @@
 import React from "react";
 import { Filter, Plus, Search, Sparkles } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { ArchiveBindingFilter, ArchiveModalityFilter } from "./RadiologyArchiveTypes";
 
 export interface RadiologyArchiveFiltersProps {
@@ -42,24 +43,25 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 					/>
 				</div>
 
-				<button
-					type="button" data-testid="btn-open-tactile-matrix" onClick={onOpenTactileMatrix}
-					className="h-7 px-2.5 rounded-md font-semibold text-xs bg-teal-600/10 text-teal-400 hover:bg-teal-600/20 border border-teal-500/30 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+				<DenteButton
+					type="button" variant="secondary" size="sm" data-testid="btn-open-tactile-matrix" onClick={onOpenTactileMatrix}
+					className="h-7 px-2.5 bg-teal-600/10 text-teal-600 dark:text-teal-400 hover:bg-teal-600/20 border-teal-500/30 whitespace-nowrap"
 					title="Тактильная матрица поиска"
 				>
-					<Search className="w-3.5 h-3.5" />
+					<Search className="w-3.5 h-3.5 shrink-0" />
 					<span>Матрица поиска</span>
-				</button>
+				</DenteButton>
 
 				<div className="flex items-center gap-1 bg-[var(--paper)] border border-[var(--line)] rounded-lg p-0.5" data-testid="archive-date-presets-bar">
 					{["all", "today", "yesterday", "3days", "last_week", "last_month"].map((p) => (
-						<button
-							key={p} type="button" onClick={() => setDatePresetFilter?.(p)}
+						<DenteButton
+							key={p} type="button" variant={datePresetFilter === p ? "primary" : "ghost"} size="sm"
+							onClick={() => setDatePresetFilter?.(p)}
 							data-testid={p === "today" ? "archive-date-today" : p === "yesterday" ? "archive-date-yesterday" : p === "3days" ? "archive-date-3days" : p === "last_week" ? "archive-date-week" : p === "last_month" ? "archive-date-month" : undefined}
-							className={`h-6 px-2 rounded text-xs font-semibold ${datePresetFilter === p ? "bg-teal-600 text-white" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+							className="h-6 px-2 text-xs font-semibold"
 						>
 							{p === "all" ? "Все" : p === "today" ? "Сегодня" : p === "yesterday" ? "Вчера" : p === "3days" ? "3 дня" : p === "last_week" ? "Неделя" : "Месяц"}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 
@@ -76,32 +78,34 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 
 				<div className="flex items-center gap-1 overflow-x-auto pb-0.5">
 					{modalities.map((m) => (
-						<button
-							key={m.key} type="button" data-testid={m.testId} onClick={() => setModalityFilter(m.key)}
-							className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap ${modalityFilter === m.key ? "bg-[var(--primary)] text-white" : "bg-[var(--paper)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+						<DenteButton
+							key={m.key} type="button" variant={modalityFilter === m.key ? "primary" : "secondary"} size="sm"
+							data-testid={m.testId} onClick={() => setModalityFilter(m.key)}
+							className="h-7 px-2.5 whitespace-nowrap"
 						>
 							{m.label}
-						</button>
+						</DenteButton>
 					))}
-					<button
-						type="button" data-testid="filter-binding-pending"
+					<DenteButton
+						type="button" variant={bindingFilter === "pending_review" ? "destructive" : "secondary"} size="sm"
+						data-testid="filter-binding-pending"
 						onClick={() => setBindingFilter(bindingFilter === "pending_review" ? "all" : "pending_review")}
-						className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap ${bindingFilter === "pending_review" ? "bg-amber-600 text-white" : "bg-[var(--paper)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+						className={`h-7 px-2.5 whitespace-nowrap ${bindingFilter === "pending_review" ? "bg-amber-600 hover:bg-amber-700 border-amber-600" : ""}`}
 					>
 						Ожидают контроля
-					</button>
-					<button
-						type="button" data-testid="btn-auto-bind-scan"
-						className="px-2.5 py-1 rounded-md text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white inline-flex items-center gap-1 cursor-pointer"
+					</DenteButton>
+					<DenteButton
+						type="button" variant="secondary" size="sm" data-testid="btn-auto-bind-scan"
+						className="h-7 px-2.5 whitespace-nowrap"
 						title="Запустить алгоритм автопривязки неразобранных КТ по ФИО и дате рождения"
 					>
-						<Sparkles className="w-3 h-3" />
+						<Sparkles className="w-3 h-3 shrink-0" />
 						<span>Автопривязка по ФИО</span>
-					</button>
+					</DenteButton>
 					{onUploadNew && (
-						<button type="button" data-testid="btn-archive-upload-new" onClick={onUploadNew} className="px-2.5 py-1 rounded-md text-xs font-bold bg-teal-600 text-white inline-flex items-center gap-1 cursor-pointer">
-							<Plus size={12} /><span>Загрузить</span>
-						</button>
+						<DenteButton type="button" variant="primary" size="sm" data-testid="btn-archive-upload-new" onClick={onUploadNew} className="h-7 px-2.5">
+							<Plus className="w-3 h-3 shrink-0" /><span>Загрузить</span>
+						</DenteButton>
 					)}
 				</div>
 			</div>

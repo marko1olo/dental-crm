@@ -2,6 +2,7 @@ import { Calendar, ChevronRight } from "lucide-react";
 import React from "react";
 import { formatShortDate } from "../../../AppHelpers.js";
 import type { ImagingStudy } from "../../imaging/types.js";
+import { DenteButton } from "../../ui";
 
 export interface MobileStudiesListItemsProps {
 	studies: ImagingStudy[];
@@ -43,14 +44,15 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 				};
 
 				return (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						key={study.id}
 						onClick={handleSelect}
-						className={`w-full text-left flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer ${
+						className={`w-full h-auto text-left justify-between p-3 rounded-2xl shadow-none ${
 							isSelected
-								? "bg-teal-500/15 border-teal-500 shadow-sm"
-								: "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/40"
+								? "bg-teal-500/15 border-teal-500 shadow-sm hover:bg-teal-500/20"
+								: "hover:border-teal-500/40"
 						}`}
 						data-testid={`mobile-study-item-${study.id}`}
 					>
@@ -93,7 +95,7 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 							size={16}
 							className={`text-[var(--muted)] shrink-0 ml-2 ${isSelected ? "text-teal-400" : ""}`}
 						/>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</>

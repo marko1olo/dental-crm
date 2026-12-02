@@ -17,6 +17,7 @@ export * from "./MobileRadiologyFilterToolbar.js";
 export * from "./MobileRadiologyTopBar.js";
 export * from "./MobileStudiesDrawer.js";
 export * from "./MobileViewerMainSection.js";
+export * from "./mobileRadiologyHelpers.js";
 export * from "./types.js";
 export * from "./useMobileRadiologyController.js";
 

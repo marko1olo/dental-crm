@@ -17,6 +17,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui";
 import {
 	CEPHALOMETRIC_LANDMARKS,
 	CLASS_I_NORMAL_LANDMARKS_PRESET,
@@ -53,28 +54,32 @@ export function CephalometricReportTab({
 					</span>
 				</div>
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => {
 							if (typeof window !== "undefined") {
 								window.print();
 							}
 						}}
 						data-testid="btn-print-ceph-protocol"
-						className="h-8 px-3 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[13px] font-medium text-[var(--ink)] flex items-center gap-1.5 transition-colors border border-[var(--line)] cursor-pointer shadow-xs"
+						className="px-3 text-[13px] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 						title="Распечатать протокол ТРГ для медицинской карты"
 					>
 						<Printer size={14} />
 						<span>Печать заключения</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onCopyText}
-						className="h-8 px-3 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[13px] font-medium text-[var(--ink)] flex items-center gap-1.5 transition-colors border border-[var(--line)] cursor-pointer shadow-xs"
+						className="px-3 text-[13px] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 					>
 						{copied ? <Check size={14} className="text-emerald-500" /> : <Clipboard size={14} />}
 						<span>{copied ? "Скопировано" : "Копировать"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -86,23 +91,25 @@ export function CephalometricReportTab({
 			/>
 
 			<div className="mt-3 pt-3 border-t border-[var(--line)] flex flex-col gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={onInsertToChart}
-					className="w-full h-10 py-2 px-4 rounded-lg bg-[var(--primary)] hover:brightness-105 text-white font-bold text-[13px] flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer"
+					className="w-full h-10 py-2 px-4 font-bold text-[13px]"
 				>
 					<Sparkles size={16} />
 					<span>Вставить в ортодонтическую карту</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onSaveConsultationWithoutCeph}
 					data-testid="tab3-save-consultation-without-ceph-btn"
-					className="w-full h-9 py-1.5 px-3 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 font-semibold text-[13px] flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+					className="w-full py-1.5 px-3 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border-amber-500/40 font-semibold text-[13px]"
 				>
 					<Save size={15} />
 					<span>Сохранить консультацию без полного ТРГ-расчета</span>
-				</button>
+				</DenteButton>
 				<p className="text-xs text-slate-400 text-center m-0 min-w-0 break-words">
 					Текст и угловые расчеты будут добавлены в дневник приёма и историю болезни пациента
 				</p>
@@ -313,16 +320,18 @@ export function CephalometricMobileAccordion({
 							const isPlaced = landmarks[lm.key] !== undefined;
 							const isTarget = activeTargetKey === lm.key;
 							return (
-								<button
+								<DenteButton
 									key={lm.key}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onSelectTargetKey(lm.key)}
-									className={`p-1.5 rounded-lg border text-left flex items-center gap-1.5 transition-all text-[11px] min-h-[36px] ${
+									className={`h-auto p-1.5 rounded-lg border justify-start text-left gap-1.5 text-[11px] min-h-[36px] ${
 										isTarget
-											? "bg-teal-900/50 border-teal-400 text-teal-200 ring-1 ring-teal-400"
+											? "bg-teal-900/50 border-teal-400 text-teal-200 ring-1 ring-teal-400 hover:bg-teal-900/60"
 											: isPlaced
-												? "bg-slate-800/80 border-slate-700 text-slate-200"
-												: "bg-slate-900/40 border-dashed border-slate-700 text-slate-400"
+												? "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-800"
+												: "bg-slate-900/40 border-dashed border-slate-700 text-slate-400 hover:bg-slate-900/60"
 									}`}
 								>
 									<span
@@ -333,7 +342,7 @@ export function CephalometricMobileAccordion({
 									</span>
 									<span className="truncate flex-1 font-semibold">{lm.nameRu}</span>
 									{isPlaced && <Check size={11} className="text-emerald-400 shrink-0" />}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -363,44 +372,52 @@ export function CephalometricPresetsBar({
 				<span className="text-[11px] font-bold text-[var(--ink-muted)] px-1.5 whitespace-nowrap">
 					Пресеты:
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyPreset(CLASS_I_NORMAL_LANDMARKS_PRESET, "★ I Класс (Норма)")}
 					data-testid="header-preset-class-1"
-					className="h-8 px-2.5 rounded-lg bg-[var(--success-soft)] hover:bg-[var(--success-soft)]/80 text-[var(--success)] border border-[var(--success-line)] text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 shadow-2xs"
+					className="bg-[var(--success-soft)] hover:bg-[var(--success-soft)]/80 text-[var(--success)] border-[var(--success-line)] text-[12.5px] font-semibold gap-1 shadow-2xs"
 					title="★ I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
 				>
 					<Sparkles size={13} className="text-[var(--success)] shrink-0" />
 					<span>★ I Класс (Норма)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyPreset(CLASS_II_DISTAL_LANDMARKS_PRESET, "II Класс (Дистальный)")}
 					data-testid="header-preset-class-2"
-					className="h-8 px-2.5 rounded-lg bg-[var(--warning-soft)] hover:bg-[var(--warning-soft)]/80 text-[var(--warning)] border border-[var(--warning-line)] text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 shadow-2xs"
+					className="bg-[var(--warning-soft)] hover:bg-[var(--warning-soft)]/80 text-[var(--warning)] border-[var(--warning-line)] text-[12.5px] font-semibold gap-1 shadow-2xs"
 					title="II Класс (Дистальный) — выставляет ориентиры дистального прикуса"
 				>
 					<span>II Класс (Дистальный)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyPreset(CLASS_III_MESIAL_LANDMARKS_PRESET, "III Класс (Мезиальный)")}
 					data-testid="header-preset-class-3"
-					className="h-8 px-2.5 rounded-lg bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border border-[var(--primary)]/30 text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 shadow-2xs"
+					className="bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border-[var(--primary)]/30 text-[12.5px] font-semibold gap-1 shadow-2xs"
 					title="III Класс (Мезиальный) — выставляет ориентиры мезиального прикуса"
 				>
 					<span>III Класс (Мезиальный)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onResetLandmarks}
 					data-testid="header-preset-clear"
-					className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)] border border-[var(--line)] hover:border-[var(--danger-soft)] text-[12.5px] font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 shadow-2xs"
+					className="hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)] hover:border-[var(--danger-soft)] text-[12.5px] gap-1 shadow-2xs"
 					title="Очистить разметку ориентиров для ручной укладки"
 				>
 					<Trash2 size={12} className="text-[var(--ink-muted)] shrink-0" />
 					<span>Очистить разметку</span>
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}
@@ -425,47 +442,55 @@ export function CephalometricPresetsBar({
 				</div>
 
 				<div className="grid grid-cols-2 gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onApplyPreset(CLASS_I_NORMAL_LANDMARKS_PRESET, "I Класс (Норма)")}
 						data-testid="tab1-preset-class-1"
-						className="h-8 px-2.5 rounded-lg bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/50 text-[12.5px] font-semibold transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+						className="bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border-emerald-500/50 text-[12.5px] font-semibold"
 						title="I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
 					>
 						<Sparkles size={13} className="text-emerald-400 shrink-0" />
 						<span>I Класс (Норма)</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onApplyPreset(CLASS_II_DISTAL_LANDMARKS_PRESET, "II Класс (Дистальный)")}
 						data-testid="tab1-preset-class-2"
-						className="h-8 px-2.5 rounded-lg bg-amber-950/90 hover:bg-amber-900 text-amber-300 border border-amber-500/50 text-[12.5px] font-semibold transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+						className="bg-amber-950/90 hover:bg-amber-900 text-amber-300 border-amber-500/50 text-[12.5px] font-semibold"
 						title="II Класс (Дистальный) — выставляет ориентиры дистального прикуса"
 					>
 						<span>II Класс (Дистальный)</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onApplyPreset(CLASS_III_MESIAL_LANDMARKS_PRESET, "III Класс (Мезиальный)")}
 						data-testid="tab1-preset-class-3"
-						className="h-8 px-2.5 rounded-lg bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/50 text-[12.5px] font-semibold transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+						className="bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border-cyan-500/50 text-[12.5px] font-semibold"
 						title="III Класс (Мезиальный) — выставляет ориентиры мезиального прикуса"
 					>
 						<span>III Класс (Мезиальный)</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onResetLandmarks}
 						data-testid="tab1-preset-clear"
-						className="h-8 px-2.5 rounded-lg bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 border border-[var(--line)] text-[12.5px] font-medium transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+						className="bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 text-[12.5px] shadow-none"
 						title="Очистить разметку ориентиров для ручной укладки"
 					>
 						<Trash2 size={13} className="shrink-0 text-[var(--ink-muted)]" />
 						<span>Очистить разметку</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		);
@@ -478,44 +503,52 @@ export function CephalometricPresetsBar({
 				<span className="text-[11.5px] text-[var(--ink-muted)]">Пикассо / Золотое Сечение / КЛКТ</span>
 			</div>
 			<div className="grid grid-cols-2 gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyPreset(CLASS_I_NORMAL_LANDMARKS_PRESET, "I Класс (Норма)")}
-					className="h-8 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border border-emerald-500/40 text-[12.5px] font-semibold transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+					className="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border-emerald-500/40 text-[12.5px] font-semibold"
 					data-testid="btn-ceph-preset-class-1"
 					title="I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
 				>
 					<Sparkles size={12} className="text-emerald-500 shrink-0" />
 					<span>I Класс (Норма)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyPreset(CLASS_II_DISTAL_LANDMARKS_PRESET, "II Класс (Дистальный)")}
-					className="h-8 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/40 text-[12.5px] font-semibold transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+					className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40 text-[12.5px] font-semibold"
 					data-testid="btn-ceph-preset-class-2"
 					title="II Класс (Дистальный) — выставляет ориентиры дистального прикуса"
 				>
 					<span>II Класс (Дистальный)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyPreset(CLASS_III_MESIAL_LANDMARKS_PRESET, "III Класс (Мезиальный)")}
-					className="h-8 px-2.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40 text-[12.5px] font-semibold transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+					className="bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 border-cyan-500/40 text-[12.5px] font-semibold"
 					data-testid="btn-ceph-preset-class-3"
 					title="III Класс (Мезиальный) — выставляет ориентиры мезиального прикуса"
 				>
 					<span>III Класс (Мезиальный)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onResetLandmarks}
-					className="h-8 px-2.5 rounded-lg bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 border border-[var(--line)] text-[12.5px] font-medium transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+					className="bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 text-[12.5px] shadow-none"
 					data-testid="btn-ceph-preset-clear"
 					title="Очистить разметку ориентиров для ручной укладки"
 				>
 					<Trash2 size={12} className="text-[var(--ink-muted)] shrink-0" />
 					<span>Очистить разметку</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);
@@ -541,16 +574,17 @@ export function CephalometricLandmarksList({
 				const isTarget = isImageLoaded && activeTargetKey === lm.key;
 
 				return (
-					<button
+					<DenteButton
 						key={lm.key}
 						type="button"
+						variant="secondary"
 						onClick={() => onSelectLandmark(lm.key)}
-						className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer min-h-[52px] ${
+						className={`w-full h-auto text-left p-3 rounded-xl justify-between gap-3 min-h-[52px] whitespace-normal ${
 							isTarget
-								? "bg-[var(--teal-surface)] border-[var(--primary)] shadow-md ring-1 ring-[var(--primary)]/30"
+								? "bg-[var(--teal-surface)] border-[var(--primary)] shadow-md ring-1 ring-[var(--primary)]/30 hover:bg-[var(--teal-surface)]"
 								: isPlaced
-									? "bg-[var(--paper)] border-[var(--line)] hover:border-[var(--primary)]"
-									: "bg-[var(--paper)] border-[var(--line)] opacity-90 hover:opacity-100"
+									? "hover:border-[var(--primary)]"
+									: "opacity-90 hover:opacity-100"
 						}`}
 					>
 						<div className="flex items-center gap-3 min-w-0">
@@ -581,7 +615,7 @@ export function CephalometricLandmarksList({
 								</span>
 							)}
 						</div>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>
@@ -605,40 +639,46 @@ export function CephalometricMobileNav({
 }: CephalometricMobileNavProps) {
 	return (
 		<div className="lg:hidden flex items-center gap-1 bg-[var(--paper)] border-b border-[var(--line)] p-1.5 shrink-0 overflow-x-auto flex-nowrap whitespace-nowrap scrollbar-none">
-			<button
+			<DenteButton
 				type="button"
+				variant={mobileView === "canvas" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => onSelectView("canvas")}
-				className={`min-h-[44px] min-w-max px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+				className={`min-h-[44px] min-w-max px-3 py-1.5 text-xs font-bold shrink-0 ${
 					mobileView === "canvas"
-						? "bg-[var(--primary)] text-white shadow-md font-extrabold"
-						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)]"
+						? "shadow-md font-extrabold"
+						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
 				data-testid="ceph-mobile-tab-canvas"
 			>
 				<Layers size={14} />
 				<span>Снимок / Разметка</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant={mobileView === "landmarks" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => onSelectView("landmarks")}
-				className={`min-h-[44px] min-w-max px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+				className={`min-h-[44px] min-w-max px-3 py-1.5 text-xs font-bold shrink-0 ${
 					mobileView === "landmarks"
-						? "bg-teal-600 text-white shadow-md font-extrabold"
-						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border border-slate-700"
+						? "shadow-md font-extrabold"
+						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
 				}`}
 				data-testid="ceph-mobile-tab-landmarks"
 			>
 				<span>16 ориентиров (Точки: {isImageLoaded ? placedCount : 0}/16)</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant={mobileView === "metrics" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => onSelectView("metrics")}
-				className={`min-h-[44px] min-w-max px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+				className={`min-h-[44px] min-w-max px-3 py-1.5 text-xs font-bold shrink-0 ${
 					mobileView === "metrics"
-						? "bg-teal-600 text-white shadow-md font-extrabold"
-						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border border-slate-700"
+						? "shadow-md font-extrabold"
+						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
 				} ${!isImageLoaded ? "opacity-60 cursor-not-allowed" : ""}`}
 				data-testid="ceph-mobile-tab-metrics"
 			>
@@ -646,21 +686,23 @@ export function CephalometricMobileNav({
 				{isImageLoaded && isComplete && (
 					<CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
 				)}
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant={mobileView === "report" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => onSelectView("report")}
-				className={`min-h-[44px] min-w-max px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+				className={`min-h-[44px] min-w-max px-3 py-1.5 text-xs font-bold shrink-0 ${
 					mobileView === "report"
-						? "bg-teal-600 text-white shadow-md font-extrabold"
-						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border border-slate-700"
+						? "shadow-md font-extrabold"
+						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
 				}`}
 				data-testid="ceph-mobile-tab-report"
 			>
 				<FileText size={14} />
 				<span>Медицинская карта</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

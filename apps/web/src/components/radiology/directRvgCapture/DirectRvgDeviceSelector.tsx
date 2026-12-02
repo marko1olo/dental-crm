@@ -2,6 +2,7 @@ import React from "react";
 import { UploadCloud } from "lucide-react";
 import { DirectRvgSensorTelemetryHeader } from "../DirectRvgSensorTelemetryHeader";
 import type { DirectRvgDeviceSelectorProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export const DirectRvgDeviceSelector: React.FC<DirectRvgDeviceSelectorProps> = ({
 	modalId,
@@ -25,8 +26,10 @@ export const DirectRvgDeviceSelector: React.FC<DirectRvgDeviceSelectorProps> = (
 }) => {
 	const uploadActionSlot = (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => fileInputRef.current?.click()}
 				className="rvg-trigger-btn rvg-trigger-btn-secondary"
 				data-testid="rvg-upload-file-btn"
@@ -34,7 +37,7 @@ export const DirectRvgDeviceSelector: React.FC<DirectRvgDeviceSelectorProps> = (
 			>
 				<UploadCloud className="w-3.5 h-3.5 text-[var(--muted)]" />
 				<span>Загрузить</span>
-			</button>
+			</DenteButton>
 			<input
 				ref={fileInputRef}
 				type="file"

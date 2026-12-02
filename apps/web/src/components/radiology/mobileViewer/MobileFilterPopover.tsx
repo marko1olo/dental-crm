@@ -1,5 +1,6 @@
 import { Sliders, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface MobileFilterPopoverProps {
 	isOpen: boolean;
@@ -36,14 +37,16 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 					<Sliders size={14} className="text-teal-400" />
 					<span>Тонкая настройка видимости</span>
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="text-slate-400 hover:text-white p-1 cursor-pointer"
+					className="h-auto p-1 text-slate-400 hover:text-white hover:bg-white/10"
 					aria-label="Закрыть настройки"
 				>
 					<X size={15} />
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="space-y-3 pt-1">
@@ -84,27 +87,31 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 				</label>
 
 				<div className="flex items-center justify-between pt-1 gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onResetFilters}
-						className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/15 active:scale-95 transition-all cursor-pointer shadow-2xs"
+						className="px-3 text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border-white/15 font-semibold"
 						data-testid="btn-mobile-reset-filters"
 					>
 						Сброс фильтров
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onToggleClahe}
-						className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95 border ${
+						className={`px-3 font-bold ${
 							enhancementClahe
-								? "bg-teal-600 text-white border-teal-400 shadow-teal-500/20"
+								? "bg-teal-600 text-white border-teal-400 shadow-teal-500/20 hover:bg-teal-600"
 								: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 						}`}
 						data-testid="btn-mobile-toggle-clahe"
 					>
 						CLAHE четкость
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

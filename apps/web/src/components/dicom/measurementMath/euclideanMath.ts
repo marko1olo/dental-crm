@@ -48,7 +48,10 @@ export function polylineLength2D(
 	if (points.length < 2) return 0;
 	let total = 0;
 	for (let i = 1; i < points.length; i++) {
-		total += euclideanDistance2D(points[i - 1]!, points[i]!, spacing);
+		const prev = points[i - 1];
+		const curr = points[i];
+		if (!prev || !curr) continue;
+		total += euclideanDistance2D(prev, curr, spacing);
 	}
 	return total;
 }
@@ -60,7 +63,10 @@ export function polylineLength3D(
 	if (points.length < 2) return 0;
 	let total = 0;
 	for (let i = 1; i < points.length; i++) {
-		total += euclideanDistance3D(points[i - 1]!, points[i]!, spacing);
+		const prev = points[i - 1];
+		const curr = points[i];
+		if (!prev || !curr) continue;
+		total += euclideanDistance3D(prev, curr, spacing);
 	}
 	return total;
 }

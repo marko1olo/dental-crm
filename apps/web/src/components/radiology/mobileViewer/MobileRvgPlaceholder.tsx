@@ -1,6 +1,7 @@
 import { Film, Scan, UploadCloud } from "lucide-react";
 import React from "react";
 import type { MobileChairsideStudyItem } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export const MobileRvgPlaceholder: React.FC<{
 	study?: MobileChairsideStudyItem | null | undefined;
@@ -11,7 +12,7 @@ export const MobileRvgPlaceholder: React.FC<{
 
 	return (
 		<div
-			className="mobile-radiology-empty-card w-72 h-80 rounded-2xl border-2 border-dashed border-[var(--primary)]/30 bg-[var(--paper-soft)] p-5 flex flex-col items-center justify-center text-center gap-3 select-none"
+			className="mobile-radiology-empty-card w-[min(320px,calc(100vw-32px))] min-h-72 rounded-2xl border-2 border-dashed border-[var(--primary)]/30 bg-[var(--paper-soft)] p-5 flex flex-col items-center justify-center text-center gap-3 select-none"
 			data-testid="mobile-rvg-vector-placeholder"
 		>
 			<div className="relative w-14 h-14 rounded-2xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)]">
@@ -36,15 +37,17 @@ export const MobileRvgPlaceholder: React.FC<{
 						? "Снимок готов к просмотру"
 						: "Файл визиографа не прикреплен к карточке"}
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="lg"
 				onClick={onPickFiles}
-				className="primary-button mt-2 px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] active:scale-95 text-white text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-1.5"
+				className="primary-button mt-2 min-h-[44px] h-11 px-4 rounded-xl text-sm shadow-md"
 				data-testid="btn-mobile-attach-xray"
 			>
-				<UploadCloud size={14} />
-				<span>+ Загрузить снимок (DICOM/RVG)</span>
-			</button>
+				<UploadCloud size={16} className="w-4 h-4 shrink-0" />
+				<span>Загрузить снимок</span>
+			</DenteButton>
 		</div>
 	);
 };

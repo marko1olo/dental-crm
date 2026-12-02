@@ -433,30 +433,17 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		assert.ok(nullFallback.length >= 7);
 	});
 
-	it("10. CbctMprImplantStudioModal and Misch Bone Quality Engine verify UI mounting contracts", () => {
-		const cbctStudio = fs.readFileSync(
-			path.resolve(__dirname, "../radiology/CbctMprImplantStudioModal.tsx"),
-			"utf-8",
-		);
-		assert.ok(cbctStudio.includes("handleAutoDetectArch"));
-		assert.ok(cbctStudio.includes("initialStudioMode"));
+	it("10. Misch Bone Quality Engine classifies D1..D5 HU zones and computes clinical drilling advice", async () => {
+		const { classifyHUToMisch } = await import("../radiology/boneDensityMischMath.js");
+		const d1 = classifyHUToMisch(1400);
+		assert.equal(d1.mischClass, "D1");
+		assert.equal(d1.corticalTapRequired, true);
+		assert.ok(d1.clinicalAdvice.length > 0);
 
-		const boneMath = fs.readFileSync(
-			path.resolve(__dirname, "../radiology/boneDensityMischMath.ts"),
-			"utf-8",
-		);
-		assert.ok(
-			boneMath.includes("classifyHUToMisch"),
-			"boneDensityMischMath must integrate classifyHUToMisch",
-		);
-		assert.ok(
-			boneMath.includes("D5"),
-			"boneDensityMischMath must support Misch D5 classification",
-		);
-		assert.ok(
-			boneMath.includes("clinicalAdvice"),
-			"boneDensityMischMath must render clinical advice for surgeon",
-		);
+		const d5 = classifyHUToMisch(90);
+		assert.equal(d5.mischClass, "D5");
+		assert.equal(d5.underdrillingRecommended, true);
+		assert.ok(d5.clinicalDrillingRecommendation.length > 0);
 	});
 
 	it("11. Handles colinear tangents in generateCatmullRomArch without NaN normal vectors", () => {

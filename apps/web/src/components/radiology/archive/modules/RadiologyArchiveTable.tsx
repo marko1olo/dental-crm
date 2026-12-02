@@ -4,6 +4,7 @@
 
 import React from "react";
 import type { ImagingStudy } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 import { RadiologyStudyRow } from "../RadiologyStudyRow";
 
 export interface RadiologyArchiveTableProps {
@@ -46,22 +47,24 @@ export const RadiologyArchiveTable: React.FC<RadiologyArchiveTableProps> = ({
 					Снимков пока нет. Загрузите DICOM или подключите датчик визиографа
 				</p>
 				<div className="flex gap-2 mt-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						data-testid="btn-empty-upload-new"
-						className="btn-primary px-3 py-1.5 text-xs rounded-md"
 						onClick={onUploadNew}
 					>
 						Загрузить снимок / КТ
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="btn-empty-scan-disk"
-						className="btn-secondary px-3 py-1.5 text-xs rounded-md"
 						onClick={onOpenDirectRvgCapture}
 					>
 						Поиск на диске
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		);

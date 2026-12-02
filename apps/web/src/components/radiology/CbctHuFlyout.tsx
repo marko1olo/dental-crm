@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, Sliders, X } from "lucide-react";
 import { CBCT_HOUNSFIELD_PRESETS, type HounsfieldPreset } from "./cbctMprMath";
+import { DenteButton } from "../ui";
 
 export interface CbctHuFlyoutProps {
 	readonly activePresetId?: string;
@@ -27,43 +28,47 @@ export const CbctHuFlyout: React.FC<CbctHuFlyoutProps> = ({
 						Пресеты контраста (HU)
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+					className="w-7 h-7 min-h-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] px-0 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
 					aria-label="Закрыть меню"
 				>
-					<X className="w-4 h-4" />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 
 			<div className="space-y-1">
 				{CBCT_HOUNSFIELD_PRESETS.map((p: HounsfieldPreset) => {
 					const isActive = activePresetId === p.id;
 					return (
-						<button
+						<DenteButton
 							key={p.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onSelectPreset(p.id)}
-							className={`w-full px-2.5 py-1.5 max-md:py-2 rounded-lg text-left transition-colors flex items-center justify-between gap-2 border ${
+							className={`w-full h-auto px-2.5 py-1.5 max-md:py-2 text-left justify-between gap-2 ${
 								isActive
 									? "bg-zinc-800 text-cyan-300 border-cyan-500/60 shadow-xs"
 									: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border-zinc-800"
 							}`}
 							data-testid={`cbct-hu-preset-option-${p.id}`}
 						>
-							<div className="flex flex-col min-w-0">
+							<span className="flex flex-col min-w-0 font-normal">
 								<span className="text-xs font-semibold truncate text-zinc-100">
 									{p.label}
 								</span>
 								<span className="text-[10px] text-zinc-400 font-mono truncate">
 									W: {p.windowWidth} / L: {p.windowLevel}
 								</span>
-							</div>
+							</span>
 							{isActive && (
 								<Check className="w-4 h-4 text-cyan-400 shrink-0" />
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

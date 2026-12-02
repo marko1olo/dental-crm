@@ -7,7 +7,7 @@ import React from "react";
 export const COMPACT_FILTER_TABS: Array<{ key: string; label: string }> = [
 	{ key: "all", label: "Все" },
 	{ key: "periapical", label: "RVG" },
-	{ key: "opg", label: "ОПТГ" },
+	{ key: "opg", label: "Панорама ОПТГ" },
 	{ key: "cbct", label: "КТ" },
 	{ key: "photo", label: "Фото" },
 ];

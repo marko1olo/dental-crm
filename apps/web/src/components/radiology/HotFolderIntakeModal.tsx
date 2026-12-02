@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { FolderSync, Wifi, X } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import type { HotFolderIntakeModalProps } from "./hotFolderTypes";
 import { HotFolderImageCanvas } from "./HotFolderImageCanvas";
 import {
@@ -73,9 +74,9 @@ export const HotFolderIntakeModal: React.FC<HotFolderIntakeModalProps> = ({
 						</div>
 					</div>
 					<div className="hfi-header-actions">
-						<button type="button" onClick={onClose} className="hfi-close-btn" data-testid="hfi-close-modal-btn" aria-label="Закрыть модальное окно">
+						<DenteButton type="button" variant="ghost" size="sm" onClick={onClose} className="hfi-close-btn px-0" data-testid="hfi-close-modal-btn" aria-label="Закрыть модальное окно">
 							<X className="w-5 h-5" />
-						</button>
+						</DenteButton>
 					</div>
 				</header>
 

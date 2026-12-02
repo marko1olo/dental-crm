@@ -51,8 +51,9 @@ export function generateCatmullRomArch(controlPoints: (Point3D | Point2D)[], ste
 	const rawCurve: { pos: Point3D; tangent: Point3D }[] = [];
 
 	for (let i = 0; i < last; i++) {
-		const p1 = pts3D[i]!;
-		const p2 = pts3D[i + 1]!;
+		const p1 = pts3D[i];
+		const p2 = pts3D[i + 1];
+		if (!p1 || !p2) continue;
 		const p0 = i === 0 ? reflectPoint(p1, p2) : pts3D[i - 1] ?? reflectPoint(p1, p2);
 		const p3 = i + 2 > last ? reflectPoint(p2, p1) : pts3D[i + 2] ?? reflectPoint(p2, p1);
 		const steps = Math.max(1, Math.round(vec3Distance(p1, p2) / Math.max(0.1, stepMm)));
@@ -61,17 +62,21 @@ export function generateCatmullRomArch(controlPoints: (Point3D | Point2D)[], ste
 		}
 	}
 
-	const tail = pts3D[last]!;
-	const prevTail = pts3D[last - 1]!;
-	rawCurve.push({ pos: { ...tail }, tangent: vec3Normalize({ x: tail.x - prevTail.x, y: tail.y - prevTail.y, z: tail.z - prevTail.z }) });
+	const tail = pts3D[last];
+	const prevTail = pts3D[last - 1];
+	if (tail && prevTail) {
+		rawCurve.push({ pos: { ...tail }, tangent: vec3Normalize({ x: tail.x - prevTail.x, y: tail.y - prevTail.y, z: tail.z - prevTail.z }) });
+	}
 
 	const result: ArchCurvePoint[] = [];
 	let cumulativeLength = 0;
 	const worldUp: Point3D = { x: 0, y: 0, z: 1 };
 
 	for (let i = 0; i < rawCurve.length; i++) {
-		const curr = rawCurve[i]!;
-		if (i > 0) cumulativeLength += vec3Distance(rawCurve[i - 1]!.pos, curr.pos);
+		const curr = rawCurve[i];
+		if (!curr) continue;
+		const prev = i > 0 ? rawCurve[i - 1] : undefined;
+		if (prev) cumulativeLength += vec3Distance(prev.pos, curr.pos);
 		let normalVec = vec3Cross(curr.tangent, worldUp);
 		if (vec3Length(normalVec) < 1e-4) {
 			normalVec = vec3Cross(curr.tangent, { x: 0, y: 1, z: 0 });

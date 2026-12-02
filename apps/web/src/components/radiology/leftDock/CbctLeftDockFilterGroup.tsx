@@ -5,6 +5,7 @@
 import React from "react";
 import { Layers, Palette, Sparkles, SunMoon } from "lucide-react";
 import { CBCT_COLORMAP_PRESETS, DockTooltip, getToolBtnClass } from "../CbctColormapFlyout";
+import { DenteButton } from "../../ui";
 
 export interface CbctLeftDockFilterGroupProps {
 	readonly onToggleColormapMenu: () => void;
@@ -30,53 +31,61 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 	return (
 		<div className="flex flex-col gap-1 items-center">
 			<DockTooltip text="Цветовые карты / LUT">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onToggleColormapMenu}
-					className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md flex flex-col items-center justify-center relative transition-all duration-150 ${getToolBtnClass(isColormapOpen || activeColorMapMode !== "grayscale")}`}
+					className={`w-8 h-8 min-w-[32px] min-h-[32px] px-0 rounded-md flex-col relative ${getToolBtnClass(isColormapOpen || activeColorMapMode !== "grayscale")}`}
 					title="Цветовая палитра"
 					data-testid="cbct-tool-colormap"
 				>
 					<Palette className="w-3.5 h-3.5 shrink-0" />
 					<span className="text-[7.5px] font-mono font-bold leading-none mt-0.5">{colormapBadge}</span>
-				</button>
+				</DenteButton>
 			</DockTooltip>
 
 			<DockTooltip text="Толщина среза / MIP / MinIP">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onToggleSlabMenu}
-					className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center transition-all duration-150 ${getToolBtnClass(isSlabOpen)}`}
+					className={`w-8 h-8 min-w-[32px] min-h-[32px] px-0 rounded-md ${getToolBtnClass(isSlabOpen)}`}
 					title="Толстый срез"
 					data-testid="cbct-tool-slab"
 				>
 					<Layers className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</DockTooltip>
 
 			<DockTooltip text={`Резкость контуров (сейчас: ${sharpenAmount > 0 ? `${sharpenAmount}x` : "выкл"})`}>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onCycleSharpen}
-					className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md flex flex-col items-center justify-center relative transition-all duration-150 ${getToolBtnClass(sharpenAmount > 0)} ${sharpenActiveCls}`}
+					className={`w-8 h-8 min-w-[32px] min-h-[32px] px-0 rounded-md flex-col relative ${getToolBtnClass(sharpenAmount > 0)} ${sharpenActiveCls}`}
 					title="Фильтр резкости"
 					data-testid="cbct-tool-sharpen"
 				>
 					<Sparkles className="w-3.5 h-3.5 shrink-0" />
 					<span className="text-[7.5px] font-mono font-bold leading-none mt-0.5">{sharpenBadge}</span>
-				</button>
+				</DenteButton>
 			</DockTooltip>
 
 			{onToggleInvertColors && (
 				<DockTooltip text="Инвертировать цвета">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onToggleInvertColors}
-						className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center transition-all duration-150 ${getToolBtnClass(Boolean(invertColors))}`}
+						className={`w-8 h-8 min-w-[32px] min-h-[32px] px-0 rounded-md ${getToolBtnClass(Boolean(invertColors))}`}
 						title="Инверсия негатив/позитив"
 					>
 						<SunMoon className="w-4 h-4" />
-					</button>
+					</DenteButton>
 				</DockTooltip>
 			)}
 		</div>

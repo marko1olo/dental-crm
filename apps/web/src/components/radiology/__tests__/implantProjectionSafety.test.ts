@@ -710,75 +710,87 @@ describe("Synchronized 4-Viewport Implant 3D Projection & Safety Sentinel Suite"
 	});
 
 	describe("8. CBCT 2D Canvas Overlay Renderers Suite", () => {
-		const createMockCanvasContext = (): CanvasRenderingContext2D =>
-			({
-				save: () => {},
-				restore: () => {},
-				beginPath: () => {},
-				closePath: () => {},
-				moveTo: () => {},
-				lineTo: () => {},
-				stroke: () => {},
-				fill: () => {},
-				arc: () => {},
-				rect: () => {},
-				roundRect: () => {},
-				fillText: () => {},
+		const createMockCanvasContext = () => {
+			const ops: Array<{ op: string; text?: string }> = [];
+			const ctx = {
+				save: () => { ops.push({ op: "save" }); },
+				restore: () => { ops.push({ op: "restore" }); },
+				beginPath: () => { ops.push({ op: "beginPath" }); },
+				closePath: () => { ops.push({ op: "closePath" }); },
+				moveTo: () => { ops.push({ op: "moveTo" }); },
+				lineTo: () => { ops.push({ op: "lineTo" }); },
+				stroke: () => { ops.push({ op: "stroke" }); },
+				fill: () => { ops.push({ op: "fill" }); },
+				arc: () => { ops.push({ op: "arc" }); },
+				rect: () => { ops.push({ op: "rect" }); },
+				roundRect: () => { ops.push({ op: "roundRect" }); },
+				fillText: (text: string) => { ops.push({ op: "fillText", text }); },
 				measureText: (text: string) => ({ width: text.length * 7 }),
-				setLineDash: () => {},
-			}) as unknown as CanvasRenderingContext2D;
+				setLineDash: () => { ops.push({ op: "setLineDash" }); },
+			} as unknown as CanvasRenderingContext2D;
+			return { ctx, ops };
+		};
 
-		it("drawMandibularNerveCanal2D executes without throwing in all safety states", () => {
-			const ctx = createMockCanvasContext();
+		it("drawMandibularNerveCanal2D draws nerve contour and clearance states", () => {
+			const { ctx, ops } = createMockCanvasContext();
 			const curve = [{ x: 50, y: 100 }, { x: 150, y: 120 }, { x: 250, y: 110 }];
 
-			assert.doesNotThrow(() => drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: 3.5, implantApexPx: { x: 150, y: 80 } }));
-			assert.doesNotThrow(() => drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: 1.8, implantApexPx: { x: 150, y: 105 } }));
-			assert.doesNotThrow(() => drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: 0.9, implantApexPx: { x: 150, y: 115 } }));
-			assert.doesNotThrow(() => drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: null }));
+			drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: 3.5, implantApexPx: { x: 150, y: 80 } });
+			drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: 1.8, implantApexPx: { x: 150, y: 105 } });
+			drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: 0.9, implantApexPx: { x: 150, y: 115 } });
+			drawMandibularNerveCanal2D(ctx, { curvePoints: curve, clearanceMm: null });
+
+			assert.ok(ops.filter((o) => o.op === "stroke").length >= 4);
+			assert.ok(ops.some((o) => o.op === "moveTo"));
 		});
 
-		it("drawVirtualImplantOverlay2D executes without throwing across safe, danger, and selected states", () => {
-			const ctx = createMockCanvasContext();
-			assert.doesNotThrow(() =>
-				drawVirtualImplantOverlay2D(ctx, {
-					entryPx: { x: 150, y: 40 },
-					apexPx: { x: 150, y: 100 },
-					diameterPx: 16,
-					targetToothFdi: 46,
-					label: "Ø4.0×10.0",
-					clearanceMm: 3.2,
-					isSelected: false,
-					showSafetyHalo: true,
-					showCentralAxis: true,
-				}),
-			);
-			assert.doesNotThrow(() =>
-				drawVirtualImplantOverlay2D(ctx, {
-					entryPx: { x: 150, y: 40 },
-					apexPx: { x: 150, y: 100 },
-					diameterPx: 16,
-					targetToothFdi: 46,
-					label: "Ø4.0×10.0",
-					clearanceMm: 1.2,
-					isSelected: true,
-				}),
-			);
+		it("drawVirtualImplantOverlay2D renders implant geometry across safe, danger, and selected states", () => {
+			const { ctx, ops } = createMockCanvasContext();
+			drawVirtualImplantOverlay2D(ctx, {
+				entryPx: { x: 150, y: 40 },
+				apexPx: { x: 150, y: 100 },
+				diameterPx: 16,
+				targetToothFdi: 46,
+				label: "Ø4.0×10.0",
+				clearanceMm: 3.2,
+				isSelected: false,
+				showSafetyHalo: true,
+				showCentralAxis: true,
+			});
+			drawVirtualImplantOverlay2D(ctx, {
+				entryPx: { x: 150, y: 40 },
+				apexPx: { x: 150, y: 100 },
+				diameterPx: 16,
+				targetToothFdi: 46,
+				label: "Ø4.0×10.0",
+				clearanceMm: 1.2,
+				isSelected: true,
+			});
+
+			assert.ok(ops.filter((o) => o.op === "stroke").length >= 2);
+			assert.ok(ops.some((o) => o.op === "fillText" && o.text?.includes("46")));
 		});
 
 		it("drawMischBoneQualityHUD renders both compact and expanded HUD cards", () => {
-			const ctx = createMockCanvasContext();
-			assert.doesNotThrow(() => drawMischBoneQualityHUD(ctx, { posPx: { x: 20, y: 20 }, boneClass: "D1", meanHU: 1350, compact: false }));
-			assert.doesNotThrow(() => drawMischBoneQualityHUD(ctx, { posPx: { x: 20, y: 20 }, boneClass: "D4", meanHU: 250, compact: true }));
-			assert.doesNotThrow(() => drawMischBoneQualityHUD(ctx, { posPx: { x: 20, y: 20 }, boneClass: null }));
+			const { ctx, ops } = createMockCanvasContext();
+			drawMischBoneQualityHUD(ctx, { posPx: { x: 20, y: 20 }, boneClass: "D1", meanHU: 1350, compact: false });
+			drawMischBoneQualityHUD(ctx, { posPx: { x: 20, y: 20 }, boneClass: "D4", meanHU: 250, compact: true });
+			drawMischBoneQualityHUD(ctx, { posPx: { x: 20, y: 20 }, boneClass: null });
+
+			assert.ok(ops.some((o) => o.op === "fillText" && o.text?.includes("D1")));
+			assert.ok(ops.some((o) => o.op === "fillText" && o.text?.includes("D4")));
 		});
 
 		it("drawNerveSafetyAlertBanner renders all 4 safety states with exact banner texts", () => {
-			const ctx = createMockCanvasContext();
-			assert.doesNotThrow(() => drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: null }));
-			assert.doesNotThrow(() => drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: 1.2, targetToothFdi: 46 }));
-			assert.doesNotThrow(() => drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: 1.8, targetToothFdi: 46 }));
-			assert.doesNotThrow(() => drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: 3.5, targetToothFdi: 46 }));
+			const { ctx, ops } = createMockCanvasContext();
+			drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: null });
+			drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: 1.2, targetToothFdi: 46 });
+			drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: 1.8, targetToothFdi: 46 });
+			drawNerveSafetyAlertBanner(ctx, { posPx: { x: 200, y: 10 }, clearanceMm: 3.5, targetToothFdi: 46 });
+
+			const texts = ops.filter((o) => o.op === "fillText").map((o) => o.text ?? "");
+			assert.ok(texts.some((t) => t.includes("1.2")));
+			assert.ok(texts.some((t) => t.includes("3.5")));
 		});
 	});
 });

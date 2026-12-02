@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw, Search } from "lucide-react";
 import type { PatientSearchCandidate } from "./StudyPatientBindStudyPreview";
+import { DenteButton } from "../../../ui";
 
 export const DEMO_FALLBACK_PATIENTS: PatientSearchCandidate[] = [
 	{
@@ -54,15 +55,17 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 }) => {
 	if (!showSearchBox) {
 		return (
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setShowSearchBox(true)}
-				className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-dashed border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-teal-500 transition-colors text-[13px] font-medium cursor-pointer shadow-2xs"
+				className="border-dashed text-[var(--muted)] hover:text-[var(--ink)] hover:border-teal-500"
 				data-testid="btn-open-patient-search"
 			>
-				<Search className="w-3.5 h-3.5" />
+				<Search className="w-3.5 h-3.5 shrink-0" />
 				<span>Сменить пациента (поиск по картотеке)</span>
-			</button>
+			</DenteButton>
 		);
 	}
 
@@ -70,13 +73,15 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 		<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
 				<span className="font-bold text-[var(--ink)]">Поиск пациента по базе:</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setShowSearchBox(false)}
-					className="text-xs text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+					className="h-7 px-2 text-xs text-[var(--muted)] hover:text-[var(--ink)]"
 				>
 					Отмена
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="dente-search-wrap w-full">
@@ -90,14 +95,16 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 					autoFocus
 				/>
 				{searchQuery && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => handleSearchPatients("")}
-						className="dente-search-clear"
+						className="dente-search-clear h-6 w-6 px-0 min-h-0"
 						aria-label="Очистить поиск"
 					>
 						✕
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -111,23 +118,25 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 			{searchResults.length > 0 && (
 				<div className="flex flex-col gap-1 max-h-36 overflow-y-auto mt-1">
 					{searchResults.map((p) => (
-						<button
+						<DenteButton
 							key={p.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onSelectPatient(p)}
-							className="w-full text-left p-2 rounded-lg hover:bg-[var(--paper-soft)] flex items-center justify-between text-xs transition-colors cursor-pointer border border-transparent hover:border-[var(--line)]"
+							className="w-full h-auto p-2 justify-between text-left border border-transparent hover:border-[var(--line)]"
 						>
-							<div className="min-w-0">
-								<div className="font-bold text-[var(--ink)] truncate">{p.fullName}</div>
-								<div className="text-xs text-[var(--muted)]">
+							<span className="min-w-0 font-normal">
+								<span className="block font-bold text-[var(--ink)] truncate">{p.fullName}</span>
+								<span className="block text-xs text-[var(--muted)]">
 									{p.birthDate ? `${p.birthDate} • ` : ""}
 									{p.phone || p.cardNumber || "Без контактов"}
-								</div>
-							</div>
+								</span>
+							</span>
 							<span className="text-xs font-semibold text-teal-600 dark:text-teal-400 shrink-0">
 								Выбрать
 							</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			)}

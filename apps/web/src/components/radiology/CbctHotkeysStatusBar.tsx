@@ -21,6 +21,7 @@ import {
 import React from "react";
 import { CBCT_HOTKEY_DEFINITIONS, type CbctNavViewport } from "./useCbctKeyboardShortcuts";
 import { getViewportOrientationLabels } from "./cbctMprMath";
+import { DenteButton } from "../ui";
 
 export interface CbctHotkeysStatusBarProps {
 	readonly activeViewport: CbctNavViewport;
@@ -152,24 +153,26 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 				{/* Right: Quick Action Controls & Help Button */}
 				<div className="flex items-center gap-1.5 shrink-0">
 					{onToggleMaximize && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onToggleMaximize}
-							className="hidden sm:inline-flex px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shrink-0"
+							className="hidden sm:inline-flex h-auto px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] gap-1 whitespace-nowrap shrink-0"
 							title="Развернуть активное окно на весь экран / свернуть в сетку (Space / F)"
 							data-testid="cbct-status-bar-maximize-btn"
 						>
 							<strong className="text-[var(--primary,#06b6d4)] font-semibold">Space</strong>
 							<Maximize2 className="w-2.5 h-2.5 text-[var(--ink-muted,#94a3b8)]" />
 							<span>{isMaximized ? "2x2" : "100%"}</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{onToggleClearView && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onToggleClearView}
-							className={`hidden lg:inline-flex px-1.5 py-0.5 rounded border font-mono text-[10px] items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
+							className={`hidden lg:inline-flex h-auto px-1.5 py-0.5 rounded border font-mono text-[10px] gap-1 whitespace-nowrap shrink-0 ${
 								isClearView
 									? "bg-[var(--warning-soft,rgba(245,158,11,0.15))] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/60"
 									: "bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] border-[var(--line,#27272a)]"
@@ -179,32 +182,34 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						>
 							<strong className={isClearView ? "text-[var(--warning,#f59e0b)] font-semibold" : "text-[var(--primary,#06b6d4)] font-semibold"}>H</strong>
 							<span>{isClearView ? "Clear (ВКЛ)" : "Clear"}</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{onTogglePanel && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onTogglePanel}
-							className="hidden xl:inline-flex px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shrink-0"
+							className="hidden xl:inline-flex h-auto px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] gap-1 whitespace-nowrap shrink-0"
 							title="Скрыть или показать правую панель планирования (KeyP)"
 							data-testid="cbct-status-bar-panel-btn"
 						>
 							<strong className="text-[var(--primary,#06b6d4)] font-semibold">P</strong>
 							<span>{isPanelOpen ? "Скрыть" : "Панель"}</span>
-						</button>
+						</DenteButton>
 					)}
 
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onToggleHelp}
-						className="px-2 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--primary)] border border-[var(--primary)]/60 font-mono text-[10px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shadow-xs whitespace-nowrap shrink-0"
+						className="h-auto px-2 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--primary)] border border-[var(--primary)]/60 font-mono text-[10px] font-bold gap-1 whitespace-nowrap shrink-0"
 						title="Показать полную справку горячих клавиш (? / F1)"
 						data-testid="cbct-status-bar-help-btn"
 					>
 						<HelpCircle className="w-3 h-3" />
 						<span>? Справка</span>
-					</button>
+					</DenteButton>
 				</div>
 			</footer>
 
@@ -231,14 +236,16 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 									16-bit DICOM
 								</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onToggleHelp}
-								className="w-8 h-8 rounded-md bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink-muted,#94a3b8)] hover:text-[var(--ink,#ffffff)] flex items-center justify-center border border-[var(--line,#27272a)] transition-colors cursor-pointer"
+								className="w-8 h-8 px-0 rounded-md bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink-muted,#94a3b8)] hover:text-[var(--ink,#ffffff)] border border-[var(--line,#27272a)]"
 								aria-label="Закрыть справку"
 							>
 								<X className="w-4 h-4" />
-							</button>
+							</DenteButton>
 						</div>
 
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto pr-1">
@@ -317,13 +324,15 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 						<div className="pt-2 border-t border-[var(--line,#27272a)] flex items-center justify-between text-[11px] text-[var(--ink-muted,#94a3b8)]">
 							<span>Нажмите Esc или ? для закрытия окна</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onToggleHelp}
-								className="px-3.5 py-1.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink,#f8fafc)] border border-[var(--line,#27272a)] font-semibold transition-colors cursor-pointer"
+								className="px-3.5 py-1.5 h-auto rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink,#f8fafc)] border border-[var(--line,#27272a)] font-semibold"
 							>
 								Понятно
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				</div>

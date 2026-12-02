@@ -7,7 +7,7 @@
 .mobile-radiology-container {
 	position: fixed;
 	inset: 0;
-	z-index: 100000;
+	z-index: 100;
 	width: 100vw;
 	height: 100dvh;
 	display: flex;
@@ -516,6 +516,14 @@ html[data-theme="light"] .mobile-radiology-empty-card,
 	background: var(--paper, #ffffff);
 	border-color: var(--line, #cbd5e1);
 	color: var(--ink, #0f172a);
+}
+
+@media (max-width: 840px) {
+	html body:has(.mobile-radiology-container) .mobile-tab-bar,
+	html body:has(.mobile-radiology-container) nav.dnt-bottom-nav,
+	html body:has(.mobile-radiology-container) .dnt-bottom-nav {
+		display: none !important;
+	}
 }
 
 

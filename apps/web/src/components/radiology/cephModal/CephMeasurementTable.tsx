@@ -10,6 +10,7 @@ import {
 	CephalometricMeasurementsCategories,
 } from "../CephalometricReportTab";
 import type { HeroCardId } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface CephMeasurementTableProps {
 	readonly analysis: CephalometricAnalysisResult;
@@ -97,14 +98,15 @@ export function CephMeasurementTable({
 			<CephalometricMeasurementsCategories analysis={analysis} landmarks={landmarks} />
 
 			<div className="mt-3 pt-3 border-t border-[var(--line)]">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={onNavigateToReport}
-					className="w-full h-10 py-2 rounded-lg bg-[var(--primary)] hover:brightness-105 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+					className="w-full h-10 py-2 font-bold text-xs sm:text-sm"
 				>
 					<span>Сформировать протокол для карты</span>
 					<ArrowRight size={16} />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

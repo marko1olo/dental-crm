@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { Check, Clock, FolderSync, Scan, UploadCloud } from "lucide-react";
 import { isItemFresh } from "../hotFolderTypes";
 import type { HotFolderIncomingQueueListProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProps> = ({
 	items,
@@ -30,11 +31,12 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 						const isSelected = item.id === activeItemId;
 						const itemIsFresh = isItemFresh(item, 15);
 						return (
-							<button
+							<DenteButton
 								key={item.id}
 								type="button"
+								variant="ghost"
 								onClick={() => onSelectItem(item.id)}
-								className={`hfi-file-card ${isSelected ? "active" : ""}`}
+								className={`hfi-file-card w-full h-auto block text-left ${isSelected ? "active" : ""}`}
 								data-testid={`hfi-file-card-${item.id}`}
 							>
 								<div className="hfi-file-card-top">
@@ -103,7 +105,7 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 										</span>
 									</div>
 								)}
-							</button>
+							</DenteButton>
 						);
 					})
 				)}

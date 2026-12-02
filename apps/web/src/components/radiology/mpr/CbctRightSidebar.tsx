@@ -11,6 +11,7 @@ import { CbctSidebarImplantSafetyPanel } from "./sidebar/CbctSidebarImplantSafet
 import { CbctSidebarImplantSelector } from "./sidebar/CbctSidebarImplantSelector";
 import { CbctSidebarExportButtons } from "./sidebar/CbctSidebarExportButtons";
 import { CbctNerveSidebarSection } from "./CbctNerveSidebarSection";
+import { DenteButton } from "../../ui";
 
 export type { CbctRightSidebarProps } from "./sidebar/CbctSidebarTypes";
 
@@ -47,14 +48,16 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 
 	if (!isSidebarOpen) {
 		return (
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => setIsSidebarOpen(true)}
-				className="w-6 bg-[var(--paper-strong)] border-l border-[var(--line)] hover:bg-[var(--line)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-colors z-20"
+				className="w-6 min-w-[24px] h-auto px-0 rounded-none bg-[var(--paper-strong)] border-l border-[var(--line)] hover:bg-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)] z-20"
 				title="Открыть боковую панель"
 			>
 				<ChevronRight className="w-4 h-4 rotate-180" />
-			</button>
+			</DenteButton>
 		);
 	}
 
@@ -64,14 +67,16 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				<h3 className="text-xs font-semibold text-[var(--text)]">
 					Клинический анализ
 				</h3>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setIsSidebarOpen(false)}
-					className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--line)]"
+					className="h-auto p-1 rounded text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--line)]"
 					title="Свернуть"
 				>
 					<ChevronRight className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</div>
 
 			<CbctSidebarToothSelector onSelectTooth={handleSelectTooth} />

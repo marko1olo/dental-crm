@@ -12,6 +12,7 @@ import {
 	User,
 } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyStudyRowProps {
 	readonly study: ImagingStudy;
@@ -151,57 +152,61 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 			{/* Правая колонка: Кнопки действий */}
 			<div className="flex items-center gap-2 shrink-0 self-end md:self-center flex-wrap">
 				{/* Контроль сопоставления */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onControlBinding(study)}
-					className="h-8 px-3 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+					className="px-3 text-[13px] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400"
 					data-testid={`btn-control-binding-${study.id}`}
 					title="Контроль привязки к пациенту / смена / отвязка"
 				>
 					<Settings className="w-3.5 h-3.5 text-[var(--muted)]" />
 					<span>Контроль</span>
-				</button>
+				</DenteButton>
 
 				{/* Запуск 3D Студии */}
 				{isCbct && onOpenStudio && (
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="sm"
 						onClick={() => onOpenStudio(study)}
-						className="h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--teal)] text-[var(--on-teal,#ffffff)] inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs hover:opacity-95 active:scale-95"
+						className="px-3.5 text-[13px] font-semibold"
 						data-testid={`btn-open-studio-${study.id}`}
 						title="Запустить 3D КЛКТ Студию планирования имплантации"
 					>
 						<Box className="w-3.5 h-3.5" />
 						<span>3D Студия</span>
-					</button>
+					</DenteButton>
 				)}
 
 				{/* Запуск в 2D Рентген-просмотрщике */}
 				{onOpenSensorViewer && !isCbct && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => onOpenSensorViewer(study)}
-						className="h-8 px-3 text-[13px] font-medium rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+						className="px-3 text-[13px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
 						data-testid={`btn-open-sensor-${study.id}`}
 						title="Открыть снимок в 2D Рентген-просмотрщике с калибровкой и фильтрами"
 					>
 						<Sparkles className="w-3.5 h-3.5 text-emerald-500" />
 						<span>2D Сенсор</span>
-					</button>
+					</DenteButton>
 				)}
 
 				{/* Просмотр снимка */}
 				{onOpenViewer && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => onOpenViewer(study)}
-						className="h-8 px-3 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-teal-500 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+						className="px-3 text-[13px] hover:border-teal-500"
 						data-testid={`btn-open-viewer-${study.id}`}
 						title="Открыть снимок в просмотрщике"
 					>
 						<Eye className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
 						<span>Просмотр</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

@@ -33,6 +33,7 @@ import {
 	Zap,
 } from "lucide-react";
 import type { ConsultationSlot } from "./consultationCanvasRenderers.js";
+import { DenteButton } from "../ui";
 
 export type ConsultationSplitMode = "comparison" | "atlas" | "consultation" | "dynamics";
 
@@ -98,13 +99,15 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 				</span>
 
 				{onToggleSplitMode && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onToggleSplitMode}
-						className={`px-2.5 py-0.5 rounded text-[11px] font-bold border transition-colors cursor-pointer shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 ${
+						className={`h-auto px-2.5 py-0.5 rounded text-[11px] font-bold gap-1.5 shadow-none ${
 							isAtlasMode
-								? "bg-[#164e63] border-[#06b6d4] text-[#67e8f9]"
-								: "bg-[#064e3b] border-[#00C853] text-[#34d399]"
+								? "bg-[#164e63] border-[#06b6d4] text-[#67e8f9] hover:bg-[#164e63]/90"
+								: "bg-[#064e3b] border-[#00C853] text-[#34d399] hover:bg-[#064e3b]/90"
 						}`}
 						data-testid="btn-toggle-split-mode"
 						title={
@@ -124,7 +127,7 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 								<span>Снимки «До / После»</span>
 							</>
 						)}
-					</button>
+					</DenteButton>
 				)}
 
 				{/* Patient Telemetry (Screenshot 25 banner) */}
@@ -142,40 +145,38 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 
 				{/* Active Window Focus Indicator */}
 				<div className="flex items-center gap-1 bg-[var(--paper-soft)] p-0.5 rounded-lg border border-[var(--line)] ml-1 shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant={activeSlot === "left" ? "primary" : "ghost"}
+						size="sm"
 						onClick={() => onSelectSlot("left")}
-						className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-							activeSlot === "left"
-								? "bg-[var(--primary)] text-white"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
+						className="h-auto px-2 py-0.5 rounded text-[11px] font-semibold"
 						data-testid="btn-select-slot-left"
 					>
 						Слева (До)
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant={activeSlot === "right" ? "primary" : "ghost"}
+						size="sm"
 						onClick={() => onSelectSlot("right")}
-						className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-							activeSlot === "right"
-								? "bg-[var(--primary)] text-white"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
+						className="h-auto px-2 py-0.5 rounded text-[11px] font-semibold"
 						data-testid="btn-select-slot-right"
 					>
 						{isAtlasMode ? "Справа (Атлас)" : "Справа (После)"}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
 			{/* Center: Interactive Viewport Tools */}
 			<div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
 				<div className="flex items-center gap-1 bg-[var(--paper-soft)] p-0.5 rounded-lg border border-[var(--line)] shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSelectTool("pan")}
-						className={`px-2 py-0.5 rounded text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+						className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 ${
 							activeTool === "pan"
 								? "bg-[var(--teal-surface)] text-[var(--primary)]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -185,14 +186,16 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					>
 						<Move size={12} />
 						<span>Рука</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSelectTool("laser")}
-						className={`px-2 py-0.5 rounded text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+						className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 ${
 							activeTool === "laser"
-								? "bg-rose-500/20 text-rose-500 font-bold shadow-xs"
+								? "bg-rose-500/20 text-rose-500 font-bold shadow-xs hover:bg-rose-500/20 hover:text-rose-500"
 								: "text-rose-500 hover:text-rose-400"
 						}`}
 						data-testid="btn-tool-laser"
@@ -200,12 +203,14 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					>
 						<Flame size={12} className="text-rose-500 animate-pulse" />
 						<span>Лазер</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSelectTool("arrow")}
-						className={`px-2 py-0.5 rounded text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+						className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 ${
 							activeTool === "arrow"
 								? "bg-[var(--teal-surface)] text-[var(--primary)]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -215,12 +220,14 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					>
 						<ArrowUpRight size={12} />
 						<span>Стрелка</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSelectTool("pencil")}
-						className={`px-2 py-0.5 rounded text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+						className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 ${
 							activeTool === "pencil"
 								? "bg-[var(--teal-surface)] text-[var(--primary)]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -230,27 +237,31 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					>
 						<Pencil size={12} />
 						<span>Маркер</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClearAnnotations}
-						className="px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-400 text-[11px] cursor-pointer whitespace-nowrap"
+						className="h-auto px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-400 text-[11px]"
 						data-testid="btn-tool-eraser"
 						title="Очистить аннотации активного окна"
 					>
 						<Eraser size={12} />
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Synchronized Zoom/Pan Toggle (Screenshot 25 Invariant) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onToggleSyncNav}
-					className={`px-2 py-0.5 rounded border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+					className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 shadow-none ${
 						isSyncNav
-							? "bg-[#064e3b] border-[#00C853] text-[#34d399]"
-							: "bg-[#0f172a] border-[#334155] text-slate-400 hover:text-white"
+							? "bg-[#064e3b] border-[#00C853] text-[#34d399] hover:bg-[#064e3b]/90"
+							: "bg-[#0f172a] border-[#334155] text-slate-400 hover:text-white hover:bg-[#0f172a]/90"
 					}`}
 					data-testid="btn-toggle-sync-nav"
 					title={
@@ -261,76 +272,88 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 				>
 					{isSyncNav ? <Link2 size={12} /> : <Link2Off size={12} />}
 					<span>{isSyncNav ? "Синхронно: ВКЛ" : "Раздельно"}</span>
-				</button>
+				</DenteButton>
 
 				{/* Reset Zoom & Center */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onResetView}
-					className="px-2 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] font-medium cursor-pointer shrink-0 whitespace-nowrap"
+					className="h-auto px-2 py-0.5 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] shadow-none"
 					data-testid="btn-reset-view"
 					title="Сбросить масштаб и положение (1:1 / Центр)"
 				>
 					1:1 / Центр
-				</button>
+				</DenteButton>
 
 				{/* Invert Grayscale */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onToggleInvert}
-					className="px-2 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] font-medium cursor-pointer shrink-0 whitespace-nowrap"
+					className="h-auto px-2 py-0.5 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] shadow-none"
 					data-testid="btn-toggle-invert"
 					title="Инверсия шкалы серого (Негатив)"
 				>
 					Негатив
-				</button>
+				</DenteButton>
 
 				{/* Snapshot / Camera tool (Screenshot 25) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onTakeSnapshot}
-					className="px-2 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+					className="h-auto px-2 py-0.5 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] gap-1 shadow-none"
 					data-testid="btn-consultation-snapshot"
 					title="Сохранить снимок сплит-сравнения в карту пациента"
 				>
 					<Camera size={12} className="text-emerald-500" />
 					<span>Снимок</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Right: Clinical Note, Fullscreen, Close */}
 			<div className="flex items-center gap-2 shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onInsertProtocol}
-					className="px-2.5 py-1 rounded font-bold text-[11px] bg-[var(--teal-surface)] border border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition-all cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
+					className="h-auto px-2.5 py-1 rounded font-bold text-[11px] bg-[var(--teal-surface)] border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white gap-1 shadow-none"
 					data-testid="btn-insert-consultation-note"
 					title="Внести факт проведения визуальной консультации в медицинскую карту"
 				>
 					<Zap size={12} />
 					<span>Внести в карту</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onToggleFullscreen}
-					className="p-1 rounded bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+					className="h-auto p-1 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] shadow-none"
 					data-testid="btn-consultation-fullscreen"
 					title={isFullscreen ? "Выйти из полного экрана (Esc)" : "Полноэкранный режим консультации"}
 				>
 					{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-				</button>
+				</DenteButton>
 
 				{onClose && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="p-1 rounded bg-transparent hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+						className="h-auto p-1 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)]"
 						data-testid="btn-consultation-close"
 						title="Закрыть консультацию (Esc)"
 					>
 						<X size={14} />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

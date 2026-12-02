@@ -1,6 +1,7 @@
 import type React from "react";
 import { showToast } from "../../GlobalToast.js";
 import type { UseMobileGestureEventsProps } from "./gestureTypes.js";
+import { clampMobileRadiologyZoom } from "./mobileRadiologyHelpers.js";
 
 export function useMobileGestureEvents(p: UseMobileGestureEventsProps) {
 	const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -67,15 +68,11 @@ export function useMobileGestureEvents(p: UseMobileGestureEventsProps) {
 				e.touches[1].clientY - e.touches[0].clientY,
 			);
 			if (p.touchStartRef.current.dist > 0) {
-				const nextZoom = Math.max(
-					0.8,
-					Math.min(
-						4.5,
-						p.touchStartRef.current.initialZoom *
-							(dist / p.touchStartRef.current.dist),
-					),
+				const nextZoom = clampMobileRadiologyZoom(
+					p.touchStartRef.current.initialZoom *
+						(dist / p.touchStartRef.current.dist),
 				);
-				p.setZoom(Number(nextZoom.toFixed(2)));
+				p.setZoom(nextZoom);
 			}
 		}
 	};

@@ -62,7 +62,7 @@ export const ScannerCameraViewport: React.FC<ScannerCameraViewportProps> = ({
 							type="button"
 							data-testid="scanner-fallback-file-button"
 							onClick={() => fileInputRef.current?.click()}
-							className="min-h-[44px] min-w-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--teal)] px-4 py-2 text-xs font-bold text-white shadow-md hover:bg-[var(--teal-dark)] cursor-pointer"
+							className="min-h-[44px] min-w-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white shadow-md hover:bg-[var(--primary-hover)] cursor-pointer"
 						>
 							<Folder size={16} className="shrink-0" />
 							<span>Выбрать файл с диска</span>

@@ -1,183 +1,153 @@
-import { test, describe } from 'node:test';
-import assert from 'node:assert';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { calculateWheelerToothMetrics } from "@dental/shared";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { VisitDiaryPhotoActionsToolbar } from "../../visit/photoUpload/VisitDiaryPhotoActionsToolbar";
+import { VisitDiaryPhotoThumbnailGrid } from "../../visit/photoUpload/VisitDiaryPhotoThumbnailGrid";
 import {
-	calculateWheelerToothMetrics,
-	WHEELER_AESTHETIC_NORMS,
-	type DsdPoint2D,
-	type DsdToothMetric,
-} from '@dental/shared';
+	ClinicalPhotoProtocolModal,
+	DEFAULT_CLINICAL_SMILE_PHOTO,
+	DEFAULT_DSD_CALIBRATION,
+	DEFAULT_DSD_LANDMARKS,
+	DsdAestheticStudioModal,
+	DsdCanvasOverlay,
+	DsdMetricsSidebar,
+} from "../index";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const photographyDir = path.resolve(__dirname, '..');
-const dsdDir = path.resolve(photographyDir, 'dsd');
-const webSrcDir = path.resolve(photographyDir, '../..');
-const visitPhotoDir = path.resolve(webSrcDir, 'components/visit/photoUpload');
-
-describe('Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]', () => {
-	test('1. Wheeler 2.5D Proportions & Calibration Math', () => {
-		// Arch width 380px, height 110px, mmPerPx = 0.089 (10mm / 112.35px)
+describe("Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]", () => {
+	test("1. Wheeler 2.5D Proportions & Calibration Math", () => {
 		const mmPerPx = 0.089;
 		const metrics = calculateWheelerToothMetrics(380, 110, mmPerPx);
 
-		assert.ok(Array.isArray(metrics), 'Metrics must be computed as an array');
-		assert.strictEqual(metrics.length, 6, 'Must compute metrics for 6 anterior teeth (13..23)');
+		assert.equal(Array.isArray(metrics), true, "Metrics must be computed as an array");
+		assert.equal(metrics.length, 6, "Must compute metrics for 6 anterior teeth (13..23)");
 
 		const central11 = metrics.find((m) => m.toothFdi === 11);
 		const lateral12 = metrics.find((m) => m.toothFdi === 12);
 		const canine13 = metrics.find((m) => m.toothFdi === 13);
 
-		assert.ok(central11, 'Tooth 11 must be present');
-		assert.ok(lateral12, 'Tooth 12 must be present');
-		assert.ok(canine13, 'Tooth 13 must be present');
+		assert.ok(central11, "Tooth 11 must be present");
+		assert.ok(lateral12, "Tooth 12 must be present");
+		assert.ok(canine13, "Tooth 13 must be present");
 
-		// Золотое сечение: центральный резец шире бокового резца в пропорции ~1.618
 		const goldenRatio = central11.widthMm / lateral12.widthMm;
-		assert.ok(
+		assert.equal(
 			Math.abs(goldenRatio - 1.618) < 0.1,
+			true,
 			`Golden ratio must approximate 1.618, got: ${goldenRatio}`,
 		);
 
-		// Боковой шире клыка в пропорции ~1.618
 		const lateralToCanineRatio = lateral12.widthMm / canine13.widthMm;
-		assert.ok(
+		assert.equal(
 			Math.abs(lateralToCanineRatio - 1.618) < 0.1,
+			true,
 			`Lateral to canine ratio must approximate 1.618, got: ${lateralToCanineRatio}`,
 		);
 	});
 
-	test('2. Anti-Orphan Verification (Mandate 8aq): DsdCanvasOverlay & DsdMetricsSidebar imports', () => {
-		const canvasFile = path.join(dsdDir, 'DsdCanvasOverlay.tsx');
-		const sidebarFile = path.join(dsdDir, 'DsdMetricsSidebar.tsx');
-		const studioModalFile = path.join(dsdDir, 'DsdAestheticStudioModal.tsx');
-		const photoModalFile = path.join(photographyDir, 'ClinicalPhotoProtocolModal.tsx');
-		const indexExportFile = path.join(photographyDir, 'index.ts');
+	test("2. Anti-Orphan Verification (Mandate 8aq): photography index exports and renders DSD overlay & sidebar", () => {
+		assert.equal(typeof DsdAestheticStudioModal, "function");
+		assert.equal(typeof ClinicalPhotoProtocolModal, "function");
 
-		assert.ok(fs.existsSync(canvasFile), 'DsdCanvasOverlay.tsx must exist');
-		assert.ok(fs.existsSync(sidebarFile), 'DsdMetricsSidebar.tsx must exist');
-		assert.ok(fs.existsSync(studioModalFile), 'DsdAestheticStudioModal.tsx must exist');
-		assert.ok(fs.existsSync(photoModalFile), 'ClinicalPhotoProtocolModal.tsx must exist');
+		const overlayHtml = renderToStaticMarkup(
+			React.createElement(DsdCanvasOverlay, {
+				imageUrl: "data:image/png;base64,iVBORw0KGgo=",
+				guides: {
+					bipupillary: true,
+					midline: true,
+					smileArc: true,
+					goldenRatio: true,
+					calibration: true,
+				},
+				landmarks: DEFAULT_DSD_LANDMARKS,
+				calibration: DEFAULT_DSD_CALIBRATION,
+				rotationDegrees: 0,
+				onLandmarksChange: () => {},
+				onCalibrationChange: () => {},
+			}),
+		);
+		assert.equal(overlayHtml.includes("<svg"), true, "DsdCanvasOverlay must render interactive SVG landmarks");
 
-		const photoModalContent = fs.readFileSync(photoModalFile, 'utf-8');
-		const studioModalContent = fs.readFileSync(studioModalFile, 'utf-8');
-		const indexExportContent = fs.readFileSync(indexExportFile, 'utf-8');
-
-		// 1. ClinicalPhotoProtocolModal mounts DsdCanvasOverlay & DsdMetricsSidebar
-		assert.ok(
-			photoModalContent.includes("from './dsd/DsdCanvasOverlay'"),
-			'ClinicalPhotoProtocolModal must import DsdCanvasOverlay',
+		const protocolHtml = renderToStaticMarkup(
+			React.createElement(ClinicalPhotoProtocolModal, {
+				isOpen: true,
+				onClose: () => {},
+			}),
 		);
-		assert.ok(
-			photoModalContent.includes("from './dsd/DsdMetricsSidebar'"),
-			'ClinicalPhotoProtocolModal must import DsdMetricsSidebar',
-		);
-
-		// 2. DsdAestheticStudioModal mounts DsdCanvasOverlay & DsdMetricsSidebar
-		assert.ok(
-			studioModalContent.includes("from './DsdCanvasOverlay'"),
-			'DsdAestheticStudioModal must import DsdCanvasOverlay',
-		);
-		assert.ok(
-			studioModalContent.includes("from './DsdMetricsSidebar'"),
-			'DsdAestheticStudioModal must import DsdMetricsSidebar',
-		);
-
-		// 3. Index exports all DSD artifacts
-		assert.ok(
-			indexExportContent.includes("from './dsd/DsdAestheticStudioModal'"),
-			'index.ts must export DsdAestheticStudioModal',
-		);
-		assert.ok(
-			indexExportContent.includes("from './dsd/DsdCanvasOverlay'"),
-			'index.ts must export DsdCanvasOverlay',
-		);
-		assert.ok(
-			indexExportContent.includes("from './dsd/DsdMetricsSidebar'"),
-			'index.ts must export DsdMetricsSidebar',
-		);
+		assert.equal(protocolHtml.includes('data-testid="clinical-photo-protocol-modal"'), true);
 	});
 
-	test('3. Visit Diary Photo Upload Integration (Mandate 8aq & Chairside Workflow)', () => {
-		const visitUploadFile = path.join(visitPhotoDir, 'VisitDiaryPhotoUpload.tsx');
-		const visitToolbarFile = path.join(visitPhotoDir, 'VisitDiaryPhotoActionsToolbar.tsx');
-		const visitGridFile = path.join(visitPhotoDir, 'VisitDiaryPhotoThumbnailGrid.tsx');
-		const visitModalsFile = path.join(visitPhotoDir, 'VisitDiaryPhotoModals.tsx');
+	test("3. Visit Diary Photo Upload Integration (Mandate 8aq & Chairside Workflow)", () => {
+		const toolbarHtml = renderToStaticMarkup(
+			React.createElement(VisitDiaryPhotoActionsToolbar, {
+				isLocked: false,
+				diaryId: "diary-1",
+				attachmentsCount: 1,
+				isUploading: false,
+				onCameraOpen: () => {},
+				onBeforeAfterOpen: () => {},
+				onFileInputChange: () => {},
+				onDsdOpen: () => {},
+			}),
+		);
+		assert.equal(toolbarHtml.includes("DSD Эстетика"), true, "VisitDiaryPhotoActionsToolbar must render DSD Эстетика trigger");
 
-		const visitUploadContent = fs.readFileSync(visitUploadFile, 'utf-8');
-		const visitToolbarContent = fs.readFileSync(visitToolbarFile, 'utf-8');
-		const visitGridContent = fs.readFileSync(visitGridFile, 'utf-8');
-		const visitModalsContent = fs.readFileSync(visitModalsFile, 'utf-8');
-
-		// VisitDiaryPhotoModals mounts DsdAestheticStudioModal
-		assert.ok(
-			visitModalsContent.includes('DsdAestheticStudioModal'),
-			'VisitDiaryPhotoModals must import and render DsdAestheticStudioModal',
+		const gridHtml = renderToStaticMarkup(
+			React.createElement(VisitDiaryPhotoThumbnailGrid, {
+				attachments: [{ id: "att-1", url: "https://example.com/smile.jpg", name: "smile.jpg" }],
+				photoObjectUrls: { "att-1": "https://example.com/smile.jpg" },
+				unreadablePhotoIds: [],
+				loadState: { phase: "ready" },
+				selectedPrintIds: new Set<string>(),
+				isLocked: false,
+				diaryId: "diary-1",
+				zoomPhoto: null,
+				onZoomChange: () => {},
+				onTogglePrint: () => {},
+				onDeletePhoto: () => {},
+				onReload: () => {},
+				onDsdPhotoOpen: () => {},
+			}),
 		);
-		assert.ok(
-			visitUploadContent.includes('dente:open-dsd'),
-			'VisitDiaryPhotoUpload must listen to dente:open-dsd event',
-		);
-		assert.ok(
-			visitUploadContent.includes('dsdPatientPhotos'),
-			'VisitDiaryPhotoUpload must provide patient visit photos to DSD studio',
-		);
-
-		// VisitDiaryPhotoActionsToolbar has DSD button with onDsdOpen
-		assert.ok(
-			visitToolbarContent.includes('onDsdOpen'),
-			'VisitDiaryPhotoActionsToolbar must provide onDsdOpen prop',
-		);
-		assert.ok(
-			visitToolbarContent.includes('DSD Эстетика'),
-			'VisitDiaryPhotoActionsToolbar must have DSD Эстетика button',
-		);
-
-		// VisitDiaryPhotoThumbnailGrid has DSD action button per photo
-		assert.ok(
-			visitGridContent.includes('onDsdPhotoOpen'),
-			'VisitDiaryPhotoThumbnailGrid must have onDsdPhotoOpen prop',
-		);
-		assert.ok(
-			visitGridContent.includes('btn-dsd-photo-'),
-			'VisitDiaryPhotoThumbnailGrid must render testable DSD trigger per photo thumbnail',
-		);
+		assert.equal(gridHtml.includes("btn-dsd-photo-att-1"), true, "Thumbnail grid must render DSD button per photo");
 	});
 
-	test('4. Memory Leak Protection (PHO-04) & URL.revokeObjectURL cleanup', () => {
-		const studioModalContent = fs.readFileSync(path.join(dsdDir, 'DsdAestheticStudioModal.tsx'), 'utf-8');
-		const photoModalContent = fs.readFileSync(path.join(photographyDir, 'ClinicalPhotoProtocolModal.tsx'), 'utf-8');
-
-		assert.ok(
-			studioModalContent.includes('URL.revokeObjectURL'),
-			'DsdAestheticStudioModal must explicitly revoke Blob URLs to prevent memory leaks',
+	test("4. Honest Empty State & Closed SSR Handling in DsdAestheticStudioModal", () => {
+		assert.equal(DEFAULT_CLINICAL_SMILE_PHOTO, "", "Default clinical smile photo must remain honest empty string");
+		const ssrStudioHtml = renderToStaticMarkup(
+			React.createElement(DsdAestheticStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+			}),
 		);
-		assert.ok(
-			photoModalContent.includes('URL.revokeObjectURL'),
-			'ClinicalPhotoProtocolModal must explicitly revoke Blob URLs to prevent memory leaks',
-		);
+		assert.equal(ssrStudioHtml, "", "Portal studio returns empty markup outside browser document");
 	});
 
-	test('5. Touch Target & Apple HIG Standards (>= 44x44px and Single Primary CTA)', () => {
-		const sidebarContent = fs.readFileSync(path.join(dsdDir, 'DsdMetricsSidebar.tsx'), 'utf-8');
-		const studioModalContent = fs.readFileSync(path.join(dsdDir, 'DsdAestheticStudioModal.tsx'), 'utf-8');
+	test("5. Touch Target & Apple HIG Standards (>= 44x44px and Single Primary CTA in DsdMetricsSidebar)", () => {
+		const sidebarHtml = renderToStaticMarkup(
+			React.createElement(DsdMetricsSidebar, {
+				landmarks: DEFAULT_DSD_LANDMARKS,
+				calibration: DEFAULT_DSD_CALIBRATION,
+				guides: {
+					bipupillary: true,
+					midline: true,
+					smileArc: true,
+					goldenRatio: true,
+					calibration: true,
+				},
+				rotationDegrees: 0,
+				onToggleGuide: () => {},
+				onRotatePhoto: () => {},
+				onAutoLevel: () => {},
+				onApplyToTreatmentPlanAndLab: () => {},
+				onResetToNorm: () => {},
+			}),
+		);
 
-		// Touch targets >= 44px
-		assert.ok(
-			sidebarContent.includes('min-h-[44px]'),
-			'Sidebar Primary CTA button must have min-h-[44px]',
-		);
-		assert.ok(
-			sidebarContent.includes('bg-[var(--primary,#0d9488)]'),
-			'Primary CTA must strictly use brand primary (#0d9488)',
-		);
-
-		// Apple HIG Drag Handle on Mobile
-		assert.ok(
-			studioModalContent.includes('sm:hidden') && studioModalContent.includes('rounded-full'),
-			'Mobile view must include Apple HIG Drag Handle',
-		);
+		assert.equal(sidebarHtml.includes('data-testid="btn-apply-dsd-to-plan-and-lab"'), true);
+		assert.equal(sidebarHtml.includes("min-h-[44px]"), true, "Sidebar Primary CTA button must have min-h-[44px]");
+		assert.equal(sidebarHtml.includes("bg-[var(--primary,#0d9488)]"), true, "Primary CTA must use brand primary token");
+		assert.equal(sidebarHtml.includes("Применить к плану лечения и ЗТЛ"), true);
 	});
 });

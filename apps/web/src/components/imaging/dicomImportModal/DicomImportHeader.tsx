@@ -39,7 +39,7 @@ export const DicomImportHeader: React.FC<DicomImportHeaderProps> = ({
 					type="button"
 					onClick={onScanNow}
 					disabled={isScanning}
-					className="inline-flex items-center gap-1.5 h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--teal)] text-[var(--on-teal,#ffffff)] shadow-xs hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+					className="inline-flex items-center gap-1.5 h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50"
 					data-testid="btn-dicom-daemon-scan-now"
 				>
 					<RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />

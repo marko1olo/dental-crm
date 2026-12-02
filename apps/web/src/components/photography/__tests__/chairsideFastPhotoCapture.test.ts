@@ -65,7 +65,8 @@ describe("Chairside Fast Photo Capture & Before/After Splitter (6G Live SUT)", (
 		assert.ok(activeHtml.includes('data-testid="before-after-split-slider"'));
 		assert.ok(activeHtml.includes("До"));
 		assert.ok(activeHtml.includes("После"));
-		assert.ok(calculateSplitClipPath(35, "vertical").includes("65%"));
+		assert.equal(calculateSplitClipPath(35, "vertical"), "polygon(35% 0%, 100% 0%, 100% 100%, 35% 100%)");
+		assert.equal(calculateSplitClipPath(35, "horizontal"), "polygon(0% 35%, 100% 35%, 100% 100%, 0% 35%)");
 	});
 
 	it("3. VisitDiaryPhotoActionsToolbar exposes Ctrl+V hint, Before/After CTA, QR Bridge & DSD without disabled buttons", () => {
@@ -166,19 +167,60 @@ describe("Chairside Fast Photo Capture & Before/After Splitter (6G Live SUT)", (
 
 		const prevCreate = URL.createObjectURL;
 		const prevRevoke = URL.revokeObjectURL;
+		const prevImage = (globalThis as { Image?: unknown }).Image;
+		const prevDoc = (globalThis as { document?: unknown }).document;
 		let revokedUrl: string | null = null;
-		(URL as { createObjectURL: (obj: Blob) => string }).createObjectURL = () => "blob:chairside-test";
+		let createdCount = 0;
+
+		(URL as { createObjectURL: (obj: Blob) => string }).createObjectURL = () => {
+			createdCount += 1;
+			return "blob:chairside-test";
+		};
 		(URL as { revokeObjectURL: (url: string) => void }).revokeObjectURL = (url: string) => {
 			revokedUrl = url;
+		};
+		class MockImage {
+			width = 800;
+			height = 600;
+			onload: (() => void) | null = null;
+			onerror: (() => void) | null = null;
+			set src(_value: string) {
+				queueMicrotask(() => this.onload?.());
+			}
+		}
+		(globalThis as { Image?: unknown }).Image = MockImage;
+		(globalThis as { document?: unknown }).document = {
+			createElement: (tag: string) => {
+				if (tag !== "canvas") return {};
+				return {
+					width: 0,
+					height: 0,
+					getContext: () => ({
+						save: () => {},
+						restore: () => {},
+						translate: () => {},
+						rotate: () => {},
+						scale: () => {},
+						transform: () => {},
+						drawImage: () => {},
+					}),
+					toBlob: (cb: (b: Blob | null) => void, mime: string) => {
+						cb(new Blob(["compressed-bytes"], { type: mime || "image/webp" }));
+					},
+				};
+			},
 		};
 		try {
 			const res = await compressChairsidePhotoToBlobUrl(new Blob(["raw"], { type: "image/jpeg" }));
 			assert.equal(res.blobUrl, "blob:chairside-test");
+			assert.ok(createdCount >= 1);
 			res.revoke();
 			assert.equal(revokedUrl, "blob:chairside-test");
 		} finally {
 			(URL as { createObjectURL: typeof prevCreate }).createObjectURL = prevCreate;
 			(URL as { revokeObjectURL: typeof prevRevoke }).revokeObjectURL = prevRevoke;
+			(globalThis as { Image?: unknown }).Image = prevImage;
+			(globalThis as { document?: unknown }).document = prevDoc;
 		}
 	});
 });

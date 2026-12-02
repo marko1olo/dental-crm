@@ -109,7 +109,9 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 			const curve = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible");
 
 			const pano = reconstructPanoramicView(volume, curve, { projectionMode: "ray_sum" });
-			assert.ok(pano.pixelData.length > 0);
+			assert.equal(pano.projectionMode, "ray_sum");
+			assert.equal(pano.pixelData.length, pano.widthPx * pano.heightPx);
+			assert.equal(pano.toothMarkersOnPano.length, 16);
 		});
 
 		it("supports 'minip' mode for low-density root canal / airway tracing", () => {
@@ -117,7 +119,9 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 			const curve = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible");
 
 			const pano = reconstructPanoramicView(volume, curve, { projectionMode: "minip" });
-			assert.ok(pano.pixelData.length > 0);
+			assert.equal(pano.projectionMode, "minip");
+			assert.equal(pano.pixelData.length, pano.widthPx * pano.heightPx);
+			assert.equal(pano.toothMarkersOnPano.length, 16);
 		});
 
 		it("supports 'coarsePreview' mode for 60 FPS real-time spline scrubbing", () => {
