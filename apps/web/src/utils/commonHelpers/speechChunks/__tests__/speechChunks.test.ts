@@ -175,4 +175,8 @@ test("Facade 100% Backward Compatibility: Re-exports intact", () => {
 	assert.strictEqual(typeof facade.formatDateTime, "function");
 	assert.strictEqual(typeof facade.isSpeechTranscriptionSource, "function");
 	assert.strictEqual(typeof facade.normalizeSpeechTranscriptionSource, "function");
+	assert.strictEqual(facade.createLocalQueueId("rec").length > 0, true);
+	assert.strictEqual(facade.isSpeechTranscriptionSource("visit"), true);
+	assert.strictEqual(facade.normalizeSpeechTranscriptionSource("unknown"), "visit");
+	assert.strictEqual(facade.float32ToInt16Pcm(new Float32Array([0])).length, 1);
 });

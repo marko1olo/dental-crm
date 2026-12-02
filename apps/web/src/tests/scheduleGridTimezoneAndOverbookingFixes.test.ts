@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { safeBuildSlotIso } from "../components/schedule/grid/gridSlotMath";
+import { updateAppointmentSchema, type Appointment } from "@dental/shared";
+import {
+	buildDoctorSlotAppointmentsMap,
+	safeBuildSlotIso,
+} from "../components/schedule/grid/gridSlotMath";
 import { toDateTimeLocalValue, fromDateTimeLocalValue } from "../utils/dateTimeUtils";
 
 describe("Schedule Grid Timezone & Collision Invariants (Red Team Fixer)", () => {
@@ -60,35 +64,56 @@ describe("Schedule Grid Timezone & Collision Invariants (Red Team Fixer)", () =>
 		assert.equal(toDateTimeLocalValue(newStartIso, timezone), "2026-11-22T14:30");
 	});
 
-	it("4. Overbooking reset logic in appointment update safely clears isOverbooking when moving to empty slot", () => {
-		type UpdateInput = {
-			startsAt?: string;
-			chairId?: string;
-			doctorUserId?: string;
-			allowOverbooking?: boolean;
-			allowEmergencyOverride?: boolean;
-		};
-
-		function computeOverbookingFlag(input: UpdateInput, isEmergencyOverrideOverall: boolean): boolean | undefined {
-			if (input.allowOverbooking !== undefined || input.allowEmergencyOverride !== undefined) {
-				return Boolean(input.allowOverbooking || isEmergencyOverrideOverall);
-			}
-			if (!isEmergencyOverrideOverall && (input.startsAt !== undefined || input.chairId !== undefined || input.doctorUserId !== undefined)) {
-				return false;
-			}
-			return undefined;
+	it("4. Overbooking schema & slot-map accurately index and validate moved slots in clinic timezone", () => {
+		const validMove = updateAppointmentSchema.safeParse({
+			startsAt: "2026-11-22T12:00:00.000Z",
+			endsAt: "2026-11-22T12:30:00.000Z",
+			allowOverbooking: false,
+		});
+		assert.equal(validMove.success, true);
+		if (validMove.success) {
+			assert.equal(validMove.data.allowOverbooking, false);
 		}
 
-		// Case A: Moving from overbooking to regular empty slot (startsAt specified, no allowOverbooking)
-		const resetResult = computeOverbookingFlag({ startsAt: "2026-11-22T12:00:00.000Z" }, false);
-		assert.equal(resetResult, false, "Overbooking flag must be reset to false when slot is moved without overbooking request");
+		const explicitOverbook = updateAppointmentSchema.safeParse({
+			allowOverbooking: true,
+			allowEmergencyOverride: true,
+		});
+		assert.equal(explicitOverbook.success, true);
+		if (explicitOverbook.success) {
+			assert.equal(explicitOverbook.data.allowOverbooking, true);
+			assert.equal(explicitOverbook.data.allowEmergencyOverride, true);
+		}
 
-		// Case B: Explicit allowOverbooking requested
-		const explicitOverbook = computeOverbookingFlag({ allowOverbooking: true }, false);
-		assert.equal(explicitOverbook, true, "Explicit overbooking must set flag to true");
+		const unknownFieldRejected = updateAppointmentSchema.safeParse({
+			allowOverbooking: false,
+			rogueInjectedFlag: true,
+		});
+		assert.equal(unknownFieldRejected.success, false);
 
-		// Case C: Emergency override
-		const emergencyOverbook = computeOverbookingFlag({ startsAt: "2026-11-22T12:00:00.000Z" }, true);
-		assert.equal(emergencyOverbook, undefined, "Emergency booking preserves flag without forced false reset");
+		const slot = safeBuildSlotIso("2026-11-22", "14:00", 30, "Europe/Moscow");
+		const appts: Appointment[] = [
+			{
+				id: "11111111-1111-4111-8111-111111111111",
+				organizationId: "22222222-2222-4222-8222-222222222222",
+				patientId: "33333333-3333-4333-8333-333333333333",
+				doctorUserId: "doc-1",
+				chairId: "chair-1",
+				startsAt: slot.startIso,
+				endsAt: slot.endIso,
+				status: "planned",
+				reason: "Осмотр",
+			},
+		];
+		const map = buildDoctorSlotAppointmentsMap(
+			appts,
+			"2026-11-22",
+			["14:00", "14:30"],
+			30,
+			toDateTimeLocalValue,
+			"Europe/Moscow",
+		);
+		assert.equal(map.get("doc-1_14:00")?.length, 1);
+		assert.equal(map.get("doc-1_14:30"), undefined);
 	});
 });

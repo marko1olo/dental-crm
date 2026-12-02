@@ -106,10 +106,9 @@ describe("сброс форм документов при смене пацие�
 			"function",
 			"сеттер пропал после сброса — форма перестала бы принимать ввод вообще",
 		);
-		assert.equal(
-			typeof state.resetDocumentForms,
-			"function",
-			"сам сброс исчез после первого применения — второй смены пациента он бы не отработал",
-		);
+		state.setIntakeAllergyStatus("проверка-после-сброса");
+		assert.equal(useDocumentStore.getState().intakeAllergyStatus, "проверка-после-сброса");
+		state.resetDocumentForms();
+		assert.equal(useDocumentStore.getState().intakeAllergyStatus, "");
 	});
 });

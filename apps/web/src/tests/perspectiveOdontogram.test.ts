@@ -180,7 +180,7 @@ test("TOOTH_STATE_LABELS — covers all clinical states", () => {
 
 	for (const st of requiredStates) {
 		assert.ok(TOOTH_STATE_LABELS[st], `TOOTH_STATE_LABELS has label for ${st}`);
-		assert.equal(typeof TOOTH_STATE_LABELS[st], "string");
+		assert.match(TOOTH_STATE_LABELS[st], /[А-Яа-яЁё]/);
 	}
 });
 

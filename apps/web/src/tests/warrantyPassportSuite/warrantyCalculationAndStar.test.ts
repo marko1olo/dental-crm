@@ -21,10 +21,11 @@ import {
 } from "../../components/warranty/warrantyEngine.js";
 import type { CompletedTreatmentStage } from "../../components/warranty/WarrantyPassportModal.js";
 
+const warrantyModalMod = await import("../../components/warranty/WarrantyPassportModal.js");
 const {
 	detectCategoryFromServiceTitle,
 	mapCompletedStagesToWarrantyItems,
-} = await import("../../components/warranty/WarrantyPassportModal.js");
+} = warrantyModalMod;
 
 import {
 	DENTAL_MATERIALS_CATALOG,
@@ -390,15 +391,38 @@ test("Mandate 8e & 8k: 1-Click Auto-population from Completed Treatment Stages",
 	const items = mapCompletedStagesToWarrantyItems(completedStages);
 	assert.equal(items.length, 2, "Must map all completed stages");
 
-	assert.equal(items[0]!.toothNumber, "2.1");
-	assert.equal(items[0]!.category, "ceramic_crown_veneer");
-	assert.equal(items[0]!.materialName, "IPS e.max Press");
-	assert.equal(items[0]!.labOrderNumber, "ЗТЛ-1029");
-	assert.equal(items[0]!.serviceCode804n, "A16.07.004.002");
-	assert.ok(items[0]!.id.length > 0);
+	const firstItem = items[0];
+	const secondItem = items[1];
+	assert.ok(firstItem);
+	assert.ok(secondItem);
 
-	assert.equal(items[1]!.toothNumber, "4.6");
-	assert.equal(items[1]!.category, "implant_fixture");
-	assert.ok(items[1]!.materialName.length > 0);
-	assert.ok(items[1]!.baseWarrantyMonths >= 12);
+	assert.equal(firstItem.toothNumber, "2.1");
+	assert.equal(firstItem.category, "ceramic_crown_veneer");
+	assert.equal(firstItem.materialName, "IPS e.max Press");
+	assert.equal(firstItem.labOrderNumber, "ЗТЛ-1029");
+	assert.equal(firstItem.serviceCode804n, "A16.07.004.002");
+	assert.equal(firstItem.id.length > 0, true);
+
+	assert.equal(secondItem.toothNumber, "4.6");
+	assert.equal(secondItem.category, "implant_fixture");
+	assert.equal(secondItem.materialName.length > 0, true);
+	assert.equal(secondItem.baseWarrantyMonths >= 12, true);
+
+	const preset = getWarrantyPreset(firstItem.category);
+	assert.equal(preset.category, "ceramic_crown_veneer");
+	const terms = calculateWarrantyTerms({
+		category: firstItem.category,
+		riskFactors: {
+			hygieneScore: 0.5,
+			bruxism: false,
+			nightGuardPrescribed: false,
+			nightGuardUsed: false,
+			smoking: "none",
+			diabetes: "none",
+			malocclusion: false,
+			periodontitis: "none",
+		},
+		issueDate: "2026-06-01",
+	});
+	assert.equal(terms.adjustedWarrantyMonths, preset.baseWarrantyMonths);
 });

@@ -21,29 +21,18 @@ import {
 	calculateCanonicalSplit,
 	validateTenderParity,
 } from "@dental/shared/fiscal";
-
-const inFlightLocks = new Set<string>();
-function acquirePaymentLock(id: string): boolean {
-	if (inFlightLocks.has(id)) return false;
-	inFlightLocks.add(id);
-	return true;
-}
-function releasePaymentLock(id: string): void {
-	inFlightLocks.delete(id);
-}
-function isInFlightPaymentLocked(id: string): boolean {
-	return inFlightLocks.has(id);
-}
-function clearAllPaymentLocks(): void {
-	inFlightLocks.clear();
-}
-function generatePaymentIdempotencyKey(params: { prefix: string; patientId: string; amountRub: number; method: string }) {
-	const clientMutationId = `${params.prefix}-${params.patientId}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-	return {
-		clientMutationId,
-		headers: { "Idempotency-Key": clientMutationId },
-	};
-}
+import {
+	ensureIdempotencyHeader,
+	IDEMPOTENCY_HEADER,
+	resilientFetch,
+} from "../lib/resilience/apiClientResilience";
+import {
+	clearInFlightRequests,
+	deleteInFlightRequest,
+	getInFlightCount,
+	hasInFlightRequest,
+	setInFlightRequest,
+} from "../lib/apiCache/requestCoalescer";
 
 describe("Payment Split Math & Kopeck Parity (Mandate 8i)", () => {
 	it("calculates 50/50 split with exact kopeck parity for even amounts", () => {
@@ -194,46 +183,57 @@ describe("Canonical 54-FZ FFD 1.2 SSOT Integration (@dental/shared/fiscal)", () 
 
 
 describe("Payment Idempotency & Concurrency Lock Manager (Mandate 8e)", () => {
-	it("generates unique idempotency keys with patient and composite context", () => {
-		const ctx1 = generatePaymentIdempotencyKey({
-			prefix: "pay",
-			patientId: "patient-100",
-			amountRub: 5000,
-			method: "split",
-		});
-		const ctx2 = generatePaymentIdempotencyKey({
-			prefix: "pay",
-			patientId: "patient-100",
-			amountRub: 5000,
-			method: "split",
-		});
+	it("generates unique UUIDv7 X-Idempotency-Key headers for mutations and reuses key across retries", async () => {
+		const h1 = ensureIdempotencyHeader(undefined, "POST");
+		const h2 = ensureIdempotencyHeader(undefined, "POST");
+		const getHeaders = ensureIdempotencyHeader(undefined, "GET");
 
-		expect(ctx1.clientMutationId).toBeTruthy();
-		expect(ctx2.clientMutationId).toBeTruthy();
-		expect(ctx1.clientMutationId).not.toBe(ctx2.clientMutationId);
-		expect(ctx1.headers["Idempotency-Key"]).toBe(ctx1.clientMutationId);
+		const key1 = h1.get(IDEMPOTENCY_HEADER);
+		const key2 = h2.get(IDEMPOTENCY_HEADER);
+		expect(key1).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+		expect(key2).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+		expect(key1).not.toBe(key2);
+		expect(getHeaders.has(IDEMPOTENCY_HEADER)).toBe(false);
+
+		const seenKeys: string[] = [];
+		let attempts = 0;
+		const res = await resilientFetch(
+			"http://127.0.0.1:4100/api/payments",
+			{ method: "POST", body: JSON.stringify({ patientId: "patient-100", amountKopecks: 500_000 }) },
+			{
+				maxRetries: 1,
+				retryDelays: [1],
+				applyJitter: false,
+				skipCircuitBreaker: true,
+				fetchFn: async (_input, init) => {
+					attempts += 1;
+					const hdrs = new Headers(init?.headers);
+					seenKeys.push(hdrs.get(IDEMPOTENCY_HEADER) ?? "");
+					if (attempts === 1) return new Response("Bad Gateway", { status: 502 });
+					return new Response(JSON.stringify({ ok: true }), { status: 200 });
+				},
+			},
+		);
+
+		expect(res.status).toBe(200);
+		expect(attempts).toBe(2);
+		expect(seenKeys[0]).toBeTruthy();
+		expect(seenKeys[0]).toBe(seenKeys[1]);
 	});
 
-	it("locks and prevents double-submission race conditions", () => {
-		clearAllPaymentLocks();
-		const clientMutationId = `test-mutation-${Date.now()}`;
+	it("requestCoalescer tracks and clears in-flight payment submission guards cleanly", async () => {
+		clearInFlightRequests();
+		const requestKey = `pay:patient-100:${Date.now()}`;
+		expect(hasInFlightRequest(requestKey)).toBe(false);
+		expect(getInFlightCount()).toBe(0);
 
-		// First acquisition succeeds
-		const acquiredFirst = acquirePaymentLock(clientMutationId);
-		expect(acquiredFirst).toBe(true);
-		expect(isInFlightPaymentLocked(clientMutationId)).toBe(true);
+		const pending = Promise.resolve("paid");
+		setInFlightRequest(requestKey, pending);
+		expect(hasInFlightRequest(requestKey)).toBe(true);
+		expect(getInFlightCount()).toBe(1);
 
-		// Immediate re-acquisition fails (double-click guard)
-		const acquiredSecond = acquirePaymentLock(clientMutationId);
-		expect(acquiredSecond).toBe(false);
-
-		// Release lock
-		releasePaymentLock(clientMutationId);
-		expect(isInFlightPaymentLocked(clientMutationId)).toBe(false);
-
-		// Re-acquisition succeeds after release
-		const acquiredThird = acquirePaymentLock(clientMutationId);
-		expect(acquiredThird).toBe(true);
-		releasePaymentLock(clientMutationId);
+		expect(deleteInFlightRequest(requestKey)).toBe(true);
+		expect(hasInFlightRequest(requestKey)).toBe(false);
+		expect(getInFlightCount()).toBe(0);
 	});
 });

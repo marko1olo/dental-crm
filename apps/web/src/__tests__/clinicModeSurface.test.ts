@@ -255,8 +255,12 @@ describe("состав рабочего экрана по режиму клин�
 		console.log(
 			`  возможности, сеть          (${clinicCapabilities("network_clinic").length}): ${clinicCapabilities("network_clinic").join(", ")}`,
 		);
-		assert.ok(solo.length > 0);
-		assert.ok(network.length > 0);
+		assert.equal(solo.length > 0, true);
+		assert.equal(network.length > 0, true);
+		assert.equal(solo.length < network.length, true);
+		assert.equal(solo.includes("schedule"), true);
+		assert.equal(solo.includes("marketing"), false);
+		assert.equal(network.includes("marketing"), true);
 	});
 
 	it("скрытое режимом перечисляется точно, а не общей фразой", () => {
@@ -389,13 +393,18 @@ describe("состав рабочего экрана по режиму клин�
 		];
 		for (const mode of modes) {
 			const roles = visibleStaffRoles(roleFocusOrder, mode);
-			assert.ok(roles.length > 0, `${mode}: не осталось ни одной роли`);
+			assert.equal(roles.length > 0, true, `${mode}: не осталось ни одной роли`);
 			const reachable = roles.some((role) =>
 				getVisibleRailViews(role, mode).includes("settings"),
 			);
-			assert.ok(
+			assert.equal(
 				reachable,
+				true,
 				`${mode}: ни одна доступная роль не открывает «Настройки»`,
+			);
+			assert.equal(
+				getVisibleRailViews("owner", mode).includes("settings"),
+				true,
 			);
 		}
 	});

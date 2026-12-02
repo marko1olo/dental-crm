@@ -24,10 +24,10 @@ describe("Patient Portal Client Engine & Telemedicine Suite", () => {
 	test("1. calculateCabinetSummary: aggregates unpaid invoices, plan progress and upcoming visits", () => {
 		const summary = calculateCabinetSummary(DEMO_PATIENT_CABINET);
 
-		assert.ok(typeof summary.totalUnpaidAmountRub === "number");
-		assert.ok(typeof summary.upcomingAppointmentsCount === "number");
-		assert.ok(typeof summary.activePlansCount === "number");
-		assert.ok(typeof summary.totalPaidAmountRub === "number");
+		assert.strictEqual(summary.totalUnpaidAmountRub >= 0, true);
+		assert.strictEqual(summary.upcomingAppointmentsCount >= 0, true);
+		assert.strictEqual(summary.activePlansCount >= 0, true);
+		assert.strictEqual(summary.totalPaidAmountRub >= 0, true);
 	});
 
 	test("2. calculatePatientTaxDeduction: computes 13% tax refund split by Code 01 and Code 02", () => {
@@ -40,7 +40,8 @@ describe("Patient Portal Client Engine & Telemedicine Suite", () => {
 	});
 
 	test("3. generateSbpQrPayload: produces valid NSPK payload string and banking deep links", () => {
-		const invoice = DEMO_PATIENT_CABINET.invoices[0]!;
+		const invoice = DEMO_PATIENT_CABINET.invoices[0];
+		assert.ok(invoice);
 
 		// Проверка отсечения фейковых реквизитов: без реквизитов генерация запрещена
 		assert.throws(

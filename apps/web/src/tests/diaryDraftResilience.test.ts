@@ -7,6 +7,7 @@ import {
 	EMPTY_DIARY,
 } from "../lib/protocols/protocolTypes";
 import {
+	mergeSoapDiaryState,
 	soapPrefillFromVisitNote,
 	splitDiaryAnamnesis,
 	soapDiaryFromVisitNote,
@@ -256,86 +257,52 @@ describe("Diary Draft Resilience & LocalStorage Protection (Medical Diary)", () 
 });
 
 describe("Visit SOAP Draft Recovery & Non-blocking Invariants (Mandate 8c, 8e)", () => {
-	const storageMock = new Map<string, string>();
-	const mockLocalStorage = {
-		getItem: (key: string): string | null => storageMock.get(key) ?? null,
-		setItem: (key: string, value: string): void => {
-			storageMock.set(key, String(value));
-		},
-		removeItem: (key: string): void => {
-			storageMock.delete(key);
-		},
-		clear: (): void => {
-			storageMock.clear();
-		},
-	};
+	test("Обнаружение черновика: сохраняет локальный черновик с savedAt и восстанавливает поля визита", () => {
+		const visitId = "visit-uuid-recovery-101";
+		const draftDiary: DiaryState = {
+			...EMPTY_DIARY,
+			anamnesis: "Ноющая боль в зубе 1.6 при приеме сладкого",
+			statusLocalis: "Глубокая кариозная полость",
+			diagnosisIcd10: "K02.1",
+			diagnosisTooth: "16",
+			treatmentDescription: "Препарирование, пломба Estelite",
+		};
 
-	beforeEach(() => {
-		storageMock.clear();
+		saveIsolatedVisitDraft(visitId, draftDiary);
+		const raw = globalThis.localStorage.getItem(getIsolatedVisitDraftKey(visitId));
+		assert.ok(raw);
+		const storedEnvelope = JSON.parse(raw) as { visitId: string; savedAt: string };
+		assert.equal(storedEnvelope.visitId, visitId);
+		assert.match(storedEnvelope.savedAt, /^\d{4}-\d{2}-\d{2}T/);
+
+		const restored = loadIsolatedVisitDraft<DiaryState>(visitId);
+		assert.ok(restored);
+		const restoredNote = visitNoteFromSoapDiary(restored);
+		assert.equal(restoredNote.complaint, "Ноющая боль в зубе 1.6 при приеме сладкого");
+		assert.equal(restoredNote.objectiveStatus, "Глубокая кариозная полость");
+		assert.equal(restoredNote.treatmentPlan, "Препарирование, пломба Estelite");
+		assert.equal(restoredNote.diagnosis.includes("K02.1"), true);
 	});
 
-	test("Обнаружение черновика: выявляет локальный черновик при отличии от сервера и форматирует время", () => {
-		const savedAtTime = new Date("2026-09-29T14:32:00.000Z");
-		const draftData = {
-			complaint: "Ноющая боль в зубе 1.6 при приеме сладкого",
-			anamnesis: "Появилась неделю назад",
-			objectiveStatus: "Глубокая кариозная полость",
-			diagnosis: "K02.1 Кариес дентина",
-			treatmentPlan: "Препарирование, пломба Estelite",
-			recommendations: "Гигиена",
-			icd10: "K02.1",
-			_savedAt: savedAtTime.toISOString(),
+	test("Подавление дублей и пустых черновиков: no-active-visit не читается, а mergeSoapDiaryState не дублирует идентичный текст", () => {
+		saveIsolatedVisitDraft("no-active-visit", { ...EMPTY_DIARY, anamnesis: "Игнор" });
+		assert.equal(loadIsolatedVisitDraft("no-active-visit"), null);
+		assert.equal(loadIsolatedVisitDraft(""), null);
+
+		const existing: DiaryState = {
+			...EMPTY_DIARY,
+			anamnesis: "Осмотр",
+			statusLocalis: "Норма",
+			diagnosisIcd10: "Z01.2",
+			treatmentDescription: "Санация",
 		};
-
-		const serverInitial = {
-			complaint: "",
-			anamnesis: "",
-			objectiveStatus: "",
-			diagnosis: "",
-			treatmentPlan: "",
-			recommendations: "",
-			icd10: "",
-		};
-
-		// Логика обнаружения unsavedDraftNotice в VisitSoapEditor
-		const isDifferent =
-			draftData.complaint !== serverInitial.complaint ||
-			draftData.treatmentPlan !== serverInitial.treatmentPlan;
-		const hasContent = Boolean(draftData.complaint.trim() || draftData.treatmentPlan.trim());
-
-		assert.ok(hasContent && isDifferent, "Черновик с контентом должен быть обнаружен");
-
-		const savedDate = new Date(draftData._savedAt);
-		const timeStr = savedDate.toLocaleTimeString("ru-RU", {
-			hour: "2-digit",
-			minute: "2-digit",
-			timeZone: "UTC",
+		const merged = mergeSoapDiaryState(existing, existing, {
+			strategy: "smart_append",
+			deduplicate: true,
 		});
-		assert.equal(timeStr, "14:32", "Время сохранения должно форматироваться в HH:MM");
-	});
-
-	test("Подавление баннера: если локальный черновик идентичен серверу или пуст, баннер не показывается", () => {
-		const identicalDraft = {
-			complaint: "Осмотр",
-			anamnesis: "Здоров",
-			objectiveStatus: "Норма",
-			diagnosis: "Z01.2",
-			treatmentPlan: "Санация",
-			recommendations: "Осмотр через 6 мес",
-			icd10: "Z01.2",
-		};
-		const serverInitial = { ...identicalDraft };
-
-		const isDifferent =
-			identicalDraft.complaint !== serverInitial.complaint ||
-			identicalDraft.anamnesis !== serverInitial.anamnesis ||
-			identicalDraft.objectiveStatus !== serverInitial.objectiveStatus ||
-			identicalDraft.diagnosis !== serverInitial.diagnosis ||
-			identicalDraft.treatmentPlan !== serverInitial.treatmentPlan ||
-			identicalDraft.recommendations !== serverInitial.recommendations ||
-			identicalDraft.icd10 !== serverInitial.icd10;
-
-		assert.equal(isDifferent, false, "Идентичные данные не должны триггерить баннер восстановления");
+		assert.equal(merged.anamnesis, "Осмотр");
+		assert.equal(merged.statusLocalis, "Норма");
+		assert.equal(merged.treatmentDescription, "Санация");
 	});
 
 	test("Неблокирующий сброс черновика: удаляет ключ из localStorage через clearIsolatedVisitDraft", () => {

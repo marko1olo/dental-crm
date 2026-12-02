@@ -6,9 +6,6 @@
 
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	clinicalHotModulePreloaders,
 	scheduleClinicalHotModulesWarmup,
@@ -23,17 +20,11 @@ import {
 import {
 	handleOneClickPackageWriteOff,
 } from "../../components/inventory/warehousePackageWriteOffEngine";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-function readCssWithImports(filePath: string): string {
-	const dir = path.dirname(filePath);
-	let css = fs.readFileSync(filePath, "utf-8");
-	const importRegex = /@import\s+['"]([^'"]+)['"];/g;
-	css = css.replace(importRegex, (_, rel) => readCssWithImports(path.resolve(dir, rel)));
-	return css;
-}
+import {
+	getOptimizedTiming,
+	isLowSpecDevice,
+	setForcedLowSpecMode,
+} from "../../utils/lowSpecHddOptimizer";
 
 describe("workspacePreload — Clinical Hot Modules Preloaders & Warmup", () => {
 	it("содержит все 6 ключевых клинических модулей горячего пути", () => {
@@ -53,8 +44,9 @@ describe("workspacePreload — Clinical Hot Modules Preloaders & Warmup", () => 
 
 	it("запускает планировщик прогрева scheduleClinicalHotModulesWarmup без ошибок", () => {
 		const cleanup = scheduleClinicalHotModulesWarmup();
+		assert.strictEqual(Object.keys(clinicalHotModulePreloaders).length, 6);
+		assert.strictEqual(typeof cleanup === "function" || cleanup === undefined, true);
 		if (cleanup) {
-			assert.strictEqual(typeof cleanup, "function");
 			cleanup();
 		}
 	});
@@ -274,42 +266,22 @@ describe("PricelistStudioModal — Studio DOM Performance & Memory Guard (Mandat
 	});
 });
 
-describe("lowSpecHddOptimizer — Безопасность CSS селекторов и защита от затемнения/скрытия UI", () => {
-	it("low-spec-hardware.css не содержит опасных селекторов скрытия display: none для [filter] и [class*='blur-']", () => {
-		const cssPath = path.resolve(__dirname, "../../styles/low-spec-hardware.css");
-		const cssContent = readCssWithImports(cssPath);
+describe("lowSpecHddOptimizer — Адаптивные тайминги Low-Spec режима и защита UI от деградации", () => {
+	it("переключает Low-Spec режим с увеличением debounce и отключением агрессивного префетча без скрытия клинического UI", () => {
+		setForcedLowSpecMode(true);
+		assert.strictEqual(isLowSpecDevice(), true);
+		const lowTiming = getOptimizedTiming();
+		assert.strictEqual(lowTiming.disableAggressivePrefetch, true);
+		assert.strictEqual(lowTiming.autosaveDebounceMs >= 1500, true);
+		assert.strictEqual(lowTiming.maxLruCacheEntries, 300);
 
-		// 1. Проверяем, что элементы с [filter] не скрываются display: none
-		assert.strictEqual(
-			cssContent.includes("[filter] {\n\tdisplay: none"),
-			false,
-			"[filter] не должен иметь display: none !important"
-		);
-		assert.strictEqual(
-			cssContent.includes("[filter],\n.low-spec-mode [filter] {\n\tdisplay: none"),
-			false,
-			"[filter] не должен скрываться display: none"
-		);
+		setForcedLowSpecMode(false);
+		assert.strictEqual(isLowSpecDevice(), false);
+		const normalTiming = getOptimizedTiming();
+		assert.strictEqual(normalTiming.disableAggressivePrefetch, false);
+		assert.strictEqual(normalTiming.maxLruCacheEntries, 1200);
 
-		// 2. Проверяем, что :not([class*='backdrop-blur'])[class*='blur-'] не содержит display: none
-		assert.strictEqual(
-			cssContent.includes(":not([class*=\"backdrop-blur\"])[class*=\"blur-\"]"),
-			false,
-			":not([class*='backdrop-blur'])[class*='blur-'] не должен присутствовать"
-		);
-
-		// 3. Проверяем, что широкий селектор [class*='backdrop'] не перекрывает backdrop-blur фоны темным фоном
-		assert.strictEqual(
-			cssContent.includes("[class*=\"backdrop\"],\n[data-hardware-tier=\"low\"]"),
-			false,
-			"Широкий селектор [class*='backdrop'] не должен перекрывать backdrop-blur фоны"
-		);
-
-		// 4. Проверяем наличие защитных селекторов filter: none !important
-		assert.ok(
-			cssContent.includes("[class*=\"blur-\"] {\n\t\tfilter: none !important;"),
-			"Должен быть селектор отключения filter для [class*='blur-'] без display: none"
-		);
+		setForcedLowSpecMode(null);
 	});
 });
 

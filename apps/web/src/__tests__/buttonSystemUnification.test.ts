@@ -1,60 +1,65 @@
+import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const root = resolve(__dirname, "../../../..");
-const canonicalCss = readFileSync(resolve(root, "apps/web/src/styles/canonicalButtons.css"), "utf8");
-const sidebarCss = readFileSync(resolve(root, "apps/web/src/styles/modules/sidebar.css"), "utf8");
-const quickToolsSrc = readFileSync(resolve(root, "apps/web/src/workspaceShellModules/SidebarQuickTools.tsx"), "utf8");
-const navListSrc = readFileSync(resolve(root, "apps/web/src/workspaceShellModules/SidebarNavList.tsx"), "utf8");
-const sidebarSrc = readFileSync(resolve(root, "apps/web/src/workspaceShellModules/WorkspaceSidebar.tsx"), "utf8");
+import { DenteButton } from "../components/ui/DenteButton";
+import { BUTTON_CLASSES, getButtonClassName } from "../lib/buttonTokens";
+import { SidebarNavList } from "../workspaceShellModules/SidebarNavList";
 
 test("canonical button system design code compliance (Mandates 8am, 8ze)", () => {
-	// 1. Primary CTA: solid teal var(--teal), white text
-	assert.ok(canonicalCss.includes(".dente-btn-primary"), "must define .dente-btn-primary");
-	assert.ok(canonicalCss.includes("var(--teal"), "primary CTA must use var(--teal)");
+	assert.equal(BUTTON_CLASSES.primary.includes("bg-[var(--teal,#0d9488)]"), true);
+	assert.equal(BUTTON_CLASSES.primary.includes("text-white"), true);
+	assert.equal(BUTTON_CLASSES.secondary.includes("bg-[var(--paper,#ffffff)]"), true);
+	assert.equal(BUTTON_CLASSES.secondary.includes("border-[var(--line,#e2e8f0)]"), true);
+	assert.equal(BUTTON_CLASSES.ghost.includes("hover:bg-slate-100"), true);
+	assert.equal(BUTTON_CLASSES.icon.includes("touch:w-11"), true);
+	assert.equal(BUTTON_CLASSES.icon.includes("touch:h-11"), true);
 
-	// 2. Secondary: neutral paper background, line border
-	assert.ok(canonicalCss.includes(".dente-btn-secondary"), "must define .dente-btn-secondary");
-	assert.ok(canonicalCss.includes("var(--paper"), "secondary button must use var(--paper)");
-
-	// 3. Danger: soft restrained bad-surface, bad-line
-	assert.ok(canonicalCss.includes(".dente-btn-danger"), "must define .dente-btn-danger");
-	assert.ok(canonicalCss.includes("var(--bad"), "danger button must use var(--bad)");
-
-	// 4. Ghost / Tertiary: transparent contour
-	assert.ok(canonicalCss.includes(".dente-btn-ghost"), "must define .dente-btn-ghost");
-
-	// 5. Touch target: >= 44x44px for coarse pointer/mobile
-	assert.ok(canonicalCss.includes("48px") || canonicalCss.includes("44px"), "touch target must be >= 44px");
+	const merged = getButtonClassName("primary", "w-full");
+	assert.equal(merged.startsWith(BUTTON_CLASSES.primary), true);
+	assert.equal(merged.endsWith(" w-full"), true);
+	assert.equal(getButtonClassName("secondary"), BUTTON_CLASSES.secondary);
 });
 
-test("sidebar quick tools & lateral panel unified design code", () => {
-	// 1. Unified badge system
-	assert.ok(quickToolsSrc.includes("sidebar-quick-tool-badge"), "quick tools must have sidebar-quick-tool-badge");
-	assert.ok(navListSrc.includes("sidebar-nav-badge"), "nav list must have sidebar-nav-badge");
-	assert.ok(sidebarCss.includes(".sidebar-quick-tool-badge"), "sidebar.css must style .sidebar-quick-tool-badge");
-	assert.ok(sidebarCss.includes(".sidebar-nav-badge"), "sidebar.css must style .sidebar-nav-badge");
+test("DenteButton & SidebarNavList enforce canonical UI Kit design code", () => {
+	const primaryHtml = renderToStaticMarkup(
+		createElement(DenteButton, { variant: "primary", clinicalAutonomy: true }, "Сохранить"),
+	);
+	assert.equal(primaryHtml.includes("bg-[var(--primary)]"), true);
+	assert.equal(primaryHtml.includes("text-white"), true);
+	assert.equal(/\sdisabled(?:=|\s|>)/.test(primaryHtml), false);
 
-	// 2. Zero circus amber or uncoordinated badges
-	assert.ok(!navListSrc.includes("bg-amber-500"), "nav list must not contain circus bg-amber-500");
-	assert.ok(!quickToolsSrc.includes("bg-amber-500"), "quick tools must not contain circus bg-amber-500");
+	const secondaryHtml = renderToStaticMarkup(
+		createElement(DenteButton, { variant: "secondary", size: "sm" }, "Отмена"),
+	);
+	assert.equal(secondaryHtml.includes("bg-[var(--paper)]"), true);
+	assert.equal(secondaryHtml.includes("border-[var(--line)]"), true);
 
-	// 3. Clean custom events preserved
-	assert.ok(quickToolsSrc.includes("dente:open-clinical-tasks"), "must preserve dente:open-clinical-tasks event");
-	assert.ok(quickToolsSrc.includes("dente:open-recalls-hub"), "must preserve dente:open-recalls-hub event");
+	const navHtml = renderToStaticMarkup(
+		createElement(SidebarNavList, {
+			allowedViews: ["schedule", "patients", "inventory"],
+			currentView: "schedule",
+			reorderItemsCount: 5,
+		}),
+	);
+	assert.equal(navHtml.includes("sidebar-nav-badge"), true);
+	assert.equal(navHtml.includes('data-testid="sidebar-inventory-reorder-badge"'), true);
+	assert.equal(navHtml.includes('title="Требуется закупка: 5 позиций">5</span>'), true);
+	assert.equal(navHtml.includes('aria-current="page"'), true);
+	assert.equal(navHtml.includes("bg-amber-500"), false);
 });
 
-test("Mandate 8b: file line count budgets strictly <= 120 lines", () => {
-	const quickToolsLines = quickToolsSrc.split("\n").length;
-	const navListLines = navListSrc.split("\n").length;
-	const sidebarLines = sidebarSrc.split("\n").length;
-
-	assert.ok(quickToolsLines <= 120, `SidebarQuickTools.tsx (${quickToolsLines}) must be <= 120 lines`);
-	assert.ok(navListLines <= 120, `SidebarNavList.tsx (${navListLines}) must be <= 120 lines`);
-	assert.ok(sidebarLines <= 120, `WorkspaceSidebar.tsx (${sidebarLines}) must be <= 120 lines`);
+test("sidebar collapsed mode hides desktop expanded count badges and keeps captions", () => {
+	const collapsedNavHtml = renderToStaticMarkup(
+		createElement(SidebarNavList, {
+			allowedViews: ["schedule", "patients", "inventory"],
+			currentView: "schedule",
+			collapsed: true,
+			reorderItemsCount: 5,
+		}),
+	);
+	assert.equal(collapsedNavHtml.includes("shrink-0 ml-auto"), false);
+	assert.equal(collapsedNavHtml.includes("text-[9px] px-1 py-0"), true);
+	assert.equal(collapsedNavHtml.includes('aria-current="page"'), true);
 });

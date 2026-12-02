@@ -77,8 +77,11 @@ describe("workspace navigation rail mapping", () => {
 				"string",
 				`view "${view}" has no label in viewLabels`,
 			);
-			assert.ok(label.trim().length > 0, `view "${view}" has a blank label`);
+			assert.match(label, /\S+/, `view "${view}" has a blank label`);
 		}
+		assert.equal(viewLabels.schedule, "Записи");
+		assert.equal(viewLabels.patients, "Пациенты");
+		assert.equal(viewLabels.finance, "Оплаты");
 	});
 
 	it("resolves every view to a non-empty operator hint", () => {
@@ -89,7 +92,7 @@ describe("workspace navigation rail mapping", () => {
 				"string",
 				`view "${view}" has no hint in viewHints`,
 			);
-			assert.ok(hint.trim().length > 0, `view "${view}" has a blank hint`);
+			assert.match(hint, /\S+/, `view "${view}" has a blank hint`);
 		}
 	});
 

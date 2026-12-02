@@ -12,13 +12,13 @@ import {
 } from "../useSettingsDerivations";
 
 test("useSettingsDerivations facade exports all expected symbols", () => {
-	assert.equal(typeof useSettingsDerivations, "function");
-	assert.equal(typeof deriveScheduleSettings, "function");
-	assert.equal(typeof deriveStaffSettings, "function");
-	assert.equal(typeof deriveBillingSettings, "function");
-	assert.equal(typeof deriveHardwareSettings, "function");
-	assert.equal(typeof deriveTelegramSettings, "function");
-	assert.equal(typeof deriveMigrationSettings, "function");
+	assert.equal(useSettingsDerivations.name, "useSettingsDerivations");
+	assert.equal(deriveScheduleSettings.name, "deriveScheduleSettings");
+	assert.equal(deriveStaffSettings.name, "deriveStaffSettings");
+	assert.equal(deriveBillingSettings.name, "deriveBillingSettings");
+	assert.equal(deriveHardwareSettings.name, "deriveHardwareSettings");
+	assert.equal(deriveTelegramSettings.name, "deriveTelegramSettings");
+	assert.equal(deriveMigrationSettings.name, "deriveMigrationSettings");
 });
 
 test("deriveScheduleSettings calculates status and options", () => {

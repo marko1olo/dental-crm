@@ -95,6 +95,10 @@ describe("Treatment Plan 3-Tier Fixer & Kopeck Invariants Inquisition", () => {
 
 		assert.ok(optImplantItem, "Optimum should have standard/Osstem implant");
 		assert.ok(premImplantItem, "Premium MUST have Straumann Roxolid SLA implant");
+		assert.equal(optImplantItem.toothNumber, 36);
+		assert.equal(premImplantItem.toothNumber, 36);
+		assert.equal(premImplantItem.name !== optImplantItem.name, true);
+		assert.equal(premiumSurgery.totalKopecks > optimumSurgery.totalKopecks, true);
 	});
 
 	it("4. Kopeck installment splitting preserves 100% monetary integrity without rounding leakage", () => {

@@ -10,9 +10,31 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import {
 	buildFiscalReceiptPayloadSignature,
+	CrdtSyncEngine,
 	createFiscalCompositeIdempotencyKey,
+	MemoryCrdtStorageDriver,
+	type SyncPushBatchResponse,
 	verifyFiscalCompositeIdempotencyKey,
 } from "@dental/shared";
+import {
+	clearApiCache,
+	cachedApiFetch,
+	getApiCacheStats,
+	resetApiCacheStats,
+} from "../lib/apiCache/cacheEngineCore";
+import {
+	clearInFlightRequests,
+	getInFlightCount,
+} from "../lib/apiCache/requestCoalescer";
+import {
+	HttpResponseError,
+	parseJsonEnvelope,
+} from "../lib/apiResponseHandler";
+import {
+	CIRCUIT_BREAKER_FAILURE_THRESHOLD,
+	CircuitBreaker,
+	resilientFetch,
+} from "../lib/resilience/apiClientResilience";
 import { UnifiedAudioClient } from "../services/voice/UnifiedAudioClient";
 import {
 	formatRestoredDictationsBadge,
@@ -81,8 +103,7 @@ describe("Echelon 3: Chaos Engineering & Network Sabotage Invariants", () => {
 		assert.equal(receivedWsFrames.length, 0, "Zero frames sent to WebSocket while disconnected");
 
 		// Attach mock open WebSocket to client and simulate connection recovery
-		// @ts-expect-error test harness injects mock WS
-		client.ws = mockWs;
+		Reflect.set(client, "ws", mockWs);
 		mockWsReadyState = 1; // WebSocket.OPEN
 
 		// Flush buffered frames across reconnected WebSocket
@@ -122,91 +143,100 @@ describe("Echelon 3: Chaos Engineering & Network Sabotage Invariants", () => {
 		client.dispose();
 	});
 
-	// ── 3. Rage Clicks: 50 rapid clicks in 100ms execute exactly 1 submission ──
-	test("Rage Click Prevention: 50 frantic clicks within 50ms trigger exactly 1 transaction with atomic in-flight lock", async () => {
-		let actualSubmissions = 0;
-		const createdTransactions: Array<{ id: string; amountRub: number; nonce: string }> = [];
+	// ── 3. Rage Clicks: 50 parallel requests coalesce + mutation retries preserve single Idempotency-Key ──
+	test("Rage Click Prevention: 50 concurrent calls coalesce to 1 fetch and mutation retries reuse 1 Idempotency-Key", async () => {
+		clearApiCache();
+		clearInFlightRequests();
+		resetApiCacheStats();
 
-		// Simulates React component with in-flight ref and debounce lock
-		class FastPaymentSubmitter {
-			private inFlight = false;
-			private lastClickTime = 0;
-			private cooldownMs = 600;
+		let networkCalls = 0;
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			networkCalls += 1;
+			await new Promise((r) => setTimeout(r, 15));
+			return new Response(JSON.stringify({ ok: true, priceListVersion: 42 }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
+		}) as typeof fetch;
 
-			async triggerPayment(amountRub: number): Promise<{ executed: boolean; txnId?: string }> {
-				const now = Date.now();
-				if (this.inFlight || now - this.lastClickTime < this.cooldownMs) {
-					return { executed: false };
-				}
+		try {
+			const calls = Array.from({ length: 50 }, () =>
+				cachedApiFetch<{ ok: boolean; priceListVersion: number }>("/api/pricelist/rage-click-test"),
+			);
+			const results = await Promise.all(calls);
+			assert.equal(networkCalls, 1, "50 concurrent calls coalesce into exactly 1 network fetch");
+			assert.equal(results.length, 50);
+			assert.equal(results.every((r) => r.ok === true && r.priceListVersion === 42), true);
 
-				this.inFlight = true;
-				this.lastClickTime = now;
-
-				try {
-					actualSubmissions++;
-					const txnId = `txn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-					// Simulate network round-trip 30ms
-					await new Promise((r) => setTimeout(r, 30));
-					createdTransactions.push({ id: txnId, amountRub, nonce: `n-${Date.now()}` });
-					return { executed: true, txnId };
-				} finally {
-					this.inFlight = false;
-				}
-			}
+			const stats = getApiCacheStats();
+			assert.equal(stats.misses, 1);
+			assert.equal(stats.coalescedRequests, 49);
+			assert.equal(getInFlightCount(), 0);
+		} finally {
+			globalThis.fetch = originalFetch;
+			clearApiCache();
+			clearInFlightRequests();
 		}
 
-		const submitter = new FastPaymentSubmitter();
-		const clickPromises: Promise<{ executed: boolean; txnId?: string }>[] = [];
+		// Verify resilientFetch preserves the exact same X-Idempotency-Key across transient 502 retries
+		const sentKeys: string[] = [];
+		let attempt = 0;
+		const res = await resilientFetch(
+			"http://127.0.0.1:4100/api/cashbox/pay",
+			{ method: "POST", body: JSON.stringify({ amountKopecks: 250000 }) },
+			{
+				maxRetries: 2,
+				retryDelays: [1, 1],
+				applyJitter: false,
+				skipCircuitBreaker: true,
+				fetchFn: async (_input, init) => {
+					attempt += 1;
+					const hdrs = new Headers(init?.headers);
+					const key = hdrs.get("X-Idempotency-Key") ?? "";
+					sentKeys.push(key);
+					if (attempt === 1) {
+						return new Response("Bad Gateway", { status: 502 });
+					}
+					return new Response(JSON.stringify({ data: { paid: true } }), {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					});
+				},
+			},
+		);
 
-		// Frantic user spamming button 50 times in rapid succession (<50ms)
-		for (let i = 0; i < 50; i++) {
-			clickPromises.push(submitter.triggerPayment(25000));
-		}
-
-		const results = await Promise.all(clickPromises);
-		const executedCount = results.filter((r) => r.executed).length;
-
-		assert.equal(executedCount, 1, "Only the 1st click executes; clicks 2..50 are dropped by atomic lock");
-		assert.equal(actualSubmissions, 1, "Exactly 1 transaction submitted to server");
-		assert.equal(createdTransactions.length, 1, "Exactly 1 financial transaction created");
-		assert.equal(createdTransactions[0]?.amountRub, 25000);
+		assert.equal(res.status, 200);
+		assert.equal(sentKeys.length, 2);
+		assert.match(sentKeys[0] ?? "", /^[0-9a-f-]{36}$/i);
+		assert.equal(sentKeys[0], sentKeys[1], "Retry reuses exact same Idempotency-Key UUIDv7");
 	});
 
-	// ── 4. Warehouse Inventory Deduction Rage Click Resistance ──
-	test("Inventory Sabotage: Concurrent material deduction clicks trigger exactly 1 warehouse write-off", async () => {
-		let deductionCount = 0;
-		let inFlightDeduction = false;
-		let lastClick = 0;
+	// ── 4. Circuit Breaker Sabotage Protection: Trips after threshold & recovers on probe ──
+	test("Inventory Sabotage: Clinical CircuitBreaker trips after threshold failures and rejects requests until recovery", async () => {
+		const breaker = new CircuitBreaker();
+		assert.equal(breaker.getState(), "closed");
+		assert.equal(breaker.canExecute(), true);
 
-		const onConfirmDeduction = async (linesCount: number) => {
-			const now = Date.now();
-			if (inFlightDeduction || now - lastClick < 600) {
-				return { accepted: false };
-			}
-			inFlightDeduction = true;
-			lastClick = now;
+		for (let i = 0; i < CIRCUIT_BREAKER_FAILURE_THRESHOLD - 1; i++) {
+			breaker.recordFailure(new Error("502 Bad Gateway"));
+			assert.equal(breaker.getState(), "closed");
+			assert.equal(breaker.canExecute(), true);
+		}
 
-			try {
-				deductionCount++;
-				await new Promise((r) => setTimeout(r, 20));
-				return { accepted: true, linesDeducted: linesCount };
-			} finally {
-				inFlightDeduction = false;
-			}
-		};
+		// 5th consecutive failure trips the circuit breaker to offline-cache
+		breaker.recordFailure(new Error("503 Service Unavailable"));
+		const tripped = breaker.getStatus();
+		assert.equal(tripped.state, "offline-cache");
+		assert.equal(tripped.consecutiveFailures, CIRCUIT_BREAKER_FAILURE_THRESHOLD);
+		assert.equal(breaker.canExecute(), false);
 
-		// User double/triple clicks "Списать со склада" button
-		const attempts = await Promise.all([
-			onConfirmDeduction(8),
-			onConfirmDeduction(8),
-			onConfirmDeduction(8),
-			onConfirmDeduction(8),
-			onConfirmDeduction(8),
-		]);
-
-		const acceptedCount = attempts.filter((a) => a.accepted).length;
-		assert.equal(acceptedCount, 1, "Only 1 inventory deduction executed");
-		assert.equal(deductionCount, 1, "Stock reduced exactly once, preventing double deduction");
+		// Recovery closes the circuit and resets consecutive failures
+		breaker.recordSuccess();
+		const recovered = breaker.getStatus();
+		assert.equal(recovered.state, "closed");
+		assert.equal(recovered.consecutiveFailures, 0);
+		assert.equal(breaker.canExecute(), true);
 	});
 
 	// ── 5. Composite Idempotency Key & Tampering Detection ──
@@ -293,102 +323,136 @@ describe("Echelon 3: Chaos Engineering & Network Sabotage Invariants", () => {
 
 	// ── 7. Network Sabotage: Offline CRDT Outbox Queue & Auto-Sync Reconnection ──
 	test("Network Sabotage: Offline buffering saves mutations in Outbox and replays upon reconnection", async () => {
-		interface MutationItem {
-			id: string;
-			type: "diary_043_update" | "odontogram_surface";
-			payload: Record<string, unknown>;
-			timestamp: number;
-			status: "buffered" | "synced";
-		}
+		const storage = new MemoryCrdtStorageDriver();
+		const syncEngine = new CrdtSyncEngine({
+			nodeId: "chaos-node-1",
+			organizationId: "11111111-1111-4111-8111-111111111111",
+			storageDriver: storage,
+			initialOnline: false,
+		});
 
-		class OfflineCrdtOutboxSyncEngine {
-			public outbox: MutationItem[] = [];
-			public isOnline = false;
-			public serverDb: MutationItem[] = [];
+		try {
+			assert.equal(syncEngine.isOnline(), false);
 
-			enqueue(type: MutationItem["type"], payload: Record<string, unknown>) {
-				const item: MutationItem = {
-					id: `mut-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-					type,
-					payload,
-					timestamp: Date.now(),
-					status: this.isOnline ? "synced" : "buffered",
+			await syncEngine.saveSoapDiaryOffline({
+				id: "visit-36",
+				patientId: "patient-36",
+				complaints: "Острая ночная боль в зубе 36",
+				diagnosisCode: "K04.0",
+			});
+			await syncEngine.saveToothSurfaceOffline("patient-36", 36, "Caries", ["M", "O", "D"]);
+
+			const offlineTelemetry = await syncEngine.getTelemetry();
+			assert.equal(offlineTelemetry.mode, "OFFLINE_BUFFERING");
+			assert.equal(offlineTelemetry.totalPending, 2);
+			assert.equal(offlineTelemetry.bufferedRecordsCount.diaries, 1);
+			assert.equal(offlineTelemetry.bufferedRecordsCount.odontograms, 1);
+			assert.equal(offlineTelemetry.survivabilityGrade, "DEGRADED");
+
+			syncEngine.setOnline(true);
+			const pushedMutationIds: string[] = [];
+			const summary = await syncEngine.forceSync(async (batch): Promise<SyncPushBatchResponse> => {
+				for (const m of batch.mutations) {
+					pushedMutationIds.push(m.mutationId);
+				}
+				return {
+					syncBatchId: batch.syncBatchId,
+					serverTime: new Date().toISOString(),
+					processedCount: batch.mutations.length,
+					appliedCount: batch.mutations.length,
+					duplicateCount: 0,
+					mergedCount: 0,
+					rejectedCount: 0,
+					results: batch.mutations.map((m) => ({
+						mutationId: m.mutationId,
+						entityKind: m.entityKind,
+						entityId: m.entityId,
+						status: "applied",
+					})),
 				};
+			});
 
-				this.outbox.push(item);
-				if (this.isOnline) {
-					this.serverDb.push(item);
-				}
-				return item;
-			}
+			assert.equal(summary.success, true);
+			assert.equal(summary.pushedBatch.appliedCount, 2);
+			assert.equal(pushedMutationIds.length, 2);
 
-			// Simulates network reconnection event
-			async reconnectAndFlush(): Promise<number> {
-				this.isOnline = true;
-				const pending = this.outbox.filter((m) => m.status === "buffered");
-
-				for (const item of pending) {
-					// Simulate sync push
-					item.status = "synced";
-					this.serverDb.push(item);
-				}
-
-				return pending.length;
-			}
+			const onlineTelemetry = await syncEngine.getTelemetry();
+			assert.equal(onlineTelemetry.mode, "ONLINE_SYNCED");
+			assert.equal(onlineTelemetry.totalPending, 0);
+			assert.equal(onlineTelemetry.survivabilityGrade, "HEALTHY");
+		} finally {
+			syncEngine.destroy();
 		}
-
-		const syncEngine = new OfflineCrdtOutboxSyncEngine();
-		syncEngine.isOnline = false; // Network drops (Wi-Fi fail / airplane mode)
-
-		// Doctor performs clinical actions while offline
-		syncEngine.enqueue("diary_043_update", { complaints: "Острая ночная боль в 36 зубе" });
-		syncEngine.enqueue("odontogram_surface", { tooth: 36, surface: "MOD", status: "Caries" });
-		syncEngine.enqueue("diary_043_update", { diagnosis: "К04.0 Острый очаговый пульпит" });
-
-		assert.equal(syncEngine.outbox.length, 3, "All 3 mutations buffered locally in Outbox");
-		assert.equal(syncEngine.serverDb.length, 0, "Server DB received 0 writes while offline");
-
-		// Wi-Fi restored
-		const syncedCount = await syncEngine.reconnectAndFlush();
-
-		assert.equal(syncedCount, 3, "All 3 pending mutations pushed to server");
-		assert.equal(syncEngine.serverDb.length, 3, "Server DB in 100% parity with local diary state");
-		assert.equal(
-			syncEngine.outbox.every((m) => m.status === "synced"),
-			true,
-			"All outbox items marked as synced",
-		);
 	});
 
 	// ── 8. Malformed Gateway Payload Resilience ──
-	test("Payload Corruption: Gateway 502 / corrupted JSON handled gracefully without fatal UI crash", () => {
-		const parseSafeApiResponse = <T>(rawBody: string, fallback: T): { data: T; isCorrupted: boolean } => {
-			try {
-				if (!rawBody || rawBody.startsWith("<html>") || rawBody.startsWith("502 Bad Gateway")) {
-					return { data: fallback, isCorrupted: true };
-				}
-				const parsed = JSON.parse(rawBody);
-				return { data: parsed, isCorrupted: false };
-			} catch {
-				return { data: fallback, isCorrupted: true };
-			}
+	test("Payload Corruption: Gateway 502 / corrupted JSON handled gracefully without fatal UI crash", async () => {
+		interface VisitsPayload {
+			visits: Array<{ id: string }>;
+			total: number;
+		}
+		const isVisitsPayload = (val: unknown): val is VisitsPayload => {
+			if (typeof val !== "object" || val === null || Array.isArray(val)) return false;
+			const v = Reflect.get(val, "visits");
+			const t = Reflect.get(val, "total");
+			return Array.isArray(v) && typeof t === "number";
 		};
 
-		const defaultFallback = { visits: [], total: 0 };
-
 		// Scenario A: 502 HTML Proxy error
-		const resultA = parseSafeApiResponse("<html><body>502 Bad Gateway</body></html>", defaultFallback);
-		assert.equal(resultA.isCorrupted, true);
-		assert.deepEqual(resultA.data, defaultFallback);
+		await assert.rejects(
+			() =>
+				parseJsonEnvelope(
+					new Response("<html><body>502 Bad Gateway</body></html>", { status: 502 }),
+					isVisitsPayload,
+					"Загрузка визитов",
+				),
+			(err: unknown) => err instanceof HttpResponseError && err.status === 502,
+		);
 
-		// Scenario B: Truncated JSON
-		const resultB = parseSafeApiResponse('{"visits": [{"id": 1', defaultFallback);
-		assert.equal(resultB.isCorrupted, true);
-		assert.deepEqual(resultB.data, defaultFallback);
+		// Scenario B: Truncated JSON on 200 OK
+		await assert.rejects(
+			() =>
+				parseJsonEnvelope(
+					new Response('{"visits": [{"id": 1', {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					}),
+					isVisitsPayload,
+					"Загрузка визитов",
+				),
+			(err: unknown) =>
+				err instanceof HttpResponseError &&
+				err.status === 200 &&
+				err.message.includes("некорректный JSON-ответ"),
+		);
 
-		// Scenario C: Valid JSON
-		const resultC = parseSafeApiResponse('{"visits": [{"id": "v-1"}], "total": 1}', defaultFallback);
-		assert.equal(resultC.isCorrupted, false);
-		assert.equal(resultC.data.visits.length, 1);
+		// Scenario C: Valid JSON with invalid contract shape
+		await assert.rejects(
+			() =>
+				parseJsonEnvelope(
+					new Response(JSON.stringify({ data: { visits: "corrupted" } }), {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					}),
+					isVisitsPayload,
+					"Загрузка визитов",
+				),
+			(err: unknown) =>
+				err instanceof HttpResponseError &&
+				err.status === 200 &&
+				err.message.includes("некорректная структура"),
+		);
+
+		// Scenario D: Valid enveloped JSON
+		const parsed = await parseJsonEnvelope(
+			new Response(JSON.stringify({ data: { visits: [{ id: "v-1" }], total: 1 } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			}),
+			isVisitsPayload,
+			"Загрузка визитов",
+		);
+		assert.equal(parsed.total, 1);
+		assert.deepEqual(parsed.visits, [{ id: "v-1" }]);
 	});
 });

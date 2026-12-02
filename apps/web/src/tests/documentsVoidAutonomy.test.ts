@@ -15,40 +15,37 @@ import { describe, it } from "node:test";
 import "../../testCssStub.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { documentKindMetadata } from "@dental/shared";
-import { AppLogicProvider } from "../contexts/AppLogicContext";
+import { documentKindMetadata, type VoidDocumentInput } from "@dental/shared";
+import { AppLogicProvider, type AppLogicContextType } from "../contexts/AppLogicContext";
 import { documentSourceStatusClassNames } from "../workspaceUiLabels";
-
-const {
+import {
 	DEFAULT_VOID_REASON_TEXT,
 	DEFAULT_VOID_STAFF_NAME,
 	DEFAULT_VOID_STAFF_ROLE,
-	DocumentsView,
 	executeDocumentVoidAutonomy,
-} = await import("../DocumentsView");
+} from "../components/documents/documentAutonomy";
 
-interface MockFn {
-	(...args: any[]): any;
-	calls: any[][];
-	mockResolvedValue: (val: any) => MockFn;
+const { DocumentsView } = await import("../DocumentsView");
+
+interface SpyFn<Args extends unknown[], Ret> {
+	(...args: Args): Ret;
+	calls: Args[];
 }
 
-function createMockFn(defaultReturn?: any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
+function createSpyFn<Args extends unknown[], Ret>(
+	impl: (...args: Args) => Ret,
+): SpyFn<Args, Ret> {
+	const calls: Args[] = [];
+	const fn = ((...args: Args): Ret => {
 		calls.push(args);
-		return defaultReturn;
-	}) as unknown as MockFn;
+		return impl(...args);
+	}) as SpyFn<Args, Ret>;
 	fn.calls = calls;
-	fn.mockResolvedValue = (val: any) => {
-		const asyncFn = ((...args: any[]) => {
-			calls.push(args);
-			return Promise.resolve(val);
-		}) as unknown as MockFn;
-		asyncFn.calls = calls;
-		return asyncFn;
-	};
 	return fn;
+}
+
+function createMockFn<T = void>(defaultReturn?: T): SpyFn<unknown[], T> {
+	return createSpyFn(() => defaultReturn as T);
 }
 
 function createMockAppLogic(overrides: Record<string, unknown> = {}) {
@@ -188,7 +185,10 @@ function createMockAppLogic(overrides: Record<string, unknown> = {}) {
 		setDocumentVoidArchivePreserved: createMockFn(),
 		setDocumentVoidStatusReviewed: createMockFn(),
 		confirmDocumentVoid: createMockFn(),
-		updateDocumentStatus: createMockFn().mockResolvedValue(true),
+		updateDocumentStatus: createSpyFn<
+			[string, "issue" | "void", VoidDocumentInput | Record<string, unknown>],
+			Promise<boolean>
+		>(async () => true),
 		setError: createMockFn(),
 		...overrides,
 	};
@@ -206,10 +206,9 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 			documentVoidStatusReviewed: false,
 		});
 
-		// biome-ignore lint/suspicious/noExplicitAny: AppLogicContextType mock for unit test
 		const html = renderToStaticMarkup(
 			createElement(AppLogicProvider, {
-				value: mockContext as any,
+				value: mockContext as Partial<AppLogicContextType>,
 				children: createElement(DocumentsView),
 			}),
 		);
@@ -247,10 +246,9 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 			documentVoidSaving: true,
 		});
 
-		// biome-ignore lint/suspicious/noExplicitAny: AppLogicContextType mock for unit test
 		const html = renderToStaticMarkup(
 			createElement(AppLogicProvider, {
-				value: mockContext as any,
+				value: mockContext as Partial<AppLogicContextType>,
 				children: createElement(DocumentsView),
 			}),
 		);
@@ -271,31 +269,34 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 	});
 
 	it("3. Executing void auto-populates safe defaults and cancels document without bureaucratic dead-ends", async () => {
-		const setDocumentVoidStaffFullName = createMockFn();
-		const setDocumentVoidStaffRole = createMockFn();
-		const setDocumentVoidArchivePreserved = createMockFn();
-		const setDocumentVoidStatusReviewed = createMockFn();
-		const setDocumentVoidReasonText = createMockFn();
-		const setDocumentVoidConfirmationId = createMockFn();
-		const updateDocumentStatus = createMockFn().mockResolvedValue(true);
-		const rawConfirmDocumentVoid = createMockFn();
-		const setError = createMockFn();
+		const setDocumentVoidStaffFullName = createSpyFn<[string], void>(() => {});
+		const setDocumentVoidStaffRole = createSpyFn<[string], void>(() => {});
+		const setDocumentVoidArchivePreserved = createSpyFn<[boolean], void>(() => {});
+		const setDocumentVoidStatusReviewed = createSpyFn<[boolean], void>(() => {});
+		const setDocumentVoidReasonText = createSpyFn<[string], void>(() => {});
+		const setDocumentVoidConfirmationId = createSpyFn<[string | null], void>(() => {});
+		const updateDocumentStatus = createSpyFn<
+			[string, "issue" | "void", VoidDocumentInput | Record<string, unknown>],
+			Promise<boolean>
+		>(async () => true);
+		const rawConfirmDocumentVoid = createSpyFn<[], void>(() => {});
+		const setError = createSpyFn<[string | null], void>(() => {});
 
 		const result = await executeDocumentVoidAutonomy({
 			activeDoctor: { fullName: "Д-р Смирнов Алексей Владимирович" },
 			documentVoidStaffFullName: "",
-			setDocumentVoidStaffFullName: setDocumentVoidStaffFullName as any,
+			setDocumentVoidStaffFullName,
 			documentVoidStaffRole: "",
-			setDocumentVoidStaffRole: setDocumentVoidStaffRole as any,
-			setDocumentVoidArchivePreserved: setDocumentVoidArchivePreserved as any,
-			setDocumentVoidStatusReviewed: setDocumentVoidStatusReviewed as any,
+			setDocumentVoidStaffRole,
+			setDocumentVoidArchivePreserved,
+			setDocumentVoidStatusReviewed,
 			documentVoidReasonText: "",
-			setDocumentVoidReasonText: setDocumentVoidReasonText as any,
+			setDocumentVoidReasonText,
 			documentVoidReady: false,
-			setDocumentVoidConfirmationId: setDocumentVoidConfirmationId as any,
-			updateDocumentStatus: updateDocumentStatus as any,
-			rawConfirmDocumentVoid: rawConfirmDocumentVoid as any,
-			setError: setError as any,
+			setDocumentVoidConfirmationId,
+			updateDocumentStatus,
+			rawConfirmDocumentVoid,
+			setError,
 			documentVoidConfirmation: {
 				id: "doc-void-101",
 			},
@@ -325,7 +326,7 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 		assert.equal(updateDocumentStatus.calls.length, 1);
 		assert.equal(updateDocumentStatus.calls[0]?.[0], "doc-void-101");
 		assert.equal(updateDocumentStatus.calls[0]?.[1], "void");
-		const payload = updateDocumentStatus.calls[0]?.[2] as any;
+		const payload = updateDocumentStatus.calls[0]?.[2] as VoidDocumentInput | undefined;
 		assert.ok(payload && payload.voidAttestation);
 		assert.equal(payload.voidAttestation.reasonCode, "draft_error");
 		assert.equal(payload.voidAttestation.reasonText, DEFAULT_VOID_REASON_TEXT);
@@ -342,11 +343,11 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 	});
 
 	it("4. Scale sovereignty (Mandate 8n): solo doctor on chair rental gets doctor name as safe default, administrator fallback when no doctor", async () => {
-		const setSoloDocName = createMockFn();
+		const setSoloDocName = createSpyFn<[string], void>(() => {});
 		const resultSolo = await executeDocumentVoidAutonomy({
 			activeDoctor: { fullName: "Д-р Кузнецов И.М." },
 			documentVoidStaffFullName: "",
-			setDocumentVoidStaffFullName: setSoloDocName as any,
+			setDocumentVoidStaffFullName: setSoloDocName,
 			documentVoidConfirmation: { id: "doc-1" },
 		});
 		assert.equal(setSoloDocName.calls.length, 1);
@@ -354,11 +355,11 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 		assert.equal(resultSolo.effectiveStaffFullName, "Д-р Кузнецов И.М.");
 
 		// When activeDoctor is absent (e.g. frontdesk admin session)
-		const setAdminName = createMockFn();
+		const setAdminName = createSpyFn<[string], void>(() => {});
 		const resultAdmin = await executeDocumentVoidAutonomy({
 			activeDoctor: null,
 			documentVoidStaffFullName: "   ",
-			setDocumentVoidStaffFullName: setAdminName as any,
+			setDocumentVoidStaffFullName: setAdminName,
 			documentVoidConfirmation: { id: "doc-2" },
 		});
 		assert.equal(setAdminName.calls.length, 1);
@@ -367,22 +368,25 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 	});
 
 	it("5. Explicitly entered custom staff and reason values are preserved without overwrite", async () => {
-		const setStaffFullName = createMockFn();
-		const setStaffRole = createMockFn();
-		const setReasonText = createMockFn();
-		const updateDocumentStatus = createMockFn().mockResolvedValue(true);
+		const setStaffFullName = createSpyFn<[string], void>(() => {});
+		const setStaffRole = createSpyFn<[string], void>(() => {});
+		const setReasonText = createSpyFn<[string], void>(() => {});
+		const updateDocumentStatus = createSpyFn<
+			[string, "issue" | "void", VoidDocumentInput | Record<string, unknown>],
+			Promise<boolean>
+		>(async () => true);
 
 		const result = await executeDocumentVoidAutonomy({
 			activeDoctor: { fullName: "Д-р Смирнов А.В." },
 			documentVoidStaffFullName: "Петрова Екатерина Сергеевна",
-			setDocumentVoidStaffFullName: setStaffFullName as any,
+			setDocumentVoidStaffFullName: setStaffFullName,
 			documentVoidStaffRole: "Старший куратор лечения",
-			setDocumentVoidStaffRole: setStaffRole as any,
+			setDocumentVoidStaffRole: setStaffRole,
 			documentVoidReasonText:
 				"Пациент выбрал альтернативный план протезирования на цирконии",
-			setDocumentVoidReasonText: setReasonText as any,
+			setDocumentVoidReasonText: setReasonText,
 			documentVoidReady: false,
-			updateDocumentStatus: updateDocumentStatus as any,
+			updateDocumentStatus,
 			documentVoidConfirmation: { id: "doc-custom-1" },
 		});
 
@@ -401,7 +405,7 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 		assert.equal(updateDocumentStatus.calls.length, 1);
 		assert.equal(updateDocumentStatus.calls[0]?.[0], "doc-custom-1");
 		assert.equal(updateDocumentStatus.calls[0]?.[1], "void");
-		const payload = updateDocumentStatus.calls[0]?.[2] as any;
+		const payload = updateDocumentStatus.calls[0]?.[2] as VoidDocumentInput | undefined;
 		assert.ok(payload && payload.voidAttestation);
 		assert.equal(payload.voidAttestation.staffFullName, "Петрова Екатерина Сергеевна");
 		assert.equal(payload.voidAttestation.staffRole, "Старший куратор лечения");
@@ -419,10 +423,9 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 			documentVoidSaving: false,
 		});
 
-		// biome-ignore lint/suspicious/noExplicitAny: AppLogicContextType mock for unit test
 		const html = renderToStaticMarkup(
 			createElement(AppLogicProvider, {
-				value: mockContext as any,
+				value: mockContext as Partial<AppLogicContextType>,
 				children: createElement(DocumentsView),
 			}),
 		);

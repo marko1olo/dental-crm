@@ -13,6 +13,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { Appointment } from "@dental/shared";
 import {
 	DANGEROUS_ACTIONS_REGISTRY,
 	getDangerousActionDefinition,
@@ -23,8 +24,11 @@ import {
 import { humanizeRussianError } from "../components/common/humanizeRussianError";
 import {
 	calculatePackageExpiration,
-	type KraftPackageRecord,
+	createStandardTrayKraftPackageRecord,
+	formatKraftDataMatrixPayload,
+	generateThermalStickerHtml,
 } from "../components/sanpin/kraft/kraftPackageEngine";
+import { QUICK_APPOINTMENT_REASONS } from "../components/schedule/scheduleCatalogData";
 import { checkAppointmentResourceCollision } from "../utils/scheduleCollisionUtils";
 import {
 	calculateCashChangeKop,
@@ -32,15 +36,6 @@ import {
 	splitStateToCheckoutPayments,
 	validateCheckoutSplit,
 } from "../components/cashbox/cashRegisterCatalogData.js";
-
-const COMMON_DENTAL_SERVICES = [
-	{ id: "consult", titleRu: "Осмотр и консультация", durationMin: 30, icon: "Stethoscope" },
-	{ id: "caries", titleRu: "Лечение кариеса (пломба)", durationMin: 45, icon: "Activity" },
-	{ id: "cito", titleRu: "Острая боль (CITO)", durationMin: 20, icon: "Zap" },
-	{ id: "hygiene", titleRu: "Профгигиена и чистка", durationMin: 60, icon: "Sparkles" },
-	{ id: "surgery", titleRu: "Удаление зуба (хирургия)", durationMin: 45, icon: "Syringe" },
-	{ id: "prostho", titleRu: "Коронка / протезирование", durationMin: 60, icon: "Crown" },
-];
 
 describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", () => {
 	// ========================================================================
@@ -76,40 +71,16 @@ describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", ()
 			assert.ok(expResult.expDateFormatted.length === 10);
 		});
 
-		it("Формирует нормативную запись в карту 043/у при вскрытии крафт-пакета", () => {
-			const record: KraftPackageRecord = {
-				id: "test-kp-1",
-				batchId: "KB-20260826-01",
-				serialNumber: 1,
-				packageType: "paper_self_seal_single",
-				packageSize: "size_100x200",
-				toolSetId: "set_therapeutic_tray",
-				toolSetNameRu: "Набор терапевтический (лоток)",
-				itemsListRu: ["Зеркало", "Зонд", "Пинцет", "Штопфер-гладилка"],
-				packDate: "2026-08-26",
-				expDate: "2026-10-15",
-				daysLifespan: 50,
-				daysRemaining: 50,
-				status: "sterile_valid",
-				autoclaveId: "АК-01",
-				cycleNumber: 3,
-				operatorId: "NURSE-01",
-				operatorName: "Смирнова А.В.",
-				indicatorId: "vinar_steritest_4",
-				indicatorVerified: true,
-				barcode128: "KB2608260001",
-				barcodeDataMatrixPayload: "KB-20260826-01#1|АК-01|CYC3|2026-08-26|2026-10-15|NURSE-01|SET-THER",
-				isBreached: false,
-				notes: "OK",
-				createdAt: new Date().toISOString(),
-			};
-
-			const protocolEntry = `Вскрыт стерильный крафт-пакет СанПиН 3.3686-21: ${record.barcode128} (${record.toolSetNameRu}, Автоклав ${record.autoclaveId} цикл #${record.cycleNumber}, стерил. ${record.packDate}, годен до ${record.expDate}, контроль ЦСО: ${record.operatorName}).`;
-
-			assert.ok(protocolEntry.includes("СанПиН 3.3686-21"));
-			assert.ok(protocolEntry.includes("KB2608260001"));
-			assert.ok(protocolEntry.includes("Набор терапевтический"));
-			assert.ok(protocolEntry.includes("Смирнова А.В."));
+		it("Формирует нормативную запись крафт-пакета и этикетку стерилизации", () => {
+			const record = createStandardTrayKraftPackageRecord("therapy", "Смирнова А.В.");
+			assert.equal(record.status, "sterile_valid");
+			assert.equal(record.daysLifespan, 50);
+			assert.equal(record.operatorName, "Смирнова А.В.");
+			const dmPayload = formatKraftDataMatrixPayload(record);
+			assert.equal(dmPayload.includes(record.batchId), true);
+			const stickerHtml = generateThermalStickerHtml(record);
+			assert.equal(stickerHtml.includes(record.barcode128), true);
+			assert.equal(stickerHtml.includes(record.toolSetNameRu), true);
 		});
 	});
 
@@ -117,21 +88,21 @@ describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", ()
 	// 2. STEP-BY-STEP PATIENT BOOKING WIZARD
 	// ========================================================================
 	describe("2. Пошаговый мастер записи пациента (Step-by-Step Wizard)", () => {
-		it("Содержит понятный каталог частых стоматологических услуг с иконками", () => {
-			assert.ok(COMMON_DENTAL_SERVICES.length >= 6);
+		it("Содержит понятный каталог частых причин стоматологического приёма", () => {
+			assert.equal(QUICK_APPOINTMENT_REASONS.length >= 6, true);
 
-			const citoService = COMMON_DENTAL_SERVICES.find((s) => s.id === "cito");
+			const citoService = QUICK_APPOINTMENT_REASONS.find((s) => s.label === "Острая боль");
 			assert.ok(citoService);
-			assert.equal(citoService?.durationMin, 20);
-			assert.ok(citoService?.titleRu.includes("Острая боль"));
+			assert.equal(citoService.durationMinutes, 30);
+			assert.equal(citoService.tone, "emergency");
 
-			const cariesService = COMMON_DENTAL_SERVICES.find((s) => s.id === "caries");
+			const cariesService = QUICK_APPOINTMENT_REASONS.find((s) => s.label === "Лечение");
 			assert.ok(cariesService);
-			assert.equal(cariesService?.durationMin, 45);
+			assert.equal(cariesService.durationMinutes, 60);
 		});
 
 		it("Проверяет накладки и конфликты расписания при записи через мастера", () => {
-			const existingAppointments = [
+			const existingAppointments: Appointment[] = [
 				{
 					id: "app-1",
 					patientId: "pat-1",
@@ -139,7 +110,10 @@ describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", ()
 					chairId: "chair-1",
 					startsAt: "2026-08-26T10:00:00.000Z",
 					endsAt: "2026-08-26T11:00:00.000Z",
-					status: "confirmed" as const,
+					status: "confirmed",
+					reason: "Плановое лечение",
+					createdAt: "2026-08-26T08:00:00.000Z",
+					updatedAt: "2026-08-26T08:00:00.000Z",
 				},
 			];
 
@@ -152,16 +126,41 @@ describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", ()
 			};
 
 			const collision = checkAppointmentResourceCollision(
-				// biome-ignore lint/suspicious/noExplicitAny: test payload
-				overlappingDraft as any,
-				// biome-ignore lint/suspicious/noExplicitAny: test payload
-				existingAppointments as any,
+				overlappingDraft,
+				existingAppointments,
 				{
-					staff: [{ id: "doc-1", fullName: "Д-р Кузнецов", role: "doctor", active: true }],
-					chairs: [{ id: "chair-1", name: "Кресло 1", active: true }],
-					patients: [{ id: "pat-1", fullName: "Иванов И.И.", status: "active" }],
+					staff: [
+						{
+							id: "doc-1",
+							fullName: "Д-р Кузнецов",
+							role: "doctor",
+							active: true,
+							canPerformTreatment: true,
+							createdAt: "2026-01-01T00:00:00.000Z",
+							updatedAt: "2026-01-01T00:00:00.000Z",
+						},
+					],
+					chairs: [
+						{
+							id: "chair-1",
+							name: "Кресло 1",
+							active: true,
+							createdAt: "2026-01-01T00:00:00.000Z",
+							updatedAt: "2026-01-01T00:00:00.000Z",
+						},
+					],
+					patients: [
+						{
+							id: "pat-1",
+							fullName: "Иванов И.И.",
+							birthDate: "1990-01-01",
+							phone: "+79991112233",
+							createdAt: "2026-01-01T00:00:00.000Z",
+							updatedAt: "2026-01-01T00:00:00.000Z",
+						},
+					],
 					formatTimeFn: (iso) => iso.slice(11, 16),
-				} as never,
+				},
 			);
 
 			assert.equal(collision.hasCollision, true);

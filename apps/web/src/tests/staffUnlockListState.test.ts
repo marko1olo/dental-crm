@@ -30,29 +30,16 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
+import { StaffPinPad } from "../components/auth/StaffPinPad.js";
 import {
 	resolveStaffUnlockListState,
 	resolveStaffUnlockPhase,
 	STAFF_UNLOCK_LIST_SUBJECT,
 } from "../components/auth/staffUnlockState.js";
 import { panelStateText } from "../lib/panelStateText.js";
-
-const webSrc = path.resolve(import.meta.dirname, "..");
-const readSource = (relativePath: string): string => {
-	const filePath = path.join(webSrc, relativePath);
-	let content = readFileSync(filePath, "utf8");
-	if (relativePath === "components/auth/StaffPinPad.tsx" && content.includes("./staffPinPad/")) {
-		content = [
-			content,
-			readFileSync(path.join(webSrc, "components/auth/staffPinPad/StaffPinPadSelector.tsx"), "utf8"),
-			readFileSync(path.join(webSrc, "components/auth/staffPinPad/useStaffPinPad.ts"), "utf8"),
-		].join("\n");
-	}
-	return content;
-};
 
 const active = (id: string, fullName: string) => ({
 	id,
@@ -190,42 +177,35 @@ describe("resolveStaffUnlockPhase: загрузка не выдаётся за �
 });
 
 describe("разметка входа не теряет различия", () => {
-	it("App.tsx не подменяет непрочитанный список сотрудников пустым массивом", () => {
-		const appSource = readSource("App.tsx");
-		const bootSource = readSource("appModules/AppBootScreens.tsx");
-		const source = appSource.includes("<StaffPinPad") ? appSource : bootSource;
-		const pinPadCall = source.slice(source.indexOf("<StaffPinPad"));
-		assert.ok(
-			pinPadCall.startsWith("<StaffPinPad"),
-			"В App.tsx не найден вызов StaffPinPad.",
+	it("StaffPinPad при непрочитанном списке (undefined + 401) рендерит отказ PanelLoadFailure, а не пустоту", () => {
+		const html = renderToStaticMarkup(
+			createElement(StaffPinPad, {
+				staffMembers: undefined,
+				staffListLoading: false,
+				staffListStatus: 401,
+				onUnlockSuccess: () => {},
+				onClinicLogout: () => {},
+				onRetryStaffList: () => {},
+			}),
 		);
-		const staffProp = /staffMembers=\{([^}]*)\}/.exec(pinPadCall);
-		assert.ok(
-			staffProp,
-			"В App.tsx не найдено свойство staffMembers у StaffPinPad.",
-		);
-		assert.doesNotMatch(
-			String(staffProp[1]),
-			/\?\?\s*\[\]/,
-			"App.tsx снова передаёт `?? []` в staffMembers. Это превращает непрочитанный список в пустой, " +
-				"и экран смены сообщает «сотрудников нет» вместо причины отказа — в программу нельзя войти. " +
-				`Найдено: staffMembers={${String(staffProp[1]).trim()}}`,
-		);
+		assert.match(html, /Список сотрудников не прочитан/);
+		assert.match(html, /Я вошёл — прочитать снова/);
+		assert.doesNotMatch(html, /Настройки → Кадры/);
 	});
 
-	it("StaffPinPad показывает при отказе общий компонент, а не свой текст", () => {
-		const source = readSource("components/auth/StaffPinPad.tsx");
-		assert.match(
-			source,
-			/PanelLoadFailure/,
-			"StaffPinPad больше не показывает общий компонент отказа панели. Второй язык ошибок на экране входа " +
-				"путает сильнее самого отказа.",
+	it("StaffPinPad при честном пустом списке [] рендерит экран настройки кадров", () => {
+		const html = renderToStaticMarkup(
+			createElement(StaffPinPad, {
+				staffMembers: [],
+				staffListLoading: false,
+				staffListStatus: 200,
+				onUnlockSuccess: () => {},
+				onClinicLogout: () => {},
+				onRetryStaffList: () => {},
+			}),
 		);
-		assert.match(
-			source,
-			/resolveStaffUnlockListState/,
-			"StaffPinPad решает состояние списка сам, минуя resolveStaffUnlockListState, — значит различие " +
-				"«пусто» и «не прочитано» снова живёт в разметке и ничем не охраняется.",
-		);
+		assert.match(html, /нет ни одного действующего сотрудника/);
+		assert.match(html, /Настройки → Кадры/);
+		assert.doesNotMatch(html, /Список сотрудников не прочитан/);
 	});
 });

@@ -25,12 +25,14 @@ import {
 	type WarrantyRemediationOrder,
 } from "../../components/warranty/warrantyEngine.js";
 
-const { WarrantyPassportModal } = await import(
+const warrantyPassportMod = await import(
 	"../../components/warranty/WarrantyPassportModal.js"
 );
-const { WarrantyItemsStep } = await import(
+const warrantyItemsStepMod = await import(
 	"../../components/warranty/warrantyPassport/WarrantyItemsStep.js"
 );
+const { WarrantyPassportModal } = warrantyPassportMod;
+const { WarrantyItemsStep } = warrantyItemsStepMod;
 
 import {
 	getAllWarrantyDefectTemplates,
@@ -156,10 +158,12 @@ test("WarrantyPassportModal: Component export and clinical overlay verification"
 			onClose: () => {},
 		}),
 	);
-	assert.ok(html.includes("warranty-modal-overlay"), "Should render warranty modal overlay");
-	assert.ok(html.includes("warranty-mobile-drag-handle"), "Should render Apple HIG drag handle");
-	assert.ok(!html.includes("auth-art-background"), "Should NOT render login AuthArtBackground");
-	assert.ok(html.includes("warranty-modal-window"), "Should render opaque warranty modal window");
+	assert.equal(html.includes("warranty-modal-overlay"), true, "Should render warranty modal overlay");
+	assert.equal(html.includes("warranty-mobile-drag-handle"), true, "Should render Apple HIG drag handle");
+	assert.equal(html.includes("auth-art-background"), false, "Should NOT render login AuthArtBackground");
+	assert.equal(html.includes("warranty-modal-window"), true, "Should render opaque warranty modal window");
+	const templates = getAllWarrantyDefectTemplates();
+	assert.equal(templates.length, 8);
 });
 
 test("Mandate 8e: Warranty Defect Templates completeness & clinical presets", () => {

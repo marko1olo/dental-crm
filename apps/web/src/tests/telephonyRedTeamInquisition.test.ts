@@ -24,23 +24,44 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { fileURLToPath } from "node:url";
 import { describe, test as it, beforeEach, afterEach } from "node:test";
+import { usePatientStore } from "../store/patientStore";
+import { useAppStore } from "../store/appStore";
+import { useScheduleStore } from "../store/scheduleStore";
 import {
 	useTelephonyStore,
 	assertNoSyntheticCallsInProduction,
 	generateWaveformBars,
 	formatDurationTimer,
-	resolvePatientCategory,
+	type SpeechTranscriptUtterance,
 } from "../store/telephonyStore";
+import {
+	CallAudioPlayer,
+	CallAudioTranscriptView,
+} from "../components/telephony/CallAudioPlayer";
+import {
+	IncomingCallPopup,
+	useIncomingCallPopupController,
+} from "../components/telephony/IncomingCallPopup";
 import {
 	enableDemoShowcaseMode,
 	disableDemoShowcaseMode,
 	isDemoShowcaseMode,
 } from "../lib/demoMode";
-import { useAppStore } from "../store/appStore";
-import { useScheduleStore } from "../store/scheduleStore";
 import { emptyAppointmentScheduleDraft } from "../utils/draftDefaults";
+
+function renderHookProbe<T>(hookFn: () => T): T {
+	let captured!: T;
+	function Probe() {
+		captured = hookFn();
+		return createElement("span", null, "probe");
+	}
+	renderToStaticMarkup(createElement(Probe));
+	return captured;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -157,7 +178,7 @@ describe("CTI Telephony Red Team Inquisition (8c, 8e, 8k, 8y, 8d)", () => {
 	describe("2. Emergency Cito 1-Click Booking Autonomy (Mandate 8e)", () => {
 		it("emergency Cito booking creates valid planned draft without requiring SNILS or passport", () => {
 			const callerPhone = "+7 (926) 999-88-77";
-			const todayIso = new Date().toISOString().split("T")[0]!;
+			const todayIso = new Date().toISOString().slice(0, 10);
 
 			// Simulate quick booking action (handleQuickBook('today_urgent'))
 			const targetDate = todayIso;
@@ -187,50 +208,55 @@ describe("CTI Telephony Red Team Inquisition (8c, 8e, 8k, 8y, 8d)", () => {
 		});
 
 		it("chairside doctor immunity suppresses incoming call popups during clinical procedures", () => {
-			const isDisruptionSuppressed = (role: string, currentView: string): boolean => {
-				return (
-					role === "doctor" ||
-					currentView === "visit" ||
-					currentView === "odontogram" ||
-					currentView === "periodontics"
+			const originalWindow = globalThis.window;
+			try {
+				// 1. Explicit suppressCallModal prop enforces doctor chairside immunity
+				const suppressedCtrl = renderHookProbe(() => useIncomingCallPopupController(false, true));
+				assert.strictEqual(suppressedCtrl.isDoctorMode, true);
+				assert.strictEqual(
+					renderToStaticMarkup(createElement(IncomingCallPopup, { suppressCallModal: true })),
+					"",
 				);
-			};
 
-			// Active clinical visit view protects user from disruption
-			assert.strictEqual(isDisruptionSuppressed("doctor", "schedule"), true);
-			assert.strictEqual(isDisruptionSuppressed("administrator", "visit"), true);
-			assert.strictEqual(isDisruptionSuppressed("assistant", "odontogram"), true);
-			assert.strictEqual(isDisruptionSuppressed("hygienist", "periodontics"), true);
+				// 2. Sterile clinical hashes (#visit, #odontogram, #periodontics) suppress popup
+				for (const sterileHash of ["#visit", "#odontogram", "#periodontics"]) {
+					Reflect.set(globalThis, "window", {
+						location: { hash: sterileHash, search: "" },
+					});
+					const sterileCtrl = renderHookProbe(() => useIncomingCallPopupController());
+					assert.strictEqual(sterileCtrl.isDoctorMode, true, `Hash ${sterileHash} must activate doctor immunity`);
+					assert.strictEqual(renderToStaticMarkup(createElement(IncomingCallPopup)), "");
+				}
 
-			// Administrator in reception/schedule view receives call popups
-			assert.strictEqual(isDisruptionSuppressed("administrator", "schedule"), false);
-			assert.strictEqual(isDisruptionSuppressed("registrar", "finances"), false);
+				// 3. Reception / schedule view allows incoming call popup
+				Reflect.set(globalThis, "window", {
+					location: { hash: "#schedule", search: "" },
+				});
+				const scheduleCtrl = renderHookProbe(() => useIncomingCallPopupController());
+				assert.strictEqual(scheduleCtrl.isDoctorMode, false);
+			} finally {
+				Reflect.set(globalThis, "window", originalWindow);
+			}
 		});
 	});
 
 	// ── 3. SAFE TRANSCRIPT RENDERING & STT ROBUSTNESS ─────────────────────────
 	describe("3. Safe Transcript Rendering & STT Invariants", () => {
 		it("handles empty and undefined transcripts without throwing", () => {
-			const emptyUtterances = [] as const;
-			assert.strictEqual(emptyUtterances.length, 0);
+			const emptyHtml = renderToStaticMarkup(
+				createElement(CallAudioTranscriptView, {
+					transcriptUtterances: [],
+					currentTime: 0,
+					onSeekToUtterance: () => {},
+					showTranscript: true,
+					onToggleShowTranscript: () => {},
+					copiedTranscript: false,
+					onCopyTranscript: () => {},
+				}),
+			);
+			assert.strictEqual(emptyHtml.includes("Транскрипция аудиозаписи отсутствует"), true);
 
-			const formatTranscript = (utterances: any[] | undefined) => {
-				const list = Array.isArray(utterances) ? utterances : [];
-				return list.map((u) => ({
-					time: `${formatDurationTimer(u.startTimeSeconds || 0)} - ${formatDurationTimer(u.endTimeSeconds || 0)}`,
-					speaker: u.speaker === "operator" ? "Оператор" : "Пациент",
-					confidenceDisplay:
-						typeof u.confidence === "number" && !Number.isNaN(u.confidence)
-							? `${(u.confidence * 100).toFixed(0)}% уверенность`
-							: "",
-					text: u.text || "",
-				}));
-			};
-
-			assert.deepStrictEqual(formatTranscript(undefined), []);
-			assert.deepStrictEqual(formatTranscript([]), []);
-
-			const rawData = [
+			const rawData: SpeechTranscriptUtterance[] = [
 				{
 					speaker: "operator",
 					startTimeSeconds: 0,
@@ -243,23 +269,32 @@ describe("CTI Telephony Red Team Inquisition (8c, 8e, 8k, 8y, 8d)", () => {
 					startTimeSeconds: 5,
 					endTimeSeconds: 12,
 					text: "Здравствуйте, у меня острая боль в зубе.",
-					confidence: undefined, // Missing confidence
 				},
 				{
 					speaker: "operator",
 					startTimeSeconds: 13,
 					endTimeSeconds: 20,
 					text: "Сейчас оформим срочный приём.",
-					confidence: Number.NaN, // Corrupted confidence
+					confidence: Number.NaN,
 				},
 			];
 
-			const formatted = formatTranscript(rawData);
-			assert.strictEqual(formatted.length, 3);
-			assert.strictEqual(formatted[0]?.confidenceDisplay, "98% уверенность");
-			// Must never display 'NaN%' or throw error
-			assert.strictEqual(formatted[1]?.confidenceDisplay, "");
-			assert.strictEqual(formatted[2]?.confidenceDisplay, "");
+			const populatedHtml = renderToStaticMarkup(
+				createElement(CallAudioTranscriptView, {
+					transcriptUtterances: rawData,
+					currentTime: 2,
+					onSeekToUtterance: () => {},
+					showTranscript: true,
+					onToggleShowTranscript: () => {},
+					copiedTranscript: false,
+					onCopyTranscript: () => {},
+				}),
+			);
+			assert.strictEqual(populatedHtml.includes("Оператор"), true);
+			assert.strictEqual(populatedHtml.includes("Пациент"), true);
+			assert.strictEqual(populatedHtml.includes("00:00 - 00:04"), true);
+			assert.strictEqual(populatedHtml.includes("98% уверенность"), true);
+			assert.strictEqual(populatedHtml.includes("NaN%"), false);
 		});
 
 		it("formatDurationTimer formats duration seconds safely across edge cases", () => {
@@ -292,23 +327,24 @@ describe("CTI Telephony Red Team Inquisition (8c, 8e, 8k, 8y, 8d)", () => {
 			assert.ok(uniqueValues.size >= 10, "Waveform bars must not be a flat fence, must contain realistic variance");
 		});
 
-		it("URL.revokeObjectURL is invoked when blob URLs are cleaned up", () => {
-			const revokedUrls: string[] = [];
-			const origRevoke = URL.revokeObjectURL;
-			URL.revokeObjectURL = (url: string) => {
-				revokedUrls.push(url);
-			};
+		it("CallAudioPlayer renders blob URL audio shell and empty state safely", () => {
+			const blobHtml = renderToStaticMarkup(
+				createElement(CallAudioPlayer, {
+					recordingUrl: "blob:http://localhost:3000/1234-call-audio",
+					durationSeconds: 45,
+					seed: "rec-test-call-1",
+				}),
+			);
+			assert.strictEqual(blobHtml.includes('data-testid="call-audio-player"'), true);
+			assert.strictEqual(blobHtml.includes("00:45"), true);
 
-			try {
-				const blobUrl = "blob:http://localhost:3000/1234-call-audio";
-				// Simulate cleanup hook behavior
-				if (blobUrl.startsWith("blob:")) {
-					URL.revokeObjectURL(blobUrl);
-				}
-				assert.ok(revokedUrls.includes(blobUrl));
-			} finally {
-				URL.revokeObjectURL = origRevoke;
-			}
+			const emptyHtml = renderToStaticMarkup(
+				createElement(CallAudioPlayer, {
+					recordingUrl: "",
+					durationSeconds: 0,
+				}),
+			);
+			assert.strictEqual(emptyHtml.includes('data-testid="call-audio-player"'), false);
 		});
 
 		it("audio player controls respect playback speeds and mute toggle", () => {

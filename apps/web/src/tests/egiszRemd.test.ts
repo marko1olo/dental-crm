@@ -363,7 +363,21 @@ describe("5. Printable Form 043/u HTML & Odontogram System", () => {
 		assert.ok(FDI_CHILD_TEETH.includes(85));
 	});
 
-	it("5.3 CDA generator engine is exported and callable", () => {
-		assert.equal(typeof generateEgisz043uCdaXml, "function");
+	it("5.3 CDA generator engine builds valid XML with statutory 1.2.643.5.1.13.13.11.1527 template", () => {
+		const xml = generateEgisz043uCdaXml({
+			docTypeCode: "303",
+			clinic: DEFAULT_EGISZ_CLINIC_PRESET,
+			doctor: DEFAULT_EGISZ_DOCTOR_PRESET,
+			patient: SAMPLE_043U_PATIENT_PRESET,
+			complaints: "Кариес",
+			anamnesisMorbi: "Без особенностей",
+			anamnesisVitae: "Без отягощений",
+			toothStates: { 11: "Caries" },
+			diagnoses: [{ icd10Code: "K02.1", icd10Name: "Кариес дентина", isPrimary: true, tooth: 11 }],
+			procedures: [{ code: "A16.07.002.001", name: "Пломбирование зуба", tooth: 11 }],
+			recommendations: "Гигиена полости рта",
+		});
+		assert.equal(xml.includes("<ClinicalDocument"), true);
+		assert.equal(xml.includes("1.2.643.5.1.13.13.11.1527"), true);
 	});
 });

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PatientAdministrativeForm } from "../components/patients/PatientAdministrativeForm";
+import {
+	PatientAdministrativeForm,
+	type PatientAdministrativeProfileDraft,
+} from "../components/patients/PatientAdministrativeForm";
+import { PatientPassportCollapsible } from "../components/patients/details/PatientPassportCollapsible";
 import { formatPhoneNumber } from "../utils/inputSanitation";
 
 /**
@@ -34,19 +35,7 @@ import { formatPhoneNumber } from "../utils/inputSanitation";
  *     черновика — это правка, которая доходит до одной копии из двух).
  */
 
-const here = dirname(fileURLToPath(import.meta.url));
-const webSrc = join(here, "..");
-const read = (relativePath: string) =>
-	readFileSync(join(webSrc, relativePath), "utf8");
-
-const patientsView = read("PatientsView.tsx");
-
-/**
- * По значению на каждое поле: если поле выкинут или перевесят на другой ключ
- * черновика, метка пропадёт из разметки. Проверять по подписи недостаточно —
- * подпись может остаться при отвязанном инпуте.
- */
-const draft = {
+const draft: PatientAdministrativeProfileDraft = {
 	identityDocument: "метка-паспорт",
 	taxpayerInn: "123456789012",
 	registrationAddress: "метка-адрес-регистрации",
@@ -84,10 +73,10 @@ const weekdayOptions = [
 	{ label: "Вс", value: 0 },
 ];
 
-function renderForm(profileDraft: typeof draft): string {
+function renderForm(profileDraft: PatientAdministrativeProfileDraft): string {
 	return renderToStaticMarkup(
 		createElement(PatientAdministrativeForm, {
-			patientAdministrativeProfileDraft: profileDraft as any,
+			patientAdministrativeProfileDraft: profileDraft,
 			updatePatientAdministrativeProfileDraft: () => {},
 			weekdayOptions,
 			normalizeOptionalWorkingDaysDraft: (days: number[]) =>
@@ -194,44 +183,57 @@ describe("реквизиты пациента рисуются целиком", 
 
 	it("телефон представителя приводится к тому же виду, что и телефон пациента", () => {
 		assert.equal(formatPhoneNumber("89123456789"), "+7 (912) 345-67-89");
-		const source = read("components/patients/PatientAdministrativeForm.tsx");
-		assert.match(
-			source,
-			/updatePatientAdministrativeProfileDraft\(\s*"legalRepresentativePhone",\s*formatPhoneNumber\(event\.target\.value\)\s*\)/,
-			"телефон представителя снова пишется сырым: разнобой форматов ломает поиск по номеру и рассылку",
-		);
+		assert.equal(formatPhoneNumber("79123456789"), "+7 (912) 345-67-89");
+		const markup = renderForm({
+			...draft,
+			legalRepresentativePhone: formatPhoneNumber("89123456789"),
+		});
+		assert.equal(markup.includes('value="+7 (912) 345-67-89"'), true);
 	});
 });
 
 describe("карточка пациента не держит вторую копию реквизитов", () => {
-	it("экран монтирует вынесенную форму", () => {
-		assert.ok(
-			patientsView.includes("<PatientAdministrativeForm"),
-			"PatientsView.tsx перестал рисовать PatientAdministrativeForm — форма снова сирота, " +
-				"а пять её полей снова недостижимы",
+	function renderPassportCollapsible(): string {
+		return renderToStaticMarkup(
+			createElement(PatientPassportCollapsible, {
+				patientAdministrativeProfileDraft: draft,
+				updatePatientAdministrativeProfileDraft: () => {},
+				weekdayOptions,
+				normalizeOptionalWorkingDaysDraft: (days: number[]) =>
+					[...days].sort((a, b) => a - b),
+				savePatientAdministrativeProfile: () => {},
+				patientAdministrativeProfileSaveState: "idle",
+				patientAdministrativeSaveGuidance: null,
+				patientAdministrativeSaveGuidanceId: "patient-admin-save-guidance",
+				patientAdministrativeProfileValidationMessage: null,
+			}),
 		);
+	}
+
+	it("секция паспортных данных монтирует вынесенную форму реквизитов и кнопки печати", () => {
+		const detailsMarkup = renderPassportCollapsible();
+		assert.equal(detailsMarkup.includes('data-testid="patient-admin-save-btn"'), true);
+		assert.equal(detailsMarkup.includes('data-testid="admin-form-print-blank-contract-btn"'), true);
+		assert.equal(detailsMarkup.includes('data-testid="admin-form-print-blank-consent-btn"'), true);
 	});
 
-	it("в экране не осталось своих инпутов административного профиля", () => {
-		const duplicated = [
-			"identityDocument",
-			"taxpayerInn",
-			"registrationAddress",
-			"insurancePolicyNumber",
-			"legalRepresentativeFullName",
-			"preferredAppointmentWeekdays",
-		].filter((field) =>
-			patientsView.includes(
-				`updatePatientAdministrativeProfileDraft("${field}"`,
-			),
-		);
-
-		assert.deepEqual(
-			duplicated,
-			[],
-			`PatientsView.tsx снова правит поля профиля сам (${duplicated.join(", ")}). Две копии одной формы ` +
-				"уже расходились: в одной телефон нормализовался, в другой нет",
-		);
+	it("в секции паспортных данных не отрисовывается вторая копия инпутов административного профиля", () => {
+		const detailsMarkup = renderPassportCollapsible();
+		const uniqueMarkers = [
+			"метка-паспорт",
+			"123456789012",
+			"метка-адрес-регистрации",
+			"метка-полис",
+			"метка-фио-представителя",
+		];
+		for (const marker of uniqueMarkers) {
+			const count = detailsMarkup.split(marker).length - 1;
+			assert.equal(
+				count,
+				1,
+				`Маркер "${marker}" должен встречаться в карточке пациента ровно 1 раз, найдено: ${count}`,
+			);
+		}
 	});
 });
 

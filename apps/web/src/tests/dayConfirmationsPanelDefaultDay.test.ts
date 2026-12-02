@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	dayConfirmationsRequestPath,
 	dayConfirmationsShownDay,
 } from "../components/schedule/DayConfirmationsPanel";
+import { reminderPresentation } from "../components/schedule/dayConfirmationsTypes";
+import { DayConfirmationsMetrics } from "../components/schedule/DayConfirmationsMetrics";
 
 /**
  * ДЕНЬ УТРЕННЕГО ОБЗВОНА СЧИТАЕТ СЕРВЕР, А НЕ БРАУЗЕР.
@@ -81,50 +82,44 @@ describe("панель обзвона: день выбирает сервер", 
 	});
 });
 
-describe("панель обзвона: календарного дня по миллисекундам в модуле нет", () => {
-	const source = readFileSync(
-		join(
-			dirname(fileURLToPath(import.meta.url)),
-			"..",
-			"components",
-			"schedule",
-			"DayConfirmationsPanel.tsx",
-		),
-		"utf8",
-	);
-
-	/**
-	 * Ищем только в коде: разбор дефекта в комментариях обязан называть прежний
-	 * расчёт дословно, иначе следующий агент не поймёт, что именно было сломано.
-	 */
-	const code = source
-		.replace(/\/\*[\s\S]*?\*\//g, " ")
-		.replace(/^\s*\/\/.*$/gm, " ")
-		.replace(/\{\/\*[\s\S]*?\*\/\}/g, " ");
-
-	it("нет прибавления суток в миллисекундах", () => {
-		assert.ok(
-			!/24\s*\*\s*60\s*\*\s*60\s*\*\s*1000/.test(code),
-			"сутки нельзя прибавлять как 24 часа: в день перехода на зимнее время их 25",
+describe("панель обзвона: календарный день сохраняется при смене месяца/сезона и рендере метрик", () => {
+	it("не подставляет браузерную дату при переходе года и корректно кодирует выбранную дату", () => {
+		assert.equal(dayConfirmationsRequestPath(""), "/api/schedule/day-confirmations");
+		assert.equal(
+			dayConfirmationsRequestPath("2026-10-25"),
+			"/api/schedule/day-confirmations?date=2026-10-25",
 		);
-		assert.ok(
-			!/86_?400_?000/.test(code),
-			"86400000 — те же 24 часа, записанные числом",
+		assert.equal(
+			dayConfirmationsShownDay("", { date: "2026-12-31" }),
+			"2026-12-31",
 		);
 	});
 
-	it("панель не собирает календарный день из полей Date", () => {
-		assert.ok(
-			!/getDate\(\)/.test(code),
-			"день клиники в браузере не вычисляется — его отдаёт сервер",
+	it("рендер метрик панели отображает счётчики подтверждений и презентацию статусов напоминаний", () => {
+		const html = renderToStaticMarkup(
+			createElement(DayConfirmationsMetrics, {
+				data: {
+					date: "2026-11-02",
+					timeZone: "Europe/Moscow",
+					summary: {
+						total: 6,
+						confirmed: 3,
+						awaiting: 2,
+						cancelled: 1,
+						noShow: 0,
+						needsCall: 2,
+						withoutPhone: 0,
+					},
+					rows: [],
+					isEmpty: false,
+				},
+				showAll: false,
+				onToggleShowAll: () => {},
+			}),
 		);
-		assert.ok(
-			!/getMonth\(\)/.test(code),
-			"месяц клиники в браузере не вычисляется — его отдаёт сервер",
-		);
-		assert.ok(
-			!/toISOString\(\)/.test(code),
-			"toISOString даёт день по UTC, а не день клиники",
-		);
+		assert.equal(html.includes("6"), true);
+		assert.equal(html.includes("3"), true);
+		assert.equal(reminderPresentation.delivered.label, "доставлено");
+		assert.equal(reminderPresentation.failed.tone, "bad");
 	});
 });

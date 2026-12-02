@@ -17,11 +17,16 @@ import {
 	type ParsedKraftBarcode,
 } from "@dental/shared";
 import {
-	STERILIZATION_KRAFT_TECH_MAP,
-	ALL_PROCEDURE_TECH_MAPS,
 	calculateTotalDeductionCostKopecks,
+	ALL_PROCEDURE_TECH_MAPS,
 } from "../components/inventory/inventoryMath";
-import { SAMPLE_TEST_BARCODES } from "../components/sanpin/sterilization/sterilizationPresets";
+import { validateSterilizationCycle } from "../components/sanpin/sterilization/cycleValidationRules";
+import { createDailyShiftCycles } from "../components/sanpin/sterilization/generators/dailyShiftCycles";
+import {
+	createQuickDailyShiftAutoclaveCycles,
+	SAMPLE_TEST_BARCODES,
+} from "../components/sanpin/sterilization/sterilizationPresets";
+import { generateTherapySoap } from "../lib/clinicalProtocols";
 
 describe("Sterilization Protocol & Doctor Autonomy (Mandates 8e, 8v, 8x, 8ap)", () => {
 	describe("1. Kraft Package Barcode Parsing & Expiration Validation", () => {
@@ -72,11 +77,20 @@ describe("Sterilization Protocol & Doctor Autonomy (Mandates 8e, 8v, 8x, 8ap)", 
 
 	describe("2. Treatment Diary Clinical Purity & Autonomy (Mandates 8e, 8x)", () => {
 		it("confirms clinical diary preserves pure SOAP protocol without mandatory sterilization clutter", () => {
-			const initialTreatment = "Препарирование кариозной полости зуба 4.6. Медикаментозная обработка.";
-			// Дневник врача — это клинический протокол SOAP, а не рапорт Роспотребнадзора (Мандаты 8e, 8x)
-			// Инструменты в DENTE стерильны по умолчанию согласно санитарному статусу клиники
-			assert.ok(initialTreatment.includes("Препарирование"));
-			assert.ok(!initialTreatment.includes("СанПиН"));
+			const soap = generateTherapySoap({
+				toothNumber: 46,
+				state: "caries",
+				surfaces: ["O"],
+			});
+			assert.notEqual(soap, null);
+			if (!soap) return;
+
+			assert.equal(soap.diagnosisIcd10, "K02.1");
+			assert.equal(soap.toothNumber, 46);
+			assert.equal(soap.treatmentDescription.includes("Препарирование кариозной полости зуба 46"), true);
+			assert.equal(soap.treatmentDescription.includes("СанПиН"), false);
+			assert.equal(soap.treatmentDescription.includes("крафт-пакет"), false);
+			assert.equal(soap.treatmentDescription.includes("автоклав"), false);
 		});
 
 		it("confirms sterilization diary record format is available independently for sanitary registry", () => {
@@ -132,18 +146,33 @@ describe("Sterilization Protocol & Doctor Autonomy (Mandates 8e, 8v, 8x, 8ap)", 
 
 	describe("5. Doctor Autonomy (Mandates 8e, 8v): Absolute Freedom from Chairside Barcode Pouch Scanning", () => {
 		it("confirms doctor chairside workflow does NOT force per-item pouch scanning", () => {
-			// Врач у кресла лечит зубы, а не пикает сканером каждый ватный валик и крафт-пакет
-			// Инструменты признаются стерильными по умолчанию партией из автоклава
-			const batchRecord = {
-				isBatchApproved: true,
-				autoclaveRegime: "134C_5min",
-				chemicalIndicatorClass: 5,
-				presumptionOfSterility: true,
-				chairsideScanningRequired: false,
-			};
-			assert.equal(batchRecord.presumptionOfSterility, true);
-			assert.equal(batchRecord.isBatchApproved, true);
-			assert.equal(batchRecord.chairsideScanningRequired, false);
+			const shiftCycles = createDailyShiftCycles("2026-08-27", "Смирнова А.В.");
+			assert.equal(shiftCycles.length, 3);
+
+			const totalPacks = shiftCycles.reduce((acc, c) => acc + c.packsCount, 0);
+			assert.equal(totalPacks, 38);
+
+			for (const cycle of shiftCycles) {
+				assert.equal(cycle.cycleStatus, "passed");
+				assert.equal(cycle.areAllIndicatorsPassed, true);
+				const validation = validateSterilizationCycle({
+					regimeId: cycle.regimeId,
+					actualTemperatureCelsius: cycle.actualTemperatureCelsius,
+					actualPressureBar: cycle.actualPressureBar,
+					actualExposureMinutes: cycle.actualExposureMinutes,
+					chamberPoints: cycle.chamberPoints,
+				});
+				assert.equal(validation.isValid, true);
+				assert.equal(validation.isTempCompliant, true);
+				assert.equal(validation.isPressureCompliant, true);
+				assert.equal(validation.isTimeCompliant, true);
+				assert.equal(validation.areIndicatorsCompliant, true);
+				assert.deepEqual(validation.failureReasons, []);
+			}
+
+			const quickBatch = createQuickDailyShiftAutoclaveCycles(3, "Смирнова А.В.");
+			assert.equal(quickBatch.length, 3);
+			assert.equal(quickBatch.every((c) => c.cycleNumber >= 1 && c.operatorName === "Смирнова А.В."), true);
 		});
 	});
 });

@@ -62,11 +62,15 @@ describe("lowSpecHddOptimizer — Детекция слабых устройст
 		setForcedLowSpecMode(null);
 	});
 
-	it("возвращает корректную структуру getDeviceCapabilities", () => {
+	it("возвращает корректную структуру getDeviceCapabilities и реагирует на форсирование Low-Spec", () => {
 		const caps = getDeviceCapabilities();
 		assert.strictEqual(typeof caps.isLowSpec, "boolean");
-		assert.strictEqual(typeof caps.hardwareConcurrency, "number");
+		assert.strictEqual(caps.hardwareConcurrency >= 0, true);
 		assert.strictEqual(typeof caps.isSaveData, "boolean");
+
+		setForcedLowSpecMode(true);
+		assert.strictEqual(isLowSpecDevice(), true);
+		setForcedLowSpecMode(null);
 	});
 });
 

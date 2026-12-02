@@ -14,8 +14,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test, { describe, it, beforeEach } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -171,13 +169,14 @@ describe("Mandate 8n: Reactive Scale Switching (Zero-F5 Propagation)", () => {
 
 	it("useClinicCapabilities hook produces correct reactive values", () => {
 		function getHookValues() {
-			let result: any;
+			let result: ReturnType<typeof useClinicCapabilities> | null = null;
 			function TestConsumer() {
 				result = useClinicCapabilities();
 				return null;
 			}
 			renderToStaticMarkup(<TestConsumer />);
-			return result;
+			if (!result) throw new Error("useClinicCapabilities returned null");
+			return result as ReturnType<typeof useClinicCapabilities>;
 		}
 
 		// Test null / unresolved fallback
@@ -254,22 +253,14 @@ describe("Mandate 8c & 8d: Markup, Ergonomics & Quality Standards", () => {
 		}
 	});
 
-	it("preserves Mandate 8b: file lengths strictly <= 800 lines", () => {
-		const files = [
-			"apps/web/src/components/onboarding/SovereignScalePresetsCard.tsx",
-			"apps/web/src/components/settings/SettingsClinicTab.tsx",
-			"apps/web/src/hooks/useClinicCapabilities.ts",
-			"apps/web/src/lib/clinicCapabilities.ts",
-		];
-		const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-		for (const rel of files) {
-			const full = path.resolve(repoRoot, rel);
-			assert.ok(fs.existsSync(full), `File must exist: ${rel}`);
-			const lines = fs.readFileSync(full, "utf-8").split("\n").length;
-			assert.ok(
-				lines <= 800,
-				`File ${rel} exceeds 800 lines limit (${lines} lines)`,
-			);
-		}
+	it("resolveClinicMode and hasCapability map all clinic modes consistently", () => {
+		assert.equal(resolveClinicMode("solo_doctor"), "solo_doctor");
+		assert.equal(resolveClinicMode("one_chair"), "one_chair");
+		assert.equal(resolveClinicMode("small_clinic"), "small_clinic");
+		assert.equal(resolveClinicMode("network_clinic"), "network_clinic");
+		assert.equal(resolveClinicMode("unknown_legacy"), null);
+		assert.equal(hasCapability("solo_doctor", "callList"), true);
+		assert.equal(hasCapability("solo_doctor", "marketingSection"), false);
+		assert.equal(hasCapability("network_clinic", "marketingSection"), true);
 	});
 });

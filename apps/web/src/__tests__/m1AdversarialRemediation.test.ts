@@ -12,6 +12,9 @@ import { useOnboardingLogic } from "../hooks/domains/useOnboardingLogic.js";
 import { logger } from "../utils/logger.js";
 import { WorkflowResponseError } from "../AppHelpers.js";
 
+import type { Dashboard, UiPreferences } from "@dental/shared";
+import type { OnboardingLogicProps } from "../hooks/domains/useOnboardingLogic.js";
+
 function renderHookProbe<T>(hookFn: () => T): T {
 	let result!: T;
 	function Probe() {
@@ -33,28 +36,32 @@ describe("Milestone M1 Adversarial Suite: browserContinuity & IndexedDB", () => 
 		// Mock a failing window.indexedDB
 		const originalWindow = globalThis.window;
 		try {
-			(globalThis as any).window = {
+			Reflect.set(globalThis, "window", {
 				indexedDB: {
 					open: () => {
 						throw new Error("QuotaExceeded or Private Browsing Access Denied");
 					},
 				},
-			};
+			});
 
 			const result = await browserIndexedDbWritable();
 			assert.equal(result, false, "Should return false when IDB open throws");
 		} finally {
-			(globalThis as any).window = originalWindow;
+			Reflect.set(globalThis, "window", originalWindow);
 		}
 	});
 
 	it("browserIndexedDbWritable handles onerror event on IDBOpenDBRequest without throwing", async () => {
 		const originalWindow = globalThis.window;
 		try {
-			(globalThis as any).window = {
+			interface MockIdbRequest {
+				onerror?: (() => void) | undefined;
+				error?: Error | undefined;
+			}
+			Reflect.set(globalThis, "window", {
 				indexedDB: {
 					open: () => {
-						const req: any = {};
+						const req: MockIdbRequest = {};
 						setTimeout(() => {
 							if (req.onerror) {
 								req.error = new Error("Blocked by security settings");
@@ -64,12 +71,12 @@ describe("Milestone M1 Adversarial Suite: browserContinuity & IndexedDB", () => 
 						return req;
 					},
 				},
-			};
+			});
 
 			const result = await browserIndexedDbWritable();
 			assert.equal(result, false, "Should resolve to false when onerror fires");
 		} finally {
-			(globalThis as any).window = originalWindow;
+			Reflect.set(globalThis, "window", originalWindow);
 		}
 	});
 
@@ -78,10 +85,14 @@ describe("Milestone M1 Adversarial Suite: browserContinuity & IndexedDB", () => 
 		let closed = false;
 		let deletedDbName = "";
 		try {
-			(globalThis as any).window = {
+			interface MockSuccessRequest {
+				onsuccess?: (() => void) | undefined;
+				result?: { close: () => void } | undefined;
+			}
+			Reflect.set(globalThis, "window", {
 				indexedDB: {
-					open: (name: string) => {
-						const req: any = {};
+					open: (_name: string) => {
+						const req: MockSuccessRequest = {};
 						setTimeout(() => {
 							req.result = {
 								close: () => {
@@ -96,23 +107,24 @@ describe("Milestone M1 Adversarial Suite: browserContinuity & IndexedDB", () => 
 						deletedDbName = name;
 					},
 				},
-			};
+			});
 
 			const result = await browserIndexedDbWritable();
 			assert.equal(result, true, "Should resolve to true on successful IDB access");
 			assert.equal(closed, true, "Database should be closed");
 			assert.equal(deletedDbName, "test-dente-db-support", "Test database should be deleted");
 		} finally {
-			(globalThis as any).window = originalWindow;
+			Reflect.set(globalThis, "window", originalWindow);
 		}
 	});
 
 	it("inspectBrowserContinuity returns status with warnings when storage is unavailable and does not throw", async () => {
 		const status = await inspectBrowserContinuity();
-		assert.ok(status.checkedAt);
-		assert.equal(typeof status.localStorageWritable, "boolean");
-		assert.equal(typeof status.indexedDbSupported, "boolean");
-		assert.ok(Array.isArray(status.warnings));
+		assert.match(status.checkedAt, /^\d{4}-\d{2}-\d{2}T/);
+		assert.equal(status.localStorageWritable, false);
+		assert.equal(status.indexedDbSupported, false);
+		assert.equal(status.warnings.includes("Локальное хранилище черновиков недоступно"), true);
+		assert.equal(status.warnings.includes("Браузер не дает сохранить аудио для отправки позже"), true);
 	});
 });
 
@@ -122,19 +134,16 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 		let errorSet: string | null = null;
 		let unlockRequired = false;
 		let unlockMessage = "";
-		let dashboardSet = null;
+		let dashboardSet: Dashboard | null = null;
 
 		const originalFetch = globalThis.fetch;
 		try {
-			globalThis.fetch = async () => {
-				return {
-					ok: false,
+			globalThis.fetch = async () =>
+				new Response(JSON.stringify({ error: "Unauthorized", message: "Сессия истекла" }), {
 					status: 401,
 					statusText: "Unauthorized",
-					json: async () => ({ error: "Unauthorized", message: "Сессия истекла" }),
-					text: async () => JSON.stringify({ error: "Unauthorized", message: "Сессия истекла" }),
-				} as any;
-			};
+					headers: { "content-type": "application/json" },
+				});
 
 			const props = {
 				authRef: {
@@ -142,7 +151,7 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 						denteClinicalReadHeaders: () => ({ Authorization: "Bearer test" }),
 					},
 				},
-				setDashboard: (d: any) => {
+				setDashboard: (d: Dashboard | null) => {
 					dashboardSet = d;
 				},
 				setAccessUnlockRequired: (req: boolean) => {
@@ -182,15 +191,12 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 
 		const originalFetch = globalThis.fetch;
 		try {
-			globalThis.fetch = async () => {
-				return {
-					ok: false,
+			globalThis.fetch = async () =>
+				new Response(JSON.stringify({ error: "Forbidden", message: "Требуется авторизация" }), {
 					status: 403,
 					statusText: "Forbidden",
-					json: async () => ({ error: "Forbidden", message: "Требуется авторизация" }),
-					text: async () => JSON.stringify({ error: "Forbidden", message: "Требуется авторизация" }),
-				} as any;
-			};
+					headers: { "content-type": "application/json" },
+				});
 
 			const props = {
 				authRef: {
@@ -236,15 +242,12 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 
 		const originalFetch = globalThis.fetch;
 		try {
-			globalThis.fetch = async () => {
-				return {
-					ok: false,
+			globalThis.fetch = async () =>
+				new Response("Database connection failed", {
 					status: 500,
 					statusText: "Internal Server Error",
-					json: async () => ({ error: "InternalServerError", message: "Database connection failed" }),
-					text: async () => "Database connection failed",
-				} as any;
-			};
+					headers: { "content-type": "text/plain" },
+				});
 
 			const props = {
 				authRef: {
@@ -257,10 +260,10 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 					unlockRequired = req;
 				},
 				setAccessUnlockMessage: () => {},
-				showToast: (msg: string, type?: any) => {
+				showToast: (msg: string, type?: string) => {
 					toastCalled = true;
 					toastMsg = msg;
-					toastType = type;
+					toastType = type ?? "";
 				},
 				setError: (err: string) => {
 					errorSet = err;
@@ -327,39 +330,38 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 	});
 
 	it("discards stale responses when multiple loadDashboard requests race", async () => {
-		let dashboardResult: any = null;
+		let dashboardResult: Dashboard | null = null;
 		let toastCount = 0;
 
 		const originalFetch = globalThis.fetch;
 		try {
-			let resolveReq1: any;
-			let resolveReq2: any;
+			let resolveReq1: () => void = () => {};
+			let resolveReq2: () => void = () => {};
 
 			let callCount = 0;
 			globalThis.fetch = (async () => {
 				callCount++;
 				if (callCount === 1) {
-					return new Promise((resolve) => {
+					return new Promise<Response>((resolve) => {
 						resolveReq1 = () =>
-							resolve({
-								ok: false,
-								status: 500,
-								statusText: "Server Error",
-								json: async () => ({}),
-								text: async () => "Stale 500 Error",
-							} as any);
-					});
-				} else {
-					return new Promise((resolve) => {
-						resolveReq2 = () =>
-							resolve({
-								ok: true,
-								status: 200,
-								json: async () => ({ clinicProfile: { clinicName: "Fresh Clinic" } }),
-							} as any);
+							resolve(
+								new Response("Stale 500 Error", {
+									status: 500,
+									statusText: "Server Error",
+								}),
+							);
 					});
 				}
-			}) as any;
+				return new Promise<Response>((resolve) => {
+					resolveReq2 = () =>
+						resolve(
+							new Response(JSON.stringify({ clinicProfile: { clinicName: "Fresh Clinic" } }), {
+								status: 200,
+								headers: { "content-type": "application/json" },
+							}),
+						);
+				});
+			}) as typeof fetch;
 
 			const props = {
 				authRef: {
@@ -367,7 +369,7 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 						denteClinicalReadHeaders: () => ({ Authorization: "Bearer test" }),
 					},
 				},
-				setDashboard: (d: any) => {
+				setDashboard: (d: Dashboard | null) => {
 					dashboardResult = d;
 				},
 				setAccessUnlockRequired: () => {},
@@ -408,16 +410,67 @@ describe("Milestone M1 Adversarial Suite: useDashboardLoaderLogic Toast & Auth R
 });
 
 describe("Milestone M1 Adversarial Suite: usePatientResource dependency & reload", () => {
-	it("exports usePatientResource function correctly", () => {
-		assert.equal(typeof usePatientResource, "function");
+	it("executes usePatientResource safely with null patientId and exposes clean initial state", () => {
+		const res = renderHookProbe(() =>
+			usePatientResource<string[]>(null, (id) => `/api/patients/${id}`, () => ({}), []),
+		);
+		assert.deepEqual(res.data, []);
+		assert.equal(res.isLoading, false);
+		assert.equal(res.error, null);
+		assert.equal(res.failureStatus, null);
+		assert.equal(typeof res.reload, "function");
 	});
 });
 
 describe("Milestone M1 Adversarial Suite: useOnboardingLogic logger integration", () => {
-	it("exports useOnboardingLogic and logger symbol resolves correctly", () => {
-		assert.equal(typeof useOnboardingLogic, "function");
-		assert.equal(typeof logger.warn, "function");
-		assert.equal(typeof logger.error, "function");
-		assert.equal(typeof logger.info, "function");
+	it("executes useOnboardingLogic and logger diagnostics without throwing", () => {
+		const defaultPrefs: UiPreferences = {
+			version: 1,
+			onboardingDismissed: false,
+			onboardingDismissedAt: null,
+			onboardingDraftMode: true,
+			savedAt: null,
+		};
+		const props: OnboardingLogicProps = {
+			clinicSettings: { saveClinicProfileIfDirty: async () => true },
+			saveOnboardingSchedulesIfDirty: async () => true,
+			telegramBotUsernameDraft: "",
+			telegramOwnBotUsernameDraft: "",
+			telegramPatientPortalBaseUrlDraft: "",
+			telegramReviewUrlDraft: "",
+			telegramMapsUrlDraft: "",
+			telegramSettingsDirty: false,
+			saveTelegramSettings: async () => true,
+			setError: () => {},
+			currentUiPreferencesInput: () => defaultPrefs,
+			uiPreferencesServerReadyRef: { current: false },
+			saveServerUiPreferences: async () => ({}),
+			pendingUiPreferencesSyncRef: { current: null },
+			setUiPreferencesSyncError: () => {},
+			showToast: () => {},
+			actionFailureToast: (m) => m,
+			uiPreferencesSyncErrorMessage: () => "err",
+			persistUiPreferences: () => true,
+			saveOnboardingDismissed: (dismissed, savedAt, draftMode) => ({
+				dismissed,
+				savedAt: savedAt ?? null,
+				draftMode: Boolean(draftMode),
+			}),
+			setCurrentView: () => {},
+			setSettingsTab: () => {},
+			currentView: "schedule",
+			settingsTab: "clinic",
+			queueUiPreferencesServerSync: () => {},
+			uiPreferencesHydrated: true,
+			loadUiPreferences: () => defaultPrefs,
+		};
+		const onboarding = renderHookProbe(() => useOnboardingLogic(props));
+		assert.equal(onboarding.onboardingReadyToFinish, true);
+		assert.equal(onboarding.onboardingDocumentsReady, true);
+		assert.equal(onboarding.onboardingStaffCreateGuidanceId, "onboarding-staff-create-guidance");
+		assert.equal(onboarding.onboardingChairCreateGuidanceId, "onboarding-chair-create-guidance");
+		assert.equal(onboarding.currentOnboardingIndex >= 0, true);
+		assert.equal(onboarding.assertOnboardingReadyForFinish(), true);
+		logger.info("[m1AdversarialRemediation] onboarding probe verified");
 	});
 });

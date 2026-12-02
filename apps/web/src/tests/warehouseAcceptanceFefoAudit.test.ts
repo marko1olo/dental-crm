@@ -9,9 +9,6 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
 	CANONICAL_5_CLINICAL_LAB_STATUSES,
@@ -47,26 +44,23 @@ import {
 	reconcileOverdraftOnReceipt,
 } from "../components/inventory/acceptanceWaybillsEngine";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const webSrcDir = path.resolve(__dirname, "..");
-
 describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => {
-	describe("1. Ликвидация дублирующей папки laboratory/ и консолидация в lab/", () => {
-		it("папка apps/web/src/components/laboratory/ физически ликвидирована", () => {
-			const duplicateDir = path.join(webSrcDir, "components", "laboratory");
-			assert.ok(
-				!fs.existsSync(duplicateDir),
-				"Дублирующая папка components/laboratory/ не должна существовать!",
-			);
+	describe("1. Каноническая архитектура статусов и конструкций ЗТЛ (components/lab/)", () => {
+		it("экспортирует 5 канонических статусов и двустороннее отображение без дублей", () => {
+			assert.equal(CANONICAL_5_CLINICAL_LAB_STATUSES.length, 5);
+			assert.equal(Object.keys(DENTAL_LAB_STATUSES).length >= 5, true);
+			assert.equal(Object.keys(DENTAL_LAB_CONSTRUCTIONS).length > 0, true);
+			for (const c of CANONICAL_5_CLINICAL_LAB_STATUSES) {
+				const mapped = mapCanonical5ToOrderStatus(c.id);
+				assert.equal(mapOrderStatusToCanonical5(mapped), c.id);
+			}
 		});
 
-		it("канонические модули ЗТЛ находятся в apps/web/src/components/lab/", () => {
-			const labDir = path.join(webSrcDir, "components", "lab");
-			assert.ok(fs.existsSync(path.join(labDir, "dentalLabOrderEngine.ts")), "dentalLabOrderEngine.ts must exist in lab/");
-			assert.ok(fs.existsSync(path.join(labDir, "DentalLabStudioModal.tsx")), "DentalLabStudioModal.tsx must exist in lab/");
-			assert.ok(fs.existsSync(path.join(labDir, "LabTrackingDrawer.tsx")), "LabTrackingDrawer.tsx must exist in lab/");
-			assert.ok(fs.existsSync(path.join(labDir, "__tests__", "dentalLabOrderEngine.test.ts")), "dentalLabOrderEngine.test.ts must exist in lab/__tests__/");
+		it("канонические переходы статусов и справочник конструкций валидны", () => {
+			const next = getNextLabStatus("sent_to_lab");
+			assert.equal(next, "in_progress");
+			assert.equal(canTransitionLabStatus("sent_to_lab", "in_progress"), true);
+			assert.equal(getNextLabStatus("delivered_to_patient"), null);
 		});
 	});
 

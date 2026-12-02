@@ -10,7 +10,7 @@ import {
 describe("Egisz Frontend Modules — Unit Tests", () => {
 	it("cleanBlankLabel formats dental blanks correctly", () => {
 		const form043 = cleanBlankLabel("043/у", "");
-		assert.equal(form043.title, "Медицинская карта стоматологического больного (043/у)");
+		assert.equal(form043.title, "Медицинская карта стоматологического пациента");
 		assert.equal(form043.subtitle, "Анамнез, дневник приёма и зубная формула");
 
 		const semd101 = cleanBlankLabel("101", "Консультация");
@@ -42,7 +42,7 @@ describe("Egisz Frontend Modules — Unit Tests", () => {
 		assert.ok(chief);
 		assert.equal(chief?.canSignDoctorUkep, true);
 		assert.equal(chief?.canSignClinicUkep, true);
-		assert.ok(chief?.defaultAllowedForms.includes("Справка 1151156"));
+		assert.equal(chief?.defaultAllowedForms.includes("Налоговая справка"), true);
 	});
 
 	it("readBlankPermissions parses valid and edge cases cleanly", () => {
@@ -73,10 +73,15 @@ describe("Egisz Frontend Modules — Unit Tests", () => {
 	});
 
 	it("TONE_STYLES supports all semantic status tones", () => {
-		assert.ok(TONE_STYLES.neutral);
-		assert.ok(TONE_STYLES.info);
-		assert.ok(TONE_STYLES.warning);
-		assert.ok(TONE_STYLES.danger);
-		assert.ok(TONE_STYLES.success);
+		const tones = ["neutral", "info", "warning", "danger", "success"] as const;
+		assert.deepEqual(Object.keys(TONE_STYLES).sort(), [...tones].sort());
+		for (const tone of tones) {
+			const style = TONE_STYLES[tone];
+			assert.equal(style.headline.includes("text-"), true, `${tone}.headline must define text utility`);
+			assert.equal(style.icon.includes("text-"), true, `${tone}.icon must define text utility`);
+		}
+		assert.equal(TONE_STYLES.info.icon.includes("--teal"), true);
+		assert.equal(TONE_STYLES.danger.icon, "text-rose-500");
+		assert.equal(TONE_STYLES.success.icon, "text-emerald-500");
 	});
 });

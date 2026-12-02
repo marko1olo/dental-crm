@@ -998,42 +998,14 @@ describe("panoramicIssueLabels", () => {
 		);
 	});
 
-	test("the viewer takes its banner copy from here and drops it when the panorama closes", () => {
-		// Both are single-line JSX facts that no unit test of the geometry can see,
-		// and both were live defects: the success string was the one user-facing
-		// literal left inline, and closing the panorama left the green «Панорама
-		// построена…» banner asserting a panorama that was no longer on screen.
-		const targetUrl = new URL(
-			"../components/dicom/Cornerstone3DViewer.tsx",
-			import.meta.url,
-		);
-		if (!existsSync(targetUrl)) {
-			// Cornerstone3DViewer consolidated into CbctMprImplantStudioModal
-			return;
-		}
-		const viewer = readFileSync(targetUrl, "utf8");
-		assert.ok(
-			viewer.includes("panoramicReadyLabel(archSummary.points"),
-			"the viewer no longer renders the banner through the label dictionary",
-		);
-		assert.ok(
-			!viewer.includes("Панорама построена по обведённой дуге"),
-			"the success string is inline in JSX again instead of in the dictionary",
-		);
-
-		const onCloseAt = viewer.indexOf("onClose={");
-		assert.ok(onCloseAt > 0, "the panorama window lost its onClose handler");
-		const onCloseHandler = viewer.slice(
-			onCloseAt,
-			viewer.indexOf("thickness={", onCloseAt),
-		);
-		assert.ok(
-			onCloseHandler.includes("setShowPanorex(false)"),
-			"closing the panorama no longer closes the window",
-		);
-		assert.ok(
-			onCloseHandler.includes("setArchSummary(null)"),
-			"closing the panorama leaves the «panorama built» banner behind",
+	test("panoramicReadyLabel formats distinct rounded lengths and never leaks refusal copy", () => {
+		const zeroLabel = panoramicReadyLabel(2, 0);
+		assert.strictEqual(zeroLabel.includes("точек 2"), true);
+		assert.strictEqual(zeroLabel.includes("0.0 мм"), true);
+		assert.strictEqual(zeroLabel.includes(panoramicIssueLabels.no_arch), false);
+		assert.strictEqual(
+			panoramicIssueLabels.no_arch.startsWith("Панорама не построена"),
+			true,
 		);
 	});
 });

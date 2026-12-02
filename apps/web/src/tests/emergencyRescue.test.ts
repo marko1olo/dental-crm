@@ -157,13 +157,13 @@ describe('Russian Dental Emergency Protocols & Resuscitation Suite', () => {
 
 		it('calculates all dosages map without exceptions', () => {
 			const allDosages = calculateAllEmergencyDosages(75, 38);
-			assert.ok(allDosages.adrenaline_epi_01);
-			assert.ok(allDosages.prednisolone_30mg);
-			assert.ok(allDosages.lipid_emulsion_20);
-			assert.ok(allDosages.nitroglycerin_sublingual);
-			assert.ok(allDosages.salbutamol_spray);
-			assert.ok(allDosages.captopril_sublingual);
-			assert.ok(allDosages.atropine_01);
+			assert.equal(allDosages.adrenaline_epi_01.calculatedDoseMg > 0, true);
+			assert.equal(allDosages.prednisolone_30mg.calculatedDoseMg > 0, true);
+			assert.equal(allDosages.lipid_emulsion_20.calculatedVolumeMl > 0, true);
+			assert.equal(allDosages.nitroglycerin_sublingual.calculatedDoseMg > 0, true);
+			assert.equal(allDosages.salbutamol_spray.calculatedDoseMg > 0, true);
+			assert.equal(allDosages.captopril_sublingual.calculatedDoseMg > 0, true);
+			assert.equal(allDosages.atropine_01.calculatedDoseMg > 0, true);
 		});
 	});
 
