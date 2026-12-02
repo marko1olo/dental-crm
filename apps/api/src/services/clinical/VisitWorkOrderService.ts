@@ -11,8 +11,8 @@
  */
 
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinicalAuditLogs,
 	serviceCatalogItems,
@@ -168,7 +168,7 @@ export class VisitWorkOrderService {
 			}
 		}
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantWriteCtx(organizationId, async (tx) => {
 			// 1. Проверка существования и доступности визита с блокировкой FOR UPDATE
 			const [visit] = await tx
 				.select({
@@ -184,6 +184,7 @@ export class VisitWorkOrderService {
 						eq(visits.organizationId, organizationId),
 					),
 				)
+				.orderBy(asc(visits.id))
 				.limit(1)
 				.for("update");
 
@@ -591,6 +592,7 @@ export class VisitWorkOrderService {
 				})
 				.from(visits)
 				.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
+				.orderBy(asc(visits.id))
 				.limit(1)
 				.for("update");
 
@@ -664,6 +666,6 @@ export class VisitWorkOrderService {
 		if (passedTx) {
 			return await executeInTx(passedTx);
 		}
-		return await withTenantCtx(organizationId, async (tx) => executeInTx(tx));
+		return await withTenantWriteCtx(organizationId, async (tx) => executeInTx(tx));
 	}
 }

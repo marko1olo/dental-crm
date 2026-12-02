@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "DENTE Backend AST Rot Ratchet (14 base rules strictly 0; 5 deep-audit migration rules only decrease toward 0).",
-  "updatedAt": "2026-12-01T19:02:58.530Z",
+  "updatedAt": "2026-12-02T11:58:35.500Z",
   "limits": {
     "tx_calls_global_db": 0,
     "network_or_sync_io_inside_tx": 0,
@@ -22,8 +22,8 @@
     "silent_limit_one_entity_fallback": 0,
     "unsealed_mutation_zod_schema": 0,
     "zero_clamp_hides_negative_balance": 0,
-    "unvalidated_req_input_cast": 108,
-    "drizzle_for_update_without_order": 239,
+    "unvalidated_req_input_cast": 85,
+    "drizzle_for_update_without_order": 212,
     "savepoint_catch_returns_ok": 2
   }
 }

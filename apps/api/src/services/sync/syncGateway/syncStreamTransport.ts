@@ -1,7 +1,9 @@
 import { type SQL, and, asc, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { z } from "zod";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
-import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	appointments,
 	patientInvoices,
@@ -16,7 +18,26 @@ import {
 import { SYNC_STREAM_CHUNK_SIZE } from "./constants.js";
 import type { SyncNodeInfo, SyncPullOptions, SyncPullResult } from "./types.js";
 
+const syncStreamLogger = createApiLogger("syncStreamTransport");
 const CURSOR_PREFIX = "keyset:v1:";
+
+const streamKeysetPointSchema = z.object({
+	ts: z.string(),
+	id: z.string(),
+});
+
+const compositeSyncPullCursorSchema = z.object({
+	sinceIso: z.string(),
+	vectors: streamKeysetPointSchema.optional(),
+	patients: streamKeysetPointSchema.optional(),
+	visits: streamKeysetPointSchema.optional(),
+	visitDiaries: streamKeysetPointSchema.optional(),
+	payments: streamKeysetPointSchema.optional(),
+	appointments: streamKeysetPointSchema.optional(),
+	toothStates: streamKeysetPointSchema.optional(),
+	invoices: streamKeysetPointSchema.optional(),
+	tombstones: streamKeysetPointSchema.optional(),
+});
 
 export interface StreamKeysetPoint {
 	ts: string;
@@ -48,13 +69,18 @@ export function decodeSyncPullCursor(
 	if (!raw) return null;
 	if (raw.startsWith(CURSOR_PREFIX)) {
 		try {
-			const parsed = JSON.parse(
+			const rawJson: unknown = JSON.parse(
 				Buffer.from(raw.slice(CURSOR_PREFIX.length), "base64url").toString("utf8"),
-			) as CompositeSyncPullCursor;
-			if (parsed && typeof parsed === "object" && typeof parsed.sinceIso === "string") {
-				return parsed;
+			);
+			const parsed = compositeSyncPullCursorSchema.safeParse(rawJson);
+			if (parsed.success) {
+				return parsed.data;
 			}
-		} catch {
+		} catch (err: unknown) {
+			syncStreamLogger.warn(
+				{ err: safeLogError(err) },
+				"[syncStreamTransport] Invalid base64url sync cursor",
+			);
 			return null;
 		}
 	}
@@ -126,8 +152,11 @@ export class SyncStreamTransport {
 			if (reason === "capacity") {
 				try {
 					connection.close();
-				} catch {
-					// socket may already be closed during eviction
+				} catch (err: unknown) {
+					syncStreamLogger.debug(
+						{ err: safeLogError(err) },
+						"[SyncStreamTransport] Failed to close evicted connection",
+					);
 				}
 			}
 		},
@@ -212,7 +241,11 @@ export class SyncStreamTransport {
 				try {
 					connection.send(message);
 					deliveredCount++;
-				} catch {
+				} catch (err: unknown) {
+					syncStreamLogger.debug(
+						{ err: safeLogError(err), nodeId, organizationId },
+						"[SyncStreamTransport] Dead branch connection evicted on broadcast error",
+					);
 					deadNodeIds.push(nodeId);
 				}
 			}
@@ -260,7 +293,7 @@ export class SyncStreamTransport {
 		const limit = Math.max(1, Math.min(Math.trunc(requestedLimit), MAX_SYNC_PULL_LIMIT));
 		const queryLimit = limit + 1;
 
-		return await withTenantCtx(organizationId, async (tx: TenantDb) => {
+		return await withTenantReadCtx(organizationId, async (tx: TenantDb) => {
 			const vectorsKeyset = buildTupleKeysetWhere(
 				syncEntityVectors.updatedAt,
 				syncEntityVectors.id,

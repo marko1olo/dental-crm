@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { onTenantTxCommit, withTenantCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	auditEvents,
 	organizations,
@@ -21,8 +21,11 @@ import type {
 	PortalBudgetItem,
 } from "../portalBudget/types.js";
 import { wsBroker } from "../websocketBroker.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { SignBody } from "./budgetSchemas.js";
 import { buildDerived3TierSummary } from "./budgetTiersSummary.js";
+
+const budgetLogger = createApiLogger("budgetSigningService");
 
 export interface CompleteBudgetSigningInput {
 	budget: typeof portalBudgetTokens.$inferSelect;
@@ -97,8 +100,9 @@ export async function completeBudgetSigning({
 					eq(portalBudgetTokens.organizationId, budget.organizationId),
 				),
 			)
-			.for("update")
-			.limit(1);
+			.orderBy(asc(portalBudgetTokens.token))
+			.limit(1)
+			.for("update");
 
 		if (lockedBudget?.status === "accepted") {
 			return {
@@ -133,8 +137,9 @@ export async function completeBudgetSigning({
 						eq(treatmentPlans.organizationId, budget.organizationId),
 					),
 				)
-				.for("update")
-				.limit(1);
+				.orderBy(asc(treatmentPlans.id))
+				.limit(1)
+				.for("update");
 
 			if (planToLock) {
 				let targetPlan = planToLock;
@@ -148,6 +153,7 @@ export async function completeBudgetSigning({
 								eq(treatmentPlans.planGroupId, planToLock.planGroupId),
 							),
 						)
+						.orderBy(asc(treatmentPlans.id))
 						.for("update");
 					const matchingSibling = siblings.find((sib) => {
 						const tier = (sib.alternativeTier ?? "").trim().toLowerCase();
@@ -330,7 +336,7 @@ export async function generateBudgetPortalToken(
 	const targetPlanId = options.planId;
 	if (targetPlanId) {
 		try {
-			await withTenantCtx(options.organizationId, async (tx) => {
+			await withTenantReadCtx(options.organizationId, async (tx) => {
 				const [planRow] = await tx
 					.select({
 						id: treatmentPlans.id,
@@ -463,8 +469,11 @@ export async function generateBudgetPortalToken(
 					}
 				}
 			});
-		} catch {
-			// Fallback к переданным options при ошибке чтения базы
+		} catch (err: unknown) {
+			budgetLogger.warn(
+				{ err: safeLogError(err), planId: targetPlanId, organizationId: options.organizationId },
+				"[budgetSigningService] Fallback to caller options while loading treatment plan details",
+			);
 		}
 	}
 
@@ -505,7 +514,7 @@ export async function generateBudgetPortalToken(
 	);
 	const netTotal = kopecksToRubles(netTotalKop);
 
-	await withTenantCtx(options.organizationId, async (tx) => {
+	await withTenantWriteCtx(options.organizationId, async (tx) => {
 		await tx
 			.insert(portalBudgetTokens)
 			.values({

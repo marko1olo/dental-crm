@@ -1,10 +1,42 @@
 import crypto from "node:crypto";
 import { Transform, type TransformCallback } from "node:stream";
+import { z } from "zod";
 import {
 	type CloudBackupMetadata,
 	DENTE_ZK_MAGIC,
 	GCM_TAG_LENGTH,
 } from "./types.js";
+
+const cloudBackupMetadataSchema = z
+	.object({
+		magic: z.literal("DENTE_ZK_BACKUP_V1"),
+		version: z.number(),
+		backupId: z.string(),
+		orgId: z.string(),
+		ogrn: z.string(),
+		backupType: z.enum(["daily", "weekly", "monthly"]),
+		createdAt: z.string(),
+		ivHex: z.string(),
+		algorithm: z.literal("aes-256-gcm"),
+		compression: z.enum(["gzip", "none"]).optional(),
+		kdf: z.object({
+			algorithm: z.literal("scrypt"),
+			salt: z.string(),
+			n: z.number(),
+			r: z.number(),
+			p: z.number(),
+		}),
+		dumpStats: z
+			.object({
+				copyBlocks: z.number().optional(),
+				dataRows: z.number().optional(),
+				populatedTables: z.number().optional(),
+				uncompressedSizeBytes: z.number().optional(),
+			})
+			.optional(),
+		meta: z.record(z.string(), z.unknown()).optional(),
+	})
+	.passthrough();
 
 export class GcmStreamCipher extends Transform {
 	private cipher: crypto.CipherGCM;
@@ -129,20 +161,18 @@ export function parseContainerHeader(buffer: Buffer): {
 	}
 	const headerBuffer = buffer.subarray(0, offset);
 	const jsonBytes = buffer.subarray(magicBuf.length + 4, offset);
-	let header: CloudBackupMetadata;
+	let rawHeader: unknown;
 	try {
-		header = JSON.parse(jsonBytes.toString("utf8")) as CloudBackupMetadata;
-	} catch {
+		rawHeader = JSON.parse(jsonBytes.toString("utf8"));
+	} catch (err: unknown) {
+		throw new Error("CORRUPTED_BACKUP_HEADER", { cause: err });
+	}
+	const parsedHeader = cloudBackupMetadataSchema.safeParse(rawHeader);
+	if (!parsedHeader.success) {
 		throw new Error("CORRUPTED_BACKUP_HEADER");
 	}
-	if (!header || typeof header !== "object") {
-		throw new Error("CORRUPTED_BACKUP_HEADER");
-	}
-	if (
-		!header.ivHex ||
-		typeof header.ivHex !== "string" ||
-		(header.ivHex.length !== 24 && header.ivHex.length !== 32)
-	) {
+	const header: CloudBackupMetadata = parsedHeader.data;
+	if (header.ivHex.length !== 24 && header.ivHex.length !== 32) {
 		throw new Error("CORRUPTED_BACKUP_HEADER: invalid ivHex");
 	}
 	return { header, headerBuffer, offset };

@@ -3,12 +3,12 @@ import type {
 	AppointmentStatus,
 	UpdateAppointmentInput,
 } from "@dental/shared";
-import { and, eq, gt, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, lt, or, type SQL } from "drizzle-orm";
 import {
 	updateAppointment as updateAppointmentInMemory,
 } from "../../sampleData.js";
 import { db } from "../client.js";
-import { withTenantCtx } from "../rls.js";
+import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
 	isEmergencyBookingOverride,
@@ -157,8 +157,9 @@ export async function updateAppointmentInDb(
 						eq(schema.appointments.organizationId, organizationId),
 					),
 				)
-				.for("update")
-				.limit(1);
+				.orderBy(asc(schema.appointments.id))
+				.limit(1)
+				.for("update");
 
 			if (!locked) throw new Error("Запись не найдена");
 
@@ -306,7 +307,7 @@ export async function updateAppointmentInDb(
 	const updated =
 		executor && executor !== db
 			? await run(executor)
-			: await withTenantCtx(organizationId, run);
+			: await withTenantWriteCtx(organizationId, run);
 
 	if (!updated) throw new Error("Не удалось обновить запись на приём");
 

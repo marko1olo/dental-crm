@@ -225,6 +225,7 @@ export function scanBackendRotAst(filePath, content) {
 	const findings = [];
 	const normPath = filePath.replace(/\\/g, "/");
 	const isRouteOrService = /\/(?:routes|services|daemons|ai|integrations|security)\//.test(normPath);
+	const isUtcDatePath = isRouteOrService || /\/db\//.test(normPath);
 	const isRouteFile = /\/routes\//.test(normPath);
 	const isMoneyDomain = MONEY_DOMAIN_PATH_RE.test(normPath) && !/(?:money|kopecks)[^/]*\.[cm]?[jt]s$/i.test(normPath);
 	const isBalanceClampDomain = BALANCE_CLAMP_DOMAIN_PATH_RE.test(normPath) && !/(?:money|kopecks)[^/]*\.[cm]?[jt]s$/i.test(normPath);
@@ -401,8 +402,8 @@ export function scanBackendRotAst(filePath, content) {
 				}
 			}
 
-			// 3. `.toISOString().slice(0, 10)` / `.substring(0, 10)` / `.split("T")[0]` in route/service business logic
-			if (isRouteOrService && ts.isPropertyAccessExpression(callee)) {
+			// 3. `.toISOString().slice(0, 10)` / `.substring(0, 10)` / `.split("T")[0]` in route/service/db business logic
+			if (isUtcDatePath && ts.isPropertyAccessExpression(callee)) {
 				const prop = callee.name.text;
 				const innerCall = callee.expression;
 				if (

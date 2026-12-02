@@ -1,11 +1,22 @@
 import type { PatientAdministrativeProfile } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { patients as inMemoryPatients } from "../../sampleData.js";
 import { normalizePatientAdministrativeProfile } from "../../utils/patientAdministrativeProfile.js";
-import { withTenantCtx } from "../rls.js";
+import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { useInMemory } from "./patientSearchCore.js";
 import type { PatientConsentRecordInput } from "./types.js";
+
+function toPlainObject(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return {};
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
 
 export async function recordPatientConsentInDb(
 	organizationId: string,
@@ -46,7 +57,7 @@ export async function recordPatientConsentInDb(
 		};
 	}
 
-	const saved = await withTenantCtx(organizationId, async (tx) => {
+	const saved = await withTenantWriteCtx(organizationId, async (tx) => {
 		const [patientRow] = await tx
 			.select()
 			.from(schema.patients)
@@ -56,15 +67,16 @@ export async function recordPatientConsentInDb(
 					eq(schema.patients.organizationId, organizationId),
 				),
 			)
-			.for("update")
-			.limit(1);
+			.orderBy(asc(schema.patients.id))
+			.limit(1)
+			.for("update");
 
 		if (!patientRow) return false;
 
-		const currentProfile =
-			(patientRow.administrativeProfile as Record<string, unknown> | null) || {};
-		const currentConsentAudit =
-			(currentProfile.consentSignatures as Record<string, unknown> | undefined) || {};
+		const currentProfile = toPlainObject(patientRow.administrativeProfile);
+		const currentConsentAudit = toPlainObject(
+			Reflect.get(currentProfile, "consentSignatures"),
+		);
 		const updatedAudit = {
 			...currentConsentAudit,
 			[consentKind]: {

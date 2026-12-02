@@ -1,6 +1,6 @@
 import { kopecksToNumericString, kopecksToRub, parseKopecks } from "@dental/shared";
 import { Decimal } from "decimal.js";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	cashBoxes,
@@ -41,7 +41,13 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 	if (refundKopecks <= 0) throw new FamilyWalletError("Сумма возврата должна быть больше 0 ₽", 400, "INVALID_AMOUNT");
 
 	return await withTenantWriteCtx(organizationId, async (tx) => {
-		const [family] = await tx.select().from(familyGroups).where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId))).limit(1).for("update");
+		const [family] = await tx
+			.select()
+			.from(familyGroups)
+			.where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId)))
+			.orderBy(asc(familyGroups.id))
+			.limit(1)
+			.for("update");
 		if (!family) throw new FamilyWalletError("Семейная группа не найдена", 404, "FAMILY_NOT_FOUND");
 
 		let walletOwnerId = family.headPatientId || family.primaryPatientId;
@@ -111,8 +117,9 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 				.select()
 				.from(cashBoxes)
 				.where(and(eq(cashBoxes.id, cashBoxId), eq(cashBoxes.organizationId, organizationId)))
-				.for("update")
-				.limit(1);
+				.orderBy(asc(cashBoxes.id))
+				.limit(1)
+				.for("update");
 			if (!foundBox) {
 				throw new FamilyWalletError("Указанная касса не найдена", 404, "CASHBOX_NOT_FOUND");
 			}
@@ -165,8 +172,9 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 						eq(cashBoxShifts.status, "open"),
 					),
 				)
-				.for("update")
-				.limit(1);
+				.orderBy(asc(cashBoxShifts.id))
+				.limit(1)
+				.for("update");
 
 			if (activeShift) {
 				const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);

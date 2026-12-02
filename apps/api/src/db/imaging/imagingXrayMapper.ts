@@ -1,10 +1,15 @@
-import type { ImagingStudy } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	type ImagingStudy,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { browserRenderableImageMimeType } from "../../imaging/previewFormats.js";
 import * as schema from "../schema.js";
 
 export function mapXrayScanToImagingStudy(
 	record: typeof schema.xrayScans.$inferSelect,
 	patientFullName?: string | null,
+	clinicTimeZone?: string | null,
 ): ImagingStudy {
 	const kind = (record.kind === "bitewing"
 		? "bitewing"
@@ -39,7 +44,10 @@ export function mapXrayScanToImagingStudy(
 		seriesInstanceUid: null,
 		modality: record.kind === "opg" ? "PX" : "IO",
 		seriesDescription: record.notes ?? title,
-		studyDate: record.capturedAt.toISOString().slice(0, 10).replace(/-/g, ""),
+		studyDate: formatDateKeyInTimeZone(
+			record.capturedAt,
+			resolveValidIanaTimeZone(clinicTimeZone),
+		).replace(/-/g, ""),
 		sliceCount: 1,
 		dimensions: null,
 		voxelSpacing: null,

@@ -20,7 +20,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "./client.js";
 
 interface HttpError extends Error {
@@ -352,8 +352,9 @@ export async function setPlanDiscountMode(
 				eq(treatmentPlans.organizationId, input.organizationId),
 			),
 		)
-		.for("update")
-		.limit(1);
+		.orderBy(asc(treatmentPlans.id))
+		.limit(1)
+		.for("update");
 
 	if (!plan) {
 		throw createHttpError("План лечения не найден.", 404);

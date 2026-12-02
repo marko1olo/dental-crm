@@ -8,7 +8,9 @@
  */
 
 import assert from "node:assert";
+import { createHmac } from "node:crypto";
 import test from "node:test";
+import Fastify from "fastify";
 import {
 	authTokenSecret,
 	resetAuthSecretCacheForTests,
@@ -19,6 +21,7 @@ import {
 	requireOrganizationId,
 	requireStaffIdentity,
 } from "../security/identity.js";
+import { registerRateLimiting } from "../security/rateLimit.js";
 import { verifyWebhookSecret } from "../security/webhookAuth.js";
 import { checkWebhookTimestampFreshness } from "../services/bots/webhookSecretAndReplay.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
@@ -30,6 +33,8 @@ const TEST_SECRET = "k".repeat(48);
 type FakeRequest = {
 	headers: Record<string, string | string[] | undefined>;
 	query?: Record<string, unknown>;
+	body?: unknown;
+	rawBody?: Buffer | string;
 	ip?: string;
 	url?: string;
 	log?: { warn: (...args: unknown[]) => void };
@@ -380,4 +385,105 @@ test("вебхуки: нормализация миллисекунд в сек�
 	assert.strictEqual(resMs.msgTsSec, nowSec);
 	assert.strictEqual(resSec.fresh, true);
 	assert.strictEqual(resSec.msgTsSec, nowSec);
+});
+
+test("webhookAuth: verifyWebhookSecret логирует циклический request.body через request.log.warn без silent catch", () => {
+	const hmacSecret = "test-hmac-secret-6g";
+	const payload = JSON.stringify({ event: "call.finished", callId: "c-1" });
+	const expectedSig = createHmac("sha256", hmacSecret).update(payload).digest("hex");
+
+	withEnv(
+		{ NODE_ENV: "production", DENTE_WEBHOOK_SECRET: hmacSecret },
+		() => {
+			const validReq = fakeRequest(
+				{ "x-hub-signature-256": `sha256=${expectedSig}` },
+				{ rawBody: payload },
+			);
+			const validReply = fakeReply();
+			assert.strictEqual(
+				verifyWebhookSecret(validReq, validReply, {
+					channel: "uis",
+					secretEnvNames: ["DENTE_WEBHOOK_SECRET"],
+					extraHeaderNames: ["x-hub-signature-256"],
+				}),
+				true,
+			);
+
+			// Циклический body заставит JSON.stringify(request.body) бросить TypeError -> должен сработать request.log.warn
+			const circularBody: Record<string, unknown> = { event: "circular" };
+			circularBody.self = circularBody;
+			const warnCalls: Array<{ err: unknown; channel: unknown }> = [];
+			const circularReq = fakeRequest(
+				{ "x-hub-signature-256": `sha256=${expectedSig}` },
+				{
+					body: circularBody,
+					log: {
+						warn: (...args: unknown[]) => {
+							const first = args[0];
+							if (typeof first === "object" && first !== null) {
+								warnCalls.push({
+									err: Reflect.get(first, "err"),
+									channel: Reflect.get(first, "channel"),
+								});
+							}
+						},
+					},
+				},
+			);
+			const circularReply = fakeReply();
+			const circularResult = verifyWebhookSecret(circularReq, circularReply, {
+				channel: "uis",
+				secretEnvNames: ["DENTE_WEBHOOK_SECRET"],
+				extraHeaderNames: ["x-hub-signature-256"],
+			});
+			assert.strictEqual(circularResult, false);
+			assert.strictEqual(circularReply.state.code, 401);
+			const errWarns = warnCalls.filter((c) => c.err instanceof Error);
+			assert.strictEqual(errWarns.length, 1);
+			assert.strictEqual(errWarns[0]?.channel, "uis");
+		},
+	);
+});
+
+test("webhookAuth: массив ?secret[]=... отклоняется безопасно без as Record каста", () => {
+	withEnv(
+		{ NODE_ENV: "production", DENTE_WEBHOOK_SECRET: "s1" },
+		() => {
+			const req = fakeRequest({}, { query: { secret: ["s1", "s2"] } });
+			const reply = fakeReply();
+			assert.strictEqual(
+				verifyWebhookSecret(req, reply, {
+					channel: "telegram",
+					secretEnvNames: ["DENTE_WEBHOOK_SECRET"],
+				}),
+				false,
+			);
+			assert.strictEqual(reply.state.code, 401);
+		},
+	);
+});
+
+test("rateLimit: /api/portal/auth/send-otp корректно извлекает phone без as-каста и ограничивает дубликаты", async () => {
+	const app = Fastify();
+	await registerRateLimiting(app);
+	app.post("/api/portal/auth/send-otp", async () => ({ ok: true }));
+	await app.ready();
+
+	try {
+		const res1 = await app.inject({
+			method: "POST",
+			url: "/api/portal/auth/send-otp",
+			payload: { phone: "+79991234567" },
+		});
+		assert.strictEqual(res1.statusCode, 200);
+
+		const resNonObject = await app.inject({
+			method: "POST",
+			url: "/api/portal/auth/send-otp",
+			payload: ["unexpected-array"],
+		});
+		assert.strictEqual(resNonObject.statusCode, 200);
+	} finally {
+		await app.close();
+	}
 });

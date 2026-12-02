@@ -1,11 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db, type TenantDb } from "../client.js";
-import { withTenantCtx } from "../rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import type { OpenVisitForAppointmentResult } from "./types.js";
 
 export async function getVisitByIdInDb(organizationId: string, id: string) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [res] = await tx
 			.select()
 			.from(schema.visits)
@@ -73,8 +73,9 @@ export async function openVisitForAppointmentInDb(
 					eq(schema.appointments.organizationId, organizationId),
 				),
 			)
-			.for("update")
-			.limit(1);
+			.orderBy(asc(schema.appointments.id))
+			.limit(1)
+			.for("update");
 		if (!appointment) throw new Error("Запись не найдена");
 		if (!appointment.patientId) throw new Error("У записи нет пациента");
 		// Отменённый приём и неявку лечить нечем: открытый по ним визит стал бы
@@ -141,7 +142,7 @@ export async function openVisitForAppointmentInDb(
 	if (executor && executor !== db) {
 		return run(executor as Parameters<Parameters<typeof db.transaction>[0]>[0]);
 	}
-	return withTenantCtx(organizationId, (tx) =>
+	return withTenantWriteCtx(organizationId, (tx) =>
 		run(tx as Parameters<Parameters<typeof db.transaction>[0]>[0]),
 	);
 }

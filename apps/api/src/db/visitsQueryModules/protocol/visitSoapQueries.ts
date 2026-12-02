@@ -3,9 +3,9 @@ import type {
 	VisitDraftAutosave,
 	VisitDraftAutosaveRequest,
 } from "@dental/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { computeDiaryHash } from "../../../services/clinical/signingModules/diaryHashCalculator.js";
-import { withTenantCtx } from "../../rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../rls.js";
 import * as schema from "../../schema.js";
 import type { VisitDraftAutosaveLookup } from "../types.js";
 
@@ -24,7 +24,7 @@ export async function getVisitDraftAutosaveFromDb(
 	organizationId: string,
 	visitId: string,
 ): Promise<VisitDraftAutosaveLookup> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [visit] = await tx
 			.select()
 			.from(schema.visits)
@@ -112,7 +112,7 @@ export async function upsertVisitDraftAutosaveInDb(
 	organizationId: string,
 	input: VisitDraftAutosaveRequest,
 ): Promise<VisitDraftAutosave> {
-	return await withTenantCtx(organizationId, async (tx) => {
+	return await withTenantWriteCtx(organizationId, async (tx) => {
 		const [visit] = await tx
 			.select()
 			.from(schema.visits)
@@ -122,8 +122,9 @@ export async function upsertVisitDraftAutosaveInDb(
 					eq(schema.visits.organizationId, organizationId),
 				),
 			)
-			.for("update")
-			.limit(1);
+			.orderBy(asc(schema.visits.id))
+			.limit(1)
+			.for("update");
 
 		if (!visit) throw new Error("Визит не найден");
 		if (visit.status === "voided") {

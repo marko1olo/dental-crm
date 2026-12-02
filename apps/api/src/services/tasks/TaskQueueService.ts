@@ -329,6 +329,7 @@ export class TaskQueueService {
 				.select()
 				.from(systemBackgroundJobs)
 				.where(and(...selectConditions))
+				.orderBy(asc(systemBackgroundJobs.id))
 				.limit(1)
 				.for("update");
 
@@ -419,6 +420,7 @@ export class TaskQueueService {
 				.select()
 				.from(systemBackgroundJobs)
 				.where(and(...validConditions))
+				.orderBy(asc(systemBackgroundJobs.startedAt), asc(systemBackgroundJobs.id))
 				.for("update", { skipLocked: true });
 
 			if (staleJobs.length === 0) {

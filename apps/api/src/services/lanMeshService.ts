@@ -645,15 +645,26 @@ export class LanMeshService {
 					res.on("data", (chunk) => (data += chunk));
 					res.on("end", () => {
 						try {
-							const response = JSON.parse(data) as {
-								ok: boolean;
-								handshake: LanMeshHandshakePayload;
-								compatibility: SchemaCompatibilityResult;
-							};
-							if (response && response.handshake) {
-								this.topologyManager.processIncomingHandshake(response.handshake);
-								resolve(true);
-								return;
+							const rawResponse: unknown = JSON.parse(data);
+							if (
+								rawResponse &&
+								typeof rawResponse === "object" &&
+								!Array.isArray(rawResponse) &&
+								"handshake" in rawResponse
+							) {
+								const handshakeCandidate = Reflect.get(rawResponse, "handshake");
+								if (
+									handshakeCandidate &&
+									typeof handshakeCandidate === "object" &&
+									"nodeId" in handshakeCandidate &&
+									"clinicId" in handshakeCandidate
+								) {
+									this.topologyManager.processIncomingHandshake(
+										handshakeCandidate as LanMeshHandshakePayload,
+									);
+									resolve(true);
+									return;
+								}
 							}
 						} catch (err) {
 							meshLogger.debug({ err: safeLogError(err), peerIp, peerPort }, "Peer handshake JSON parse failed");

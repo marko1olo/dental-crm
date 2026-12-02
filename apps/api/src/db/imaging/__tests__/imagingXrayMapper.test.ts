@@ -119,4 +119,16 @@ describe("imagingXrayMapper URL Resolution Integrity (Defect 1 Defense)", () => 
 		assert.strictEqual(scan.aiSummary, "Зуб 26: глубокий кариес");
 		assert.strictEqual(scan.storagePath, "/storage/studies/study_26.jpg");
 	});
+
+	test("formats studyDate strictly in clinic timezone rather than shifting via UTC slice", () => {
+		const midnightCrossScan: typeof schema.xrayScans.$inferSelect = {
+			...baseScan,
+			capturedAt: new Date("2026-12-01T14:30:00Z"), // 2026-12-02 00:30 in Asia/Vladivostok (+10)
+		};
+		const vladStudy = mapXrayScanToImagingStudy(midnightCrossScan, null, "Asia/Vladivostok");
+		const mskStudy = mapXrayScanToImagingStudy(midnightCrossScan, null, "Europe/Moscow");
+
+		assert.strictEqual(vladStudy.studyDate, "20261202");
+		assert.strictEqual(mskStudy.studyDate, "20261201");
+	});
 });

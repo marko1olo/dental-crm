@@ -1,6 +1,10 @@
 import { DEFAULT_CLINIC_CHANNELS, type StaffChatChannel } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import {
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../rls.js";
 import { staffChatChannels, staffChatMessages, users } from "../schema.js";
 import {
 	mapStaffChatChannelRow,
@@ -18,6 +22,24 @@ export async function ensureDefaultStaffChannels(
 	externalTx?: TenantDb | undefined,
 ): Promise<void> {
 	const ensureInTx = async (tx: TenantDb): Promise<void> => {
+		const initialExisting = await tx
+			.select({ slug: staffChatChannels.slug })
+			.from(staffChatChannels)
+			.where(
+				and(
+					eq(staffChatChannels.organizationId, organizationId),
+					eq(staffChatChannels.type, "channel"),
+				),
+			);
+
+		const initialSlugs = new Set(initialExisting.map((e) => e.slug).filter(Boolean));
+		const initialMissing = DEFAULT_CLINIC_CHANNELS.filter(
+			(def) => !initialSlugs.has(def.slug),
+		);
+		if (initialMissing.length === 0) {
+			return;
+		}
+
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${`staff_chat_defaults:${organizationId}`}))`,
 		);
@@ -54,7 +76,7 @@ export async function ensureDefaultStaffChannels(
 		await ensureInTx(externalTx);
 		return;
 	}
-	await withTenantCtx(organizationId, ensureInTx);
+	await withTenantWriteCtx(organizationId, ensureInTx);
 }
 
 /**
@@ -195,7 +217,7 @@ export async function listStaffChannels(
 		});
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
 /**
@@ -303,7 +325,7 @@ export async function getOrCreateDirectStaffChannel(
 		return mapStaffChatChannelRow(channel);
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
 /**
@@ -328,7 +350,7 @@ export async function getStaffChannelById(
 		return ch ? mapStaffChatChannelRow(ch) : null;
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }
 
 /**
@@ -356,5 +378,5 @@ export async function getStaffChannelBySlug(
 		return ch ? mapStaffChatChannelRow(ch) : null;
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }

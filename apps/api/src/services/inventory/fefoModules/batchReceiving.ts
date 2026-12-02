@@ -4,7 +4,7 @@
  */
 
 import { rublesToKopecks } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { inventoryItems, stockBatches } from "../../../db/schema/inventory.js";
 import type { DbTransaction, ReceiveBatchInput } from "./types.js";
 import { validateAndNormalizeBatch } from "./batchValidationAndLabeling.js";
@@ -45,6 +45,8 @@ export async function receiveBatch(
 				eq(inventoryItems.organizationId, organizationId),
 			),
 		)
+		.orderBy(asc(inventoryItems.id))
+		.limit(1)
 		.for("update");
 
 	if (!inv) {

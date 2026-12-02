@@ -4,7 +4,7 @@
  * и фоновое автосоздание позиций без блокировки клинического процесса врача.
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { inventoryItems } from "../../../db/schema/inventory.js";
 import type { DbTransaction } from "./types.js";
 
@@ -29,6 +29,8 @@ export async function ensureInventoryItemForDeduction(
 				eq(inventoryItems.organizationId, organizationId),
 			),
 		)
+		.orderBy(asc(inventoryItems.id))
+		.limit(1)
 		.for("update");
 
 	if (!inv) {

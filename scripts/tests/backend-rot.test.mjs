@@ -287,3 +287,16 @@ test("Hardened AST rules catch defineTenantQuery calling global db.* and allow o
 	const cleanFindings = scanBackendRotAst("apps/api/src/routes/billing/cleanLockedRead.ts", cleanOrderedLock);
 	assert.deepEqual(cleanFindings, [], `Ordered .for('update') must produce 0 findings, got: ${JSON.stringify(cleanFindings)}`);
 });
+
+test("Backend AST rot inquisitor catches utc_date_slice_shift inside apps/api/src/db/** queries", () => {
+	const dbUtcLeak = `
+		export async function badDbQuotaDate() {
+			return new Date().toISOString().slice(0, 10);
+		}
+	`;
+	const findings = scanBackendRotAst("apps/api/src/db/uisSmsChatQuotasQuery.ts", dbUtcLeak);
+	assert.ok(
+		findings.some((f) => f.rule === "utc_date_slice_shift"),
+		"utc_date_slice_shift must be detected in apps/api/src/db/** files",
+	);
+});

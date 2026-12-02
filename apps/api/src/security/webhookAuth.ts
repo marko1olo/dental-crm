@@ -20,7 +20,7 @@
 import { createHmac } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import { denteVkBotConfigs, denteWhatsappBotConfigs } from "../db/schema.js";
 import { namedDevelopmentModeActive } from "../accessGuard.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
@@ -55,8 +55,11 @@ function headerValue(request: FastifyRequest, name: string): string | null {
 }
 
 function queryValue(request: FastifyRequest, name: string): string | null {
-	const query = request.query as Record<string, unknown> | undefined;
-	const value = query?.[name];
+	const rawQuery: unknown = request.query;
+	if (!rawQuery || typeof rawQuery !== "object" || Array.isArray(rawQuery)) {
+		return null;
+	}
+	const value = Reflect.get(rawQuery, name);
 	return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
@@ -181,8 +184,12 @@ export function verifyWebhookSecret(
 				) {
 					return true;
 				}
-			} catch {
-				// В случае ошибки вычисления HMAC продолжаем проверку других кандидатов
+			} catch (err: unknown) {
+				// Логируем сбой вычисления HMAC и продолжаем проверку остальных кандидатов
+				request.log.warn(
+					{ err, channel: options.channel },
+					`[webhook:${options.channel}] Сбой вычисления HMAC-SHA256 подписи вебхука.`,
+				);
 			}
 		}
 	}
@@ -205,7 +212,7 @@ export async function getVkConfirmationCode(organizationId: string): Promise<str
 	if (!UUID_REGEX.test(organizationId)) {
 		return process.env.VK_CONFIRMATION_TOKEN || "ok";
 	}
-	const [cfg] = await withTenantCtx(organizationId, async (tx) =>
+	const [cfg] = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({ confirmationCode: denteVkBotConfigs.confirmationCode })
 			.from(denteVkBotConfigs)
@@ -229,7 +236,7 @@ export async function handleWebhookGetHandshake(
 	// WhatsApp Webhook Challenge
 	if (channel === "whatsapp" && query["hub.mode"] === "subscribe") {
 		const [waConfig] = UUID_REGEX.test(organizationId)
-			? await withTenantCtx(organizationId, async (tx) =>
+			? await withTenantReadCtx(organizationId, async (tx) =>
 					tx
 						.select({ webhookVerifyToken: denteWhatsappBotConfigs.webhookVerifyToken })
 						.from(denteWhatsappBotConfigs)

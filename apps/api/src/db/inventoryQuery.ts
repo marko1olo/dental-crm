@@ -376,6 +376,7 @@ export const inventoryQuery = {
 						inArray(inventoryItems.id, requestedItemIds),
 					),
 				)
+				.orderBy(asc(inventoryItems.id))
 				.for("update");
 			for (const it of foundById) {
 				preloadedById.set(it.id, it);
@@ -393,6 +394,7 @@ export const inventoryQuery = {
 						sql`lower(${inventoryItems.name}) = ANY(${requestedNames})`,
 					),
 				)
+				.orderBy(asc(inventoryItems.id))
 				.for("update");
 			for (const it of foundByName) {
 				preloadedById.set(it.id, it);

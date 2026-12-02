@@ -16,7 +16,7 @@
 
 import { and, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { onTenantTxCommit, withSavepoint, withSuperuserBypass, withTenantCtx } from "../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withSuperuserBypass, withTenantWriteCtx } from "../db/rls.js";
 import {
 	auditEvents,
 	clinics,
@@ -335,8 +335,21 @@ export class TelephonyOutboxService {
 		reply: FastifyReply,
 	): Promise<void> {
 		try {
-			const body = (request.body && typeof request.body === "object" ? request.body : {}) as Record<string, unknown>;
-			const targetRaw = String(body.to || body.called_did || body.called_number || body.CalledIdNum || body.to_number || "");
+			const rawBody: unknown = request.body;
+			const bodyObj: Record<string, unknown> = {};
+			if (rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)) {
+				for (const [k, v] of Object.entries(rawBody)) {
+					bodyObj[k] = v;
+				}
+			}
+			const rawTo =
+				bodyObj.to ||
+				bodyObj.called_did ||
+				bodyObj.called_number ||
+				bodyObj.CalledIdNum ||
+				bodyObj.to_number ||
+				"";
+			const targetRaw = String(rawTo);
 			const targetPhone = normalizePhoneNumber(targetRaw);
 			const resolvedOrgId = await resolveWebhookOrgId(request.params.organizationId, targetPhone);
 
@@ -351,7 +364,7 @@ export class TelephonyOutboxService {
 				request,
 				reply,
 				resolvedOrgId,
-				(request.body as Record<string, unknown>) || {},
+				bodyObj,
 			);
 			if (!isAuth) return;
 
@@ -412,7 +425,7 @@ export class TelephonyOutboxService {
 			utmMedium,
 		} = payload;
 
-		await withTenantCtx(organizationId, async (tx) => {
+		await withTenantWriteCtx(organizationId, async (tx) => {
 			// 1. Match Patient within this tenant
 			const searchPatient = await tx
 				.select()
@@ -588,7 +601,7 @@ export class TelephonyOutboxService {
 		errorReason: string,
 	): Promise<void> {
 		try {
-			await withTenantCtx(organizationId, async (tx) => {
+			await withTenantWriteCtx(organizationId, async (tx) => {
 				await tx.insert(auditEvents).values({
 					organizationId,
 					entityType: "telephony_outbox_dlq",
@@ -640,7 +653,7 @@ export class TelephonyOutboxService {
 	public async purgeDlqCall(eventId: string, organizationId?: string): Promise<boolean> {
 		try {
 			if (organizationId && UUID_REGEX.test(organizationId)) {
-				await withTenantCtx(organizationId, async (tx) => {
+				await withTenantWriteCtx(organizationId, async (tx) => {
 					await tx
 						.delete(systemBackgroundJobs)
 						.where(

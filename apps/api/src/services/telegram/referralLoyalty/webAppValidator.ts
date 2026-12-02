@@ -6,10 +6,23 @@
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type {
 	TelegramWebAppUser,
 	TelegramWebAppValidationResult,
 } from "./types.js";
+
+const webAppLogger = createApiLogger("telegramWebAppValidator");
+
+const telegramWebAppUserSchema = z.object({
+	id: z.number(),
+	first_name: z.string(),
+	last_name: z.string().optional(),
+	username: z.string().optional(),
+	language_code: z.string().optional(),
+	is_premium: z.boolean().optional(),
+});
 
 export function isDbConnectionError(err: unknown): boolean {
 	if (!err || typeof err !== "object") return false;
@@ -86,22 +99,34 @@ export function validateTelegramWebAppData(
 			.update(dataCheckString)
 			.digest("hex");
 
-		let hashesMatch = false;
-		try {
-			hashesMatch = timingSafeEqual(
-				Buffer.from(calculatedHash, "hex"),
-				Buffer.from(hash, "hex"),
-			);
-		} catch {
-			hashesMatch = false;
-		}
+		const calculatedBuf = Buffer.from(calculatedHash, "hex");
+		const hashBuf = Buffer.from(hash, "hex");
+		const hashesMatch =
+			hashBuf.length === calculatedBuf.length &&
+			timingSafeEqual(calculatedBuf, hashBuf);
 
 		// Разбор данных пользователя
 		let user: TelegramWebAppUser | null = null;
 		if (rawParams.user) {
 			try {
-				user = JSON.parse(rawParams.user) as TelegramWebAppUser;
-			} catch {
+				const rawUser: unknown = JSON.parse(rawParams.user);
+				const parsedUser = telegramWebAppUserSchema.safeParse(rawUser);
+				if (parsedUser.success) {
+					const parsed = parsedUser.data;
+					user = {
+						id: parsed.id,
+						first_name: parsed.first_name,
+						...(parsed.last_name !== undefined ? { last_name: parsed.last_name } : {}),
+						...(parsed.username !== undefined ? { username: parsed.username } : {}),
+						...(parsed.language_code !== undefined ? { language_code: parsed.language_code } : {}),
+						...(parsed.is_premium !== undefined ? { is_premium: parsed.is_premium } : {}),
+					};
+				}
+			} catch (err: unknown) {
+				webAppLogger.warn(
+					{ err: safeLogError(err) },
+					"[webAppValidator] Invalid JSON in Telegram WebApp user param",
+				);
 				user = null;
 			}
 		}

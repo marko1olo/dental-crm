@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { formatDateKeyInTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinics,
 	communicationOutbox,
@@ -15,7 +17,11 @@ import {
 } from "../../db/schema.js";
 import { dispatchDueCareTasks } from "../../services/communications/dispatchWorker.js";
 import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
-import { getDailySmsQuota, incrementDailySmsQuota } from "../../db/uisSmsChatQuotasQuery.js";
+import {
+	ensureAndLockDailySmsQuota,
+	getDailySmsQuota,
+	incrementDailySmsQuota,
+} from "../../db/uisSmsChatQuotasQuery.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -31,6 +37,8 @@ const ORG_ID = fixtureUuid(FIXTURE, 1);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 2);
 const CLINIC_ID = fixtureUuid(FIXTURE, 3);
 const PATIENT_ID = fixtureUuid(FIXTURE, 0x11);
+const VLAD_ORG_ID = fixtureUuid(FIXTURE, 0x21);
+const VLAD_CLINIC_ID = fixtureUuid(FIXTURE, 0x22);
 
 const STAFF_TOKEN = signToken(
 	{ role: "admin", organizationId: ORG_ID, userId: DOCTOR_ID, clinicalRole: "admin" },
@@ -52,7 +60,7 @@ describe("Домен 56: Хирургическая верификация ис�
 		app = createTenantTestApp();
 		await registerPatientRecallRoutes(app);
 
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, VLAD_ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
@@ -90,7 +98,7 @@ describe("Домен 56: Хирургическая верификация ис�
 	});
 
 	after(async () => {
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, VLAD_ORG_ID]);
 		process.env = originalEnv;
 	});
 
@@ -110,7 +118,7 @@ describe("Домен 56: Хирургическая верификация ис�
 	});
 
 	test("SEV-3.7 & SEV-3.8: Атомарный SQL-upsert для счетчика квот SMS в uisSmsChatQuotas", async () => {
-		const today = new Date().toISOString().slice(0, 10);
+		const today = formatDateKeyInTimeZone(new Date(), "Europe/Moscow");
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
 				.delete(uisSmsChatQuotas)
@@ -129,6 +137,51 @@ describe("Домен 56: Хирургическая верификация ис�
 			quota = await getDailySmsQuota(ORG_ID);
 			assert.equal(quota.smsSentCount, 2);
 		});
+	});
+
+	test("uisSmsChatQuotasQuery использует clinicTimezone (Asia/Vladivostok) при переходе через полночь в 00:30", async () => {
+		// 2026-07-10T14:30:00Z = 2026-07-11 00:30 в Asia/Vladivostok (+10), но 2026-07-10 17:30 в Europe/Moscow (+3)
+		const midnightCrossingUtc = new Date("2026-07-10T14:30:00.000Z");
+		const expectedVladKey = "2026-07-11";
+		const expectedMoscowKey = "2026-07-10";
+
+		await purgeFixtureOrganizations([VLAD_ORG_ID]);
+		await withFixtureTenant(VLAD_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: VLAD_ORG_ID,
+				name: "Vladivostok Quota Org",
+			});
+			await tx.insert(clinics).values({
+				id: VLAD_CLINIC_ID,
+				organizationId: VLAD_ORG_ID,
+				name: "Vladivostok Clinic",
+				timezone: "Asia/Vladivostok",
+			});
+
+			await incrementDailySmsQuota(VLAD_ORG_ID, tx, 0, midnightCrossingUtc);
+			const quotaVlad = await getDailySmsQuota(
+				VLAD_ORG_ID,
+				tx,
+				midnightCrossingUtc,
+			);
+			assert.equal(quotaVlad.smsSentCount, 1);
+
+			const rowsVlad = await tx
+				.select()
+				.from(uisSmsChatQuotas)
+				.where(eq(uisSmsChatQuotas.organizationId, VLAD_ORG_ID));
+			assert.equal(rowsVlad.length, 1);
+			assert.equal(rowsVlad[0]?.monthYear, expectedVladKey);
+			assert.notEqual(rowsVlad[0]?.monthYear, expectedMoscowKey);
+
+			const lockedRow = await ensureAndLockDailySmsQuota(
+				VLAD_ORG_ID,
+				tx,
+				midnightCrossingUtc,
+			);
+			assert.equal(lockedRow.smsSentCount, 1);
+		});
+		await purgeFixtureOrganizations([VLAD_ORG_ID]);
 	});
 
 	test("SEV-1.1: Ошибочная задача ухода переводится в статус 'failed' с lastErrorMessage (нет вечного DoS цикла)", async () => {

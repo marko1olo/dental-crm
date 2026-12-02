@@ -4,7 +4,7 @@
  */
 
 import { rublesToKopecks } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -40,6 +40,8 @@ export async function writeOffExpiredOrScrap(
 				eq(inventoryItems.organizationId, organizationId),
 			),
 		)
+		.orderBy(asc(inventoryItems.id))
+		.limit(1)
 		.for("update");
 
 	if (!inv) {
@@ -58,6 +60,8 @@ export async function writeOffExpiredOrScrap(
 					eq(stockBatches.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(stockBatches.id))
+			.limit(1)
 			.for("update");
 		batchFound = b;
 	}

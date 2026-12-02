@@ -15,9 +15,15 @@ declare module "fastify" {
 }
 
 function extractNormalizedPhoneSuffix(req: FastifyRequest): string {
-	const body = req.body as { phone?: unknown } | undefined;
+	const rawBody: unknown = req.body;
+	const rawPhoneValue =
+		rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+			? Reflect.get(rawBody, "phone")
+			: undefined;
 	const rawPhone =
-		typeof body?.phone === "string" ? body.phone.trim().replace(/\D/g, "") : "";
+		typeof rawPhoneValue === "string"
+			? rawPhoneValue.trim().replace(/\D/g, "")
+			: "";
 	return rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone || "no-phone";
 }
 

@@ -250,6 +250,7 @@ export class EgiszOutboxDispatcher {
 				})
 				.from(egiszOutbox)
 				.where(staleWhere)
+				.orderBy(asc(egiszOutbox.lockedAt), asc(egiszOutbox.id))
 				.limit(limit)
 				.for("update", { skipLocked: true });
 

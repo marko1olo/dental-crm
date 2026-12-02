@@ -5,7 +5,11 @@ import type {
 	StaffChatMessage,
 } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import {
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../rls.js";
 import { chairs, staffChatMessages, users } from "../schema.js";
 import { assertChannelAccessInDb, mapStaffChatMessageRow } from "./types.js";
 
@@ -73,7 +77,7 @@ export async function recordIntercomAck(params: {
 
 	const updated = params.tx
 		? await run(params.tx)
-		: await withTenantCtx(params.organizationId, run);
+		: await withTenantWriteCtx(params.organizationId, run);
 
 	return updated ? mapStaffChatMessageRow(updated) : null;
 }
@@ -105,7 +109,7 @@ export async function listClinicIntercomLocations(
 		}));
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }
 
 /**
@@ -138,5 +142,5 @@ export async function listStaffMembersForChat(
 			)
 			.orderBy(asc(users.fullName));
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }

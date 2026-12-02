@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries } from "../../../db/schema.js";
 import { Icd10ClinicalValidator } from "../Icd10ClinicalValidator.js";
@@ -33,6 +33,7 @@ export async function runDiarySigningCeremony(
 	const [diary] = await tx
 		.select().from(visitDiaries)
 		.where(and(eq(visitDiaries.id, diaryId), eq(visitDiaries.organizationId, organizationId)))
+		.orderBy(asc(visitDiaries.id))
 		.limit(1).for("update");
 	if (!diary) throw new DiarySigningError("NotFound", "Дневник приёма не найден. Сохраните черновик и повторите.");
 	if (diary.isLocked) throw new DiarySigningError("AlreadyLocked", "Дневник уже подписан.");

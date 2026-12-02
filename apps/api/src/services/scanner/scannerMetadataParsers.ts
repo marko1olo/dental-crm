@@ -11,6 +11,9 @@ import {
 	matrix4x4Schema,
 	type Matrix4x4,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const scannerParserLogger = createApiLogger("scannerMetadataParsers");
 
 export interface ExtractedMetadata {
 	patientName?: string | undefined;
@@ -34,26 +37,33 @@ export function parseMetadataContent(fileName: string, content: Buffer): Extract
 
 	if (ext === ".json") {
 		try {
-			const parsed = JSON.parse(text) as Record<string, unknown>;
+			const rawParsed: unknown = JSON.parse(text);
+			if (!rawParsed || typeof rawParsed !== "object" || Array.isArray(rawParsed)) {
+				return metadata;
+			}
+			const readStr = (key: string): string | undefined => {
+				const v = Reflect.get(rawParsed, key);
+				return typeof v === "string" ? v : undefined;
+			};
 
 			// Patient Name
-			if (typeof parsed.patientName === "string") {
-				metadata.patientName = parsed.patientName.trim();
-			} else if (typeof parsed.PatientName === "string") {
-				metadata.patientName = parsed.PatientName.trim();
-			} else if (typeof parsed.patient_name === "string") {
-				metadata.patientName = parsed.patient_name.trim();
+			const pName =
+				readStr("patientName") ?? readStr("PatientName") ?? readStr("patient_name");
+			if (pName !== undefined) {
+				metadata.patientName = pName.trim();
 			}
 
 			// Model / Vendor
-			if (typeof parsed.scannerModel === "string") {
-				metadata.scannerModel = parsed.scannerModel;
-			} else if (typeof parsed.deviceModel === "string") {
-				metadata.scannerModel = parsed.deviceModel;
+			const model = readStr("scannerModel") ?? readStr("deviceModel");
+			if (model !== undefined) {
+				metadata.scannerModel = model;
 			}
 
 			// Teeth
-			const rawTeeth = parsed.teeth || parsed.preparationTeeth || parsed.toothNumbers;
+			const rawTeeth =
+				Reflect.get(rawParsed, "teeth") ??
+				Reflect.get(rawParsed, "preparationTeeth") ??
+				Reflect.get(rawParsed, "toothNumbers");
 			if (Array.isArray(rawTeeth)) {
 				for (const t of rawTeeth) {
 					const num = typeof t === "number" ? t : Number.parseInt(String(t), 10);
@@ -64,7 +74,8 @@ export function parseMetadataContent(fileName: string, content: Buffer): Extract
 			}
 
 			// Implants
-			const rawImplants = parsed.implants || parsed.implantTeeth;
+			const rawImplants =
+				Reflect.get(rawParsed, "implants") ?? Reflect.get(rawParsed, "implantTeeth");
 			if (Array.isArray(rawImplants)) {
 				for (const t of rawImplants) {
 					const num = typeof t === "number" ? t : Number.parseInt(String(t), 10);
@@ -75,8 +86,9 @@ export function parseMetadataContent(fileName: string, content: Buffer): Extract
 			}
 
 			// Materials
-			if (parsed.materials && typeof parsed.materials === "object" && !Array.isArray(parsed.materials)) {
-				for (const [k, v] of Object.entries(parsed.materials as Record<string, unknown>)) {
+			const rawMaterials = Reflect.get(rawParsed, "materials");
+			if (rawMaterials && typeof rawMaterials === "object" && !Array.isArray(rawMaterials)) {
+				for (const [k, v] of Object.entries(rawMaterials)) {
 					if (typeof v === "string") {
 						metadata.materialsPlanned[k] = v;
 					}
@@ -84,20 +96,25 @@ export function parseMetadataContent(fileName: string, content: Buffer): Extract
 			}
 
 			// Vita Shade
-			if (typeof parsed.vitaShade === "string") {
-				metadata.vitaShade = parsed.vitaShade;
-			} else if (typeof parsed.shade === "string") {
-				metadata.vitaShade = parsed.shade;
+			const shade = readStr("vitaShade") ?? readStr("shade");
+			if (shade !== undefined) {
+				metadata.vitaShade = shade;
 			}
 
 			// Occlusion Matrix (4x4)
-			const rawMatrix = parsed.occlusionMatrix || parsed.transformationMatrix || parsed.matrix;
+			const rawMatrix =
+				Reflect.get(rawParsed, "occlusionMatrix") ??
+				Reflect.get(rawParsed, "transformationMatrix") ??
+				Reflect.get(rawParsed, "matrix");
 			const matrixResult = matrix4x4Schema.safeParse(rawMatrix);
 			if (matrixResult.success) {
 				metadata.matrix = matrixResult.data;
 			}
-		} catch {
-			// Malformed JSON — ignored safely
+		} catch (err: unknown) {
+			scannerParserLogger.warn(
+				{ err: safeLogError(err), fileName },
+				"[scannerMetadataParsers] Malformed JSON metadata ignored safely",
+			);
 		}
 	} else if (ext === ".xml" || ext === ".3ox" || ext === ".3px") {
 		// 3Shape XML parsing

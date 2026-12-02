@@ -5,7 +5,11 @@ import type {
 	StaffChatUrgency,
 } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import {
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../rls.js";
 import { staffChatChannels, staffChatMessages } from "../schema.js";
 import { assertChannelAccessInDb, mapStaffChatMessageRow } from "./types.js";
 
@@ -42,7 +46,7 @@ export async function listStaffMessages(
 		return rows.reverse().map(mapStaffChatMessageRow);
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }
 
 /**
@@ -114,7 +118,7 @@ export async function insertStaffMessage(params: {
 
 	const inserted = params.tx
 		? await runInsert(params.tx)
-		: await withTenantCtx(params.organizationId, runInsert);
+		: await withTenantWriteCtx(params.organizationId, runInsert);
 
 	return mapStaffChatMessageRow(inserted);
 }
@@ -142,5 +146,5 @@ export async function markStaffChannelAsRead(
 		return result.rowCount ?? 0;
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }

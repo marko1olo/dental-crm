@@ -1,11 +1,38 @@
-import { kopecksToRubles } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import {
+	formatDateKeyInTimeZone,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "./client.js";
 import type { TenantDb } from "./rls.js";
-import { uisSmsChatQuotas } from "./schema.js";
+import { clinics, uisSmsChatQuotas } from "./schema.js";
 
-export async function getDailySmsQuota(organizationId: string, tx: TenantDb = db) {
-	const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+const DEFAULT_QUOTA_TIMEZONE = "Europe/Samara";
+
+async function resolveClinicQuotaDateKey(
+	tx: TenantDb,
+	organizationId: string,
+	moment: Date,
+): Promise<string> {
+	const [clinicRow] = await tx
+		.select({ timezone: clinics.timezone })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.limit(1);
+	const effectiveTz = resolveValidIanaTimeZone(
+		clinicRow?.timezone,
+		DEFAULT_QUOTA_TIMEZONE,
+	);
+	return formatDateKeyInTimeZone(moment, effectiveTz);
+}
+
+export async function getDailySmsQuota(
+	organizationId: string,
+	tx: TenantDb = db,
+	now: Date = new Date(),
+) {
+	const today = await resolveClinicQuotaDateKey(tx, organizationId, now);
 
 	const [quota] = await tx
 		.select()
@@ -42,8 +69,12 @@ export async function getDailySmsQuota(organizationId: string, tx: TenantDb = db
  * Ensures the daily SMS quota row exists and acquires a row-level lock
  * (`FOR UPDATE`) inside the active tenant transaction to prevent TOCTOU races.
  */
-export async function ensureAndLockDailySmsQuota(organizationId: string, tx: TenantDb) {
-	const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+export async function ensureAndLockDailySmsQuota(
+	organizationId: string,
+	tx: TenantDb,
+	now: Date = new Date(),
+) {
+	const today = await resolveClinicQuotaDateKey(tx, organizationId, now);
 
 	await tx
 		.insert(uisSmsChatQuotas)
@@ -71,8 +102,9 @@ export async function ensureAndLockDailySmsQuota(organizationId: string, tx: Ten
 				eq(uisSmsChatQuotas.monthYear, today),
 			),
 		)
-		.for("update")
-		.limit(1);
+		.orderBy(asc(uisSmsChatQuotas.id))
+		.limit(1)
+		.for("update");
 
 	const smsSentCount = quota?.smsSentCount ?? 0;
 	const smsQuotaLimit = quota?.smsQuotaLimit ?? 300;
@@ -90,8 +122,9 @@ export async function incrementDailySmsQuota(
 	organizationId: string,
 	tx: TenantDb = db,
 	smsCostKopecks = 0,
+	now: Date = new Date(),
 ) {
-	const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+	const today = await resolveClinicQuotaDateKey(tx, organizationId, now);
 	const safeCostKopecks =
 		Number.isFinite(smsCostKopecks) && smsCostKopecks > 0
 			? Math.round(smsCostKopecks)

@@ -29,7 +29,7 @@ import * as net from "node:net";
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getCryptoProCliStatus } from "../../crypto/cryptoProCliEngine.js";
 import { db } from "../../db/client.js";
-import { withSavepoint, withTenantCtx } from "../../db/rls.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems } from "../../db/schema.js";
 import { inventoryItems } from "../../db/schema/inventory.js";
 import { fefoStockService } from "../inventory/fefoStockService.js";
@@ -262,7 +262,7 @@ export class MdlpDisposalService {
 			);
 		}
 
-		const itemRecord: Record<string, unknown> | null = await withTenantCtx(
+		const itemRecord: Record<string, unknown> | null = await withTenantWriteCtx(
 			orgId,
 			async (tx) => {
 				const [existing] = await tx
@@ -378,7 +378,7 @@ export class MdlpDisposalService {
 		let schemaDoc: MdlpSchema10560Document | null = null;
 
 		// Persist each item in PostgreSQL, lock queued items, and deduct from FEFO warehouse stock within an atomic transaction
-		await withTenantCtx(orgId, async (tx) => {
+		await withTenantWriteCtx(orgId, async (tx) => {
 			if (!docDate) {
 				const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 				docDate = todayDateKeyInTimeZone(resolvedClinicTz, now);
@@ -395,6 +395,7 @@ export class MdlpDisposalService {
 							eq(mdlpItems.status, "queued"),
 						),
 					)
+					.orderBy(asc(mdlpItems.id))
 					.for("update");
 
 				if (queuedRows.length > 0) {
@@ -765,7 +766,7 @@ export class MdlpDisposalService {
 			}
 		}
 
-		const { itemsList, totalCount } = await withTenantCtx(orgId, async (tx) => {
+		const { itemsList, totalCount } = await withTenantReadCtx(orgId, async (tx) => {
 			const rows = await tx
 				.select()
 				.from(mdlpItems)
@@ -817,7 +818,7 @@ export class MdlpDisposalService {
 		const cryptoProStatus = await getCryptoProCliStatus();
 		const probeTimeoutMs = options?.probeTimeoutMs ?? 1500;
 
-		const { registeredCount, disposedCount } = await withTenantCtx(orgId, async (tx) => {
+		const { registeredCount, disposedCount } = await withTenantReadCtx(orgId, async (tx) => {
 			const inStockRows = await tx
 				.select({ count: sql<number>`count(*)::int` })
 				.from(mdlpItems)

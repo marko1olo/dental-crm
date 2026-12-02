@@ -4,14 +4,14 @@ import type {
 	Visit,
 	VisitSaveReceipt,
 } from "@dental/shared";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { visitCloseChecklistFactsFor } from "../../../sampleData.js";
 import { TreatmentConsumablesService } from "../../../services/treatmentConsumables/index.js";
 import { buildVisitCloseChecklist } from "../../../visitCloseChecklist.js";
 import { recordAuditEventInDb } from "../../auditQuery.js";
 import { hydrateDomainStateFromDb } from "../../domainStateHydration.js";
-import { withSavepoint, withTenantCtx, type TenantDb } from "../../rls.js";
+import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../rls.js";
 import * as schema from "../../schema.js";
 import { projectVisitRow } from "../../visitsProjection.js";
 import { computeDiaryHash } from "../../../services/clinical/signingModules/diaryHashCalculator.js";
@@ -112,7 +112,7 @@ export async function acceptVisitDraftInDb(
 	organizationId: string,
 	input: AcceptVisitDraftInput,
 ): Promise<AcceptVisitDraftResponse> {
-	const txResult = await withTenantCtx(organizationId, async (tx) => {
+	const txResult = await withTenantWriteCtx(organizationId, async (tx) => {
 		const [visit] = await tx
 			.select()
 			.from(schema.visits)
@@ -122,8 +122,9 @@ export async function acceptVisitDraftInDb(
 					eq(schema.visits.organizationId, organizationId),
 				),
 			)
-			.for("update")
-			.limit(1);
+			.orderBy(asc(schema.visits.id))
+			.limit(1)
+			.for("update");
 
 		if (!visit) throw new Error("Визит не найден");
 		if (visit.status === "voided") {

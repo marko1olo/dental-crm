@@ -61,7 +61,7 @@ import {
 	staffAuthorityFlagKeys,
 	type UpdateStaffAuthorityGrantsInput,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
 	type StaffAuthorityFlags,
 	staffAuthorityFlags,
@@ -178,6 +178,7 @@ export async function grantStaffAuthorityInDb(
 					eq(schema.users.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(schema.users.id))
 			.limit(1)
 			.for("update");
 		if (!current) throw new StaffAuthorityStaffNotFoundError();
