@@ -22,10 +22,6 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { getRequestIdentity, invalidateStaffSessionCache } from "../security/identity.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../accessGuard.js";
-import {
 	browseMdnsDenteServers,
 	getLanServerDiscoveryMetadata,
 	getLocalLanAddresses,
@@ -658,11 +654,12 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/network/lan-mesh/handshake",
 		permission: lanReadPermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(request, reply, "lan mesh handshake read");
-			if (!context) return;
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
 
-			const meshService = getLanMeshService();
+			const meshService = getLanMeshService({ clinicId: organizationId });
 			const handshake = meshService.getTopology().createHandshakePayload();
 			return reply.send({
 				ok: true,
@@ -696,9 +693,10 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 				},
 			},
 		},
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "lan mesh handshake");
-			if (!context) return;
+		handler: async ({ organizationId, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
 
 			const parseRes = lanMeshHandshakePayloadSchema.safeParse(request.body);
 			if (!parseRes.success) {
@@ -709,7 +707,7 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 				});
 			}
 
-			const meshService = getLanMeshService();
+			const meshService = getLanMeshService({ clinicId: organizationId });
 			const result = meshService.handleIncomingHandshake(parseRes.data);
 
 			return reply.send({
@@ -729,11 +727,12 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/network/lan-mesh/status",
 		permission: lanReadPermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(request, reply, "lan mesh status");
-			if (!context) return;
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
 
-			const meshService = getLanMeshService();
+			const meshService = getLanMeshService({ clinicId: organizationId });
 			const badge = meshService.getStatusBadge();
 			const topology = meshService.getTopology();
 
@@ -756,9 +755,10 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/network/lan-mesh/mutations",
 		permission: lanWritePermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-		const context = await requireClinicalMutationContext(request, reply, "lan mesh mutations");
-		if (!context) return;
+		handler: async ({ organizationId, request, reply }) => {
+		if (!organizationId) {
+			return reply.code(401).send({ ok: false, error: "AuthRequired" });
+		}
 
 		const parseRes = z
 			.object({ mutations: z.array(queuedMeshMutationSchema).max(500) })
@@ -787,7 +787,7 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		}
 
 		const identity = getRequestIdentity(request);
-		const orgId = context.organizationId;
+		const orgId = organizationId;
 		for (const m of parseRes.data.mutations) {
 			if (isRecord(m.payload)) {
 				const candidateOrgId = m.payload["organizationId"];
@@ -884,9 +884,10 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/sync/mesh/exchange",
 		permission: lanWritePermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-		const context = await requireClinicalMutationContext(request, reply, "lan mesh exchange");
-		if (!context) return;
+		handler: async ({ organizationId, request, reply }) => {
+		if (!organizationId) {
+			return reply.code(401).send({ ok: false, error: "AuthRequired" });
+		}
 
 		const parseRes = meshSyncExchangeRequestSchema.safeParse(request.body);
 		if (!parseRes.success) {
@@ -900,7 +901,7 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 
 		const reqData = parseRes.data;
 		const identity = getRequestIdentity(request);
-		const orgId = context.organizationId;
+		const orgId = organizationId;
 		if (reqData.organizationId && reqData.organizationId !== orgId) {
 			return reply.code(403).send({
 				ok: false,
@@ -1014,9 +1015,10 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/lan/p2p/dispatch",
 		permission: lanWritePermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-		const context = await requireClinicalMutationContext(request, reply, "lan p2p dispatch");
-		if (!context) return;
+		handler: async ({ organizationId, request, reply }) => {
+		if (!organizationId) {
+			return reply.code(401).send({ ok: false, error: "AuthRequired" });
+		}
 
 		const parseRes = lanP2PMessageSchema.safeParse(request.body);
 		if (!parseRes.success) {
@@ -1029,7 +1031,7 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		}
 
 		const msg = parseRes.data;
-		if (msg.organizationId && msg.organizationId !== context.organizationId) {
+		if (msg.organizationId && msg.organizationId !== organizationId) {
 			return reply.code(403).send({
 				ok: false,
 				error: "CrossTenantDispatchDenied",
@@ -1037,11 +1039,11 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 			});
 		}
 		const identity = getRequestIdentity(request);
-		wsBroker.broadcastToOrganization(context.organizationId, {
+		wsBroker.broadcastToOrganization(organizationId, {
 			type: "LAN_P2P_EVENT",
 			payload: {
 				...msg,
-				organizationId: context.organizationId,
+				organizationId,
 				senderUserId: identity.userId ?? null,
 			},
 		});
@@ -1052,7 +1054,7 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 				eventType: msg.eventType,
 				senderNodeId: msg.senderNodeId,
 				senderRole: msg.senderRole,
-				organizationId: context.organizationId,
+				organizationId,
 			},
 			`[lanNetwork] Broadcast P2P LAN event to org WS clients: ${msg.eventType}`,
 		);
@@ -1076,11 +1078,12 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/network/lan-mesh/discover",
 		permission: lanWritePermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "lan mesh discover");
-			if (!context) return;
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
 
-			const meshService = getLanMeshService();
+			const meshService = getLanMeshService({ clinicId: organizationId });
 			meshService.broadcastBeacon();
 			const [discovered, mdnsServers] = await Promise.all([
 				meshService.probeSubnetHttp(),
@@ -1106,11 +1109,12 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/network/mesh/auto-join/status",
 		permission: lanReadPermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(request, reply, "lan mesh auto-join status");
-			if (!context) return;
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
 
-			const autoJoin = getLanMeshAutoJoinServiceForOrg(context.organizationId);
+			const autoJoin = getLanMeshAutoJoinServiceForOrg(organizationId);
 			const status = autoJoin.getPairingStatus();
 			return reply.send({
 				ok: true,
@@ -1128,15 +1132,12 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/network/mesh/auto-join/rotate",
 		permission: lanWritePermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"lan mesh auto-join rotate",
-			);
-			if (!context) return;
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
 
-			const autoJoin = getLanMeshAutoJoinServiceForOrg(context.organizationId);
+			const autoJoin = getLanMeshAutoJoinServiceForOrg(organizationId);
 			const pinInfo = autoJoin.rotatePin(true);
 			return reply.send({
 				ok: true,

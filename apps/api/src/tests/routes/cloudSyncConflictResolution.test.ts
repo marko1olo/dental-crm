@@ -191,7 +191,7 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 				),
 		);
 		assert.equal(paymentsInDb.length, 1);
-		assert.equal(Number(paymentsInDb[0]?.amountRub), 3500.5);
+		assert.equal(paymentsInDb[0]?.amountKopecks, 350050);
 
 		// 2. Second Push (Repeated offline retry of identical packet): Must NOT create duplicate payment!
 		const res2 = await app.inject({
@@ -220,7 +220,7 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 				),
 		);
 		assert.equal(paymentsAfterRetry.length, 1);
-		assert.equal(Number(paymentsAfterRetry[0]?.amountRub), 3500.5);
+		assert.equal(paymentsAfterRetry[0]?.amountKopecks, 350050);
 
 		// 3. Third Push with TAMPERED payload under the same Idempotency-Key: Must be REJECTED!
 		const tamperedPayload = {

@@ -77,6 +77,7 @@ export class SyncGatewayService {
 							mutation,
 							request.clientId,
 							authorUserId,
+							logger,
 						),
 					);
 					results.push(mutationResult);
@@ -176,6 +177,7 @@ export class SyncGatewayService {
 		mutation: SyncMutationEnvelope,
 		clientId: string,
 		authorUserId?: string,
+		logger?: SyncProcessOptions["logger"],
 	): Promise<SyncMutationResult> {
 		const nowIso = new Date().toISOString();
 
@@ -229,6 +231,54 @@ export class SyncGatewayService {
 			return cachedResult;
 		}
 
+		// 2a. Tombstone Guard: Never silently resurrect deleted/archived entities or children of deleted patients
+		if (mutation.action !== "delete") {
+			const entityTombstone = await SyncQueueManager.findActiveTombstone({
+				tx,
+				organizationId,
+				entityKind: mutation.entityKind,
+				entityId: mutation.entityId,
+			});
+			if (entityTombstone) {
+				return {
+					mutationId: mutation.mutationId,
+					idempotencyKey: mutation.idempotencyKey,
+					status: "rejected",
+					entityKind: mutation.entityKind,
+					entityId: mutation.entityId,
+					appliedAt: nowIso,
+					error: `Tombstone guard: ${mutation.entityKind} ${mutation.entityId} was deleted on server and cannot be resurrected`,
+				};
+			}
+
+			const payloadPatientId =
+				mutation.payload &&
+				typeof mutation.payload === "object" &&
+				"patientId" in mutation.payload &&
+				typeof mutation.payload.patientId === "string"
+					? mutation.payload.patientId
+					: null;
+			if (mutation.entityKind !== "patient" && payloadPatientId) {
+				const patientTombstone = await SyncQueueManager.findActiveTombstone({
+					tx,
+					organizationId,
+					entityKind: "patient",
+					entityId: payloadPatientId,
+				});
+				if (patientTombstone) {
+					return {
+						mutationId: mutation.mutationId,
+						idempotencyKey: mutation.idempotencyKey,
+						status: "rejected",
+						entityKind: mutation.entityKind,
+						entityId: mutation.entityId,
+						appliedAt: nowIso,
+						error: `Tombstone guard: patient ${payloadPatientId} was deleted on server; child mutation rejected`,
+					};
+				}
+			}
+		}
+
 		// 3. Dispatch entity-specific mutation handling
 		let mutationStatus: SyncMutationStatus = "applied";
 		let mergedFields: string[] = [];
@@ -250,8 +300,10 @@ export class SyncGatewayService {
 				tx,
 				organizationId,
 				mutation,
+				logger,
 			);
 			mutationStatus = paymentResult.status;
+			conflictDetails = paymentResult.conflicts || [];
 			currentServerEntity = paymentResult.entity;
 		} else if (
 			entityKindStr === "patient_invoice" ||

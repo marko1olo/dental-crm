@@ -265,6 +265,20 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 	});
 
 	it("10. POST /api/network/lan-mesh/handshake: negotiates capabilities and returns compatibility", async () => {
+		const infoRes = await app.inject({
+			method: "GET",
+			url: "/api/network/lan-mesh/handshake",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: validClinicToken,
+			},
+		});
+		assert.strictEqual(infoRes.statusCode, 200);
+		const localInfo = infoRes.json() as {
+			clinicId: string;
+			appVersion: string;
+			schemaVersion: number;
+		};
+
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/network/lan-mesh/handshake",
@@ -273,9 +287,9 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			},
 			payload: {
 				nodeId: "remote-doctor-2",
-				clinicId: "clinic-default",
-				appVersion: "2.4.0",
-				schemaVersion: 182,
+				clinicId: localInfo.clinicId,
+				appVersion: localInfo.appVersion,
+				schemaVersion: localInfo.schemaVersion,
 				role: "doctor",
 				ip: "192.168.1.55",
 				port: 4105,

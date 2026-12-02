@@ -6,7 +6,7 @@
  */
 
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	type SystemBackgroundJob,
 	systemBackgroundJobs,
@@ -102,7 +102,7 @@ export class RouteSyncQueueManager {
 	): Promise<OrganizationSyncQueueHealth> {
 		const memoryBuffer = GatewayQueueManager.getQueueStats(organizationId);
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantReadCtx(organizationId, async (tx) => {
 			const jobCounts = await tx
 				.select({
 					status: systemBackgroundJobs.status,

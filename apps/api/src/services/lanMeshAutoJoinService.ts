@@ -32,7 +32,12 @@ import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { getPrimaryLanIp } from "./lanDiscoveryService.js";
-import { type LanMeshService, getLanMeshService } from "./lanMeshService.js";
+import {
+	type LanMeshService,
+	getLanMeshService,
+	resolveRuntimeAppVersion,
+	resolveRuntimeSchemaVersion,
+} from "./lanMeshService.js";
 
 const logger = createApiLogger("lanMeshAutoJoinService");
 
@@ -161,7 +166,7 @@ export class LanMeshAutoJoinService {
 	private readonly joinedNodes: BoundedTtlMap<string, JoinedNodeRecord>;
 
 	constructor(config: LanMeshAutoJoinConfig = {}) {
-		this.clinicId = config.clinicId || process.env.DENTE_CLINIC_ID || "clinic-default";
+		this.clinicId = config.clinicId || process.env.DENTE_CLINIC_ID || "unassigned-clinic";
 		this.masterNodeId = config.masterNodeId || process.env.DENTE_NODE_ID || "node-server-primary";
 		this.masterName = config.masterName || process.env.DENTE_SERVER_NAME || "DENTE CRM Clinic Server";
 		this.apiPort = config.apiPort || Number.parseInt(process.env.API_PORT || "4100", 10);
@@ -359,8 +364,8 @@ export class LanMeshAutoJoinService {
 		const assignedNodeId = request.nodeId?.trim() || `tablet-${crypto.randomUUID().slice(0, 8)}`;
 		const assignedRole: LanMeshRole = request.role || "doctor";
 		const clientName = request.clientName?.trim() || `Doctor Tablet (${assignedNodeId})`;
-		const appVersion = request.appVersion?.trim() || "2.4.0";
-		const schemaVersion = request.schemaVersion ?? 182;
+		const appVersion = request.appVersion?.trim() || resolveRuntimeAppVersion();
+		const schemaVersion = request.schemaVersion ?? resolveRuntimeSchemaVersion();
 		const peerPort = request.port || this.apiPort;
 
 		const meshToken = this.signPeerMeshToken(assignedNodeId, assignedRole, clientIp, now);
@@ -586,7 +591,7 @@ export function getLanMeshAutoJoinServiceForOrg(
 	organizationId: string,
 	config?: LanMeshAutoJoinConfig,
 ): LanMeshAutoJoinService {
-	const orgKey = organizationId.trim() || "clinic-default";
+	const orgKey = organizationId.trim() || "unassigned-clinic";
 	let service = autoJoinServicesByOrg.get(orgKey);
 	if (!service) {
 		service = new LanMeshAutoJoinService({
@@ -599,7 +604,7 @@ export function getLanMeshAutoJoinServiceForOrg(
 }
 
 export function getLanMeshAutoJoinService(config?: LanMeshAutoJoinConfig): LanMeshAutoJoinService {
-	const clinicKey = config?.clinicId || process.env.DENTE_CLINIC_ID || "clinic-default";
+	const clinicKey = config?.clinicId || process.env.DENTE_CLINIC_ID || "unassigned-clinic";
 	return getLanMeshAutoJoinServiceForOrg(clinicKey, config);
 }
 

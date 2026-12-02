@@ -1,7 +1,10 @@
 import {
 	type FieldConflictDetail,
+	HLC_MAX_DRIFT_MS,
 	type MutationVector,
 	type SyncMutationEntityKind,
+	clampClientTimestampWithHlc,
+	clampIsoWithHlc,
 	mergeFieldLevelCrdt,
 } from "@dental/shared";
 import { APPOINTMENT_STATUS_RANK } from "./constants.js";
@@ -38,9 +41,10 @@ export function resolveAppointmentStatusConflict(params: {
 	const existingRank = APPOINTMENT_STATUS_RANK[existingStatus] ?? 1;
 
 	if (incomingStatus === "cancelled" || existingStatus === "cancelled") {
-		const incomingTime = new Date(clientUpdatedAt).getTime() || 0;
+		const nowMs = Date.now();
+		const incomingTime = clampIsoWithHlc(clientUpdatedAt, nowMs, HLC_MAX_DRIFT_MS).effectiveLwwMs;
 		const existingTime = serverUpdatedAt
-			? new Date(serverUpdatedAt).getTime()
+			? clampIsoWithHlc(serverUpdatedAt, nowMs, HLC_MAX_DRIFT_MS).effectiveLwwMs
 			: 0;
 
 		if (incomingTime < existingTime) {
@@ -104,6 +108,17 @@ export function resolveAppointmentStatusConflict(params: {
 /**
  * Extracts and normalizes list of teeth from an odontogram mutation payload.
  */
+function asObjectRecord(value: unknown): Record<string, unknown> | null {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return null;
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
 export function parseTeethFromPayload(
 	payload: Record<string, unknown>,
 	entityId: string,
@@ -112,10 +127,10 @@ export function parseTeethFromPayload(
 
 	if (Array.isArray(payload.teeth)) {
 		for (const rawTooth of payload.teeth) {
-			if (!rawTooth || typeof rawTooth !== "object") {
+			const t = asObjectRecord(rawTooth);
+			if (!t) {
 				continue;
 			}
-			const t = rawTooth as Record<string, unknown>;
 			const num = Number(t.toothNumber || t.tooth || 0);
 			if (num > 0) {
 				teethList.push({
@@ -376,12 +391,18 @@ export function resolveOdontogramToothConflict(params: {
 		};
 	}
 
+	const nowMs = Date.now();
 	const serverDate = serverTooth.updatedAt
 		? new Date(serverTooth.updatedAt)
 		: new Date(0);
 	const serverState = serverTooth.state || "healthy";
 	const serverSurfaces = normalizeSurfaces(serverTooth.surfaces);
-	const isClientNewerOrEqual = incomingDate.getTime() >= serverDate.getTime();
+	const effectiveIncomingMs = clampClientTimestampWithHlc(
+		incomingDate.getTime(),
+		nowMs,
+		HLC_MAX_DRIFT_MS,
+	).effectiveLwwMs;
+	const isClientNewerOrEqual = effectiveIncomingMs >= serverDate.getTime();
 
 	// 1. Terminal state precedence (extraction / absent tooth):
 	// Server extraction takes absolute precedence over incoming surface lesions.

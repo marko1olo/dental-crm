@@ -52,6 +52,22 @@ const AUTH_TIMEOUT_MS = 10_000;
 const CLOSE_AUTH_TIMEOUT = 4408;
 const CLOSE_UNAUTHORIZED = 4401;
 
+const UUID_REGEX =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CLINICAL_CHANGELOG_KINDS = new Set<string>([
+	"visit",
+	"visit_diary",
+	"odontogram_state",
+	"treatment_plan",
+	"treatment_item",
+	"clinical_task",
+]);
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * Определяет организацию по токенам из кадра AUTH.
  *
@@ -120,7 +136,13 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 	}
 
 	wsBroker.startHeartbeat(30_000);
-	app.addHook("onClose", () => {
+	if (process.env.DATABASE_URL) {
+		void wsBroker.startPgBridge(process.env.DATABASE_URL).catch((err: unknown) => {
+			app.log.warn({ err }, "Failed to initialize wsBroker PG18 LISTEN/NOTIFY bridge");
+		});
+	}
+	app.addHook("onClose", async () => {
+		await wsBroker.stopPgBridge();
 		wsBroker.clear();
 	});
 
@@ -159,19 +181,26 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				return;
 			}
 
-			let message: { type?: unknown; payload?: Record<string, unknown> };
+			let parsedRaw: unknown;
 			try {
-				message = JSON.parse(text);
+				parsedRaw = JSON.parse(text);
 			} catch (err) {
 				app.log.error(err, "Failed to parse incoming WebSocket JSON message");
 				return;
 			}
+			if (!isPlainRecord(parsedRaw)) {
+				return;
+			}
+			const messageType = typeof parsedRaw.type === "string" ? parsedRaw.type : null;
+			const messagePayload: Record<string, unknown> = isPlainRecord(parsedRaw.payload)
+				? parsedRaw.payload
+				: {};
 
 			// 1. До авторизации разрешен только кадр AUTH
 			if (!authorized) {
-				if (message?.type !== "AUTH") return;
+				if (messageType !== "AUTH") return;
 
-				const payload = message.payload ?? {};
+				const payload = messagePayload;
 
 				// А) Проверяем токен пациента (портал / мобильный кабинет пациента)
 				const portalTokenCandidate =
@@ -221,7 +250,8 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					isPatientSocket = false;
 
 					// Проверка активной сессии в базе данных (users + staff_sessions) при наличии sessionId в токене
-					if (identity.sessionId && identity.userId) {
+					const activeSessionId = identity.sessionId;
+					if (activeSessionId && identity.userId) {
 						const checkedUserId = identity.userId;
 						const checkedOrgId = identity.organizationId;
 						const rawStaffTokenStr =
@@ -248,7 +278,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 
 								const matchConds = [
 									...(tokenHash ? [eq(staffSessions.tokenHash, tokenHash)] : []),
-									eq(staffSessions.sessionKey, identity.sessionId as string),
+									eq(staffSessions.sessionKey, activeSessionId),
 								];
 								const [sessionRow] = await tx
 									.select({
@@ -332,6 +362,14 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				authorized = true;
 				clearTimeout(authTimer);
 
+				const lastSeqId =
+					typeof payload.lastSeqId === "number" &&
+					Number.isFinite(payload.lastSeqId) &&
+					payload.lastSeqId >= 0
+						? Math.trunc(payload.lastSeqId)
+						: undefined;
+				const serverNow = new Date();
+
 				// Подтверждение нужно клиенту, чтобы отличать «сокет открыт» от
 				// «сокет открыт и подписан»: до AUTH_OK обновления не придут.
 				if (socket.readyState === 1) {
@@ -342,6 +380,8 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 								payload: {
 									organizationId: verifiedOrgId,
 									role,
+									serverTime: serverNow.toISOString(),
+									serverTimeMs: serverNow.getTime(),
 									...(verifiedPatientId ? { patientId: verifiedPatientId } : {}),
 									...(branchId ? { branchId } : {}),
 								},
@@ -351,6 +391,75 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 						request.log.warn({ err }, "Failed to send AUTH_OK frame");
 					}
 				}
+
+				// Дельта-догонка пропущенных событий при реконнекте WebSocket по seq_id из sync_change_log
+				if (
+					lastSeqId !== undefined &&
+					UUID_REGEX.test(verifiedOrgId) &&
+					socket.readyState === 1
+				) {
+					try {
+						const { withTenantReadCtx } = await import("../db/rls.js");
+						const { syncChangeLog } = await import("../db/schema/sync.js");
+						const { and, asc, eq, gt } = await import("drizzle-orm");
+						const rows = await withTenantReadCtx(verifiedOrgId, async (tx) =>
+							tx
+								.select({
+									seqId: syncChangeLog.seqId,
+									entityKind: syncChangeLog.entityKind,
+									entityId: syncChangeLog.entityId,
+									op: syncChangeLog.op,
+									changedAt: syncChangeLog.changedAt,
+								})
+								.from(syncChangeLog)
+								.where(
+									and(
+										eq(syncChangeLog.organizationId, verifiedOrgId),
+										gt(syncChangeLog.seqId, lastSeqId),
+									),
+								)
+								.orderBy(asc(syncChangeLog.seqId))
+								.limit(500),
+						);
+						const visibleChanges =
+							isClinical && !isPatientSocket
+								? rows
+								: rows.filter(
+										(row) => !CLINICAL_CHANGELOG_KINDS.has(row.entityKind),
+									);
+						const lastRow = rows[rows.length - 1];
+						const latestSeqId = lastRow ? lastRow.seqId : lastSeqId;
+						if (socket.readyState === 1) {
+							socket.send(
+								JSON.stringify({
+									type: "SYNC_CATCHUP_DELTA",
+									payload: {
+										organizationId: verifiedOrgId,
+										fromSeqId: lastSeqId,
+										latestSeqId,
+										hasMore: rows.length === 500,
+										changes: visibleChanges.map((row) => ({
+											seqId: row.seqId,
+											entityKind: row.entityKind,
+											entityId: row.entityId,
+											op: row.op,
+											changedAt:
+												row.changedAt instanceof Date
+													? row.changedAt.toISOString()
+													: String(row.changedAt),
+										})),
+									},
+								}),
+							);
+						}
+					} catch (catchupErr) {
+						request.log.warn(
+							{ catchupErr, organizationId: verifiedOrgId, lastSeqId },
+							"Failed to send SYNC_CATCHUP_DELTA on WebSocket AUTH",
+						);
+					}
+				}
+
 				request.log.debug(
 					{ organizationId: verifiedOrgId, patientId: verifiedPatientId, userId: verifiedUserId, isPatient: isPatientSocket },
 					"websocket client subscribed and verified",
@@ -359,10 +468,10 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 			}
 
 			// 2. Двусторонние команды после успешной авторизации
-			const payload = message.payload ?? {};
+			const payload = messagePayload;
 
 			// А) Честное измерение сетевой задержки RTT (Zero Math.random)
-			if (message.type === "PING_LATENCY") {
+			if (messageType === "PING_LATENCY") {
 				if (socket.readyState === 1) {
 					try {
 						socket.send(
@@ -383,8 +492,8 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 
 			// Б) Мягкое присутствие (Soft Presence) персонала в карточке приема
 			if (
-				message.type === "STAFF_PRESENCE_HEARTBEAT" ||
-				message.type === "STAFF_PRESENCE"
+				messageType === "STAFF_PRESENCE_HEARTBEAT" ||
+				messageType === "STAFF_PRESENCE"
 			) {
 				if (currentOrganizationId && !isPatientSocket) {
 					// Безопасность: данные сотрудника берутся строго из проверенной identity (запрет подделки через payload)
@@ -413,14 +522,14 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				return;
 			}
 
-			if (message.type === "STAFF_PRESENCE_LEAVE") {
+			if (messageType === "STAFF_PRESENCE_LEAVE") {
 				if (!isPatientSocket) {
 					wsBroker.removePresence(socket);
 				}
 				return;
 			}
 
-			if (message.type === "STAFF_PRESENCE_QUERY") {
+			if (messageType === "STAFF_PRESENCE_QUERY") {
 				if (currentOrganizationId && !isPatientSocket && socket.readyState === 1) {
 					const vId =
 						typeof payload.visitId === "string" && payload.visitId.trim()
@@ -453,34 +562,33 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 			}
 
 			// В) Пакетная синхронизация буфера аудита действий персонала (152-ФЗ)
-			if (message.type === "CLIENT_AUDIT_BATCH") {
+			if (messageType === "CLIENT_AUDIT_BATCH") {
 				if (currentOrganizationId && Array.isArray(payload.events)) {
 					for (const evt of payload.events) {
-						if (evt && typeof evt === "object") {
-							const castEvt = evt as Record<string, unknown>;
+						if (isPlainRecord(evt)) {
+							const metadata = isPlainRecord(evt.details)
+								? evt.details
+								: isPlainRecord(evt.metadata)
+									? evt.metadata
+									: {};
 							void recordMedicalRecordAccessAudit({
 								organizationId: currentOrganizationId,
 								patientId:
-									typeof castEvt.patientId === "string"
-										? castEvt.patientId
-										: null,
+									typeof evt.patientId === "string" ? evt.patientId : null,
 								actorUserId: currentIdentity?.userId ?? null,
 								actorLogin: currentIdentity?.fullName ?? null,
 								actorRole: currentIdentity?.role ?? (isPatientSocket ? "patient" : null),
 								action:
-									typeof castEvt.actionType === "string"
-										? castEvt.actionType
-										: typeof castEvt.action === "string"
-											? castEvt.action
+									typeof evt.actionType === "string"
+										? evt.actionType
+										: typeof evt.action === "string"
+											? evt.action
 											: "CLIENT_ACTION",
 								eventType:
-									typeof castEvt.entityType === "string"
-										? castEvt.entityType
+									typeof evt.entityType === "string"
+										? evt.entityType
 										: "STAFF_ACTIVITY",
-								metadata: (castEvt.details ?? castEvt.metadata ?? {}) as Record<
-									string,
-									unknown
-								>,
+								metadata,
 							}).catch((err) => {
 								request.log.warn(
 									{ err },

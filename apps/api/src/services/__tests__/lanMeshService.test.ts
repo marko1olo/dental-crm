@@ -9,11 +9,34 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it, afterEach } from "node:test";
+import { after, afterEach, before, describe, it } from "node:test";
+import { organizations } from "../../db/schema.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../tests/support/fixtureOrganizations.js";
 import { LanMeshService, resetLanMeshServiceForTest } from "../lanMeshService.js";
+
+const LAN_MESH_TEST_ORG_ID = fixtureUuid("lanMeshService", 1);
+const LAN_MESH_TEST_APPT_ID = fixtureUuid("lanMeshService", 2);
 
 describe("LanMeshService Orchestrator", () => {
 	let service: LanMeshService | null = null;
+
+	before(async () => {
+		await purgeFixtureOrganizations([LAN_MESH_TEST_ORG_ID]).catch(() => {});
+		await withFixtureTenant(LAN_MESH_TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: LAN_MESH_TEST_ORG_ID, name: "LAN Mesh Master Test Clinic" })
+				.onConflictDoNothing();
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([LAN_MESH_TEST_ORG_ID]).catch(() => {});
+	});
 
 	afterEach(() => {
 		if (service) {
@@ -111,17 +134,15 @@ describe("LanMeshService Orchestrator", () => {
 	it("4. Master node applies mutations directly", async () => {
 		service = new LanMeshService({
 			nodeId: "server-main",
-			clinicId: "clinic-test-1",
+			clinicId: LAN_MESH_TEST_ORG_ID,
 			role: "master",
-			appVersion: "2.4.0",
-			schemaVersion: 182,
 			apiPort: 4100,
 			udpPort: 4196,
 		});
 
 		const result = await service.submitMutation({
 			entityKind: "appointment",
-			entityId: "app-101",
+			entityId: LAN_MESH_TEST_APPT_ID,
 			action: "update",
 			payload: { status: "confirmed" },
 		});

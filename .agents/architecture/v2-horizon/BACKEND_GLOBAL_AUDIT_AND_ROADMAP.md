@@ -849,7 +849,7 @@ flowchart TD
 
 ---
 
-#### Волна B4 — Честный Offline-First, защита от Split-Brain и масштабируемый WebSocket [Tier 2 / P1]
+#### Волна B4 — Честный Offline-First, защита от Split-Brain и масштабируемый WebSocket [Tier 2 / P1] — ✅ DONE (`2026-12-02`, `[Horizon-B4-OfflineSyncAndLan]`, `DDL 0312`, `SYNC-1..SYNC-6`)
 - **Связанные дефекты:** `SYNC-1..SYNC-6`.
 - **Граница владения файлами:**
   - `apps/api/src/services/sync/syncGateway/**`, `apps/api/src/routes/sync/**`
@@ -859,13 +859,14 @@ flowchart TD
 - **Точный порядок шагов:**
   1. `SyncAdministrativeHandlers.handlePaymentMutation`: полностью заменить голый `tx.insert(payments)` вызовом канонического `processCashboxPayment(..., spTx)` + проверка `sync_tombstones` во всех sync-хендлерах.
   2. `SyncAdministrativeHandlers.handleAppointmentMutation`: добавить проверку пересечения интервалов по врачу/креслу под `pg_advisory_xact_lock`, при коллизии сохранять с `hasScheduleConflict = true` + создавать задачу и WS-алерт (не удалять пациента!).
-  3. Создать `sync_change_log (seq_id BIGSERIAL, organization_id, entity_kind, entity_id, op, changed_at)` + `updated_at` на `appointments`/`patient_invoices`; перевести `SyncStreamTransport.pullChanges` на `withTenantReadCtx` + единый keyset по `seq_id` с покрытием всех 12 клинико-финансовых сущностей и tombstones.
+  3. Создать `sync_change_log (seq_id BIGSERIAL, organization_id, entity_kind, entity_id, op, changed_at)` + `updated_at` на `appointments`/`patient_invoices`; перевести `SyncStreamTransport.pullChanges` на `withTenantReadCtx` + единый keyset по `seq_id` с покрытием всех 15 клинико-финансовых сущностей и tombstones.
   4. Внедрить единый HLC (`maxDriftMs = 60_000`) и вырезать 3 неиспользуемых CRDT-движка из `packages/shared/src/sync/` (сохранив `resolveOdontogramToothConflict` Surface Union Merge!).
   5. В `lanMeshService.ts`: убрать хардкод `schemaVersion = 182` / `clinic-default`, заменить слепой multi-master failover на честный Survivable Offline Mode (IndexedDB Outbox на клиентах), задокументировав запрет двух независимых PG18-мастеров.
   6. Добавить PG18 `LISTEN/NOTIFY` мост в `websocketBroker.ts` + `wsBroker.disconnectUser(orgId, userId)` при logout/отзыве сессии + `lastSeqId` catch-up при реконнекте WS.
-- **Машинные DoD-гейты волны B4:**
-  - Стресс-тест «2 админа + 3 врача офлайн -> реконнект»: 0 потерянных чеков 54-ФЗ, детекция пересечения слотов расписания, сохранение MODBL-поверхностей обоих врачей, 0 воскрешения удалённых пациентов, сбитые на +3 дня часы клиента не перетирают сервер.
-  - Тест отзыва сессии: открытый WebSocket закрывается в течение < 1с после `POST /api/auth/logout`.
+- **Пруфы выполнения (2026-12-02, `BACKEND FOCUS OVERRIDE`):**
+  - Применена `0312_b4_offline_sync_changelog_and_conflicts.sql` на живой PG18 (`check:migration-drift = 0`: `208` табл., `2999` кол., `49` enum, `301` SQL; `backupSchemaParity.test.ts 3/3 PASS` для `196` табл.).
+  - `SYNC-1..6` реализованы: `processCashboxPayment` + отложение офлайн-возвратов/непокрытых авансов в `"planned"` + `insertClinicalTaskCompat`, `findActiveTombstone`, `pg_advisory_xact_lock` в `clinicTimeZone` (`utc_date_slice_shift 1→0`), сохранение пересечений расписания (`isOverbooking=true`, `hasScheduleConflict=true`, `conflictGroupId`) + WS в `onTenantTxCommit`, `withTenantReadCtx` keyset по `sync_change_log.seq_id` на 15 сущностей, runtime-метаданные в `lanMeshService.ts`, единый `hlc.ts` (`60_000 мс`) + 2FP `git rm` 26 дублей CRDT, PG18 `LISTEN/NOTIFY` + кросс-брокерный `disconnectUser` + `SYNC_CATCHUP_DELTA` по `lastSeqId` с 152-ФЗ.
+  - Тесты & Гейты: `45/45` (`shared`/`web` sync) + `81/81` (11 API-сьютов, вкл. `waveB4OfflineSyncLanAndWsStress.test.ts 4/4 PASS`) + `backupSchemaParity 3/3`, targeted `tsc = 0`, `check:backend-rot` (`0` базовых правил), `check:route-factories` (`0` в `sync/` и `lanNetwork.ts`), `check:doors = 0`, `check:encoding = 0`, `audit:dice --strict = 200/200 (100%)`, `quality-ratchet --no-tighten` (`TOTAL DEBT: 10104→10002 [-102]`).
 
 ---
 

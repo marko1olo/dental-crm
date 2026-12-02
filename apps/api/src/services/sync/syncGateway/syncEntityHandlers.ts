@@ -31,8 +31,9 @@ export class SyncEntityHandlers {
 		tx: TenantDb,
 		organizationId: string,
 		mutation: SyncMutationEnvelope,
-	): Promise<{ status: SyncMutationStatus; entity: Record<string, unknown> }> {
-		return SyncAdministrativeHandlers.handlePaymentMutation(tx, organizationId, mutation);
+		logger?: import("./types.js").SyncProcessOptions["logger"],
+	): Promise<EntityMutationHandlerResult> {
+		return SyncAdministrativeHandlers.handlePaymentMutation(tx, organizationId, mutation, logger);
 	}
 
 	public static handleInvoiceMutation(
@@ -237,6 +238,14 @@ export class SyncEntityHandlers {
 			entityId: mutation.entityId,
 			deletedByUserId: validActorId,
 			reason: rawReason,
+		});
+
+		await SyncQueueManager.recordSyncChangeLog({
+			tx,
+			organizationId,
+			entityKind: mutation.entityKind,
+			entityId: mutation.entityId,
+			op: "delete",
 		});
 
 		return {

@@ -1,3 +1,4 @@
+import { HLC_MAX_DRIFT_MS, clampClientTimestampWithHlc } from "./hlc.js";
 import type {
 	FieldConflictDetail,
 	MutationVector,
@@ -340,8 +341,12 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 			if (value !== undefined) {
 				changedFields.push(key);
 				const clientFieldEntry = clientVector?.[key];
+				const rawTs = parseIsoTimestamp(clientFieldEntry?.updatedAt || clientUpdatedAt);
+				const hlcTs = clampClientTimestampWithHlc(rawTs, Date.now(), HLC_MAX_DRIFT_MS);
 				newVector[key] = {
-					updatedAt: clientFieldEntry?.updatedAt || clientUpdatedAt || nowIso,
+					updatedAt: hlcTs.wasClamped
+						? hlcTs.clampedIso
+						: clientFieldEntry?.updatedAt || clientUpdatedAt || nowIso,
 					version: (clientFieldEntry?.version ?? 0) + 1,
 					authorId: authorUserId,
 					clientId,
@@ -386,9 +391,18 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 		const serverFieldTime = parseIsoTimestamp(
 			serverFieldEntry?.updatedAt,
 		);
-		const clientFieldTime = parseIsoTimestamp(
+		const rawClientFieldTime = parseIsoTimestamp(
 			clientFieldEntry?.updatedAt || clientUpdatedAt,
 		);
+		const clientHlc = clampClientTimestampWithHlc(
+			rawClientFieldTime,
+			Date.now(),
+			HLC_MAX_DRIFT_MS,
+		);
+		const clientFieldTime = clientHlc.effectiveLwwMs;
+		const storedClientUpdatedIso = clientHlc.wasClamped
+			? clientHlc.clampedIso
+			: clientFieldEntry?.updatedAt || clientUpdatedAt || nowIso;
 
 		// If values are deeply identical, no-op
 		const clientValJson = JSON.stringify(clientVal);
@@ -408,7 +422,7 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 				merged[field] = somatic.resolvedValue;
 				changedFields.push(field);
 				mergedVector[field] = {
-					updatedAt: clientFieldEntry?.updatedAt || clientUpdatedAt || nowIso,
+					updatedAt: storedClientUpdatedIso,
 					version: (serverFieldEntry?.version ?? 0) + 1,
 					authorId: authorUserId,
 					clientId,
@@ -440,7 +454,7 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 			merged[field] = clientVal;
 			changedFields.push(field);
 			mergedVector[field] = {
-				updatedAt: clientFieldEntry?.updatedAt || clientUpdatedAt || nowIso,
+				updatedAt: storedClientUpdatedIso,
 				version: (serverFieldEntry?.version ?? 0) + 1,
 				authorId: authorUserId,
 				clientId,
@@ -448,13 +462,13 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 			continue;
 		}
 
-		// Case B: Both have values - compare timestamps
+		// Case B: Both have values - compare HLC-clamped timestamps
 		if (clientFieldTime > effectiveServerFieldTime) {
 			// Client's edit is strictly newer
 			merged[field] = clientVal;
 			changedFields.push(field);
 			mergedVector[field] = {
-				updatedAt: clientFieldEntry?.updatedAt || clientUpdatedAt || nowIso,
+				updatedAt: storedClientUpdatedIso,
 				version: (serverFieldEntry?.version ?? 0) + 1,
 				authorId: authorUserId,
 				clientId,

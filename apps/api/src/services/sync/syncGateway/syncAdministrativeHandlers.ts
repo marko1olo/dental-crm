@@ -11,8 +11,9 @@ import {
 	parseKopecks,
 	updatePatientAdministrativeProfileSchema,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
-import type { TenantDb } from "../../../db/rls.js";
+import { type SQL, and, eq, gt, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import type { FastifyBaseLogger } from "fastify";
+import { type TenantDb, onTenantTxCommit } from "../../../db/rls.js";
 import {
 	appointments,
 	patientInvoices,
@@ -20,6 +21,12 @@ import {
 	payments,
 	syncEntityVectors,
 } from "../../../db/schema.js";
+import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
+import {
+	formatDateIsoInTimeZone,
+	resolveClinicTimeZone,
+} from "../../../routes/payrollModules/payrollTypesAndQueries.js";
+import { wsBroker } from "../../websocketBroker.js";
 import {
 	performFieldLevelCrdtMerge,
 	resolveAppointmentStatusConflict,
@@ -27,6 +34,7 @@ import {
 import { SyncQueueManager } from "./syncQueueManager.js";
 import {
 	type EntityMutationHandlerResult,
+	type SyncProcessOptions,
 	ensureEntityRecord,
 	toEntityRecord,
 } from "./types.js";
@@ -36,18 +44,161 @@ function isValidUuid(val: unknown): val is string {
 	return typeof val === "string" && UUID_REGEX.test(val);
 }
 
+function isFastifyBaseLogger(logger: SyncProcessOptions["logger"]): logger is FastifyBaseLogger {
+	return Boolean(logger && typeof logger === "object" && "child" in logger && typeof logger.child === "function");
+}
+
+function normalizeSyncCashboxMethod(rawMethod: unknown):
+	| "card"
+	| "cash"
+	| "sbp"
+	| "family_wallet"
+	| "deposit"
+	| "loyalty"
+	| "split"
+	| "warranty"
+	| "online"
+	| "insurance"
+	| "certificate" {
+	const raw = typeof rawMethod === "string" ? rawMethod.trim().toLowerCase() : "card";
+	if (
+		raw === "card" ||
+		raw === "cash" ||
+		raw === "sbp" ||
+		raw === "family_wallet" ||
+		raw === "deposit" ||
+		raw === "loyalty" ||
+		raw === "split" ||
+		raw === "warranty" ||
+		raw === "online" ||
+		raw === "insurance" ||
+		raw === "certificate"
+	) {
+		return raw;
+	}
+	if (raw === "bank_transfer") return "online";
+	return "card";
+}
+
+async function insertClinicalTaskCompat(
+	tx: TenantDb,
+	input: {
+		organizationId: string;
+		patientId: string;
+		assignedDoctorId?: string | null | undefined;
+		taskType: string;
+		status: "pending" | "in_progress" | "completed" | "cancelled";
+		title: string;
+		description: string;
+	},
+): Promise<string> {
+	const taskId = crypto.randomUUID();
+	const doctorId =
+		input.assignedDoctorId && isValidUuid(input.assignedDoctorId)
+			? input.assignedDoctorId
+			: null;
+	await tx.execute(sql`
+		INSERT INTO "clinical_tasks" (
+			"id",
+			"organization_id",
+			"patient_id",
+			"treatment_plan_id",
+			"assigned_doctor_id",
+			"task_type",
+			"status",
+			"title",
+			"description",
+			"due_at"
+		) VALUES (
+			${taskId}::uuid,
+			${input.organizationId}::uuid,
+			${input.patientId}::uuid,
+			NULL,
+			${doctorId}::uuid,
+			${input.taskType},
+			${input.status}::clinical_task_status,
+			${input.title},
+			${input.description},
+			NULL
+		)
+	`);
+	return taskId;
+}
+
+function buildCashboxPayloadFromSync(
+	payload: Record<string, unknown>,
+	patientId: string,
+	amountKopecks: bigint,
+	method: ReturnType<typeof normalizeSyncCashboxMethod>,
+	clientMutationId: string,
+): Record<string, unknown> {
+	const out: Record<string, unknown> = {
+		patientId,
+		amountKopecks: Number(amountKopecks),
+		method,
+		clientMutationId,
+		idempotencyKey: clientMutationId,
+	};
+	const optionalUuidKeys = [
+		"visitId",
+		"invoiceId",
+		"serviceId",
+		"catalogItemId",
+		"documentId",
+		"familyGroupId",
+		"cashierUserId",
+		"operatorId",
+		"dmsGuaranteeLetterId",
+	] as const;
+	for (const key of optionalUuidKeys) {
+		if (isValidUuid(payload[key])) {
+			out[key] = payload[key];
+		}
+	}
+	const optionalPassKeys = [
+		"payerFullName",
+		"note",
+		"paidAt",
+		"taxCategory",
+		"taxDeductionCode",
+		"cashierFullName",
+		"isElectronicReceiptOnly",
+		"customerContact",
+		"isAdvanceDeposit",
+		"advanceDepositTarget",
+		"clientType",
+		"buyerInn",
+		"fiscalReceiptNumber",
+		"fiscalReceiptIssuedAt",
+		"splitCashKopecks",
+		"splitElectronicKopecks",
+		"depositUsedKopecks",
+		"giftCertificateNumber",
+	] as const;
+	for (const key of optionalPassKeys) {
+		if (payload[key] !== undefined && payload[key] !== null) {
+			out[key] = payload[key];
+		}
+	}
+	return out;
+}
+
 /**
  * Administrative mutation handlers (Financial Payments, Patient records, Appointments).
  */
 export class SyncAdministrativeHandlers {
 	/**
-	 * Financial Payment Handler with zero duplicate charging guarantee.
+	 * Financial Payment Handler (SYNC-1): routes payments through canonical `processCashboxPayment`
+	 * so 54-FZ fiscal queue, cashbox shifts/ledger, invoice settlement, and BOM deduction run atomically.
+	 * Offline refunds and uncovered deposit/family deductions are deferred cleanly into `"planned"`
+	 * status + high-priority verification task without bypassing balances or receipts.
 	 */
 	public static async handlePaymentMutation(
 		tx: TenantDb,
 		organizationId: string,
 		mutation: SyncMutationEnvelope,
-	): Promise<{ status: SyncMutationStatus; entity: Record<string, unknown> }> {
+		logger?: SyncProcessOptions["logger"],
+	): Promise<EntityMutationHandlerResult> {
 		const payload = mutation.payload;
 		const clientMutationId = mutation.idempotencyKey;
 
@@ -71,12 +222,11 @@ export class SyncAdministrativeHandlers {
 
 		let amountKopecks: bigint | null = null;
 		if (payload.amountKopecks !== undefined && payload.amountKopecks !== null) {
-			try {
-				const rawKopecks = BigInt(String(payload.amountKopecks));
+			const rawStr = String(payload.amountKopecks).trim();
+			if (/^-?\d+$/.test(rawStr)) {
+				const rawKopecks = BigInt(rawStr);
 				assertIntegerKopecks(rawKopecks);
 				amountKopecks = rawKopecks;
-			} catch {
-				amountKopecks = null;
 			}
 		}
 
@@ -88,67 +238,124 @@ export class SyncAdministrativeHandlers {
 			amountKopecks = BigInt(parseKopecks(fallbackRub));
 		}
 
-		const amountRub = kopecksToRubles(amountKopecks);
-
 		if (!isValidUuid(payload.patientId)) {
 			throw new Error(
 				`Invalid or missing patientId UUID for payment mutation: ${String(payload.patientId)}`,
 			);
 		}
 		const patientId = String(payload.patientId);
-		const visitId = isValidUuid(payload.visitId) ? String(payload.visitId) : null;
-		const documentId = isValidUuid(payload.documentId) ? String(payload.documentId) : null;
-		const method =
-			(payload.method as
-				| "cash"
-				| "card"
-				| "bank_transfer"
-				| "online"
-				| "insurance"
-				| "family_wallet"
-				| "other") || "card";
-		const fiscalReceiptNumber = payload.fiscalReceiptNumber
-			? String(payload.fiscalReceiptNumber)
-			: null;
-		const fiscalReceiptIssuedAt = payload.fiscalReceiptIssuedAt
-			? String(payload.fiscalReceiptIssuedAt)
-			: null;
-		const fiscalReceiptUrl = payload.fiscalReceiptUrl
-			? String(payload.fiscalReceiptUrl)
-			: null;
-		const fiscalReceipt = payload.fiscalReceipt ?? null;
+		const normalizedMethod = normalizeSyncCashboxMethod(payload.method);
+		const isOfflineRefund =
+			payload.isRefund === true ||
+			payload.action === "refund" ||
+			payload.status === "refunded" ||
+			amountKopecks < 0n;
 
-		const paymentId = isValidUuid(mutation.entityId)
-			? mutation.entityId
-			: crypto.randomUUID();
+		const deferOfflinePayment = async (
+			reasonCode: string,
+			reasonText: string,
+			methodForRecord: "card" | "cash" | "bank_transfer" | "online" | "insurance" | "family_wallet" | "split" | "certificate" | "other",
+		): Promise<EntityMutationHandlerResult> => {
+			const paymentId = isValidUuid(mutation.entityId)
+				? mutation.entityId
+				: crypto.randomUUID();
+			const absAmount = amountKopecks < 0n ? -amountKopecks : amountKopecks;
+			const [deferredPayment] = await tx
+				.insert(payments)
+				.values({
+					id: paymentId,
+					organizationId,
+					patientId,
+					visitId: isValidUuid(payload.visitId) ? String(payload.visitId) : null,
+					invoiceId: isValidUuid(payload.invoiceId) ? String(payload.invoiceId) : null,
+					documentId: isValidUuid(payload.documentId) ? String(payload.documentId) : null,
+					clientMutationId,
+					amountKopecks: Number(absAmount),
+					method: methodForRecord,
+					status: "planned",
+					payerFullName: payload.payerFullName ? String(payload.payerFullName) : null,
+					note: `[OFFLINE_DEFERRED:${reasonCode}] ${reasonText}`,
+				})
+				.returning();
 
-		const [createdPayment] = await tx
-			.insert(payments)
-			.values({
-				id: paymentId,
+			const reviewTaskId = await insertClinicalTaskCompat(tx, {
 				organizationId,
 				patientId,
-				visitId,
-				documentId,
-				clientMutationId,
-				amountKopecks: Number(amountKopecks),
-				method,
-				status: "paid",
-				fiscalReceiptNumber,
-				fiscalReceiptIssuedAt,
-				fiscalReceiptUrl,
-				fiscalReceipt,
-				payerFullName: payload.payerFullName
-					? String(payload.payerFullName)
-					: null,
-				note: payload.note ? String(payload.note) : null,
-			})
-			.returning();
+				taskType: "cashbox_offline_review",
+				status: "pending",
+				title: "Требуется проверка отложенного офлайн-платежа/возврата",
+				description: reasonText,
+			});
 
-		return {
-			status: "applied",
-			entity: ensureEntityRecord(createdPayment),
+			const entityOut = {
+				...ensureEntityRecord(deferredPayment),
+				deferred: true,
+				deferredReason: reasonCode,
+				reviewTaskId,
+			};
+			return {
+				status: "conflict_resolved",
+				conflicts: [
+					{
+						field: "status",
+						clientValue: payload.status ?? "paid",
+						serverValue: "planned",
+						resolvedValue: "planned",
+						strategy: "status_priority",
+						winner: "server",
+						reason: reasonText,
+					},
+				],
+				entity: entityOut,
+			};
 		};
+
+		if (isOfflineRefund) {
+			return deferOfflinePayment(
+				"offline_refund_requires_cashier",
+				"Офлайн-возврат переведён в безопасный отложенный статус 'planned' до сверки в кассе.",
+				normalizedMethod === "family_wallet" ? "family_wallet" : "card",
+			);
+		}
+
+		const cashboxPayload = buildCashboxPayloadFromSync(
+			payload,
+			patientId,
+			amountKopecks,
+			normalizedMethod,
+			clientMutationId,
+		);
+		const fastifyLogger = isFastifyBaseLogger(logger) ? logger : undefined;
+		const outcome = await processCashboxPayment(
+			organizationId,
+			cashboxPayload,
+			clientMutationId,
+			fastifyLogger,
+			tx,
+		);
+
+		if (outcome.statusCode === 200) {
+			const data = outcome.body.data;
+			const isReplay = data.idempotentReplay === true;
+			const resolvedPayment = data.payment ?? data;
+			return {
+				status: isReplay ? "duplicate" : "applied",
+				entity: ensureEntityRecord(resolvedPayment),
+			};
+		}
+
+		if (
+			(normalizedMethod === "deposit" || normalizedMethod === "family_wallet") &&
+			(outcome.statusCode === 400 || outcome.statusCode === 402 || outcome.statusCode === 404)
+		) {
+			return deferOfflinePayment(
+				outcome.body.error,
+				`Офлайн-списание аванса/семейного кошелька отложено: ${outcome.body.message}`,
+				normalizedMethod === "family_wallet" ? "family_wallet" : "other",
+			);
+		}
+
+		throw new Error(`Cashbox sync rejection (${outcome.statusCode}): ${outcome.body.message}`);
 	}
 
 	/**
@@ -174,12 +381,11 @@ export class SyncAdministrativeHandlers {
 					? payload.amountKopecks
 					: null;
 		if (rawKopecksInput !== null) {
-			try {
-				const rawKopecks = BigInt(String(rawKopecksInput));
+			const rawStr = String(rawKopecksInput).trim();
+			if (/^-?\d+$/.test(rawStr)) {
+				const rawKopecks = BigInt(rawStr);
 				assertIntegerKopecks(rawKopecks);
 				totalPriceKopecks = rawKopecks;
-			} catch {
-				totalPriceKopecks = null;
 			}
 		}
 
@@ -494,6 +700,128 @@ export class SyncAdministrativeHandlers {
 			mergeResult.hasConflicts = true;
 		}
 
+		const detectAndFlagOverlap = async (params: {
+			appointmentId: string;
+			patientId: string | null;
+			doctorUserId: string | null;
+			chairId: string | null;
+			status: string;
+			startsAt: Date;
+			endsAt: Date;
+		}): Promise<{ hasScheduleConflict: boolean; conflictGroupId: string | null; isOverbooking: boolean }> => {
+			if (params.status === "cancelled" || params.status === "no_show") {
+				return { hasScheduleConflict: false, conflictGroupId: null, isOverbooking: false };
+			}
+			if (params.endsAt.getTime() <= params.startsAt.getTime()) {
+				return { hasScheduleConflict: false, conflictGroupId: null, isOverbooking: false };
+			}
+
+			const clinicTimeZone = await resolveClinicTimeZone(tx, organizationId);
+			const dateKey = formatDateIsoInTimeZone(params.startsAt, clinicTimeZone);
+			const lockKeys: string[] = [];
+			if (params.doctorUserId) lockKeys.push(`sync:sched:doc:${organizationId}:${params.doctorUserId}:${dateKey}`);
+			if (params.chairId) lockKeys.push(`sync:sched:chair:${organizationId}:${params.chairId}:${dateKey}`);
+			if (params.patientId) lockKeys.push(`sync:sched:pat:${organizationId}:${params.patientId}:${dateKey}`);
+			lockKeys.sort();
+			for (const lockKey of lockKeys) {
+				await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+			}
+
+			const resourcePredicates: SQL[] = [];
+			if (params.doctorUserId) resourcePredicates.push(eq(appointments.doctorUserId, params.doctorUserId));
+			if (params.chairId) resourcePredicates.push(eq(appointments.chairId, params.chairId));
+			if (params.patientId) resourcePredicates.push(eq(appointments.patientId, params.patientId));
+			if (resourcePredicates.length === 0) {
+				return { hasScheduleConflict: false, conflictGroupId: null, isOverbooking: false };
+			}
+
+			const overlapping = await tx
+				.select({
+					id: appointments.id,
+					patientId: appointments.patientId,
+					conflictGroupId: appointments.conflictGroupId,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, organizationId),
+						ne(appointments.id, params.appointmentId),
+						notInArray(appointments.status, ["cancelled", "no_show"]),
+						lt(appointments.startsAt, params.endsAt),
+						gt(appointments.endsAt, params.startsAt),
+						or(...resourcePredicates),
+					),
+				);
+
+			if (overlapping.length === 0) {
+				return { hasScheduleConflict: false, conflictGroupId: null, isOverbooking: false };
+			}
+
+			const conflictGroupId =
+				overlapping.find((row) => row.conflictGroupId !== null)?.conflictGroupId ??
+				crypto.randomUUID();
+
+			for (const row of overlapping) {
+				await tx
+					.update(appointments)
+					.set({
+						hasScheduleConflict: true,
+						conflictGroupId,
+					})
+					.where(
+						and(
+							eq(appointments.organizationId, organizationId),
+							eq(appointments.id, row.id),
+						),
+					);
+			}
+
+			const taskPatientId =
+				params.patientId ??
+				overlapping.find((row) => isValidUuid(row.patientId))?.patientId ??
+				null;
+			if (taskPatientId) {
+				await insertClinicalTaskCompat(tx, {
+					organizationId,
+					patientId: taskPatientId,
+					assignedDoctorId: params.doctorUserId,
+					taskType: "schedule_overlap_conflict",
+					status: "pending",
+					title: "Конфликт расписания после офлайн-синхронизации",
+					description: `Обнаружено пересечение слота ${params.startsAt.toISOString()} — ${params.endsAt.toISOString()} (группа ${conflictGroupId}). Необходимо перенести одного из пациентов без потери записи.`,
+				});
+			}
+
+			mergeResult.conflicts.push({
+				field: "schedule_slot",
+				clientValue: `${params.startsAt.toISOString()}..${params.endsAt.toISOString()}`,
+				serverValue: overlapping.map((o) => o.id),
+				resolvedValue: { conflictGroupId, hasScheduleConflict: true },
+				strategy: "status_priority",
+				winner: "merged",
+				reason: "Schedule slot overlap detected during offline sync; preserved both appointments with conflict flag and created coordinator task",
+			});
+			mergeResult.hasConflicts = true;
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "SCHEDULE_OVERLAP_CONFLICT",
+					payload: {
+						organizationId,
+						appointmentId: params.appointmentId,
+						conflictGroupId,
+						overlappingAppointmentIds: overlapping.map((o) => o.id),
+						doctorUserId: params.doctorUserId,
+						chairId: params.chairId,
+						startsAt: params.startsAt.toISOString(),
+						endsAt: params.endsAt.toISOString(),
+					},
+				});
+			});
+
+			return { hasScheduleConflict: true, conflictGroupId, isOverbooking: true };
+		};
+
 		if (!serverAppointment) {
 			const p = mergeResult.mergedEntity;
 			const startsAt = p.startsAt ? new Date(String(p.startsAt)) : new Date();
@@ -525,21 +853,37 @@ export class SyncAdministrativeHandlers {
 			const appointmentId = isValidUuid(mutation.entityId)
 				? mutation.entityId
 				: crypto.randomUUID();
+			const patientId = isValidUuid(p.patientId) ? String(p.patientId) : null;
+			const doctorUserId = isValidUuid(p.doctorUserId) ? String(p.doctorUserId) : null;
+			const chairId = isValidUuid(p.chairId) ? String(p.chairId) : null;
+
+			const overlapState = await detectAndFlagOverlap({
+				appointmentId,
+				patientId,
+				doctorUserId,
+				chairId,
+				status: appointmentState,
+				startsAt,
+				endsAt,
+			});
 
 			const [inserted] = await tx
 				.insert(appointments)
 				.values({
 					id: appointmentId,
 					organizationId,
-					patientId: isValidUuid(p.patientId) ? String(p.patientId) : null,
-					doctorUserId: isValidUuid(p.doctorUserId) ? String(p.doctorUserId) : null,
+					patientId,
+					doctorUserId,
 					assistantUserId: isValidUuid(p.assistantUserId) ? String(p.assistantUserId) : null,
-					chairId: isValidUuid(p.chairId) ? String(p.chairId) : null,
+					chairId,
 					status: appointmentState,
 					startsAt,
 					endsAt,
 					reason: p.reason ? String(p.reason) : null,
 					comment: p.comment ? String(p.comment) : null,
+					isOverbooking: Boolean(p.isOverbooking) || overlapState.isOverbooking,
+					hasScheduleConflict: overlapState.hasScheduleConflict,
+					conflictGroupId: overlapState.conflictGroupId,
 				})
 				.returning();
 
@@ -553,47 +897,86 @@ export class SyncAdministrativeHandlers {
 			);
 
 			return {
-				status: "applied",
+				status: overlapState.hasScheduleConflict ? "conflict_resolved" : "applied",
 				mergedFields: mergeResult.changedFields,
-				conflicts: [],
+				conflicts: mergeResult.conflicts,
 				entity: ensureEntityRecord(inserted),
 			};
 		}
 
 		const merged = mergeResult.mergedEntity;
-		const updateData: Record<string, unknown> = {};
-		if ("patientId" in merged)
-			updateData.patientId = isValidUuid(merged.patientId) ? String(merged.patientId) : null;
-		if ("doctorUserId" in merged)
-			updateData.doctorUserId = isValidUuid(merged.doctorUserId)
-				? String(merged.doctorUserId)
-				: null;
-		if ("chairId" in merged)
-			updateData.chairId = isValidUuid(merged.chairId) ? String(merged.chairId) : null;
-		if ("status" in merged && merged.status) {
-			const rawStat = String(merged.status);
-			updateData.status = (
-				[
-					"planned",
-					"confirmed",
-					"arrived",
-					"in_treatment",
-					"completed",
-					"cancelled",
-					"no_show",
-				].includes(rawStat)
-					? rawStat
-					: "planned"
-			) as "planned";
-		}
-		if ("startsAt" in merged && merged.startsAt)
-			updateData.startsAt = new Date(String(merged.startsAt));
-		if ("endsAt" in merged && merged.endsAt)
-			updateData.endsAt = new Date(String(merged.endsAt));
+		const updateData: Record<string, unknown> = {
+			updatedAt: new Date(),
+		};
+		const nextPatientId =
+			"patientId" in merged
+				? isValidUuid(merged.patientId)
+					? String(merged.patientId)
+					: null
+				: serverAppointment.patientId;
+		const nextDoctorId =
+			"doctorUserId" in merged
+				? isValidUuid(merged.doctorUserId)
+					? String(merged.doctorUserId)
+					: null
+				: serverAppointment.doctorUserId;
+		const nextChairId =
+			"chairId" in merged
+				? isValidUuid(merged.chairId)
+					? String(merged.chairId)
+					: null
+				: serverAppointment.chairId;
+		const rawStat =
+			"status" in merged && merged.status
+				? String(merged.status)
+				: String(serverAppointment.status);
+		const nextStatus = (
+			[
+				"planned",
+				"confirmed",
+				"arrived",
+				"in_treatment",
+				"completed",
+				"cancelled",
+				"no_show",
+			].includes(rawStat)
+				? rawStat
+				: "planned"
+		) as "planned";
+		const nextStartsAt =
+			"startsAt" in merged && merged.startsAt
+				? new Date(String(merged.startsAt))
+				: serverAppointment.startsAt;
+		const nextEndsAt =
+			"endsAt" in merged && merged.endsAt
+				? new Date(String(merged.endsAt))
+				: serverAppointment.endsAt;
+
+		const overlapState = await detectAndFlagOverlap({
+			appointmentId: serverAppointment.id,
+			patientId: nextPatientId,
+			doctorUserId: nextDoctorId,
+			chairId: nextChairId,
+			status: nextStatus,
+			startsAt: nextStartsAt,
+			endsAt: nextEndsAt,
+		});
+
+		if ("patientId" in merged) updateData.patientId = nextPatientId;
+		if ("doctorUserId" in merged) updateData.doctorUserId = nextDoctorId;
+		if ("chairId" in merged) updateData.chairId = nextChairId;
+		if ("status" in merged && merged.status) updateData.status = nextStatus;
+		if ("startsAt" in merged && merged.startsAt) updateData.startsAt = nextStartsAt;
+		if ("endsAt" in merged && merged.endsAt) updateData.endsAt = nextEndsAt;
 		if ("reason" in merged)
 			updateData.reason = merged.reason ? String(merged.reason) : null;
 		if ("comment" in merged)
 			updateData.comment = merged.comment ? String(merged.comment) : null;
+		if (overlapState.hasScheduleConflict) {
+			updateData.hasScheduleConflict = true;
+			updateData.conflictGroupId = overlapState.conflictGroupId;
+			updateData.isOverbooking = true;
+		}
 
 		const [updated] = await tx
 			.update(appointments)
@@ -662,11 +1045,12 @@ export class SyncAdministrativeHandlers {
 			);
 		}
 
-		const rawSource =
-			mutation.payload.administrativeProfile &&
-			typeof mutation.payload.administrativeProfile === "object" &&
-			!Array.isArray(mutation.payload.administrativeProfile)
-				? (mutation.payload.administrativeProfile as Record<string, unknown>)
+		const rawAdminProfile = mutation.payload.administrativeProfile;
+		const rawSource: Record<string, unknown> =
+			rawAdminProfile &&
+			typeof rawAdminProfile === "object" &&
+			!Array.isArray(rawAdminProfile)
+				? Object.fromEntries(Object.entries(rawAdminProfile))
 				: mutation.payload;
 
 		const envelopeKeys = new Set([
@@ -713,7 +1097,7 @@ export class SyncAdministrativeHandlers {
 			entityId: mutation.entityId,
 			serverEntity: toEntityRecord(serverPatient.administrativeProfile),
 			serverVector,
-			clientPatch: parsedProfile.data as Record<string, unknown>,
+			clientPatch: { ...parsedProfile.data },
 			clientVector: mutation.mutationVector,
 			clientUpdatedAt: mutation.updatedAt,
 			serverUpdatedAt:

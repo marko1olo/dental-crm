@@ -22,8 +22,11 @@
 
 import * as crypto from "node:crypto";
 import * as dgram from "node:dgram";
+import * as fs from "node:fs";
 import * as http from "node:http";
 import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	DEFAULT_LEASE_FAILOVER_TIMEOUT_MS,
 	DEFAULT_LEASE_HEARTBEAT_INTERVAL_MS,
@@ -63,6 +66,86 @@ import {
 	sendLanDiscoveryUdpPacket,
 } from "./lanDiscoveryService.js";
 import { SyncGatewayService } from "./sync/syncGatewayService.js";
+
+const DEFAULT_APP_VERSION_FALLBACK = "0.1.0";
+let cachedRuntimeAppVersion: string | null = null;
+let cachedRuntimeSchemaVersion: number | null = null;
+
+/**
+ * Resolves application version dynamically from package.json / environment without hardcoded stubs.
+ */
+export function resolveRuntimeAppVersion(): string {
+	const envVer = process.env.DENTE_APP_VERSION?.trim();
+	if (envVer) return envVer;
+	if (cachedRuntimeAppVersion) return cachedRuntimeAppVersion;
+
+	const hereDir = path.dirname(fileURLToPath(import.meta.url));
+	const candidates = [
+		path.resolve(hereDir, "../../package.json"),
+		path.resolve(hereDir, "../../../../package.json"),
+	];
+	for (const pkgPath of candidates) {
+		try {
+			const raw = fs.readFileSync(pkgPath, "utf8");
+			const parsed: unknown = JSON.parse(raw);
+			if (
+				parsed &&
+				typeof parsed === "object" &&
+				"version" in parsed &&
+				typeof parsed.version === "string" &&
+				parsed.version.trim()
+			) {
+				cachedRuntimeAppVersion = parsed.version.trim();
+				return cachedRuntimeAppVersion;
+			}
+		} catch (err: unknown) {
+			meshLogger.debug({ err: safeLogError(err), pkgPath }, "Fallback reading package.json version");
+		}
+	}
+	cachedRuntimeAppVersion = DEFAULT_APP_VERSION_FALLBACK;
+	return cachedRuntimeAppVersion;
+}
+
+/**
+ * Resolves schema version dynamically from `apps/api/drizzle/*.sql` migration sequence numbers.
+ */
+export function resolveRuntimeSchemaVersion(): number {
+	const envSchema = process.env.DENTE_SCHEMA_VERSION?.trim();
+	if (envSchema) {
+		const parsed = Number.parseInt(envSchema, 10);
+		if (Number.isFinite(parsed) && parsed > 0) return parsed;
+	}
+	if (cachedRuntimeSchemaVersion !== null) return cachedRuntimeSchemaVersion;
+
+	const hereDir = path.dirname(fileURLToPath(import.meta.url));
+	const drizzleCandidates = [
+		path.resolve(hereDir, "../../drizzle"),
+		path.resolve(process.cwd(), "apps/api/drizzle"),
+	];
+	let maxNum = 0;
+	for (const dirPath of drizzleCandidates) {
+		try {
+			const entries = fs.readdirSync(dirPath);
+			for (const entry of entries) {
+				if (!entry.endsWith(".sql")) continue;
+				const match = /^(\d+)/.exec(entry);
+				if (match?.[1]) {
+					const num = Number.parseInt(match[1], 10);
+					if (Number.isFinite(num) && num > maxNum) {
+						maxNum = num;
+					}
+				}
+			}
+			if (maxNum > 0) {
+				cachedRuntimeSchemaVersion = maxNum;
+				return cachedRuntimeSchemaVersion;
+			}
+		} catch (err: unknown) {
+			meshLogger.debug({ err: safeLogError(err), dirPath }, "Fallback scanning drizzle migrations");
+		}
+	}
+	return 1;
+}
 
 function generateUuidV7(): string {
 	const bytes = crypto.randomBytes(16);
@@ -154,10 +237,10 @@ export class LanMeshService {
 
 	constructor(config: LanMeshServiceConfig = {}) {
 		this.nodeId = config.nodeId || process.env.DENTE_NODE_ID || `node-${crypto.randomUUID().slice(0, 8)}`;
-		this.clinicId = config.clinicId || process.env.DENTE_CLINIC_ID || "clinic-default";
+		this.clinicId = config.clinicId || process.env.DENTE_CLINIC_ID || "unassigned-clinic";
 		this.role = (config.role || (process.env.DENTE_NODE_ROLE as LanMeshRole) || "doctor");
-		this.appVersion = config.appVersion || process.env.DENTE_APP_VERSION || "2.4.0";
-		this.schemaVersion = config.schemaVersion || process.env.DENTE_SCHEMA_VERSION || 182;
+		this.appVersion = config.appVersion || resolveRuntimeAppVersion();
+		this.schemaVersion = config.schemaVersion || resolveRuntimeSchemaVersion();
 		this.apiPort = config.apiPort || Number.parseInt(process.env.API_PORT || "4100", 10);
 		this.udpPort = config.udpPort || Number.parseInt(process.env.DENTE_MESH_UDP_PORT || String(DEFAULT_MESH_UDP_PORT), 10);
 		this.logger = config.logger;
@@ -733,8 +816,10 @@ export class LanMeshService {
 			originNodeId: this.nodeId,
 		};
 
-		// 1. Local Node is Master or Temporary Master: persist durably via SyncGatewayService
-		if (this.role === "master" || this.topologyManager.isTemporaryMasterActive()) {
+		// 1. Strictly single-master PostgreSQL write invariant: ONLY the true Primary PG Master
+		//    persists directly to PG. Satellites (even during LAN election) enter Survivable
+		//    Offline Read/Draft Mode and buffer to the outbox queue instead of split-brain PG writes.
+		if (this.role === "master") {
 			this.vectorClockEngine.incrementVector(params.entityKind, params.entityId, this.nodeId);
 			const envelope: SyncMutationEnvelope = {
 				mutationId: mutation.id,
@@ -773,7 +858,7 @@ export class LanMeshService {
 					return {
 						applied: true,
 						queuedOffline: false,
-						mode: this.topologyManager.isTemporaryMasterActive() ? "temporary_master_active" : "direct_master",
+						mode: "direct_master",
 						mutationId,
 					};
 				}
@@ -789,6 +874,18 @@ export class LanMeshService {
 				mode: "offline_queued",
 				mutationId,
 				reason: "Master database persistence failed; queued for durable retry.",
+			};
+		}
+
+		if (this.topologyManager.isTemporaryMasterActive()) {
+			this.vectorClockEngine.incrementVector(params.entityKind, params.entityId, this.nodeId);
+			this.topologyManager.getMutationQueue().enqueue(mutation);
+			return {
+				applied: false,
+				queuedOffline: true,
+				mode: "offline_queued",
+				mutationId,
+				reason: "Primary Master offline; operating in Survivable Offline Read/Draft Mode (no split-brain PG writes).",
 			};
 		}
 

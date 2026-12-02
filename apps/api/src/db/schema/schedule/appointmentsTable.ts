@@ -47,7 +47,12 @@ export const appointments = pgTable(
 		toothNumber: integer("tooth_number"),
 		diagnosisMkb10: text("diagnosis_mkb10"),
 		isOverbooking: boolean("is_overbooking").notNull().default(false),
+		hasScheduleConflict: boolean("has_schedule_conflict").notNull().default(false),
+		conflictGroupId: uuid("conflict_group_id"),
 		isTrainingSandbox: boolean("is_training_sandbox").notNull().default(false),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -124,6 +129,11 @@ export const appointments = pgTable(
 			stageIdIdx: index(
 				"appointments_stage_id_idx",
 			).on(table.stageId),
+			orgUpdatedIdIdx: index("appointments_org_updated_id_idx").on(
+				table.organizationId,
+				table.updatedAt,
+				table.id,
+			),
 			timeOrderCheck: check(
 				"appointments_time_order_check",
 				sql`${table.startsAt} < ${table.endsAt}`,

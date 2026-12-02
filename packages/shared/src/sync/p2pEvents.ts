@@ -1,14 +1,13 @@
+/**
+ * p2pEvents.ts — Consolidated LAN Discovery, Mesh Sync Exchange & P2P Clinical Events (SYNC-4/SYNC-5).
+ *
+ * Replaces duplicate vector-clock and mesh silos with one SSOT delegating to `crdt.ts` + `hashing.ts`.
+ */
 
+import { kopecksToRubles, rublesToKopecks } from "../money.js";
+import { incrementVectorClock, mergeVectorClocks } from "./crdt.js";
+import { computePayloadHash, generateUuidV7 } from "./hashing.js";
 import {
-	SOMATIC_SAFETY_FIELDS,
-	isSomaticSafetyFieldOrRisk,
-	mergeSomaticSafetyField,
-} from "../crdt.js";
-import { kopecksToRubles, rublesToKopecks } from "../../money.js";
-import { computePayloadHash, createCompositeIdempotencyKey, generateUuidV7 } from "../hashing.js";
-import {
-	type ConflictResolutionStrategy,
-	type FieldConflictDetail,
 	type LanAssistantCitoEvent,
 	type LanChairStatus,
 	type LanChairStatusEvent,
@@ -23,7 +22,6 @@ import {
 	type LanP2PMessage,
 	type MeshSyncExchangeRequest,
 	type MeshSyncExchangeResponse,
-	type MutationVector,
 	type SyncMutationEnvelope,
 	type SyncMutationResult,
 	type SyncTierMode,
@@ -32,13 +30,118 @@ import {
 	lanChairStatusEventSchema,
 	lanInvoiceTransferEventSchema,
 	lanP2PMessageSchema,
-} from "../types.js";
+} from "./types.js";
 
-// ─────────────────────────────────────────────────────────────────────────────
+export function determineSyncTierMode(options: {
+	hasCloudInternet: boolean;
+	hasLanMicroserver: boolean;
+	hasLocalMeshPeers: boolean;
+}): SyncTierMode {
+	if (options.hasCloudInternet) return "cloud_postgresql";
+	if (options.hasLanMicroserver || options.hasLocalMeshPeers) return "lan_local_mesh";
+	return "autonomous_offline";
+}
 
-/**
- * Creates a validated Chair Status Change clinical event.
- */
+export function createLanDiscoveryBeacon(
+	node: LanMeshNode,
+	tier: SyncTierMode = "lan_local_mesh",
+): LanDiscoveryBeacon {
+	const timestamp = new Date().toISOString();
+	const signature = computePayloadHash(
+		`${node.nodeId}:${node.role}:${node.baseUrl}:${timestamp}`,
+	);
+	return {
+		protocolVersion: "1.0.0",
+		serverName: node.name,
+		serverId: node.nodeId,
+		role: node.role,
+		baseUrl: node.baseUrl,
+		apiPort: node.port,
+		lanAddresses: node.ipAddresses,
+		timestamp,
+		organizationId: node.organizationId,
+		activeSyncTier: tier,
+		signature,
+	};
+}
+
+export function processMeshSyncExchange(
+	localMutations: SyncMutationEnvelope[],
+	request: MeshSyncExchangeRequest,
+	localVectorClock: VectorClock,
+	localNodeId: string,
+): MeshSyncExchangeResponse {
+	const responderTime = new Date().toISOString();
+	const localMutationMap = new Map(localMutations.map((m) => [m.mutationId, m]));
+	const localIdempotencyMap = new Map(localMutations.map((m) => [m.idempotencyKey, m]));
+
+	let applied = 0;
+	let merged = 0;
+	let duplicates = 0;
+	const results: SyncMutationResult[] = [];
+	const returnMutations: SyncMutationEnvelope[] = [];
+	let currentClock = mergeVectorClocks(localVectorClock, request.senderVectorClock);
+
+	for (const incomingMut of request.mutations) {
+		const existing =
+			localMutationMap.get(incomingMut.mutationId) ||
+			localIdempotencyMap.get(incomingMut.idempotencyKey);
+
+		if (!existing) {
+			applied += 1;
+			currentClock = incrementVectorClock(currentClock, localNodeId);
+			results.push({
+				mutationId: incomingMut.mutationId,
+				idempotencyKey: incomingMut.idempotencyKey,
+				status: "applied",
+				entityKind: incomingMut.entityKind,
+				entityId: incomingMut.entityId,
+				appliedAt: responderTime,
+			});
+		} else if (existing.payloadHash === incomingMut.payloadHash) {
+			duplicates += 1;
+			results.push({
+				mutationId: incomingMut.mutationId,
+				idempotencyKey: incomingMut.idempotencyKey,
+				status: "duplicate",
+				entityKind: incomingMut.entityKind,
+				entityId: incomingMut.entityId,
+				appliedAt: responderTime,
+			});
+		} else {
+			merged += 1;
+			currentClock = incrementVectorClock(currentClock, localNodeId);
+			results.push({
+				mutationId: incomingMut.mutationId,
+				idempotencyKey: incomingMut.idempotencyKey,
+				status: "merged",
+				entityKind: incomingMut.entityKind,
+				entityId: incomingMut.entityId,
+				appliedAt: responderTime,
+			});
+		}
+	}
+
+	for (const localMut of localMutations) {
+		if (!request.mutations.some((m) => m.mutationId === localMut.mutationId)) {
+			returnMutations.push(localMut);
+		}
+	}
+
+	return {
+		exchangeId: request.exchangeId,
+		responderNodeId: localNodeId,
+		responderVectorClock: currentClock,
+		processedMutationsCount: request.mutations.length,
+		appliedMutationsCount: applied,
+		mergedMutationsCount: merged,
+		duplicateMutationsCount: duplicates,
+		returnMutations,
+		results,
+		responderTime,
+	};
+}
+
 export function createChairStatusEvent(params: {
 	cabinetNumber: string | number;
 	chairId: string;
@@ -50,8 +153,7 @@ export function createChairStatusEvent(params: {
 	note?: string;
 	updatedAt?: string;
 }): LanChairStatusEvent {
-	const updatedAt = params.updatedAt || new Date().toISOString();
-	const event: LanChairStatusEvent = {
+	return lanChairStatusEventSchema.parse({
 		cabinetNumber: params.cabinetNumber,
 		chairId: params.chairId,
 		status: params.status,
@@ -60,14 +162,10 @@ export function createChairStatusEvent(params: {
 		doctorId: params.doctorId,
 		doctorName: params.doctorName,
 		note: params.note,
-		updatedAt,
-	};
-	return lanChairStatusEventSchema.parse(event);
+		updatedAt: params.updatedAt || new Date().toISOString(),
+	});
 }
 
-/**
- * Creates a validated CITO emergency assistant call event.
- */
 export function createAssistantCitoEvent(params: {
 	cabinetNumber: string | number;
 	doctorId: string;
@@ -78,25 +176,19 @@ export function createAssistantCitoEvent(params: {
 	callId?: string;
 	calledAt?: string;
 }): LanAssistantCitoEvent {
-	const callId = params.callId || `cito-${generateUuidV7().slice(0, 18)}`;
-	const calledAt = params.calledAt || new Date().toISOString();
-	const event: LanAssistantCitoEvent = {
-		callId,
+	return lanAssistantCitoEventSchema.parse({
+		callId: params.callId || `cito-${generateUuidV7().slice(0, 18)}`,
 		cabinetNumber: params.cabinetNumber,
 		doctorId: params.doctorId,
 		doctorName: params.doctorName,
 		urgency: params.urgency || "cito_emergency",
 		reason: params.reason || "anesthesia_aid",
 		customMessage: params.customMessage,
-		calledAt,
+		calledAt: params.calledAt || new Date().toISOString(),
 		status: "pending",
-	};
-	return lanAssistantCitoEventSchema.parse(event);
+	});
 }
 
-/**
- * Creates a validated Invoice Transfer to Cashier event.
- */
 export function createInvoiceTransferEvent(params: {
 	cabinetNumber: string | number;
 	doctorId: string;
@@ -110,10 +202,6 @@ export function createInvoiceTransferEvent(params: {
 	transferId?: string;
 	transferredAt?: string;
 }): LanInvoiceTransferEvent {
-	const transferId = params.transferId || `inv-tx-${generateUuidV7().slice(0, 18)}`;
-	const transferredAt = params.transferredAt || new Date().toISOString();
-
-	// Calculate total amount in kopecks & rubles if not provided
 	let calculatedKopecks = params.totalAmountKopecks;
 	let calculatedRub = params.totalAmountRub;
 
@@ -121,9 +209,7 @@ export function createInvoiceTransferEvent(params: {
 		let sumKop = 0;
 		for (const item of params.items) {
 			const itemKop =
-				item.priceKopecks !== undefined
-					? item.priceKopecks
-					: rublesToKopecks(item.priceRub);
+				item.priceKopecks !== undefined ? item.priceKopecks : rublesToKopecks(item.priceRub);
 			const qty = item.quantity || 1;
 			const discountKop = item.discountRub ? rublesToKopecks(item.discountRub) : 0;
 			sumKop += Math.max(0, itemKop * qty - discountKop);
@@ -132,8 +218,8 @@ export function createInvoiceTransferEvent(params: {
 		calculatedRub = kopecksToRubles(sumKop);
 	}
 
-	const event: LanInvoiceTransferEvent = {
-		transferId,
+	return lanInvoiceTransferEventSchema.parse({
+		transferId: params.transferId || `inv-tx-${generateUuidV7().slice(0, 18)}`,
 		cabinetNumber: params.cabinetNumber,
 		doctorId: params.doctorId,
 		doctorName: params.doctorName,
@@ -143,16 +229,11 @@ export function createInvoiceTransferEvent(params: {
 		totalAmountRub: calculatedRub,
 		totalAmountKopecks: calculatedKopecks,
 		comments: params.comments,
-		transferredAt,
+		transferredAt: params.transferredAt || new Date().toISOString(),
 		status: "waiting_payment",
-	};
-
-	return lanInvoiceTransferEventSchema.parse(event);
+	});
 }
 
-/**
- * Wraps a clinical event in a signed/hash-verified P2P broadcast message envelope.
- */
 export function createLanP2PMessage<TPayload extends Record<string, unknown>>(params: {
 	eventType: LanP2PEventType;
 	senderNodeId: string;
@@ -165,11 +246,8 @@ export function createLanP2PMessage<TPayload extends Record<string, unknown>>(pa
 	messageId?: string | undefined;
 	sentAt?: string | undefined;
 }): LanP2PMessage<TPayload> {
-	const messageId =
-		params.messageId ||
-		`p2p-${generateUuidV7()}`;
+	const messageId = params.messageId || `p2p-${generateUuidV7()}`;
 	const sentAt = params.sentAt || new Date().toISOString();
-
 	const signature = computePayloadHash({
 		messageId,
 		eventType: params.eventType,
@@ -180,7 +258,7 @@ export function createLanP2PMessage<TPayload extends Record<string, unknown>>(pa
 		sentAt,
 	});
 
-	const message: LanP2PMessage<TPayload> = {
+	const parsed = lanP2PMessageSchema.parse({
 		messageId,
 		eventType: params.eventType,
 		senderNodeId: params.senderNodeId,
@@ -192,14 +270,13 @@ export function createLanP2PMessage<TPayload extends Record<string, unknown>>(pa
 		payload: params.payload,
 		vectorClock: params.vectorClock,
 		signature,
+	});
+	return {
+		...parsed,
+		payload: params.payload,
 	};
-
-	return lanP2PMessageSchema.parse(message) as LanP2PMessage<TPayload>;
 }
 
-/**
- * Validates an incoming P2P message and its signature.
- */
 export function validateLanP2PMessage(
 	raw: unknown,
 	options?: { requireSignature?: boolean },
@@ -214,14 +291,15 @@ export function validateLanP2PMessage(
 	}
 
 	const msg = parsed.data;
-
-	// Check payload is a non-null JSON object
 	if (!msg.payload || typeof msg.payload !== "object" || Array.isArray(msg.payload)) {
 		return { valid: false, error: "Invalid payload: must be a JSON object" };
 	}
 
 	const requireSig = options?.requireSignature ?? false;
-	if (requireSig && (!msg.signature || typeof msg.signature !== "string" || !/^[0-9a-f]{64}$/i.test(msg.signature))) {
+	if (
+		requireSig &&
+		(!msg.signature || typeof msg.signature !== "string" || !/^[0-9a-f]{64}$/i.test(msg.signature))
+	) {
 		return { valid: false, error: "Missing or invalid SHA-256 signature on LAN P2P message" };
 	}
 
@@ -229,7 +307,6 @@ export function validateLanP2PMessage(
 		if (!/^[0-9a-f]{64}$/i.test(msg.signature)) {
 			return { valid: false, error: "Malformed SHA-256 signature format" };
 		}
-
 		const expectedSignature = computePayloadHash({
 			messageId: msg.messageId,
 			eventType: msg.eventType,
@@ -239,7 +316,6 @@ export function validateLanP2PMessage(
 			payload: msg.payload,
 			sentAt: msg.sentAt,
 		});
-
 		if (msg.signature !== expectedSignature) {
 			return { valid: false, error: "Invalid P2P message SHA-256 signature mismatch" };
 		}
@@ -247,4 +323,3 @@ export function validateLanP2PMessage(
 
 	return { valid: true, message: msg };
 }
-

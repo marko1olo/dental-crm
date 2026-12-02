@@ -1,9 +1,11 @@
 import {
 	type FieldConflictDetail,
+	HLC_MAX_DRIFT_MS,
 	type MutationVector,
 	type SyncMutationEnvelope,
 	type SyncMutationStatus,
 	assertIntegerKopecks,
+	clampIsoWithHlc,
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
@@ -95,7 +97,7 @@ export class SyncClinicalHandlers {
 
 			if (!serverDiary) {
 				const p = mergeResult.mergedEntity;
-				const rawVisitId = p.visitId ?? (mutation.payload as Record<string, unknown> | undefined)?.visitId;
+				const rawVisitId = p.visitId ?? (typeof mutation.payload === "object" && mutation.payload !== null ? mutation.payload.visitId : undefined);
 				if (!isValidUuid(rawVisitId)) {
 					throw new Error(
 						`Invalid or missing visitId UUID for visit_diary mutation: ${String(rawVisitId)}`,
@@ -238,7 +240,7 @@ export class SyncClinicalHandlers {
 
 		if (!serverVisit) {
 			const p = mergeResult.mergedEntity;
-			const rawPatientId = p.patientId ?? (mutation.payload as Record<string, unknown> | undefined)?.patientId;
+			const rawPatientId = p.patientId ?? (typeof mutation.payload === "object" && mutation.payload !== null ? mutation.payload.patientId : undefined);
 			if (!isValidUuid(rawPatientId)) {
 				throw new Error(
 					`Invalid or missing patientId UUID for visit mutation: ${String(rawPatientId)}`,
@@ -349,9 +351,11 @@ export class SyncClinicalHandlers {
 	): Promise<EntityMutationHandlerResult> {
 		const payload = mutation.payload;
 		const effectiveAuthorId = authorUserId || mutation.authorUserId || null;
-		const incomingDate = mutation.updatedAt
-			? new Date(mutation.updatedAt)
-			: new Date();
+		const hlcIncoming = clampIsoWithHlc(mutation.updatedAt, Date.now(), HLC_MAX_DRIFT_MS);
+		const incomingDate =
+			mutation.updatedAt && hlcIncoming.clampedMs > 0
+				? new Date(hlcIncoming.clampedMs)
+				: new Date();
 
 		const teethList = parseTeethFromPayload(payload, mutation.entityId);
 

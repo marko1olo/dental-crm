@@ -18,6 +18,8 @@ export type {
 	SyncPushBatchResponse,
 };
 
+import type { FastifyBaseLogger } from "fastify";
+
 /**
  * Standard replication logger contract for audit and telemetry.
  */
@@ -31,7 +33,7 @@ export interface SyncLogger {
  * Execution options for batch push operations.
  */
 export interface SyncProcessOptions {
-	logger?: SyncLogger;
+	logger?: SyncLogger | FastifyBaseLogger | undefined;
 }
 
 /**
@@ -114,6 +116,7 @@ export interface EntityMutationHandlerResult {
 export interface SyncPullOptions {
 	limit?: number | undefined;
 	cursor?: string | undefined;
+	sinceSeq?: number | undefined;
 }
 
 /**
@@ -121,7 +124,10 @@ export interface SyncPullOptions {
  */
 export interface SyncPullResult {
 	serverTime: string;
+	serverTimeMs?: number | undefined;
 	nextCursor: string | null;
+	nextSeqId?: number | undefined;
+	latestSeqId?: number | undefined;
 	hasMore: boolean;
 	limit: number;
 	patients: unknown[];
@@ -133,6 +139,14 @@ export interface SyncPullResult {
 	vectors: unknown[];
 	tombstones: unknown[];
 	invoices?: unknown[] | undefined;
+	treatmentPlans?: unknown[] | undefined;
+	treatmentItems?: unknown[] | undefined;
+	clinicalTasks?: unknown[] | undefined;
+	serviceCatalogItems?: unknown[] | undefined;
+	chairs?: unknown[] | undefined;
+	users?: unknown[] | undefined;
+	familyGroups?: unknown[] | undefined;
+	dmsGuaranteeLetters?: unknown[] | undefined;
 }
 
 /**

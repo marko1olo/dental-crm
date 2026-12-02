@@ -8,11 +8,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	syncEntityVectors,
@@ -57,27 +52,10 @@ export class SyncAdministrativeHandlers {
 	 * Returns comprehensive sync queue telemetry, memory buffer counts, and persistent job status.
 	 */
 	public static async getQueueStats(
-		request: FastifyRequest,
+		organizationId: string,
 		reply: FastifyReply,
 	): Promise<void> {
-		if (
-			!(await requireClinicalReadAccess(
-				request,
-				reply,
-				"sync admin queue stats",
-			))
-		) {
-			return;
-		}
-
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sync admin queue stats",
-		);
-		if (!orgId) return;
-
-		const health = await RouteSyncQueueManager.getDetailedSyncQueueHealth(orgId);
+		const health = await RouteSyncQueueManager.getDetailedSyncQueueHealth(organizationId);
 		return reply.code(200).send(health);
 	}
 
@@ -86,25 +64,11 @@ export class SyncAdministrativeHandlers {
 	 * Returns failed / dead-letter queue items and rejected sync records for this organization.
 	 */
 	public static async getDeadLetterQueue(
+		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	): Promise<void> {
-		if (
-			!(await requireClinicalReadAccess(
-				request,
-				reply,
-				"sync admin get dlq",
-			))
-		) {
-			return;
-		}
-
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sync admin get dlq",
-		);
-		if (!orgId) return;
+		const orgId = organizationId;
 
 		const queryParsed = listDlqQuerySchema.safeParse(request.query);
 		if (!queryParsed.success) {
@@ -152,25 +116,11 @@ export class SyncAdministrativeHandlers {
 	 * Manually triggers retry of a dead-lettered or failed sync task.
 	 */
 	public static async replaySyncJob(
+		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	): Promise<void> {
-		if (
-			!(await requireClinicalMutationAccess(
-				request,
-				reply,
-				"sync admin replay job",
-			))
-		) {
-			return;
-		}
-
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sync admin replay job",
-		);
-		if (!orgId) return;
+		const orgId = organizationId;
 
 		const parsed = replayJobSchema.safeParse(request.body);
 		if (!parsed.success) {
@@ -201,25 +151,11 @@ export class SyncAdministrativeHandlers {
 	 * Audits CRDT vector clocks and idempotency logs for clinical and financial entities.
 	 */
 	public static async getEntityVectorsAudit(
+		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	): Promise<void> {
-		if (
-			!(await requireClinicalReadAccess(
-				request,
-				reply,
-				"sync admin vector audit",
-			))
-		) {
-			return;
-		}
-
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sync admin vector audit",
-		);
-		if (!orgId) return;
+		const orgId = organizationId;
 
 		const queryParsed = vectorAuditQuerySchema.safeParse(request.query);
 		if (!queryParsed.success) {
@@ -264,25 +200,11 @@ export class SyncAdministrativeHandlers {
 	 * Forces immediate recovery scan for tasks stuck in 'processing' status.
 	 */
 	public static async recoverStaleTasks(
+		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	): Promise<void> {
-		if (
-			!(await requireClinicalMutationAccess(
-				request,
-				reply,
-				"sync admin recover stale",
-			))
-		) {
-			return;
-		}
-
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sync admin recover stale",
-		);
-		if (!orgId) return;
+		const orgId = organizationId;
 
 		const parsed = recoverStaleSchema.safeParse(request.body ?? {});
 		if (!parsed.success) {

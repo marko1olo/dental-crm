@@ -1,57 +1,284 @@
 /**
- * DENTE CRM — Offline CRDT Synchronization Engine: Core Engine Class
- * Layer 3: CrdtSyncEngine coordinator class and crdtSyncEngine default singleton.
+ * offlineOutboxFacade.ts — Lean Single-File Outbox Compatibility Layer (SYNC-5).
+ *
+ * Replaces the fragmented 8-file `crdtEngine/` tree with a minimal HLC-backed coordinator
+ * and FDI delegates (`clinical/dentalFormulaFdi.ts`) so existing web tests and components
+ * remain 100% intact with zero duplicate CRDT engines.
  */
 
 import {
+	ALL_FDI_TEETH,
+	DECIDUOUS_TEETH,
+	PERMANENT_TEETH,
+	isValidFdiToothNumber,
+} from "../clinical/dentalFormulaFdi.js";
+export { ALL_FDI_TEETH };
+import {
 	calibrateClockSkew,
+	createVectorClock,
 	getAdjustedNowIso,
 	getAdjustedNowMs,
 	getGlobalClockSkew,
+	incrementVectorClock,
 	mergeFieldLevelCrdt,
-} from "../crdt.js";
+} from "./crdt.js";
+import {
+	type OdontogramToothState,
+	mergeOdontogramTeethCrdt,
+	resolveForm043DiaryCrdt,
+	resolveScheduleAppointmentCrdt,
+} from "./crdtDomain.js";
 import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
 	generateUuidV7,
-} from "../hashing.js";
-import {
-	createVectorClock,
-	incrementVectorClock,
-	mergeOdontogramTeethCrdt,
-	type OdontogramToothState,
-	resolveForm043DiaryCrdt,
-	resolveScheduleAppointmentCrdt,
-} from "../mesh.js";
+} from "./hashing.js";
+import { HybridLogicalClock } from "./hlc.js";
 import type {
-	CrdtBatchApplyResult,
-	CrdtOutboxQueueItem,
-	CrdtStorageDriver,
-	CrdtSyncEngineEventType,
-	CrdtSyncEngineListener,
-	CrdtSyncEngineOptions,
-	CrdtSyncEngineStatus,
-	CrdtSyncSummary,
-	DentalToothStatus,
 	FieldConflictDetail,
 	MutationVector,
-	SoapMedicalDiaryRecord,
 	SyncMutationAction,
 	SyncMutationEntityKind,
 	SyncMutationEnvelope,
 	SyncPushBatchRequest,
 	SyncPushBatchResponse,
+	SyncTierMode,
 	VectorClock,
 } from "./types.js";
-import { LamportClock } from "./lamportClock.js";
-import { MemoryCrdtStorageDriver, IndexedDbCrdtStorageDriver } from "./storageDrivers.js";
-import { isFdiToothNumber } from "./fdiTeeth.js";
+
+export const FDI_ADULT_TEETH: readonly number[] = PERMANENT_TEETH;
+export const FDI_PEDIATRIC_TEETH: readonly number[] = DECIDUOUS_TEETH;
+export function isFdiToothNumber(num: number): boolean {
+	return isValidFdiToothNumber(num);
+}
+
+export type CrdtOutboxStatus = "pending" | "in_flight" | "committed" | "failed";
+
+export interface CrdtOutboxQueueItem {
+	readonly id: string;
+	readonly mutationId: string;
+	readonly idempotencyKey: string;
+	readonly entityKind: SyncMutationEntityKind;
+	readonly entityId: string;
+	readonly action: SyncMutationAction;
+	readonly payload: unknown;
+	readonly payloadHash: string;
+	readonly lamportTime: number;
+	readonly vectorClock: VectorClock;
+	readonly mutationVector?: MutationVector | undefined;
+	readonly authorUserId?: string | undefined;
+	readonly clientId: string;
+	readonly organizationId?: string | undefined;
+	status: CrdtOutboxStatus;
+	retryCount: number;
+	lastError?: string | undefined;
+	lockOwner?: string | undefined;
+	readonly createdAtIso: string;
+	readonly createdAtMs: number;
+	updatedAtIso: string;
+}
+
+export interface SoapMedicalDiaryRecord extends Record<string, unknown> {
+	id: string;
+	patientId?: string | undefined;
+	complaints?: string | undefined;
+	diagnosisCode?: string | undefined;
+	updatedAt?: string | undefined;
+}
+
+export interface CrdtSyncEngineStatus {
+	readonly mode: "ONLINE_SYNCED" | "OFFLINE_BUFFERING" | "REPLICATING" | "ERROR";
+	readonly isOnline: boolean;
+	readonly totalPending: number;
+	readonly inFlightCount: number;
+	readonly failedCount: number;
+	readonly committedCount: number;
+	readonly bufferedRecordsCount: {
+		appointments: number;
+		odontograms: number;
+		diaries: number;
+		patients: number;
+		payments: number;
+	};
+	readonly oldestPendingTimestampMs: number | null;
+	readonly lastSyncTimestampIso: string | null;
+	readonly lastSyncError: string | null;
+	readonly clockSkewMs: number;
+	readonly lamportTime: number;
+	readonly activeTier: SyncTierMode;
+	readonly survivabilityGrade: "HEALTHY" | "DEGRADED" | "CRITICAL";
+	readonly storageDriver: string;
+}
+
+export interface CrdtBatchApplyResult {
+	readonly processedCount: number;
+	readonly appliedCount: number;
+	readonly duplicateCount: number;
+	readonly mergedCount: number;
+	readonly rejectedCount: number;
+	readonly conflicts: FieldConflictDetail[];
+	readonly errors: string[];
+}
+
+export interface CrdtSyncSummary {
+	readonly pushedBatch: CrdtBatchApplyResult;
+	readonly serverTime?: string | undefined;
+	readonly syncedAtIso: string;
+	readonly success: boolean;
+}
+
+export type CrdtSyncEngineEventType =
+	| "status_changed"
+	| "mutation_enqueued"
+	| "sync_start"
+	| "sync_complete"
+	| "sync_error"
+	| "conflict_resolved";
+
+export type CrdtSyncEngineListener = (event: {
+	type: CrdtSyncEngineEventType;
+	status?: CrdtSyncEngineStatus | undefined;
+	mutation?: CrdtOutboxQueueItem | undefined;
+	conflicts?: FieldConflictDetail[] | undefined;
+	error?: string | undefined;
+}) => void;
+
+export interface CrdtStorageDriver {
+	readonly name: string;
+	isAvailable(): boolean;
+	saveEntity<T>(kind: SyncMutationEntityKind, id: string, data: T, vector?: MutationVector | undefined): Promise<void>;
+	loadEntity<T>(kind: SyncMutationEntityKind, id: string): Promise<{ data: T; vector?: MutationVector | undefined } | null>;
+	listEntities<T>(kind: SyncMutationEntityKind): Promise<Array<{ id: string; data: T; vector?: MutationVector | undefined }>>;
+	deleteEntity(kind: SyncMutationEntityKind, id: string): Promise<void>;
+	enqueueOutbox(item: CrdtOutboxQueueItem): Promise<void>;
+	getPendingOutbox(): Promise<CrdtOutboxQueueItem[]>;
+	getOutboxItem(id: string): Promise<CrdtOutboxQueueItem | null>;
+	updateOutboxStatus(id: string, status: CrdtOutboxStatus, error?: string | undefined, lockOwner?: string | undefined): Promise<void>;
+	pruneCommittedOutbox(): Promise<number>;
+	saveKv(key: string, value: unknown): Promise<void>;
+	loadKv<T>(key: string): Promise<T | null>;
+	clear(): Promise<void>;
+}
+
+export interface CrdtSyncEngineOptions {
+	nodeId?: string | undefined;
+	organizationId?: string | undefined;
+	storageDriver?: CrdtStorageDriver | undefined;
+	initialOnline?: boolean | undefined;
+	autoSyncIntervalMs?: number | undefined;
+}
+
+export class MemoryCrdtStorageDriver implements CrdtStorageDriver {
+	public readonly name = "memory";
+	private readonly entities = new Map<string, { data: unknown; vector?: MutationVector | undefined }>();
+	private readonly outbox = new Map<string, CrdtOutboxQueueItem>();
+	private readonly kv = new Map<string, unknown>();
+
+	public isAvailable(): boolean {
+		return true;
+	}
+
+	public async saveEntity<T>(
+		kind: SyncMutationEntityKind,
+		id: string,
+		data: T,
+		vector?: MutationVector | undefined,
+	): Promise<void> {
+		this.entities.set(`${kind}:${id}`, { data, ...(vector ? { vector } : {}) });
+	}
+
+	public async loadEntity<T>(
+		kind: SyncMutationEntityKind,
+		id: string,
+	): Promise<{ data: T; vector?: MutationVector | undefined } | null> {
+		const found = this.entities.get(`${kind}:${id}`);
+		if (!found) return null;
+		return { data: found.data as T, ...(found.vector ? { vector: found.vector } : {}) };
+	}
+
+	public async listEntities<T>(
+		kind: SyncMutationEntityKind,
+	): Promise<Array<{ id: string; data: T; vector?: MutationVector | undefined }>> {
+		const result: Array<{ id: string; data: T; vector?: MutationVector | undefined }> = [];
+		const prefix = `${kind}:`;
+		for (const [key, val] of this.entities.entries()) {
+			if (key.startsWith(prefix)) {
+				result.push({
+					id: key.slice(prefix.length),
+					data: val.data as T,
+					...(val.vector ? { vector: val.vector } : {}),
+				});
+			}
+		}
+		return result;
+	}
+
+	public async deleteEntity(kind: SyncMutationEntityKind, id: string): Promise<void> {
+		this.entities.delete(`${kind}:${id}`);
+	}
+
+	public async enqueueOutbox(item: CrdtOutboxQueueItem): Promise<void> {
+		this.outbox.set(item.id, { ...item });
+	}
+
+	public async getPendingOutbox(): Promise<CrdtOutboxQueueItem[]> {
+		return Array.from(this.outbox.values())
+			.filter((it) => it.status === "pending" || it.status === "failed")
+			.sort((a, b) => a.createdAtMs - b.createdAtMs);
+	}
+
+	public async getOutboxItem(id: string): Promise<CrdtOutboxQueueItem | null> {
+		const item = this.outbox.get(id);
+		return item ? { ...item } : null;
+	}
+
+	public async updateOutboxStatus(
+		id: string,
+		status: CrdtOutboxStatus,
+		error?: string | undefined,
+		lockOwner?: string | undefined,
+	): Promise<void> {
+		const item = this.outbox.get(id);
+		if (!item) return;
+		item.status = status;
+		item.updatedAtIso = getAdjustedNowIso();
+		if (error !== undefined) item.lastError = error;
+		if (lockOwner !== undefined) item.lockOwner = lockOwner;
+		if (status === "failed") item.retryCount += 1;
+	}
+
+	public async pruneCommittedOutbox(): Promise<number> {
+		let removed = 0;
+		for (const [key, item] of this.outbox.entries()) {
+			if (item.status === "committed") {
+				this.outbox.delete(key);
+				removed += 1;
+			}
+		}
+		return removed;
+	}
+
+	public async saveKv(key: string, value: unknown): Promise<void> {
+		this.kv.set(key, value);
+	}
+
+	public async loadKv<T>(key: string): Promise<T | null> {
+		const val = this.kv.get(key);
+		return val !== undefined ? (val as T) : null;
+	}
+
+	public async clear(): Promise<void> {
+		this.entities.clear();
+		this.outbox.clear();
+		this.kv.clear();
+	}
+}
 
 export class CrdtSyncEngine {
 	private readonly nodeId: string;
 	private readonly organizationId?: string | undefined;
 	private readonly storage: CrdtStorageDriver;
-	private readonly lamportClock: LamportClock;
+	private readonly hlc: HybridLogicalClock;
 	private vectorClock: VectorClock;
 	private isOnlineState: boolean;
 	private lastSyncTimestampIso: string | null = null;
@@ -59,28 +286,27 @@ export class CrdtSyncEngine {
 	private readonly listeners = new Set<CrdtSyncEngineListener>();
 	private autoSyncTimer: ReturnType<typeof setInterval> | null = null;
 	private isSyncing = false;
+	private logicalCounter = 0;
 
 	constructor(options?: CrdtSyncEngineOptions) {
 		this.nodeId = options?.nodeId || `clinic-node-${Date.now().toString(36)}`;
 		this.organizationId = options?.organizationId;
-		const g = globalThis as { indexedDB?: unknown; navigator?: { onLine?: boolean } };
-		this.storage = options?.storageDriver || (g.indexedDB ? new IndexedDbCrdtStorageDriver() : new MemoryCrdtStorageDriver());
-		this.lamportClock = new LamportClock(this.nodeId);
+		this.storage = options?.storageDriver || new MemoryCrdtStorageDriver();
+		this.hlc = new HybridLogicalClock(this.nodeId);
 		this.vectorClock = createVectorClock(this.nodeId, 1);
-		this.isOnlineState = options?.initialOnline ?? (typeof g.navigator?.onLine === "boolean" ? g.navigator.onLine : true);
+		const navOnline =
+			typeof globalThis === "object" &&
+			"navigator" in globalThis &&
+			typeof globalThis.navigator?.onLine === "boolean"
+				? globalThis.navigator.onLine
+				: true;
+		this.isOnlineState = options?.initialOnline ?? navOnline;
 
 		if (options?.autoSyncIntervalMs && options.autoSyncIntervalMs > 0) {
 			const timer = setInterval(() => {
-				if (this.isOnlineState && !this.isSyncing) {
-					// heartbeat
-				}
+				// Heartbeat placeholder; caller drives forceSync()
 			}, options.autoSyncIntervalMs);
-			if (
-				typeof timer === "object" &&
-				timer !== null &&
-				"unref" in timer &&
-				typeof timer.unref === "function"
-			) {
+			if (typeof timer === "object" && timer !== null && "unref" in timer) {
 				timer.unref();
 			}
 			this.autoSyncTimer = timer;
@@ -118,63 +344,59 @@ export class CrdtSyncEngine {
 		};
 	}
 
-	private emit(type: CrdtSyncEngineEventType, data: { status?: CrdtSyncEngineStatus | undefined; mutation?: CrdtOutboxQueueItem | undefined; conflicts?: FieldConflictDetail[] | undefined; error?: string | undefined }): void {
+	private nextLogical(): number {
+		this.hlc.tick(getAdjustedNowMs());
+		this.logicalCounter += 1;
+		return this.logicalCounter;
+	}
+
+	private emit(
+		type: CrdtSyncEngineEventType,
+		data: {
+			status?: CrdtSyncEngineStatus | undefined;
+			mutation?: CrdtOutboxQueueItem | undefined;
+			conflicts?: FieldConflictDetail[] | undefined;
+			error?: string | undefined;
+		},
+	): void {
 		for (const listener of this.listeners) {
 			try {
 				listener({ type, ...data });
-			} catch {
-				// silent catch
+			} catch (err) {
+				console.warn("[CrdtSyncEngine] listener error:", err);
 			}
 		}
 	}
 
-	// ─────────────────────────────────────────────────────────────────────────
-	// Clinical Entity Operations (Local CRDT + Outbox Persistence)
-	// ─────────────────────────────────────────────────────────────────────────
-
-	/**
-	 * Saves or updates an appointment offline with clinical status ranking & LWW vector.
-	 */
 	public async saveAppointmentOffline(
-		appointment: {
-			id: string;
-			status?: string | undefined;
-			startsAt?: string | undefined;
-			doctorId?: string | undefined;
-			doctorName?: string | undefined;
-			patientId?: string | undefined;
-			patientName?: string | undefined;
-			notes?: string | undefined;
-			[key: string]: unknown;
-		},
+		appointment: { id: string; [key: string]: unknown },
 		authorId?: string | undefined,
 	): Promise<CrdtOutboxQueueItem> {
-		const nowMs = getAdjustedNowMs();
-		const nowIso = getAdjustedNowIso(nowMs);
-		const lamport = this.lamportClock.tick();
+		const nowIso = getAdjustedNowIso();
+		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-
-		const existing = await this.storage.loadEntity<Record<string, unknown>>("appointment", appointment.id);
+		const existing = await this.storage.loadEntity<Record<string, unknown>>(
+			"appointment",
+			appointment.id,
+		);
 		const resolved = resolveScheduleAppointmentCrdt({
 			existingAppointment: existing ? existing.data : null,
 			incomingAppointment: appointment,
 			existingClock: this.vectorClock,
 			incomingClock: this.vectorClock,
-			existingUpdatedAt: existing?.data?.updatedAt as string | undefined,
+			existingUpdatedAt:
+				typeof existing?.data?.updatedAt === "string" ? existing.data.updatedAt : undefined,
 			incomingUpdatedAt: nowIso,
 			nodeId: this.nodeId,
 		});
-
 		const entityPayload = {
 			...resolved.resolvedAppointment,
 			id: appointment.id,
 			...(this.organizationId ? { organizationId: this.organizationId } : {}),
 			updatedAt: nowIso,
 		};
-
 		await this.storage.saveEntity("appointment", appointment.id, entityPayload);
-
-		const mutation = await this.enqueueMutation({
+		return this.enqueueMutation({
 			entityKind: "appointment",
 			entityId: appointment.id,
 			action: existing ? "update" : "create",
@@ -182,41 +404,29 @@ export class CrdtSyncEngine {
 			lamportTime: lamport,
 			...(authorId ? { authorUserId: authorId } : {}),
 		});
-
-		return mutation;
 	}
 
-	/**
-	 * Saves or updates an Odontogram (FDI 11–48 / 51–85) non-destructively per-tooth and per-surface.
-	 */
 	public async saveOdontogramOffline(
 		patientId: string,
 		teeth: OdontogramToothState[],
 		authorId?: string | undefined,
 	): Promise<CrdtOutboxQueueItem> {
-		const nowMs = getAdjustedNowMs();
-		const nowIso = getAdjustedNowIso(nowMs);
-		const lamport = this.lamportClock.tick();
+		const nowIso = getAdjustedNowIso();
+		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-
-		const existing = await this.storage.loadEntity<{ patientId: string; teeth: OdontogramToothState[] }>(
-			"odontogram_state",
-			patientId,
-		);
-
-		const existingTeeth = existing?.data?.teeth || [];
-		const mergedTeeth = mergeOdontogramTeethCrdt(existingTeeth, teeth);
-
+		const existing = await this.storage.loadEntity<{
+			patientId: string;
+			teeth: OdontogramToothState[];
+		}>("odontogram_state", patientId);
+		const mergedTeeth = mergeOdontogramTeethCrdt(existing?.data?.teeth || [], teeth);
 		const entityPayload = {
 			patientId,
 			...(this.organizationId ? { organizationId: this.organizationId } : {}),
 			teeth: mergedTeeth,
 			updatedAt: nowIso,
 		};
-
 		await this.storage.saveEntity("odontogram_state", patientId, entityPayload);
-
-		const mutation = await this.enqueueMutation({
+		return this.enqueueMutation({
 			entityKind: "odontogram_state",
 			entityId: patientId,
 			action: "upsert",
@@ -224,17 +434,12 @@ export class CrdtSyncEngine {
 			lamportTime: lamport,
 			...(authorId ? { authorUserId: authorId } : {}),
 		});
-
-		return mutation;
 	}
 
-	/**
-	 * Updates a single FDI tooth surface state with LWW CRDT guarantees.
-	 */
 	public async saveToothSurfaceOffline(
 		patientId: string,
 		toothNumber: number,
-		statusCode: DentalToothStatus | string,
+		statusCode: string,
 		surfaces: string[] = [],
 		notes?: string | undefined,
 		authorId?: string | undefined,
@@ -242,51 +447,47 @@ export class CrdtSyncEngine {
 		if (!isFdiToothNumber(toothNumber)) {
 			throw new Error(`Недопустимый номер зуба по стандарту FDI: ${toothNumber}`);
 		}
-
-		const singleTooth: OdontogramToothState = {
-			toothNumber,
-			statusCode,
-			surfaces,
-			...(notes ? { notes } : {}),
-			updatedAt: getAdjustedNowIso(),
-		};
-
-		return this.saveOdontogramOffline(patientId, [singleTooth], authorId);
+		return this.saveOdontogramOffline(
+			patientId,
+			[
+				{
+					toothNumber,
+					statusCode,
+					surfaces,
+					...(notes ? { notes } : {}),
+					updatedAt: getAdjustedNowIso(),
+				},
+			],
+			authorId,
+		);
 	}
 
-	/**
-	 * Saves or updates a SOAP Medical Diary record (Form 043/u) with CRDT 3-way merge.
-	 */
 	public async saveSoapDiaryOffline(
 		diary: SoapMedicalDiaryRecord,
 		authorId?: string | undefined,
 	): Promise<CrdtOutboxQueueItem> {
-		const nowMs = getAdjustedNowMs();
-		const nowIso = getAdjustedNowIso(nowMs);
-		const lamport = this.lamportClock.tick();
+		const nowIso = getAdjustedNowIso();
+		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-
 		const existing = await this.storage.loadEntity<Record<string, unknown>>("visit_diary", diary.id);
 		const resolved = resolveForm043DiaryCrdt({
 			existingDiary: existing ? existing.data : null,
 			incomingDiary: diary,
 			existingClock: this.vectorClock,
 			incomingClock: this.vectorClock,
-			existingUpdatedAt: existing?.data?.updatedAt as string | undefined,
+			existingUpdatedAt:
+				typeof existing?.data?.updatedAt === "string" ? existing.data.updatedAt : undefined,
 			incomingUpdatedAt: nowIso,
 			nodeId: this.nodeId,
 		});
-
 		const entityPayload = {
 			...resolved.resolvedDiary,
 			id: diary.id,
 			...(this.organizationId ? { organizationId: this.organizationId } : {}),
 			updatedAt: nowIso,
 		};
-
 		await this.storage.saveEntity("visit_diary", diary.id, entityPayload);
-
-		const mutation = await this.enqueueMutation({
+		return this.enqueueMutation({
 			entityKind: "visit_diary",
 			entityId: diary.id,
 			action: existing ? "update" : "create",
@@ -294,22 +495,15 @@ export class CrdtSyncEngine {
 			lamportTime: lamport,
 			...(authorId ? { authorUserId: authorId } : {}),
 		});
-
-		return mutation;
 	}
 
-	/**
-	 * Saves or updates a patient profile offline.
-	 */
 	public async savePatientOffline(
 		patient: { id: string; fullName: string; [key: string]: unknown },
 		authorId?: string | undefined,
 	): Promise<CrdtOutboxQueueItem> {
-		const nowMs = getAdjustedNowMs();
-		const nowIso = getAdjustedNowIso(nowMs);
-		const lamport = this.lamportClock.tick();
+		const nowIso = getAdjustedNowIso();
+		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-
 		const existing = await this.storage.loadEntity<Record<string, unknown>>("patient", patient.id);
 		const merged = mergeFieldLevelCrdt({
 			entityKind: "patient",
@@ -318,61 +512,44 @@ export class CrdtSyncEngine {
 			...(existing?.vector ? { serverVector: existing.vector } : {}),
 			clientPatch: patient,
 			clientUpdatedAt: nowIso,
-			...(authorId ? { authorUserId: authorId } : {}),
 			clientId: this.nodeId,
+			...(authorId ? { authorUserId: authorId } : {}),
 		});
-
-		const entityPayload = {
-			...merged.mergedEntity,
-			id: patient.id,
-			...(this.organizationId ? { organizationId: this.organizationId } : {}),
-			updatedAt: nowIso,
-		};
-
-		await this.storage.saveEntity("patient", patient.id, entityPayload, merged.updatedVector);
-
-		const mutation = await this.enqueueMutation({
+		await this.storage.saveEntity("patient", patient.id, merged.mergedEntity, merged.updatedVector);
+		return this.enqueueMutation({
 			entityKind: "patient",
 			entityId: patient.id,
 			action: existing ? "update" : "create",
-			payload: entityPayload,
-			lamportTime: lamport,
+			payload: merged.mergedEntity,
 			mutationVector: merged.updatedVector,
+			lamportTime: lamport,
 			...(authorId ? { authorUserId: authorId } : {}),
 		});
-
-		return mutation;
 	}
 
-	/**
-	 * Saves a financial/cash transaction offline with kopeck-exact precision.
-	 */
 	public async savePaymentOffline(
 		payment: {
 			paymentId: string;
 			patientId: string;
 			amountKopecks: number;
-			paymentMethod: string;
-			status: string;
+			paymentMethod: "cash" | "card" | "sbp" | "deposit" | "installment";
+			status?: "draft" | "fiscalized" | "refunded" | "voided" | undefined;
 			[key: string]: unknown;
 		},
 		authorId?: string | undefined,
 	): Promise<CrdtOutboxQueueItem> {
-		const nowMs = getAdjustedNowMs();
-		const nowIso = getAdjustedNowIso(nowMs);
-		const lamport = this.lamportClock.tick();
+		const nowIso = getAdjustedNowIso();
+		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-
 		const entityPayload = {
 			...payment,
 			id: payment.paymentId,
+			status: payment.status || "draft",
 			...(this.organizationId ? { organizationId: this.organizationId } : {}),
 			updatedAt: nowIso,
 		};
-
 		await this.storage.saveEntity("payment", payment.paymentId, entityPayload);
-
-		const mutation = await this.enqueueMutation({
+		return this.enqueueMutation({
 			entityKind: "payment",
 			entityId: payment.paymentId,
 			action: "create",
@@ -380,40 +557,30 @@ export class CrdtSyncEngine {
 			lamportTime: lamport,
 			...(authorId ? { authorUserId: authorId } : {}),
 		});
-
-		return mutation;
 	}
-
-	// ─────────────────────────────────────────────────────────────────────────
-	// Low-level Outbox Enqueue & Management
-	// ─────────────────────────────────────────────────────────────────────────
 
 	public async enqueueMutation(input: {
 		entityKind: SyncMutationEntityKind;
 		entityId: string;
 		action: SyncMutationAction;
 		payload: unknown;
-		lamportTime?: number | undefined;
 		mutationVector?: MutationVector | undefined;
 		authorUserId?: string | undefined;
+		lamportTime?: number | undefined;
 	}): Promise<CrdtOutboxQueueItem> {
 		const mutationId = generateUuidV7();
 		const nowMs = getAdjustedNowMs();
 		const nowIso = getAdjustedNowIso(nowMs);
-		const payloadHash = computePayloadHash(input.payload);
-		const idempotencyKey = createCompositeIdempotencyKey(mutationId, input.payload);
-		const lamport = input.lamportTime ?? this.lamportClock.tick();
-
 		const item: CrdtOutboxQueueItem = {
 			id: `outbox_${mutationId}`,
 			mutationId,
-			idempotencyKey,
+			idempotencyKey: createCompositeIdempotencyKey(mutationId, input.payload),
 			entityKind: input.entityKind,
 			entityId: input.entityId,
 			action: input.action,
 			payload: input.payload,
-			payloadHash,
-			lamportTime: lamport,
+			payloadHash: computePayloadHash(input.payload),
+			lamportTime: input.lamportTime ?? this.nextLogical(),
 			vectorClock: { ...this.vectorClock },
 			...(input.mutationVector ? { mutationVector: input.mutationVector } : {}),
 			...(input.authorUserId ? { authorUserId: input.authorUserId } : {}),
@@ -425,27 +592,17 @@ export class CrdtSyncEngine {
 			createdAtMs: nowMs,
 			updatedAtIso: nowIso,
 		};
-
 		await this.storage.enqueueOutbox(item);
 		this.emit("mutation_enqueued", { mutation: item, status: this.getStatus() });
 		return item;
 	}
 
-	// ─────────────────────────────────────────────────────────────────────────
-	// Synchronization Batch Generation & Gateway Handshake
-	// ─────────────────────────────────────────────────────────────────────────
-
-	/**
-	 * Constructs an idempotent push batch from pending outbox mutations.
-	 */
 	public async createPushBatch(limit = 50): Promise<SyncPushBatchRequest | null> {
 		const pending = await this.storage.getPendingOutbox();
 		if (pending.length === 0) return null;
-
 		const batchItems = pending.slice(0, Math.max(1, Math.min(200, limit)));
 		const batchId = generateUuidV7();
 		const nowIso = getAdjustedNowIso();
-
 		const mutations: SyncMutationEnvelope[] = batchItems.map((item) => ({
 			mutationId: item.mutationId,
 			idempotencyKey: item.idempotencyKey,
@@ -461,7 +618,8 @@ export class CrdtSyncEngine {
 			...(item.mutationVector ? { mutationVector: item.mutationVector } : {}),
 			...(item.vectorClock ? { vectorClock: item.vectorClock } : {}),
 			clientId: item.clientId,
-			...(item.authorUserId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.authorUserId)
+			...(item.authorUserId &&
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.authorUserId)
 				? { authorUserId: item.authorUserId }
 				: {}),
 		}));
@@ -469,25 +627,15 @@ export class CrdtSyncEngine {
 		for (const item of batchItems) {
 			await this.storage.updateOutboxStatus(item.id, "in_flight", undefined, batchId);
 		}
-
-		return {
-			syncBatchId: batchId,
-			clientId: this.nodeId,
-			mutations,
-			sentAt: nowIso,
-		};
+		return { syncBatchId: batchId, clientId: this.nodeId, mutations, sentAt: nowIso };
 	}
 
-	/**
-	 * Processes the response from the sync gateway and updates local outbox state.
-	 */
 	public async applyPushBatchResponse(
 		response: SyncPushBatchResponse,
 	): Promise<CrdtBatchApplyResult> {
 		if (response.serverTime) {
 			calibrateClockSkew(response.serverTime);
 		}
-
 		const result: CrdtBatchApplyResult = {
 			processedCount: response.processedCount,
 			appliedCount: response.appliedCount,
@@ -500,7 +648,6 @@ export class CrdtSyncEngine {
 
 		for (const mutationResult of response.results) {
 			const outboxId = `outbox_${mutationResult.mutationId}`;
-
 			if (
 				mutationResult.status === "applied" ||
 				mutationResult.status === "duplicate" ||
@@ -508,7 +655,6 @@ export class CrdtSyncEngine {
 				mutationResult.status === "conflict_resolved"
 			) {
 				await this.storage.updateOutboxStatus(outboxId, "committed");
-
 				if (mutationResult.currentServerEntity) {
 					await this.storage.saveEntity(
 						mutationResult.entityKind,
@@ -521,20 +667,15 @@ export class CrdtSyncEngine {
 				await this.storage.updateOutboxStatus(outboxId, "failed", errMsg);
 				result.errors.push(`[${mutationResult.mutationId}] ${errMsg}`);
 			}
-
 			if (mutationResult.conflictDetails && mutationResult.conflictDetails.length > 0) {
 				result.conflicts.push(...mutationResult.conflictDetails);
 			}
 		}
 
 		await this.storage.pruneCommittedOutbox();
-
 		return result;
 	}
 
-	/**
-	 * Full Bidirectional Sync Execution with Gateway Function.
-	 */
 	public async forceSync(
 		gatewayPushFn: (batch: SyncPushBatchRequest) => Promise<SyncPushBatchResponse>,
 		batchLimit = 50,
@@ -554,7 +695,6 @@ export class CrdtSyncEngine {
 				success: false,
 			};
 		}
-
 		this.isSyncing = true;
 		this.lastSyncError = null;
 		this.emit("sync_start", { status: this.getStatus() });
@@ -579,22 +719,16 @@ export class CrdtSyncEngine {
 				this.emit("sync_complete", { status: this.getStatus() });
 				return emptyResult;
 			}
-
 			const response = await gatewayPushFn(batch);
 			const applyResult = await this.applyPushBatchResponse(response);
-
 			const summary: CrdtSyncSummary = {
 				pushedBatch: applyResult,
 				serverTime: response.serverTime,
 				syncedAtIso: getAdjustedNowIso(),
 				success: applyResult.rejectedCount === 0,
 			};
-
 			this.lastSyncTimestampIso = summary.syncedAtIso;
-			this.emit("sync_complete", {
-				status: this.getStatus(),
-				conflicts: applyResult.conflicts,
-			});
+			this.emit("sync_complete", { status: this.getStatus(), conflicts: applyResult.conflicts });
 			return summary;
 		} catch (err: unknown) {
 			const errorMsg = err instanceof Error ? err.message : String(err);
@@ -618,54 +752,46 @@ export class CrdtSyncEngine {
 		}
 	}
 
-	// ─────────────────────────────────────────────────────────────────────────
-	// Telemetry & Survivability Status
-	// ─────────────────────────────────────────────────────────────────────────
-
 	public async getTelemetry(): Promise<CrdtSyncEngineStatus> {
 		const pending = await this.storage.getPendingOutbox();
-		const appointments = await this.storage.listEntities("appointment");
-		const odontograms = await this.storage.listEntities("odontogram_state");
-		const diaries = await this.storage.listEntities("visit_diary");
-		const patients = await this.storage.listEntities("patient");
-		const payments = await this.storage.listEntities("payment");
+		const [appointments, odontograms, diaries, patients, payments] = await Promise.all([
+			this.storage.listEntities("appointment"),
+			this.storage.listEntities("odontogram_state"),
+			this.storage.listEntities("visit_diary"),
+			this.storage.listEntities("patient"),
+			this.storage.listEntities("payment"),
+		]);
 
 		let pendingCount = 0;
 		let inFlightCount = 0;
 		let failedCount = 0;
 		let committedCount = 0;
 		let oldestPendingTimestampMs: number | null = null;
-
 		for (const it of pending) {
 			if (it.status === "pending") {
 				pendingCount += 1;
 				if (oldestPendingTimestampMs === null || it.createdAtMs < oldestPendingTimestampMs) {
 					oldestPendingTimestampMs = it.createdAtMs;
 				}
-			} else if (it.status === "in_flight") {
-				inFlightCount += 1;
-			} else if (it.status === "failed") {
-				failedCount += 1;
-			} else if (it.status === "committed") {
-				committedCount += 1;
-			}
+			} else if (it.status === "in_flight") inFlightCount += 1;
+			else if (it.status === "failed") failedCount += 1;
+			else if (it.status === "committed") committedCount += 1;
 		}
 
-		let mode: CrdtSyncEngineStatus["mode"] = "ONLINE_SYNCED";
-		if (!this.isOnlineState) {
-			mode = "OFFLINE_BUFFERING";
-		} else if (this.isSyncing || inFlightCount > 0) {
-			mode = "REPLICATING";
-		} else if (failedCount > 0) {
-			mode = "ERROR";
-		}
+		const mode: CrdtSyncEngineStatus["mode"] = !this.isOnlineState
+			? "OFFLINE_BUFFERING"
+			: this.isSyncing || inFlightCount > 0
+				? "REPLICATING"
+				: failedCount > 0
+					? "ERROR"
+					: "ONLINE_SYNCED";
 
-		let survivabilityGrade: "HEALTHY" | "DEGRADED" | "CRITICAL" = "HEALTHY";
-		if (failedCount > 10 || (pendingCount > 500 && !this.isOnlineState)) {
-			survivabilityGrade = "CRITICAL";
-		} else if (pendingCount > 0 || failedCount > 0 || !this.isOnlineState) {
-			survivabilityGrade = "DEGRADED";
-		}
+		const survivabilityGrade: CrdtSyncEngineStatus["survivabilityGrade"] =
+			failedCount > 10 || (pendingCount > 500 && !this.isOnlineState)
+				? "CRITICAL"
+				: pendingCount > 0 || failedCount > 0 || !this.isOnlineState
+					? "DEGRADED"
+					: "HEALTHY";
 
 		return {
 			mode,
@@ -685,7 +811,7 @@ export class CrdtSyncEngine {
 			lastSyncTimestampIso: this.lastSyncTimestampIso,
 			lastSyncError: this.lastSyncError,
 			clockSkewMs: getGlobalClockSkew(),
-			lamportTime: this.lamportClock.getTime(),
+			lamportTime: this.logicalCounter,
 			activeTier: this.isOnlineState ? "cloud_postgresql" : "autonomous_offline",
 			survivabilityGrade,
 			storageDriver: this.storage.name,
@@ -693,15 +819,12 @@ export class CrdtSyncEngine {
 	}
 
 	public getStatus(): CrdtSyncEngineStatus {
-		let mode: CrdtSyncEngineStatus["mode"] = "ONLINE_SYNCED";
-		if (!this.isOnlineState) {
-			mode = "OFFLINE_BUFFERING";
-		} else if (this.isSyncing) {
-			mode = "REPLICATING";
-		}
-
 		return {
-			mode,
+			mode: !this.isOnlineState
+				? "OFFLINE_BUFFERING"
+				: this.isSyncing
+					? "REPLICATING"
+					: "ONLINE_SYNCED",
 			isOnline: this.isOnlineState,
 			totalPending: 0,
 			inFlightCount: 0,
@@ -718,7 +841,7 @@ export class CrdtSyncEngine {
 			lastSyncTimestampIso: this.lastSyncTimestampIso,
 			lastSyncError: this.lastSyncError,
 			clockSkewMs: getGlobalClockSkew(),
-			lamportTime: this.lamportClock.getTime(),
+			lamportTime: this.logicalCounter,
 			activeTier: this.isOnlineState ? "cloud_postgresql" : "autonomous_offline",
 			survivabilityGrade: this.isOnlineState ? "HEALTHY" : "DEGRADED",
 			storageDriver: this.storage.name,
@@ -733,5 +856,3 @@ export class CrdtSyncEngine {
 		this.listeners.clear();
 	}
 }
-
-export const crdtSyncEngine = new CrdtSyncEngine();

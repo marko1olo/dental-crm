@@ -1,4 +1,8 @@
+import crypto from "node:crypto";
+import pg from "pg";
 import type { WebSocket } from "ws";
+import { z } from "zod";
+import { pool } from "../db/client.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
@@ -8,10 +12,33 @@ import {
 
 const logger = createApiLogger("wsBroker");
 
+const PG_CHANNEL_REALTIME = "dente_realtime_events";
+const PG_CHANNEL_SESSION_REVOKED = "dente_session_revoked";
+const MAX_PG_NOTIFY_BYTES = 7500;
+const PRESENCE_TTL_MS = 45_000;
+
+const pgRealtimeEnvelopeSchema = z.object({
+	sourceBrokerId: z.string().min(1),
+	kind: z.enum(["event", "changelog_notice"]).default("event"),
+	target: z.enum(["organization", "patient", "user"]),
+	organizationId: z.string().min(1),
+	branchId: z.string().optional(),
+	patientId: z.string().optional(),
+	userId: z.string().optional(),
+	message: z.record(z.string(), z.unknown()),
+});
+
+const pgSessionRevokedSchema = z.object({
+	sourceBrokerId: z.string().min(1),
+	organizationId: z.string().min(1),
+	userId: z.string().min(1),
+	reason: z.string().default("session_revoked"),
+});
+
 /**
  * 152-ФЗ / 323-ФЗ ст. 13: Клинические события WebSocket, содержащие врачебную тайну.
  * Данные события КАТЕГОРИЧЕСКИ запрещено передавать неклиническим ролям (маркетологам,
- * администраторам ресепшена, системным администраторам без прав врача).
+ * администраторам ресепшена, системным администрам без прав врача).
  */
 export const CLINICAL_WS_EVENT_TYPES: ReadonlySet<string> = new Set([
 	"UPDATE_ODONTOGRAM",
@@ -152,20 +179,6 @@ export type ClientConn = {
 	isAlive?: boolean | undefined;
 };
 
-const clients = new BoundedTtlMap<ClientConn, true>({
-	maxEntries: 2000,
-	touchOnGet: false,
-	onEvict: (client, _val, reason) => {
-		if (reason === "capacity") {
-			try {
-				client.ws.terminate();
-			} catch (err: unknown) {
-				logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS client terminate failed on capacity eviction");
-			}
-		}
-	},
-});
-
 function isStrictSecrecyClient(client: ClientConn): boolean {
 	return (
 		client.isPatient === true ||
@@ -175,25 +188,237 @@ function isStrictSecrecyClient(client: ClientConn): boolean {
 		client.role === "patient"
 	);
 }
-const PRESENCE_TTL_MS = 45_000;
-let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
-export const wsBroker = {
-	addClient(
+function toPlainObject(value: object): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
+export class WebsocketBrokerInstance {
+	public readonly brokerInstanceId = crypto.randomUUID();
+	private readonly clients = new BoundedTtlMap<ClientConn, true>({
+		maxEntries: 2000,
+		touchOnGet: false,
+		onEvict: (client, _val, reason) => {
+			if (reason === "capacity") {
+				try {
+					client.ws.terminate();
+				} catch (err: unknown) {
+					logger.debug(
+						{ err: safeLogError(err), organizationId: client.organizationId },
+						"WS client terminate failed on capacity eviction",
+					);
+				}
+			}
+		},
+	});
+	private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+	private pgListenClient: pg.Client | null = null;
+	private pgBridgeWanted = false;
+	private pgBridgeConnecting: Promise<void> | null = null;
+	private pgReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	private pgConnectionString: string | undefined;
+
+	public async startPgBridge(connectionString?: string): Promise<void> {
+		const targetConn = connectionString ?? process.env.DATABASE_URL;
+		if (!targetConn) return;
+		this.pgBridgeWanted = true;
+		this.pgConnectionString = targetConn;
+		if (this.pgListenClient) return;
+		if (this.pgBridgeConnecting) {
+			return this.pgBridgeConnecting;
+		}
+
+		this.pgBridgeConnecting = (async () => {
+			const client = new pg.Client({
+				connectionString: targetConn,
+				connectionTimeoutMillis: 3000,
+			});
+			client.on("notification", (msg) => {
+				this.handlePgNotification(msg.channel, msg.payload ?? undefined);
+			});
+			client.on("error", (err: unknown) => {
+				logger.warn(
+					{ err: safeLogError(err), brokerId: this.brokerInstanceId },
+					"PG LISTEN client error in wsBroker",
+				);
+				this.schedulePgReconnect();
+			});
+			client.on("end", () => {
+				if (this.pgListenClient === client) {
+					this.pgListenClient = null;
+				}
+				if (this.pgBridgeWanted) {
+					this.schedulePgReconnect();
+				}
+			});
+			try {
+				await client.connect();
+				await client.query(`LISTEN "${PG_CHANNEL_REALTIME}"`);
+				await client.query(`LISTEN "${PG_CHANNEL_SESSION_REVOKED}"`);
+				if (!this.pgBridgeWanted) {
+					await client.end().catch((err: unknown) => {
+						logger.debug({ err: safeLogError(err) }, "WS PG bridge stopped during connect");
+					});
+					return;
+				}
+				this.pgListenClient = client;
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), brokerId: this.brokerInstanceId },
+					"Failed to start wsBroker PG18 LISTEN/NOTIFY bridge",
+				);
+				await client.end().catch((endErr: unknown) => {
+					logger.debug({ err: safeLogError(endErr) }, "Cleanup failed on PG LISTEN connect error");
+				});
+				if (this.pgBridgeWanted) {
+					this.schedulePgReconnect();
+				}
+			} finally {
+				this.pgBridgeConnecting = null;
+			}
+		})();
+
+		return this.pgBridgeConnecting;
+	}
+
+	private schedulePgReconnect(): void {
+		if (!this.pgBridgeWanted || this.pgReconnectTimer) return;
+		const existing = this.pgListenClient;
+		this.pgListenClient = null;
+		if (existing) {
+			void existing.end().catch((err: unknown) => {
+				logger.debug({ err: safeLogError(err) }, "Closing stale PG LISTEN client before reconnect");
+			});
+		}
+		this.pgReconnectTimer = setTimeout(() => {
+			this.pgReconnectTimer = null;
+			if (this.pgBridgeWanted) {
+				void this.startPgBridge(this.pgConnectionString);
+			}
+		}, 1500);
+		this.pgReconnectTimer.unref();
+	}
+
+	public async stopPgBridge(): Promise<void> {
+		this.pgBridgeWanted = false;
+		if (this.pgReconnectTimer) {
+			clearTimeout(this.pgReconnectTimer);
+			this.pgReconnectTimer = null;
+		}
+		if (this.pgBridgeConnecting) {
+			await this.pgBridgeConnecting.catch((err: unknown) => {
+				logger.debug({ err: safeLogError(err) }, "Awaiting pending PG bridge connect on stop");
+			});
+		}
+		const client = this.pgListenClient;
+		this.pgListenClient = null;
+		if (client) {
+			await client.end().catch((err: unknown) => {
+				logger.debug({ err: safeLogError(err) }, "Closing PG LISTEN client on stopPgBridge");
+			});
+		}
+	}
+
+	public handlePgNotification(channel: string, rawPayload: string | undefined): void {
+		if (!rawPayload) return;
+		let rawJson: unknown;
+		try {
+			rawJson = JSON.parse(rawPayload);
+		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err), channel }, "Invalid JSON in PG NOTIFY payload");
+			return;
+		}
+
+		if (channel === PG_CHANNEL_SESSION_REVOKED) {
+			const parsed = pgSessionRevokedSchema.safeParse(rawJson);
+			if (!parsed.success) return;
+			if (parsed.data.sourceBrokerId === this.brokerInstanceId) return;
+			this.disconnectUserLocal(
+				parsed.data.organizationId,
+				parsed.data.userId,
+				parsed.data.reason,
+			);
+			return;
+		}
+
+		if (channel === PG_CHANNEL_REALTIME) {
+			const parsed = pgRealtimeEnvelopeSchema.safeParse(rawJson);
+			if (!parsed.success) return;
+			if (parsed.data.sourceBrokerId === this.brokerInstanceId) return;
+			const env = parsed.data;
+			if (env.target === "organization") {
+				this.deliverToOrganizationLocal(env.organizationId, env.message, env.branchId);
+			} else if (env.target === "patient" && env.patientId) {
+				this.deliverToPatientLocal(env.organizationId, env.patientId, env.message);
+			} else if (env.target === "user" && env.userId) {
+				this.deliverToUserLocal(env.organizationId, env.userId, env.message);
+			}
+		}
+	}
+
+	private publishPgNotify(channel: string, payloadObj: Record<string, unknown>): void {
+		if (!this.pgBridgeWanted) return;
+		let serialized = JSON.stringify(payloadObj);
+		if (Buffer.byteLength(serialized, "utf8") > MAX_PG_NOTIFY_BYTES) {
+			const msgObj =
+				"message" in payloadObj &&
+				payloadObj.message &&
+				typeof payloadObj.message === "object" &&
+				!Array.isArray(payloadObj.message)
+					? payloadObj.message
+					: null;
+			const msgType =
+				msgObj && "type" in msgObj && typeof msgObj.type === "string"
+					? msgObj.type
+					: "SYNC_DELTA_AVAILABLE";
+			serialized = JSON.stringify({
+				sourceBrokerId: this.brokerInstanceId,
+				kind: "changelog_notice",
+				target: payloadObj.target,
+				organizationId: payloadObj.organizationId,
+				...(payloadObj.branchId ? { branchId: payloadObj.branchId } : {}),
+				...(payloadObj.patientId ? { patientId: payloadObj.patientId } : {}),
+				...(payloadObj.userId ? { userId: payloadObj.userId } : {}),
+				message: {
+					type: msgType,
+					payload: {
+						organizationId: payloadObj.organizationId,
+						truncatedForPgNotify: true,
+					},
+				},
+			});
+		}
+
+		void pool.query("SELECT pg_notify($1, $2)", [channel, serialized]).catch((err: unknown) => {
+			logger.warn(
+				{ err: safeLogError(err), channel, brokerId: this.brokerInstanceId },
+				"Failed to publish WS event via PG18 pg_notify",
+			);
+		});
+	}
+
+	public addClient(
 		ws: WsClientSocket,
 		organizationId: string,
-		patientIdOrOptions?: string | {
-			patientId?: string | undefined;
-			roleOrClinical?: boolean | string | null | undefined;
-			branchId?: string | undefined;
-			userId?: string | undefined;
-			isPatient?: boolean | undefined;
-		} | undefined,
+		patientIdOrOptions?:
+			| string
+			| {
+					patientId?: string | undefined;
+					roleOrClinical?: boolean | string | null | undefined;
+					branchId?: string | undefined;
+					userId?: string | undefined;
+					isPatient?: boolean | undefined;
+			  }
+			| undefined,
 		roleOrClinical?: boolean | string | null | undefined,
 		branchId?: string | undefined,
 		userId?: string | undefined,
 		isPatient?: boolean | undefined,
-	) {
+	): void {
 		let patientId: string | undefined;
 		let clinicalParam = roleOrClinical;
 		let branch = branchId;
@@ -229,32 +454,33 @@ export const wsBroker = {
 			isPatient: patientFlag,
 			isAlive: true,
 		};
-		clients.set(conn, true);
+		this.clients.set(conn, true);
 		if (typeof ws?.on === "function") {
 			ws.on("pong", () => {
 				conn.isAlive = true;
 			});
 			ws.on("close", () => {
-				wsBroker.removePresence(ws);
-				clients.delete(conn);
+				this.removePresence(ws);
+				this.clients.delete(conn);
 			});
 			ws.on("error", () => {
-				wsBroker.removePresence(ws);
-				clients.delete(conn);
+				this.removePresence(ws);
+				this.clients.delete(conn);
 			});
 		}
-	},
-	disconnectUser(
+	}
+
+	public disconnectUserLocal(
 		organizationId: string,
 		userId: string,
 		reason = "session_revoked",
 	): number {
 		let closedCount = 0;
-		for (const client of Array.from(clients.keys())) {
+		for (const client of Array.from(this.clients.keys())) {
 			if (client.organizationId !== organizationId) continue;
 			if (client.userId !== userId) continue;
 			try {
-				wsBroker.removePresence(client.ws);
+				this.removePresence(client.ws);
 			} catch (err: unknown) {
 				logger.debug(
 					{ err: safeLogError(err), organizationId, userId },
@@ -274,22 +500,38 @@ export const wsBroker = {
 				);
 				try {
 					client.ws.terminate();
-				} catch {
-					// Already torn down
+				} catch (termErr: unknown) {
+					logger.debug({ err: safeLogError(termErr) }, "WS terminate fallback failed");
 				}
 			}
-			clients.delete(client);
+			this.clients.delete(client);
 			closedCount += 1;
 		}
 		return closedCount;
-	},
-	updatePresence(
+	}
+
+	public disconnectUser(
+		organizationId: string,
+		userId: string,
+		reason = "session_revoked",
+	): number {
+		const closedCount = this.disconnectUserLocal(organizationId, userId, reason);
+		this.publishPgNotify(PG_CHANNEL_SESSION_REVOKED, {
+			sourceBrokerId: this.brokerInstanceId,
+			organizationId,
+			userId,
+			reason,
+		});
+		return closedCount;
+	}
+
+	public updatePresence(
 		ws: WsClientSocket,
 		organizationId: string,
 		info: Omit<StaffPresenceInfo, "lastSeen">,
 	): StaffPresenceInfo | null {
 		let targetConn: ClientConn | null = null;
-		for (const client of clients.keys()) {
+		for (const client of this.clients.keys()) {
 			if (client.ws === ws) {
 				targetConn = client;
 				break;
@@ -303,7 +545,6 @@ export const wsBroker = {
 		};
 		targetConn.presence = fullPresence;
 
-		// Рассылаем обновление коллегам в той же клинике/организации
 		const activePeers = this.getPresence(organizationId, {
 			visitId: info.visitId,
 			patientId: info.patientId,
@@ -320,10 +561,11 @@ export const wsBroker = {
 		});
 
 		return fullPresence;
-	},
-	removePresence(ws: WsClientSocket): boolean {
+	}
+
+	public removePresence(ws: WsClientSocket): boolean {
 		let targetConn: ClientConn | null = null;
-		for (const client of clients.keys()) {
+		for (const client of this.clients.keys()) {
 			if (client.ws === ws) {
 				targetConn = client;
 				break;
@@ -350,8 +592,9 @@ export const wsBroker = {
 		});
 
 		return true;
-	},
-	getPresence(
+	}
+
+	public getPresence(
 		organizationId: string,
 		filter?: { visitId?: string | undefined; patientId?: string | undefined } | undefined,
 	): StaffPresenceInfo[] {
@@ -359,7 +602,7 @@ export const wsBroker = {
 		const result: StaffPresenceInfo[] = [];
 		const seenStaff = new Set<string>();
 
-		for (const client of clients.keys()) {
+		for (const client of this.clients.keys()) {
 			if (client.organizationId !== organizationId) continue;
 			if (!client.presence) continue;
 			if (now - client.presence.lastSeen > PRESENCE_TTL_MS) {
@@ -375,227 +618,224 @@ export const wsBroker = {
 			}
 		}
 		return result;
-	},
-	broadcastToOrganization(
+	}
+
+	private sendToClientWithSecrecy(
+		client: ClientConn,
+		rawData: string,
+		isClinical: boolean,
+		message: object,
+		cachedSanitized: { strict: string | null; regular: string | null },
+	): void {
+		if (client.isClinical) {
+			try {
+				client.ws.send(rawData, (err) => {
+					if (err) this.clients.delete(client);
+				});
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), organizationId: client.organizationId },
+					"WS clinical send failed; dropping client",
+				);
+				this.clients.delete(client);
+			}
+			return;
+		}
+		if (isClinical) return;
+
+		let payloadToSend: string;
+		if (isStrictSecrecyClient(client)) {
+			if (!cachedSanitized.strict) {
+				cachedSanitized.strict = JSON.stringify(
+					stripDiagnosisPayload(message, { strict: true }),
+				);
+			}
+			payloadToSend = cachedSanitized.strict;
+		} else {
+			if (!cachedSanitized.regular) {
+				cachedSanitized.regular = JSON.stringify(
+					stripDiagnosisPayload(message, { strict: false }),
+				);
+			}
+			payloadToSend = cachedSanitized.regular;
+		}
+		try {
+			client.ws.send(payloadToSend, (err) => {
+				if (err) this.clients.delete(client);
+			});
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err), organizationId: client.organizationId },
+				"WS sanitized send failed; dropping client",
+			);
+			this.clients.delete(client);
+		}
+	}
+
+	public deliverToOrganizationLocal(
 		organizationId: string,
 		message: object,
 		branchId?: string,
-	) {
+	): void {
 		const rawData = JSON.stringify(message);
 		const isClinical = isClinicalWsEvent(message);
-		let sanitizedData: string | null = null;
-		let strictSanitizedData: string | null = null;
-		for (const client of clients.keys()) {
+		const cachedSanitized = { strict: null as string | null, regular: null as string | null };
+
+		for (const client of this.clients.keys()) {
 			if (client.ws.readyState !== 1) {
 				if (client.ws.readyState === 2 || client.ws.readyState === 3) {
-					clients.delete(client);
+					this.clients.delete(client);
 				}
 				continue;
 			}
-			if (client.organizationId === organizationId) {
-				// Межпользовательская изоляция: сокеты пациентов НЕ получают общеклинические события персонала
-				if (client.isPatient) {
-					continue;
-				}
-				// Branch-level isolation: if branchId is specified, only send to matching branch (or un-scoped client)
-				if (branchId && client.branchId && client.branchId !== branchId) {
-					continue;
-				}
-				if (client.isClinical) {
-					try {
-						client.ws.send(rawData, (err) => {
-							if (err) clients.delete(client);
-						});
-					} catch (err: unknown) {
-						logger.debug({ err: safeLogError(err), organizationId }, "WS org clinical send failed; dropping client");
-						clients.delete(client);
-					}
-				} else {
-					// 152-ФЗ / 323-ФЗ ст. 13: События с клиническими данными (одонтограмма, диагнозы МКБ,
-					// протоколы приемов) фильтруются и не отправляются на сокеты неклинических ролей!
-					if (isClinical) {
-						continue;
-					}
-					let payloadToSend: string;
-					if (isStrictSecrecyClient(client)) {
-						if (!strictSanitizedData) {
-							strictSanitizedData = JSON.stringify(stripDiagnosisPayload(message, { strict: true }));
-						}
-						payloadToSend = strictSanitizedData;
-					} else {
-						if (!sanitizedData) {
-							sanitizedData = JSON.stringify(stripDiagnosisPayload(message, { strict: false }));
-						}
-						payloadToSend = sanitizedData;
-					}
-					try {
-						client.ws.send(payloadToSend, (err) => {
-							if (err) clients.delete(client);
-						});
-					} catch (err: unknown) {
-						logger.debug({ err: safeLogError(err), organizationId }, "WS org sanitized send failed; dropping client");
-						clients.delete(client);
-					}
-				}
-			}
+			if (client.organizationId !== organizationId) continue;
+			if (client.isPatient) continue;
+			if (branchId && client.branchId && client.branchId !== branchId) continue;
+			this.sendToClientWithSecrecy(client, rawData, isClinical, message, cachedSanitized);
 		}
-	},
-	broadcastToBranch(organizationId: string, branchId: string, message: object) {
+	}
+
+	public broadcastToOrganization(
+		organizationId: string,
+		message: object,
+		branchId?: string,
+	): void {
+		this.deliverToOrganizationLocal(organizationId, message, branchId);
+		this.publishPgNotify(PG_CHANNEL_REALTIME, {
+			sourceBrokerId: this.brokerInstanceId,
+			kind: "event",
+			target: "organization",
+			organizationId,
+			...(branchId ? { branchId } : {}),
+			message: toPlainObject(message),
+		});
+	}
+
+	public broadcastToBranch(organizationId: string, branchId: string, message: object): void {
 		this.broadcastToOrganization(organizationId, message, branchId);
-	},
-	broadcastToPatient(
+	}
+
+	public deliverToPatientLocal(
 		organizationId: string,
 		patientId: string,
 		message: object,
-	) {
+	): void {
 		const isClinical = isClinicalWsEvent(message);
 		const rawData = JSON.stringify(message);
-		let sanitizedData: string | null = null;
-		let strictSanitizedData: string | null = null;
+		const cachedSanitized = { strict: null as string | null, regular: null as string | null };
 
-		for (const client of clients.keys()) {
+		for (const client of this.clients.keys()) {
 			if (client.ws.readyState !== 1) {
 				if (client.ws.readyState === 2 || client.ws.readyState === 3) {
-					clients.delete(client);
+					this.clients.delete(client);
 				}
 				continue;
 			}
-			if (
-				client.organizationId === organizationId &&
-				client.patientId === patientId
-			) {
-				if (client.isClinical) {
-					try {
-						client.ws.send(rawData, (err) => {
-							if (err) clients.delete(client);
-						});
-					} catch (err: unknown) {
-						logger.debug({ err: safeLogError(err), organizationId, patientId }, "WS patient clinical send failed; dropping client");
-						clients.delete(client);
-					}
-				} else {
-					// 152-ФЗ / 323-ФЗ: Сырые клинические события персонала не передаются на сокеты пациентов
-					if (isClinical) {
-						continue;
-					}
-					let payloadToSend: string;
-					if (isStrictSecrecyClient(client)) {
-						if (!strictSanitizedData) {
-							strictSanitizedData = JSON.stringify(stripDiagnosisPayload(message, { strict: true }));
-						}
-						payloadToSend = strictSanitizedData;
-					} else {
-						if (!sanitizedData) {
-							sanitizedData = JSON.stringify(stripDiagnosisPayload(message, { strict: false }));
-						}
-						payloadToSend = sanitizedData;
-					}
-					try {
-						client.ws.send(payloadToSend, (err) => {
-							if (err) clients.delete(client);
-						});
-					} catch (err: unknown) {
-						logger.debug({ err: safeLogError(err), organizationId, patientId }, "WS patient sanitized send failed; dropping client");
-						clients.delete(client);
-					}
-				}
+			if (client.organizationId === organizationId && client.patientId === patientId) {
+				this.sendToClientWithSecrecy(client, rawData, isClinical, message, cachedSanitized);
 			}
 		}
-	},
-	broadcastToUser(
+	}
+
+	public broadcastToPatient(
+		organizationId: string,
+		patientId: string,
+		message: object,
+	): void {
+		this.deliverToPatientLocal(organizationId, patientId, message);
+		this.publishPgNotify(PG_CHANNEL_REALTIME, {
+			sourceBrokerId: this.brokerInstanceId,
+			kind: "event",
+			target: "patient",
+			organizationId,
+			patientId,
+			message: toPlainObject(message),
+		});
+	}
+
+	public deliverToUserLocal(
 		organizationId: string,
 		userId: string,
 		message: object,
-	) {
+	): void {
 		const isClinical = isClinicalWsEvent(message);
 		const rawData = JSON.stringify(message);
-		let sanitizedData: string | null = null;
-		let strictSanitizedData: string | null = null;
+		const cachedSanitized = { strict: null as string | null, regular: null as string | null };
 
-		for (const client of clients.keys()) {
+		for (const client of this.clients.keys()) {
 			if (client.ws.readyState !== 1) {
 				if (client.ws.readyState === 2 || client.ws.readyState === 3) {
-					clients.delete(client);
+					this.clients.delete(client);
 				}
 				continue;
 			}
 			if (client.organizationId === organizationId && client.userId === userId) {
-				if (client.isClinical) {
-					try {
-						client.ws.send(rawData, (err) => {
-							if (err) clients.delete(client);
-						});
-					} catch (err: unknown) {
-						logger.debug({ err: safeLogError(err), organizationId, userId }, "WS user clinical send failed; dropping client");
-						clients.delete(client);
-					}
-				} else {
-					if (isClinical) {
-						continue;
-					}
-					let payloadToSend: string;
-					if (isStrictSecrecyClient(client)) {
-						if (!strictSanitizedData) {
-							strictSanitizedData = JSON.stringify(stripDiagnosisPayload(message, { strict: true }));
-						}
-						payloadToSend = strictSanitizedData;
-					} else {
-						if (!sanitizedData) {
-							sanitizedData = JSON.stringify(stripDiagnosisPayload(message, { strict: false }));
-						}
-						payloadToSend = sanitizedData;
-					}
-					try {
-						client.ws.send(payloadToSend, (err) => {
-							if (err) clients.delete(client);
-						});
-					} catch (err: unknown) {
-						logger.debug({ err: safeLogError(err), organizationId, userId }, "WS user sanitized send failed; dropping client");
-						clients.delete(client);
-					}
-				}
+				this.sendToClientWithSecrecy(client, rawData, isClinical, message, cachedSanitized);
 			}
 		}
-	},
-	removeClient(ws: WsClientSocket): boolean {
-		wsBroker.removePresence(ws);
+	}
+
+	public broadcastToUser(
+		organizationId: string,
+		userId: string,
+		message: object,
+	): void {
+		this.deliverToUserLocal(organizationId, userId, message);
+		this.publishPgNotify(PG_CHANNEL_REALTIME, {
+			sourceBrokerId: this.brokerInstanceId,
+			kind: "event",
+			target: "user",
+			organizationId,
+			userId,
+			message: toPlainObject(message),
+		});
+	}
+
+	public removeClient(ws: WsClientSocket): boolean {
+		this.removePresence(ws);
 		let removed = false;
-		for (const client of clients.keys()) {
+		for (const client of this.clients.keys()) {
 			if (client.ws === ws) {
-				clients.delete(client);
+				this.clients.delete(client);
 				removed = true;
 			}
 		}
 		return removed;
-	},
-	getClientCount(): number {
-		return clients.size;
-	},
-	pruneDeadClients(): number {
+	}
+
+	public getClientCount(): number {
+		return this.clients.size;
+	}
+
+	public pruneDeadClients(): number {
 		let count = 0;
-		for (const client of clients.keys()) {
+		for (const client of this.clients.keys()) {
 			if (client.ws.readyState !== 1) {
-				clients.delete(client);
+				this.clients.delete(client);
 				count++;
 			}
 		}
 		return count;
-	},
-	startHeartbeat(intervalMs = 30_000): void {
-		if (heartbeatTimer) {
-			clearInterval(heartbeatTimer);
+	}
+
+	public startHeartbeat(intervalMs = 30_000): void {
+		if (this.heartbeatTimer) {
+			clearInterval(this.heartbeatTimer);
 		}
 		const timer = setInterval(() => {
-			for (const client of clients.keys()) {
+			for (const client of this.clients.keys()) {
 				if (client.isAlive === false) {
-					wsBroker.removePresence(client.ws);
+					this.removePresence(client.ws);
 					try {
 						client.ws.terminate();
 					} catch (err: unknown) {
-						logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS terminate failed on heartbeat timeout");
-						clients.delete(client);
+						logger.debug(
+							{ err: safeLogError(err), organizationId: client.organizationId },
+							"WS terminate failed on heartbeat timeout",
+						);
+						this.clients.delete(client);
 					}
-					clients.delete(client);
+					this.clients.delete(client);
 					continue;
 				}
 				client.isAlive = false;
@@ -604,30 +844,41 @@ export const wsBroker = {
 						client.ws.ping();
 					}
 				} catch (err: unknown) {
-					logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS ping failed; dropping client");
-					wsBroker.removePresence(client.ws);
-					clients.delete(client);
+					logger.debug(
+						{ err: safeLogError(err), organizationId: client.organizationId },
+						"WS ping failed; dropping client",
+					);
+					this.removePresence(client.ws);
+					this.clients.delete(client);
 				}
 			}
 		}, intervalMs);
 		timer.unref();
-		heartbeatTimer = timer;
-	},
-	stopHeartbeat(): void {
-		if (heartbeatTimer) {
-			clearInterval(heartbeatTimer);
-			heartbeatTimer = null;
+		this.heartbeatTimer = timer;
+	}
+
+	public stopHeartbeat(): void {
+		if (this.heartbeatTimer) {
+			clearInterval(this.heartbeatTimer);
+			this.heartbeatTimer = null;
 		}
-	},
-	clear(): void {
-		wsBroker.stopHeartbeat();
-		for (const client of clients.keys()) {
+	}
+
+	public clear(): void {
+		this.stopHeartbeat();
+		void this.stopPgBridge();
+		for (const client of this.clients.keys()) {
 			try {
 				client.ws.terminate();
 			} catch (err: unknown) {
-				logger.debug({ err: safeLogError(err), organizationId: client.organizationId }, "WS client terminate failed during clear");
+				logger.debug(
+					{ err: safeLogError(err), organizationId: client.organizationId },
+					"WS client terminate failed during clear",
+				);
 			}
 		}
-		clients.clear();
-	},
-};
+		this.clients.clear();
+	}
+}
+
+export const wsBroker = new WebsocketBrokerInstance();

@@ -1,4 +1,5 @@
 import {
+	SERVER_TIME_HEADER,
 	syncPushBatchRequestSchema,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
@@ -13,6 +14,7 @@ const syncPullQuerySchema = z
 	.object({
 		since: z.string().optional(),
 		cursor: z.string().optional(),
+		sinceSeq: z.coerce.number().int().nonnegative().optional(),
 		limit: z.coerce.number().int().min(1).max(1000).optional(),
 	})
 	.strict();
@@ -63,6 +65,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				{ logger: request.log },
 			);
 
+			reply.header(SERVER_TIME_HEADER, String(Date.now()));
 			return reply.code(200).send(result);
 		},
 	});
@@ -98,6 +101,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				{ logger: request.log },
 			);
 
+			reply.header(SERVER_TIME_HEADER, String(Date.now()));
 			return reply.code(200).send(result);
 		},
 	});
@@ -127,7 +131,9 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 			const result = await SyncStreamTransport.pullChanges(organizationId, parsed.data.since, {
 				limit: parsed.data.limit,
 				cursor: parsed.data.cursor,
+				sinceSeq: parsed.data.sinceSeq,
 			});
+			reply.header(SERVER_TIME_HEADER, String(result.serverTimeMs ?? Date.now()));
 			return reply.code(200).send(result);
 		},
 	});
@@ -153,7 +159,9 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 			const result = await SyncStreamTransport.pullChanges(organizationId, parsed.data.since, {
 				limit: parsed.data.limit,
 				cursor: parsed.data.cursor,
+				sinceSeq: parsed.data.sinceSeq,
 			});
+			reply.header(SERVER_TIME_HEADER, String(result.serverTimeMs ?? Date.now()));
 			return reply.code(200).send(result);
 		},
 	});
@@ -166,35 +174,50 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		path: "/api/sync/admin/queue/stats",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => SyncAdministrativeHandlers.getQueueStats(request, reply),
+		handler: async ({ organizationId, reply }) =>
+			organizationId
+				? SyncAdministrativeHandlers.getQueueStats(organizationId, reply)
+				: reply.code(401).send({ error: "AuthRequired" }),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/sync/admin/dlq",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => SyncAdministrativeHandlers.getDeadLetterQueue(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			organizationId
+				? SyncAdministrativeHandlers.getDeadLetterQueue(organizationId, request, reply)
+				: reply.code(401).send({ error: "AuthRequired" }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sync/admin/replay",
 		permission: "settings.write",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => SyncAdministrativeHandlers.replaySyncJob(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			organizationId
+				? SyncAdministrativeHandlers.replaySyncJob(organizationId, request, reply)
+				: reply.code(401).send({ error: "AuthRequired" }),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/sync/admin/vectors",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => SyncAdministrativeHandlers.getEntityVectorsAudit(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			organizationId
+				? SyncAdministrativeHandlers.getEntityVectorsAudit(organizationId, request, reply)
+				: reply.code(401).send({ error: "AuthRequired" }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sync/admin/recover-stale",
 		permission: "settings.write",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => SyncAdministrativeHandlers.recoverStaleTasks(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			organizationId
+				? SyncAdministrativeHandlers.recoverStaleTasks(organizationId, request, reply)
+				: reply.code(401).send({ error: "AuthRequired" }),
 	});
 }
 

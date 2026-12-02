@@ -33,7 +33,7 @@
 1. **`0309_*` (`B3-B ✅ DONE`, ждёт коммит в этом проходе)**: `accounting_periods`, `payroll_clawback_adjustments`, триггер append-only `cash_operations`, FK (`payments.{parent_payment_id,invoice_id,installment_contract_id}`, `installment_contracts.invoice_id`), `fiscal_receipt_queue.client_mutation_id`, **ROT-015 Эшелон 2** (`36 *_rub -> *_kopecks BIGINT` + `DROP COLUMN *_rub`, снос `BigInt.prototype.toJSON`).
 2. **`0310_*` (`S1-DDL + S1-B` — `✅ DONE`, `0310_staff_sessions_revocation_and_keyring.sql`)**: `staff_sessions` (`FORCE RLS` + отзыв сессий + `POST /api/auth/logout` + `wsBroker.disconnectUser`), `clinic_settings_v2`, `clinic_encrypted_secrets` (с `'user'` в `scope_type` для `profile.calendar.yandex_ical_token`!), `workstation_profiles`, `settings_audit_log` (не `APPEND_ONLY` из-за rollback-полей), `user_onboarding_progress` (все с `FORCE RLS`), `workstation_id` на `clinic_hardware_devices`, `is_training_sandbox`, плюс RBAC-права `system.it_admin`/`system.secrets.*`.
 3. **`0311_*` (`M1-DDL 🔒 Scout M1DDL`)**: `migration_bundles`, `migration_bundle_sources`, `migration_delta_watermarks`, `migration_runs.source_money_total_kopecks BIGINT`.
-4. **`0312_*` (`B4`)**: `sync_change_log (seq_id BIGSERIAL)`, `updated_at` индексы на `appointments`/`patient_invoices`.
+4. **`0312_*` (`B4 ✅ DONE`, `0312_b4_offline_sync_changelog_and_conflicts.sql`)**: `sync_change_log (seq_id BIGSERIAL, FORCE RLS)`, `updated_at` + триггеры по 15 таблицам, `has_schedule_conflict`/`conflict_group_id` на `appointments`, `updated_at` на `patient_invoices`.
 5. **`0313_*` (`B5`)**: `ai_usage_ledger`, `proactive_clinical_alerts`, индекс `idempotency_key` в `system_background_jobs`.
 6. **`0314_*` (`B7`)**: `pg_trgm` индексы на `patients`, партиционирование + хэш-цепочка `audit_events`, обрезка лишних индексов.
 7. **`0000_canonical_baseline.sql` (`B7` / `ROT-014` — СТРОГО В ФИНАЛЕ DDL!)**: однократный сквош всей созревшей схемы с архивацией `0000..0314` и `check:migration-drift = 0` как на чистой БД, так и при апгрейде.
@@ -74,7 +74,7 @@ flowchart TD
 
 ### ЭШЕЛОН 2 — Продуктовая система, Комплаенс 152-ФЗ, Настройки и Мигратор (Tier 2)
 - Параллельно поверх закрытого Эшелона 1:
-  - Бэкенд: **`B5`** (`AiPrivacyFirewall` 152-ФЗ, `ai_usage_ledger`, `OutboundCircuitBreaker`, единый DLQ, `DDL 0313`) + **`B4`** (`sync_change_log`, HLC, 1 CRDT, `LISTEN/NOTIFY`, `DDL 0312`).
+  - Бэкенд: **`B5`** (`AiPrivacyFirewall` 152-ФЗ, `ai_usage_ledger`, `OutboundCircuitBreaker`, единый DLQ, `DDL 0313`) + ✅ **`B4`** (`sync_change_log`, HLC, 1 CRDT, `LISTEN/NOTIFY`, `DDL 0312`).
   - Фронт: **`F3`** (разрыв `7.9 МБ`, `@tanstack/react-virtual`, освобождение `WebGL/BlobURL`) → **`S2` + `F4`** (`ClinicLaunchWizard.tsx`, 12 ролевых туров, `HotkeyScopeRegistry`, пакетные операции) → **`F5`** (`DentaAssistantDrawer` + `AmbientVisitBar`) → **`S3` + `S4`** (`SettingsWorkspaceShell`, `652 → ~105` файлов, 10 живых тестеров) → **`M2 → M3 → M4 → M5`** (`MigrationWizard 2.0` + снос legacy `smartImports*`) → **`F9-B`** (живые графики) → **`F10-A/B`** (`Visual Craft`, `<ClinicBrandingProvider>`, `PatientShowcaseStudio`) → **`F11-A/B/C`** (`Print Kit A4`, Darkroom `2×1`, 3-кол. чат, Kanban, Delight Layer).
 
 ### ЭШЕЛОН 3 — Нативные клиенты `.exe` & `.apk` (Изолированный контур `electron/` и `android/`)

@@ -41,6 +41,9 @@ export const patientInvoices = pgTable(
 		isSynced: boolean("is_synced").notNull().default(false),
 		isTrainingSandbox: boolean("is_training_sandbox").notNull().default(false),
 		version: integer("version").notNull().default(1),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -66,6 +69,11 @@ export const patientInvoices = pgTable(
 		orgStatusIdx: index("patient_invoices_org_status_idx").on(
 			t.organizationId,
 			t.status,
+		),
+		orgUpdatedIdIdx: index("patient_invoices_org_updated_id_idx").on(
+			t.organizationId,
+			t.updatedAt,
+			t.id,
 		),
 	}),
 );

@@ -1,7 +1,14 @@
 import type { MutationVector, SyncMutationEnvelope, SyncMutationResult } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
-import { syncEntityVectors, syncIdempotencyRecords, syncTombstones } from "../../../db/schema.js";
+import {
+	type SyncChangeLogEntityKind,
+	type SyncChangeLogOp,
+	syncChangeLog,
+	syncEntityVectors,
+	syncIdempotencyRecords,
+	syncTombstones,
+} from "../../../db/schema.js";
 import type { SyncQueueItem, SyncQueueStats } from "./types.js";
 
 /**
@@ -126,7 +133,7 @@ export class SyncQueueManager {
 				entityKind: mutation.entityKind,
 				entityId: mutation.entityId,
 				appliedAt: raceRecord.createdAt.toISOString(),
-				currentServerEntity: (raceRecord.responseJson as Record<string, unknown> | null) ?? undefined,
+				currentServerEntity: raceRecord.responseJson ?? undefined,
 			};
 		}
 
@@ -219,6 +226,58 @@ export class SyncQueueManager {
 			});
 
 		return row ?? { id: "", deletedAt: now };
+	}
+
+	/**
+	 * Checks whether an entity (or parent patient for profile mutations) has an active deletion tombstone.
+	 * Prevents silent resurrection of deleted/archived patients or clinical records on offline reconnect.
+	 */
+	public static async findActiveTombstone(params: {
+		tx: TenantDb;
+		organizationId: string;
+		entityKind: SyncMutationEnvelope["entityKind"] | string;
+		entityId: string;
+	}): Promise<{ entityKind: string; entityId: string; deletedAt: Date; reason: string | null } | null> {
+		const { tx, organizationId, entityKind, entityId } = params;
+		const normalizedKind =
+			entityKind === "patient_administrative_profile" ? "patient" : entityKind;
+		const [tomb] = await tx
+			.select({
+				entityKind: syncTombstones.entityKind,
+				entityId: syncTombstones.entityId,
+				deletedAt: syncTombstones.deletedAt,
+				reason: syncTombstones.reason,
+			})
+			.from(syncTombstones)
+			.where(
+				and(
+					eq(syncTombstones.organizationId, organizationId),
+					eq(syncTombstones.entityKind, normalizedKind as SyncMutationEnvelope["entityKind"]),
+					eq(syncTombstones.entityId, entityId),
+				),
+			)
+			.limit(1);
+		return tomb ?? null;
+	}
+
+	/**
+	 * Explicitly appends an entry to `sync_change_log` inside the active tenant TX.
+	 */
+	public static async recordSyncChangeLog(params: {
+		tx: TenantDb;
+		organizationId: string;
+		entityKind: SyncChangeLogEntityKind;
+		entityId: string;
+		op: SyncChangeLogOp;
+	}): Promise<void> {
+		const { tx, organizationId, entityKind, entityId, op } = params;
+		await tx.insert(syncChangeLog).values({
+			organizationId,
+			entityKind,
+			entityId,
+			op,
+			changedAt: new Date(),
+		});
 	}
 
 	/**

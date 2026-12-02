@@ -1,6 +1,8 @@
 import type { MutationVector, SyncMutationEntityKind } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import {
+	bigserial,
+	check,
 	index,
 	integer,
 	jsonb,
@@ -127,3 +129,47 @@ export const syncTombstones = pgTable(
 
 export type SyncTombstone = typeof syncTombstones.$inferSelect;
 export type NewSyncTombstone = typeof syncTombstones.$inferInsert;
+
+export type SyncChangeLogEntityKind =
+	| SyncMutationEntityKind
+	| "treatment_plan"
+	| "service_catalog_item"
+	| "chair"
+	| "user"
+	| "family_group"
+	| "dms_guarantee_letter";
+
+export type SyncChangeLogOp = "upsert" | "delete";
+
+/**
+ * Append-only monotonic per-tenant change log (`seq_id BIGSERIAL`) for reliable keyset sync pull
+ * and WebSocket reconnect catch-up (`lastSeqId`) across all clinical and financial entities.
+ */
+export const syncChangeLog = pgTable(
+	"sync_change_log",
+	{
+		seqId: bigserial("seq_id", { mode: "number" }).notNull(),
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		entityKind: text("entity_kind").$type<SyncChangeLogEntityKind>().notNull(),
+		entityId: text("entity_id").notNull(),
+		op: text("op").$type<SyncChangeLogOp>().notNull(),
+		changedAt: timestamp("changed_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgSeqIdx: index("sync_change_log_org_seq_idx").on(t.organizationId, t.seqId),
+		orgKindEntityIdx: index("sync_change_log_org_kind_entity_idx").on(
+			t.organizationId,
+			t.entityKind,
+			t.entityId,
+		),
+		opCheck: check("sync_change_log_op_check", sql`${t.op} IN ('upsert', 'delete')`),
+	}),
+);
+
+export type SyncChangeLogRow = typeof syncChangeLog.$inferSelect;
+export type NewSyncChangeLogRow = typeof syncChangeLog.$inferInsert;

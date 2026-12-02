@@ -21,208 +21,218 @@ import {
 	CrdtSyncEngine,
 	FDI_ADULT_TEETH,
 	FDI_PEDIATRIC_TEETH,
-	isFdiToothNumber,
-	LamportClock,
-	LwwElementSet,
-	LwwMap,
+	HLC_MAX_DRIFT_MS,
+	HybridLogicalClock,
 	MemoryCrdtStorageDriver,
 	type OdontogramToothState,
 	type SoapMedicalDiaryRecord,
 	type SyncMutationEnvelope,
 	type SyncPushBatchRequest,
 	type SyncPushBatchResponse,
-} from "../crdtSyncEngine.js";
+	clampClientTimestampWithHlc,
+	compareHlcTimestamps,
+	compareVectorClocks,
+	formatHlcTimestamp,
+	isFdiToothNumber,
+	mergeFieldLevelCrdt,
+	mergeVectorClocks,
+	parseHlcTimestamp,
+} from "../index.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Lamport Clock Tests
+// 1. Unified Hybrid Logical Clock (HLC) & Clock-Drift Guard Tests (SYNC-5)
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("CRDT Sync Engine: Lamport Clock", () => {
-	test("tick() increments counter monotonically", () => {
-		const clock = new LamportClock("tablet-1", 0);
-		assert.equal(clock.getTime(), 0);
-		assert.equal(clock.tick(), 1);
-		assert.equal(clock.tick(), 2);
-		assert.equal(clock.tick(), 3);
-		assert.equal(clock.getTime(), 3);
+describe("CRDT Sync Engine: Unified Hybrid Logical Clock (HLC)", () => {
+	test("tick() advances monotonic HLC physical+logical counters", () => {
+		const clock = new HybridLogicalClock("tablet-1", 1000, 0);
+		const t1 = clock.tick(1000);
+		const t2 = clock.tick(1000);
+		const t3 = clock.tick(1500);
+		assert.equal(t1.physicalMs, 1000);
+		assert.equal(t1.logical, 1);
+		assert.equal(t2.logical, 2);
+		assert.equal(t3.physicalMs, 1500);
+		assert.equal(t3.logical, 0);
 		assert.equal(clock.getNodeId(), "tablet-1");
 	});
 
-	test("witness() updates clock to max(local, remote) + 1", () => {
-		const clock = new LamportClock("reception-pc", 5);
-		assert.equal(clock.witness(3), 6); // local 5 > remote 3 -> 5 + 1 = 6
-		assert.equal(clock.witness(10), 11); // remote 10 > local 6 -> 10 + 1 = 11
-		assert.equal(clock.getTime(), 11);
+	test("witness() absorbs remote HLC and clamps future drift beyond 60s", () => {
+		const serverWall = 1_750_000_000_000;
+		const clock = new HybridLogicalClock("reception-pc", serverWall, 2);
+		const rogueRemote = {
+			physicalMs: serverWall + 3 * 86_400_000,
+			logical: 99,
+			nodeId: "skewed-tablet",
+		};
+		const updated = clock.witness(rogueRemote, serverWall);
+		assert.equal(updated.physicalMs, serverWall);
+		assert.equal(updated.logical, 100);
 	});
 
-	test("formatTimestamp() and parseTimestamp() round-trip accurately", () => {
-		const clock = new LamportClock("doctor-pad-3", 42);
-		const formatted = clock.formatTimestamp("2026-08-28T20:00:00.000Z");
-		assert.equal(formatted, "L42@2026-08-28T20:00:00.000Z#doctor-pad-3");
+	test("formatHlcTimestamp() and parseHlcTimestamp() round-trip accurately", () => {
+		const clock = new HybridLogicalClock("doctor-pad-3", 1_750_000_005_000, 42);
+		const formatted = formatHlcTimestamp(clock.current());
+		assert.equal(formatted, "H1750000005000:42@doctor-pad-3");
 
-		const parsed = LamportClock.parseTimestamp(formatted);
+		const parsed = parseHlcTimestamp(formatted);
 		assert.ok(parsed);
-		assert.equal(parsed.lamport, 42);
-		assert.equal(parsed.wallTimeIso, "2026-08-28T20:00:00.000Z");
+		assert.equal(parsed.physicalMs, 1_750_000_005_000);
+		assert.equal(parsed.logical, 42);
 		assert.equal(parsed.nodeId, "doctor-pad-3");
 
-		assert.equal(LamportClock.parseTimestamp("invalid-format"), null);
-		assert.equal(LamportClock.parseTimestamp(""), null);
+		assert.equal(parseHlcTimestamp("invalid-format"), null);
+		assert.equal(parseHlcTimestamp(""), null);
 	});
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. LWW-Element-Set CRDT Tests
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe("CRDT Sync Engine: LWW-Element-Set CRDT", () => {
-	test("Add element: element is present in set", () => {
-		const set = new LwwElementSet<string>();
-		set.add("tooth-16-MOD", 1000, 1);
-		assert.equal(set.has("tooth-16-MOD"), true);
-		assert.deepEqual(set.read(), ["tooth-16-MOD"]);
-		assert.equal(set.size(), 1);
+describe("CRDT Sync Engine: HLC Drift Clamping & Causal Ordering", () => {
+	test("preserves valid offline past timestamps without clamping", () => {
+		const serverNow = Date.now();
+		const offlinePast = serverNow - 120_000;
+		const clamped = clampClientTimestampWithHlc(offlinePast, serverNow, HLC_MAX_DRIFT_MS);
+		assert.equal(clamped.wasClamped, false);
+		assert.equal(clamped.clampedMs, offlinePast);
+		assert.equal(clamped.effectiveLwwMs, offlinePast);
 	});
 
-	test("Remove element with newer timestamp removes element", () => {
-		const set = new LwwElementSet<string>();
-		set.add("caries-11", 1000, 1);
-		assert.equal(set.has("caries-11"), true);
+	test("clamps +3 days future skewed device clock and demotes effective LWW precedence", () => {
+		const serverNow = Date.now();
+		const plusThreeDays = serverNow + 3 * 24 * 60 * 60 * 1000;
+		const honestEdit = serverNow - 5_000;
 
-		// Remove at t = 2000
-		set.remove("caries-11", 2000, 2);
-		assert.equal(set.has("caries-11"), false);
-		assert.deepEqual(set.read(), []);
-		assert.equal(set.size(), 0);
+		const clampedSkewed = clampClientTimestampWithHlc(plusThreeDays, serverNow, HLC_MAX_DRIFT_MS);
+		const clampedHonest = clampClientTimestampWithHlc(honestEdit, serverNow, HLC_MAX_DRIFT_MS);
+
+		assert.equal(clampedSkewed.wasClamped, true);
+		assert.equal(clampedSkewed.clampedMs, serverNow);
+		assert.ok(clampedHonest.effectiveLwwMs > clampedSkewed.effectiveLwwMs);
 	});
 
-	test("Re-adding element with newer timestamp restores it", () => {
-		const set = new LwwElementSet<string>();
-		set.add("pulpitis-26", 1000, 1);
-		set.remove("pulpitis-26", 2000, 2);
-		assert.equal(set.has("pulpitis-26"), false);
-
-		// Re-add at t = 3000
-		set.add("pulpitis-26", 3000, 3);
-		assert.equal(set.has("pulpitis-26"), true);
-		assert.deepEqual(set.read(), ["pulpitis-26"]);
+	test("compareHlcTimestamps orders physical -> logical -> nodeId deterministically", () => {
+		assert.equal(
+			compareHlcTimestamps(
+				{ physicalMs: 100, logical: 2, nodeId: "a" },
+				{ physicalMs: 100, logical: 1, nodeId: "z" },
+			),
+			1,
+		);
+		assert.equal(
+			compareHlcTimestamps(
+				{ physicalMs: 100, logical: 2, nodeId: "a" },
+				{ physicalMs: 100, logical: 2, nodeId: "b" },
+			),
+			-1,
+		);
 	});
 
-	test("Timestamp tie-breaking with Lamport counter", () => {
-		const set = new LwwElementSet<string>();
-		// Same wall timestamp, but remove has higher Lamport counter
-		set.add("filling-36", 1000, 1);
-		set.remove("filling-36", 1000, 5);
-		assert.equal(set.has("filling-36"), false);
+	test("mergeFieldLevelCrdt rejects +3 days clock skew hijack in favor of honest edit", () => {
+		const serverNow = Date.now();
+		const honestIso = new Date(serverNow - 2_000).toISOString();
+		const skewedPlus3DaysIso = new Date(serverNow + 3 * 86_400_000).toISOString();
 
-		// Re-add with higher Lamport counter
-		set.add("filling-36", 1000, 10);
-		assert.equal(set.has("filling-36"), true);
+		const result = mergeFieldLevelCrdt({
+			entityKind: "patient",
+			entityId: "patient-hlc-1",
+			serverEntity: {
+				id: "patient-hlc-1",
+				phone: "+79990001122",
+				updatedAt: honestIso,
+			},
+			serverVector: {
+				phone: { updatedAt: honestIso, version: 1, clientId: "honest-pc" },
+			},
+			clientPatch: { phone: "+79997778899" },
+			clientUpdatedAt: skewedPlus3DaysIso,
+			serverUpdatedAt: honestIso,
+			clientId: "skewed-tablet",
+		});
+
+		assert.equal(result.mergedEntity.phone, "+79990001122");
+		assert.equal(result.conflicts[0]?.winner, "server");
 	});
 
-	test("Mathematical CRDT properties: Commutativity, Associativity, Idempotency", () => {
-		const setA = new LwwElementSet<string>();
-		setA.add("A1", 100, 1);
-		setA.add("A2", 200, 2);
-		setA.remove("A1", 150, 3);
+	test("VectorClock commutativity, associativity, and idempotency via SSOT", () => {
+		const a = { n1: 2, n2: 1 };
+		const b = { n1: 1, n2: 3, n3: 1 };
+		const c = { n2: 2, n4: 5 };
 
-		const setB = new LwwElementSet<string>();
-		setB.add("B1", 120, 1);
-		setB.add("A1", 300, 4); // Re-added in B with newer timestamp
-		setB.remove("A2", 250, 5); // Removed in B
-
-		const setC = new LwwElementSet<string>();
-		setC.add("C1", 400, 1);
-		setC.add("A1", 50, 1);
-
-		// 1. Commutativity: A.merge(B) === B.merge(A)
-		const mergeAB = setA.merge(setB);
-		const mergeBA = setB.merge(setA);
-		assert.deepEqual(mergeAB.read().sort(), mergeBA.read().sort());
-		assert.equal(mergeAB.has("A1"), true);
-		assert.equal(mergeAB.has("A2"), false);
-		assert.equal(mergeAB.has("B1"), true);
-
-		// 2. Associativity: (A U B) U C === A U (B U C)
-		const mergeAB_C = mergeAB.merge(setC);
-		const mergeA_BC = setA.merge(setB.merge(setC));
-		assert.deepEqual(mergeAB_C.read().sort(), mergeA_BC.read().sort());
-
-		// 3. Idempotency: A U A === A
-		const mergeAA = setA.merge(setA);
-		assert.deepEqual(mergeAA.read().sort(), setA.read().sort());
-	});
-
-	test("JSON Serialization and Deserialization round-trip", () => {
-		const original = new LwwElementSet<string>();
-		original.add("surface-O", 1000, 1, "doc-1");
-		original.add("surface-M", 1050, 2, "doc-1");
-		original.remove("surface-D", 1100, 3, "doc-2");
-
-		const json = original.toJSON();
-		const restored = LwwElementSet.fromJSON(json);
-
-		assert.equal(restored.has("surface-O"), true);
-		assert.equal(restored.has("surface-M"), true);
-		assert.equal(restored.has("surface-D"), false);
-		assert.deepEqual(restored.read().sort(), original.read().sort());
+		assert.deepEqual(mergeVectorClocks(a, b), mergeVectorClocks(b, a));
+		assert.deepEqual(
+			mergeVectorClocks(mergeVectorClocks(a, b), c),
+			mergeVectorClocks(a, mergeVectorClocks(b, c)),
+		);
+		assert.deepEqual(mergeVectorClocks(a, a), a);
+		assert.equal(compareVectorClocks(a, b), "concurrent");
 	});
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. LWW-Map CRDT Tests
-// ─────────────────────────────────────────────────────────────────────────────
+describe("CRDT Sync Engine: Field-Level Merge & Somatic Safety", () => {
+	test("mergeFieldLevelCrdt preserves disjoint edits and union-merges allergies", () => {
+		const nowIso = new Date(Date.now() - 1_000).toISOString();
+		const merged = mergeFieldLevelCrdt({
+			entityKind: "patient",
+			entityId: "patient-safe-1",
+			serverEntity: {
+				id: "patient-safe-1",
+				phone: "+79991112233",
+				allergies: ["Лидокаин"],
+				updatedAt: nowIso,
+			},
+			clientPatch: {
+				email: "doc@dente.ru",
+				allergies: ["Пенициллин"],
+			},
+			clientUpdatedAt: new Date().toISOString(),
+			serverUpdatedAt: nowIso,
+			clientId: "tablet-2",
+		});
 
-describe("CRDT Sync Engine: LWW-Map CRDT", () => {
-	test("LwwMap setting, getting and deleting with Lamport ordering", () => {
-		const map = new LwwMap<string, string>();
-		map.set("doctorName", "Д-р Иванов", 1000, 1, "user-1");
-		assert.equal(map.get("doctorName"), "Д-р Иванов");
-		assert.equal(map.has("doctorName"), true);
-
-		// Newer timestamp updates value
-		map.set("doctorName", "Д-р Петров", 2000, 2, "user-2");
-		assert.equal(map.get("doctorName"), "Д-р Петров");
-
-		// Older timestamp does not overwrite
-		map.set("doctorName", "Д-р Сидоров", 1500, 1, "user-3");
-		assert.equal(map.get("doctorName"), "Д-р Петров");
-
-		// Delete with newer timestamp
-		map.delete("doctorName", 3000, 3, "user-1");
-		assert.equal(map.get("doctorName"), undefined);
-		assert.equal(map.has("doctorName"), false);
+		assert.equal(merged.mergedEntity.phone, "+79991112233");
+		assert.equal(merged.mergedEntity.email, "doc@dente.ru");
+		assert.deepEqual(merged.mergedEntity.allergies, ["Лидокаин", "Пенициллин"]);
 	});
 
-	test("LwwMap merge resolves disjoint and conflicting fields deterministically", () => {
-		const mapA = new LwwMap<string, unknown>();
-		mapA.set("complaint", "Боль в зубе 1.6", 1000, 1, "doctor-1");
-		mapA.set("phone", "+79991112233", 1000, 1, "rec-1");
-
-		const mapB = new LwwMap<string, unknown>();
-		mapB.set("complaint", "Острая ночная боль в зубе 1.6", 2000, 2, "doctor-1"); // Newer complaint
-		mapB.set("anamnesis", "Аллергия на пенициллин", 1500, 1, "doctor-2"); // New disjoint field
-
-		const merged = mapA.merge(mapB);
-		assert.equal(merged.get("complaint"), "Острая ночная боль в зубе 1.6");
-		assert.equal(merged.get("phone"), "+79991112233");
-		assert.equal(merged.get("anamnesis"), "Аллергия на пенициллин");
-
-		const vector = merged.toMutationVector();
-		assert.equal(vector.complaint?.version, 1);
-		assert.equal(vector.anamnesis?.version, 1);
+	test("mergeFieldLevelCrdt ignores protected immutable keys", () => {
+		const merged = mergeFieldLevelCrdt({
+			entityKind: "patient",
+			entityId: "patient-imm-1",
+			serverEntity: { id: "patient-imm-1", organizationId: "org-1", fullName: "Иванов" },
+			clientPatch: { organizationId: "org-hacked", fullName: "Иванов И.И." },
+			clientUpdatedAt: new Date().toISOString(),
+			clientId: "tablet-1",
+		});
+		assert.equal(merged.mergedEntity.organizationId, "org-1");
+		assert.equal(merged.mergedEntity.fullName, "Иванов И.И.");
 	});
 
-	test("LwwMap JSON serialization and deserialization round-trip", () => {
-		const map = new LwwMap<string, number>();
-		map.set("priceKopecks", 350000, 1000, 1, "user-1");
-		map.set("discountKopecks", 50000, 1200, 2, "user-1");
+	test("mergeFieldLevelCrdt handles identical patch as no-op", () => {
+		const merged = mergeFieldLevelCrdt({
+			entityKind: "patient",
+			entityId: "patient-noop",
+			serverEntity: { id: "patient-noop", fullName: "Тест" },
+			clientPatch: { fullName: "Тест" },
+			clientUpdatedAt: new Date().toISOString(),
+			clientId: "tablet-1",
+		});
+		assert.equal(merged.strategy, "identical_noop");
+		assert.equal(merged.hasConflicts, false);
+	});
 
-		const json = map.toJSON();
-		const restored = LwwMap.fromJSON(json);
-
-		assert.equal(restored.get("priceKopecks"), 350000);
-		assert.equal(restored.get("discountKopecks"), 50000);
+	test("mergeFieldLevelCrdt keeps server kopecks exact on tie-break", () => {
+		const ts = new Date(Date.now() - 5000).toISOString();
+		const merged = mergeFieldLevelCrdt({
+			entityKind: "payment",
+			entityId: "pay-1",
+			serverEntity: { id: "pay-1", amountKopecks: 350000, updatedAt: ts },
+			serverVector: { amountKopecks: { updatedAt: ts, version: 1 } },
+			clientPatch: { amountKopecks: 350000, discountKopecks: 50000 },
+			clientUpdatedAt: ts,
+			serverUpdatedAt: ts,
+			clientId: "cashier-1",
+		});
+		assert.equal(merged.mergedEntity.amountKopecks, 350000);
+		assert.equal(merged.mergedEntity.discountKopecks, 50000);
 	});
 });
 
