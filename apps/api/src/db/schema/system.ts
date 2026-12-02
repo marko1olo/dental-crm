@@ -29,6 +29,7 @@ import {
 	text,
 	timestamp,
 	unique,
+	uniqueIndex,
 	uuid,
 	varchar,
 } from "drizzle-orm/pg-core";
@@ -596,6 +597,7 @@ export const systemBackgroundJobs = pgTable(
 		startedAt: timestamp("started_at", { withTimezone: true }),
 		finishedAt: timestamp("finished_at", { withTimezone: true }),
 		lastError: text("last_error"),
+		idempotencyKey: text("idempotency_key"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -609,6 +611,14 @@ export const systemBackgroundJobs = pgTable(
 		idxBackgroundJobsOrgId: index("idx_background_jobs_org_id").on(
 			t.organizationId,
 		),
+		idxBackgroundJobsIdempotencyKey: index("idx_background_jobs_idempotency_key")
+			.on(t.idempotencyKey)
+			.where(sql`"idempotency_key" IS NOT NULL`),
+		uqBackgroundJobsOrgQueueTaskIdempotency: uniqueIndex(
+			"uq_system_background_jobs_org_queue_task_idempotency",
+		)
+			.on(t.organizationId, t.queueName, t.taskName, t.idempotencyKey)
+			.where(sql`"idempotency_key" IS NOT NULL`),
 	}),
 );
 

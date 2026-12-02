@@ -13,6 +13,7 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { OmnichannelTokenVault } from "../bots/OmnichannelTokenVault.js";
 
 const logger = createApiLogger("whatsappConnectionHub");
@@ -460,13 +461,20 @@ export class WhatsappConnectionHubService {
 			const timeout = setTimeout(() => controller.abort(), 8000);
 
 			const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}?fields=verified_name,code_verification_status,display_phone_number,quality_rating`;
-			const response = await fetch(url, {
-				headers: {
-					Authorization: `Bearer ${token}`,
-					"Content-Type": "application/json",
-				},
-				signal: controller.signal,
-			}).finally(() => clearTimeout(timeout));
+			const response = await outboundCircuitBreakerRegistry
+				.fetchWithCircuit(
+					"whatsapp",
+					url,
+					{
+						headers: {
+							Authorization: `Bearer ${token}`,
+							"Content-Type": "application/json",
+						},
+						signal: controller.signal,
+					},
+					{ requestTimeoutMs: 8000 },
+				)
+				.finally(() => clearTimeout(timeout));
 
 			const payload = (await response.json().catch(() => ({}))) as {
 				verified_name?: string;

@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { EgiszRemdPackage } from "../cda/signature.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { isValidSnils } from "../../utils/snils.js";
+import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 
 const oiisLogger = createApiLogger("OiisGatewayClient");
 
@@ -209,12 +210,17 @@ export class OiisGatewayClient {
 		const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs);
 
 		try {
-			const res = await fetch(endpoint, {
-				method: "POST",
-				headers,
-				body: JSON.stringify(payload),
-				signal: controller.signal,
-			});
+			const res = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+				"egisz",
+				endpoint,
+				{
+					method: "POST",
+					headers,
+					body: JSON.stringify(payload),
+					signal: controller.signal,
+				},
+				{ requestTimeoutMs: this.config.timeoutMs },
+			);
 
 			if (!res.ok) {
 				const errorText = await res.text();
@@ -280,11 +286,16 @@ export class OiisGatewayClient {
 		const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs);
 
 		try {
-			const res = await fetch(endpoint, {
-				method: "GET",
-				headers,
-				signal: controller.signal,
-			});
+			const res = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+				"egisz",
+				endpoint,
+				{
+					method: "GET",
+					headers,
+					signal: controller.signal,
+				},
+				{ requestTimeoutMs: this.config.timeoutMs },
+			);
 
 			if (!res.ok) {
 				return {

@@ -118,5 +118,11 @@ export interface ChatOptions {
 	readonly apiKey?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly signal?: AbortSignal | undefined;
+	readonly organizationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+	readonly feature?: string | undefined;
+	readonly privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly providerOverride?: string | undefined;
 }
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MessageTemplateEngine } from "../communications/MessageTemplateEngine.js";
+import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 
 const uisMessageResponseSchema = z.object({
 	id: z.string().optional(),
@@ -33,22 +34,26 @@ export async function sendSmsViaUis(params: SendSmsParams): Promise<boolean> {
 
 	const url = "https://chat-integration-api-prod.uiscom.ru/v1/adapter/message";
 
-	const response = await fetch(url, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Authorization: `Bearer ${token}`,
+	const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+		"sms",
+		url,
+		{
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${token}`,
+			},
+			body: JSON.stringify({
+				account_id: accountId,
+				channel_id: channelId,
+				// patientPhone acts as the chat_id in SMS channels
+				chat_id: params.patientPhone,
+				text: params.message,
+				source: "operator",
+			}),
 		},
-		body: JSON.stringify({
-			account_id: accountId,
-			channel_id: channelId,
-			// patientPhone acts as the chat_id in SMS channels
-			chat_id: params.patientPhone,
-			text: params.message,
-			source: "operator",
-		}),
-		signal: AbortSignal.timeout(10_000),
-	});
+		{ requestTimeoutMs: 10_000 },
+	);
 
 	if (!response.ok) {
 		const raw = await response.text();

@@ -17,6 +17,13 @@ import {
 	type ProviderSlot,
 } from "./visionTypes.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+	stripImageDataUrlMetadata,
+} from "../privacy/index.js";
 
 const logger = createApiLogger("aiVisionCascadeClient");
 
@@ -84,12 +91,23 @@ export async function callVisionModel(
 	timeoutMs = 40_000,
 ): Promise<string> {
 	const baseUrl = slot.provider === "groq" ? GROQ_BASE_URL : GEMINI_BASE_URL;
+	const guard = await prepareAiOutboundGuard({
+		provider: slot.provider === "groq" ? "groq" : "google",
+		model: slot.model,
+		baseUrl,
+		feature: "vision_cascade",
+	});
+	const sanitizedPrompt = guard.session.sanitizeText(prompt);
+	const sanitizedExtra = extraUserText
+		? guard.session.sanitizeText(extraUserText)
+		: undefined;
+	const cleanImageBase64 = stripImageDataUrlMetadata(imageBase64);
 
-	const userContent: VisionContentPart[] = [{ type: "text", text: prompt }];
-	if (extraUserText) {
-		userContent.push({ type: "text", text: extraUserText });
+	const userContent: VisionContentPart[] = [{ type: "text", text: sanitizedPrompt }];
+	if (sanitizedExtra) {
+		userContent.push({ type: "text", text: sanitizedExtra });
 	}
-	userContent.push({ type: "image_url", image_url: { url: imageBase64 } });
+	userContent.push({ type: "image_url", image_url: { url: cleanImageBase64 } });
 
 	const body: VisionChatCompletionPayload = {
 		model: slot.model,
@@ -119,11 +137,22 @@ export async function callVisionModel(
 	}
 
 	const data: unknown = await resp.json();
-	const content = extractChoiceContent(data);
-	if (!content || content.length < 20) {
+	const rawContent = extractChoiceContent(data);
+	if (!rawContent || rawContent.length < 20) {
 		throw new Error(`${slot.provider.toUpperCase()} returned empty content`);
 	}
-	return content;
+	await recordAiUsage({
+		organizationId: guard.organizationId,
+		userId: guard.userId,
+		provider: guard.provider,
+		model: slot.model,
+		feature: "vision_cascade",
+		privacyMode: guard.policy.privacyMode,
+		isByok: guard.isByok,
+		promptTokens: Math.ceil((sanitizedPrompt.length + (sanitizedExtra?.length ?? 0)) / 4) + 500,
+		completionTokens: Math.ceil(rawContent.length / 4),
+	});
+	return guard.session.restoreText(rawContent);
 }
 
 /**
@@ -176,6 +205,12 @@ export async function runCascade(
 					"Response too short, trying next provider slot",
 				);
 			} catch (err: unknown) {
+				if (
+					err instanceof AiPrivacyBlockedError ||
+					err instanceof AiQuotaExceededError
+				) {
+					throw err;
+				}
 				const statusCode = err instanceof VisionHttpError ? err.statusCode : 0;
 				recordProviderKeyFailure(providerId, candidate, err);
 				triedFingerprints.add(candidate.fingerprint);

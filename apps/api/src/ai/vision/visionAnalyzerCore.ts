@@ -24,6 +24,10 @@ import {
 	type ToothFindingUpdate,
 } from "./visionTypes.js";
 import { createApiLogger } from "../../observability/logger.js";
+import {
+	prepareAiOutboundGuard,
+	stripBinaryPiiMetadata,
+} from "../privacy/index.js";
 
 const logger = createApiLogger("aiVisionAnalyzerCore");
 
@@ -41,7 +45,11 @@ export async function analyzeImagingStudy(
 		throw new Error("Нет доступных ключей для AI-анализа (ни Groq, ни Gemini)");
 	}
 
-	// 1. PRE-PROCESSING: CLAHE & Unsharp Mask
+	const guard = await prepareAiOutboundGuard({
+		feature: "vision_radiograph_analysis",
+	});
+
+	// 1. PRE-PROCESSING: CLAHE & Unsharp Mask (metadata-stripped inside enhanceVisioGraphImage)
 	const processedBase64 = await enhanceVisioGraphImage(imageBase64);
 
 	// Clinical context lines for prompt injection
@@ -50,7 +58,9 @@ export async function analyzeImagingStudy(
 		contextLines.push(`Зуб / область интереса (FDI): ${options.toothCode}`);
 	}
 	if (options?.clinicalQuestion) {
-		contextLines.push(`Клинический вопрос врача: ${options.clinicalQuestion}`);
+		contextLines.push(
+			`Клинический вопрос врача: ${guard.session.sanitizeText(options.clinicalQuestion)}`,
+		);
 	}
 	const pass1ExtraText =
 		contextLines.length > 0
@@ -170,7 +180,7 @@ export async function analyzeImagingStudy(
 		},
 	);
 
-	return {
+	return guard.session.restoreUnknownValue({
 		summary:
 			typeof finalResult.summary === "string"
 				? finalResult.summary
@@ -180,7 +190,7 @@ export async function analyzeImagingStudy(
 			pass1Model: pass1ModelName ?? "unknown",
 			pass2Model: pass2ModelName,
 		},
-	};
+	});
 }
 
 /**
@@ -191,6 +201,7 @@ export async function analyzeRadiographBuffer(
 	mimeType = "image/png",
 	options?: RadiographAnalysisOptions,
 ): Promise<RadiographAnalysisResult> {
-	const dataUrl = bufferToDataUrl(buffer, mimeType);
+	const scrubbed = stripBinaryPiiMetadata(buffer);
+	const dataUrl = bufferToDataUrl(scrubbed.buffer, mimeType);
 	return analyzeImagingStudy(dataUrl, options);
 }

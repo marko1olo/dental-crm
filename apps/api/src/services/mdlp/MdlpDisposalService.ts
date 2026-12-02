@@ -28,6 +28,7 @@ function toSerializableMdlpItem(row: typeof mdlpItems.$inferSelect): Record<stri
 import * as net from "node:net";
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getCryptoProCliStatus } from "../../crypto/cryptoProCliEngine.js";
+import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { db } from "../../db/client.js";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems } from "../../db/schema.js";
@@ -101,14 +102,19 @@ async function probeCrptGatewayHttp(
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
-		const response = await fetch(`${baseUrl}/auth/users/current`, {
-			method: "GET",
-			headers: {
-				Authorization: `Bearer ${token}`,
-				Accept: "application/json",
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"mdlp",
+			`${baseUrl}/auth/users/current`,
+			{
+				method: "GET",
+				headers: {
+					Authorization: `Bearer ${token}`,
+					Accept: "application/json",
+				},
+				signal: controller.signal,
 			},
-			signal: controller.signal,
-		});
+			{ requestTimeoutMs: timeoutMs },
+		);
 
 		if (response.ok) {
 			return {
@@ -126,14 +132,19 @@ async function probeCrptGatewayHttp(
 			};
 		}
 		if (response.status === 404 || response.status === 405) {
-			const headResp = await fetch(baseUrl, {
-				method: "GET",
-				headers: {
-					Authorization: `Bearer ${token}`,
-					Accept: "application/json",
+			const headResp = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+				"mdlp",
+				baseUrl,
+				{
+					method: "GET",
+					headers: {
+						Authorization: `Bearer ${token}`,
+						Accept: "application/json",
+					},
+					signal: controller.signal,
 				},
-				signal: controller.signal,
-			});
+				{ requestTimeoutMs: timeoutMs },
+			);
 			if (headResp.ok) {
 				return {
 					reachable: true,

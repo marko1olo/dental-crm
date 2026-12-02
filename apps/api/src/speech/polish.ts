@@ -18,6 +18,12 @@ import {
 	selectProviderKey,
 	shouldTryNextProviderKey,
 } from "./keyPool.js";
+import {
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+} from "../ai/privacy/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("speechPolish");
@@ -378,6 +384,15 @@ async function callOpenAiCompatiblePolish(input: {
 		throw new Error("Дополнительная очистка диктовки не настроена.");
 	}
 
+	const guard = await prepareAiOutboundGuard({
+		provider: input.config.provider,
+		model: input.config.modelName,
+		baseUrl: input.config.baseUrl,
+		feature: "speech_polish",
+		isByok: Boolean(input.config.explicitApiKey),
+	});
+	const sanitizedTranscript = guard.session.sanitizeText(input.transcript);
+
 	const requestBody = {
 		model: input.config.modelName,
 		temperature: 0,
@@ -406,7 +421,7 @@ async function callOpenAiCompatiblePolish(input: {
 					`Dental specialty: ${input.specialty}.`,
 					"Return JSON with keys normalizedTranscript and warnings.",
 					"Rewrite only the text below:",
-					input.transcript,
+					sanitizedTranscript,
 				].join("\n\n"),
 			},
 		],
@@ -443,9 +458,25 @@ async function callOpenAiCompatiblePolish(input: {
 		);
 	}
 
+	await recordAiUsage({
+		organizationId: guard.organizationId,
+		userId: guard.userId,
+		provider: guard.provider,
+		model: input.config.modelName,
+		feature: "speech_polish",
+		privacyMode: guard.policy.privacyMode,
+		isByok: guard.isByok,
+		promptTokens: Math.ceil(sanitizedTranscript.length / 4),
+		completionTokens: Math.ceil(content.length / 4),
+	});
+
 	return {
-		normalizedTranscript: parsed.normalizedTranscript.trim(),
-		warnings: normalizeWarnings(parsed.warnings),
+		normalizedTranscript: guard.session.restoreText(
+			parsed.normalizedTranscript.trim(),
+		),
+		warnings: guard.session.restoreUnknownValue(
+			normalizeWarnings(parsed.warnings),
+		),
 	};
 }
 
@@ -502,6 +533,12 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 						}
 						return result;
 					} catch (error) {
+						if (
+							error instanceof AiPrivacyBlockedError ||
+							error instanceof AiQuotaExceededError
+						) {
+							throw error;
+						}
 						recordProviderKeyFailure(keyProviderId, keyCandidate, error);
 						if (!shouldTryNextProviderKey(error)) break;
 					}
@@ -509,6 +546,12 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 			}
 		}
 	} catch (err) {
+		if (
+			err instanceof AiPrivacyBlockedError ||
+			err instanceof AiQuotaExceededError
+		) {
+			throw err;
+		}
 		primaryError = err;
 		logger.warn(
 			{ err: safeLogError(err), provider: input.config.provider, model: input.config.modelName },
@@ -572,6 +615,12 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 			);
 			return result;
 		} catch (fallbackError) {
+			if (
+				fallbackError instanceof AiPrivacyBlockedError ||
+				fallbackError instanceof AiQuotaExceededError
+			) {
+				throw fallbackError;
+			}
 			logger.warn(
 				{ err: safeLogError(fallbackError), model: fallback.model, provider: fallback.provider },
 				"Модель из каскада завершилась ошибкой",

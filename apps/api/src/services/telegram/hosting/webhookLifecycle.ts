@@ -1,4 +1,5 @@
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
 import {
 	DEFAULT_PATIENT_BOT_COMMANDS,
 	type SetupWebhookParams,
@@ -46,7 +47,7 @@ export class TelegramWebhookLifecycle {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), timeoutMs);
 		try {
-			const response = await fetch(
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit("telegram", 
 				`https://api.telegram.org/bot${encodeURIComponent(trimmed)}/getMe`,
 				{
 					method: "GET",
@@ -122,7 +123,7 @@ export class TelegramWebhookLifecycle {
 				bodyPayload.secret_token = params.secretToken;
 			}
 
-			const response = await fetch(
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit("telegram", 
 				`https://api.telegram.org/bot${encodeURIComponent(trimmedToken)}/setWebhook`,
 				{
 					method: "POST",
@@ -168,7 +169,7 @@ export class TelegramWebhookLifecycle {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), timeoutMs);
 		try {
-			const response = await fetch(
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit("telegram", 
 				`https://api.telegram.org/bot${encodeURIComponent(botToken.trim())}/getWebhookInfo`,
 				{
 					method: "GET",
@@ -245,7 +246,7 @@ export class TelegramWebhookLifecycle {
 				drop_pending_updates: params.dropPendingUpdates ?? false,
 			};
 
-			const response = await fetch(
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit("telegram", 
 				`https://api.telegram.org/bot${encodeURIComponent(trimmedToken)}/deleteWebhook`,
 				{
 					method: "POST",
@@ -288,7 +289,7 @@ export class TelegramWebhookLifecycle {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), timeoutMs);
 		try {
-			const response = await fetch(
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit("telegram", 
 				`https://api.telegram.org/bot${encodeURIComponent(botToken.trim())}/setMyCommands`,
 				{
 					method: "POST",
@@ -323,7 +324,7 @@ export class TelegramWebhookLifecycle {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), timeoutMs);
 		try {
-			const response = await fetch(
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit("telegram", 
 				`https://api.telegram.org/bot${encodeURIComponent(botToken.trim())}/setMyDescription`,
 				{
 					method: "POST",
@@ -358,7 +359,7 @@ export class TelegramWebhookLifecycle {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), timeoutMs);
 		try {
-			const response = await fetch(
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit("telegram", 
 				`https://api.telegram.org/bot${encodeURIComponent(botToken.trim())}/setMyShortDescription`,
 				{
 					method: "POST",

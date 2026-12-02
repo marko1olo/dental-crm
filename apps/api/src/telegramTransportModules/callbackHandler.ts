@@ -4,6 +4,7 @@
  */
 
 import { createHmac } from "node:crypto";
+import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 import {
 	classifyTelegramError,
 	parseTelegramJsonResponse,
@@ -26,7 +27,8 @@ export async function answerTelegramCallbackQuery(
 	if (input.text?.trim()) body.text = input.text.trim().slice(0, 200);
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"telegram",
 			`https://api.telegram.org/bot${input.botToken}/answerCallbackQuery`,
 			{
 				method: "POST",
@@ -34,6 +36,7 @@ export async function answerTelegramCallbackQuery(
 				body: JSON.stringify(body),
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 		const payload = await parseTelegramJsonResponse(response, "answerCallbackQuery");
 

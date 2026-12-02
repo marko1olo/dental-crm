@@ -25,6 +25,7 @@
 
 import { createApiLogger } from "./observability/logger.js";
 import { MessageTemplateEngine } from "./services/communications/MessageTemplateEngine.js";
+import { outboundCircuitBreakerRegistry } from "./lib/outboundCircuitBreaker.js";
 
 const logger = createApiLogger("smsTransport");
 
@@ -308,14 +309,19 @@ async function sendViaSmsRu(
 	if (input.credentials.sender) form.set("from", input.credentials.sender);
 
 	try {
-		const response = await fetch(`${input.credentials.baseUrl}/sms/send`, {
-			method: "POST",
-			headers: {
-				"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"sms",
+			`${input.credentials.baseUrl}/sms/send`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+				},
+				body: form.toString(),
+				signal: controller.signal,
 			},
-			body: form.toString(),
-			signal: controller.signal,
-		});
+			{ requestTimeoutMs: timeoutMs },
+		);
 
 		if (!response.ok) {
 			return {
@@ -411,14 +417,19 @@ async function sendViaSmsc(
 		form.set("id", numericIdFromKey(input.idempotencyKey));
 
 	try {
-		const response = await fetch(`${input.credentials.baseUrl}/sys/send.php`, {
-			method: "POST",
-			headers: {
-				"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"sms",
+			`${input.credentials.baseUrl}/sys/send.php`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+				},
+				body: form.toString(),
+				signal: controller.signal,
 			},
-			body: form.toString(),
-			signal: controller.signal,
-		});
+			{ requestTimeoutMs: timeoutMs },
+		);
 
 		if (!response.ok) {
 			return {
@@ -571,14 +582,19 @@ export async function fetchSmsBalance(
 				api_id: credentials.apiId ?? "",
 				json: "1",
 			});
-			const response = await fetch(`${credentials.baseUrl}/my/balance`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+			const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+				"sms",
+				`${credentials.baseUrl}/my/balance`,
+				{
+					method: "POST",
+					headers: {
+						"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+					},
+					body: form.toString(),
+					signal: controller.signal,
 				},
-				body: form.toString(),
-				signal: controller.signal,
-			});
+				{ requestTimeoutMs: timeoutMs },
+			);
 			if (!response.ok) {
 				return {
 					ok: false,
@@ -610,14 +626,19 @@ export async function fetchSmsBalance(
 			psw: credentials.password ?? "",
 			fmt: "3",
 		});
-		const response = await fetch(`${credentials.baseUrl}/sys/balance.php`, {
-			method: "POST",
-			headers: {
-				"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"sms",
+			`${credentials.baseUrl}/sys/balance.php`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/x-www-form-urlencoded; charset=utf-8",
+				},
+				body: form.toString(),
+				signal: controller.signal,
 			},
-			body: form.toString(),
-			signal: controller.signal,
-		});
+			{ requestTimeoutMs: timeoutMs },
+		);
 		if (!response.ok) {
 			return {
 				ok: false,

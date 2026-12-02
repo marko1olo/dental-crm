@@ -88,6 +88,12 @@ export class OmniLlmGateway {
 			signal: options.signal,
 			apiKey: options.apiKey,
 			baseUrl: options.baseUrl,
+			organizationId: options.organizationId,
+			userId: options.userId,
+			feature: options.feature,
+			privacyMode: options.privacyMode,
+			isByok: options.isByok,
+			provider: options.providerOverride ?? options.provider,
 		});
 
 		const rawText = res.choices?.[0]?.message?.content || "";

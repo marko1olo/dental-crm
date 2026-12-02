@@ -16,9 +16,34 @@ import {
 	speechProviderTimeoutMs,
 } from "./keyHashing.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	isCircuitBreakerOpenError,
+	outboundCircuitBreakerRegistry,
+} from "../../lib/outboundCircuitBreaker.js";
+import {
+	AiPrivacyBlockedError,
+	assertAiPrivacyAllowsOutbound,
+	getActiveAiPrivacyContext,
+	inferProviderTargetForPrivacy,
+	normalizeAiPrivacyMode,
+} from "../../ai/privacy/index.js";
 
 const logger = createApiLogger("speechProxyAndTunnel");
 const nativeGlobalFetch = globalThis.fetch;
+
+function resolveOutboundUrlString(input: Parameters<typeof fetch>[0]): string {
+	if (typeof input === "string") return input;
+	if (input instanceof URL) return input.toString();
+	return input.url;
+}
+
+function resolveProviderCircuitKey(rawUrl: string): string {
+	try {
+		return `ai:${new URL(rawUrl).hostname}`;
+	} catch {
+		return "ai:provider";
+	}
+}
 
 export class SpeechProviderRequestError extends Error {
 	statusCode: number | null;
@@ -335,12 +360,34 @@ export async function fetchWithProviderTimeout(
 	input: Parameters<typeof fetch>[0],
 	init: Parameters<typeof fetch>[1] = {},
 	timeoutMs = speechProviderTimeoutMs(),
+	circuitOpts?:
+		| {
+				readonly circuitBreaker?: boolean | undefined;
+				readonly circuitKey?: string | undefined;
+				readonly failureThreshold?: number | undefined;
+		  }
+		| undefined,
 ): Promise<Response> {
+	const rawUrl = resolveOutboundUrlString(input);
+	const activePrivacy = getActiveAiPrivacyContext();
+	const activeMode =
+		activePrivacy?.privacyMode ??
+		normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
+	if (activeMode === "disabled" || activeMode === "rf_only") {
+		const targetProvider = inferProviderTargetForPrivacy(undefined, rawUrl);
+		assertAiPrivacyAllowsOutbound(activeMode, targetProvider, rawUrl);
+	}
+
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	const isMockedFetch = globalThis.fetch !== nativeGlobalFetch;
 	const dispatcher = isMockedFetch ? null : getProxyAgent();
-	try {
+	const method = (init.method ?? "GET").toUpperCase();
+	const useCircuitBreaker =
+		circuitOpts?.circuitBreaker !== false && method !== "DELETE";
+	const circuitKey = circuitOpts?.circuitKey ?? resolveProviderCircuitKey(rawUrl);
+
+	const performFetch = async (): Promise<Response> => {
 		if (!dispatcher) {
 			return await fetch(input, {
 				...init,
@@ -352,12 +399,45 @@ export async function fetchWithProviderTimeout(
 			signal: controller.signal,
 		};
 		if (init.method) undiciInit.method = init.method;
-		if (init.headers !== undefined) undiciInit.headers = init.headers as NonNullable<RequestInit["headers"]>;
-		if (init.body !== undefined && init.body !== null) undiciInit.body = init.body as NonNullable<RequestInit["body"]>;
+		if (init.headers !== undefined) {
+			undiciInit.headers = init.headers as NonNullable<RequestInit["headers"]>;
+		}
+		if (init.body !== undefined && init.body !== null) {
+			undiciInit.body = init.body as NonNullable<RequestInit["body"]>;
+		}
 
 		const res = await undiciFetch(input as URL | RequestInfo, undiciInit);
 		return res as Response;
+	};
+
+	try {
+		if (!useCircuitBreaker) {
+			return await performFetch();
+		}
+		return await outboundCircuitBreakerRegistry.execute(
+			circuitKey,
+			performFetch,
+			{
+				requestTimeoutMs: timeoutMs,
+				signal: controller.signal,
+				failureThreshold: circuitOpts?.failureThreshold,
+				classifyResultFailure: (res) =>
+					res.status >= 500
+						? {
+								failed: true,
+								reason: `HTTP ${res.status}`,
+								statusCode: res.status,
+							}
+						: null,
+			},
+		);
 	} catch (error) {
+		if (
+			error instanceof AiPrivacyBlockedError ||
+			isCircuitBreakerOpenError(error)
+		) {
+			throw error;
+		}
 		if (error instanceof Error && error.name === "AbortError") {
 			throw new SpeechProviderRequestError(
 				`Источник распознавания не ответил за ${Math.round(timeoutMs / 1000)} сек.`,

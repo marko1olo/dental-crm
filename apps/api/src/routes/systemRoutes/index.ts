@@ -4,6 +4,7 @@ import { registerSystemConfigRoutes } from "./systemConfigHandlers.js";
 import { registerSystemHealthRoutes } from "./systemHealthHandlers.js";
 import { registerSystemMaintenanceRoutes } from "./systemMaintenanceHandlers.js";
 import { registerSystemSessionRoutes } from "./systemSessionHandlers.js";
+import { registerOpsQueuesRoutes } from "./opsQueuesRoutes.js";
 
 export async function registerSystemRoutes(app: FastifyInstance): Promise<void> {
 	registerSystemHealthRoutes(app);
@@ -11,6 +12,7 @@ export async function registerSystemRoutes(app: FastifyInstance): Promise<void> 
 	registerSystemAuditRoutes(app);
 	registerSystemMaintenanceRoutes(app);
 	registerSystemSessionRoutes(app);
+	registerOpsQueuesRoutes(app);
 }
 
 export * from "./types.js";

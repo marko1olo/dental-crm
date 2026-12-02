@@ -99,6 +99,12 @@ export interface AgentRouterChatParams {
 	signal?: AbortSignal | undefined;
 	apiKey?: string | undefined;
 	baseUrl?: string | undefined;
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
+	feature?: string | undefined;
+	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	isByok?: boolean | undefined;
+	provider?: string | undefined;
 }
 
 export interface AgentRouterChoice {

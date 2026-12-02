@@ -24,6 +24,7 @@ import { createHmac } from "node:crypto";
 import { OmnichannelTokenVault } from "./services/bots/OmnichannelTokenVault.js";
 import { MessageTemplateEngine } from "./services/communications/MessageTemplateEngine.js";
 import { createApiLogger } from "./observability/logger.js";
+import { outboundCircuitBreakerRegistry } from "./lib/outboundCircuitBreaker.js";
 
 const logger = createApiLogger("whatsappTransport");
 
@@ -221,7 +222,8 @@ export async function sendWhatsappTextMessage(
 					text: { preview_url: false, body: input.text },
 				};
 
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"whatsapp",
 			url,
 			{
 				method: "POST",
@@ -232,6 +234,7 @@ export async function sendWhatsappTextMessage(
 				body: JSON.stringify(requestPayload),
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 
 		const payload = (await response.json().catch((err: unknown) => {

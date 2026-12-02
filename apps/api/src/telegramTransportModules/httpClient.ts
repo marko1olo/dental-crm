@@ -4,6 +4,7 @@
  */
 
 import { createApiLogger } from "../observability/logger.js";
+import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 import type {
 	DownloadTelegramFileInput,
 	DownloadTelegramFileResult,
@@ -74,12 +75,14 @@ export async function getTelegramFile(
 	const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"telegram",
 			`https://api.telegram.org/bot${input.botToken}/getFile?file_id=${encodeURIComponent(input.fileId)}`,
 			{
 				method: "GET",
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 		const data = await parseTelegramJsonResponse<{
 			ok?: boolean;
@@ -127,12 +130,14 @@ export async function downloadTelegramFile(
 	const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"telegram",
 			`https://api.telegram.org/file/bot${input.botToken}/${input.filePath}`,
 			{
 				method: "GET",
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 
 		if (!response.ok) {

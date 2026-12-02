@@ -17,6 +17,13 @@ import {
 	selectProviderKey,
 	type SpeechProviderKeyCandidate,
 } from "./keyPool.js";
+import {
+	assertAiQuotaAvailable,
+	getActiveAiPrivacyContext,
+	normalizeAiPrivacyMode,
+	resolveClinicAiPrivacyPolicy,
+	resolveCurrentOrganizationId,
+} from "../ai/privacy/index.js";
 
 export const DEFAULT_GEMINI_LIVE_WS_ENDPOINT =
 	"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
@@ -292,6 +299,27 @@ export class GeminiLiveSession extends EventEmitter {
 	public async connect(): Promise<void> {
 		if (this.isClosed) {
 			throw new Error("Cannot connect a closed GeminiLiveSession");
+		}
+		const endpointStr =
+			this.config.endpoint || DEFAULT_GEMINI_LIVE_WS_ENDPOINT;
+		const orgId = resolveCurrentOrganizationId();
+		if (orgId) {
+			const policy = await resolveClinicAiPrivacyPolicy(orgId);
+			if (policy.privacyMode === "disabled" || policy.privacyMode === "rf_only") {
+				const { assertAiPrivacyAllowsOutbound } = await import("../ai/privacy/index.js");
+				assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", endpointStr);
+			}
+			await assertAiQuotaAvailable(orgId, {
+				isByok: Boolean(this.config.apiKey) || policy.routingMode === "custom_byok",
+			});
+		} else {
+			const activeMode =
+				getActiveAiPrivacyContext()?.privacyMode ??
+				normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
+			if (activeMode === "disabled" || activeMode === "rf_only") {
+				const { assertAiPrivacyAllowsOutbound } = await import("../ai/privacy/index.js");
+				assertAiPrivacyAllowsOutbound(activeMode, "google", endpointStr);
+			}
 		}
 		if (this.isConnected && this.ws?.readyState === WebSocket.OPEN) {
 			return;

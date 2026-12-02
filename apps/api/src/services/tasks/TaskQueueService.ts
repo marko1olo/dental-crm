@@ -17,13 +17,31 @@
 
 import type { SQL } from "drizzle-orm";
 import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withSuperuserBypass } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import {
+	withSuperuserBypass,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../db/rls.js";
 import {
 	type SystemBackgroundJob,
 	systemBackgroundJobs,
 } from "../../db/schema.js";
+import { backgroundTaskGovernor } from "../../lib/backgroundTaskGovernor.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+
+function runScopedTaskTx<T>(
+	organizationId: string | null | undefined,
+	mode: "read" | "write",
+	fn: (tx: TenantDb) => Promise<T>,
+): Promise<T> {
+	if (typeof organizationId === "string" && organizationId.trim().length > 0) {
+		return mode === "read"
+			? withTenantReadCtx(organizationId, fn)
+			: withTenantWriteCtx(organizationId, fn);
+	}
+	return withSuperuserBypass(fn);
+}
 
 export type JobStatus =
 	| "pending"
@@ -142,8 +160,10 @@ export class TaskQueueService {
 	static async enqueue(
 		params: EnqueueJobParams,
 	): Promise<SystemBackgroundJob & { isDuplicate?: boolean }> {
-		return withSuperuserBypass(async (tx) => {
-			if (params.idempotencyKey) {
+		const trimmedIdempotencyKey = params.idempotencyKey?.trim() || null;
+
+		return runScopedTaskTx(params.organizationId, "write", async (tx) => {
+			if (trimmedIdempotencyKey) {
 				const existing = await tx
 					.select()
 					.from(systemBackgroundJobs)
@@ -151,10 +171,10 @@ export class TaskQueueService {
 						and(
 							params.organizationId
 								? eq(systemBackgroundJobs.organizationId, params.organizationId)
-								: sql`1=1`,
+								: isNull(systemBackgroundJobs.organizationId),
 							eq(systemBackgroundJobs.queueName, params.queueName),
 							eq(systemBackgroundJobs.taskName, params.taskName),
-							sql`${systemBackgroundJobs.payload}->>'idempotencyKey' = ${params.idempotencyKey}`,
+							eq(systemBackgroundJobs.idempotencyKey, trimmedIdempotencyKey),
 						),
 					)
 					.limit(1);
@@ -166,10 +186,10 @@ export class TaskQueueService {
 
 			const payloadWithKey = {
 				...(params.payload ?? {}),
-				...(params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : {}),
+				...(trimmedIdempotencyKey ? { idempotencyKey: trimmedIdempotencyKey } : {}),
 			};
 
-			const [job] = await tx
+			const inserted = await tx
 				.insert(systemBackgroundJobs)
 				.values({
 					organizationId: params.organizationId ?? null,
@@ -180,14 +200,37 @@ export class TaskQueueService {
 					retryCount: 0,
 					maxRetries: params.maxRetries ?? 3,
 					scheduledFor: params.scheduledFor ?? new Date(),
+					idempotencyKey: trimmedIdempotencyKey,
 				})
+				.onConflictDoNothing()
 				.returning();
 
-			if (!job) {
-				throw new Error("Failed to enqueue job: database returned empty result");
+			const job = inserted[0];
+			if (job) {
+				return Object.assign(job, { isDuplicate: false });
 			}
 
-			return Object.assign(job, { isDuplicate: false });
+			if (trimmedIdempotencyKey) {
+				const raced = await tx
+					.select()
+					.from(systemBackgroundJobs)
+					.where(
+						and(
+							params.organizationId
+								? eq(systemBackgroundJobs.organizationId, params.organizationId)
+								: isNull(systemBackgroundJobs.organizationId),
+							eq(systemBackgroundJobs.queueName, params.queueName),
+							eq(systemBackgroundJobs.taskName, params.taskName),
+							eq(systemBackgroundJobs.idempotencyKey, trimmedIdempotencyKey),
+						),
+					)
+					.limit(1);
+				if (raced[0]) {
+					return Object.assign(raced[0], { isDuplicate: true });
+				}
+			}
+
+			throw new Error("Failed to enqueue job: database returned empty result");
 		});
 	}
 
@@ -264,17 +307,14 @@ export class TaskQueueService {
 		organizationId?: string | undefined,
 	): Promise<SystemBackgroundJob> {
 		const now = new Date();
-		const updateValues: Record<string, unknown> = {
+		const updateValues: Partial<typeof systemBackgroundJobs.$inferInsert> = {
 			status: "completed",
 			finishedAt: now,
 			lastError: null,
+			...(resultPayload !== undefined ? { payload: resultPayload } : {}),
 		};
 
-		if (resultPayload !== undefined) {
-			updateValues.payload = resultPayload;
-		}
-
-		return withSuperuserBypass(async (tx) => {
+		return runScopedTaskTx(organizationId, "write", async (tx) => {
 			const conditions: SQL[] = [eq(systemBackgroundJobs.id, jobId)];
 			if (organizationId !== undefined) {
 				conditions.push(eq(systemBackgroundJobs.organizationId, organizationId));
@@ -319,7 +359,7 @@ export class TaskQueueService {
 			targetOrgId = optionsOrDelayMs.organizationId;
 		}
 
-		return withSuperuserBypass(async (tx) => {
+		return runScopedTaskTx(targetOrgId, "write", async (tx) => {
 			const selectConditions: SQL[] = [eq(systemBackgroundJobs.id, jobId)];
 			if (targetOrgId !== undefined) {
 				selectConditions.push(eq(systemBackgroundJobs.organizationId, targetOrgId));
@@ -517,7 +557,7 @@ export class TaskQueueService {
 		jobId: string,
 		organizationId?: string | undefined,
 	): Promise<SystemBackgroundJob> {
-		return withSuperuserBypass(async (tx) => {
+		return runScopedTaskTx(organizationId, "write", async (tx) => {
 			const conditions: SQL[] = [eq(systemBackgroundJobs.id, jobId)];
 			if (organizationId !== undefined) {
 				conditions.push(eq(systemBackgroundJobs.organizationId, organizationId));
@@ -554,7 +594,7 @@ export class TaskQueueService {
 		jobId: string,
 		organizationId?: string | undefined,
 	): Promise<SystemBackgroundJob> {
-		return withSuperuserBypass(async (tx) => {
+		return runScopedTaskTx(organizationId, "write", async (tx) => {
 			const conditions: SQL[] = [
 				eq(systemBackgroundJobs.id, jobId),
 				eq(systemBackgroundJobs.status, "pending"),
@@ -591,7 +631,7 @@ export class TaskQueueService {
 		jobId: string,
 		organizationId?: string | undefined,
 	): Promise<SystemBackgroundJob | null> {
-		return withSuperuserBypass(async (tx) => {
+		return runScopedTaskTx(organizationId, "read", async (tx) => {
 			const conditions: SQL[] = [eq(systemBackgroundJobs.id, jobId)];
 			if (organizationId !== undefined) {
 				conditions.push(eq(systemBackgroundJobs.organizationId, organizationId));
@@ -637,7 +677,7 @@ export class TaskQueueService {
 
 		const validConditions = conditions.filter((c): c is SQL => c !== undefined);
 
-		return withSuperuserBypass(async (tx) => {
+		return runScopedTaskTx(params.organizationId, "read", async (tx) => {
 			const query = tx
 				.select()
 				.from(systemBackgroundJobs)
@@ -678,7 +718,7 @@ export class TaskQueueService {
 
 		const validConditions = conditions.filter((c): c is SQL => c !== undefined);
 
-		return withSuperuserBypass(async (tx) => {
+		return runScopedTaskTx(params.organizationId, "read", async (tx) => {
 			const [result] = await tx
 				.select({ count: sql<number>`count(*)::int` })
 				.from(systemBackgroundJobs)
@@ -720,17 +760,25 @@ export class TaskQueueService {
 			processing = true;
 
 			try {
-				for (const queue of queues) {
-					let hadWork = true;
-					while (hadWork && running) {
-						const res = await TaskQueueService.processNext(
-							queue,
-							logger,
-							targetOrgId !== undefined ? { organizationId: targetOrgId } : undefined,
-						);
-						hadWork = res.processed;
-					}
-				}
+				await backgroundTaskGovernor.runWithSemaphore(
+					`task_queue:${queues.join(",")}`,
+					async () => {
+						for (const queue of queues) {
+							let hadWork = true;
+							while (hadWork && running) {
+								const res = await TaskQueueService.processNext(
+									queue,
+									logger,
+									targetOrgId !== undefined
+										? { organizationId: targetOrgId }
+										: undefined,
+								);
+								hadWork = res.processed;
+							}
+						}
+					},
+					{ skipIfPoolBusy: true },
+				);
 			} catch (err) {
 				logger?.error?.(`[TaskQueueWorker] Loop error: ${err}`);
 			} finally {

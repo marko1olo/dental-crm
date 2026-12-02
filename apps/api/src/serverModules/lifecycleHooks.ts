@@ -35,6 +35,10 @@ import { FiscalQueueRetryWorker } from "../services/hardware/queueModules/fiscal
 import { telegramMultiTenantSupervisor } from "../services/telegram/TelegramMultiTenantSupervisor.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import { safeJsonStringify } from "../core/safeJson.js";
+import {
+	resolveDenteProcessRole,
+	shouldRunBackgroundWorkersForRole,
+} from "../lib/backgroundTaskGovernor.js";
 import type { CreateDenteApiAppOptions, HttpErrorLike } from "./types.js";
 
 export const apiTechnicalErrorPattern =
@@ -196,7 +200,17 @@ export async function setupBackgroundWorkers(
 	app: FastifyInstance,
 	options: CreateDenteApiAppOptions = {},
 ): Promise<void> {
-	if (options.startTelegramWorker !== false) {
+	const processRole = resolveDenteProcessRole();
+	const allowBackgroundWorkers = shouldRunBackgroundWorkersForRole(processRole);
+
+	if (!allowBackgroundWorkers) {
+		app.log.info(
+			{ processRole },
+			"[ProcessGovernor] DENTE_PROCESS_ROLE=api: background workers and daemon pollers disabled on HTTP pod",
+		);
+	}
+
+	if (allowBackgroundWorkers && options.startTelegramWorker !== false) {
 		const telegramOutboxDueWorker = startDenteTelegramOutboxDueWorker({
 			logger: app.log,
 		});
@@ -208,7 +222,7 @@ export async function setupBackgroundWorkers(
 	}
 
 	// Разбор очереди исходящих сообщений. Включается DENTE_COMMUNICATION_WORKER_ENABLED=1.
-	if (options.startCommunicationWorker !== false) {
+	if (allowBackgroundWorkers && options.startCommunicationWorker !== false) {
 		const communicationWorker = startCommunicationDispatchWorker({
 			logger: app.log,
 		});
@@ -220,14 +234,14 @@ export async function setupBackgroundWorkers(
 	}
 
 	// Фоновое выполнение переноса чужой базы.
-	if (options.startMigrationWorker !== false) {
+	if (allowBackgroundWorkers && options.startMigrationWorker !== false) {
 		await startMigrationWorker();
 		app.addHook("onClose", async () => {
 			stopMigrationWorker();
 		});
 	}
 
-	if (options.startDaemonScheduler === true) {
+	if (allowBackgroundWorkers && options.startDaemonScheduler === true) {
 		defaultDaemonScheduler.start({ logger: app.log });
 		app.addHook("onClose", async () => {
 			defaultDaemonScheduler.stop();
@@ -235,7 +249,7 @@ export async function setupBackgroundWorkers(
 	}
 
 	// Фоновая асинхронная очередь отправки подписанных СЭМД в РЭМД ЕГИСЗ Минздрава РФ.
-	if (options.startEgiszWorker !== false) {
+	if (allowBackgroundWorkers && options.startEgiszWorker !== false) {
 		const egiszWorker = startEgiszQueueWorker({
 			logger: app.log,
 		});

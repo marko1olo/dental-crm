@@ -47,6 +47,20 @@ import {
 	SpeechAsyncJobTimeoutError,
 } from "./types.js";
 import { transcribeLocalVoskBridge } from "./voskClient.js";
+import {
+	resolveSaluteSpeechConfig,
+	resolveYandexSpeechKitConfig,
+	transcribeSaluteSpeech,
+	transcribeYandexSpeechKit,
+} from "./rfSttProviders.js";
+import {
+	assertAiQuotaAvailable,
+	isRfOrLocalAiTarget,
+	recordAiUsage,
+	resolveClinicAiPrivacyPolicy,
+	resolveCurrentOrganizationId,
+	runWithAiPrivacyContext,
+} from "../../ai/privacy/index.js";
 
 export async function transcribeOpenAiCompatible(input: {
 	endpoint: string;
@@ -516,96 +530,218 @@ export async function transcribeSpeechChunk(
 	let usedProviderId: SpeechGatewayProvider = gateway.providerId;
 	let usedProviderLabel = gateway.providerLabel;
 
+	const privacyPolicy = await resolveClinicAiPrivacyPolicy(
+		resolveCurrentOrganizationId(),
+	);
+	const audioSeconds = Math.max(
+		1,
+		Math.round((input.durationMs ?? 5_000) / 1000),
+	);
+
 	if (!audio.byteLength && localTranscript) {
 		transcript = localTranscript;
 		responseStatus = "fallback_text";
 		warnings.push(
 			"Сохранен браузерный или локальный текст без отправки аудио во внешний контур.",
 		);
-	} else if (!gateway.serverTranscriptionEnabled) {
-		transcript = localTranscript;
-		responseStatus = "needs_provider_key";
-		warnings.push(...gateway.warnings);
-		if (!transcript)
-			warnings.push(
-				"Аудио принято, но серверное распознавание не запущено без доступного источника.",
-			);
-	} else if (!gateway.serverTranscriptionCurrentlyAvailable) {
+	} else if (privacyPolicy.privacyMode === "disabled") {
 		transcript = localTranscript;
 		responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
-		warnings.push(...gateway.warnings);
 		warnings.push(
-			"Аудио не отправлено: сейчас нет доступного источника распознавания или локального модуля; сохраните клиентскую очередь аудио и повторите позже.",
+			"Серверное распознавание речи отключено политикой 152-ФЗ клиники (режим: disabled).",
 		);
 	} else {
-		const providerAttempts = gateway.fallbackProviderIds.length
-			? gateway.fallbackProviderIds
-			: [gateway.providerId];
-		for (const providerId of providerAttempts) {
-			if (
-				!isWiredServerProvider(providerId) &&
-				!isLocalSpeechProvider(providerId)
-			)
-				continue;
-			try {
-				const providerResult = await transcribeWithProvider({
-					providerId,
-					audio,
-					mimeType: input.mimeType,
-					language: input.language,
-					specialty: input.specialty ?? null,
-					source: input.source,
-					warnings,
-				});
-				usedProviderId = providerId;
-				usedProviderLabel = providerLabels[providerId];
-				confidence = providerResult.confidence;
-				warnings.push(...providerResult.warnings);
-				if (providerResult.text) {
-					const hallucinationCheck = isHallucinatedTranscript(
-						providerResult.text,
-					);
-					if (hallucinationCheck.hallucinated) {
-						warnings.push(
-							`Фрагмент распознан как шум и не добавлен в текст (${hallucinationCheck.reason}).`,
-						);
-						if (localTranscript) {
-							transcript = localTranscript;
-							responseStatus = "fallback_text";
-						} else {
-							transcript = "";
-							responseStatus = "transcribed";
-						}
-						break;
-					} else {
-						transcript = providerResult.text;
-						responseStatus = "transcribed";
-						break;
-					}
-				}
-				warnings.push(`${providerLabels[providerId]} не вернул текст.`);
-				if (localTranscript) {
-					transcript = localTranscript;
-					responseStatus = "fallback_text";
-					break;
-				}
-			} catch (error) {
+		const isRfOnly = privacyPolicy.privacyMode === "rf_only";
+		const hasYandexStt = resolveYandexSpeechKitConfig() !== null;
+		const hasSaluteStt = resolveSaluteSpeechConfig() !== null;
+		const hasRfSttConfigured =
+			hasYandexStt ||
+			hasSaluteStt ||
+			isLocalSpeechProvider(gateway.providerId) ||
+			gateway.fallbackProviderIds.some((id) => isLocalSpeechProvider(id));
+
+		if (
+			!isRfOnly &&
+			!gateway.serverTranscriptionEnabled
+		) {
+			transcript = localTranscript;
+			responseStatus = "needs_provider_key";
+			warnings.push(...gateway.warnings);
+			if (!transcript) {
 				warnings.push(
-					publicSpeechProviderFailure(providerLabels[providerId], error),
+					"Аудио принято, но серверное распознавание не запущено без доступного источника.",
 				);
 			}
-		}
-		if (responseStatus === "failed") {
+		} else if (
+			!isRfOnly &&
+			!gateway.serverTranscriptionCurrentlyAvailable
+		) {
 			transcript = localTranscript;
-			responseStatus = localTranscript ? "fallback_text" : "failed";
-			if (localTranscript) {
-				warnings.push(
-					"Локальный текст сохранен, врач может продолжать без блокировки.",
-				);
-			} else {
-				warnings.push(
-					"Ни один источник распознавания из резервной цепочки не вернул текст.",
-				);
+			responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
+			warnings.push(...gateway.warnings);
+			warnings.push(
+				"Аудио не отправлено: сейчас нет доступного источника распознавания или локального модуля; сохраните клиентскую очередь аудио и повторите позже.",
+			);
+		} else if (isRfOnly && !hasRfSttConfigured) {
+			transcript = localTranscript;
+			responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
+			warnings.push(
+				"В режиме 152-ФЗ \"rf_only\" зарубежные STT-провайдеры заблокированы; настройте Yandex SpeechKit, Sber SaluteSpeech или локальный Whisper/Vosk.",
+			);
+		} else {
+			await assertAiQuotaAvailable(resolveCurrentOrganizationId(), {
+				isByok: privacyPolicy.routingMode === "custom_byok",
+			});
+
+			await runWithAiPrivacyContext(
+				{
+					organizationId: resolveCurrentOrganizationId() ?? undefined,
+					privacyMode: privacyPolicy.privacyMode,
+					feature: "speech_stt",
+					isByok: privacyPolicy.routingMode === "custom_byok",
+				},
+				async () => {
+					if (isRfOnly || privacyPolicy.preferredSttProvider === "yandex_speechkit") {
+						if (hasYandexStt) {
+							try {
+								const yandexRes = await transcribeYandexSpeechKit({
+									audio,
+									mimeType: input.mimeType,
+									language: input.language,
+								});
+								if (yandexRes.text) {
+									transcript = yandexRes.text;
+									responseStatus = "transcribed";
+									usedProviderLabel = "Yandex SpeechKit (РФ)";
+									await recordAiUsage({
+										provider: "yandex_speechkit",
+										model: "speechkit-v1",
+										feature: "speech_stt",
+										privacyMode: privacyPolicy.privacyMode,
+										isByok: privacyPolicy.routingMode === "custom_byok",
+										audioSeconds,
+									});
+									return;
+								}
+							} catch (err: unknown) {
+								warnings.push(
+									publicSpeechProviderFailure("Yandex SpeechKit", err),
+								);
+							}
+						}
+						if (hasSaluteStt) {
+							try {
+								const saluteRes = await transcribeSaluteSpeech({
+									audio,
+									mimeType: input.mimeType,
+								});
+								if (saluteRes.text) {
+									transcript = saluteRes.text;
+									responseStatus = "transcribed";
+									usedProviderLabel = "Sber SaluteSpeech (РФ)";
+									await recordAiUsage({
+										provider: "salute_speech",
+										model: "salutespeech-v1",
+										feature: "speech_stt",
+										privacyMode: privacyPolicy.privacyMode,
+										isByok: privacyPolicy.routingMode === "custom_byok",
+										audioSeconds,
+									});
+									return;
+								}
+							} catch (err: unknown) {
+								warnings.push(
+									publicSpeechProviderFailure("Sber SaluteSpeech", err),
+								);
+							}
+						}
+					}
+
+					const rawAttempts = gateway.fallbackProviderIds.length
+						? gateway.fallbackProviderIds
+						: [gateway.providerId];
+					const providerAttempts = isRfOnly
+						? rawAttempts.filter((id) => isRfOrLocalAiTarget(id))
+						: rawAttempts;
+
+					for (const providerId of providerAttempts) {
+						if (
+							!isWiredServerProvider(providerId) &&
+							!isLocalSpeechProvider(providerId)
+						) {
+							continue;
+						}
+						try {
+							const providerResult = await transcribeWithProvider({
+								providerId,
+								audio,
+								mimeType: input.mimeType,
+								language: input.language,
+								specialty: input.specialty ?? null,
+								source: input.source,
+								warnings,
+							});
+							usedProviderId = providerId;
+							usedProviderLabel = providerLabels[providerId];
+							confidence = providerResult.confidence;
+							warnings.push(...providerResult.warnings);
+							if (providerResult.text) {
+								const hallucinationCheck = isHallucinatedTranscript(
+									providerResult.text,
+								);
+								if (hallucinationCheck.hallucinated) {
+									warnings.push(
+										`Фрагмент распознан как шум и не добавлен в текст (${hallucinationCheck.reason}).`,
+									);
+									if (localTranscript) {
+										transcript = localTranscript;
+										responseStatus = "fallback_text";
+									} else {
+										transcript = "";
+										responseStatus = "transcribed";
+									}
+									break;
+								} else {
+									transcript = providerResult.text;
+									responseStatus = "transcribed";
+									await recordAiUsage({
+										provider: providerId,
+										model: providerId,
+										feature: "speech_stt",
+										privacyMode: privacyPolicy.privacyMode,
+										isByok: privacyPolicy.routingMode === "custom_byok",
+										audioSeconds,
+									});
+									break;
+								}
+							}
+							warnings.push(`${providerLabels[providerId]} не вернул текст.`);
+							if (localTranscript) {
+								transcript = localTranscript;
+								responseStatus = "fallback_text";
+								break;
+							}
+						} catch (error) {
+							warnings.push(
+								publicSpeechProviderFailure(providerLabels[providerId], error),
+							);
+						}
+					}
+				},
+			);
+
+			if (responseStatus === "failed") {
+				transcript = localTranscript;
+				responseStatus = localTranscript ? "fallback_text" : "failed";
+				if (localTranscript) {
+					warnings.push(
+						"Локальный текст сохранен, врач может продолжать без блокировки.",
+					);
+				} else {
+					warnings.push(
+						"Ни один источник распознавания из резервной цепочки не вернул текст.",
+					);
+				}
 			}
 		}
 	}

@@ -4,6 +4,7 @@
  */
 
 import { MessageTemplateEngine } from "../services/communications/MessageTemplateEngine.js";
+import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 import { buildVisitReminderInlineKeyboard, buildVisitReminderText } from "./callbackHandler.js";
 import {
 	classifyTelegramError,
@@ -50,7 +51,8 @@ export async function sendTelegramTextMessage(
 	if (input.replyMarkup) body.reply_markup = input.replyMarkup;
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"telegram",
 			`https://api.telegram.org/bot${input.botToken}/sendMessage`,
 			{
 				method: "POST",
@@ -58,6 +60,7 @@ export async function sendTelegramTextMessage(
 				body: JSON.stringify(body),
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 		const payload = await parseTelegramJsonResponse(response, "send");
 
@@ -122,7 +125,8 @@ export async function sendTelegramPhotoMessage(
 	if (input.replyMarkup) body.reply_markup = input.replyMarkup;
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"telegram",
 			`https://api.telegram.org/bot${input.botToken}/sendPhoto`,
 			{
 				method: "POST",
@@ -130,6 +134,7 @@ export async function sendTelegramPhotoMessage(
 				body: JSON.stringify(body),
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 		const payload = await parseTelegramJsonResponse(response, "send");
 
@@ -198,7 +203,8 @@ export async function editTelegramMessageText(
 	if (input.replyMarkup) body.reply_markup = input.replyMarkup;
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"telegram",
 			`https://api.telegram.org/bot${input.botToken}/editMessageText`,
 			{
 				method: "POST",
@@ -206,6 +212,7 @@ export async function editTelegramMessageText(
 				body: JSON.stringify(body),
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 		const payload = await parseTelegramJsonResponse<{
 			description?: string;
@@ -274,7 +281,8 @@ export async function editTelegramMessageReplyMarkup(
 	if (input.replyMarkup) body.reply_markup = input.replyMarkup;
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"telegram",
 			`https://api.telegram.org/bot${input.botToken}/editMessageReplyMarkup`,
 			{
 				method: "POST",
@@ -282,6 +290,7 @@ export async function editTelegramMessageReplyMarkup(
 				body: JSON.stringify(body),
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 		const payload = await parseTelegramJsonResponse<{
 			description?: string;

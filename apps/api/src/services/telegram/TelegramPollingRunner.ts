@@ -1,4 +1,5 @@
 import { denteTelegramWebhookUpdateSchema } from "@dental/shared";
+import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 
 export type TelegramPollingConfig = {
 	botToken: string;
@@ -114,10 +115,15 @@ export class TelegramPollingRunner {
 		timer.unref();
 
 		try {
-			const res = await fetch(url.toString(), {
-				method: "GET",
-				signal: controller.signal,
-			});
+			const res = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+				"telegram",
+				url.toString(),
+				{
+					method: "GET",
+					signal: controller.signal,
+				},
+				{ requestTimeoutMs: (timeout + 5) * 1000 },
+			);
 
 			if (!res.ok) {
 				throw new Error(

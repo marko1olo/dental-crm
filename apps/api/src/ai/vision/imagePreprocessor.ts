@@ -4,6 +4,7 @@
 
 import sharp from "sharp";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { stripImageDataUrlMetadata } from "../privacy/index.js";
 
 const logger = createApiLogger("aiImagePreprocessor");
 
@@ -13,8 +14,9 @@ const logger = createApiLogger("aiImagePreprocessor");
 export async function enhanceVisioGraphImage(
 	imageBase64: string,
 ): Promise<string> {
+	const metadataCleanUrl = stripImageDataUrlMetadata(imageBase64);
 	try {
-		const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+		const base64Data = metadataCleanUrl.replace(/^data:image\/\w+;base64,/, "");
 		const rawBuffer = Buffer.from(base64Data, "base64");
 		const enhancedBuffer = await sharp(rawBuffer)
 			.resize({
@@ -34,7 +36,7 @@ export async function enhanceVisioGraphImage(
 			{ err: safeLogError(err) },
 			"Image enhancement with sharp failed, falling back to original image",
 		);
-		return imageBase64;
+		return metadataCleanUrl;
 	}
 }
 

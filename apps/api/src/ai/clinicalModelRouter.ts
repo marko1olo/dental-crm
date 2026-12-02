@@ -9,11 +9,14 @@ import {
 	DEFAULT_AGENTROUTER_MODEL,
 	DEFAULT_GEMINI_MODEL,
 } from "./router/routerTypes.js";
-import {
-	isGeminiModel,
-	isGroqModel,
-} from "./router/modelAdapters.js";
+import { isGroqModel } from "./router/modelAdapters.js";
 import { agentRouterClient } from "./agentRouterClient.js";
+import {
+	AiPrivacyBlockedError,
+	type AiPrivacyMode,
+	getActiveAiPrivacyContext,
+	isRfOrLocalAiTarget,
+} from "./privacy/index.js";
 
 export const SOTA_SMART_CASCADE: readonly string[] = [
 	"gemini-3.6-flash",
@@ -92,6 +95,11 @@ export interface ClinicalRoutingParams {
 	byokModel?: string | undefined;
 	byokBaseUrl?: string | undefined;
 	isModelBanned?: ((model: string) => boolean) | undefined;
+	privacyMode?: AiPrivacyMode | undefined;
+	organizationId?: string | null | undefined;
+	rfProvider?: string | undefined;
+	rfModel?: string | undefined;
+	rfBaseUrl?: string | undefined;
 }
 
 const VISION_KEYWORDS = [
@@ -121,6 +129,16 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		byokBaseUrl,
 	} = params;
 
+	const effectivePrivacyMode =
+		params.privacyMode ?? getActiveAiPrivacyContext()?.privacyMode;
+	if (effectivePrivacyMode === "disabled") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_DISABLED",
+			"Маршрутизация клинического ИИ заблокирована политикой клиники (disabled).",
+			"disabled",
+		);
+	}
+
 	// 1. Custom BYOK Routing (Advanced doctor mode)
 	if (modelRoutingMode === "custom_byok" && byokApiKey && byokApiKey.trim().length > 0) {
 		const provider = (byokProvider || "gemini").toLowerCase();
@@ -138,8 +156,26 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		} else if (provider === "deepseek") {
 			effectiveModel = byokModel || "deepseek-r1";
 			effectiveBaseUrl = byokBaseUrl || "https://api.deepseek.com/v1";
+		} else if (provider === "yandex" || provider === "yandexgpt") {
+			effectiveModel = byokModel || "yandexgpt";
+			effectiveBaseUrl = byokBaseUrl || "https://llm.api.cloud.yandex.net/foundationModels/v1";
+		} else if (provider === "gigachat") {
+			effectiveModel = byokModel || "GigaChat-Pro";
+			effectiveBaseUrl = byokBaseUrl || "https://gigachat.devices.sberbank.ru/api/v1";
 		} else if (provider === "gemini") {
 			effectiveModel = byokModel || "gemini-3.6-flash";
+		}
+
+		if (
+			effectivePrivacyMode === "rf_only" &&
+			!isRfOrLocalAiTarget(provider, effectiveBaseUrl)
+		) {
+			throw new AiPrivacyBlockedError(
+				"AI_PRIVACY_RF_ONLY_BLOCKED",
+				`BYOK-провайдер "${provider}" недоступен в режиме 152-ФЗ "rf_only".`,
+				"rf_only",
+				provider,
+			);
 		}
 
 		return {
@@ -149,6 +185,35 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			apiKey: byokApiKey.trim(),
 			baseUrl: effectiveBaseUrl,
 			rationale: `Пользовательский API-ключ (${provider}: ${effectiveModel})`,
+		};
+	}
+
+	// 1.5. RF-Only Local / Sovereign Provider Cascade (152-ФЗ)
+	if (effectivePrivacyMode === "rf_only") {
+		const localBaseUrl = process.env.LOCAL_LLM_BASE_URL?.trim();
+		const rfProvider =
+			params.rfProvider ??
+			(localBaseUrl ? "ollama" : process.env.GIGACHAT_API_KEY?.trim() ? "gigachat" : "yandexgpt");
+		const rfModel =
+			params.rfModel ??
+			(rfProvider === "ollama"
+				? process.env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b"
+				: rfProvider === "gigachat"
+					? process.env.GIGACHAT_MODEL?.trim() || "GigaChat-Pro"
+					: process.env.YANDEX_GPT_MODEL?.trim() || "yandexgpt");
+		const rfBaseUrl =
+			params.rfBaseUrl ??
+			(rfProvider === "ollama"
+				? localBaseUrl || "http://127.0.0.1:11434/v1"
+				: rfProvider === "gigachat"
+					? "https://gigachat.devices.sberbank.ru/api/v1"
+					: "https://llm.api.cloud.yandex.net/foundationModels/v1");
+		return {
+			model: rfModel,
+			tier: speedMode === "deep_reasoning" ? "clinical_reasoning" : "chairside_fast",
+			provider: rfProvider,
+			baseUrl: rfBaseUrl,
+			rationale: `Контур 152-ФЗ РФ/Локальный (${rfProvider}: ${rfModel})`,
 		};
 	}
 

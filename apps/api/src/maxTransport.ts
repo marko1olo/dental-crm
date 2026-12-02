@@ -36,6 +36,7 @@
  */
 
 import { createApiLogger } from "./observability/logger.js";
+import { outboundCircuitBreakerRegistry } from "./lib/outboundCircuitBreaker.js";
 import type { DeliveryErrorClass } from "./services/communications/deliveryPolicy.js";
 
 const logger = createApiLogger("maxTransport");
@@ -182,7 +183,8 @@ export async function sendMaxTextMessage(
 	);
 
 	try {
-		const response = await fetch(
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"max",
 			`${MAX_API_BASE}/messages?${query.toString()}`,
 			{
 				method: "POST",
@@ -194,6 +196,7 @@ export async function sendMaxTextMessage(
 				body: JSON.stringify({ text, notify: true }),
 				signal: controller.signal,
 			},
+			{ requestTimeoutMs: timeoutMs },
 		);
 
 		const payload: unknown = await response.json().catch((err: unknown) => {

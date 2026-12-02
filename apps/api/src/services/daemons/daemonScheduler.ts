@@ -5,8 +5,23 @@
  */
 
 import { pool } from "../../db/client.js";
+import { backgroundTaskGovernor } from "../../lib/backgroundTaskGovernor.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import {
+	isEmrSaviorDraftAlertPayload,
+	isSanpinAuditDigestPayload,
+	isSomaticRadarAlertPayload,
+	isWeeklyRetentionSummaryPayload,
+	isZtlLookAheadAlertPayload,
+	listProactiveClinicalAlerts,
+	persistEmrAlerts,
+	persistRetentionSummaries,
+	persistSanpinDigests,
+	persistSomaticAlerts,
+	persistZtlAlerts,
+	safeLogAlertPersistenceError,
+} from "./proactiveAlertsRepository.js";
 import {
 	runWeeklyRetentionScan,
 	type WeeklyRetentionSummary,
@@ -173,18 +188,33 @@ export class DaemonScheduler {
 		this.jobs = buildScheduledDaemonJobs({
 			setSomaticAlerts: (alerts) => {
 				this.cachedSomaticAlerts = alerts;
+				void persistSomaticAlerts(alerts).catch((err: unknown) =>
+					safeLogAlertPersistenceError(err, "somatic_radar"),
+				);
 			},
 			setZtlAlerts: (alerts) => {
 				this.cachedZtlAlerts = alerts;
+				void persistZtlAlerts(alerts).catch((err: unknown) =>
+					safeLogAlertPersistenceError(err, "ztl_lookahead"),
+				);
 			},
 			setEmrAlerts: (alerts) => {
 				this.cachedEmrAlerts = alerts;
+				void persistEmrAlerts(alerts).catch((err: unknown) =>
+					safeLogAlertPersistenceError(err, "emr_savior"),
+				);
 			},
 			setSanpinDigests: (digests) => {
 				this.cachedSanpinDigests = digests;
+				void persistSanpinDigests(digests).catch((err: unknown) =>
+					safeLogAlertPersistenceError(err, "sanpin_inventory"),
+				);
 			},
 			setRetentionSummaries: (summaries) => {
 				this.cachedRetentionSummaries = summaries;
+				void persistRetentionSummaries(summaries).catch((err: unknown) =>
+					safeLogAlertPersistenceError(err, "weekly_retention"),
+				);
 			},
 		});
 	}
@@ -321,9 +351,19 @@ export class DaemonScheduler {
 					if (this.options.organizationId) {
 						runOpts.organizationId = this.options.organizationId;
 					}
-					await job.runner(runOpts);
-					executedJobs.push(job.name);
-					this.log(`Successfully completed job «${job.name}».`);
+					const semResult = await backgroundTaskGovernor.runWithSemaphore(
+						`daemon:${job.name}`,
+						() => job.runner(runOpts),
+						{ skipIfPoolBusy: true },
+					);
+					if (semResult.executed) {
+						executedJobs.push(job.name);
+						this.log(`Successfully completed job «${job.name}».`);
+					} else {
+						this.log(
+							`Job «${job.name}» deferred: PG pool has waiting HTTP queries.`,
+						);
+					}
 				} catch (err: unknown) {
 					const errorMsg = err instanceof Error ? err.message : String(err);
 					this.log(`Job «${job.name}» failed: ${errorMsg}`);
@@ -334,9 +374,14 @@ export class DaemonScheduler {
 
 			if (this.options.enableMdlpOutbox !== false) {
 				try {
-					await runMdlpOutboxDaemon({
-						organizationId: this.options.organizationId || undefined,
-					});
+					await backgroundTaskGovernor.runWithSemaphore(
+						"daemon:mdlp_outbox",
+						() =>
+							runMdlpOutboxDaemon({
+								organizationId: this.options.organizationId || undefined,
+							}),
+						{ skipIfPoolBusy: true },
+					);
 				} catch (mdlpErr: unknown) {
 					const msg = mdlpErr instanceof Error ? mdlpErr.message : String(mdlpErr);
 					this.log(`MDLP Outbox daemon execution failed: ${msg}`);
@@ -458,6 +503,52 @@ export class DaemonScheduler {
 		const orgId = options?.organizationId;
 		const now = this.nowProvider();
 
+		if (orgId && !options?.liveScan) {
+			const persistedRows = await listProactiveClinicalAlerts(orgId);
+			if (persistedRows.length > 0) {
+				const somaticAlerts: SomaticRadarAlert[] = [];
+				const ztlAlerts: ZtlLookAheadAlert[] = [];
+				const emrSaviorDrafts: EmrSaviorDraftAlert[] = [];
+				const retentionSummaries: WeeklyRetentionSummary[] = [];
+				const sanpinAndInventoryDigests: SanpinAndInventoryAuditDigest[] = [];
+
+				for (const row of persistedRows) {
+					const payload = row.payloadJson;
+					if (row.alertDomain === "somatic_radar" && isSomaticRadarAlertPayload(payload)) {
+						somaticAlerts.push(payload);
+					} else if (row.alertDomain === "ztl_lookahead" && isZtlLookAheadAlertPayload(payload)) {
+						ztlAlerts.push(payload);
+					} else if (row.alertDomain === "emr_savior" && isEmrSaviorDraftAlertPayload(payload)) {
+						emrSaviorDrafts.push(payload);
+					} else if (row.alertDomain === "weekly_retention" && isWeeklyRetentionSummaryPayload(payload)) {
+						retentionSummaries.push(payload);
+					} else if (row.alertDomain === "sanpin_inventory" && isSanpinAuditDigestPayload(payload)) {
+						sanpinAndInventoryDigests.push(payload);
+					}
+				}
+
+				let totalPersisted =
+					somaticAlerts.length + ztlAlerts.length + emrSaviorDrafts.length;
+				for (const r of retentionSummaries) {
+					totalPersisted += r.topPriorityPatients.length;
+				}
+				for (const d of sanpinAndInventoryDigests) {
+					totalPersisted +=
+						d.sanpinAlerts.length + d.inventoryDiscrepancyAlerts.length;
+				}
+
+				return {
+					somaticAlerts,
+					ztlAlerts,
+					emrSaviorDrafts,
+					retentionSummaries,
+					sanpinAndInventoryDigests,
+					totalAlertsCount: totalPersisted,
+					scannedAt: now.toISOString(),
+				};
+			}
+		}
+
 		const [
 			somaticAlerts,
 			ztlAlerts,
@@ -472,6 +563,14 @@ export class DaemonScheduler {
 			),
 			this.triggerRetentionScan(orgId ? { organizationId: orgId, now } : { now }),
 			this.triggerSanpinAndInventoryAudit(orgId ? { organizationId: orgId, now } : { now }),
+		]);
+
+		await Promise.allSettled([
+			persistSomaticAlerts(somaticAlerts),
+			persistZtlAlerts(ztlAlerts),
+			persistEmrAlerts(emrSaviorDrafts),
+			persistRetentionSummaries(retentionSummaries),
+			persistSanpinDigests(sanpinAndInventoryDigests),
 		]);
 
 		let totalCount =

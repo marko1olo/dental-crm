@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 
 const SBERBANK_TEST_URL = "https://3dsec.sberbank.ru/payment/rest/";
 const SBERBANK_PROD_URL = "https://securepayments.sberbank.ru/payment/rest/";
@@ -96,12 +97,16 @@ export class SberbankClient {
 		params.append("amount", amount.toString());
 		params.append("returnUrl", returnUrl);
 
-		const response = await fetch(`${this.baseUrl}register.do`, {
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: params.toString(),
-			signal: AbortSignal.timeout(15_000),
-		});
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"sberbank",
+			`${this.baseUrl}register.do`,
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: params.toString(),
+			},
+			{ requestTimeoutMs: 15_000 },
+		);
 
 		if (!response.ok) {
 			throw new Error(`Ошибка обращения к шлюзу Сбербанка: HTTP ${response.status}`);
@@ -129,12 +134,16 @@ export class SberbankClient {
 		
 		params.append("orderId", orderId);
 
-		const response = await fetch(`${this.baseUrl}getOrderStatusExtended.do`, {
-			method: "POST", // API поддерживает и GET и POST, но POST надёжнее для URLSearchParams
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: params.toString(),
-			signal: AbortSignal.timeout(15_000),
-		});
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"sberbank",
+			`${this.baseUrl}getOrderStatusExtended.do`,
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: params.toString(),
+			},
+			{ requestTimeoutMs: 15_000 },
+		);
 
 		if (!response.ok) {
 			throw new Error(`Ошибка запроса статуса заказа в Сбербанке: HTTP ${response.status}`);
@@ -160,12 +169,16 @@ export class SberbankClient {
 
 		params.append("orderId", orderId);
 
-		const response = await fetch(`${this.baseUrl}reverse.do`, {
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: params.toString(),
-			signal: AbortSignal.timeout(15_000),
-		});
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"sberbank",
+			`${this.baseUrl}reverse.do`,
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: params.toString(),
+			},
+			{ requestTimeoutMs: 15_000 },
+		);
 
 		if (!response.ok) {
 			throw new Error(`Ошибка отмены заказа в Сбербанке: HTTP ${response.status}`);
@@ -196,12 +209,16 @@ export class SberbankClient {
 		params.append("orderId", orderId);
 		params.append("amount", amount.toString());
 
-		const response = await fetch(`${this.baseUrl}refund.do`, {
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: params.toString(),
-			signal: AbortSignal.timeout(15_000),
-		});
+		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+			"sberbank",
+			`${this.baseUrl}refund.do`,
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: params.toString(),
+			},
+			{ requestTimeoutMs: 15_000 },
+		);
 
 		if (!response.ok) {
 			throw new Error(`Ошибка возврата средств в Сбербанке: HTTP ${response.status}`);

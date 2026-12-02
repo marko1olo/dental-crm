@@ -1,0 +1,28 @@
+export {
+	AiPrivacyBlockedError,
+	AiPrivacySession,
+	assertAiPrivacyAllowsOutbound,
+	getActiveAiPrivacyContext,
+	isRfOrLocalAiTarget,
+	normalizeAiPrivacyMode,
+	resolveClinicAiPrivacyPolicy,
+	resolveCurrentOrganizationId,
+	runWithAiPrivacyContext,
+	stripBinaryPiiMetadata,
+	stripImageDataUrlMetadata,
+	type AiPrivacyCategory,
+	type AiPrivacyContextValue,
+	type AiPrivacyMode,
+	type ResolvedAiPrivacyPolicy,
+} from "./aiPrivacyFirewall.js";
+export {
+	AiQuotaExceededError,
+	assertAiQuotaAvailable,
+	estimateAiCostKopecks,
+	inferProviderTargetForPrivacy,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+	type AiQuotaCheckResult,
+	type PreparedAiOutboundGuard,
+	type RecordAiUsageInput,
+} from "./aiQuotaService.js";

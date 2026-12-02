@@ -15,6 +15,12 @@ import {
 	selectProviderKey,
 	shouldTryNextProviderKey,
 } from "../speech/keyPool.js";
+import {
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+} from "./privacy/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("aiVisitDraft");
@@ -192,6 +198,15 @@ async function callOpenAiCompatibleVisitDraft(input: {
 		universal: "Общий осмотр",
 	};
 
+	const guard = await prepareAiOutboundGuard({
+		provider: input.config.provider,
+		model: input.config.modelName,
+		baseUrl: input.config.baseUrl,
+		feature: "visit_draft",
+		isByok: Boolean(input.config.explicitApiKey),
+	});
+	const sanitizedTranscript = guard.session.sanitizeText(input.transcript);
+
 	const requestBody = {
 		model: input.config.modelName,
 		temperature: 0.1,
@@ -220,7 +235,7 @@ async function callOpenAiCompatibleVisitDraft(input: {
 				content: [
 					`Специальность врача: ${specialtyLabels[input.specialty] || input.specialty}.`,
 					"Преобразуй диктовку приема ниже:",
-					input.transcript,
+					sanitizedTranscript,
 				].join("\n\n"),
 			},
 		],
@@ -267,24 +282,32 @@ async function callOpenAiCompatibleVisitDraft(input: {
 		parsed = JSON.parse(match[0]);
 	}
 
+	await recordAiUsage({
+		organizationId: guard.organizationId,
+		userId: guard.userId,
+		provider: guard.provider,
+		model: input.config.modelName,
+		feature: "visit_draft",
+		privacyMode: guard.policy.privacyMode,
+		isByok: guard.isByok,
+		promptTokens: Math.ceil(sanitizedTranscript.length / 4),
+		completionTokens: Math.ceil(content.length / 4),
+	});
+
+	const restoreOpt = (v: unknown): string | null =>
+		typeof v === "string" ? guard.session.restoreText(v.trim()) : null;
+
 	return {
-		complaint:
-			typeof parsed.complaint === "string" ? parsed.complaint.trim() : null,
-		anamnesis:
-			typeof parsed.anamnesis === "string" ? parsed.anamnesis.trim() : null,
-		objectiveStatus:
-			typeof parsed.objectiveStatus === "string"
-				? parsed.objectiveStatus.trim()
-				: null,
-		diagnosis:
-			typeof parsed.diagnosis === "string" ? parsed.diagnosis.trim() : null,
-		treatmentPlan:
-			typeof parsed.treatmentPlan === "string"
-				? parsed.treatmentPlan.trim()
-				: null,
+		complaint: restoreOpt(parsed.complaint),
+		anamnesis: restoreOpt(parsed.anamnesis),
+		objectiveStatus: restoreOpt(parsed.objectiveStatus),
+		diagnosis: restoreOpt(parsed.diagnosis),
+		treatmentPlan: restoreOpt(parsed.treatmentPlan),
 		_rawToothStates:
 			typeof parsed.toothStates === "object" && parsed.toothStates !== null
-				? (parsed.toothStates as Record<string, unknown>)
+				? guard.session.restoreUnknownValue(
+						parsed.toothStates as Record<string, unknown>,
+					)
 				: null,
 	};
 }
@@ -342,6 +365,12 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 						recordProviderKeySuccess(keyProviderId, keyCandidate);
 						return result;
 					} catch (error) {
+						if (
+							error instanceof AiPrivacyBlockedError ||
+							error instanceof AiQuotaExceededError
+						) {
+							throw error;
+						}
 						recordProviderKeyFailure(keyProviderId, keyCandidate, error);
 						if (!shouldTryNextProviderKey(error)) break;
 					}
@@ -349,6 +378,12 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 			}
 		}
 	} catch (primaryError) {
+		if (
+			primaryError instanceof AiPrivacyBlockedError ||
+			primaryError instanceof AiQuotaExceededError
+		) {
+			throw primaryError;
+		}
 		logger.warn(
 			{ err: safeLogError(primaryError), provider: input.config.provider, model: input.config.modelName },
 			"Сбой основного провайдера ИИ-черновика",
@@ -405,6 +440,12 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 			recordProviderKeySuccess(fallbackKeyProviderId, keyCandidate);
 			return result;
 		} catch (fallbackError) {
+			if (
+				fallbackError instanceof AiPrivacyBlockedError ||
+				fallbackError instanceof AiQuotaExceededError
+			) {
+				throw fallbackError;
+			}
 			logger.warn(
 				{ err: safeLogError(fallbackError), model: fallback.model, provider: fallback.provider },
 				"Модель из каскада ИИ-черновика завершилась ошибкой",

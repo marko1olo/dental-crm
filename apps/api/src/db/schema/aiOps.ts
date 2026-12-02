@@ -1,0 +1,130 @@
+import { sql } from "drizzle-orm";
+import {
+	bigint,
+	boolean,
+	index,
+	integer,
+	jsonb,
+	pgTable,
+	text,
+	timestamp,
+	unique,
+	uuid,
+} from "drizzle-orm/pg-core";
+import { organizations, users } from "./auth.js";
+import { patients } from "./patients.js";
+
+export type AiUsagePrivacyMode = "disabled" | "rf_only" | "anonymized_cloud";
+
+export const aiUsageLedger = pgTable(
+	"ai_usage_ledger",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		userId: uuid("user_id").references(() => users.id, {
+			onDelete: "set null",
+		}),
+		provider: text("provider").notNull(),
+		model: text("model").notNull(),
+		feature: text("feature").notNull(),
+		privacyMode: text("privacy_mode")
+			.$type<AiUsagePrivacyMode>()
+			.notNull()
+			.default("anonymized_cloud"),
+		isByok: boolean("is_byok").notNull().default(false),
+		promptTokens: integer("prompt_tokens").notNull().default(0),
+		completionTokens: integer("completion_tokens").notNull().default(0),
+		audioSeconds: integer("audio_seconds").notNull().default(0),
+		estimatedCostKopecks: bigint("estimated_cost_kopecks", {
+			mode: "number",
+		})
+			.notNull()
+			.default(0),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgCreatedIdx: index("idx_ai_usage_ledger_org_created").on(
+			t.organizationId,
+			t.createdAt,
+		),
+		orgFeatureCreatedIdx: index("idx_ai_usage_ledger_org_feature_created").on(
+			t.organizationId,
+			t.feature,
+			t.createdAt,
+		),
+	}),
+);
+
+export type AiUsageLedgerRow = typeof aiUsageLedger.$inferSelect;
+export type NewAiUsageLedgerRow = typeof aiUsageLedger.$inferInsert;
+
+export type ProactiveClinicalAlertSeverity = "critical" | "warning" | "info";
+export type ProactiveClinicalAlertStatus =
+	| "active"
+	| "acknowledged"
+	| "resolved"
+	| "dismissed";
+
+export const proactiveClinicalAlerts = pgTable(
+	"proactive_clinical_alerts",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		alertDomain: text("alert_domain").notNull(),
+		dedupeKey: text("dedupe_key").notNull(),
+		patientId: uuid("patient_id").references(() => patients.id, {
+			onDelete: "cascade",
+		}),
+		appointmentId: uuid("appointment_id"),
+		visitId: uuid("visit_id"),
+		severity: text("severity")
+			.$type<ProactiveClinicalAlertSeverity>()
+			.notNull()
+			.default("warning"),
+		title: text("title").notNull(),
+		message: text("message").notNull(),
+		payloadJson: jsonb("payload_json")
+			.$type<Record<string, unknown>>()
+			.notNull()
+			.default(sql`'{}'::jsonb`),
+		status: text("status")
+			.$type<ProactiveClinicalAlertStatus>()
+			.notNull()
+			.default("active"),
+		acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+		acknowledgedByUserId: uuid("acknowledged_by_user_id").references(
+			() => users.id,
+			{ onDelete: "set null" },
+		),
+		expiresAt: timestamp("expires_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		uqOrgDomainDedupe: unique(
+			"uq_proactive_clinical_alerts_org_domain_dedupe",
+		).on(t.organizationId, t.alertDomain, t.dedupeKey),
+		orgStatusDomainIdx: index(
+			"idx_proactive_clinical_alerts_org_status_domain",
+		).on(t.organizationId, t.status, t.alertDomain, t.createdAt),
+		orgExpiresIdx: index("idx_proactive_clinical_alerts_org_expires").on(
+			t.organizationId,
+			t.expiresAt,
+		),
+	}),
+);
+
+export type ProactiveClinicalAlertRow =
+	typeof proactiveClinicalAlerts.$inferSelect;
+export type NewProactiveClinicalAlertRow =
+	typeof proactiveClinicalAlerts.$inferInsert;

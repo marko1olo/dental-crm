@@ -12,6 +12,13 @@ import {
 	recordProviderKeySuccess,
 } from "../speech/keyPool.js";
 import { visiographSystemPrompt } from "./visiographPrompt.js";
+import {
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+	stripImageDataUrlMetadata,
+} from "./privacy/index.js";
 
 export interface VisiographAiResult {
 	report: string;
@@ -32,8 +39,10 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 
 	const b64Data = imageBase64.includes(",") ? imageBase64.split(",")[1] : imageBase64;
 	const mimeType = imageBase64.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
-	const imagePayload = `data:${mimeType};base64,${b64Data}`;
+	const rawDataUrl = `data:${mimeType};base64,${b64Data}`;
+	const imagePayload = stripImageDataUrlMetadata(rawDataUrl);
 	const timeoutMs = Number(process.env.DENTE_VISIOGRAPH_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
+	let usedSession: Awaited<ReturnType<typeof prepareAiOutboundGuard>>["session"] | null = null;
 
 	for (const provider of providers) {
 		const candidates = getProviderKeyCandidates(provider);
@@ -55,12 +64,20 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 				const endpoint = isGroq ? "https://api.groq.com/openai/v1/chat/completions" : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 				const model = isGroq ? (process.env.GROQ_VISION_MODEL || "llama-3.2-11b-vision-preview") : (process.env.GEMINI_VISION_MODEL || "gemini-3.6-flash");
 
+				const guard = await prepareAiOutboundGuard({
+					provider: isGroq ? "groq" : "google",
+					model,
+					baseUrl: endpoint,
+					feature: "visiograph",
+				});
+				usedSession = guard.session;
+
 				const requestBody = {
 					model,
 					temperature: 0,
 					response_format: { type: "json_object" },
 					messages: [
-						{ role: "system", content: visiographSystemPrompt },
+						{ role: "system", content: guard.session.sanitizeText(visiographSystemPrompt) },
 						{ role: "user", content: [{ type: "text", text: "Проанализируй данный снимок." }, { type: "image_url", image_url: { url: imagePayload } }] },
 					],
 				};
@@ -81,8 +98,25 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 				if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
 
 				recordProviderKeySuccess(provider, candidate);
+				await recordAiUsage({
+					organizationId: guard.organizationId,
+					userId: guard.userId,
+					provider: guard.provider,
+					model,
+					feature: "visiograph",
+					privacyMode: guard.policy.privacyMode,
+					isByok: guard.isByok,
+					promptTokens: 500,
+					completionTokens: Math.ceil(rawContent.length / 4),
+				});
 				break;
 			} catch (err) {
+				if (
+					err instanceof AiPrivacyBlockedError ||
+					err instanceof AiQuotaExceededError
+				) {
+					throw err;
+				}
 				lastError = err;
 				recordProviderKeyFailure(provider, candidate, err);
 			}
@@ -126,5 +160,8 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 		report = report.substring(0, report.indexOf("{")).trim();
 	}
 
+	if (usedSession) {
+		return usedSession.restoreUnknownValue({ report, toothStates, warnings });
+	}
 	return { report, toothStates, warnings };
 }

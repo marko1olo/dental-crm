@@ -9,6 +9,11 @@
 import { runExpensiveMaterialsInventoryAudit } from "./inventoryDeductionRunner.js";
 import { runSanpinSterilizationAudit } from "./sanpinCycleRunner.js";
 import { sanpinLogger, setSanpinDaemonLogger, type SanpinDaemonLogger } from "./logger.js";
+import { backgroundTaskGovernor } from "../../../lib/backgroundTaskGovernor.js";
+import {
+	persistSanpinDigests,
+	safeLogAlertPersistenceError,
+} from "../proactiveAlertsRepository.js";
 import type {
 	InventoryReconciliationAlertItem,
 	SanpinAndInventoryAuditDigest,
@@ -270,7 +275,18 @@ export class SanpinDaemonScheduler {
 
 	private async tick(): Promise<void> {
 		if (!this.active || this.executing) return;
-		await this.triggerNow();
+		await backgroundTaskGovernor.runWithSemaphore(
+			"daemon:sanpin_inventory",
+			async () => {
+				const digests = await this.triggerNow();
+				if (digests.length > 0) {
+					await persistSanpinDigests(digests).catch((err: unknown) =>
+						safeLogAlertPersistenceError(err, "sanpin_inventory"),
+					);
+				}
+			},
+			{ skipIfPoolBusy: true },
+		);
 	}
 
 	private log(message: string): void {

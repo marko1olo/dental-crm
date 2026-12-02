@@ -11,6 +11,12 @@ import {
 	selectProviderKey,
 	shouldTryNextProviderKey,
 } from "../speech/keyPool.js";
+import {
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+} from "./privacy/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("treatmentPlanPersonalize");
@@ -382,18 +388,15 @@ async function callOpenAiCompatiblePlanPersonalize(input: {
 		throw new Error("ИИ-сервер персонализации планов не настроен.");
 	}
 
-	const requestBody = {
+	const guard = await prepareAiOutboundGuard({
+		provider: input.config.provider,
 		model: input.config.modelName,
-		temperature: 0.25,
-		response_format: { type: "json_object" },
-		messages: [
-			{
-				role: "system",
-				content: buildSystemPrompt(),
-			},
-			{
-				role: "user",
-				content: `Клинический план лечения:
+		baseUrl: input.config.baseUrl,
+		feature: "treatment_plan_personalize",
+		isByok: Boolean(input.config.explicitApiKey),
+	});
+
+	const rawUserContent = `Клинический план лечения:
 - Повод обращения: ${input.payload.clinicalReason}
 - Диагноз: ${input.payload.diagnosisSummary}
 - Область лечения (зубы): ${input.payload.teethOrArea}
@@ -402,7 +405,22 @@ ${input.payload.plannedStages.map((s) => `  * ${s.stageName}: ${s.plannedService
 - Альтернативы: ${input.payload.alternatives.join("; ")}
 - Риски: ${input.payload.risksAndLimitations.join("; ")}
 - Прогноз: ${input.payload.prognosisAndLimits}
-- Ориентировочная общая стоимость: ${input.payload.estimatedTotalRub ? `${input.payload.estimatedTotalRub} руб.` : "не указана"}`,
+- Ориентировочная общая стоимость: ${input.payload.estimatedTotalRub ? `${input.payload.estimatedTotalRub} руб.` : "не указана"}`;
+
+	const sanitizedUserContent = guard.session.sanitizeText(rawUserContent);
+
+	const requestBody = {
+		model: input.config.modelName,
+		temperature: 0.25,
+		response_format: { type: "json_object" },
+		messages: [
+			{
+				role: "system",
+				content: guard.session.sanitizeText(buildSystemPrompt()),
+			},
+			{
+				role: "user",
+				content: sanitizedUserContent,
 			},
 		],
 	};
@@ -474,11 +492,23 @@ ${input.payload.plannedStages.map((s) => `  * ${s.stageName}: ${s.plannedService
 				extractPlanContextSummary(input.payload),
 			);
 
-	return {
+	await recordAiUsage({
+		organizationId: guard.organizationId,
+		userId: guard.userId,
+		provider: guard.provider,
+		model: input.config.modelName,
+		feature: "treatment_plan_personalize",
+		privacyMode: guard.policy.privacyMode,
+		isByok: guard.isByok,
+		promptTokens: Math.ceil(sanitizedUserContent.length / 4),
+		completionTokens: Math.ceil(content.length / 4),
+	});
+
+	return guard.session.restoreUnknownValue({
 		patientFriendlyExplanation: explanation,
 		patientHygieneAdvice: hygieneAdvice,
 		scenarios,
-	};
+	});
 }
 
 const DENTAL_AI_CASCADING_MODELS: Array<{
@@ -538,12 +568,24 @@ export async function personalizeTreatmentPlan(
 					recordProviderKeySuccess(keyProviderId, keyCandidate);
 					return result;
 				} catch (error) {
+					if (
+						error instanceof AiPrivacyBlockedError ||
+						error instanceof AiQuotaExceededError
+					) {
+						throw error;
+					}
 					recordProviderKeyFailure(keyProviderId, keyCandidate, error);
 					if (!shouldTryNextProviderKey(error)) break;
 				}
 			}
 		}
 	} catch (error) {
+		if (
+			error instanceof AiPrivacyBlockedError ||
+			error instanceof AiQuotaExceededError
+		) {
+			throw error;
+		}
 		logger.warn(
 			{ err: safeLogError(error), provider: config.provider, model: config.modelName },
 			"AI Plan Personalize Primary Failed",
@@ -588,6 +630,12 @@ export async function personalizeTreatmentPlan(
 			recordProviderKeySuccess(fallbackKeyProviderId, keyCandidate);
 			return result;
 		} catch (fallbackError) {
+			if (
+				fallbackError instanceof AiPrivacyBlockedError ||
+				fallbackError instanceof AiQuotaExceededError
+			) {
+				throw fallbackError;
+			}
 			logger.warn(
 				{ err: safeLogError(fallbackError), provider: fallback.provider, model: fallback.model },
 				"AI Plan Personalize Cascade Failed",

@@ -22,6 +22,13 @@ import {
 	shouldTryNextProviderKey,
 } from "../../speech/keyPool.js";
 import {
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+	stripImageDataUrlMetadata,
+} from "../../ai/privacy/index.js";
+import {
 	editionYearInsteadOfPrice,
 	looksLikeEditionYear,
 } from "./priceScanner.js";
@@ -594,14 +601,25 @@ export async function callGroqPricelist(
 		if (!key) break;
 		tried.add(key.fingerprint);
 		try {
+			const guard = await prepareAiOutboundGuard({
+				provider: "groq",
+				model: modelName,
+				baseUrl: "https://api.groq.com/openai/v1",
+				feature: "pricelist_ai_parser",
+			});
+			const sanitizedPromptText = guard.session.sanitizeText(
+				groqUserPrompt(request),
+			);
 			const content: Array<Record<string, unknown>> = [
-				{ type: "text", text: groqUserPrompt(request) },
+				{ type: "text", text: sanitizedPromptText },
 			];
 			if (request.imageBase64) {
 				content.push({
 					type: "image_url",
 					image_url: {
-						url: `data:${request.imageMimeType};base64,${request.imageBase64}`,
+						url: stripImageDataUrlMetadata(
+							`data:${request.imageMimeType};base64,${request.imageBase64}`,
+						),
 					},
 				});
 			}
@@ -663,8 +681,25 @@ export async function callGroqPricelist(
 				throw new Error("Модель вернула ответ без распознанных позиций прайс-листа.");
 			}
 			recordProviderKeySuccess(groqProviderId, key);
-			return parsedRows;
+			await recordAiUsage({
+				organizationId: guard.organizationId,
+				userId: guard.userId,
+				provider: "groq",
+				model: modelName,
+				feature: "pricelist_ai_parser",
+				privacyMode: guard.policy.privacyMode,
+				isByok: guard.isByok,
+				promptTokens: Math.ceil(sanitizedPromptText.length / 4),
+				completionTokens: Math.ceil(contentText.length / 4),
+			});
+			return guard.session.restoreUnknownValue(parsedRows);
 		} catch (error) {
+			if (
+				error instanceof AiPrivacyBlockedError ||
+				error instanceof AiQuotaExceededError
+			) {
+				throw error;
+			}
 			lastError = error;
 			recordProviderKeyFailure(groqProviderId, key, error);
 			if (!shouldTryNextProviderKey(error)) break;

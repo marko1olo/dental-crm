@@ -8,6 +8,7 @@ import {
 	type MdlpOutboxRecord,
 } from "../mdlp/mdlpOutboxService.js";
 import { mdlpLogger } from "../mdlp/logger.js";
+import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 
 export interface MdlpTransportResult {
 	crptOperationId: string;
@@ -157,19 +158,24 @@ export async function defaultCrptTransport(
 
 	const signatureBase64 = await resolveCrptSignatureBase64(record, xmlContent, options);
 
-	const response = await fetch(`${crptApiUrl}/documents/send`, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Authorization: `Bearer ${token}`,
+	const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+		"mdlp",
+		`${crptApiUrl}/documents/send`,
+		{
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${token}`,
+			},
+			body: JSON.stringify({
+				document: Buffer.from(xmlContent, "utf-8").toString("base64"),
+				sign: signatureBase64,
+				request_id: record.idempotencyKey,
+			}),
+			signal,
 		},
-		body: JSON.stringify({
-			document: Buffer.from(xmlContent, "utf-8").toString("base64"),
-			sign: signatureBase64,
-			request_id: record.idempotencyKey,
-		}),
-		signal,
-	});
+		{ requestTimeoutMs: 12_000 },
+	);
 
 	if (!response.ok) {
 		let errorText = "";
@@ -259,6 +265,7 @@ export async function runMdlpOutboxDaemon(
 			const timeoutTimer = setTimeout(() => {
 				controller.abort(new Error(`Превышен лимит ожидания шлюза ЦРПТ (${timeoutMs} мс)`));
 			}, timeoutMs);
+			timeoutTimer.unref();
 
 			try {
 				const result = await transport(record, controller.signal);

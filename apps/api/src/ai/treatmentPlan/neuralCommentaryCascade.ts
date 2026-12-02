@@ -13,6 +13,10 @@ import {
 } from "../../speech/keyPool.js";
 import type { DeterministicClinicalValidationResult } from "./clinicalValidator.js";
 import type { calculateDeterministicFinancialArgumentation } from "./financialArgumentation.js";
+import {
+	prepareAiOutboundGuard,
+	recordAiUsage,
+} from "../privacy/index.js";
 
 export const AI_MODEL_CASCADE: Array<{
 	provider: "groq" | "gemini";
@@ -176,13 +180,22 @@ export async function callLlmJson<T = NeuralTreatmentPlanLlmResponse>(
 	providerInfo: (typeof AI_MODEL_CASCADE)[0],
 	apiKey: string,
 ): Promise<T> {
+	const guard = await prepareAiOutboundGuard({
+		provider: providerInfo.provider,
+		model: providerInfo.model,
+		baseUrl: providerInfo.baseUrl,
+		feature: "treatment_plan_commentary",
+	});
+	const sanitizedSystem = guard.session.sanitizeText(systemPrompt);
+	const sanitizedUser = guard.session.sanitizeText(userPrompt);
+
 	const requestBody = {
 		model: providerInfo.model,
 		temperature: 0.2,
 		response_format: { type: "json_object" },
 		messages: [
-			{ role: "system", content: systemPrompt },
-			{ role: "user", content: userPrompt },
+			{ role: "system", content: sanitizedSystem },
+			{ role: "user", content: sanitizedUser },
 		],
 	};
 
@@ -215,11 +228,29 @@ export async function callLlmJson<T = NeuralTreatmentPlanLlmResponse>(
 		throw new Error("ИИ вернул пустой или некорректный ответ.");
 	}
 
+	let parsedJson: T;
 	try {
-		return JSON.parse(content.trim()) as T;
+		parsedJson = JSON.parse(content.trim()) as T;
 	} catch {
 		const match = content.match(/\{[\s\S]*\}/);
-		if (match?.[0]) return JSON.parse(match[0]) as T;
-		throw new Error("Ответ модели не содержит валидного JSON.");
+		if (match?.[0]) {
+			parsedJson = JSON.parse(match[0]) as T;
+		} else {
+			throw new Error("Ответ модели не содержит валидного JSON.");
+		}
 	}
+
+	await recordAiUsage({
+		organizationId: guard.organizationId,
+		userId: guard.userId,
+		provider: guard.provider,
+		model: providerInfo.model,
+		feature: "treatment_plan_commentary",
+		privacyMode: guard.policy.privacyMode,
+		isByok: guard.isByok,
+		promptTokens: Math.ceil((sanitizedSystem.length + sanitizedUser.length) / 4),
+		completionTokens: Math.ceil(content.length / 4),
+	});
+
+	return guard.session.restoreUnknownValue(parsedJson);
 }

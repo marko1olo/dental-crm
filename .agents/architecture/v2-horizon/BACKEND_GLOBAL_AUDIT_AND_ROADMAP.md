@@ -873,7 +873,7 @@ flowchart TD
 
 ---
 
-#### Волна B5 — ИИ-периметр под 152-ФЗ (`AiPrivacyFirewall`), квотирование и единая шина очередей [Tier 2 / P0-Legal / P1] — 🔒 IN PROGRESS (`Horizon-B5-AiPrivacyFirewallAndOpsQueues`, `18:13 02.12`)
+#### Волна B5 — ИИ-периметр под 152-ФЗ (`AiPrivacyFirewall`), квотирование и единая шина очередей [Tier 2 / P0-Legal / P1] — ✅ DONE (`Horizon-B5-AiPrivacyFirewallAndOpsQueues`, `committing --only in main`, `DDL 0313`)
 - **Связанные дефекты:** `AI 152-FZ Legal Blocker`, `AI Token Quota`, `8 Queue Subsystems`, `0 Circuit Breakers`.
 - **Граница владения файлами:**
   - `apps/api/src/ai/privacy/aiPrivacyFirewall.ts` (новый SSOT), `apps/api/src/ai/router/agentRouterCore.ts`, `apps/api/src/ai/{clinicalModelRouter,visitDraft,treatmentPlanPersonalize,visiograph}.ts`, `apps/api/src/speech/**`
@@ -887,6 +887,9 @@ flowchart TD
 - **Машинные DoD-гейты волны B5:**
   - Red-Team тест `AiPrivacyFirewall`: на 50 синтетических клинических промптах с ФИО/СНИЛС/телефонами/МКБ-10 **0 байт ПДн** доходит до mock-транспорта Gemini/OpenAI/Groq, при этом врач получает ответ с восстановленным ФИО!
   - Тест Circuit Breaker: 5 подряд ошибок 503 внешнего шлюза переводят контур в `OPEN` (мгновенный fail-fast без удержания PG TX и сокетов).
+- **Факт закрытия B5 (пруфы ПОСЛЕ финальной правки):**
+  - Накачена `0313_b5_ai_privacy_usage_and_ops_queues.sql` на живом PG18 (`check:migration-drift = 0` [`210/3030/49`], `backupSchemaParity 3/3 PASS`), `check:backend-rot = 0`, `check:route-factories = 0` (`opsQueuesRoutes.ts`), `check:doors = 0`, `check:encoding = 0` (`19728`), `check:ratchet -- --no-tighten = 0` (`TOTAL DEBT: 9981`), `tsc` B5-скоупа = `0`.
+  - Живые тесты PG18 + Red-Team + Circuit Breaker: `waveB5AiPrivacyFirewallAndQuota.test.ts` (**`5/5 PASS`**), `waveB5CircuitBreakerAndOpsQueues.test.ts` (**`5/5 PASS`**), `daemons.test.ts` (**`20/20 PASS`**), `sanpinAndInventory.test.ts` (**`17/17 PASS`**), транспорты (`sms`+`whatsapp`+`max`+`telegram`, **`32/32 PASS`**).
 
 ---
 

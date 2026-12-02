@@ -16,6 +16,10 @@ import {
 	buildTreatmentPlanPrompt,
 	callLlmJson,
 } from "./neuralCommentaryCascade.js";
+import {
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+} from "../privacy/index.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("aiTreatmentPlanSuite");
@@ -324,6 +328,12 @@ export async function validateAndCommentTreatmentPlan(
 				return treatmentPlanValidateAndCommentResponseSchema.parse(responseObj);
 			}
 		} catch (llmError) {
+			if (
+				llmError instanceof AiPrivacyBlockedError ||
+				llmError instanceof AiQuotaExceededError
+			) {
+				throw llmError;
+			}
 			logger.warn(
 				{ err: safeLogError(llmError), provider: cascadeItem.provider, model: cascadeItem.model },
 				"TreatmentPlan AI Validator Cascade Error",

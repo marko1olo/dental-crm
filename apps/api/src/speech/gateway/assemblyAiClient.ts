@@ -312,6 +312,8 @@ export async function transcribeAssemblyAi(input: {
 					{
 						headers: { Authorization: input.apiKey },
 					},
+					undefined,
+					{ circuitBreaker: false },
 				);
 				const parsedPayload = (await pollResponse
 					.json()

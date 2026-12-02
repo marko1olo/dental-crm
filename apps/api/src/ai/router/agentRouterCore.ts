@@ -28,6 +28,17 @@ import {
 	parseAllConfiguredApiKeys,
 } from "./keyPoolManager.js";
 import { createApiLogger } from "../../observability/logger.js";
+import {
+	isCircuitBreakerOpenError,
+	outboundCircuitBreakerRegistry,
+} from "../../lib/outboundCircuitBreaker.js";
+import {
+	AiPrivacyBlockedError,
+	type AiPrivacySession,
+	AiQuotaExceededError,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+} from "../privacy/index.js";
 
 const logger = createApiLogger("aiAgentRouterCore");
 import {
@@ -38,11 +49,70 @@ import {
 } from "./modelAdapters.js";
 import { readSseStream } from "./streamParser.js";
 
+function sanitizeMessagesWithPrivacy(
+	messages: AgentRouterChatParams["messages"],
+	session: AiPrivacySession,
+): AgentRouterChatParams["messages"] {
+	if (!session.enabled) return messages;
+	return messages.map((msg) =>
+		typeof msg.content === "string"
+			? { ...msg, content: session.sanitizeText(msg.content) }
+			: msg,
+	);
+}
+
+function restoreResponseWithPrivacy(
+	response: AgentRouterChatResponse,
+	session: AiPrivacySession,
+): AgentRouterChatResponse {
+	if (!session.enabled || session.replacementCount === 0) return response;
+	return {
+		...response,
+		choices: response.choices.map((choice) => ({
+			...choice,
+			message: {
+				...choice.message,
+				content:
+					typeof choice.message.content === "string"
+						? session.restoreText(choice.message.content)
+						: choice.message.content,
+				...(typeof choice.message.reasoning_content === "string"
+					? {
+							reasoning_content: session.restoreText(
+								choice.message.reasoning_content,
+							),
+						}
+					: {}),
+				...(choice.message.tool_calls
+					? {
+							tool_calls: choice.message.tool_calls.map((tc) => ({
+								...tc,
+								function: {
+									...tc.function,
+									arguments: session.restoreText(tc.function.arguments),
+								},
+							})),
+						}
+					: {}),
+			},
+		})),
+	};
+}
+
+function resolveLlmCircuitKey(endpointUrl: string): string {
+	try {
+		return `llm:${new URL(endpointUrl).hostname}`;
+	} catch {
+		return "llm:agentrouter";
+	}
+}
+
 export class AgentRouterClient {
 	private readonly baseUrl: string;
 	private readonly defaultModel: string;
 	private readonly fetchFn: typeof fetch;
 	private readonly keyPool: KeyPoolManager;
+	private readonly hasExplicitApiKeys: boolean;
 
 	constructor(config?: AgentRouterClientConfig) {
 		this.baseUrl = (
@@ -56,10 +126,11 @@ export class AgentRouterClient {
 			process.env.AGENTROUTER_MODEL ||
 			DEFAULT_AGENTROUTER_MODEL;
 
-		const keys =
-			config?.apiKeys && config.apiKeys.length > 0
-				? [...config.apiKeys]
-				: parseAllConfiguredApiKeys();
+		const hasExplicit = Boolean(config?.apiKeys && config.apiKeys.length > 0);
+		this.hasExplicitApiKeys = hasExplicit;
+		const keys = hasExplicit && config?.apiKeys
+			? [...config.apiKeys]
+			: parseAllConfiguredApiKeys();
 
 		this.keyPool = new KeyPoolManager(keys);
 		this.fetchFn = config?.fetchFn || globalThis.fetch;
@@ -109,7 +180,9 @@ export class AgentRouterClient {
 
 		const effectiveKeys = params.apiKey
 			? [params.apiKey]
-			: resolveEffectiveKeys(targetModel, this.keyPool.getKeys());
+			: this.hasExplicitApiKeys
+				? [...this.keyPool.getKeys()]
+				: resolveEffectiveKeys(targetModel, this.keyPool.getKeys());
 
 		const attemptsLimit = params.apiKey ? 1 : Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
@@ -117,6 +190,25 @@ export class AgentRouterClient {
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
+
+		const guard = await prepareAiOutboundGuard({
+			organizationId: params.organizationId,
+			userId: params.userId,
+			provider: params.provider,
+			model: targetModel,
+			baseUrl: effectiveBaseUrl,
+			feature: params.feature,
+			privacyModeOverride: params.privacyMode,
+			isByok: params.isByok || Boolean(params.apiKey),
+		});
+		const sanitizedMessages = sanitizeMessagesWithPrivacy(
+			params.messages,
+			guard.session,
+		);
+		const outboundParams: AgentRouterChatParams = {
+			...params,
+			messages: sanitizedMessages,
+		};
 
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
@@ -152,7 +244,7 @@ export class AgentRouterClient {
 
 			try {
 				const body = JSON.stringify(
-					buildChatPayload(params, this.defaultModel, false),
+					buildChatPayload(outboundParams, this.defaultModel, false),
 				);
 				const endpoint = resolveRequestEndpoint(
 					targetModel,
@@ -160,18 +252,52 @@ export class AgentRouterClient {
 					key,
 					false,
 				);
-				const response = await this.fetchFn(endpoint.url, {
-					method: "POST",
-					headers: endpoint.headers,
-					body,
-					signal: linkedSignal,
-				});
+				const response = await outboundCircuitBreakerRegistry.execute(
+					resolveLlmCircuitKey(endpoint.url),
+					() =>
+						this.fetchFn(endpoint.url, {
+							method: "POST",
+							headers: endpoint.headers,
+							body,
+							signal: linkedSignal,
+						}),
+					{
+						requestTimeoutMs: timeoutMs,
+						signal: linkedSignal,
+						classifyResultFailure: (res) =>
+							res.status >= 500
+								? {
+										failed: true,
+										reason: `HTTP ${res.status}`,
+										statusCode: res.status,
+									}
+								: null,
+					},
+				);
 
 				clearTimeout(timer);
 
 				if (response.ok) {
-					const data = (await response.json()) as AgentRouterChatResponse;
+					const rawData = (await response.json()) as AgentRouterChatResponse;
+					const data = restoreResponseWithPrivacy(rawData, guard.session);
 					if (!params.apiKey) this.keyPool.noteKeySuccess(key);
+					const promptTokens =
+						data.usage?.prompt_tokens ??
+						Math.ceil(body.length / 4);
+					const completionTokens =
+						data.usage?.completion_tokens ??
+						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
+					await recordAiUsage({
+						organizationId: guard.organizationId,
+						userId: guard.userId,
+						provider: guard.provider,
+						model: data.model || targetModel,
+						feature: guard.feature,
+						privacyMode: guard.policy.privacyMode,
+						isByok: guard.isByok,
+						promptTokens,
+						completionTokens,
+					});
 					return data;
 				}
 
@@ -242,7 +368,12 @@ export class AgentRouterClient {
 				);
 			} catch (err: unknown) {
 				clearTimeout(timer);
-				if (err instanceof AgentRouterModelOverloadedError) {
+				if (
+					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AiPrivacyBlockedError ||
+					err instanceof AiQuotaExceededError ||
+					isCircuitBreakerOpenError(err)
+				) {
 					throw err;
 				}
 
@@ -308,7 +439,9 @@ export class AgentRouterClient {
 
 		const effectiveKeys = params.apiKey
 			? [params.apiKey]
-			: resolveEffectiveKeys(targetModel, this.keyPool.getKeys());
+			: this.hasExplicitApiKeys
+				? [...this.keyPool.getKeys()]
+				: resolveEffectiveKeys(targetModel, this.keyPool.getKeys());
 
 		const attemptsLimit = params.apiKey ? 1 : Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
@@ -316,6 +449,25 @@ export class AgentRouterClient {
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
+
+		const guard = await prepareAiOutboundGuard({
+			organizationId: params.organizationId,
+			userId: params.userId,
+			provider: params.provider,
+			model: targetModel,
+			baseUrl: effectiveBaseUrl,
+			feature: params.feature,
+			privacyModeOverride: params.privacyMode,
+			isByok: params.isByok || Boolean(params.apiKey),
+		});
+		const sanitizedMessages = sanitizeMessagesWithPrivacy(
+			params.messages,
+			guard.session,
+		);
+		const outboundParams: AgentRouterChatParams = {
+			...params,
+			messages: sanitizedMessages,
+		};
 
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
@@ -354,7 +506,7 @@ export class AgentRouterClient {
 
 			try {
 				const body = JSON.stringify(
-					buildChatPayload(params, this.defaultModel, true),
+					buildChatPayload(outboundParams, this.defaultModel, true),
 				);
 				const endpoint = resolveRequestEndpoint(
 					targetModel,
@@ -362,12 +514,28 @@ export class AgentRouterClient {
 					key,
 					true,
 				);
-				const response = await this.fetchFn(endpoint.url, {
-					method: "POST",
-					headers: endpoint.headers,
-					body,
-					signal: linkedSignal,
-				});
+				const response = await outboundCircuitBreakerRegistry.execute(
+					resolveLlmCircuitKey(endpoint.url),
+					() =>
+						this.fetchFn(endpoint.url, {
+							method: "POST",
+							headers: endpoint.headers,
+							body,
+							signal: linkedSignal,
+						}),
+					{
+						requestTimeoutMs: timeoutMs,
+						signal: linkedSignal,
+						classifyResultFailure: (res) =>
+							res.status >= 500
+								? {
+										failed: true,
+										reason: `HTTP ${res.status}`,
+										statusCode: res.status,
+									}
+								: null,
+					},
+				);
 
 				clearTimeout(timer);
 
@@ -443,17 +611,90 @@ export class AgentRouterClient {
 					throw new Error("AgentRouter streaming response has no body");
 				}
 
-				const fullResponse = await readSseStream(
+				const streamChunkRestorer = guard.session.createStreamingRestorer();
+				const streamCallbacks: AgentRouterStreamCallbacks = {
+					...(callbacks.onError ? { onError: callbacks.onError } : {}),
+					...(callbacks.onChunk
+						? {
+								onChunk: (chunk: string) => {
+									const restored = streamChunkRestorer.push(chunk);
+									if (restored) callbacks.onChunk?.(restored);
+								},
+							}
+						: {}),
+					...(callbacks.onReasoningChunk
+						? {
+								onReasoningChunk: (chunk: string) => {
+									callbacks.onReasoningChunk?.(guard.session.restoreText(chunk));
+								},
+							}
+						: {}),
+					...(callbacks.onToolCallDelta
+						? {
+								onToolCallDelta: (delta) => {
+									if (delta.function?.arguments) {
+										callbacks.onToolCallDelta?.({
+											...delta,
+											function: {
+												...delta.function,
+												arguments: guard.session.restoreText(
+													delta.function.arguments,
+												),
+											},
+										});
+										return;
+									}
+									callbacks.onToolCallDelta?.(delta);
+								},
+							}
+						: {}),
+				};
+
+				const rawFullResponse = await readSseStream(
 					response.body,
 					targetModel,
-					callbacks,
+					streamCallbacks,
+				);
+				const trailingChunk = streamChunkRestorer.flush();
+				if (trailingChunk) {
+					callbacks.onChunk?.(trailingChunk);
+				}
+				const fullResponse = restoreResponseWithPrivacy(
+					rawFullResponse,
+					guard.session,
 				);
 				if (!params.apiKey) this.keyPool.noteKeySuccess(key);
+				const promptTokens =
+					fullResponse.usage?.prompt_tokens ?? Math.ceil(body.length / 4);
+				const completionTokens =
+					fullResponse.usage?.completion_tokens ??
+					Math.ceil(
+						(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
+					);
+				await recordAiUsage({
+					organizationId: guard.organizationId,
+					userId: guard.userId,
+					provider: guard.provider,
+					model: fullResponse.model || targetModel,
+					feature: guard.feature,
+					privacyMode: guard.policy.privacyMode,
+					isByok: guard.isByok,
+					promptTokens,
+					completionTokens,
+				});
 				callbacks.onComplete?.(fullResponse);
 				return fullResponse;
 			} catch (err: unknown) {
 				clearTimeout(timer);
-				if (err instanceof AgentRouterModelOverloadedError) {
+				if (
+					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AiPrivacyBlockedError ||
+					err instanceof AiQuotaExceededError ||
+					isCircuitBreakerOpenError(err)
+				) {
+					if (isCircuitBreakerOpenError(err)) {
+						callbacks.onError?.(err);
+					}
 					throw err;
 				}
 
