@@ -105,7 +105,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const bootEl = document.querySelector(".boot-state");
 	const bootVisible = bootEl ? isVisible(bootEl) : false;
 	const hasMountedWorkspace = Boolean(document.querySelector("main, .workspace, [role='dialog'], .studio-modal, .auth-hub-card"));
-	const splashMatch = bodyText.match(/Загрузка системы\.\.\.|Загружаем рабочее место|Инициализация DENTE/i);
+	const splashMatch = bodyText.match(/Загрузка системы\.\.\.|Загружаем рабочее место|Загрузка рабочего места|Инициализация DENTE/i);
 	const splashScreenDetected = Boolean(bootVisible || (splashMatch && (!hasMountedWorkspace || bodyText.trim().length < 220)));
 
 	// 1. Top Chrome / Header vertical budget
@@ -138,10 +138,12 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const isEllipsis = style.textOverflow === "ellipsis" && style.overflowX !== "visible";
 		if (el.scrollWidth > el.clientWidth + 2 && (isEllipsis || style.overflowX === "hidden")) {
 			const rect = el.getBoundingClientRect();
+			const insideControl = Boolean(el.closest("button, a[href], [role='button'], [role='tab'], .card button, [class*='card'] button"));
 			clippedTexts.push({
 				text: text.slice(0, 80),
 				scrollWidth: Math.round(el.scrollWidth),
 				clientWidth: Math.round(el.clientWidth),
+				insideControl,
 				rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
 				selector: shortSelector(el),
 			});
@@ -614,6 +616,206 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	// 8. Container/card overflow controls (buttons/badges/links spilling past enclosing card border)
+	const containerOverflowControls = [];
+	const cardAncestorSelector = "section, article, aside, td, th, [class*='card'], [class*='panel'], .rounded-xl, .rounded-2xl, .border";
+	const findBoundedAncestor = (el) => {
+		let cur = el.parentElement;
+		let steps = 0;
+		while (cur && cur !== document.body && steps < 6) {
+			steps++;
+			const st = window.getComputedStyle(cur);
+			if (st.overflowX === "auto" || st.overflowX === "scroll") return null;
+			const rect = cur.getBoundingClientRect();
+			const hasBorder = (parseFloat(st.borderLeftWidth) || 0) >= 0.5 || (parseFloat(st.borderRightWidth) || 0) >= 0.5;
+			const bg = parseRgba(st.backgroundColor);
+			const isCardCandidate = cur.matches(cardAncestorSelector) && (hasBorder || (bg && bg.a >= 0.45));
+			if (isCardCandidate && rect.width >= 90 && rect.height >= 48) {
+				return { el: cur, rect };
+			}
+			cur = cur.parentElement;
+		}
+		return null;
+	};
+	for (const c of visibleControls) {
+		if (c.isFab || containerOverflowControls.length >= 20) continue;
+		const tag = c.el.tagName.toLowerCase();
+		if (tag !== "button" && tag !== "a" && c.el.getAttribute("role") !== "button" && c.el.getAttribute("role") !== "tab") continue;
+		const hostCard = findBoundedAncestor(c.el);
+		if (hostCard && (c.rect.right > hostCard.rect.right + 1 || c.rect.left < hostCard.rect.left - 1)) {
+			containerOverflowControls.push({
+				text: c.text.slice(0, 60) || shortSelector(c.el),
+				controlRight: Math.round(c.rect.right),
+				cardRight: Math.round(hostCard.rect.right),
+				overflowPx: Math.round(Math.max(c.rect.right - hostCard.rect.right, hostCard.rect.left - c.rect.left)),
+				selector: shortSelector(c.el),
+				cardSelector: shortSelector(hostCard.el),
+			});
+		}
+	}
+
+	// 9. Rendered text glyph collisions (Range bounding-box overlaps + card-border text escape)
+	const textCollisions = [];
+	const leafTextBoxes = [];
+	const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+	let textNode;
+	while ((textNode = walker.nextNode()) && leafTextBoxes.length < 320) {
+		const raw = (textNode.textContent || "").replace(/\s+/g, " ").trim();
+		if (raw.length < 2) continue;
+		const parentEl = textNode.parentElement;
+		if (!parentEl || !isVisible(parentEl) || parentEl.closest("svg, script, style, .sr-only")) continue;
+		try {
+			const range = document.createRange();
+			range.selectNodeContents(textNode);
+			const rRect = range.getBoundingClientRect();
+			if (!rRect || rRect.width < 4 || rRect.height < 6 || rRect.bottom <= 0 || rRect.top >= vh) continue;
+			const pStyle = window.getComputedStyle(parentEl);
+			if (pStyle.position === "fixed") continue;
+			const isEllipsisTruncated = pStyle.overflowX === "hidden" && pStyle.textOverflow === "ellipsis";
+			if (isEllipsisTruncated) continue;
+			const hostCard = findBoundedAncestor(parentEl);
+			if (hostCard && rRect.right > hostCard.rect.right + 2 && textCollisions.length < 20) {
+				textCollisions.push({
+					kind: "TEXT_ESCAPES_CARD",
+					first: raw.slice(0, 50),
+					second: shortSelector(hostCard.el),
+					overlapPx: `${Math.round(rRect.right - hostCard.rect.right)}px`,
+				});
+			}
+			leafTextBoxes.push({ text: raw.slice(0, 40), el: parentEl, rect: rRect });
+		} catch {
+			// Ignore collapsed/detached Range nodes in live DOM probe
+		}
+	}
+	for (let i = 0; i < leafTextBoxes.length && textCollisions.length < 20; i++) {
+		const a = leafTextBoxes[i];
+		for (let j = i + 1; j < leafTextBoxes.length && textCollisions.length < 20; j++) {
+			const b = leafTextBoxes[j];
+			if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+			const ox = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+			const oy = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+			if (ox > 4 && oy > 3) {
+				textCollisions.push({
+					kind: "TEXT_OVERLAP",
+					first: a.text,
+					second: b.text,
+					overlapPx: `${Math.round(ox)}x${Math.round(oy)}`,
+				});
+			}
+		}
+	}
+
+	// 10. Excessive / chaotic typography & cramped line height
+	const distinctFontSizes = new Set();
+	const typographyBloat = [];
+	const seenTypoKey = new Set();
+	const leafTypoBlocks = document.querySelectorAll("h1, h2, h3, h4, p, span, label, button, a, td, th");
+	for (const el of leafTypoBlocks) {
+		if (!isVisible(el) || el.closest("svg, .recharts-wrapper")) continue;
+		const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+		if (txt.length < 2) continue;
+		const hasChildTextEl = [...el.children].some((ch) => (ch.textContent || "").trim().length > 0);
+		const st = window.getComputedStyle(el);
+		const fs = parseFloat(st.fontSize || "14");
+		if (!Number.isFinite(fs) || fs <= 0) continue;
+		distinctFontSizes.add(Math.round(fs));
+		if (hasChildTextEl || typographyBloat.length >= 20) continue;
+		const rect = el.getBoundingClientRect();
+		const lh = st.lineHeight === "normal" ? fs * 1.25 : parseFloat(st.lineHeight || `${fs * 1.25}`);
+		const isMicroBadge = el.matches(".sr-only, sup, sub, [data-badge-dot]");
+		const isInteractiveButton = el.matches("button, a, [role='button'], [role='tab'], input") || Boolean(el.closest("button, a, [role='button'], [role='tab']"));
+		const isKpiOrMainH1 = el.matches("h1, .dente-money, [class*='kpi'], [data-testid*='kpi']") || el.closest("[class*='kpi']");
+		let reason = null;
+		if (!isMicroBadge && fs < 10.5) reason = "MICRO_FONT";
+		else if (!isInteractiveButton && st.whiteSpace !== "nowrap" && Number.isFinite(lh) && rect.height > fs * 1.9 && lh / fs < 1.12) reason = "CRAMPED_LINE_HEIGHT";
+		else if (!isKpiOrMainH1 && fs >= 26 && el.closest("[class*='card'], section, article")) reason = "OVERSIZED_CARD_FONT";
+		if (reason) {
+			const k = `${reason}:${shortSelector(el)}`;
+			if (!seenTypoKey.has(k)) {
+				seenTypoKey.add(k);
+				typographyBloat.push({
+					reason,
+					text: txt.slice(0, 50),
+					fontSize: Number(fs.toFixed(1)),
+					lineHeightRatio: Number((lh / fs).toFixed(2)),
+					selector: shortSelector(el),
+				});
+			}
+		}
+	}
+	if (distinctFontSizes.size > 9 && typographyBloat.length < 20) {
+		typographyBloat.push({
+			reason: "FONT_SIZE_CHAOS",
+			text: `${distinctFontSizes.size} distinct font sizes on screen`,
+			fontSize: Math.max(...distinctFontSizes),
+			lineHeightRatio: 1,
+			selector: "body",
+		});
+	}
+
+	// 11. Card style bloat (nested border soup >= 4 deep or >= 4 competing saturated tile hues in one card)
+	const styleBloat = [];
+	const hueBucket = (rgb) => {
+		const r = rgb.r / 255, g = rgb.g / 255, b = rgb.b / 255;
+		const max = Math.max(r, g, b), min = Math.min(r, g, b);
+		const d = max - min;
+		if (d < 0.08) return null;
+		const l = (max + min) / 2;
+		const sat = d / (1 - Math.abs(2 * l - 1) || 1);
+		if (sat < 0.35) return null;
+		let h = 0;
+		if (max === r) h = ((g - b) / d) % 6;
+		else if (max === g) h = (b - r) / d + 2;
+		else h = (r - g) / d + 4;
+		const deg = Math.round(((h * 60) + 360) % 360);
+		if (deg >= 145 && deg <= 190) return null; // Allow canonical brand teal/emerald accent
+		return Math.floor(deg / 30);
+	};
+	const cardRoots = [...document.querySelectorAll("section, article, [class*='card'], [class*='panel'], .rounded-2xl")].filter((el) => {
+		if (!isVisible(el)) return false;
+		const r = el.getBoundingClientRect();
+		return r.width >= 160 && r.width <= vw * 0.85 && r.height >= 80;
+	});
+	for (const card of cardRoots.slice(0, 30)) {
+		if (styleBloat.length >= 15) break;
+		const hueBuckets = new Set();
+		let maxBorderNest = 0;
+		const innerEls = card.querySelectorAll("div, button, a, span");
+		for (const inner of innerEls) {
+			if (!isVisible(inner)) continue;
+			const st = window.getComputedStyle(inner);
+			const bg = parseRgba(st.backgroundColor);
+			if (bg && bg.a >= 0.45) {
+				const hb = hueBucket(bg);
+				if (hb !== null) hueBuckets.add(hb);
+			}
+			const hasBorder = (parseFloat(st.borderTopWidth) || 0) >= 0.5 && parseFloat(st.borderRadius || "0") >= 6;
+			if (hasBorder) {
+				let depth = 0;
+				let cur = inner;
+				while (cur && cur !== card && depth < 6) {
+					const cst = window.getComputedStyle(cur);
+					if ((parseFloat(cst.borderTopWidth) || 0) >= 0.5 && parseFloat(cst.borderRadius || "0") >= 6) depth++;
+					cur = cur.parentElement;
+				}
+				if (depth > maxBorderNest) maxBorderNest = depth;
+			}
+		}
+		if (hueBuckets.size >= 4) {
+			styleBloat.push({
+				reason: "RAINBOW_CONFETTI_CARDS",
+				details: `${hueBuckets.size} saturated hues inside one card`,
+				selector: shortSelector(card),
+			});
+		} else if (maxBorderNest >= 4) {
+			styleBloat.push({
+				reason: "NESTED_BORDER_SOUP",
+				details: `nested bordered depth ${maxBorderNest}`,
+				selector: shortSelector(card),
+			});
+		}
+	}
+
 	return {
 		viewport: { width: vw, height: vh, isMobile },
 		theme,
@@ -632,6 +834,15 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		duplicateCloseButtonsCount,
 		viewportClippedControlsCount: viewportClippedControls.length,
 		viewportClippedControls,
+		containerOverflowControlsCount: containerOverflowControls.length,
+		containerOverflowControls,
+		textCollisionsCount: textCollisions.length,
+		textCollisions,
+		distinctFontSizesCount: distinctFontSizes.size,
+		typographyBloatCount: typographyBloat.length,
+		typographyBloat,
+		styleBloatCount: styleBloat.length,
+		styleBloat,
 		iconButtonsMissingLabelCount: iconButtonsMissingLabel.length,
 		iconButtonsMissingLabel,
 		lowContrastControlsCount: lowContrastControls.length,

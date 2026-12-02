@@ -292,8 +292,8 @@ export const FAILURE_MANIFESTOS = {
 			"Запрещено зашивать hex-цвета (#ffffff, #000000) по месту использования в компонентах! Все цвета объявляются через токены тем.",
 		remediationSteps: [
 			"1. Найди неизвестное имя переменной в логе проверки.",
-			"2. Объяви токен в канонической палитре apps/web/src/styles/dente-redesign.css для всех тем (:root, dark, night).",
-			"3. Либо добавь токен-алиас в apps/web/src/styles/token-aliases.css.",
+			"2. Объяви токен в каноническом SSOT apps/web/src/styles/layers/01-tokens.css для всех тем (:root, light, dark, night).",
+			"3. Либо добавь семантический алиас в :root того же файла 01-tokens.css.",
 			"4. Запусти: npm run check:css-tokens — до подтверждения 100% разрешения токенов.",
 		],
 	},

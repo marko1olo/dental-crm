@@ -8,7 +8,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluateDomXrayReport, formatDomXrayBlockers } from "../lib/ui-xray-rules.mjs";
+import { SCREEN_TARGETS } from "../../.agents/skills/visual-audit-pipeline/scripts/screen-targets.mjs";
+import { evaluateDomXrayReport, formatDomXrayBlockers, resolveXrayTargets } from "../lib/ui-xray-rules.mjs";
 
 function makeCleanMetrics() {
 	return {
@@ -163,4 +164,80 @@ test("evaluateDomXrayReport catches occluded bottom-sheet over nav, toast over C
 	for (const expected of ["MODAL_OCCLUDED_BY_NAV", "TOAST_COVERING_CTA", "ALL_CAPS_UI_TEXT", "DUPLICATE_CARD_CODE"]) {
 		assert.ok(codes.has(expected), `Missing live screenshot rot blocker ${expected}`);
 	}
+});
+
+test("evaluateDomXrayReport catches container overflow buttons, text collisions, clipped spans inside buttons, typography bloat, and card style confetti", () => {
+	const styleCancer = {
+		...makeCleanMetrics(),
+		containerOverflowControlsCount: 1,
+		containerOverflowControls: [
+			{
+				text: "Управление семейным кошельком",
+				controlRight: 940,
+				cardRight: 890,
+				overflowPx: 50,
+				selector: "button.family-wallet-btn",
+				cardSelector: "div.rounded-xl",
+			},
+		],
+		textCollisionsCount: 1,
+		textCollisions: [
+			{
+				kind: "TEXT_OVERLAP",
+				first: "Иванова Мария",
+				second: "+7 916 442-18-90",
+				overlapPx: "24x8",
+			},
+		],
+		clippedTextsCount: 1,
+		clippedTexts: [
+			{
+				text: "Подтверждение",
+				scrollWidth: 128,
+				clientWidth: 92,
+				insideControl: true,
+				selector: "span.font-medium",
+			},
+		],
+		typographyBloatCount: 2,
+		typographyBloat: [
+			{ reason: "CRAMPED_LINE_HEIGHT", text: "Описание тарифа", fontSize: 14, lineHeightRatio: 1.02, selector: "p.desc" },
+			{ reason: "FONT_SIZE_CHAOS", text: "11 distinct font sizes on screen", fontSize: 28, lineHeightRatio: 1, selector: "body" },
+		],
+		styleBloatCount: 1,
+		styleBloat: [
+			{
+				reason: "RAINBOW_CONFETTI_CARDS",
+				details: "6 saturated hues inside one card",
+				selector: "div.quick-templates-card",
+			},
+		],
+	};
+
+	const r = evaluateDomXrayReport(styleCancer, { state: "pc_light" });
+	assert.equal(r.passed, false);
+	const codes = new Set(r.blockers.map((b) => b.code));
+	for (const expected of [
+		"CONTAINER_OVERFLOW_CONTROLS",
+		"TEXT_COLLISION_OVERLAP",
+		"VIEWPORT_CLIPPED_CONTROLS",
+		"TYPOGRAPHY_BLOAT",
+		"STYLE_BLOAT_CARDS",
+	]) {
+		assert.ok(codes.has(expected), `Missing style/text-cancer blocker ${expected}`);
+	}
+});
+
+test("resolveXrayTargets defaults to ALL operational screens/overlays/modals/portals (never limited to 5 or 9)", () => {
+	const defaultTargets = resolveXrayTargets(SCREEN_TARGETS, []);
+	const groups = new Set(defaultTargets.map((t) => t.group));
+	assert.ok(defaultTargets.length >= 60, `Expected ALL >=60 operational screens, got ${defaultTargets.length}`);
+	for (const g of ["views", "overlays", "modals", "portals"]) {
+		assert.ok(groups.has(g), `Default X-Ray sweep must include group "${g}"`);
+	}
+	const ids = new Set(defaultTargets.map((t) => t.id));
+	assert.ok(ids.has("004"), "Default sweep must include 004 VisitView");
+	assert.ok(ids.has("021"), "Default sweep must cover all views beyond the first 5/10");
+	assert.equal(resolveXrayTargets(SCREEN_TARGETS, ["--all"]).length, SCREEN_TARGETS.length);
+	assert.equal(resolveXrayTargets(SCREEN_TARGETS, ["--quick"]).length, 10);
 });

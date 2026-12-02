@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 
 /*
  * ПЕРЕВОДЫ СТРОК НОРМАЛИЗУЮТСЯ ПРИ ЧТЕНИИ, И БЕЗ ЭТОГО СТРАЖ — МОНЕТКА.
@@ -22,42 +23,68 @@ function readSource(relativePath) {
 	return readFileSync(relativePath, "utf8").replace(/\r\n/g, "\n");
 }
 
+function readDirectorySources(dirPath) {
+	const chunks = [];
+	for (const entry of readdirSync(dirPath)) {
+		const fullPath = path.join(dirPath, entry);
+		const stat = statSync(fullPath);
+		if (stat.isDirectory()) {
+			if (entry === "__tests__" || entry === "tests") continue;
+			chunks.push(readDirectorySources(fullPath));
+		} else if (/\.(?:ts|tsx)$/.test(entry) && !/\.test\.(?:ts|tsx)$/.test(entry)) {
+			chunks.push(readSource(fullPath));
+		}
+	}
+	return chunks.join("\n");
+}
+
 const appSource = [
 	readSource("apps/web/src/App.tsx"),
+	readSource("apps/web/src/appModules/AppNavigationShell.tsx"),
 	readSource("apps/web/src/components/appLayout/AppSidebar.tsx"),
 	readSource("apps/web/src/components/appLayout/AppTopBar.tsx"),
 	readSource("apps/web/src/components/appLayout/AppViewRouter.tsx"),
+	readDirectorySources("apps/web/src/components/appLayout/viewRouterModules"),
+	readSource("apps/web/src/components/appLayout/topBarModules/TopBarContinuitySection.tsx"),
 	readSource("apps/web/src/hooks/domains/useNavigationRouter.ts"),
 ].join("\n");
-const financeViewSource = readSource("apps/web/src/FinanceView.tsx");
+const financeViewSource = readDirectorySources("apps/web/src/views/financeView");
 const scheduleViewSource = readSource("apps/web/src/ScheduleView.tsx");
 const settingsViewSource = readSource("apps/web/src/SettingsView.tsx");
 const shellSource = [
 	readSource("apps/web/src/workspaceShell.tsx"),
 	readSource("apps/web/src/workspaceShellModules/WorkspaceTopBar.tsx"),
 	readSource("apps/web/src/workspaceShellModules/WorkspaceSidebar.tsx"),
+	readSource("apps/web/src/workspaceShellModules/SidebarNavList.tsx"),
+	readSource("apps/web/src/workspaceShellModules/sidebarNavigationData.ts"),
 	readSource("apps/web/src/workspaceShellModules/topBarModules/WorkspaceTopBarStatusAndSearch.tsx"),
 	readSource("apps/web/src/workspaceShellModules/topBarModules/WorkspaceTopBarActions.tsx"),
 	readSource("apps/web/src/workspaceShellModules/types.ts"),
 	readSource("apps/web/src/utils/routeUtils.ts"),
 ].join("\n");
-const continuityStripSource = readSource(
-	"apps/web/src/workspaceContinuityStrip.tsx",
-);
+const continuityStripSource = [
+	readSource("apps/web/src/workspaceContinuityStrip.tsx"),
+	readSource("apps/web/src/components/appLayout/topBarModules/TopBarContinuitySection.tsx"),
+].join("\n");
 const routeErrorBoundarySource = readSource(
 	"apps/web/src/workspaceRouteErrorBoundary.tsx",
 );
-const preloadSource = readSource("apps/web/src/workspacePreload.ts");
+const preloadSource = [
+	readSource("apps/web/src/workspacePreload.ts"),
+	readDirectorySources("apps/web/src/workspacePreloadModules"),
+].join("\n");
 const cssSource = [
-	readSource("apps/web/src/styles/main.css"),
+	readSource("apps/web/src/styles/index.css"),
+	readSource("apps/web/src/styles/layers/01-tokens.css"),
+	readSource("apps/web/src/styles/layers/02-base.css"),
 	readSource("apps/web/src/styles/base.css"),
+	readSource("apps/web/src/styles/main.css"),
 	readSource("apps/web/src/styles/dente-redesign.css"),
 	readSource("apps/web/src/styles/modules/app-shell.css"),
 	readSource("apps/web/src/styles/modules/workspace-continuity.css"),
 	readSource("apps/web/src/styles/modules/legacy-shell.css"),
 	readSource("apps/web/src/styles/modules/responsive-860.css"),
 	readSource("apps/web/src/styles/low-spec-hardware.css"),
-	readSource("apps/web/src/styles/modules/dente/tokens.css"),
 	readSource("apps/web/src/styles/modules/dente/topbar.css"),
 	readSource("apps/web/src/styles/modules/dente/sidebar.css"),
 	readSource("apps/web/src/styles/modules/dente/responsive-nav.css"),
@@ -75,11 +102,9 @@ function forbidIn(source, snippet, message) {
 	if (source.includes(snippet)) missing.push(message);
 }
 
-requireIn(
-	appSource,
-	'from "./workspaceShell"',
-	"App.tsx must import workspace shell boundaries",
-);
+if (!/from ["'](?:\.\.?\/)+workspaceShell["']/.test(appSource)) {
+	missing.push("App shell must import workspace shell boundaries");
+}
 requireIn(
 	appSource,
 	'from "./workspacePreload"',
@@ -153,32 +178,32 @@ requireIn(
 );
 requireIn(
 	preloadSource,
-	'schedule: () => import("./ScheduleView")',
+	'schedule: () => import("../ScheduleView")',
 	"Workspace preload helper must preload ScheduleView on navigation intent",
 );
 requireIn(
 	preloadSource,
-	'patients: () => import("./PatientsView")',
+	'patients: () => import("../PatientsView")',
 	"Workspace preload helper must preload PatientsView on navigation intent",
 );
 requireIn(
 	preloadSource,
-	'documents: () => import("./DocumentsView")',
+	'documents: () => import("../DocumentsView")',
 	"Workspace preload helper must preload DocumentsView on navigation intent",
 );
 requireIn(
 	preloadSource,
-	'finance: () => import("./FinanceView")',
+	'finance: () => import("../views/financeView")',
 	"Workspace preload helper must preload FinanceView on navigation intent",
 );
 requireIn(
 	preloadSource,
-	'communications: () => import("./CommunicationsView")',
+	'communications: () => import("../CommunicationsView")',
 	"Workspace preload helper must preload CommunicationsView on navigation intent",
 );
 requireIn(
 	preloadSource,
-	'settings: () => import("./SettingsView")',
+	'settings: () => import("../SettingsView")',
 	"Workspace preload helper must preload SettingsView on navigation intent",
 );
 requireIn(
@@ -236,11 +261,9 @@ requireIn(
 	"totalPending > 0",
 	"Workspace must show a persistent continuity strip for offline mode, queued visit saves, queued audio, and local-storage risks",
 );
-requireIn(
-	appSource,
-	"<WorkspaceContinuityStrip",
-	"App.tsx must mount the shared continuity strip outside individual routes",
-);
+if (!appSource.includes("<WorkspaceContinuityStrip") && !appSource.includes("<TopBarContinuitySection")) {
+	missing.push("App shell must mount the shared continuity indicator outside individual routes");
+}
 requireIn(
 	continuityStripSource,
 	'className={`workspace-continuity-strip',

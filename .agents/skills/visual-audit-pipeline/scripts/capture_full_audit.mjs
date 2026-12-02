@@ -18,7 +18,7 @@
  */
 
 import crypto from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -42,6 +42,7 @@ function parseArgs(argv) {
 		theme: null,
 		limit: null,
 		dryRun: false,
+		resume: false,
 	};
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
@@ -52,11 +53,27 @@ function parseArgs(argv) {
 		else if (a === "--theme" && argv[i + 1]) opts.theme = argv[++i];
 		else if (a === "--limit" && argv[i + 1]) opts.limit = Number.parseInt(argv[++i], 10);
 		else if (a === "--dry-run") opts.dryRun = true;
+		else if (a === "--resume") opts.resume = true;
 	}
 	return opts;
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function makeUuidV7() {
+	const bytes = crypto.randomBytes(16);
+	const ts = BigInt(Date.now());
+	bytes[0] = Number((ts >> 40n) & 0xffn);
+	bytes[1] = Number((ts >> 32n) & 0xffn);
+	bytes[2] = Number((ts >> 24n) & 0xffn);
+	bytes[3] = Number((ts >> 16n) & 0xffn);
+	bytes[4] = Number((ts >> 8n) & 0xffn);
+	bytes[5] = Number(ts & 0xffn);
+	bytes[6] = (bytes[6] & 0x0f) | 0x70;
+	bytes[8] = (bytes[8] & 0x3f) | 0x80;
+	const hex = bytes.toString("hex");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 const BROWSER_CANDIDATES = [
 	process.env.BROWSER_BIN,
@@ -106,7 +123,10 @@ async function provisionClinic(prefix, withSeedData) {
 
 	const initRes = await fetch(`${API_BASE}/api/auth/setup/init`, {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
+		headers: {
+			"Content-Type": "application/json",
+			"Idempotency-Key": makeUuidV7(),
+		},
 		body: JSON.stringify({
 			clinicName: withSeedData ? "Клиника ДЕНТЕ Премиум" : "Клиника Старт",
 			email,
@@ -126,6 +146,7 @@ async function provisionClinic(prefix, withSeedData) {
 		headers: {
 			"Content-Type": "application/json",
 			"x-dente-clinic-token": initData.clinicToken,
+			"Idempotency-Key": makeUuidV7(),
 		},
 		body: JSON.stringify({ userId: initData.ownerUserId, pinCode: ownerPin }),
 	});
@@ -146,9 +167,10 @@ async function provisionClinic(prefix, withSeedData) {
 	if (withSeedData) {
 		const headers = {
 			"Content-Type": "application/json",
+			Authorization: `Bearer ${auth.staffToken || auth.clinicToken}`,
 			"x-dente-clinic-token": auth.clinicToken,
 			"x-dente-staff-token": auth.staffToken,
-			"Idempotency-Key": crypto.randomUUID(),
+			"Idempotency-Key": makeUuidV7(),
 		};
 
 		// 1. Взрослый пациент с аллергией (для карточки, ЭМК, одонтограммы, кассы)
@@ -159,7 +181,7 @@ async function provisionClinic(prefix, withSeedData) {
 				fullName: "Смирнова Екатерина Васильевна",
 				phone: "+7 (916) 442-18-90",
 				birthDate: "1989-05-14",
-				allergies: "Лидокаин, пенициллины",
+				clinicalSafetyProfile: { allergies: "Лидокаин, пенициллины" },
 			}),
 		});
 		if (p1Res?.ok) {
@@ -170,7 +192,7 @@ async function provisionClinic(prefix, withSeedData) {
 		// 2. Второй пациент (ребёнок) + третий (для списков и очередей)
 		await safeFetch(`${API_BASE}/api/patients`, {
 			method: "POST",
-			headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
+			headers: { ...headers, "Idempotency-Key": makeUuidV7() },
 			body: JSON.stringify({
 				fullName: "Волков Артём Дмитриевич",
 				phone: "+7 (926) 771-03-45",
@@ -185,7 +207,7 @@ async function provisionClinic(prefix, withSeedData) {
 			const end = new Date(start.getTime() + 60 * 60 * 1000);
 			await safeFetch(`${API_BASE}/api/appointments`, {
 				method: "POST",
-				headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
+				headers: { ...headers, "Idempotency-Key": makeUuidV7() },
 				body: JSON.stringify({
 					patientId: auth.patientId,
 					doctorUserId: auth.ownerUserId,
@@ -295,15 +317,94 @@ async function main() {
 	const emptyAuth = hasEmptyTargets ? await provisionClinic("audit-empty", false) : null;
 
 	const browser = await launchBrowser();
-	const manifest = [];
+	const manifestPath = path.join(roundDir, "capture_manifest.json");
+	const manifestByBaseName = new Map();
+	if (opts.resume && existsSync(manifestPath)) {
+		try {
+			const prev = JSON.parse(readFileSync(manifestPath, "utf8"));
+			for (const item of prev?.items || []) {
+				if (item?.baseName) manifestByBaseName.set(item.baseName, item);
+			}
+		} catch {
+			// Ignore malformed previous manifest
+		}
+	}
 	const md5Registry = new Map();
-	let blankCount = 0;
-	let duplicateCount = 0;
+	for (const item of manifestByBaseName.values()) {
+		if (item?.md5 && !item.isBlank) md5Registry.set(item.md5, item.baseName);
+	}
 	let failedCount = 0;
 
+	const writeManifestSnapshot = () => {
+		const items = [...manifestByBaseName.values()].sort((a, b) => a.baseName.localeCompare(b.baseName));
+		const blankCount = items.filter((i) => i.isBlank).length;
+		const duplicateCount = items.filter((i) => Boolean(i.duplicateOf)).length;
+		writeFileSync(
+			manifestPath,
+			JSON.stringify({
+				round: opts.round,
+				capturedAt: new Date().toISOString(),
+				total: items.length,
+				blankCount,
+				duplicateCount,
+				failedCount,
+				items,
+			}, null, 2),
+			"utf8",
+		);
+		return { total: items.length, blankCount, duplicateCount };
+	};
+
+	const contextPool = new Map();
+	const getOrCreateContext = async (authKey, vpKey, vp, theme) => {
+		const poolKey = `${authKey}_${vpKey}_${theme}`;
+		let ctx = contextPool.get(poolKey);
+		if (!ctx) {
+			ctx = await browser.newContext({
+				viewport: { width: vp.width, height: vp.height },
+				deviceScaleFactor: vp.deviceScaleFactor,
+				isMobile: vp.mobile,
+				hasTouch: vp.mobile,
+				colorScheme: theme,
+			});
+			contextPool.set(poolKey, ctx);
+		}
+		return ctx;
+	};
+
 	try {
+		// Warm up Vite dev server & initial module graph in reusable desktop/light context
+		if (seededAuth) {
+			const warmCtx = await getOrCreateContext("seeded", "desktop", VIEWPORTS.desktop, "light");
+			const warmPage = await warmCtx.newPage();
+			try {
+				await warmPage.addInitScript(({ cToken, sToken, pId }) => {
+					localStorage.setItem("dente_clinic_token", cToken);
+					localStorage.setItem("dente_staff_token", sToken);
+					localStorage.setItem("dente_theme_mode", "light");
+					localStorage.setItem("dente_workspace_perspective", "owner");
+					localStorage.setItem("dente_user_role", "owner");
+					localStorage.setItem("dental-crm:onboarding:v1", JSON.stringify({ dismissed: true, step: "done" }));
+					localStorage.setItem("dental-crm:web-ui-preferences:v1", JSON.stringify({
+						version: 1,
+						uiLanguage: "ru",
+						selectedWorkspaceRole: "owner",
+						selectedSpecialty: "therapist",
+						selectedPatientId: pId,
+						onboardingDismissed: true,
+					}));
+				}, { cToken: seededAuth.clinicToken, sToken: seededAuth.staffToken, pId: seededAuth.patientId });
+				await warmPage.goto(`${APP_BASE}/#shift`, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
+				await warmPage.waitForSelector("section.workspace, main", { timeout: 25000 }).catch(() => {});
+				await wait(500);
+			} finally {
+				await warmPage.close();
+			}
+		}
+
 		for (const target of targets) {
 			const auth = target.group === "empty" ? emptyAuth : seededAuth;
+			const authKey = target.group === "empty" ? "empty" : target.group === "portals" ? "portals" : "seeded";
 			if (target.requiresPatientId && !auth?.patientId) {
 				console.warn(`⚠️ Skip ${target.id} (${target.component}): patientId missing`);
 				continue;
@@ -319,151 +420,190 @@ async function main() {
 					const pngPath = path.join(shotsDir, `${baseName}.png`);
 					const metricsPath = path.join(shotsDir, `${baseName}.metrics.json`);
 
-					const context = await browser.newContext({
-						viewport: { width: vp.width, height: vp.height },
-						deviceScaleFactor: vp.deviceScaleFactor,
-						isMobile: vp.mobile,
-						hasTouch: vp.mobile,
-						colorScheme: theme,
-					});
-					const page = await context.newPage();
-
-					const consoleErrors = [];
-					const pageErrors = [];
-					const apiErrors = [];
-					page.on("console", (msg) => {
-						if (msg.type() === "error") consoleErrors.push(msg.text().slice(0, 240));
-					});
-					page.on("pageerror", (err) => {
-						pageErrors.push(String(err).slice(0, 240));
-					});
-					page.on("response", (res) => {
-						if (res.status() >= 400 && !res.url().includes("favicon")) {
-							apiErrors.push(`${res.status()} ${res.url()}`);
+					if (opts.resume && existsSync(pngPath) && existsSync(metricsPath) && statSync(pngPath).size >= MIN_PNG_BYTES) {
+						try {
+							const existingMetrics = JSON.parse(readFileSync(metricsPath, "utf8"));
+							if (!existingMetrics.isBlank && !existingMetrics.dom?.splashScreenDetected) {
+								manifestByBaseName.set(baseName, {
+									baseName,
+									targetId: target.id,
+									domain: target.domain,
+									component: target.component,
+									viewportKey: vpKey,
+									theme,
+									bytes: existingMetrics.bytes,
+									md5: existingMetrics.md5,
+									isBlank: false,
+									duplicateOf: existingMetrics.duplicateOf || null,
+									overflowPx: existingMetrics.dom?.horizontalOverflowPx ?? 0,
+									clippedCount: existingMetrics.dom?.clippedTextsCount ?? 0,
+									undersizedCount: existingMetrics.dom?.undersizedTargetsCount ?? 0,
+									primaryCtas: existingMetrics.dom?.primaryCtaCount ?? 0,
+									allCapsCount: existingMetrics.dom?.allCapsViolationsCount ?? 0,
+									whiteBlobs: existingMetrics.dom?.darkModeWhiteBlobsCount ?? 0,
+								});
+								process.stdout.write(`⏭️ RESUMED ${baseName}.png\n`);
+								continue;
+							}
+						} catch {
+							// Re-capture if metrics unreadable
 						}
-					});
+					}
 
-					try {
-						if (target.group !== "portals") {
-							await page.addInitScript(({ cToken, sToken, pId, thm }) => {
-								localStorage.setItem("dente_clinic_token", cToken);
-								localStorage.setItem("dente_staff_token", sToken);
-								localStorage.setItem("dente_theme_mode", thm);
-								localStorage.setItem("dente_workspace_perspective", "owner");
-								localStorage.setItem("dente_user_role", "owner");
-								localStorage.setItem("dental-crm:onboarding:v1", JSON.stringify({ dismissed: true, step: "done" }));
-								localStorage.setItem("dental-crm:web-ui-preferences:v1", JSON.stringify({
-									version: 1,
-									uiLanguage: "ru",
-									selectedWorkspaceRole: "owner",
-									selectedSpecialty: "therapist",
-									selectedPatientId: pId,
-									onboardingDismissed: true,
-								}));
-							}, {
-								cToken: auth.clinicToken,
-								sToken: auth.staffToken,
-								pId: auth.patientId,
-								thm: theme,
+					const context = await getOrCreateContext(authKey, vpKey, vp, theme);
+					let captured = false;
+					let lastErr = null;
+					for (let attempt = 1; attempt <= 2 && !captured; attempt++) {
+						const page = await context.newPage();
+
+						const consoleErrors = [];
+						const pageErrors = [];
+						const apiErrors = [];
+						page.on("console", (msg) => {
+							if (msg.type() === "error") consoleErrors.push(msg.text().slice(0, 240));
+						});
+						page.on("pageerror", (err) => {
+							pageErrors.push(String(err).slice(0, 240));
+						});
+						page.on("response", (res) => {
+							if (res.status() >= 400 && !res.url().includes("favicon")) {
+								apiErrors.push(`${res.status()} ${res.url()}`);
+							}
+						});
+
+						try {
+							if (target.group !== "portals") {
+								await page.addInitScript(({ cToken, sToken, pId, thm }) => {
+									localStorage.setItem("dente_clinic_token", cToken);
+									localStorage.setItem("dente_staff_token", sToken);
+									localStorage.setItem("dente_theme_mode", thm);
+									localStorage.setItem("dente_workspace_perspective", "owner");
+									localStorage.setItem("dente_user_role", "owner");
+									localStorage.setItem("dental-crm:onboarding:v1", JSON.stringify({ dismissed: true, step: "done" }));
+									localStorage.setItem("dental-crm:web-ui-preferences:v1", JSON.stringify({
+										version: 1,
+										uiLanguage: "ru",
+										selectedWorkspaceRole: "owner",
+										selectedSpecialty: "therapist",
+										selectedPatientId: pId,
+										onboardingDismissed: true,
+									}));
+								}, {
+									cToken: auth.clinicToken,
+									sToken: auth.staffToken,
+									pId: auth.patientId,
+									thm: theme,
+								});
+							}
+
+							const url = buildTargetUrl(target, auth);
+							await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
+							await page.waitForFunction(() => {
+								const boot = document.querySelector(".boot-state, .boot-screen, .app-loading-state");
+								const visibleBoot = boot && window.getComputedStyle(boot).display !== "none";
+								const content = document.querySelector("section.workspace, main, [role='dialog'], .auth-hub-card");
+								if (!content) return false;
+								const txt = (content.innerText || "").trim();
+								return !visibleBoot && txt.length > 15 && !/(Загрузка системы|Загрузка клинического|Загрузка рабочего места|Подготовка модулей|Открытие модуля|Сервер отвечает дольше обычного)/i.test(txt);
+							}, null, { timeout: 22000 }).catch((err) => {
+								console.warn(`[capture] Hydration wait fallback for ${target.id} (${vpKey}/${theme}): ${err?.message || err}`);
 							});
+							if (target.waitFor) {
+								await waitForOptionalSelector(page, target.waitFor, 3000);
+							}
+							await wait(500);
+							await applyTheme(page, theme);
+							await runTrigger(page, target.trigger);
+							await page.evaluate(async () => {
+								if (document.fonts?.ready) await document.fonts.ready;
+								await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+							});
+							await wait(350);
+
+							const buffer = await page.screenshot({ fullPage: false });
+							writeFileSync(pngPath, buffer);
+
+							const md5 = crypto.createHash("md5").update(buffer).digest("hex");
+							const isBlank = buffer.length < MIN_PNG_BYTES;
+							const duplicateOf = md5Registry.get(md5) || null;
+							if (!duplicateOf && !isBlank) md5Registry.set(md5, baseName);
+
+							const domMetrics = await page.evaluate(runDomXrayProbeInPage, {
+								isMobile: vp.mobile,
+								theme,
+							});
+
+							const fullMetrics = {
+								targetId: target.id,
+								group: target.group,
+								domain: target.domain,
+								component: target.component,
+								title: target.title,
+								url,
+								viewportKey: vpKey,
+								theme,
+								screenshotFile: `${baseName}.png`,
+								bytes: buffer.length,
+								md5,
+								isBlank,
+								duplicateOf,
+								files: target.files,
+								consoleErrors: consoleErrors.slice(0, 10),
+								pageErrors: pageErrors.slice(0, 10),
+								apiErrors: apiErrors.slice(0, 10),
+								dom: domMetrics,
+							};
+							writeFileSync(metricsPath, JSON.stringify(fullMetrics, null, 2), "utf8");
+
+							manifestByBaseName.set(baseName, {
+								baseName,
+								targetId: target.id,
+								domain: target.domain,
+								component: target.component,
+								viewportKey: vpKey,
+								theme,
+								bytes: buffer.length,
+								md5,
+								isBlank,
+								duplicateOf,
+								overflowPx: domMetrics.horizontalOverflowPx,
+								clippedCount: domMetrics.clippedTextsCount,
+								undersizedCount: domMetrics.undersizedTargetsCount,
+								primaryCtas: domMetrics.primaryCtaCount,
+								allCapsCount: domMetrics.allCapsViolationsCount,
+								whiteBlobs: domMetrics.darkModeWhiteBlobsCount,
+							});
+							writeManifestSnapshot();
+
+							const statusIcon = isBlank ? "❌ BLANK" : duplicateOf ? "⚠️ DUP" : "✅";
+							process.stdout.write(`${statusIcon} ${baseName}.png (${(buffer.length / 1024).toFixed(1)}KB | ovf:${domMetrics.horizontalOverflowPx}px | clip:${domMetrics.clippedTextsCount} | small:${domMetrics.undersizedTargetsCount})\n`);
+							captured = true;
+						} catch (err) {
+							lastErr = err;
+							const transient = /Execution context was destroyed|Timeout|net::ERR_ABORTED/i.test(String(err?.message || err));
+							if (attempt < 2 && transient) {
+								process.stderr.write(`↻ RETRY ${baseName} (attempt ${attempt}): ${err.message}\n`);
+							}
+						} finally {
+							await page.close().catch(() => {});
 						}
-
-						const url = buildTargetUrl(target, auth);
-						await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
-						if (target.waitFor) {
-							await waitForOptionalSelector(page, target.waitFor, 10000);
-						}
-						await wait(900);
-						await applyTheme(page, theme);
-						await runTrigger(page, target.trigger);
-						await wait(400);
-
-						const buffer = await page.screenshot({ fullPage: false });
-						writeFileSync(pngPath, buffer);
-
-						const md5 = crypto.createHash("md5").update(buffer).digest("hex");
-						const isBlank = buffer.length < MIN_PNG_BYTES;
-						const duplicateOf = md5Registry.get(md5) || null;
-						if (!duplicateOf) md5Registry.set(md5, baseName);
-						if (isBlank) blankCount++;
-						if (duplicateOf) duplicateCount++;
-
-						const domMetrics = await page.evaluate(runDomXrayProbeInPage, {
-							isMobile: vp.mobile,
-							theme,
-						});
-
-						const fullMetrics = {
-							targetId: target.id,
-							group: target.group,
-							domain: target.domain,
-							component: target.component,
-							title: target.title,
-							url,
-							viewportKey: vpKey,
-							theme,
-							screenshotFile: `${baseName}.png`,
-							bytes: buffer.length,
-							md5,
-							isBlank,
-							duplicateOf,
-							files: target.files,
-							consoleErrors: consoleErrors.slice(0, 10),
-							pageErrors: pageErrors.slice(0, 10),
-							apiErrors: apiErrors.slice(0, 10),
-							dom: domMetrics,
-						};
-						writeFileSync(metricsPath, JSON.stringify(fullMetrics, null, 2), "utf8");
-
-						manifest.push({
-							baseName,
-							targetId: target.id,
-							domain: target.domain,
-							component: target.component,
-							viewportKey: vpKey,
-							theme,
-							bytes: buffer.length,
-							md5,
-							isBlank,
-							duplicateOf,
-							overflowPx: domMetrics.horizontalOverflowPx,
-							clippedCount: domMetrics.clippedTextsCount,
-							undersizedCount: domMetrics.undersizedTargetsCount,
-							primaryCtas: domMetrics.primaryCtaCount,
-							allCapsCount: domMetrics.allCapsViolationsCount,
-							whiteBlobs: domMetrics.darkModeWhiteBlobsCount,
-						});
-
-						const statusIcon = isBlank ? "❌ BLANK" : duplicateOf ? "⚠️ DUP" : "✅";
-						process.stdout.write(`${statusIcon} ${baseName}.png (${(buffer.length / 1024).toFixed(1)}KB | ovf:${domMetrics.horizontalOverflowPx}px | clip:${domMetrics.clippedTextsCount} | small:${domMetrics.undersizedTargetsCount})\n`);
-					} catch (err) {
+					}
+					if (!captured && lastErr) {
 						failedCount++;
-						process.stderr.write(`❌ FAILED ${baseName}: ${err.message}\n`);
-					} finally {
-						await context.close();
+						process.stderr.write(`❌ FAILED ${baseName}: ${lastErr.message}\n`);
 					}
 				}
 			}
 		}
 	} finally {
+		for (const ctx of contextPool.values()) {
+			await ctx.close().catch(() => {});
+		}
 		await browser.close();
 	}
 
-	writeFileSync(
-		path.join(roundDir, "capture_manifest.json"),
-		JSON.stringify({
-			round: opts.round,
-			capturedAt: new Date().toISOString(),
-			total: manifest.length,
-			blankCount,
-			duplicateCount,
-			failedCount,
-			items: manifest,
-		}, null, 2),
-		"utf8",
-	);
-
-	process.stdout.write(`\n📊 ROUND ${opts.round} CAPTURE COMPLETE: ${manifest.length} shots | blank=${blankCount} | dup=${duplicateCount} | failed=${failedCount}\n`);
+	const finalStats = writeManifestSnapshot();
+	process.stdout.write(`\n📊 ROUND ${opts.round} CAPTURE COMPLETE: ${finalStats.total} shots | blank=${finalStats.blankCount} | dup=${finalStats.duplicateCount} | failed=${failedCount}\n`);
 }
 
 main().catch((err) => {

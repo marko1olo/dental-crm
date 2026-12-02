@@ -778,7 +778,7 @@ export const SCREEN_TARGETS = [
 		trigger: { type: "hotkey", key: "Control+k", waitSelector: "[role='dialog'], [data-testid='omnibar']" },
 		viewports: ["desktop"],
 		themes: ["light", "dark"],
-		files: ["apps/web/src/components/common/Omnibar.tsx"],
+		files: ["apps/web/src/components/Omnibar.tsx"],
 	},
 	{
 		id: "075",
@@ -830,7 +830,7 @@ export const SCREEN_TARGETS = [
 		waitFor: "body",
 		viewports: ["desktop", "mobile"],
 		themes: ["light", "dark"],
-		files: ["apps/web/src/components/PatientPortal.tsx"],
+		files: ["apps/web/src/pages/PublicBookingPage.tsx"],
 	},
 	{
 		id: "082",
@@ -854,7 +854,7 @@ export const SCREEN_TARGETS = [
 		waitFor: "body",
 		viewports: ["desktop"],
 		themes: ["light", "dark"],
-		files: ["apps/web/src/components/appLayout/TopLevelSurfaceRouters.tsx"],
+		files: ["apps/web/src/router/TopLevelSurfaceRouters.tsx"],
 	},
 
 	// ─── 5. DAY-0 CLEAN EMPTY STATES ────────────────────────────────────────────

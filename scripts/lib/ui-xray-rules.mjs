@@ -61,6 +61,14 @@ export const XRAY_REMEDIATION_HINTS = {
 		"Во время рендера живого экрана браузер поймал JS исключение (pageerror/console.error) или API ответил HTTP 5xx! Нельзя прятать рантайм-падение за красивой картинкой.",
 	ICON_BUTTON_NO_LABEL:
 		"Иконочная кнопка не имеет ни видимого текста, ни aria-label, ни title — врач и скринридер не понимают, что она делает. Добавь осмысленный aria-label.",
+	CONTAINER_OVERFLOW_CONTROLS:
+		"Кнопка, бейдж или текст физически вылезли за пределы своей карточки/панели (el.right > card.right). Убери whitespace-nowrap/shrink-0 у длинных кнопок, сократи подпись до сути (1–2 слова) или разреши перенос.",
+	TEXT_COLLISION_OVERLAP:
+		"Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px.",
+	TYPOGRAPHY_BLOAT:
+		"Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px.",
+	STYLE_BLOAT_CARDS:
+		"Нагромождение стилей («style cancer»): 3+ вложенных рамок в одной карточке (карточка в карточке в рамке) или радужное конфетти >=4 ярких фоновых оттенков иконок/плашек в одном блоке. Вычисти вложенные бордеры, используй 1 чистый контур карточки + монохромные иконки currentColor.",
 };
 
 export function evaluateDomXrayReport(domMetrics, context = {}) {
@@ -211,8 +219,39 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 		}
 	}
 
+	if ((domMetrics.containerOverflowControlsCount ?? 0) > 0) {
+		const samples = (domMetrics.containerOverflowControls || [])
+			.slice(0, 3)
+			.map((c) => `"${c.text}" (${c.overflowPx}px past ${c.cardSelector})`)
+			.join(", ");
+		addBlocker("CONTAINER_OVERFLOW_CONTROLS", `[${stateLabel}] Кнопки/элементы вылезли за границу карточки (${domMetrics.containerOverflowControlsCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.textCollisionsCount ?? 0) > 0) {
+		const samples = (domMetrics.textCollisions || [])
+			.slice(0, 3)
+			.map((t) => `"${t.first}" ∩ "${t.second}" (${t.overlapPx})`)
+			.join(", ");
+		addBlocker("TEXT_COLLISION_OVERLAP", `[${stateLabel}] Налезание текста друг на друга или вылет за рамку (${domMetrics.textCollisionsCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.typographyBloatCount ?? 0) > 0) {
+		const samples = (domMetrics.typographyBloat || [])
+			.slice(0, 3)
+			.map((t) => `"${t.text}" (${t.reason}: ${t.fontSize}px, lh=${t.lineHeightRatio})`)
+			.join(", ");
+		addBlocker("TYPOGRAPHY_BLOAT", `[${stateLabel}] Избыточный/слипшийся шрифт (${domMetrics.typographyBloatCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.styleBloatCount ?? 0) > 0) {
+		const samples = (domMetrics.styleBloat || [])
+			.slice(0, 3)
+			.map((s) => `${s.selector} (${s.reason}: ${s.details})`)
+			.join(", ");
+		addBlocker("STYLE_BLOAT_CARDS", `[${stateLabel}] Нагромождение стилей / радужное конфетти в карточках (${domMetrics.styleBloatCount} шт.): ${samples}.`);
+	}
+
 	if ((domMetrics.clippedTextsCount ?? 0) > 0) {
-		const controlClipped = (domMetrics.clippedTexts || []).filter((c) => /^(?:button|th|td|h1|h2)/i.test(c.selector || "") || /role=['"]?tab/.test(c.selector || ""));
+		const controlClipped = (domMetrics.clippedTexts || []).filter(
+			(c) => c.insideControl || /^(?:button|th|td|h1|h2)/i.test(c.selector || "") || /role=['"]?tab/.test(c.selector || ""),
+		);
 		if (controlClipped.length > 0) {
 			const samples = controlClipped.slice(0, 3).map((c) => `"${c.text}" (${c.selector}, scrollW=${c.scrollWidth}>clientW=${c.clientWidth})`).join(", ");
 			addBlocker("VIEWPORT_CLIPPED_CONTROLS", `[${stateLabel}] Обрезан текст кнопок/табов/заголовков (${controlClipped.length} шт.): ${samples}.`);
@@ -241,6 +280,48 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 		blockers,
 		warnings,
 	};
+}
+
+export const QUICK_XRAY_IDS = new Set(["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]);
+
+export function parseXrayArgs(argv) {
+	const opts = { ids: null, groups: null, all: false, allViews: false, quick: false, boot: false };
+	for (let i = 0; i < argv.length; i++) {
+		if (argv[i] === "--ids") {
+			const collected = [];
+			while (i + 1 < argv.length && !argv[i + 1].startsWith("--")) {
+				collected.push(...argv[++i].split(","));
+			}
+			opts.ids = new Set(collected.map((s) => s.trim()).filter(Boolean));
+		} else if (argv[i]?.startsWith("--ids=")) {
+			opts.ids = new Set(argv[i].slice(6).split(",").map((s) => s.trim()).filter(Boolean));
+		} else if (argv[i] === "--group" && argv[i + 1]) {
+			opts.groups = new Set(argv[++i].split(",").map((s) => s.trim()).filter(Boolean));
+		} else if (argv[i]?.startsWith("--group=")) {
+			opts.groups = new Set(argv[i].slice(8).split(",").map((s) => s.trim()).filter(Boolean));
+		} else if (argv[i] === "--all") {
+			opts.all = true;
+		} else if (argv[i] === "--all-views") {
+			opts.allViews = true;
+		} else if (argv[i] === "--quick") {
+			opts.quick = true;
+		} else if (argv[i] === "--boot") {
+			opts.boot = true;
+		}
+	}
+	return opts;
+}
+
+export function resolveXrayTargets(allTargets, argv = []) {
+	const opts = parseXrayArgs(argv);
+	return allTargets.filter((t) => {
+		if (opts.ids) return opts.ids.has(t.id);
+		if (opts.groups) return opts.groups.has(t.group);
+		if (opts.all) return true;
+		if (opts.allViews) return t.group === "views";
+		if (opts.quick) return QUICK_XRAY_IDS.has(t.id);
+		return t.group !== "empty";
+	});
 }
 
 export function formatDomXrayBlockers(report) {

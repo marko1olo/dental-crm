@@ -60,6 +60,10 @@ const NUMERIC_COUNTERS = [
 	{ key: "inputIconOverlapsCount", label: "Наезд иконки на инпут", getter: (m) => m.dom?.inputIconOverlapsCount ?? 0 },
 	{ key: "darkModeWhiteBlobsCount", label: "Белые пятна Dark", getter: (m) => m.dom?.darkModeWhiteBlobsCount ?? 0 },
 	{ key: "overlappingControlsCount", label: "Наложения кнопок и FAB", getter: (m) => (m.dom?.overlappingControlsCount ?? 0) + (m.dom?.fabOverlapsCount ?? 0) },
+	{ key: "containerOverflowControlsCount", label: "Вылет кнопок/текста за границу карточки", getter: (m) => m.dom?.containerOverflowControlsCount ?? 0 },
+	{ key: "textCollisionsCount", label: "Налезание текстовых узлов (Range)", getter: (m) => m.dom?.textCollisionsCount ?? 0 },
+	{ key: "typographyBloatCount", label: "Избыточный/слипшийся шрифт", getter: (m) => m.dom?.typographyBloatCount ?? 0 },
+	{ key: "styleBloatCount", label: "Нагромождение стилей / радужное конфетти в карточках", getter: (m) => m.dom?.styleBloatCount ?? 0 },
 	{ key: "consoleErrorsCount", label: "Ошибки консоли", getter: (m) => m.consoleErrors?.length ?? 0 },
 ];
 

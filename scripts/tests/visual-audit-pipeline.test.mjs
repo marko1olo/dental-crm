@@ -165,6 +165,10 @@ describe("Visual Audit Pipeline Infrastructure", () => {
 					dom: {
 						horizontalOverflowPx: 14,
 						clippedTextsCount: 3,
+						containerOverflowControlsCount: 2,
+						textCollisionsCount: 1,
+						typographyBloatCount: 2,
+						styleBloatCount: 1,
 						undersizedTargetsCount: 2,
 						allCapsViolationsCount: 1,
 						inputIconOverlapsCount: 0,
@@ -182,6 +186,10 @@ describe("Visual Audit Pipeline Infrastructure", () => {
 					dom: {
 						horizontalOverflowPx: 0,
 						clippedTextsCount: 0,
+						containerOverflowControlsCount: 0,
+						textCollisionsCount: 0,
+						typographyBloatCount: 0,
+						styleBloatCount: 0,
 						undersizedTargetsCount: 4, // REGRESSION: 2 -> 4
 						allCapsViolationsCount: 0,
 						inputIconOverlapsCount: 0,
@@ -199,7 +207,7 @@ describe("Visual Audit Pipeline Infrastructure", () => {
 				artifactsRoot: tmpRoot,
 				outFile: path.join(tmpRoot, "diff.md"),
 			});
-			assert.equal(diff.improvements.length, 3);
+			assert.equal(diff.improvements.length, 7);
 			assert.equal(diff.regressions.length, 1);
 			assert.equal(diff.regressions[0].prev, 2);
 			assert.equal(diff.regressions[0].curr, 4);

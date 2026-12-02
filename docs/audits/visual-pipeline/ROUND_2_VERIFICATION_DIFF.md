@@ -1,0 +1,183 @@
+# 🔍 VERIFICATION DIFF: РАУНД 1 → РАУНД 2
+
+> **Снимков в раунде 1:** 32 | **В раунде 2:** 32
+> **Улучшений:** 38 | **Регрессий:** 59 | **Остаточных DOM-сигналов:** 76
+
+## 🚨 РЕГРЕССИИ (СТАЛО ХУЖЕ)
+- **001_shift_ShiftView_390x844_dark** · Обрезка текста: `0 → 1`
+- **001_shift_ShiftView_390x844_dark** · Наложения кнопок и FAB: `0 → 1`
+- **001_shift_ShiftView_390x844_light** · Обрезка текста: `0 → 1`
+- **001_shift_ShiftView_390x844_light** · Наложения кнопок и FAB: `0 → 1`
+- **002_schedule_ScheduleView_1440x900_light** · Обрезка текста: `0 → 1`
+- **002_schedule_ScheduleView_1440x900_light** · Мелкие тач/кнопки: `0 → 3`
+- **002_schedule_ScheduleView_1440x900_light** · Избыточный/слипшийся шрифт: `0 → 1`
+- **002_schedule_ScheduleView_390x844_dark** · Обрезка текста: `0 → 1`
+- **002_schedule_ScheduleView_390x844_dark** · Избыточный/слипшийся шрифт: `0 → 1`
+- **002_schedule_ScheduleView_390x844_light** · Обрезка текста: `0 → 1`
+- **002_schedule_ScheduleView_390x844_light** · Избыточный/слипшийся шрифт: `0 → 1`
+- **003_patients_PatientsView_1440x900_dark** · Ошибки консоли: `1 → 2`
+- **003_patients_PatientsView_1440x900_light** · Ошибки консоли: `0 → 2`
+- **003_patients_PatientsView_390x844_dark** · Обрезка кнопок краем экрана: `0 → 1`
+- **003_patients_PatientsView_390x844_dark** · Обрезка текста: `0 → 1`
+- **003_patients_PatientsView_390x844_dark** · Налезание текстовых узлов (Range): `0 → 2`
+- **003_patients_PatientsView_390x844_dark** · Ошибки консоли: `1 → 2`
+- **003_patients_PatientsView_390x844_dark** · Конкурирующие Primary CTA (>1): `1 → 3`
+- **003_patients_PatientsView_390x844_light** · Обрезка кнопок краем экрана: `0 → 1`
+- **003_patients_PatientsView_390x844_light** · Обрезка текста: `0 → 1`
+- **003_patients_PatientsView_390x844_light** · Налезание текстовых узлов (Range): `0 → 2`
+- **003_patients_PatientsView_390x844_light** · Ошибки консоли: `1 → 2`
+- **003_patients_PatientsView_390x844_light** · Конкурирующие Primary CTA (>1): `1 → 3`
+- **004_visit_VisitView_1440x900_dark** · Мелкие тач/кнопки: `0 → 11`
+- **004_visit_VisitView_1440x900_dark** · Избыточный/слипшийся шрифт: `1 → 3`
+- **004_visit_VisitView_1440x900_dark** · Нагромождение стилей / радужное конфетти в карточках: `0 → 5`
+- **004_visit_VisitView_1440x900_dark** · Ошибки консоли: `0 → 10`
+- **004_visit_VisitView_1440x900_light** · Мелкие тач/кнопки: `0 → 11`
+- **004_visit_VisitView_1440x900_light** · Избыточный/слипшийся шрифт: `1 → 3`
+- **004_visit_VisitView_1440x900_light** · Нагромождение стилей / радужное конфетти в карточках: `0 → 5`
+- **004_visit_VisitView_1440x900_light** · Ошибки консоли: `0 → 10`
+- **004_visit_VisitView_390x844_dark** · Обрезка текста: `0 → 2`
+- **004_visit_VisitView_390x844_dark** · Налезание текстовых узлов (Range): `0 → 4`
+- **004_visit_VisitView_390x844_light** · Обрезка текста: `0 → 2`
+- **004_visit_VisitView_390x844_light** · Налезание текстовых узлов (Range): `0 → 4`
+- **005_treatment_plans_TreatmentPipeline_1440x900_dark** · Ошибки консоли: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_1440x900_light** · Ошибки консоли: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Обрезка кнопок краем экрана: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Обрезка текста: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Мелкие тач/кнопки: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Ошибки консоли: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Обрезка кнопок краем экрана: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Обрезка текста: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Мелкие тач/кнопки: `0 → 1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Ошибки консоли: `0 → 1`
+- **006_finance_FinanceView_1440x900_dark** · Ошибки консоли: `0 → 1`
+- **006_finance_FinanceView_1440x900_light** · Ошибки консоли: `0 → 1`
+- **006_finance_FinanceView_390x844_dark** · Обрезка текста: `0 → 1`
+- **006_finance_FinanceView_390x844_dark** · Ошибки консоли: `0 → 1`
+- **006_finance_FinanceView_390x844_light** · Обрезка текста: `0 → 1`
+- **006_finance_FinanceView_390x844_light** · Ошибки консоли: `0 → 1`
+- **007_warehouse_InventoryView_390x844_dark** · Обрезка кнопок краем экрана: `0 → 1`
+- **007_warehouse_InventoryView_390x844_dark** · Обрезка текста: `0 → 1`
+- **007_warehouse_InventoryView_390x844_light** · Обрезка кнопок краем экрана: `0 → 1`
+- **007_warehouse_InventoryView_390x844_light** · Обрезка текста: `0 → 1`
+- **008_lab_LabOrdersPage_390x844_dark** · Обрезка кнопок краем экрана: `0 → 1`
+- **008_lab_LabOrdersPage_390x844_dark** · Обрезка текста: `0 → 1`
+- **008_lab_LabOrdersPage_390x844_light** · Обрезка кнопок краем экрана: `0 → 1`
+- **008_lab_LabOrdersPage_390x844_light** · Обрезка текста: `0 → 1`
+
+## ✅ УЛУЧШЕНИЯ (ДО → ПОСЛЕ)
+- **001_shift_ShiftView_1440x900_dark** · Мелкие тач/кнопки: `2 → 0`
+- **001_shift_ShiftView_1440x900_light** · Мелкие тач/кнопки: `2 → 0`
+- **001_shift_ShiftView_1440x900_light** · Ошибки консоли: `1 → 0`
+- **001_shift_ShiftView_390x844_dark** · Избыточный/слипшийся шрифт: `1 → 0`
+- **001_shift_ShiftView_390x844_light** · Избыточный/слипшийся шрифт: `1 → 0`
+- **002_schedule_ScheduleView_1440x900_dark** · Мелкие тач/кнопки: `9 → 3`
+- **002_schedule_ScheduleView_1440x900_dark** · Избыточный/слипшийся шрифт: `7 → 1`
+- **003_patients_PatientsView_1440x900_dark** · Обрезка текста: `1 → 0`
+- **003_patients_PatientsView_1440x900_dark** · Мелкие тач/кнопки: `2 → 0`
+- **003_patients_PatientsView_1440x900_dark** · Налезание текстовых узлов (Range): `2 → 0`
+- **003_patients_PatientsView_1440x900_dark** · Избыточный/слипшийся шрифт: `2 → 1`
+- **003_patients_PatientsView_1440x900_light** · Обрезка текста: `1 → 0`
+- **003_patients_PatientsView_1440x900_light** · Мелкие тач/кнопки: `2 → 0`
+- **003_patients_PatientsView_1440x900_light** · Налезание текстовых узлов (Range): `2 → 0`
+- **003_patients_PatientsView_1440x900_light** · Избыточный/слипшийся шрифт: `2 → 1`
+- **004_visit_VisitView_390x844_dark** · Наложения кнопок и FAB: `1 → 0`
+- **005_treatment_plans_TreatmentPipeline_1440x900_dark** · Мелкие тач/кнопки: `1 → 0`
+- **005_treatment_plans_TreatmentPipeline_1440x900_dark** · Избыточный/слипшийся шрифт: `2 → 1`
+- **005_treatment_plans_TreatmentPipeline_1440x900_light** · Мелкие тач/кнопки: `1 → 0`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Избыточный/слипшийся шрифт: `1 → 0`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Избыточный/слипшийся шрифт: `1 → 0`
+- **006_finance_FinanceView_1440x900_dark** · Мелкие тач/кнопки: `1 → 0`
+- **006_finance_FinanceView_1440x900_light** · Мелкие тач/кнопки: `1 → 0`
+- **006_finance_FinanceView_390x844_dark** · Избыточный/слипшийся шрифт: `4 → 0`
+- **006_finance_FinanceView_390x844_light** · Избыточный/слипшийся шрифт: `4 → 0`
+- **007_warehouse_InventoryView_1440x900_dark** · Мелкие тач/кнопки: `1 → 0`
+- **007_warehouse_InventoryView_1440x900_dark** · Избыточный/слипшийся шрифт: `2 → 1`
+- **007_warehouse_InventoryView_1440x900_light** · Мелкие тач/кнопки: `1 → 0`
+- **007_warehouse_InventoryView_1440x900_light** · Низкий контраст / неон кнопок: `1 → 0`
+- **007_warehouse_InventoryView_1440x900_light** · Избыточный/слипшийся шрифт: `2 → 1`
+- **007_warehouse_InventoryView_390x844_dark** · Мелкие тач/кнопки: `3 → 0`
+- **007_warehouse_InventoryView_390x844_dark** · Низкий контраст / неон кнопок: `2 → 0`
+- **007_warehouse_InventoryView_390x844_dark** · Наложения кнопок и FAB: `1 → 0`
+- **007_warehouse_InventoryView_390x844_light** · Мелкие тач/кнопки: `3 → 0`
+- **007_warehouse_InventoryView_390x844_light** · Низкий контраст / неон кнопок: `3 → 0`
+- **007_warehouse_InventoryView_390x844_light** · Наложения кнопок и FAB: `1 → 0`
+- **008_lab_LabOrdersPage_1440x900_dark** · Мелкие тач/кнопки: `1 → 0`
+- **008_lab_LabOrdersPage_1440x900_light** · Мелкие тач/кнопки: `1 → 0`
+
+## ⚠️ ОСТАТОЧНЫЕ DOM-СИГНАЛЫ В РАУНДЕ 2
+- **001_shift_ShiftView_1440x900_dark** · Избыточный/слипшийся шрифт: `1`
+- **001_shift_ShiftView_1440x900_light** · Избыточный/слипшийся шрифт: `1`
+- **001_shift_ShiftView_390x844_dark** · Обрезка текста: `1`
+- **001_shift_ShiftView_390x844_dark** · Наложения кнопок и FAB: `1`
+- **001_shift_ShiftView_390x844_light** · Обрезка текста: `1`
+- **001_shift_ShiftView_390x844_light** · Наложения кнопок и FAB: `1`
+- **002_schedule_ScheduleView_1440x900_dark** · Мелкие тач/кнопки: `3`
+- **002_schedule_ScheduleView_1440x900_dark** · Избыточный/слипшийся шрифт: `1`
+- **002_schedule_ScheduleView_1440x900_dark** · Нагромождение стилей / радужное конфетти в карточках: `2`
+- **002_schedule_ScheduleView_1440x900_light** · Обрезка текста: `1`
+- **002_schedule_ScheduleView_1440x900_light** · Мелкие тач/кнопки: `3`
+- **002_schedule_ScheduleView_1440x900_light** · Избыточный/слипшийся шрифт: `1`
+- **002_schedule_ScheduleView_390x844_dark** · Обрезка текста: `1`
+- **002_schedule_ScheduleView_390x844_dark** · Избыточный/слипшийся шрифт: `1`
+- **002_schedule_ScheduleView_390x844_light** · Обрезка текста: `1`
+- **002_schedule_ScheduleView_390x844_light** · Избыточный/слипшийся шрифт: `1`
+- **003_patients_PatientsView_1440x900_dark** · Избыточный/слипшийся шрифт: `1`
+- **003_patients_PatientsView_1440x900_dark** · Нагромождение стилей / радужное конфетти в карточках: `3`
+- **003_patients_PatientsView_1440x900_dark** · Ошибки консоли: `2`
+- **003_patients_PatientsView_1440x900_light** · Избыточный/слипшийся шрифт: `1`
+- **003_patients_PatientsView_1440x900_light** · Нагромождение стилей / радужное конфетти в карточках: `3`
+- **003_patients_PatientsView_1440x900_light** · Ошибки консоли: `2`
+- **003_patients_PatientsView_390x844_dark** · Обрезка кнопок краем экрана: `1`
+- **003_patients_PatientsView_390x844_dark** · Обрезка текста: `1`
+- **003_patients_PatientsView_390x844_dark** · Налезание текстовых узлов (Range): `2`
+- **003_patients_PatientsView_390x844_dark** · Ошибки консоли: `2`
+- **003_patients_PatientsView_390x844_light** · Обрезка кнопок краем экрана: `1`
+- **003_patients_PatientsView_390x844_light** · Обрезка текста: `1`
+- **003_patients_PatientsView_390x844_light** · Налезание текстовых узлов (Range): `2`
+- **003_patients_PatientsView_390x844_light** · Ошибки консоли: `2`
+- **004_visit_VisitView_1440x900_dark** · Мелкие тач/кнопки: `11`
+- **004_visit_VisitView_1440x900_dark** · Избыточный/слипшийся шрифт: `3`
+- **004_visit_VisitView_1440x900_dark** · Нагромождение стилей / радужное конфетти в карточках: `5`
+- **004_visit_VisitView_1440x900_dark** · Ошибки консоли: `10`
+- **004_visit_VisitView_1440x900_light** · Мелкие тач/кнопки: `11`
+- **004_visit_VisitView_1440x900_light** · Избыточный/слипшийся шрифт: `3`
+- **004_visit_VisitView_1440x900_light** · Нагромождение стилей / радужное конфетти в карточках: `5`
+- **004_visit_VisitView_1440x900_light** · Ошибки консоли: `10`
+- **004_visit_VisitView_390x844_dark** · Обрезка текста: `2`
+- **004_visit_VisitView_390x844_dark** · Налезание текстовых узлов (Range): `4`
+- **004_visit_VisitView_390x844_light** · Обрезка текста: `2`
+- **004_visit_VisitView_390x844_light** · Налезание текстовых узлов (Range): `4`
+- **005_treatment_plans_TreatmentPipeline_1440x900_dark** · Избыточный/слипшийся шрифт: `1`
+- **005_treatment_plans_TreatmentPipeline_1440x900_dark** · Ошибки консоли: `1`
+- **005_treatment_plans_TreatmentPipeline_1440x900_light** · Избыточный/слипшийся шрифт: `1`
+- **005_treatment_plans_TreatmentPipeline_1440x900_light** · Ошибки консоли: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Обрезка кнопок краем экрана: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Обрезка текста: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Мелкие тач/кнопки: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_dark** · Ошибки консоли: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Обрезка кнопок краем экрана: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Обрезка текста: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Мелкие тач/кнопки: `1`
+- **005_treatment_plans_TreatmentPipeline_390x844_light** · Ошибки консоли: `1`
+- **006_finance_FinanceView_1440x900_dark** · Избыточный/слипшийся шрифт: `1`
+- **006_finance_FinanceView_1440x900_dark** · Ошибки консоли: `1`
+- **006_finance_FinanceView_1440x900_light** · Избыточный/слипшийся шрифт: `1`
+- **006_finance_FinanceView_1440x900_light** · Ошибки консоли: `1`
+- **006_finance_FinanceView_390x844_dark** · Обрезка текста: `1`
+- **006_finance_FinanceView_390x844_dark** · Налезание текстовых узлов (Range): `2`
+- **006_finance_FinanceView_390x844_dark** · Ошибки консоли: `1`
+- **006_finance_FinanceView_390x844_light** · Обрезка текста: `1`
+- **006_finance_FinanceView_390x844_light** · Налезание текстовых узлов (Range): `2`
+- **006_finance_FinanceView_390x844_light** · Ошибки консоли: `1`
+- **007_warehouse_InventoryView_1440x900_dark** · Избыточный/слипшийся шрифт: `1`
+- **007_warehouse_InventoryView_1440x900_light** · Избыточный/слипшийся шрифт: `1`
+- **007_warehouse_InventoryView_390x844_dark** · Обрезка кнопок краем экрана: `1`
+- **007_warehouse_InventoryView_390x844_dark** · Обрезка текста: `1`
+- **007_warehouse_InventoryView_390x844_light** · Обрезка кнопок краем экрана: `1`
+- **007_warehouse_InventoryView_390x844_light** · Обрезка текста: `1`
+- **008_lab_LabOrdersPage_1440x900_dark** · Избыточный/слипшийся шрифт: `1`
+- **008_lab_LabOrdersPage_1440x900_light** · Избыточный/слипшийся шрифт: `1`
+- **008_lab_LabOrdersPage_390x844_dark** · Обрезка кнопок краем экрана: `1`
+- **008_lab_LabOrdersPage_390x844_dark** · Обрезка текста: `1`
+- **008_lab_LabOrdersPage_390x844_light** · Обрезка кнопок краем экрана: `1`
+- **008_lab_LabOrdersPage_390x844_light** · Обрезка текста: `1`
