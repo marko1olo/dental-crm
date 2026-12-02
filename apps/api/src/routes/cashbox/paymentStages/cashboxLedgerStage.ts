@@ -5,7 +5,7 @@
  * Governed by Mandate 8e, 8n, 8bm, 8bo (54-FZ & Cashbox Shifts).
  */
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import {
 	kopecksToRub,
 	kopecksToRubles,
@@ -103,6 +103,7 @@ export async function processCashboxLedgerStage(
 				eq(cashBoxShifts.status, "open"),
 			),
 		)
+		.orderBy(asc(cashBoxShifts.id))
 		.for("update");
 
 	const nowForShiftCheck = new Date();

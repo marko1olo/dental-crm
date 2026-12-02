@@ -4,6 +4,7 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { visitStockDeductionRequestSchema } from "@dental/shared";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
@@ -37,7 +38,11 @@ export async function handleDeductVisitRequest(
 			TreatmentConsumablesService.deductForVisit(tx, {
 				organizationId,
 				visitId: parsedBody.data.visitId,
-				clientMutationId: parsedBody.data.clientMutationId ?? (request.headers["idempotency-key"] as string | undefined) ?? null,
+				clientMutationId:
+					parsedBody.data.clientMutationId ??
+					(typeof request.headers["idempotency-key"] === "string"
+						? request.headers["idempotency-key"]
+						: null),
 				userId: effectiveUserId,
 				transactionType: parsedBody.data.transactionType,
 				services: parsedBody.data.services,
@@ -64,6 +69,18 @@ export async function handleDeductVisitRequest(
 	}
 }
 
+const optionalOrgParamsSchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.strict();
+
+const optionalOrgBodySchema = z
+	.object({
+		organizationId: z.unknown().optional(),
+	})
+	.passthrough();
+
 export async function registerAuditTrailRoutes(server: FastifyInstance): Promise<void> {
 	const registerVisit = (path: string) => {
 		defineTenantMutation(server, {
@@ -72,11 +89,14 @@ export async function registerAuditTrailRoutes(server: FastifyInstance): Promise
 			permission: "inventory.write",
 			authOptions: INVENTORY_WRITE_AUTH,
 			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-				const params = request.params as { organizationId?: string } | undefined;
-				const body = request.body && typeof request.body === "object" ? (request.body as { organizationId?: unknown }) : undefined;
-				const bodyOrg = typeof body?.organizationId === "string" ? body.organizationId : undefined;
-				const targetOrgId = params?.organizationId || (bodyOrg && /^[0-9a-f-]{36}$/i.test(bodyOrg) ? bodyOrg : resolvedOrgId);
+			paramsSchema: optionalOrgParamsSchema,
+			handler: async ({ tx, organizationId: resolvedOrgId, params, request, reply }) => {
+				const parsedOrgBody = optionalOrgBodySchema.safeParse(request.body);
+				const bodyOrg =
+					parsedOrgBody.success && typeof parsedOrgBody.data.organizationId === "string"
+						? parsedOrgBody.data.organizationId
+						: undefined;
+				const targetOrgId = params.organizationId || (bodyOrg && /^[0-9a-f-]{36}$/i.test(bodyOrg) ? bodyOrg : resolvedOrgId);
 				if (targetOrgId !== resolvedOrgId) return reply.code(403).send({ error: "Forbidden" });
 				return handleDeductVisitRequest(targetOrgId, request.body, request, reply, tx);
 			},

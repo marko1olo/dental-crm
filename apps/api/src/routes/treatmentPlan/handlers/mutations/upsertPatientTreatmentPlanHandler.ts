@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../../security/tenantContext.js";
@@ -125,6 +125,7 @@ export async function handleUpsertPatientTreatmentPlan(
 							eq(treatmentPlans.organizationId, organizationId),
 						),
 					)
+					.orderBy(asc(treatmentPlans.id))
 					.for("update")
 					.limit(1);
 

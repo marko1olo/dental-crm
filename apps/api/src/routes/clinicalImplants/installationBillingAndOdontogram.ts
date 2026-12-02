@@ -1,4 +1,4 @@
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	rublesToKopecks,
@@ -119,6 +119,7 @@ export async function linkBillingAndOdontogram(
 					notInArray(patientInvoices.status, ["voided", "paid"]),
 				),
 			)
+			.orderBy(asc(patientInvoices.id))
 			.for("update")
 			.limit(1);
 
@@ -152,6 +153,7 @@ export async function linkBillingAndOdontogram(
 					notInArray(patientInvoices.status, ["voided", "paid"]),
 				),
 			)
+			.orderBy(asc(patientInvoices.id))
 			.for("update")
 			.limit(1);
 

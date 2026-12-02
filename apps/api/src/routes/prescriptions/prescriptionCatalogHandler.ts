@@ -1,4 +1,5 @@
 import type { StreamRouteContext } from "../../core/routeFactories.js";
+import { z } from "zod";
 import {
 	CONTROLLED_DRUG_PRESETS,
 	DENTAL_PRESCRIPTION_DRUG_CATALOG,
@@ -33,22 +34,21 @@ export async function handlePrescriptionReferenceCatalog({
  * 3. POST /api/prescriptions/preview-html
  * Generate print-ready HTML preview for statutory prescription
  */
+const prescriptionPreviewBodySchema = z.object({}).passthrough();
+
 export async function handlePrescriptionPreviewHtml({
 	request,
 	reply,
 }: StreamRouteContext) {
-	const body = request.body as
-		| Parameters<typeof renderPrescriptionUniversalHtml>[0]
-		| null
-		| undefined;
-	if (!body || typeof body !== "object") {
+	const parsedBody = prescriptionPreviewBodySchema.safeParse(request.body);
+	if (!parsedBody.success) {
 		return reply.code(400).send({
 			error: "ValidationError",
 			message: "Данные рецепта обязательны для генерации печатной формы.",
 		});
 	}
 
-	const html = renderPrescriptionUniversalHtml(body);
+	const html = renderPrescriptionUniversalHtml(parsedBody.data);
 	reply.type("text/html; charset=utf-8");
 	return reply.send(html);
 }

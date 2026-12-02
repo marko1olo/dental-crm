@@ -6,6 +6,7 @@ import { getTreatmentPlanItemsForPatient } from "../../db/clinicalQuery.js";
 import {
 	createGeneratedDocumentInDb,
 	getDocumentsByPatientId,
+	treatmentItemRubAmounts,
 } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { getVisitByIdInDb } from "../../db/visitsQuery.js";
@@ -126,6 +127,7 @@ export async function register(app: FastifyInstance) {
 					input,
 					patientPlanItems.map((item) => ({
 						...item,
+						...treatmentItemRubAmounts(item),
 						quantity: Number(item.quantity),
 					})),
 				),

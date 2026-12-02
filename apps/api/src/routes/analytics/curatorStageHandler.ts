@@ -1,5 +1,5 @@
 import type { PatientAdministrativeProfile } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { patients } from "../../db/schema.js";
 import type { UpdateCuratorStagePayload } from "./curatorTypes.js";
@@ -18,6 +18,7 @@ async function applyCuratorStageInTx(
 		.select({ id: patients.id, profile: patients.administrativeProfile })
 		.from(patients)
 		.where(and(eq(patients.id, payload.patientId), eq(patients.organizationId, orgId)))
+		.orderBy(asc(patients.id))
 		.for("update");
 
 	if (!patient) {

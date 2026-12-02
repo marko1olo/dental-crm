@@ -4,7 +4,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
@@ -94,6 +94,7 @@ export async function registerN3HealthRoutes(app: FastifyInstance) {
 				.select({ flags: schema.organizations.workspaceFeatureFlags })
 				.from(schema.organizations)
 				.where(eq(schema.organizations.id, organizationId))
+				.orderBy(asc(schema.organizations.id))
 				.limit(1)
 				.for("update");
 			const existingFlags = toPlainRecord(orgRows[0]?.flags);

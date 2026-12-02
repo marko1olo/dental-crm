@@ -7,7 +7,7 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -111,6 +111,7 @@ export async function refundPersonalAdvanceOp(
 		.select()
 		.from(cashBoxes)
 		.where(and(eq(cashBoxes.id, cashBoxId), eq(cashBoxes.organizationId, organizationId)))
+		.orderBy(asc(cashBoxes.id))
 		.for("update")
 		.limit(1);
 
@@ -141,6 +142,7 @@ export async function refundPersonalAdvanceOp(
 				eq(cashBoxShifts.status, "open"),
 			),
 		)
+		.orderBy(asc(cashBoxShifts.id))
 		.for("update")
 		.limit(1);
 

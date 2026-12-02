@@ -1,19 +1,30 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { getLabOrderByToken } from "../../db/labQuery.js";
 import {
 	getLabScanDownloadPresignedUrl,
 	isS3DirectUploadConfigured,
 } from "../../services/labScanDirectUpload.js";
 
+const portalScanParamsSchema = z
+	.object({
+		token: z.string(),
+	})
+	.passthrough();
+
+const portalScanQuerySchema = z
+	.object({
+		storageKey: z.string().refine((v) => v.trim().length > 0),
+		expiresInSeconds: z.string().optional(),
+	})
+	.passthrough();
+
 export async function handlePortalLabScanDownloadUrl(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
-	const rawToken =
-		typeof request.params === "object" && request.params !== null && "token" in request.params
-			? request.params.token
-			: undefined;
-	const token = typeof rawToken === "string" ? rawToken : "";
+	const parsedParams = portalScanParamsSchema.safeParse(request.params);
+	const token = parsedParams.success ? parsedParams.data.token : "";
 	if (!token) {
 		return reply.code(400).send({
 			error: "TokenRequired",
@@ -29,17 +40,14 @@ export async function handlePortalLabScanDownloadUrl(
 		});
 	}
 
-	const query =
-		typeof request.query === "object" && request.query !== null
-			? (request.query as Record<string, unknown>)
-			: undefined;
-	const storageKey = query?.storageKey;
-	if (!storageKey || typeof storageKey !== "string" || !storageKey.trim()) {
+	const parsedQuery = portalScanQuerySchema.safeParse(request.query);
+	if (!parsedQuery.success) {
 		return reply.code(400).send({
 			error: "BadRequest",
 			message: "Параметр storageKey обязателен.",
 		});
 	}
+	const storageKey = parsedQuery.data.storageKey;
 
 	const orgClean = order.organizationId.replace(/[^a-zA-Z0-9_-]/g, "");
 	const orderClean = order.id.replace(/[^a-zA-Z0-9_-]/g, "");
@@ -52,8 +60,8 @@ export async function handlePortalLabScanDownloadUrl(
 	}
 
 	const expiresInSeconds =
-		typeof query.expiresInSeconds === "string"
-			? Number.parseInt(query.expiresInSeconds, 10)
+		typeof parsedQuery.data.expiresInSeconds === "string"
+			? Number.parseInt(parsedQuery.data.expiresInSeconds, 10)
 			: undefined;
 	const presigned = getLabScanDownloadPresignedUrl({
 		storageKey,

@@ -4,7 +4,15 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { FastifyRequest } from "fastify";
+import { z } from "zod";
 import { stripMultipartWrapperFromBuffer } from "../../dicomwebHelpers.js";
+
+const stowJsonBodySchema = z
+	.object({
+		fileBase64: z.string().optional(),
+		data: z.array(z.number()).optional(),
+	})
+	.passthrough();
 
 async function writeSyncBufferPayload(targetPath: string, buf: Buffer, maxBytes: number): Promise<number> {
 	if (buf.length > maxBytes) {
@@ -27,25 +35,28 @@ export async function streamDicomPayloadToDisk(
 		const buf = isMultipart ? stripMultipartWrapperFromBuffer(request.body) : request.body;
 		return { bytesWritten: await writeSyncBufferPayload(targetPath, buf, maxBytes) };
 	}
-	const bodyObj = request.body as Record<string, unknown> | null;
-	if (bodyObj && typeof bodyObj.fileBase64 === "string") {
-		const b64 = bodyObj.fileBase64.replace(/^data:.*?;base64,/u, "");
-		const estimatedDecodedBytes = Math.ceil((b64.length * 3) / 4);
-		if (estimatedDecodedBytes > maxBytes) {
-			throw new Error(`Размер файла превышает лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`);
+	const parsedBody = stowJsonBodySchema.safeParse(request.body);
+	if (parsedBody.success) {
+		const bodyObj = parsedBody.data;
+		if (typeof bodyObj.fileBase64 === "string") {
+			const b64 = bodyObj.fileBase64.replace(/^data:.*?;base64,/u, "");
+			const estimatedDecodedBytes = Math.ceil((b64.length * 3) / 4);
+			if (estimatedDecodedBytes > maxBytes) {
+				throw new Error(`Размер файла превышает лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`);
+			}
+			return { bytesWritten: await writeSyncBufferPayload(targetPath, Buffer.from(b64, "base64"), maxBytes) };
 		}
-		return { bytesWritten: await writeSyncBufferPayload(targetPath, Buffer.from(b64, "base64"), maxBytes) };
-	}
-	if (bodyObj && Array.isArray(bodyObj.data)) {
-		return { bytesWritten: await writeSyncBufferPayload(targetPath, Buffer.from(bodyObj.data as number[]), maxBytes) };
+		if (Array.isArray(bodyObj.data)) {
+			return { bytesWritten: await writeSyncBufferPayload(targetPath, Buffer.from(bodyObj.data), maxBytes) };
+		}
 	}
 
 	const isStreamLike = (val: unknown): val is NodeJS.ReadableStream =>
-		val !== null && typeof val === "object" && "pipe" in val && typeof (val as { pipe: unknown }).pipe === "function";
+		val !== null && typeof val === "object" && "pipe" in val && typeof val.pipe === "function";
 
 	const sourceStream = isStreamLike(request.body)
 		? request.body
-		: (request.raw as NodeJS.ReadableStream);
+		: request.raw;
 
 	const writeStream = createWriteStream(targetPath);
 	let bytesWritten = 0;

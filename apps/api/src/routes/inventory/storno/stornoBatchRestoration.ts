@@ -59,6 +59,7 @@ export async function findOrCreateStornoTargetItem(
 					eq(inventoryItems.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(inventoryItems.id))
 			.for("update");
 		targetItem = found;
 		if (targetItem) prelockedMap.set(targetItem.id, targetItem);
@@ -75,6 +76,7 @@ export async function findOrCreateStornoTargetItem(
 					sql`lower(${inventoryItems.name}) = lower(${searchName})`,
 				),
 			)
+			.orderBy(asc(inventoryItems.id))
 			.limit(1)
 			.for("update");
 		targetItem = foundByName;
@@ -89,6 +91,7 @@ export async function findOrCreateStornoTargetItem(
 						sql`lower(${inventoryItems.name}) LIKE lower(${`%${searchName}%`}) OR lower(${searchName}) LIKE ('%' || lower(${inventoryItems.name}) || '%')`,
 					),
 				)
+				.orderBy(asc(inventoryItems.id))
 				.limit(1)
 				.for("update");
 			targetItem = partial;

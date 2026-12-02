@@ -1,5 +1,5 @@
 import { kopecksToNumericString, parseKopecks } from "@dental/shared";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	defineTenantMutation,
@@ -196,7 +196,8 @@ export async function executeAddFamilyMember(params: {
 	const { organizationId, familyGroupId, patientId, canSpendFamilyWallet = true, relationshipType, txClient: tx } = params;
 
 	const [family] = await tx.select().from(familyGroups)
-		.where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
+		.where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId)))
+		.orderBy(asc(familyGroups.id)).for("update").limit(1);
 	if (!family) return { success: false, status: 404, body: { error: "FamilyNotFound", message: "Семейная группа не найдена" } };
 
 	const [patient] = await tx.select().from(patients)
@@ -446,7 +447,8 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 				return { error: "ValidationError", message: "Некорректный UUID семейной группы или пациента" };
 			}
 			const [family] = await tx.select().from(familyGroups)
-				.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
+				.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId)))
+				.orderBy(asc(familyGroups.id)).for("update").limit(1);
 			if (!family) {
 				reply.code(404);
 				return { error: "FamilyNotFound", message: "Семейная группа не найдена" };
@@ -565,14 +567,16 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 		let family: typeof familyGroups.$inferSelect | undefined;
 		if (targetFamilyId) {
 			const [found] = await tx.select().from(familyGroups)
-				.where(and(eq(familyGroups.id, targetFamilyId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
+				.where(and(eq(familyGroups.id, targetFamilyId), eq(familyGroups.organizationId, organizationId)))
+				.orderBy(asc(familyGroups.id)).for("update").limit(1);
 			family = found;
 		} else if (data.patientId) {
 			const [pat] = await tx.select({ familyGroupId: patients.familyGroupId }).from(patients)
 				.where(and(eq(patients.id, data.patientId), eq(patients.organizationId, organizationId))).limit(1);
 			if (pat?.familyGroupId) {
 				const [found] = await tx.select().from(familyGroups)
-					.where(and(eq(familyGroups.id, pat.familyGroupId), eq(familyGroups.organizationId, organizationId))).for("update").limit(1);
+					.where(and(eq(familyGroups.id, pat.familyGroupId), eq(familyGroups.organizationId, organizationId)))
+					.orderBy(asc(familyGroups.id)).for("update").limit(1);
 				family = found;
 			}
 		}
@@ -640,6 +644,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 				.select()
 				.from(familyGroups)
 				.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId)))
+				.orderBy(asc(familyGroups.id))
 				.for("update");
 			if (!family) {
 				reply.code(404);

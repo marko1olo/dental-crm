@@ -1,5 +1,5 @@
 import { kopecksToNumericString, parseKopecks, sumKopecks } from "@dental/shared";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients, payments } from "../../db/schema.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
@@ -34,6 +34,7 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 						eq(bonusTransactions.clientMutationId, p.clientMutationId),
 					),
 				)
+				.orderBy(asc(bonusTransactions.id))
 				.limit(1)
 				.for("update");
 

@@ -40,6 +40,8 @@ import { after, before, describe, it } from "node:test";
 import {
 	acceptVisitDraftResponseSchema,
 	formatKopecksRu,
+	kopecksToNumericString,
+	rublesToKopecks,
 	type VisitCloseChecklist,
 } from "@dental/shared";
 import { sql } from "drizzle-orm";
@@ -106,11 +108,12 @@ async function insertCharge(
 	patientId: string,
 	amountRub: string,
 ): Promise<void> {
+	const amountKopecks = rublesToKopecks(Number(amountRub));
 	await db.execute(sql`
 		insert into treatment_items
-			(organization_id, patient_id, visit_id, title, quantity, price_rub, unit_price_rub, discount_rub, status)
+			(organization_id, patient_id, visit_id, title, quantity, price_kopecks, unit_price_kopecks, discount_kopecks, status)
 		values (${ORG_ID}, ${patientId}, ${visitId}, ${"Замок остатка по приёму"}, 1,
-		        ${amountRub}::numeric, ${amountRub}::numeric, 0, 'completed')
+		        ${amountKopecks}, ${amountKopecks}, 0, 'completed')
 	`);
 }
 
@@ -119,9 +122,10 @@ async function insertPayment(
 	patientId: string,
 	amountRub: string,
 ): Promise<void> {
+	const amountKopecks = rublesToKopecks(Number(amountRub));
 	await db.execute(sql`
-		insert into payments (organization_id, patient_id, visit_id, amount_rub, method, status)
-		values (${ORG_ID}, ${patientId}, ${visitId}, ${amountRub}::numeric, 'card', 'paid')
+		insert into payments (organization_id, patient_id, visit_id, amount_kopecks, method, status)
+		values (${ORG_ID}, ${patientId}, ${visitId}, ${amountKopecks}, 'card', 'paid')
 	`);
 }
 
@@ -213,15 +217,15 @@ describe("карточка закрытия приёма: остаток ПО Э
 
 				const clinic = await firstRow<{ net: string }>(sql`
 					select (
-						coalesce((select sum(greatest(unit_price_rub * quantity - discount_rub, 0))
+						coalesce((select sum(greatest(round(unit_price_kopecks * quantity)::bigint - discount_kopecks, 0))
 						            from treatment_items
 						           where organization_id = ${ORG_ID} and status <> 'cancelled'), 0)
-						- coalesce((select sum(amount_rub) from payments
+						- coalesce((select sum(amount_kopecks) from payments
 						             where organization_id = ${ORG_ID} and status = 'paid'), 0)
-					)::numeric(12,2)::text as net
+					)::bigint::text as net
 				`);
 				assert.ok(clinic, "нетто по клинике не посчиталось");
-				return clinic.net;
+				return kopecksToNumericString(BigInt(clinic.net));
 			});
 
 			app = createTenantTestApp();
@@ -336,18 +340,18 @@ describe("карточка закрытия приёма: остаток ПО Э
 			const row = await withFixtureTenant(ORG_ID, async () =>
 				firstRow<{ outstanding: string }>(sql`
 					select greatest(
-						coalesce((select sum(greatest(unit_price_rub * quantity - discount_rub, 0))
+						coalesce((select sum(greatest(round(unit_price_kopecks * quantity)::bigint - discount_kopecks, 0))
 						            from treatment_items
 						           where visit_id = ${visitId} and status <> 'cancelled'), 0)
-						- coalesce((select sum(amount_rub) from payments
+						- coalesce((select sum(amount_kopecks) from payments
 						             where visit_id = ${visitId} and status = 'paid'), 0),
 						0
-					)::numeric(12,2)::text as outstanding
+					)::bigint::text as outstanding
 				`),
 			);
 			assert.ok(row, `SQL не посчитал остаток приёма ${visitId}`);
 
-			const kopecks = Math.round(Number(row.outstanding) * 100);
+			const kopecks = Number(row.outstanding);
 			const item = paymentItem(cards.get(visitId) as VisitCloseChecklist);
 			const expected =
 				kopecks > 0

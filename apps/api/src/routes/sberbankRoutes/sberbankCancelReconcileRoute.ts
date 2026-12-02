@@ -1,5 +1,5 @@
 import { kopecksToRubles } from "@dental/shared";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
@@ -125,6 +125,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 								),
 							),
 						)
+						.orderBy(asc(payments.id))
 						.for("update")
 						.limit(1);
 

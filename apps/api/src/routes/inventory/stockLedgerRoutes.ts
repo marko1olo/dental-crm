@@ -69,6 +69,7 @@ async function handleStockAdjustment(
 					eq(inventoryItems.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(inventoryItems.id))
 			.limit(1)
 			.for("update");
 
@@ -257,6 +258,18 @@ const batchStockAdjustBodySchema = z
 	})
 	.strict();
 
+const optionalOrgParamSchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.strict();
+
+const requiredOrgParamSchema = z
+	.object({
+		organizationId: z.string().min(1),
+	})
+	.strict();
+
 async function handleBatchStockAdjustment(
 	tx: TenantDb,
 	resolvedOrgId: string,
@@ -264,8 +277,8 @@ async function handleBatchStockAdjustment(
 	reply: FastifyReply,
 	explicitOrgId?: string,
 ) {
-	const params = request.params as { organizationId?: string } | undefined;
-	const rawOrgId = explicitOrgId ?? params?.organizationId;
+	const parsedParams = optionalOrgParamSchema.safeParse(request.params ?? {});
+	const rawOrgId = explicitOrgId ?? (parsedParams.success ? parsedParams.data.organizationId : undefined);
 	const organizationId = !rawOrgId || rawOrgId === "current" ? resolvedOrgId : rawOrgId;
 	if (!isValidUuid(organizationId)) {
 		return reply.status(400).send({
@@ -405,10 +418,9 @@ export const stockLedgerRoutes: FastifyPluginAsync = async (
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => {
-			const params = request.params as { organizationId: string };
-			return handleBatchStockAdjustment(tx, organizationId, request, reply, params.organizationId);
-		},
+		paramsSchema: requiredOrgParamSchema,
+		handler: async ({ tx, organizationId, params, request, reply }) =>
+			handleBatchStockAdjustment(tx, organizationId, request, reply, params.organizationId),
 	});
 
 	defineTenantMutation(server, {

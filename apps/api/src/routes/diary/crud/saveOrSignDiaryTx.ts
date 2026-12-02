@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries, visitDiaryRevisions, visits } from "../../../db/schema.js";
 import {
@@ -46,6 +46,7 @@ export async function executeSaveOrSignDiaryTx(params: {
 						toothCondition,
 					),
 				)
+				.orderBy(asc(visitDiaries.id))
 				.limit(1)
 				.for("update")
 		)[0];
@@ -60,6 +61,7 @@ export async function executeSaveOrSignDiaryTx(params: {
 						eq(visitDiaries.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(visitDiaries.id))
 				.for("update");
 
 			if (targetTooth) {

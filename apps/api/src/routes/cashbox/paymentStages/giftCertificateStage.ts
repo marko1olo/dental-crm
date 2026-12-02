@@ -5,7 +5,7 @@
  * Governed by Mandate 8e, 8bm, 8bo (Luhn-16, Integer Math & Float Defect Elimination).
  */
 
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import { kopecksToNumericString, parseKopecks } from "@dental/shared";
 import { giftCertificates } from "../../../db/schema.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
@@ -36,6 +36,7 @@ export async function validateAndLockGiftCertificate(
 				),
 			),
 		)
+		.orderBy(asc(giftCertificates.id))
 		.for("update")
 		.limit(1);
 

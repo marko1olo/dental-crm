@@ -560,6 +560,30 @@ export async function storeTaxXmlSnapshotInDb(
 	return tx ? run(tx) : withTenantCtx(organizationId, run);
 }
 
+export function treatmentItemRubAmounts(item: {
+	unitPriceKopecks?: number | null | undefined;
+	discountKopecks?: number | null | undefined;
+	unitPriceRub?: number | null | undefined;
+	discountRub?: number | null | undefined;
+}): { unitPriceRub: number; discountRub: number } {
+	const unitPriceRub =
+		typeof item.unitPriceKopecks === "number"
+			? kopecksToRubles(item.unitPriceKopecks)
+			: typeof item.unitPriceRub === "number"
+				? item.unitPriceRub
+				: 0;
+	const discountRub =
+		typeof item.discountKopecks === "number"
+			? kopecksToRubles(item.discountKopecks)
+			: typeof item.discountRub === "number"
+				? item.discountRub
+				: 0;
+	return {
+		unitPriceRub: Math.max(0, unitPriceRub),
+		discountRub: Math.max(0, discountRub),
+	};
+}
+
 export async function getDocumentRenderContextFromDb(
 	organizationId: string,
 	patientId?: string,
@@ -582,23 +606,26 @@ export async function getDocumentRenderContextFromDb(
 		treatmentPlanItems = (
 			await getTreatmentPlanItemsForPatient(organizationId, patientId)
 		).map(
-			(item): TreatmentPlanItem => ({
-				id: item.id,
-				organizationId: item.organizationId,
-				patientId: item.patientId,
-				visitId: item.visitId ?? null,
-				serviceId: item.serviceId ?? "",
-				snapshotServiceName: item.title,
-				snapshotServiceCategory: null,
-				toothCode: item.toothCode ?? null,
-				quantity: Number(item.quantity) || 1,
-				unitPriceRub: Math.max(0, item.unitPriceRub),
-				discountRub: Math.max(0, item.discountRub),
-				status: item.status,
-				plannedDoctorUserId: item.plannedDoctorUserId ?? null,
-				plannedChairId: item.plannedChairId ?? null,
-				notes: item.notes ?? null,
-			}),
+			(item): TreatmentPlanItem => {
+				const amounts = treatmentItemRubAmounts(item);
+				return {
+					id: item.id,
+					organizationId: item.organizationId,
+					patientId: item.patientId,
+					visitId: item.visitId ?? null,
+					serviceId: item.serviceId ?? "",
+					snapshotServiceName: item.title,
+					snapshotServiceCategory: null,
+					toothCode: item.toothCode ?? null,
+					quantity: Number(item.quantity) || 1,
+					unitPriceRub: amounts.unitPriceRub,
+					discountRub: amounts.discountRub,
+					status: item.status,
+					plannedDoctorUserId: item.plannedDoctorUserId ?? null,
+					plannedChairId: item.plannedChairId ?? null,
+					notes: item.notes ?? null,
+				};
+			},
 		);
 	}
 	return {

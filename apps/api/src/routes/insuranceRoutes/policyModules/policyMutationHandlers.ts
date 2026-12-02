@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -226,6 +226,7 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 						eq(insuranceContracts.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(insuranceContracts.id))
 				.for("update")
 				.limit(1);
 
@@ -318,6 +319,7 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 						eq(insuranceContracts.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(insuranceContracts.id))
 				.for("update")
 				.limit(1);
 

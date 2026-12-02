@@ -3,7 +3,7 @@
  * Mandate 8b (Strict <= 120 lines). Mandates 8e, 8n (No mandatory assistant or chief doctor).
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Appointment } from "@dental/shared";
@@ -115,7 +115,7 @@ export async function convertLeadToAppointment(params: {
 	const result = await withTenantWriteCtx(organizationId, async (tx) => {
 		const [lead] = await tx.select().from(crmLeads).where(
 			and(eq(crmLeads.id, leadId), eq(crmLeads.organizationId, organizationId)),
-		).for("update").limit(1);
+		).orderBy(asc(crmLeads.id)).for("update").limit(1);
 
 		if (!lead) return { notFound: true as const };
 		if (

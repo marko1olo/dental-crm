@@ -24,10 +24,15 @@ function formatPatientInitials(fullName?: string | null, fallbackId?: string): s
 	return `${lastName} ${initials}`.trim();
 }
 
+const portalTokenParamSchema = z
+	.object({
+		token: z.string(),
+	})
+	.passthrough();
+
 function readPortalToken(request: FastifyRequest): string {
-	if (typeof request.params !== "object" || request.params === null) return "";
-	const record = request.params as Record<string, unknown>;
-	return typeof record.token === "string" ? record.token : "";
+	const parsed = portalTokenParamSchema.safeParse(request.params);
+	return parsed.success ? parsed.data.token : "";
 }
 
 export async function handleGetPortalOrder(

@@ -36,6 +36,7 @@ export async function processSbpWebhookTransaction(params: {
 			.select()
 			.from(payments)
 			.where(and(eq(payments.organizationId, orgId), or(eq(payments.clientMutationId, mutationId), eq(payments.clientMutationId, String(operationId)))))
+			.orderBy(asc(payments.id))
 			.for("update")
 			.limit(1);
 

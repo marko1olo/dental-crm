@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
@@ -463,6 +464,18 @@ export const handleAcceptanceWaybillRequest = async (
 	}
 };
 
+const optionalOrgParamsSchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.strict();
+
+const optionalOrgBodySchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.passthrough();
+
 export const registerSupplierInvoiceReceiptExecution = (
 	server: FastifyInstance,
 ): void => {
@@ -473,10 +486,11 @@ export const registerSupplierInvoiceReceiptExecution = (
 			permission: "inventory.write",
 			authOptions: INVENTORY_WRITE_AUTH,
 			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-				const params = request.params as { organizationId?: string } | undefined;
-				const body = (request.body as { organizationId?: string } | undefined) ?? {};
-				const targetOrgId = params?.organizationId || body.organizationId || resolvedOrgId;
+			paramsSchema: optionalOrgParamsSchema,
+			handler: async ({ tx, organizationId: resolvedOrgId, params, request, reply }) => {
+				const parsedOrgBody = optionalOrgBodySchema.safeParse(request.body ?? {});
+				const bodyOrgId = parsedOrgBody.success ? parsedOrgBody.data.organizationId : undefined;
+				const targetOrgId = params.organizationId || bodyOrgId || resolvedOrgId;
 				if (targetOrgId !== resolvedOrgId) {
 					return reply.code(403).send({ error: "Forbidden" });
 				}

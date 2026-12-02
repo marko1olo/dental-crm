@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { recordAuditEvent } from "../../audit.js";
@@ -530,6 +530,7 @@ export async function register(app: FastifyInstance) {
 							eq(schema.generatedDocuments.id, id),
 						),
 					)
+					.orderBy(asc(schema.generatedDocuments.id))
 					.for("update");
 
 				if (!lockedDoc) {

@@ -4,7 +4,7 @@ import {
 	type HygieneIndices,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
@@ -112,6 +112,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 							eq(visits.organizationId, organizationId),
 						),
 					)
+					.orderBy(asc(visits.id))
 					.for("update")
 					.limit(1);
 

@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import {
@@ -20,6 +21,12 @@ const INVENTORY_READ_AUTH = {
 	allowUnverifiedHeaderRead: true,
 } as const;
 
+const optionalOrgParamsSchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.strict();
+
 export const registerSupplierInvoiceQueries = (server: FastifyInstance): void => {
 	// =========================================================================
 	// РЕЕСТР ПРИХОДНЫХ НАКЛАДНЫХ И ТРАНЗАКЦИЙ ТМЦ (Мандаты 8n, 8x, 8wy)
@@ -30,9 +37,9 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 			path,
 			permission: "inventory.read",
 			authOptions: INVENTORY_READ_AUTH,
-			handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-				const params = request.params as { organizationId?: string } | undefined;
-				const targetOrgId = params?.organizationId || resolvedOrgId;
+			paramsSchema: optionalOrgParamsSchema,
+			handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
+				const targetOrgId = params.organizationId || resolvedOrgId;
 				if (targetOrgId !== resolvedOrgId) {
 					return reply.code(403).send({ error: "Forbidden" });
 				}

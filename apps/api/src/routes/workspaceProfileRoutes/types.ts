@@ -120,17 +120,20 @@ export interface WorkspaceFeatureFlags {
 	numberOfDoctors: number;
 }
 
-export type PresetName =
-	| "solo_therapist"
-	| "prosthodontist"
-	| "pediatric"
-	| "orthodontic"
-	| "surgery_center"
-	| "implant_center"
-	| "family_clinic"
-	| "multi_specialty"
-	| "enterprise"
-	| "custom";
+export const presetNameSchema = z.enum([
+	"solo_therapist",
+	"prosthodontist",
+	"pediatric",
+	"orthodontic",
+	"surgery_center",
+	"implant_center",
+	"family_clinic",
+	"multi_specialty",
+	"enterprise",
+	"custom",
+]);
+
+export type PresetName = z.infer<typeof presetNameSchema>;
 
 /**
  * Пресет задаёт выбор МОДУЛЕЙ, а не весь набор признаков.

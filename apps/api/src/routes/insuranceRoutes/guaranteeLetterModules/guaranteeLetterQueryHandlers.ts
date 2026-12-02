@@ -1,5 +1,6 @@
 import { and, eq, ilike, or, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
 import {
@@ -7,7 +8,13 @@ import {
 	resolveClinicTimeZone,
 } from "../../payrollModules/payrollTypesAndQueries.js";
 import { guaranteeLetterQuerySchema } from "../types.js";
-import { formatGuaranteeLetterResponse, isValidUuid } from "./guaranteeLetterFormatters.js";
+import { formatGuaranteeLetterResponse } from "./guaranteeLetterFormatters.js";
+
+const guaranteeLetterParamsSchema = z
+	.object({
+		letterId: z.string().uuid("Параметр letterId должен быть валидным UUID."),
+	})
+	.strict();
 
 export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
@@ -70,15 +77,12 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 			allowAdminSecretBypass: true,
 			allowUnverifiedHeaderRead: true,
 		},
-		query: async ({ tx, principal, request, reply }) => {
+		paramsSchema: guaranteeLetterParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Параметр letterId должен быть валидным UUID.",
+		query: async ({ tx, principal, params, reply }) => {
 			const orgId = principal.organizationId;
-			const { letterId } = request.params as { letterId: string };
-			if (!isValidUuid(letterId)) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Параметр letterId должен быть валидным UUID.",
-				});
-			}
+			const { letterId } = params;
 
 			const [clinicTz, [letter]] = await Promise.all([
 				resolveClinicTimeZone(tx, orgId),

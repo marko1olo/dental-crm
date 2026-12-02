@@ -2,7 +2,7 @@ import {
 	ImplantStabilityCalculator,
 	recordIsqMeasurementSchema,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -57,6 +57,7 @@ export function registerIsqRoute(app: FastifyInstance) {
 					.select()
 					.from(patientImplantInstallations)
 					.where(and(eq(patientImplantInstallations.id, installationId), eq(patientImplantInstallations.organizationId, orgId)))
+					.orderBy(asc(patientImplantInstallations.id))
 					.for("update")
 					.limit(1);
 

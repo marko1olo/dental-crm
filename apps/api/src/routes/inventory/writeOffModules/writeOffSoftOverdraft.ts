@@ -28,13 +28,24 @@ export const softOverdraftDeductSchema = z.object({
 	organizationId: z.string().optional(),
 }).strict();
 
+const optionalOrgScopeSchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.passthrough();
+
+const batchArrayBodyHintSchema = z
+	.object({
+		materials: z.array(z.unknown()).optional(),
+		items: z.array(z.unknown()).optional(),
+	})
+	.passthrough();
+
 function resolveOrgFromResolved(req: FastifyRequest, rep: FastifyReply, resolved: string): string | null {
-	const paramOrg = typeof req.params === "object" && req.params !== null && "organizationId" in req.params && typeof (req.params as { organizationId?: unknown }).organizationId === "string"
-		? (req.params as { organizationId: string }).organizationId
-		: undefined;
-	const bodyOrg = typeof req.body === "object" && req.body !== null && "organizationId" in req.body && typeof (req.body as { organizationId?: unknown }).organizationId === "string"
-		? (req.body as { organizationId: string }).organizationId
-		: undefined;
+	const paramParsed = optionalOrgScopeSchema.safeParse(req.params ?? {});
+	const bodyParsed = optionalOrgScopeSchema.safeParse(req.body ?? {});
+	const paramOrg = paramParsed.success ? paramParsed.data.organizationId : undefined;
+	const bodyOrg = bodyParsed.success ? bodyParsed.data.organizationId : undefined;
 	const target = paramOrg || bodyOrg || resolved;
 	if (target !== resolved) {
 		rep.code(403).send({ error: "Forbidden" });
@@ -56,12 +67,11 @@ export async function registerSoftOverdraftRoutes(server: FastifyInstance): Prom
 				if (!targetOrgId) return;
 
 				const rawBody = request.body;
+				const batchHint = batchArrayBodyHintSchema.safeParse(rawBody);
 				if (
 					Array.isArray(rawBody) ||
-					(rawBody &&
-						typeof rawBody === "object" &&
-						(("materials" in rawBody && Array.isArray((rawBody as { materials?: unknown }).materials)) ||
-							("items" in rawBody && Array.isArray((rawBody as { items?: unknown }).items))))
+					(batchHint.success &&
+						(Array.isArray(batchHint.data.materials) || Array.isArray(batchHint.data.items)))
 				) {
 					return handleDeductRequest(targetOrgId, rawBody, request, reply, tx);
 				}

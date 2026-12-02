@@ -18,7 +18,7 @@ import {
 	rublesToKopecks,
 	kopecksToRubles,
 } from "@dental/shared";
-import { and, desc, eq, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, notInArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
@@ -184,6 +184,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				.select({ id: patients.id, fullName: patients.fullName })
 				.from(patients)
 				.where(and(eq(patients.id, targetPatientId), eq(patients.organizationId, orgId)))
+				.orderBy(asc(patients.id))
 				.for("update")
 				.limit(1);
 
@@ -457,6 +458,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 							notInArray(patientInvoices.status, ["voided", "paid"]),
 						),
 					)
+					.orderBy(asc(patientInvoices.id))
 					.for("update")
 					.limit(1);
 				if (existingInvoice) {

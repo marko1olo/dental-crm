@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isValidUuid, kopecksToRubles, parseKopecks, rublesToKopecks, sumKopecks } from "@dental/shared";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { onTenantTxCommit, withTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
@@ -446,6 +446,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 							eq(patientInvoices.patientId, auth.patientId),
 						),
 					)
+					.orderBy(asc(patientInvoices.id))
 					.for("update")
 					.limit(1);
 
@@ -467,6 +468,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 							or(eq(sberbankTransactions.orderId, sbpTxId), sql`${sberbankTransactions.id}::text = ${sbpTxId}`),
 						),
 					)
+					.orderBy(asc(sberbankTransactions.id))
 					.for("update")
 					.limit(1);
 
@@ -489,6 +491,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 					})
 					.from(payments)
 					.where(and(eq(payments.organizationId, auth.organizationId), eq(payments.clientMutationId, clientMutationId)))
+					.orderBy(asc(payments.id))
 					.for("update")
 					.limit(1);
 

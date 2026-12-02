@@ -5,7 +5,7 @@
  * Governed by Mandate 8e, 8n, 8bm, 8bo (54-FZ & Clinical Autonomy).
  */
 
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import {
 	kopecksToNumericString,
 	kopecksToRubles,
@@ -53,6 +53,7 @@ export async function processDepositAndFamilyStage(
 				.select()
 				.from(familyGroups)
 				.where(and(eq(familyGroups.id, body.familyGroupId), eq(familyGroups.organizationId, orgId)))
+				.orderBy(asc(familyGroups.id))
 				.for("update")
 				.limit(1);
 
@@ -144,6 +145,7 @@ export async function processDepositAndFamilyStage(
 							]),
 						),
 					)
+					.orderBy(asc(advanceDepositTaggings.id))
 					.for("update");
 
 		let preloadAdvanceTotalKop = 0n;
@@ -207,6 +209,7 @@ export async function processDepositAndFamilyStage(
 						eq(familyGroups.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(familyGroups.id))
 				.for("update")
 				.limit(1);
 			if (fg) {

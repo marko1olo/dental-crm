@@ -75,17 +75,42 @@ const maxSendBodySchema = z
 	})
 	.strict();
 
-function parseJsonSafe<T>(value: unknown, fallback: T, logger?: { error: (obj: unknown, msg?: string) => void }): T {
+const maxBotIdQuerySchema = z
+	.object({
+		botId: z.string().optional(),
+	})
+	.passthrough();
+
+const maxEnabledFeaturesSchema = z.array(z.string());
+
+const maxStaffRoutingSchema = z
+	.object({
+		defaultUserId: z.string().nullable().optional().transform((v) => v ?? null),
+		rules: z.array(z.unknown()).optional().transform((v) => v ?? []),
+	})
+	.passthrough();
+
+const maxInboundEventSchema = z.record(z.string(), z.unknown());
+
+function parseJsonSafe<T>(
+	value: unknown,
+	schema: z.ZodType<T>,
+	fallback: T,
+	logger?: { error: (obj: unknown, msg?: string) => void },
+): T {
 	if (!value) return fallback;
 	if (typeof value === "string") {
 		try {
-			return JSON.parse(value) as T;
+			const parsedRaw: unknown = JSON.parse(value);
+			const validated = schema.safeParse(parsedRaw);
+			return validated.success ? validated.data : fallback;
 		} catch (err) {
 			logger?.error({ err }, "[Dente] parseJsonSafe failed");
 			return fallback;
 		}
 	}
-	return value as T;
+	const validated = schema.safeParse(value);
+	return validated.success ? validated.data : fallback;
 }
 
 /** Точная проверка пути MAX-вебхука (без перехвата сторонних webhook-маршрутов). */
@@ -102,9 +127,10 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					process.env.DENTE_WEBHOOK_SECRET?.trim(),
 			);
 			if (!hasGlobalSecret) {
+				const parsedQuery = maxBotIdQuerySchema.safeParse(request.query);
 				const botIdRaw =
 					request.headers["x-max-bot-id"] ??
-					(request.query as Record<string, string>)?.botId;
+					(parsedQuery.success ? parsedQuery.data.botId : undefined);
 				const botId = Array.isArray(botIdRaw) ? botIdRaw[0] : botIdRaw;
 				const secretHeader =
 					request.headers["x-dente-webhook-secret"] ??
@@ -207,9 +233,15 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				botId: config.botId ?? null,
 				hasToken: Boolean(config.tokenSecretRef),
 				webhookUrl: config.webhookUrl ?? null,
-				enabledFeatures: parseJsonSafe<string[]>(config.enabledFeaturesJson, [], request.log),
+				enabledFeatures: parseJsonSafe(
+					config.enabledFeaturesJson,
+					maxEnabledFeaturesSchema,
+					[],
+					request.log,
+				),
 				staffRouting: parseJsonSafe(
 					config.staffRoutingJson,
+					maxStaffRoutingSchema,
 					{
 						defaultUserId: null,
 						rules: [],
@@ -449,9 +481,10 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				return;
 			}
 
+			const parsedQuery = maxBotIdQuerySchema.safeParse(request.query);
 			const botIdRaw =
 				request.headers["x-max-bot-id"] ??
-				(request.query as Record<string, string>).botId;
+				(parsedQuery.success ? parsedQuery.data.botId : undefined);
 			const botIdHeader = Array.isArray(botIdRaw) ? botIdRaw[0] : botIdRaw;
 
 			if (!botIdHeader) return;
@@ -462,10 +495,11 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 
 			let hasPersistedEvent = false;
 			for (const rawItem of rawEvents) {
-				if (rawItem && typeof rawItem === "object" && !Array.isArray(rawItem)) {
+				const parsedItem = maxInboundEventSchema.safeParse(rawItem);
+				if (parsedItem.success && !Array.isArray(rawItem)) {
 					try {
 						const persisted = await processMaxInboundEvent(
-							rawItem as Record<string, unknown>,
+							parsedItem.data,
 							botIdHeader,
 							request,
 						);

@@ -77,8 +77,7 @@ describe("Patient Personal Portal API Routes", () => {
 					id: INVOICE_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					totalRub: "35000.00",
-					totalAmountRub: 35000,
+					totalPriceKopecks: 3500000,
 					status: "draft",
 				});
 
@@ -89,7 +88,7 @@ describe("Patient Personal Portal API Routes", () => {
 					name: "Комплексная реабилитация зубных рядов",
 					title: "План лечения 3-Tier",
 					status: "Draft",
-					totalPriceRub: "290000.00",
+					totalPriceKopecks: 29000000,
 					totalPrice: "290000.00",
 				});
 			});
@@ -383,7 +382,7 @@ describe("Patient Personal Portal API Routes", () => {
 				patientId: PATIENT_ID,
 				invoiceId: INVOICE_ID,
 				orderId: "SBP-TX-984210",
-				amountKopecks: 3500000n,
+				amountKopecks: 3500000,
 				status: "success",
 			});
 		});
@@ -436,6 +435,6 @@ describe("Patient Personal Portal API Routes", () => {
 				.from(payments)
 				.where(eq(payments.patientId, PATIENT_ID)),
 		);
-		assert.ok(paymentsInDb.some((p) => p.status === "paid" && p.amountRub === 35000));
+		assert.ok(paymentsInDb.some((p) => p.status === "paid" && Number(p.amountKopecks) === 3500000));
 	});
 });

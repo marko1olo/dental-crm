@@ -22,10 +22,20 @@ import { PORTAL_TOKEN_KIND, PORTAL_TOKEN_TTL_SECONDS } from "./types.js";
 export interface TelegramInitDataUser {
 	id: number;
 	first_name: string;
-	last_name?: string;
-	username?: string;
-	language_code?: string;
+	last_name?: string | undefined;
+	username?: string | undefined;
+	language_code?: string | undefined;
 }
+
+const telegramInitDataUserSchema = z
+	.object({
+		id: z.number(),
+		first_name: z.string(),
+		last_name: z.string().optional(),
+		username: z.string().optional(),
+		language_code: z.string().optional(),
+	})
+	.passthrough();
 
 /**
  * Validates Telegram WebApp initData HMAC-SHA256 signature
@@ -60,7 +70,15 @@ export function validateTelegramWebAppData(
 		}
 
 		const userJson = params.get("user");
-		const user = userJson ? (JSON.parse(userJson) as TelegramInitDataUser) : undefined;
+		let user: TelegramInitDataUser | undefined;
+		if (userJson) {
+			const rawUser: unknown = JSON.parse(userJson);
+			const parsedUser = telegramInitDataUserSchema.safeParse(rawUser);
+			if (!parsedUser.success) {
+				return { isValid: false };
+			}
+			user = parsedUser.data;
+		}
 		const authDate = params.get("auth_date")
 			? Number.parseInt(params.get("auth_date") || "0", 10)
 			: undefined;

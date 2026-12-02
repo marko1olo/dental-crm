@@ -37,6 +37,7 @@ export async function resolveTargetCashBox(
 			.select()
 			.from(cashBoxes)
 			.where(and(eq(cashBoxes.id, cashBoxId), eq(cashBoxes.organizationId, orgId)))
+			.orderBy(asc(cashBoxes.id))
 			.for("update")
 			.limit(1);
 		if (b) return b;
@@ -46,6 +47,7 @@ export async function resolveTargetCashBox(
 		.select()
 		.from(cashBoxes)
 		.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "account")))
+		.orderBy(asc(cashBoxes.id))
 		.for("update")
 		.limit(1);
 	if (accountBox) return accountBox;

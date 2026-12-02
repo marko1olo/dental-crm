@@ -5,7 +5,7 @@
  * Governed by Mandate 8e, 8n, 8bm, 8bo (54-FZ & ACID Race Protection).
  */
 
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import {
 	kopecksToNumericString,
 	kopecksToRubles,
@@ -140,6 +140,7 @@ export async function acquireLockAndResolvePatient(
 			})
 			.from(patients)
 			.where(and(eq(patients.id, requestedPatientId), eq(patients.organizationId, orgId)))
+			.orderBy(asc(patients.id))
 			.for("update")
 			.limit(1);
 
@@ -208,6 +209,7 @@ export async function acquireLockAndResolvePatient(
 					eq(patientInvoices.organizationId, orgId),
 				),
 			)
+			.orderBy(asc(patientInvoices.id))
 			.for("update")
 			.limit(1);
 

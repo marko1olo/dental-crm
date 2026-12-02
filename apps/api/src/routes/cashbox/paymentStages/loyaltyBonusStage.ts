@@ -5,7 +5,7 @@
  * Governed by Mandate 8e, 8bm, 8bo (Patient Loyalty & Integer Math).
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { kopecksToNumericString, parseKopecks } from "@dental/shared";
 import { bonusTransactions, patientBonusBalances } from "../../../db/schema.js";
 import {
@@ -39,6 +39,7 @@ export async function validateAndLockLoyaltyBonuses(
 				eq(patientBonusBalances.patientId, resolvedPatientId),
 			),
 		)
+		.orderBy(asc(patientBonusBalances.id))
 		.for("update")
 		.limit(1);
 

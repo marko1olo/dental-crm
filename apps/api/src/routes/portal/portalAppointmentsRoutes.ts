@@ -1,5 +1,6 @@
-import { and, desc, eq, gt, lt, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, ne, notInArray, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -24,6 +25,12 @@ import {
 	type CancelAppointmentBody,
 } from "./types.js";
 import { isValidUuid } from "@dental/shared";
+
+const portalAppointmentIdParamsSchema = z
+	.object({
+		id: z.string().optional(),
+	})
+	.passthrough();
 
 export async function registerPortalAppointmentsRoutes(server: FastifyInstance): Promise<void> {
 	// 17. Get Patient Appointments (Protected)
@@ -174,6 +181,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							eq(users.organizationId, auth.organizationId),
 						),
 					)
+					.orderBy(asc(users.id))
 					.limit(1)
 					.for("update");
 
@@ -290,6 +298,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 								eq(chairs.id, selectedChairId),
 							),
 						)
+						.orderBy(asc(chairs.id))
 						.limit(1)
 						.for("update");
 				}
@@ -304,6 +313,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							eq(patients.organizationId, auth.organizationId),
 						),
 					)
+					.orderBy(asc(patients.id))
 					.limit(1)
 					.for("update");
 
@@ -378,7 +388,8 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				return { error: "Unauthorized" };
 			}
 
-			const appointmentId = (request.params as { id?: string } | undefined)?.id?.trim();
+			const parsedParams = portalAppointmentIdParamsSchema.safeParse(request.params);
+			const appointmentId = parsedParams.success ? parsedParams.data.id?.trim() : undefined;
 			if (!appointmentId || !isValidUuid(appointmentId)) {
 				reply.status(400);
 				return {
@@ -409,6 +420,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							eq(appointments.organizationId, auth.organizationId),
 						),
 					)
+					.orderBy(asc(appointments.id))
 					.limit(1)
 					.for("update");
 
@@ -464,7 +476,8 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				return { error: "Unauthorized" };
 			}
 
-			const appointmentId = (request.params as { id?: string } | undefined)?.id?.trim();
+			const parsedParams = portalAppointmentIdParamsSchema.safeParse(request.params);
+			const appointmentId = parsedParams.success ? parsedParams.data.id?.trim() : undefined;
 			if (!appointmentId || !isValidUuid(appointmentId)) {
 				reply.status(400);
 				return {
@@ -528,6 +541,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							eq(appointments.organizationId, auth.organizationId),
 						),
 					)
+					.orderBy(asc(appointments.id))
 					.limit(1)
 					.for("update");
 
@@ -564,6 +578,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 								eq(users.organizationId, auth.organizationId),
 							),
 						)
+						.orderBy(asc(users.id))
 						.limit(1)
 						.for("update");
 
@@ -686,6 +701,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 								eq(chairs.id, selectedChairId),
 							),
 						)
+						.orderBy(asc(chairs.id))
 						.limit(1)
 						.for("update");
 				}
@@ -700,6 +716,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							eq(patients.organizationId, auth.organizationId),
 						),
 					)
+					.orderBy(asc(patients.id))
 					.limit(1)
 					.for("update");
 

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -237,6 +237,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				.select({ id: patients.id, fullName: patients.fullName })
 				.from(patients)
 				.where(and(eq(patients.organizationId, orgId), eq(patients.id, referrerPatientId)))
+				.orderBy(asc(patients.id))
 				.limit(1)
 				.for("update");
 
@@ -254,6 +255,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 						eq(patientReferralCodes.patientId, referrerPatientId),
 					),
 				)
+				.orderBy(asc(patientReferralCodes.id))
 				.limit(1)
 				.for("update");
 
@@ -325,6 +327,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 						eq(payments.status, "paid"),
 					),
 				)
+				.orderBy(asc(payments.id))
 				.limit(1)
 				.for("update");
 
@@ -345,6 +348,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 						eq(bonusTransactions.type, "accrual_referral"),
 					),
 				)
+				.orderBy(asc(bonusTransactions.id))
 				.limit(1)
 				.for("update");
 
@@ -389,6 +393,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 						targetRefereeId ? eq(patientReferrals.refereePatientId, targetRefereeId) : undefined,
 					),
 				)
+				.orderBy(asc(patientReferrals.id))
 				.limit(1)
 				.for("update");
 
@@ -679,6 +684,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 						eq(patientReferrals.status, "registered"),
 					),
 				)
+				.orderBy(asc(patientReferrals.id))
 				.for("update")
 				.limit(1);
 

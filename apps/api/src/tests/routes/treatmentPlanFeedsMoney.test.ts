@@ -50,6 +50,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -111,24 +112,41 @@ type LedgerRow = {
  */
 async function ledgerRows(patientId: string): Promise<LedgerRow[]> {
 	const result = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
-		tx.execute<LedgerRow>(sql`
+		tx.execute<
+			Omit<LedgerRow, "unit_price_rub" | "price_rub" | "discount_rub"> & {
+				unit_price_kopecks: string;
+				price_kopecks: string;
+				discount_kopecks: string;
+			}
+		>(sql`
 			select id::text as id,
 			       title,
 			       tooth_code,
 			       quantity::text as quantity,
-			       unit_price_rub::text as unit_price_rub,
-			       price_rub::text as price_rub,
-			       discount_rub::text as discount_rub,
+			       unit_price_kopecks::bigint::text as unit_price_kopecks,
+			       price_kopecks::bigint::text as price_kopecks,
+			       discount_kopecks::bigint::text as discount_kopecks,
 			       status::text as status,
 			       visit_id::text as visit_id,
 			       service_id::text as service_id
 			  from treatment_items
 			 where organization_id = ${ORGANIZATION_ID}::uuid
 			   and patient_id = ${patientId}::uuid
-			 order by unit_price_rub, title
+			 order by unit_price_kopecks, title
 		`),
 	);
-	return result.rows as LedgerRow[];
+	return result.rows.map((row) => ({
+		id: row.id,
+		title: row.title,
+		tooth_code: row.tooth_code,
+		quantity: row.quantity,
+		unit_price_rub: kopecksToNumericString(BigInt(row.unit_price_kopecks)),
+		price_rub: kopecksToNumericString(BigInt(row.price_kopecks)),
+		discount_rub: kopecksToNumericString(BigInt(row.discount_kopecks)),
+		status: row.status,
+		visit_id: row.visit_id,
+		service_id: row.service_id,
+	}));
 }
 
 async function moneyForPatient(patientId: string): Promise<{
@@ -145,14 +163,14 @@ async function moneyForPatient(patientId: string): Promise<{
 			items: number;
 		}>(sql`
 			with planned as (
-			  select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)), 0)::numeric(12,2) as amount,
+			  select coalesce(sum(greatest(round(unit_price_kopecks * quantity)::bigint - discount_kopecks, 0)), 0)::bigint as amount,
 			         count(*)::int as items
 			    from treatment_items
 			   where organization_id = ${ORGANIZATION_ID}::uuid
 			     and patient_id = ${patientId}::uuid
 			     and status <> 'cancelled'
 			), paid as (
-			  select coalesce(sum(amount_rub), 0)::numeric(12,2) as amount
+			  select coalesce(sum(amount_kopecks), 0)::bigint as amount
 			    from payments
 			   where organization_id = ${ORGANIZATION_ID}::uuid
 			     and patient_id = ${patientId}::uuid
@@ -166,7 +184,12 @@ async function moneyForPatient(patientId: string): Promise<{
 	);
 	const row = result.rows[0];
 	assert.ok(row, "независимый SQL не вернул строку — сверять нечего");
-	return row;
+	return {
+		planned: kopecksToNumericString(BigInt(row.planned)),
+		paid: kopecksToNumericString(BigInt(row.paid)),
+		debt: kopecksToNumericString(BigInt(row.debt)),
+		items: row.items,
+	};
 }
 
 async function planItemCount(planId: string): Promise<number> {
@@ -286,16 +309,16 @@ describe("сохранённый план лечения виден деньга
 					organizationId: ORGANIZATION_ID,
 					code: "TPM-1",
 					title: "Лечение кариеса (сторож шва)",
-					basePriceRub: PRICE_ONE,
-					priceRub: PRICE_ONE,
+					basePriceKopecks: rublesToKopecks(PRICE_ONE),
+					priceKopecks: rublesToKopecks(PRICE_ONE),
 				},
 				{
 					id: SERVICE_TWO_ID,
 					organizationId: ORGANIZATION_ID,
 					code: "TPM-2",
 					title: "Пломба светового отверждения (сторож шва)",
-					basePriceRub: PRICE_TWO,
-					priceRub: PRICE_TWO,
+					basePriceKopecks: rublesToKopecks(PRICE_TWO),
+					priceKopecks: rublesToKopecks(PRICE_TWO),
 				},
 			]).onConflictDoNothing();
 		});
@@ -419,8 +442,8 @@ describe("сохранённый план лечения виден деньга
 		// вставку кодом 42501, и вычитание оплаты из долга проверять было бы нечем.
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db.execute(sql`
-				insert into payments (organization_id, patient_id, amount_rub, method, status)
-				values (${ORGANIZATION_ID}::uuid, ${PATIENT_MONEY}::uuid, 1500.50, 'card', 'paid')
+				insert into payments (organization_id, patient_id, amount_kopecks, method, status)
+				values (${ORGANIZATION_ID}::uuid, ${PATIENT_MONEY}::uuid, ${rublesToKopecks(1500.5)}, 'card', 'paid')
 			`);
 		});
 		const afterPayment = await moneyForPatient(PATIENT_MONEY);

@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -13,6 +14,20 @@ import {
 	isS3DirectUploadConfigured,
 	validateScanFileMeta,
 } from "../../services/labScanDirectUpload.js";
+
+const labScanUploadParamsSchema = z
+	.object({
+		id: z.string(),
+	})
+	.passthrough();
+
+const labScanUploadBodySchema = z
+	.object({
+		fileName: z.string().min(1),
+		fileSizeBytes: z.number().optional(),
+		expiresInSeconds: z.number().optional(),
+	})
+	.passthrough();
 
 export async function handleLabScanUploadUrl(
 	request: FastifyRequest,
@@ -43,9 +58,15 @@ export async function handleLabScanUploadUrl(
 	}
 
 	const rawIdempotencyKey =
-		(request.headers?.["idempotency-key"] as string | undefined) ??
-		(request.headers?.["x-idempotency-key"] as string | undefined) ??
-		(request.headers?.["Idempotency-Key"] as string | undefined);
+		(typeof request.headers?.["idempotency-key"] === "string"
+			? request.headers["idempotency-key"]
+			: undefined) ??
+		(typeof request.headers?.["x-idempotency-key"] === "string"
+			? request.headers["x-idempotency-key"]
+			: undefined) ??
+		(typeof request.headers?.["Idempotency-Key"] === "string"
+			? request.headers["Idempotency-Key"]
+			: undefined);
 
 	let idempotencyKey = rawIdempotencyKey?.trim();
 	if (!idempotencyKey) {
@@ -58,25 +79,16 @@ export async function handleLabScanUploadUrl(
 	}
 	reply.header("Idempotency-Key", idempotencyKey);
 
-	const rawId =
-		typeof request.params === "object" && request.params !== null && "id" in request.params
-			? request.params.id
-			: undefined;
-	const id = typeof rawId === "string" ? rawId : "";
-	const body =
-		typeof request.body === "object" && request.body !== null
-			? (request.body as {
-					fileName?: string;
-					fileSizeBytes?: number;
-					expiresInSeconds?: number;
-				})
-			: undefined;
-	if (!body || !body.fileName) {
+	const parsedParams = labScanUploadParamsSchema.safeParse(request.params);
+	const id = parsedParams.success ? parsedParams.data.id : "";
+	const parsedBody = labScanUploadBodySchema.safeParse(request.body);
+	if (!parsedBody.success) {
 		return reply.code(400).send({
 			error: "BadRequest",
 			message: "Имя файла скана (fileName) обязательно.",
 		});
 	}
+	const body = parsedBody.data;
 
 	const validation = validateScanFileMeta(body.fileName, body.fileSizeBytes);
 	if (!validation.isValid) {

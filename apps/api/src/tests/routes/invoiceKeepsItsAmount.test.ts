@@ -40,6 +40,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { randomUUID } from "node:crypto";
+import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db, pool } from "../../db/client.js";
@@ -87,7 +88,7 @@ async function storedTotalText(documentId: string): Promise<string | null> {
 	 */
 	const result = await withFixtureTenant(ORGANIZATION_ID, async () =>
 		db.execute<{ total: string | null }>(sql`
-			select total_amount_rub::text as total from generated_documents
+			select total_amount_kopecks::bigint::text as total from generated_documents
 			 where id = ${documentId}::uuid and organization_id = ${ORGANIZATION_ID}::uuid
 		`),
 	);
@@ -96,7 +97,7 @@ async function storedTotalText(documentId: string): Promise<string | null> {
 		row !== undefined,
 		`документ ${documentId} не найден в базе — сверять нечего`,
 	);
-	return row.total;
+	return row.total === null ? null : kopecksToNumericString(BigInt(row.total));
 }
 
 describe("сумма счёта не теряется по дороге в базу", () => {
@@ -232,10 +233,10 @@ describe("сумма счёта не теряется по дороге в ба�
 			 */
 			await db.execute(sql`
 				insert into treatment_items
-				  (organization_id, patient_id, visit_id, tooth_code, title, quantity, price_rub, unit_price_rub, discount_rub, status, planned_doctor_user_id)
+				  (organization_id, patient_id, visit_id, tooth_code, title, quantity, price_kopecks, unit_price_kopecks, discount_kopecks, status, planned_doctor_user_id)
 				values
-				  (${ORGANIZATION_ID}::uuid, ${PATIENT_WITH_PLAN}::uuid, ${VISIT_WITH_PLAN}::uuid, '36', ${"Лечение кариеса 36"}, 1, ${PRICE_ONE}, ${PRICE_ONE}, 0, 'approved', ${OWNER_ID}::uuid),
-				  (${ORGANIZATION_ID}::uuid, ${PATIENT_WITH_PLAN}::uuid, ${VISIT_WITH_PLAN}::uuid, '46', ${"Пломба 46"}, 1, ${PRICE_TWO}, ${PRICE_TWO}, 0, 'approved', ${OWNER_ID}::uuid)`);
+				  (${ORGANIZATION_ID}::uuid, ${PATIENT_WITH_PLAN}::uuid, ${VISIT_WITH_PLAN}::uuid, '36', ${"Лечение кариеса 36"}, 1, ${rublesToKopecks(PRICE_ONE)}, ${rublesToKopecks(PRICE_ONE)}, 0, 'approved', ${OWNER_ID}::uuid),
+				  (${ORGANIZATION_ID}::uuid, ${PATIENT_WITH_PLAN}::uuid, ${VISIT_WITH_PLAN}::uuid, '46', ${"Пломба 46"}, 1, ${rublesToKopecks(PRICE_TWO)}, ${rublesToKopecks(PRICE_TWO)}, 0, 'approved', ${OWNER_ID}::uuid)`);
 		});
 
 		headers = {

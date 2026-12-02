@@ -8,7 +8,7 @@
  */
 
 import { rublesToKopecks } from "@dental/shared";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { cashBoxes, cashBoxShifts, cashOperations } from "../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../db/seeds/seed_cash_and_reasons.js";
@@ -80,6 +80,7 @@ export async function applyAcquiringCashboxLedgerInTx(
 				),
 			),
 		)
+		.orderBy(asc(cashBoxes.id))
 		.for("update");
 
 	const targetBox =
@@ -116,6 +117,7 @@ export async function applyAcquiringCashboxLedgerInTx(
 				eq(cashBoxShifts.status, "open"),
 			),
 		)
+		.orderBy(asc(cashBoxShifts.id))
 		.for("update")
 		.limit(1);
 

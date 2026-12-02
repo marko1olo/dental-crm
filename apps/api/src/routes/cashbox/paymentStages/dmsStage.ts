@@ -5,7 +5,7 @@
  * Governed by Mandate 8e, 8v, 8bm, 8bo (Emergency Overdraft & Float Defect Elimination).
  */
 
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { kopecksToNumericString, kopecksToRubles, parseKopecks } from "@dental/shared";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
@@ -67,6 +67,7 @@ export async function validateAndLockDmsCoverage(
 							eq(dmsGuaranteeLetters.organizationId, orgId),
 						),
 					)
+					.orderBy(asc(dmsGuaranteeLetters.id))
 					.for("update")
 					.limit(1);
 				lockedDmsLetter = matched ?? null;
@@ -85,6 +86,7 @@ export async function validateAndLockDmsCoverage(
 						),
 					),
 				)
+				.orderBy(asc(dmsGuaranteeLetters.id))
 				.for("update");
 			lockedDmsLetter = activeLetters[0] ?? null;
 		}

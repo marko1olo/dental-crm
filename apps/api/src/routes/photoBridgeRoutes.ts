@@ -6,7 +6,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode } from "../security/bypass.js";
@@ -111,7 +111,7 @@ async function savePhotoBridgeSessionToDb(session: PhotoBridgeSession): Promise<
 			organizationId: UUID_REGEX.test(session.organizationId) ? session.organizationId : null,
 			queueName: PHOTO_BRIDGE_QUEUE,
 			taskName: session.token,
-			payload: JSON.parse(JSON.stringify(session)) as Record<string, unknown>,
+			payload: z.record(z.string(), z.unknown()).parse(JSON.parse(JSON.stringify(session))),
 			status: "pending",
 			scheduledFor: new Date(session.expiresAt),
 		});
@@ -759,6 +759,7 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 							eq(systemBackgroundJobs.taskName, session.token),
 						),
 					)
+					.orderBy(asc(systemBackgroundJobs.id))
 					.for("update")
 					.limit(1);
 

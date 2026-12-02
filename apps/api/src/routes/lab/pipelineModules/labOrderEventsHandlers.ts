@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
@@ -9,10 +10,15 @@ import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.j
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { createLabOrderEventSchema } from "../types.js";
 
+const labOrderIdParamSchema = z
+	.object({
+		id: z.string(),
+	})
+	.passthrough();
+
 function readLabOrderIdParam(request: FastifyRequest): string {
-	if (typeof request.params !== "object" || request.params === null) return "";
-	const record = request.params as Record<string, unknown>;
-	return typeof record.id === "string" ? record.id : "";
+	const parsed = labOrderIdParamSchema.safeParse(request.params);
+	return parsed.success ? parsed.data.id : "";
 }
 
 export async function handleGetLabOrderEvents(

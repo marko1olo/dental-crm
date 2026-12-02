@@ -96,6 +96,17 @@ async function resolveClinicTimeZone(
 	}
 }
 
+const dictationLlmResultSchema = z.record(z.string(), z.unknown());
+
+function parseDictationLlmJson(rawJson: string): DictationParseResult {
+	const parsed: unknown = JSON.parse(rawJson);
+	const result = dictationLlmResultSchema.safeParse(parsed);
+	if (!result.success) {
+		throw new Error("Некорректный формат JSON в ответе распознавания");
+	}
+	return result.data;
+}
+
 async function parseDictationWithLlmFallback(
 	transcript: string,
 	context: ParserContext,
@@ -117,11 +128,11 @@ async function parseDictationWithLlmFallback(
 		throw new Error("Пустой ответ сервиса распознавания диктовки");
 	}
 	try {
-		return JSON.parse(content.trim()) as DictationParseResult;
+		return parseDictationLlmJson(content.trim());
 	} catch {
 		const match = content.match(/\{[\s\S]*\}/);
 		if (match?.[0]) {
-			return JSON.parse(match[0]) as DictationParseResult;
+			return parseDictationLlmJson(match[0]);
 		}
 		throw new Error("Некорректный формат JSON в ответе распознавания");
 	}

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../../db/rls.js";
 import { visitDiaries } from "../../../../db/schema.js";
 import {
@@ -37,6 +37,7 @@ export async function executeLinkDiaryTransaction(params: LinkDiaryTransactionPa
 					eq(visitDiaries.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(visitDiaries.id))
 			.limit(1)
 			.for("update");
 

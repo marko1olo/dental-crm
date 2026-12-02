@@ -413,9 +413,7 @@ function redactDicomWarningList(warnings: string[]): string[] {
 export function cloneDicomWorkbenchManifestForServerStorage(
 	manifest: DicomViewerWorkbenchManifestResponse,
 ): DicomViewerWorkbenchManifestResponse {
-	const clone = JSON.parse(
-		JSON.stringify(manifest),
-	) as DicomViewerWorkbenchManifestResponse;
+	const clone = structuredClone(manifest);
 	clone.toolStateBundle.seriesRef.firstFilePath = redactLocalDicomPath(
 		clone.toolStateBundle.seriesRef.firstFilePath,
 	);

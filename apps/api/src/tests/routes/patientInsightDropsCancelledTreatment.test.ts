@@ -38,6 +38,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -104,18 +105,18 @@ async function debtBothWays(patientId: string): Promise<{
 			paid: string;
 		}>(sql`
 			with active as (
-			  select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)), 0)::numeric(12,2) as amount
+			  select coalesce(sum(greatest(round(unit_price_kopecks * quantity)::bigint - discount_kopecks, 0)), 0)::bigint as amount
 			    from treatment_items
 			   where organization_id = ${ORGANIZATION_ID}::uuid
 			     and patient_id = ${patientId}::uuid
 			     and status <> 'cancelled'
 			), everything as (
-			  select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)), 0)::numeric(12,2) as amount
+			  select coalesce(sum(greatest(round(unit_price_kopecks * quantity)::bigint - discount_kopecks, 0)), 0)::bigint as amount
 			    from treatment_items
 			   where organization_id = ${ORGANIZATION_ID}::uuid
 			     and patient_id = ${patientId}::uuid
 			), paid as (
-			  select coalesce(sum(amount_rub), 0)::numeric(12,2) as amount
+			  select coalesce(sum(amount_kopecks), 0)::bigint as amount
 			    from payments
 			   where organization_id = ${ORGANIZATION_ID}::uuid
 			     and patient_id = ${patientId}::uuid
@@ -127,7 +128,11 @@ async function debtBothWays(patientId: string): Promise<{
 		`);
 		const row = result.rows[0];
 		assert.ok(row, "независимый SQL не вернул строку — сверять нечего");
-		return row;
+		return {
+			canon: kopecksToNumericString(BigInt(row.canon)),
+			with_cancelled: kopecksToNumericString(BigInt(row.with_cancelled)),
+			paid: kopecksToNumericString(BigInt(row.paid)),
+		};
 	});
 }
 
@@ -206,9 +211,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_MIXED,
 					title: "Активное лечение 1",
 					quantity: "1",
-					priceRub: 5000,
-					unitPriceRub: 5000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(5000),
+					unitPriceKopecks: rublesToKopecks(5000),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -216,9 +221,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_MIXED,
 					title: "Активное лечение 2",
 					quantity: "1",
-					priceRub: 5000,
-					unitPriceRub: 5000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(5000),
+					unitPriceKopecks: rublesToKopecks(5000),
+					discountKopecks: 0,
 					status: "proposed",
 				},
 				{
@@ -226,9 +231,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_MIXED,
 					title: "Отменённое лечение",
 					quantity: "1",
-					priceRub: 5000,
-					unitPriceRub: 5000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(5000),
+					unitPriceKopecks: rublesToKopecks(5000),
+					discountKopecks: 0,
 					status: "cancelled",
 				},
 				{
@@ -236,9 +241,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_ALL_CANCELLED,
 					title: "Отменённый план целиком",
 					quantity: "1",
-					priceRub: 26500,
-					unitPriceRub: 26500,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(26500),
+					unitPriceKopecks: rublesToKopecks(26500),
+					discountKopecks: 0,
 					status: "cancelled",
 				},
 				{
@@ -246,9 +251,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_KOPECKS,
 					title: "Позиция 1",
 					quantity: "1",
-					priceRub: 1000,
-					unitPriceRub: 1000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1000),
+					unitPriceKopecks: rublesToKopecks(1000),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -256,9 +261,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_KOPECKS,
 					title: "Позиция 2",
 					quantity: "1",
-					priceRub: 1001.82,
-					unitPriceRub: 1001.82,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1001.82),
+					unitPriceKopecks: rublesToKopecks(1001.82),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -266,9 +271,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_KOPECKS,
 					title: "Позиция 3",
 					quantity: "1",
-					priceRub: 1489.67,
-					unitPriceRub: 1489.67,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1489.67),
+					unitPriceKopecks: rublesToKopecks(1489.67),
+					discountKopecks: 0,
 					status: "proposed",
 				},
 				{
@@ -276,9 +281,9 @@ describe("подсказка администратору не считает о
 					patientId: PATIENT_KOPECKS,
 					title: "Отменённая позиция с копейками",
 					quantity: "1",
-					priceRub: 1500.5,
-					unitPriceRub: 1500.5,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1500.5),
+					unitPriceKopecks: rublesToKopecks(1500.5),
+					discountKopecks: 0,
 					status: "cancelled",
 				},
 			]);
@@ -290,7 +295,7 @@ describe("подсказка администратору не считает о
 			await db.insert(payments).values({
 				organizationId: ORGANIZATION_ID,
 				patientId: PATIENT_KOPECKS,
-				amountRub: 1000,
+				amountKopecks: rublesToKopecks(1000),
 				method: "card",
 				status: "paid",
 			});

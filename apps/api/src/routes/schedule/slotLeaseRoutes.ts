@@ -13,7 +13,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, eq, gt, lt, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, lt, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import {
 	acquireCanonicalScheduleAdvisoryLocks,
@@ -312,6 +312,7 @@ async function executeReleaseSlotLease(ctx: {
 				eq(scheduleSlotLeases.leaseToken, body.leaseToken),
 			),
 		)
+		.orderBy(asc(scheduleSlotLeases.id))
 		.for("update")
 		.limit(1);
 
@@ -375,6 +376,7 @@ async function executeHeartbeatSlotLease(ctx: {
 				gt(scheduleSlotLeases.expiresAt, new Date()),
 			),
 		)
+		.orderBy(asc(scheduleSlotLeases.id))
 		.for("update")
 		.limit(1);
 

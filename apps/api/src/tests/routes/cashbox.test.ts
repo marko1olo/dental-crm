@@ -7,6 +7,7 @@
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { db } from "../../db/client.js";
 import {
 	cashBoxes,
@@ -142,7 +143,8 @@ describe("Cash Box V2, Installments & Lab Orders Financial Rails", () => {
 			});
 			assert.equal(introRes.statusCode, 200);
 			const introJson = introRes.json();
-			assert.equal(introJson.cashBox.balanceRub, 10000);
+			assert.equal(introJson.cashBox.balanceKopecks, rublesToKopecks(10000));
+			assert.equal(kopecksToRubles(introJson.cashBox.balanceKopecks), 10000);
 			assert.equal(introJson.operation.operationType, "introduction");
 
 			// 6. POST /api/cash/cash-withdrawal -> withdraw 3,000 RUB
@@ -161,7 +163,8 @@ describe("Cash Box V2, Installments & Lab Orders Financial Rails", () => {
 			});
 			assert.equal(withRes.statusCode, 200);
 			const withJson = withRes.json();
-			assert.equal(withJson.cashBox.balanceRub, 7000);
+			assert.equal(withJson.cashBox.balanceKopecks, rublesToKopecks(7000));
+			assert.equal(kopecksToRubles(withJson.cashBox.balanceKopecks), 7000);
 
 			// 7. POST /api/cash/cash-withdrawal -> try to withdraw more than balance (100,000 RUB)
 			const withFailRes = await app.inject({

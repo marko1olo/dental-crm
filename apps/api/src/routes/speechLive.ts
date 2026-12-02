@@ -16,6 +16,7 @@ import fastifyWebsocket from "@fastify/websocket";
 import type { DentalSpecialty } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
+import { z } from "zod";
 import {
 	getNetworkShieldStatus,
 	isNetworkShieldEnabled,
@@ -34,7 +35,8 @@ import { defineStreamRoute } from "../core/routeFactories.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { getRequestIdentity, resolveIdentityFromTokens } from "../security/identity.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
-import { z } from "zod";
+
+const wsAuthPayloadSchema = z.record(z.string(), z.unknown());
 
 interface SpeechLiveQueryParams {
 	readonly specialty?: DentalSpecialty | undefined;
@@ -463,7 +465,13 @@ export async function registerSpeechLiveRoutes(
 						}
 						let authMsg: Record<string, unknown>;
 						try {
-							authMsg = JSON.parse(data.toString()) as Record<string, unknown>;
+							const parsedRaw: unknown = JSON.parse(data.toString());
+							const validatedAuth = wsAuthPayloadSchema.safeParse(parsedRaw);
+							if (!validatedAuth.success) {
+								rejectUnauthorized("invalid_json_before_auth");
+								return;
+							}
+							authMsg = validatedAuth.data;
 						} catch {
 							rejectUnauthorized("invalid_json_before_auth");
 							return;

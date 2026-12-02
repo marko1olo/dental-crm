@@ -7,7 +7,7 @@ import {
 	todayDateKeyInTimeZone,
 	type DmsGuaranteeLetter,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { dmsGuaranteeLetters, insuranceContracts, patients } from "../../db/schema.js";
@@ -178,6 +178,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 							eq(dmsGuaranteeLetters.organizationId, orgId),
 						),
 					)
+					.orderBy(asc(dmsGuaranteeLetters.id))
 					.for("update")
 					.limit(1);
 
@@ -279,6 +280,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 								eq(dmsGuaranteeLetters.organizationId, orgId),
 							),
 						)
+						.orderBy(asc(dmsGuaranteeLetters.id))
 						.for("update")
 						.limit(1);
 

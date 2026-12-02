@@ -57,6 +57,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 						eq(bonusTransactions.clientMutationId, clientMutationId),
 					),
 				)
+				.orderBy(asc(bonusTransactions.id))
 				.limit(1)
 				.for("update");
 
@@ -96,6 +97,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 						eq(bonusTransactions.type, txType),
 					),
 				)
+				.orderBy(asc(bonusTransactions.id))
 				.limit(1)
 				.for("update");
 
@@ -116,6 +118,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 			.select({ id: patients.id, fullName: patients.fullName })
 			.from(patients)
 			.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
+			.orderBy(asc(patients.id))
 			.limit(1)
 			.for("update");
 
@@ -125,6 +128,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 			.select()
 			.from(patientBonusBalances)
 			.where(and(eq(patientBonusBalances.organizationId, orgId), eq(patientBonusBalances.patientId, patientId)))
+			.orderBy(asc(patientBonusBalances.id))
 			.limit(1)
 			.for("update");
 
@@ -322,6 +326,7 @@ export async function processPatientExpiredBonuses(
 				gt(sql`cast(${bonusTransactions.unspentPoints} as numeric)`, 0),
 			),
 		)
+		.orderBy(asc(bonusTransactions.id))
 		.for("update");
 
 	if (expiredAccruals.length === 0) {
@@ -341,6 +346,7 @@ export async function processPatientExpiredBonuses(
 		.select()
 		.from(patientBonusBalances)
 		.where(and(eq(patientBonusBalances.organizationId, orgId), eq(patientBonusBalances.patientId, patientId)))
+		.orderBy(asc(patientBonusBalances.id))
 		.limit(1)
 		.for("update");
 

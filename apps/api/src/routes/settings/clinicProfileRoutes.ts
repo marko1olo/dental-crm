@@ -8,8 +8,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
 	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
 	type StreamRouteContext,
+	type TenantMutationContext,
 } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -163,16 +165,11 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 	});
 
 	const handleApplyScalePreset = async ({
-		organizationId,
-		runWriteTx,
+		tx,
+		organizationId: orgId,
 		request,
 		reply,
-	}: StreamRouteContext<undefined, undefined, undefined>) => {
-		if (!organizationId) {
-			reply.code(401);
-			return { error: "AuthRequired", message: "Требуется авторизация." };
-		}
-		const orgId = organizationId;
+	}: TenantMutationContext<undefined, undefined, undefined>) => {
 		const input = parseSettingsPayload(
 			applyClinicScalePresetSchema,
 			request.body,
@@ -184,23 +181,22 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 				message: clinicScalePresetValidationMessage,
 			};
 		}
-		const settings = await runWriteTx(async (tx) =>
-			applyClinicScalePresetInDb(
-				orgId,
-				input.preset,
-				input.confirmResetExtraChairs,
-				tx,
-			),
+		const settings = await applyClinicScalePresetInDb(
+			orgId,
+			input.preset,
+			input.confirmResetExtraChairs,
+			tx,
 		);
 		return clinicSettingsSchema.parse(settings);
 	};
 
 	for (const method of ["PATCH", "POST"] as const) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method,
 			path: "/api/settings/clinic/scale-preset",
 			permission: "settings.write",
 			authOptions: settingsMutationAuthOptions,
+			idempotency: "optional_header",
 			handler: handleApplyScalePreset,
 		});
 	}

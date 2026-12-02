@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { StreamRouteContext } from "../../core/routeFactories.js";
 import { outpatientVerifications, visits } from "../../db/schema.js";
 import {
@@ -45,6 +45,7 @@ export async function updateVerificationStatusHandler({
 			.select()
 			.from(outpatientVerifications)
 			.where(and(eq(outpatientVerifications.id, paramsParsed.data.id), eq(outpatientVerifications.organizationId, orgId)))
+			.orderBy(asc(outpatientVerifications.id))
 			.limit(1)
 			.for("update");
 

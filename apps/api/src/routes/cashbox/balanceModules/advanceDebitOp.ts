@@ -7,7 +7,7 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -83,6 +83,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 					eq(patientInvoices.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(patientInvoices.id))
 			.for("update")
 			.limit(1);
 		if (!lockedInvoice) {
@@ -227,6 +228,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 					eq(familyGroups.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(familyGroups.id))
 			.for("update")
 			.limit(1);
 

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { StreamRouteContext } from "../../../core/routeFactories.js";
 import { visitDiaries } from "../../../db/schema.js";
 import {
@@ -46,6 +46,7 @@ export async function handleDiaryLockPost({
 				.select()
 				.from(visitDiaries)
 				.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId)))
+				.orderBy(asc(visitDiaries.id))
 				.for("update");
 
 			if (!existing) {

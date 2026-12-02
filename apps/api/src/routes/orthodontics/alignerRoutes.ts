@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.js";
 import { patients } from "../../db/schema.js";
@@ -76,6 +76,7 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 				})
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.orderBy(asc(patients.id))
 				.for("update")
 				.limit(1);
 			if (!patient) {

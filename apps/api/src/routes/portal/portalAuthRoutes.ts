@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
@@ -47,10 +48,19 @@ import {
 	verifyOtpBodySchema,
 } from "./types.js";
 
+const portalOtpRateLimitBodySchema = z
+	.object({
+		phone: z.unknown().optional(),
+	})
+	.passthrough();
+
 function getPortalOtpRateLimitKey(req: FastifyRequest, prefix: string): string {
 	const ip = req.ip ?? "unknown";
-	const body = req.body as { phone?: unknown } | undefined;
-	const rawPhone = typeof body?.phone === "string" ? body.phone.trim().replace(/\D/g, "") : "";
+	const parsedBody = portalOtpRateLimitBodySchema.safeParse(req.body);
+	const rawPhone =
+		parsedBody.success && typeof parsedBody.data.phone === "string"
+			? parsedBody.data.phone.trim().replace(/\D/g, "")
+			: "";
 	const phoneSuffix = rawPhone.length >= 10 ? rawPhone.slice(-10) : (rawPhone || "no-phone");
 	return `${prefix}|${ip}|${phoneSuffix}`;
 }

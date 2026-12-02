@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
+import { z } from "zod";
 import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import {
 	imagingStudies,
@@ -15,6 +16,19 @@ import {
 	xrayScans,
 } from "../../db/schema.js";
 import { fetchToothPeriodontalEvents } from "../periodontogram/index.js";
+
+const canalDataSchema = z
+	.object({
+		canalName: z.string().optional(),
+		workingLengthMm: z.union([z.number(), z.string()]).optional(),
+	})
+	.passthrough();
+
+const parsedToothNotesSchema = z
+	.object({
+		canals: z.array(canalDataSchema).optional(),
+	})
+	.passthrough();
 
 /**
  * Checks if a compound tooth string (e.g. "16, 17", "16-18", "1.6", "зуб 16") contains a specific FDI tooth number.
@@ -407,18 +421,12 @@ export async function fetchToothHistoryTimeline(
 			let endoDetail = "";
 			if (s.notes) {
 				try {
-					interface CanalData {
-						canalName?: string;
-						workingLengthMm?: number | string;
-					}
-					interface ParsedNotes {
-						canals?: CanalData[];
-					}
-					const parsed = JSON.parse(s.notes) as ParsedNotes;
-					if (Array.isArray(parsed.canals) && parsed.canals.length > 0) {
-						const canalSummaries = parsed.canals
+					const rawJson: unknown = JSON.parse(s.notes);
+					const parsed = parsedToothNotesSchema.safeParse(rawJson);
+					if (parsed.success && Array.isArray(parsed.data.canals) && parsed.data.canals.length > 0) {
+						const canalSummaries = parsed.data.canals
 							.map(
-								(c: CanalData) =>
+								(c) =>
 									`${c.canalName ?? "Канал"}: ${c.workingLengthMm ?? "—"}мм`,
 							)
 							.join(", ");

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq, lt, lte } from "drizzle-orm";
+import { and, asc, eq, lt, lte } from "drizzle-orm";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.js";
 import { patients } from "../../db/schema.js";
@@ -29,6 +29,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				.select({ id: patients.id })
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.orderBy(asc(patients.id))
 				.for("update")
 				.limit(1);
 			if (!patient) {
@@ -85,6 +86,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				})
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.orderBy(asc(patients.id))
 				.for("update")
 				.limit(1);
 			if (!patient) {
@@ -126,6 +128,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 							eq(treatmentPlans.patientId, patientId),
 						),
 					)
+					.orderBy(asc(treatmentPlans.id))
 					.for("update")
 					.limit(1);
 
@@ -197,6 +200,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				})
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.orderBy(asc(patients.id))
 				.for("update")
 				.limit(1);
 			if (!patient) {

@@ -4,7 +4,7 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { z } from "zod";
+import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
@@ -17,6 +17,24 @@ const INVENTORY_WRITE_AUTH = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const idempotencyKeyFieldSchema = z
+	.object({
+		idempotencyKey: z.unknown().optional(),
+	})
+	.passthrough();
+
+const optionalOrgParamsSchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.strict();
+
+const optionalOrgBodySchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.passthrough();
+
 export async function handleDeductRequest(
 	organizationId: string,
 	rawBody: unknown,
@@ -24,10 +42,8 @@ export async function handleDeductRequest(
 	reply: FastifyReply,
 	executor?: TenantDb,
 ) {
-	const bodyIdemKey =
-		rawBody && typeof rawBody === "object" && "idempotencyKey" in rawBody
-			? (rawBody as { idempotencyKey?: unknown }).idempotencyKey
-			: null;
+	const parsedIdem = idempotencyKeyFieldSchema.safeParse(rawBody);
+	const bodyIdemKey = parsedIdem.success ? parsedIdem.data.idempotencyKey : null;
 	const rawIdemKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"] ?? bodyIdemKey;
 	const idemKeyStr = Array.isArray(rawIdemKey) ? rawIdemKey[0] : rawIdemKey;
 	if (idemKeyStr && typeof idemKeyStr === "string" && idemKeyStr.trim() && !isValidUuid(idemKeyStr.trim())) {
@@ -92,10 +108,11 @@ export async function registerFefoPartiesRoutes(server: FastifyInstance): Promis
 			permission: "inventory.write",
 			authOptions: INVENTORY_WRITE_AUTH,
 			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-				const params = request.params as { organizationId?: string } | undefined;
-				const body = request.body as { organizationId?: string } | undefined;
-				const targetOrgId = params?.organizationId || body?.organizationId || resolvedOrgId;
+			paramsSchema: optionalOrgParamsSchema,
+			handler: async ({ tx, organizationId: resolvedOrgId, params, request, reply }) => {
+				const parsedOrgBody = optionalOrgBodySchema.safeParse(request.body);
+				const bodyOrgId = parsedOrgBody.success ? parsedOrgBody.data.organizationId : undefined;
+				const targetOrgId = params.organizationId || bodyOrgId || resolvedOrgId;
 				if (targetOrgId !== resolvedOrgId) return reply.code(403).send({ error: "Forbidden" });
 				return handleDeductRequest(targetOrgId, request.body, request, reply, tx);
 			},

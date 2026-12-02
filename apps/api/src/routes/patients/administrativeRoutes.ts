@@ -3,7 +3,7 @@ import {
 	updatePatientAdministrativeProfileSchema,
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import {
 	defineStreamRoute,
 	defineTenantQuery,
@@ -295,6 +295,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 					.select({ id: patients.id, fullName: patients.fullName })
 					.from(patients)
 					.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+					.orderBy(asc(patients.id))
 					.for("update")
 					.limit(1);
 

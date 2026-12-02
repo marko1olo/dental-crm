@@ -9,7 +9,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { clinicOperationalModeSchema } from "@dental/shared";
 import { z } from "zod";
 import {
@@ -178,6 +178,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				.select()
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
+				.orderBy(asc(organizations.id))
 				.for("update")
 				.limit(1);
 
@@ -320,6 +321,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				.select({ flags: organizations.workspaceFeatureFlags })
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
+				.orderBy(asc(organizations.id))
 				.for("update")
 				.limit(1);
 

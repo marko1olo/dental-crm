@@ -15,6 +15,12 @@ const disconnectAccountBodySchema = z
 	})
 	.strict();
 
+const accountStatusQuerySchema = z
+	.object({
+		phone: z.string().optional(),
+	})
+	.passthrough();
+
 export function registerTelegramAccountSessionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
@@ -22,7 +28,8 @@ export function registerTelegramAccountSessionRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["settings.read", "communications.read", "clinical.read"] },
 		authOptions: TELEGRAM_ACCOUNT_AUTH,
 		handler: async ({ organizationId: orgId, request, reply }) => {
-			const phone = (request.query as Record<string, string | undefined>)?.phone;
+			const parsedQuery = accountStatusQuerySchema.safeParse(request.query);
+			const phone = parsedQuery.success ? parsedQuery.data.phone : undefined;
 			const status = await TelegramAccountService.getAccountStatus({
 				organizationId: orgId,
 				phone: phone ?? null,

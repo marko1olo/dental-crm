@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import { kopecksToRubles, formatKopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
@@ -63,6 +63,7 @@ export async function createInvoiceForApprovedPlan(
 				notInArray(patientInvoices.status, ["voided", "cancelled"]),
 			),
 		)
+		.orderBy(asc(patientInvoices.id))
 		.for("update")
 		.limit(1);
 

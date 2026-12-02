@@ -4,7 +4,7 @@ import {
 	parseKopecks,
 	sumKopecks,
 } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients } from "../../db/schema.js";
 import {
@@ -46,6 +46,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 						eq(bonusTransactions.type, "hold_payment"),
 					),
 				)
+				.orderBy(asc(bonusTransactions.id))
 				.limit(1)
 				.for("update");
 
@@ -59,6 +60,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 							eq(patientBonusBalances.patientId, p.patientId),
 						),
 					)
+					.orderBy(asc(patientBonusBalances.id))
 					.limit(1)
 					.for("update");
 				return {
@@ -76,6 +78,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 			.select({ id: patients.id, familyGroupId: patients.familyGroupId })
 			.from(patients)
 			.where(and(eq(patients.organizationId, p.orgId), eq(patients.id, p.patientId)))
+			.orderBy(asc(patients.id))
 			.limit(1)
 			.for("update");
 		if (!patient) return { notFound: true as const };
@@ -91,6 +94,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 					eq(patientBonusBalances.patientId, p.patientId),
 				),
 			)
+			.orderBy(asc(patientBonusBalances.id))
 			.limit(1)
 			.for("update");
 
@@ -258,6 +262,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 					eq(bonusTransactions.type, "redemption_payment"),
 				),
 			)
+			.orderBy(asc(bonusTransactions.id))
 			.limit(1)
 			.for("update");
 
@@ -271,6 +276,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 						eq(patientBonusBalances.patientId, existingConfirmed.patientId),
 					),
 				)
+				.orderBy(asc(patientBonusBalances.id))
 				.limit(1)
 				.for("update");
 			return {
@@ -293,6 +299,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 					eq(bonusTransactions.type, "hold_payment"),
 				),
 			)
+			.orderBy(asc(bonusTransactions.id))
 			.limit(1)
 			.for("update");
 
@@ -308,6 +315,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 					eq(patientBonusBalances.patientId, holdTx.patientId),
 				),
 			)
+			.orderBy(asc(patientBonusBalances.id))
 			.limit(1)
 			.for("update");
 
@@ -380,6 +388,7 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 					eq(bonusTransactions.type, "hold_released"),
 				),
 			)
+			.orderBy(asc(bonusTransactions.id))
 			.limit(1)
 			.for("update");
 
@@ -393,6 +402,7 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 						eq(patientBonusBalances.patientId, existingReleased.patientId),
 					),
 				)
+				.orderBy(asc(patientBonusBalances.id))
 				.limit(1)
 				.for("update");
 			return {
@@ -416,6 +426,7 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 					eq(bonusTransactions.type, "hold_payment"),
 				),
 			)
+			.orderBy(asc(bonusTransactions.id))
 			.limit(1)
 			.for("update");
 
@@ -431,6 +442,7 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 					eq(patientBonusBalances.patientId, holdTx.patientId),
 				),
 			)
+			.orderBy(asc(patientBonusBalances.id))
 			.limit(1)
 			.for("update");
 

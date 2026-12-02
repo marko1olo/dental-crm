@@ -31,6 +31,12 @@ import {
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
+const bankStatementParamsSchema = z
+	.object({
+		statementId: z.string().regex(UUID_REGEX, "Параметр statementId должен быть валидным UUID."),
+	})
+	.strict();
+
 const uploadBankStatementSchema = z
 	.object({
 		content: z.string().min(1, "Содержимое файла выписки не может быть пустым"),
@@ -409,14 +415,11 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 			path,
 			permission: "finance.read",
 			authOptions: BANK_AUTH_OPTIONS,
-			query: async ({ tx, principal, request, reply }) => {
-				const { statementId } = request.params as { statementId: string };
-				if (!UUID_REGEX.test(statementId)) {
-					return reply.status(400).send({
-						error: "ValidationError",
-						message: "Параметр statementId должен быть валидным UUID.",
-					});
-				}
+			paramsSchema: bankStatementParamsSchema,
+			validationErrorCode: "ValidationError",
+			validationErrorMessage: "Параметр statementId должен быть валидным UUID.",
+			query: async ({ tx, principal, params, reply }) => {
+				const { statementId } = params;
 
 				const [header] = await tx
 					.select()

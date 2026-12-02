@@ -3,7 +3,7 @@
  * Anesthesia Protocol Deletion & Annulment with Warehouse Storno and Estimate Rollback (Mandate 8b, <= 120 lines)
  */
 
-import { and, eq, ilike } from "drizzle-orm";
+import { and, asc, eq, ilike } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -47,6 +47,7 @@ export function registerLogsDeleteRoute(app: FastifyInstance): void {
 					.select()
 					.from(anesthesiaLogs)
 					.where(and(eq(anesthesiaLogs.organizationId, orgId), eq(anesthesiaLogs.id, logId)))
+					.orderBy(asc(anesthesiaLogs.id))
 					.for("update");
 
 				if (!log) {

@@ -4,7 +4,7 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	bactericidalEquipments,
@@ -43,6 +43,7 @@ export async function saveShiftBactericidalRecords(
 						eq(bactericidalEquipments.organizationId, organizationId),
 					),
 				)
+				.orderBy(asc(bactericidalEquipments.id))
 				.for("update");
 			if (!eqItem) continue;
 
@@ -94,6 +95,7 @@ export async function saveShiftBactericidalRecords(
 				eq(bactericidalEquipments.isCommissioned, true),
 			),
 		)
+		.orderBy(asc(bactericidalEquipments.id))
 		.for("update");
 
 	if (activeEquipments.length === 0) return 0;

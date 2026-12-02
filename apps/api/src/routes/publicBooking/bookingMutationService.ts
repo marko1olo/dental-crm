@@ -1,4 +1,4 @@
-import { and, eq, gt, ilike, inArray, lt, notInArray, or } from "drizzle-orm";
+import { and, asc, eq, gt, ilike, inArray, lt, notInArray, or } from "drizzle-orm";
 import { computePayloadHash } from "@dental/shared";
 import { withSavepoint } from "../../db/rls.js";
 import {
@@ -401,6 +401,7 @@ export async function executeBookingTransaction(
 				eq(users.id, doctorId),
 			),
 		)
+		.orderBy(asc(users.id))
 		.limit(1)
 		.for("update");
 
@@ -414,6 +415,7 @@ export async function executeBookingTransaction(
 					eq(patients.id, patientId),
 				),
 			)
+			.orderBy(asc(patients.id))
 			.limit(1)
 			.for("update");
 	}

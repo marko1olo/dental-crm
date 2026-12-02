@@ -7,7 +7,7 @@
  * POST /api/workspace/preset/:name   — apply a named preset + seed demo data
  */
 
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
@@ -16,6 +16,7 @@ import { getRequestIdentity } from "../../security/identity.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	type PresetName,
+	presetNameSchema,
 	type WorkspaceFeatureFlags,
 	workspacePresetBodySchema,
 	workspaceProfileBodySchema,
@@ -326,6 +327,7 @@ export async function executeWorkspaceProfileUpdateTx(
 		.select({ flags: schema.organizations.workspaceFeatureFlags })
 		.from(schema.organizations)
 		.where(eq(schema.organizations.id, organizationId))
+		.orderBy(asc(schema.organizations.id))
 		.for("update")
 		.limit(1);
 	if (!existing) {
@@ -387,7 +389,7 @@ export async function updateWorkspaceProfileHandler(
 export async function executeWorkspacePresetApplyTx(
 	tx: TenantDb,
 	organizationId: string,
-	presetName: PresetName,
+	presetName: string,
 	req: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -402,9 +404,14 @@ export async function executeWorkspacePresetApplyTx(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const flags =
-		WORKSPACE_PRESETS[presetName as Exclude<PresetName, "custom">];
-	if (!flags) {
+	const parsedPreset = presetNameSchema.safeParse(presetName);
+	const validPresetName = parsedPreset.success && parsedPreset.data !== "custom"
+		? parsedPreset.data
+		: undefined;
+	const flags = validPresetName
+		? WORKSPACE_PRESETS[validPresetName]
+		: undefined;
+	if (!flags || !validPresetName) {
 		return reply
 			.code(400)
 			.send({ error: `Unknown preset: ${presetName}` });
@@ -431,6 +438,7 @@ export async function executeWorkspacePresetApplyTx(
 		.select({ flags: schema.organizations.workspaceFeatureFlags })
 		.from(schema.organizations)
 		.where(eq(schema.organizations.id, organizationId))
+		.orderBy(asc(schema.organizations.id))
 		.for("update")
 		.limit(1);
 	if (!existing) {
@@ -466,12 +474,12 @@ export async function executeWorkspacePresetApplyTx(
 	setImmediate(() => {
 		seedDemoDataForPreset(
 			organizationId,
-			presetName,
+			validPresetName,
 			numberOfChairs,
 		).catch((e) => req.log.error({ err: e }, "Workspace preset demo seeding failed"));
 	});
 
-	return { ok: true, preset: presetName, flags: savedFlags };
+	return { ok: true, preset: validPresetName, flags: savedFlags };
 }
 
 /**
@@ -489,7 +497,8 @@ export async function applyWorkspacePresetHandler(
 		if (!organizationId)
 			return reply.code(401).send({ error: "Unauthorized" });
 
-		const presetName = req.params.name as PresetName;
+		const parsedPreset = presetNameSchema.safeParse(req.params.name);
+		const presetName = parsedPreset.success ? parsedPreset.data : req.params.name;
 		const result = await withTenantWriteCtx(organizationId, (tx) =>
 			executeWorkspacePresetApplyTx(
 				tx,

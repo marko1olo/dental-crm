@@ -18,7 +18,7 @@ import {
 	parseKopecks,
 	verifyFiscalCompositeIdempotencyKey,
 } from "@dental/shared";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
 import { withTenantWriteCtx } from "../../../../db/rls.js";
@@ -59,6 +59,7 @@ export async function applyCashBoxFiscalRefund(
 		.select()
 		.from(cashBoxes)
 		.where(eq(cashBoxes.organizationId, orgId))
+		.orderBy(asc(cashBoxes.id))
 		.for("update");
 
 	if (!allBoxes || allBoxes.length === 0) return;
@@ -106,6 +107,7 @@ export async function applyCashBoxFiscalRefund(
 					eq(cashBoxShifts.status, "open"),
 				),
 			)
+			.orderBy(asc(cashBoxShifts.id))
 			.for("update")
 			.limit(1);
 
@@ -165,6 +167,7 @@ export async function applyCashBoxFiscalRefund(
 					eq(cashBoxShifts.status, "open"),
 				),
 			)
+			.orderBy(asc(cashBoxShifts.id))
 			.for("update")
 			.limit(1);
 
@@ -230,6 +233,7 @@ async function updateRefundedPaymentRecord(
 		})
 		.from(payments)
 		.where(and(eq(payments.id, originalPaymentId), eq(payments.organizationId, orgId)))
+		.orderBy(asc(payments.id))
 		.for("update")
 		.limit(1);
 

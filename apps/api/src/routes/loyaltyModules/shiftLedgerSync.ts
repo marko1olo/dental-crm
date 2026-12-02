@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { cashBoxShifts } from "../../db/schema.js";
 import type { TenantDb } from "../../db/rls.js";
 
@@ -29,6 +29,7 @@ export async function addCashBoxShiftDelta(params: {
 				eq(cashBoxShifts.status, "open"),
 			),
 		)
+		.orderBy(asc(cashBoxShifts.id))
 		.limit(1)
 		.for("update");
 

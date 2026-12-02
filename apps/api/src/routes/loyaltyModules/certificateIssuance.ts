@@ -13,7 +13,7 @@ import {
 	rublesToKopecks,
 	type IssueCertificateBody,
 } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	cashBoxes,
@@ -235,6 +235,7 @@ export async function executeIssueGiftCertificate(
 			.select()
 			.from(cashBoxes)
 			.where(eq(cashBoxes.organizationId, orgId))
+			.orderBy(asc(cashBoxes.id))
 			.limit(1)
 			.for("update");
 

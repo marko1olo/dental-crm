@@ -130,8 +130,8 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/supervisor/bots/:botId/reload",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const reqParams = request.params as { botId?: string };
-			const botId = reqParams.botId?.trim();
+			const parsedBotParams = z.object({ botId: z.string().optional() }).passthrough().safeParse(request.params);
+			const botId = parsedBotParams.success ? parsedBotParams.data.botId?.trim() : undefined;
 			if (!botId) {
 				return reply.code(400).send({
 					ok: false,
@@ -184,8 +184,8 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/supervisor/bots/:botId/health",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const reqParams = request.params as { botId?: string };
-			const botId = reqParams.botId?.trim();
+			const parsedBotParams = z.object({ botId: z.string().optional() }).passthrough().safeParse(request.params);
+			const botId = parsedBotParams.success ? parsedBotParams.data.botId?.trim() : undefined;
 			if (!botId) {
 				return reply.code(400).send({
 					ok: false,
@@ -294,16 +294,18 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/presets/:presetId",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const reqParams = request.params as { presetId: string };
-			const presetId = reqParams.presetId as TelegramBotPresetId;
-			if (!(presetId in TELEGRAM_BOT_PRESETS)) {
+			const parsedParams = z.object({ presetId: z.string() }).passthrough().safeParse(request.params);
+			const rawPresetId = parsedParams.success ? parsedParams.data.presetId : "";
+			const isKnownPreset = (value: string): value is TelegramBotPresetId =>
+				Object.hasOwn(TELEGRAM_BOT_PRESETS, value);
+			if (!isKnownPreset(rawPresetId)) {
 				return reply.code(404).send({
 					ok: false,
 					error: "PresetNotFound",
-					message: `Пресет с ID "${reqParams.presetId}" не найден в каталоге.`,
+					message: `Пресет с ID "${rawPresetId}" не найден в каталоге.`,
 				});
 			}
-			const preset = TelegramBotPresetsEngine.getPreset(presetId);
+			const preset = TelegramBotPresetsEngine.getPreset(rawPresetId);
 			return {
 				ok: true,
 				preset,
@@ -319,8 +321,13 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/onboarding-guide",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const reqQuery = request.query as { presetId?: string } | undefined;
-			const presetId = (reqQuery?.presetId as TelegramBotPresetId) || "universal_clinic";
+			const parsedQuery = z.object({ presetId: z.string().optional() }).passthrough().safeParse(request.query);
+			const rawPresetId = parsedQuery.success ? parsedQuery.data.presetId : undefined;
+			const isKnownPreset = (value: string | undefined): value is TelegramBotPresetId =>
+				typeof value === "string" && Object.hasOwn(TELEGRAM_BOT_PRESETS, value);
+			const presetId: TelegramBotPresetId = isKnownPreset(rawPresetId)
+				? rawPresetId
+				: "universal_clinic";
 			const guideMarkdown = TelegramBotPresetsEngine.getBotFatherGuideMarkdown(presetId);
 			return {
 				ok: true,
@@ -465,7 +472,8 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/status/:organizationId",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const reqParams = request.params as { organizationId: string };
+			const parsedParams = z.object({ organizationId: z.string() }).passthrough().safeParse(request.params);
+			const reqParams = parsedParams.success ? parsedParams.data : { organizationId: "" };
 			const identity = getRequestIdentity(request);
 			if (
 				identity.verified &&
@@ -501,7 +509,10 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/status/:organizationId/:botConfigId",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const reqParams = request.params as { organizationId: string; botConfigId: string };
+			const parsedParams = z.object({ organizationId: z.string(), botConfigId: z.string() }).passthrough().safeParse(request.params);
+			const reqParams = parsedParams.success
+				? parsedParams.data
+				: { organizationId: "", botConfigId: "" };
 			const identity = getRequestIdentity(request);
 			if (
 				identity.verified &&

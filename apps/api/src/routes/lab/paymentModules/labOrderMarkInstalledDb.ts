@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import { generateUuidV7 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	labItems,
@@ -35,6 +35,7 @@ export async function executeLabOrderMarkInstalled(
 			.select()
 			.from(labOrders)
 			.where(and(eq(labOrders.id, orderId), eq(labOrders.organizationId, orgId)))
+			.orderBy(asc(labOrders.id))
 			.for("update")
 			.limit(1);
 

@@ -4,7 +4,7 @@ import {
 	parseKopecks,
 	type LoyaltyTierId,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { patientInvoices } from "../../db/schema.js";
 
@@ -46,6 +46,7 @@ export async function lockAndResolveLoyaltyInvoice(
 				eq(patientInvoices.organizationId, params.orgId),
 			),
 		)
+		.orderBy(asc(patientInvoices.id))
 		.for("update")
 		.limit(1);
 

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { kopecksToRubles, resolveCostKopecks } from "@dental/shared";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import {
@@ -84,14 +85,33 @@ export const calculateAlertsFromItems = (
 	};
 };
 
+const orgParamOptionalSchema = z
+	.object({
+		organizationId: z.string().optional(),
+	})
+	.strict();
+
+const orgParamSchema = z
+	.object({
+		organizationId: z.string().min(1),
+	})
+	.strict();
+
+const reorderQuerySchema = z
+	.object({
+		onlyNeedingReorder: z.union([z.string(), z.boolean()]).optional(),
+	})
+	.strict();
+
 export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 	// GET all inventory items for an organization (authenticated, Dual-Route Parity & "current" support)
 	defineTenantQuery(server, {
 		path: "/:organizationId",
 		permission: "inventory.read",
 		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const { organizationId } = request.params as { organizationId?: string };
+		paramsSchema: orgParamOptionalSchema,
+		handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
+			const { organizationId } = params;
 			const effectiveOrgId =
 				!organizationId || organizationId === "current" || organizationId === "items"
 					? resolvedOrgId
@@ -110,8 +130,9 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 		path: "/:organizationId/items",
 		permission: "inventory.read",
 		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const { organizationId } = request.params as { organizationId: string };
+		paramsSchema: orgParamSchema,
+		handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
+			const { organizationId } = params;
 			const effectiveOrgId =
 				organizationId === "current" || organizationId === "items"
 					? resolvedOrgId
@@ -141,8 +162,9 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 		path: "/:organizationId/stock",
 		permission: "inventory.read",
 		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const { organizationId } = request.params as { organizationId: string };
+		paramsSchema: orgParamSchema,
+		handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
+			const { organizationId } = params;
 			if (resolvedOrgId !== organizationId) {
 				return reply.code(403).send({ error: "Forbidden" });
 			}
@@ -168,8 +190,8 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 		path: "/reorder-suggestions",
 		permission: "inventory.read",
 		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const query = request.query as { onlyNeedingReorder?: string | boolean };
+		querySchema: reorderQuerySchema,
+		handler: async ({ tx, organizationId: resolvedOrgId, query, reply }) => {
 			const onlyNeedingReorder =
 				query.onlyNeedingReorder === "true" ||
 				query.onlyNeedingReorder === true;
@@ -187,8 +209,9 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 		path: "/:organizationId/alerts",
 		permission: "inventory.read",
 		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const { organizationId } = request.params as { organizationId: string };
+		paramsSchema: orgParamSchema,
+		handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
+			const { organizationId } = params;
 			const effectiveOrgId =
 				organizationId === "current" || organizationId === "alerts"
 					? resolvedOrgId

@@ -1,7 +1,14 @@
 import crypto from "node:crypto";
+import { z } from "zod";
 import { signToken, verifyToken } from "../../../utils/cryptoHelper.js";
 
-const LAB_TOKEN_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 дней — полный ортопедический производственный цикл
+const LAB_TOKEN_TTL_SECONDS = 90 * 24 * 60 * 60;
+
+const labTokenPayloadExpSchema = z
+	.object({
+		exp: z.number().optional(),
+	})
+	.passthrough();
 
 let ephemeralLabPortalSecret: string | null = null;
 
@@ -66,8 +73,9 @@ export function validateLabGuestPortalToken(
 			try {
 				const parts = token.split(".");
 				if (parts.length === 2 && parts[0]) {
-					const decoded = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")) as { exp?: number };
-					if (typeof decoded.exp === "number" && decoded.exp < Math.floor(Date.now() / 1000)) {
+					const rawDecoded: unknown = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+					const decoded = labTokenPayloadExpSchema.safeParse(rawDecoded);
+					if (decoded.success && typeof decoded.data.exp === "number" && decoded.data.exp < Math.floor(Date.now() / 1000)) {
 						return { valid: false, expired: true, reason: "TokenExpired" };
 					}
 				}

@@ -44,6 +44,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, test } from "node:test";
+import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db, pool } from "../../db/client.js";
@@ -82,29 +83,44 @@ const FULL_RECEIPT_NUMBER = "ФН 8888000000000101";
 const PARTIAL_RECEIPT_NUMBER = "ФН 8888000000000102";
 const RECEIPT_DATE = "2026-07-29";
 
-// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-type Injected = { statusCode: number; body: string; json: any };
+type Injected = {
+	statusCode: number;
+	body: string;
+	json: Record<string, unknown> | null;
+};
+
+function asJsonObject(value: unknown): Record<string, unknown> | null {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return null;
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
 
 /**
- * Выручка организации — независимым SQL, ТЕКСТОМ из numeric-колонки.
+ * Выручка организации — независимым SQL по целочисленному `amount_kopecks`.
  *
  * Запрос написан здесь руками и повторяет формулу отчёта руководителю
- * (`sum(amount_rub) where status = 'paid'`), ни одного построителя проверяемого
- * кода не используя. Текст, а не число: `3491.4900000000002` и `3491.49` — разные
- * вещи, и в квитанции они напечатаются по-разному.
+ * (`sum(amount_kopecks) where status = 'paid'`), ни одного построителя проверяемого
+ * кода не используя. Форматирование через `kopecksToNumericString` исключает float.
  */
 async function revenueText(): Promise<string> {
 	// Сверка идёт под тенант-контекстом клиники: под FORCE RLS запрос без
 	// `app.current_tenant` не падает, а возвращает НОЛЬ строк, и выручка вышла бы
 	// «0.00» независимо от того, что в кассе на самом деле.
 	const result = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
-		tx.execute<{ paid: string }>(sql`
-			select coalesce(sum(amount_rub), 0)::numeric(12,2)::text as paid
+		tx.execute<{ paid_kopecks: string }>(sql`
+			select coalesce(sum(amount_kopecks), 0)::bigint::text as paid_kopecks
 			  from payments
 			 where organization_id = ${ORGANIZATION_ID}::uuid and status = 'paid'
 		`),
 	);
-	return (result.rows as { paid: string }[])[0]?.paid ?? "нет строки";
+	const raw = result.rows[0]?.paid_kopecks;
+	if (raw === undefined) return "нет строки";
+	return kopecksToNumericString(BigInt(raw));
 }
 
 async function paymentStatus(paymentId: string): Promise<string> {
@@ -141,7 +157,7 @@ describe("выданное заявление на возврат снимает
 	async function call(
 		method: "GET" | "POST" | "PUT",
 		url: string,
-		payload?: unknown,
+		payload?: object,
 	): Promise<Injected> {
 		const requestHeaders =
 			payload === undefined
@@ -155,14 +171,11 @@ describe("выданное заявление на возврат снимает
 			method,
 			url,
 			headers: requestHeaders,
-			...(payload === undefined
-				? {}
-				: { payload: payload as Record<string, unknown> }),
+			...(payload === undefined ? {} : { payload }),
 		});
-		// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		let json: any = null;
+		let json: Record<string, unknown> | null = null;
 		try {
-			json = JSON.parse(response.body);
+			json = asJsonObject(JSON.parse(response.body));
 		} catch {
 			json = null;
 		}
@@ -203,7 +216,9 @@ describe("выданное заявление на возврат снимает
 			201,
 			`касса не приняла оплату: ${response.body}`,
 		);
-		return response.json.id as string;
+		const paymentId = response.json?.id;
+		assert.equal(typeof paymentId, "string", `некорректный id платежа: ${response.body}`);
+		return paymentId as string;
 	}
 
 	/** Черновик заявления на возврат штатным маршрутом документов. */
@@ -444,7 +459,9 @@ describe("выданное заявление на возврат снимает
 				"до выдачи платёж обязан быть «paid»",
 			);
 
-			const issued = await issueDocument(draft.json.id as string);
+			const draftId = draft.json?.id;
+			assert.equal(typeof draftId, "string");
+			const issued = await issueDocument(draftId as string);
 			assert.equal(
 				issued.statusCode,
 				200,
@@ -465,7 +482,7 @@ describe("выданное заявление на возврат снимает
 			const delta = kopecksDelta(revenueBefore, revenueAfter);
 			assert.equal(
 				delta,
-				FULL_RECEIPT_RUB * 100,
+				rublesToKopecks(FULL_RECEIPT_RUB),
 				`выручка уменьшилась не на ${FULL_RECEIPT_RUB}.00 ₽: было ${revenueBefore}, стало ${revenueAfter} ` +
 					`(разница ${delta} коп.). Касса обязана сойтись до копейки.`,
 			);
@@ -568,7 +585,7 @@ describe("выданное заявление на возврат снимает
 			const revenueAfter = await revenueText();
 			assert.equal(
 				kopecksDelta(revenueAfter, revenueBefore),
-				FULL_RECEIPT_RUB * 100,
+				rublesToKopecks(FULL_RECEIPT_RUB),
 				`выручка вернулась не на ${FULL_RECEIPT_RUB}.00 ₽: было ${revenueBefore}, стало ${revenueAfter}`,
 			);
 		});
@@ -596,13 +613,15 @@ describe("выданное заявление на возврат снимает
 						`Ответ: ${draft.body}`,
 				);
 
-				const issued = await issueDocument(draft.json.id as string);
+				const partialDraftId = draft.json?.id;
+				assert.equal(typeof partialDraftId, "string");
+				const issued = await issueDocument(partialDraftId as string);
 				assert.equal(
 					issued.statusCode,
 					200,
 					`частичный возврат ${part} ₽ не выдан: ${issued.body}`,
 				);
-				issuedSoFarKopecks += Math.round(part * 100);
+				issuedSoFarKopecks += rublesToKopecks(part);
 
 				const status = await paymentStatus(partialPaymentId);
 				const revenueAfter = await revenueText();
@@ -635,7 +654,7 @@ describe("выданное заявление на возврат снимает
 					);
 					assert.equal(
 						kopecksDelta(revenueBefore, revenueAfter),
-						PARTIAL_RECEIPT_RUB * 100,
+						rublesToKopecks(PARTIAL_RECEIPT_RUB),
 						`закрытие чека убрало из выручки не ${PARTIAL_RECEIPT_RUB}.00 ₽: было ${revenueBefore}, ` +
 							`стало ${revenueAfter}`,
 					);
@@ -644,7 +663,7 @@ describe("выданное заявление на возврат снимает
 
 			assert.equal(
 				issuedSoFarKopecks,
-				PARTIAL_RECEIPT_RUB * 100,
+				rublesToKopecks(PARTIAL_RECEIPT_RUB),
 				"сумма частей возврата не равна чеку — сценарий проверял не то, что заявлено",
 			);
 		});

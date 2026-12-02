@@ -4,7 +4,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
@@ -209,6 +209,7 @@ async function executeUpdateGuaranteeLetter(
 				eq(dmsGuaranteeLetters.organizationId, orgId),
 			),
 		)
+		.orderBy(asc(dmsGuaranteeLetters.id))
 		.for("update")
 		.limit(1);
 
@@ -366,6 +367,7 @@ async function executeDeleteGuaranteeLetter(
 				eq(dmsGuaranteeLetters.organizationId, orgId),
 			),
 		)
+		.orderBy(asc(dmsGuaranteeLetters.id))
 		.for("update")
 		.limit(1);
 

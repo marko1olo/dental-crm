@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
 import { withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
@@ -52,6 +52,7 @@ export async function handleUpdateTreatmentPlanStage(
 			.select({ id: treatmentPlans.id, name: treatmentPlans.name })
 			.from(treatmentPlans)
 			.where(and(eq(treatmentPlans.id, planId), eq(treatmentPlans.organizationId, organizationId)))
+			.orderBy(asc(treatmentPlans.id))
 			.for("update")
 			.limit(1);
 
@@ -81,6 +82,7 @@ export async function handleUpdateTreatmentPlanStage(
 			.select()
 			.from(treatmentPlanStages)
 			.where(stageCondition)
+			.orderBy(asc(treatmentPlanStages.id))
 			.for("update")
 			.limit(1);
 		if (!targetStage) {

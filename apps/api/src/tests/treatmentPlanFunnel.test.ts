@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import {
@@ -168,7 +169,7 @@ describe("воронка планов лечения совпадает с пе�
 				await db.insert(payments).values({
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					amountRub: REVENUE_RUB,
+					amountKopecks: rublesToKopecks(REVENUE_RUB),
 					status: "paid",
 				});
 			});
@@ -313,7 +314,7 @@ describe("воронка планов лечения совпадает с пе�
 		assert.ok(row);
 		assert.equal(
 			row["Month 1"],
-			REVENUE_RUB,
+			kopecksToRubles(rublesToKopecks(REVENUE_RUB)),
 			`выручка корзины ${row["Month 1"]} вместо посеянных ${REVENUE_RUB} ₽`,
 		);
 

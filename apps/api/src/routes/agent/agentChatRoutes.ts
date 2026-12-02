@@ -139,17 +139,26 @@ export function resolveRuntimeMode(
 	return "desktop_native";
 }
 
+const rawRecordSchema = z.record(z.string(), z.unknown());
+const chatRouteParamsSchema = z.object({ sessionId: z.string().optional() }).strict();
+
+function readOptionalStringProp(obj: Record<string, unknown>, key: string): string | undefined {
+	const value = obj[key];
+	return typeof value === "string" ? value : undefined;
+}
+
 export function normalizeIncomingBody(
 	rawBody: unknown,
-	params?: { sessionId?: string },
-	headers?: Record<string, string | string[] | undefined>,
+	params?: { sessionId?: string | undefined } | undefined,
+	headers?: FastifyRequest["headers"] | undefined,
 ): Record<string, unknown> {
-	const b = (rawBody && typeof rawBody === "object") ? { ...(rawBody as Record<string, unknown>) } : {};
+	const parsedRaw = rawRecordSchema.safeParse(rawBody);
+	const b: Record<string, unknown> = parsedRaw.success ? { ...parsedRaw.data } : {};
 	if (!Array.isArray(b.messages)) {
 		const text = (
-			(b.content as string) ??
-			(b.message as string) ??
-			(b.text as string) ??
+			readOptionalStringProp(b, "content") ??
+			readOptionalStringProp(b, "message") ??
+			readOptionalStringProp(b, "text") ??
 			""
 		).trim();
 		if (text) {
@@ -431,10 +440,11 @@ export async function registerAgentChatRoutes(
 				});
 			}
 
+			const parsedParams = chatRouteParamsSchema.safeParse(request.params ?? {});
 			const normalizedBody = normalizeIncomingBody(
 				request.body,
-				request.params as { sessionId?: string } | undefined,
-				request.headers as Record<string, string | string[] | undefined>,
+				parsedParams.success ? parsedParams.data : undefined,
+				request.headers,
 			);
 
 			const parseResult = agentChatBodySchema.safeParse(normalizedBody);

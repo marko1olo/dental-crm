@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
@@ -72,6 +72,7 @@ export async function handleApproveTreatmentPlan(
 			.select()
 			.from(treatmentPlans)
 			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
+			.orderBy(asc(treatmentPlans.id))
 			.for("update")
 			.limit(1);
 
@@ -234,6 +235,7 @@ export async function handleUpdateTreatmentPlanStatus(
 			.select()
 			.from(treatmentPlans)
 			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
+			.orderBy(asc(treatmentPlans.id))
 			.for("update")
 			.limit(1);
 

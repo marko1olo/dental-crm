@@ -160,6 +160,7 @@ export async function closeSettlementPeriodInDb(
 					eq(doctorPayrollStatements.period, periodKey),
 				),
 			)
+			.orderBy(asc(doctorPayrollStatements.id))
 			.for("update")
 			.limit(1);
 
@@ -281,6 +282,7 @@ export async function closeSettlementPeriodInDb(
 						sql`${cashOperations.metadata}->>'statementId' = ${statementId}`,
 					),
 				)
+				.orderBy(asc(cashOperations.id))
 				.for("update");
 
 			const prevNetKop = existingCashOps.reduce((sum, op) => {
@@ -298,6 +300,7 @@ export async function closeSettlementPeriodInDb(
 						.select()
 						.from(cashBoxes)
 						.where(and(eq(cashBoxes.id, preferredBoxId), eq(cashBoxes.organizationId, organizationId)))
+						.orderBy(asc(cashBoxes.id))
 						.limit(1)
 						.for("update")
 					: await tx
@@ -334,6 +337,7 @@ export async function closeSettlementPeriodInDb(
 									eq(cashBoxShifts.status, "open"),
 								),
 						)
+						.orderBy(asc(cashBoxShifts.id))
 						.for("update")
 						.limit(1);
 
@@ -480,6 +484,7 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 					sql`${cashOperations.metadata}->>'statementId' = ${statement.id}`,
 				),
 			)
+			.orderBy(asc(cashOperations.id))
 			.for("update");
 
 		const netToRefundKop = linkedCashOps.reduce((sum, op) => {
@@ -496,6 +501,7 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 				.select()
 				.from(cashBoxes)
 				.where(and(eq(cashBoxes.id, lastExpenseOp.cashBoxId), eq(cashBoxes.organizationId, orgId)))
+				.orderBy(asc(cashBoxes.id))
 				.for("update")
 				.limit(1);
 
@@ -523,6 +529,7 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 								eq(cashBoxShifts.status, "open"),
 							),
 						)
+						.orderBy(asc(cashBoxShifts.id))
 						.for("update")
 						.limit(1);
 					if (openShift) {

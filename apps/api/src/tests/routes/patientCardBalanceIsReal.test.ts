@@ -57,6 +57,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -133,13 +134,13 @@ async function cardBalanceText(patientId: string): Promise<{
 			canon: string;
 		}>(sql`
 			with charged as (
-			  select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)), 0)::numeric(12,2) as amount
+			  select coalesce(sum(greatest(round(unit_price_kopecks * quantity)::bigint - discount_kopecks, 0)), 0)::bigint as amount
 			    from treatment_items
 			   where organization_id = ${ORGANIZATION_ID}::uuid
 			     and patient_id = ${patientId}::uuid
 			     and status <> 'cancelled'
 			), paid as (
-			  select coalesce(sum(amount_rub), 0)::numeric(12,2) as amount
+			  select coalesce(sum(amount_kopecks), 0)::bigint as amount
 			    from payments
 			   where organization_id = ${ORGANIZATION_ID}::uuid
 			     and patient_id = ${patientId}::uuid
@@ -152,7 +153,12 @@ async function cardBalanceText(patientId: string): Promise<{
 		`);
 		const row = result.rows[0];
 		assert.ok(row, "независимый SQL не вернул строку — сверять нечего");
-		return row;
+		return {
+			charged: kopecksToNumericString(BigInt(row.charged)),
+			paid: kopecksToNumericString(BigInt(row.paid)),
+			card: kopecksToNumericString(BigInt(row.card)),
+			canon: kopecksToNumericString(BigInt(row.canon)),
+		};
 	});
 }
 
@@ -195,10 +201,13 @@ describe("картотека отдаёт настоящее сальдо пац
 		 * и на организации, и на пациентах, и на деньгах.
 		 */
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
-			await db.insert(organizations).values({
-				id: ORGANIZATION_ID,
-				name: "Клиника замка сальдо карточки",
-			});
+			await db
+				.insert(organizations)
+				.values({
+					id: ORGANIZATION_ID,
+					name: "Клиника замка сальдо карточки",
+				})
+				.onConflictDoNothing();
 			for (const [patientId, fullName] of [
 				[PATIENT_DEBTOR, "Должников Должник Должникович"],
 				[PATIENT_OVERPAID, "Переплатова Переплата Переплатовна"],
@@ -222,9 +231,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_DEBTOR,
 					title: "Лечение кариеса",
 					quantity: "1",
-					priceRub: 6000,
-					unitPriceRub: 6000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(6000),
+					unitPriceKopecks: rublesToKopecks(6000),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -232,9 +241,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_DEBTOR,
 					title: "Пломба",
 					quantity: "1",
-					priceRub: 4000,
-					unitPriceRub: 4000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(4000),
+					unitPriceKopecks: rublesToKopecks(4000),
+					discountKopecks: 0,
 					status: "proposed",
 				},
 				// Переплативший: назначено 1 500,50.
@@ -243,9 +252,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_OVERPAID,
 					title: "Осмотр",
 					quantity: "1",
-					priceRub: 1500.5,
-					unitPriceRub: 1500.5,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1500.5),
+					unitPriceKopecks: rublesToKopecks(1500.5),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				/*
@@ -257,9 +266,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_SETTLED,
 					title: "Позиция 1",
 					quantity: "1",
-					priceRub: 1000,
-					unitPriceRub: 1000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1000),
+					unitPriceKopecks: rublesToKopecks(1000),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -267,9 +276,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_SETTLED,
 					title: "Позиция 2",
 					quantity: "1",
-					priceRub: 1001.82,
-					unitPriceRub: 1001.82,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1001.82),
+					unitPriceKopecks: rublesToKopecks(1001.82),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -277,9 +286,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_SETTLED,
 					title: "Позиция 3",
 					quantity: "1",
-					priceRub: 1489.67,
-					unitPriceRub: 1489.67,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(1489.67),
+					unitPriceKopecks: rublesToKopecks(1489.67),
+					discountKopecks: 0,
 					status: "completed",
 				},
 				// Только отменённое лечение: в сальдо не идёт ни копейки.
@@ -288,9 +297,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_CANCELLED_ONLY,
 					title: "Отменённый план",
 					quantity: "1",
-					priceRub: 5000,
-					unitPriceRub: 5000,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(5000),
+					unitPriceKopecks: rublesToKopecks(5000),
+					discountKopecks: 0,
 					status: "cancelled",
 				},
 				// Копейки на умножении: 1 500,10 × 3 = 4 500,30, а не 4500.299999999999.
@@ -299,9 +308,9 @@ describe("картотека отдаёт настоящее сальдо пац
 					patientId: PATIENT_KOPECKS,
 					title: "Три единицы по 1 500,10",
 					quantity: "3",
-					priceRub: 4500.3,
-					unitPriceRub: 1500.1,
-					discountRub: 0,
+					priceKopecks: rublesToKopecks(4500.3),
+					unitPriceKopecks: rublesToKopecks(1500.1),
+					discountKopecks: 0,
 					status: "proposed",
 				},
 			]);
@@ -310,7 +319,7 @@ describe("картотека отдаёт настоящее сальдо пац
 				{
 					organizationId: ORGANIZATION_ID,
 					patientId: PATIENT_DEBTOR,
-					amountRub: 4000,
+					amountKopecks: rublesToKopecks(4000),
 					method: "card",
 					status: "paid",
 				},
@@ -318,21 +327,21 @@ describe("картотека отдаёт настоящее сальдо пац
 				{
 					organizationId: ORGANIZATION_ID,
 					patientId: PATIENT_OVERPAID,
-					amountRub: 1500.5,
+					amountKopecks: rublesToKopecks(1500.5),
 					method: "card",
 					status: "paid",
 				},
 				{
 					organizationId: ORGANIZATION_ID,
 					patientId: PATIENT_OVERPAID,
-					amountRub: 1990.99,
+					amountKopecks: rublesToKopecks(1990.99),
 					method: "cash",
 					status: "paid",
 				},
 				{
 					organizationId: ORGANIZATION_ID,
 					patientId: PATIENT_SETTLED,
-					amountRub: 3491.49,
+					amountKopecks: rublesToKopecks(3491.49),
 					method: "card",
 					status: "paid",
 				},
@@ -344,7 +353,7 @@ describe("картотека отдаёт настоящее сальдо пац
 				{
 					organizationId: ORGANIZATION_ID,
 					patientId: PATIENT_DEBTOR,
-					amountRub: 6000,
+					amountKopecks: rublesToKopecks(6000),
 					method: "card",
 					status: "planned",
 				},

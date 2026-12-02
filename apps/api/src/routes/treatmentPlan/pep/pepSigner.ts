@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
@@ -93,6 +93,7 @@ export async function handleSignTreatmentPlanPep(
 			.select()
 			.from(treatmentPlans)
 			.where(and(eq(treatmentPlans.id, planId), eq(treatmentPlans.organizationId, organizationId)))
+			.orderBy(asc(treatmentPlans.id))
 			.for("update")
 			.limit(1);
 

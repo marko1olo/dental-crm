@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { labOrders } from "../../db/schema.js";
@@ -9,16 +10,26 @@ import {
 	isS3DirectUploadConfigured,
 } from "../../services/labScanDirectUpload.js";
 
+const labScanDownloadParamsSchema = z
+	.object({
+		id: z.string(),
+	})
+	.passthrough();
+
+const labScanDownloadQuerySchema = z
+	.object({
+		storageKey: z.string().refine((v) => v.trim().length > 0),
+		expiresInSeconds: z.string().optional(),
+	})
+	.passthrough();
+
 export async function handleLabScanDownloadUrl(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	ctx?: { organizationId?: string; runReadTx?: TenantTxRunner },
 ) {
-	const rawId =
-		typeof request.params === "object" && request.params !== null && "id" in request.params
-			? request.params.id
-			: undefined;
-	const id = typeof rawId === "string" ? rawId : "";
+	const parsedParams = labScanDownloadParamsSchema.safeParse(request.params);
+	const id = parsedParams.success ? parsedParams.data.id : "";
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
@@ -29,17 +40,14 @@ export async function handleLabScanDownloadUrl(
 		orgId = principal.organizationId;
 	}
 
-	const query =
-		typeof request.query === "object" && request.query !== null
-			? (request.query as Record<string, unknown>)
-			: undefined;
-	const storageKey = query?.storageKey;
-	if (!storageKey || typeof storageKey !== "string" || !storageKey.trim()) {
+	const parsedQuery = labScanDownloadQuerySchema.safeParse(request.query);
+	if (!parsedQuery.success) {
 		return reply.code(400).send({
 			error: "BadRequest",
 			message: "Параметр storageKey обязателен.",
 		});
 	}
+	const storageKey = parsedQuery.data.storageKey;
 
 	const readTx: TenantTxRunner =
 		ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn));
@@ -69,9 +77,10 @@ export async function handleLabScanDownloadUrl(
 		});
 	}
 
+	const rawExpires = parsedQuery.data.expiresInSeconds;
 	const expiresInSeconds =
-		typeof query.expiresInSeconds === "string"
-			? Number.parseInt(query.expiresInSeconds, 10)
+		typeof rawExpires === "string"
+			? Number.parseInt(rawExpires, 10)
 			: undefined;
 	const presigned = getLabScanDownloadPresignedUrl({
 		storageKey,

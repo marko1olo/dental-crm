@@ -3,7 +3,7 @@ import {
 	staffRoleSchema,
 	updateStaffAuthorityGrantsSchema,
 } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -337,6 +337,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				.select()
 				.from(schema.organizations)
 				.where(eq(schema.organizations.id, orgId))
+				.orderBy(asc(schema.organizations.id))
 				.for("update")
 				.limit(1);
 			if (!org) {

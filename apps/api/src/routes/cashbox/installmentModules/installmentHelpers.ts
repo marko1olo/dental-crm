@@ -3,7 +3,7 @@
  */
 
 import { kopecksToRubles } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/rls.js";
 import { cashBoxes, installmentContracts, installmentTranches } from "../../../db/schema.js";
@@ -71,6 +71,7 @@ export async function resolveLockedCashBoxForInstallment(
 			.select()
 			.from(cashBoxes)
 			.where(and(eq(cashBoxes.id, cashBoxId), eq(cashBoxes.organizationId, orgId)))
+			.orderBy(asc(cashBoxes.id))
 			.for("update")
 			.limit(1);
 		if (!found) {
@@ -83,6 +84,7 @@ export async function resolveLockedCashBoxForInstallment(
 		.select()
 		.from(cashBoxes)
 		.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, defaultType)))
+		.orderBy(asc(cashBoxes.id))
 		.for("update")
 		.limit(1);
 	if (preferred) {
@@ -93,6 +95,7 @@ export async function resolveLockedCashBoxForInstallment(
 		.select()
 		.from(cashBoxes)
 		.where(eq(cashBoxes.organizationId, orgId))
+		.orderBy(asc(cashBoxes.id))
 		.for("update")
 		.limit(1);
 	if (!fallback) {

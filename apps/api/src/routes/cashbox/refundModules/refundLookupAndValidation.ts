@@ -3,7 +3,7 @@
  * Stage 1: Idempotent replay check & row-locked over-refund guards for payments/invoices.
  */
 
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import {
 	cashBoxes,
@@ -137,6 +137,7 @@ export async function lockAndValidateRefundTargets(
 			.select()
 			.from(payments)
 			.where(and(eq(payments.id, paymentId), eq(payments.organizationId, orgId)))
+			.orderBy(asc(payments.id))
 			.for("update")
 			.limit(1);
 		if (!p) {
@@ -226,6 +227,7 @@ export async function lockAndValidateRefundTargets(
 			.select()
 			.from(patientInvoices)
 			.where(and(eq(patientInvoices.id, targetInvoiceId), eq(patientInvoices.organizationId, orgId)))
+			.orderBy(asc(patientInvoices.id))
 			.for("update")
 			.limit(1);
 

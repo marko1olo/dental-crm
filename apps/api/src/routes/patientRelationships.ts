@@ -27,7 +27,7 @@ import {
 	type PatientRelationshipKind,
 	validateRelationshipLink,
 } from "@dental/shared";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { recordAuditEvent } from "../audit.js";
@@ -342,6 +342,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 						or(eq(patients.id, patientId), eq(patients.id, relatedPatientId)),
 					),
 				)
+				.orderBy(asc(patients.id))
 				.for("update");
 
 			if (existingPatients.length < 2) {
@@ -367,6 +368,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 						),
 					),
 				)
+				.orderBy(asc(patientRelationships.id))
 				.for("update");
 
 			const validation = validateRelationshipLink(
@@ -568,6 +570,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 						),
 					),
 				)
+				.orderBy(asc(patientRelationships.id))
 				.for("update")
 				.limit(1);
 
@@ -724,6 +727,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 						),
 					),
 				)
+				.orderBy(asc(patientRelationships.id))
 				.for("update")
 				.limit(1);
 

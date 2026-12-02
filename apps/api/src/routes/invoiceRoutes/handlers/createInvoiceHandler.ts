@@ -5,7 +5,7 @@ import {
 	percentageOfKopecks,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
@@ -194,6 +194,7 @@ export async function handleCreateInvoice(
 						inArray(patientInvoices.status, ["draft", "issued"]),
 					),
 				)
+				.orderBy(asc(patientInvoices.id))
 				.for("update")
 				.limit(1);
 

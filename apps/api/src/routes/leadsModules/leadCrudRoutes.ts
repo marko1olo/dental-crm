@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { normalizePhone, parseKopecks } from "@dental/shared";
@@ -61,6 +61,7 @@ async function applyLeadUpdate(params: {
 		.select()
 		.from(crmLeads)
 		.where(and(eq(crmLeads.id, id), eq(crmLeads.organizationId, organizationId)))
+		.orderBy(asc(crmLeads.id))
 		.for("update")
 		.limit(1);
 

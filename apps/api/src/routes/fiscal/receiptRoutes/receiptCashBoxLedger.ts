@@ -136,6 +136,7 @@ export async function applyCashBoxFiscalReceipt(
 						eq(cashBoxShifts.status, "open"),
 					),
 				)
+				.orderBy(asc(cashBoxShifts.id))
 				.for("update")
 				.limit(1);
 
@@ -198,6 +199,7 @@ export async function applyCashBoxFiscalReceipt(
 						eq(cashBoxShifts.status, "open"),
 					),
 				)
+				.orderBy(asc(cashBoxShifts.id))
 				.for("update")
 				.limit(1);
 
@@ -259,6 +261,7 @@ export async function applyCashBoxFiscalReceipt(
 					eq(cashBoxShifts.status, "open"),
 				),
 			)
+			.orderBy(asc(cashBoxShifts.id))
 			.for("update")
 			.limit(1);
 
@@ -325,6 +328,7 @@ export async function applyCashBoxFiscalReceipt(
 					eq(cashBoxShifts.status, "open"),
 				),
 			)
+			.orderBy(asc(cashBoxShifts.id))
 			.for("update")
 			.limit(1);
 
@@ -382,6 +386,7 @@ export async function applyCashBoxFiscalReceipt(
 					eq(cashBoxShifts.status, "open"),
 				),
 			)
+			.orderBy(asc(cashBoxShifts.id))
 			.for("update")
 			.limit(1);
 

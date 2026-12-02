@@ -3,7 +3,7 @@
  * Mandate 8b (Strict <= 120 lines). Mandates 8e, 8n (Solo Doctor Autonomy & Deduplication).
  */
 
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { normalizePhone } from "@dental/shared";
 import { z } from "zod";
@@ -31,6 +31,7 @@ export async function resolveOrCreatePatientFromLead(
 			.select()
 			.from(patients)
 			.where(and(eq(patients.id, lead.patientId), eq(patients.organizationId, organizationId)))
+			.orderBy(asc(patients.id))
 			.for("update")
 			.limit(1);
 		if (byPatientId) return { patient: byPatientId, alreadyExisted: true };
@@ -49,7 +50,7 @@ export async function resolveOrCreatePatientFromLead(
 				eq(patients.organizationId, organizationId),
 				or(...(cleanPhone ? [eq(patients.phone, cleanPhone)] : []), ...(rawPhone && rawPhone !== cleanPhone ? [eq(patients.phone, rawPhone)] : [])),
 			),
-		).for("update").limit(1);
+		).orderBy(asc(patients.id)).for("update").limit(1);
 		if (existing) return { patient: existing, alreadyExisted: true };
 	}
 
@@ -98,6 +99,7 @@ export async function createPatientFromLead(params: {
 			.select()
 			.from(crmLeads)
 			.where(and(eq(crmLeads.id, leadId), eq(crmLeads.organizationId, organizationId)))
+			.orderBy(asc(crmLeads.id))
 			.for("update")
 			.limit(1);
 

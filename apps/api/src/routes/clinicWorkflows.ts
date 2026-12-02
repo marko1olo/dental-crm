@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
@@ -161,6 +161,7 @@ export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 						eq(clinicWorkflows.organizationId, organizationId),
 					),
 				)
+				.orderBy(asc(clinicWorkflows.id))
 				.for("update")
 				.limit(1);
 

@@ -7,7 +7,7 @@
  * taking Z-report and releasing cashbox locks WITHOUT blocking next working day.
  */
 
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { kopecksToRub, rublesToKopecks } from "@dental/shared";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -88,6 +88,7 @@ export async function checkAndAutoCloseExpiredShifts(
 				eq(cashBoxShifts.status, "open"),
 			),
 		)
+		.orderBy(asc(cashBoxShifts.id))
 		.for("update");
 
 	if (openShifts.length === 0) {

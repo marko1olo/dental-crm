@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
@@ -8,6 +9,13 @@ import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { insertLabOrderInDb } from "./labOrderDbOperations.js";
 import { createLabOrderSchema } from "./labOrderValidationSchemas.js";
+
+const labCreateIdempotencyBodySchema = z
+	.object({
+		idempotencyKey: z.string().optional(),
+		clientMutationId: z.string().optional(),
+	})
+	.passthrough();
 
 /**
  * POST /api/clinical/lab-orders, /api/lab/orders, /api/dental-lab/orders
@@ -29,12 +37,17 @@ export async function createLabOrderHandler(
 		orgId = principal.organizationId;
 	}
 
+	const headerIdem =
+		typeof request.headers["idempotency-key"] === "string"
+			? request.headers["idempotency-key"]
+			: typeof request.headers["x-idempotency-key"] === "string"
+				? request.headers["x-idempotency-key"]
+				: undefined;
+	const parsedIdemBody = labCreateIdempotencyBodySchema.safeParse(request.body);
 	const rawIdempotencyKey =
-		(request.headers["idempotency-key"] as string | undefined) ??
-		(request.headers["x-idempotency-key"] as string | undefined) ??
-		(request.body && typeof request.body === "object"
-			? ((request.body as Record<string, unknown>).idempotencyKey as string | undefined) ??
-			  ((request.body as Record<string, unknown>).clientMutationId as string | undefined)
+		headerIdem ??
+		(parsedIdemBody.success
+			? (parsedIdemBody.data.idempotencyKey ?? parsedIdemBody.data.clientMutationId)
 			: undefined);
 
 	const idempotencyKey = typeof rawIdempotencyKey === "string" ? rawIdempotencyKey.trim() : undefined;

@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries, visitDiaryRevisions } from "../../../db/schema.js";
 import {
@@ -22,6 +22,7 @@ export async function executeDiaryReviseTx(params: {
 			.select()
 			.from(visitDiaries)
 			.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId)))
+			.orderBy(asc(visitDiaries.id))
 			.for("update");
 
 		if (!existing) return { kind: "not_found" as const };

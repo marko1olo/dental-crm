@@ -1,4 +1,4 @@
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { formatKopecksToRub, formatKopecksToRubles, kopecksToRubles, parseKopecks, toExactKopecks } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
@@ -76,6 +76,7 @@ export async function linkOrthoServiceToBillingSafely(params: LinkOrthoBillingPa
 							notInArray(patientInvoices.status, ["voided", "paid"]),
 						),
 					)
+					.orderBy(asc(patientInvoices.id))
 					.limit(1)
 					.for("update")
 			)[0];

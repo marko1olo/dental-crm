@@ -1,5 +1,5 @@
 import { kopecksToRub, rubToKopecks } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { cashBoxes, cashExpenseReasons, cashOperations, labOrders } from "../../../db/schema.js";
 import { ensureOrganizationExpenseReasons } from "../../../db/seeds/seed_cash_and_reasons.js";
@@ -37,6 +37,7 @@ export async function executeLabOrderPayment(
 			.select()
 			.from(labOrders)
 			.where(and(eq(labOrders.id, orderId), eq(labOrders.organizationId, orgId)))
+			.orderBy(asc(labOrders.id))
 			.for("update")
 			.limit(1);
 

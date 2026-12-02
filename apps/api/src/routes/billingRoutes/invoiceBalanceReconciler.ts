@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { rublesToKopecks, sumPaymentFlowBigInt } from "@dental/shared";
 import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../db/rls.js";
 import {
@@ -189,6 +189,7 @@ export async function reconcileInvoiceBalanceInDb(
 				eq(patientInvoices.id, invoiceId),
 			),
 		)
+		.orderBy(asc(patientInvoices.id))
 		.for("update")
 		.limit(1);
 

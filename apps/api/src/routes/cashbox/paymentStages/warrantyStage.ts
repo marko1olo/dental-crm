@@ -5,7 +5,7 @@
  * Governed by Mandate 8e: Doctor & Cashier Autonomy.
  */
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { normalizePaymentMethod } from "@dental/shared";
 import { patientInvoices, payments, visits } from "../../../db/schema.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
@@ -30,6 +30,7 @@ export async function processWarrantyStage(
 					eq(patientInvoices.organizationId, orgId),
 				),
 			)
+			.orderBy(asc(patientInvoices.id))
 			.for("update")
 			.limit(1);
 

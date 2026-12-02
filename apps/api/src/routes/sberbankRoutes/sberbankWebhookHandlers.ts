@@ -1,5 +1,5 @@
 import { kopecksToNumericString, kopecksToRubles } from "@dental/shared";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineWebhookRoute } from "../../core/routeFactories.js";
 import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
@@ -106,6 +106,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 						),
 					),
 				)
+				.orderBy(asc(payments.id))
 				.for("update")
 				.limit(1);
 

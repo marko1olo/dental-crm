@@ -1,4 +1,4 @@
-import { and, eq, isNull, like, or } from "drizzle-orm";
+import { and, asc, eq, isNull, like, or } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries } from "../../../db/schema.js";
 import {
@@ -33,6 +33,7 @@ export async function executeReattachCeremony(params: {
 			.select()
 			.from(visitDiaries)
 			.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId)))
+			.orderBy(asc(visitDiaries.id))
 			.for("update");
 
 		if (!row) return { kind: "not_found" as const };

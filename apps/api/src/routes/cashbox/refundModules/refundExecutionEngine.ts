@@ -3,7 +3,7 @@
  * Stage 2: Atomic ACID cashbox refund, deposit restoration, 54-FZ queue & invoice recalculation.
  */
 
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import {
 	buildCanonicalRefundPaymentAmounts,
 	classifyPaymentFlowRecord,
@@ -131,6 +131,7 @@ export async function executeCashRefundTransaction(
 				.select()
 				.from(cashBoxes)
 				.where(and(eq(cashBoxes.id, cashBoxId), eq(cashBoxes.organizationId, orgId)))
+				.orderBy(asc(cashBoxes.id))
 				.for("update")
 				.limit(1);
 			if (
@@ -158,6 +159,7 @@ export async function executeCashRefundTransaction(
 					.select()
 					.from(cashBoxes)
 					.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, boxType)))
+					.orderBy(asc(cashBoxes.id))
 					.for("update")
 					.limit(1);
 				if (box) {
@@ -171,6 +173,7 @@ export async function executeCashRefundTransaction(
 					.select()
 					.from(cashBoxes)
 					.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.isCashless, true)))
+					.orderBy(asc(cashBoxes.id))
 					.for("update")
 					.limit(1);
 				targetBox = cashlessFallback;
@@ -201,6 +204,7 @@ export async function executeCashRefundTransaction(
 					eq(cashBoxShifts.status, "open"),
 				),
 			)
+			.orderBy(asc(cashBoxShifts.id))
 			.for("update")
 			.limit(1);
 
@@ -305,6 +309,7 @@ export async function executeCashRefundTransaction(
 									eq(familyGroups.organizationId, orgId),
 								),
 							)
+							.orderBy(asc(familyGroups.id))
 							.for("update")
 							.limit(1);
 						if (headFg) targetFamilyGroupId = headFg.id;
@@ -348,6 +353,7 @@ export async function executeCashRefundTransaction(
 										),
 									),
 								)
+								.orderBy(asc(familyGroups.id))
 								.for("update")
 								.limit(1);
 							if (relFg) {
@@ -383,6 +389,7 @@ export async function executeCashRefundTransaction(
 									eq(familyGroups.organizationId, orgId),
 								),
 							)
+							.orderBy(asc(familyGroups.id))
 							.for("update")
 							.limit(1);
 						lockedFg = fgRow ?? null;

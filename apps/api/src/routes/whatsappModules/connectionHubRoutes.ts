@@ -6,8 +6,9 @@
  */
 
 import { createHash } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
@@ -33,8 +34,18 @@ export function maskToken(raw: string): string {
 	return createHash("sha256").update(raw).digest("hex").slice(0, 12);
 }
 
+const waEnabledFeaturesSchema = z.array(z.string());
+
+const waStaffRoutingSchema = z
+	.object({
+		defaultUserId: z.string().nullable().optional().transform((v) => v ?? null),
+		rules: z.array(z.unknown()).optional().transform((v) => v ?? []),
+	})
+	.passthrough();
+
 export function parseJsonSafe<T>(
 	value: unknown,
+	schema: z.ZodType<T>,
 	fallback: T,
 	logger?: { error: (obj: unknown, msg?: string) => void },
 ): T {
@@ -42,11 +53,14 @@ export function parseJsonSafe<T>(
 		return fallback;
 	}
 	if (typeof value === "object") {
-		return value as T;
+		const validated = schema.safeParse(value);
+		return validated.success ? validated.data : fallback;
 	}
 	if (typeof value === "string") {
 		try {
-			return JSON.parse(value) as T;
+			const parsedRaw: unknown = JSON.parse(value);
+			const validated = schema.safeParse(parsedRaw);
+			return validated.success ? validated.data : fallback;
 		} catch (err) {
 			logger?.error({ err }, "[Dente] parseJsonSafe failed");
 			return fallback;
@@ -94,15 +108,21 @@ export async function registerConnectionHubRoutes(
 				phoneNumberId: config.phoneNumberId ?? null,
 				hasToken: Boolean(config.tokenSecretRef),
 				webhookVerifyToken: config.webhookVerifyToken ?? null,
-				enabledFeatures: parseJsonSafe<string[]>(
+				enabledFeatures: parseJsonSafe(
 					config.enabledFeaturesJson,
+					waEnabledFeaturesSchema,
 					[],
 					request.log,
 				),
-				staffRouting: parseJsonSafe(config.staffRoutingJson, {
-					defaultUserId: null,
-					rules: [],
-				}, request.log),
+				staffRouting: parseJsonSafe(
+					config.staffRoutingJson,
+					waStaffRoutingSchema,
+					{
+						defaultUserId: null,
+						rules: [],
+					},
+					request.log,
+				),
 				isActive: config.isActive,
 				updatedAt: (config.updatedAt ?? config.createdAt).toISOString(),
 			};
@@ -169,6 +189,7 @@ export async function registerConnectionHubRoutes(
 					.select({ id: denteWhatsappBotConfigs.id })
 					.from(denteWhatsappBotConfigs)
 					.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
+					.orderBy(asc(denteWhatsappBotConfigs.id))
 					.limit(1)
 					.for("update");
 

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import {
 	requireResolvedOrganizationId,
@@ -301,6 +301,7 @@ export const voidSberPosHandler = async (request: FastifyRequest, reply: Fastify
 					),
 				),
 			)
+			.orderBy(asc(payments.id))
 			.for("update")
 			.limit(1);
 
@@ -485,6 +486,7 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 						),
 					),
 				)
+				.orderBy(asc(payments.id))
 				.for("update")
 				.limit(1);
 			if (lockedPaymentCheck?.status !== "paid") {
@@ -585,6 +587,7 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 						),
 					),
 				)
+				.orderBy(asc(payments.id))
 				.for("update")
 				.limit(1);
 
@@ -646,6 +649,7 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 						),
 					),
 				)
+				.orderBy(asc(payments.id))
 				.for("update")
 				.limit(1);
 

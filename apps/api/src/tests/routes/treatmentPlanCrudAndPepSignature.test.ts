@@ -150,6 +150,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		assert.ok(body.treatmentPlan?.id);
 		assert.equal(body.treatmentPlan.name, "Комплексная санация и имплантация");
 		assert.equal(body.treatmentPlan.status, "Draft");
+		assert.equal(Number(body.treatmentPlan.totalPriceKopecks), 5100000);
 		assert.equal(Number(body.treatmentPlan.totalPriceRub), 51000); // (6500 - 500) + 45000
 		assert.equal(body.stages?.length, 2);
 		assert.equal(body.itemsCount, 2);

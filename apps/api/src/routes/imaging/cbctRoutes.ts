@@ -15,6 +15,7 @@ import {
 	buildDicomFolderSeriesPreview,
 } from "./localImagingOrganizer.js";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
 	dicomSeriesPreviewRequestSchema,
 	dicomSeriesPreviewResponseSchema,
@@ -58,6 +59,12 @@ const CBCT_READ_PERMISSION = {
 const CBCT_WRITE_PERMISSION = {
 	anyOf: ["workstation.write" as const, "clinical.write" as const],
 };
+
+const workbenchBundlesQuerySchema = z
+	.object({
+		limit: z.union([z.string(), z.number()]).optional(),
+	})
+	.strict();
 
 export async function registerCbctRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
@@ -225,12 +232,9 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 		path: "/api/imaging/dicom/workbench-bundles",
 		permission: CBCT_READ_PERMISSION,
 		authOptions: CBCT_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId, request }) => {
-			const rawQuery =
-				typeof request.query === "object" && request.query !== null
-					? (request.query as { limit?: unknown })
-					: {};
-			const requestedLimit = Number(rawQuery.limit ?? 8);
+		querySchema: workbenchBundlesQuerySchema,
+		handler: async ({ tx, organizationId, query }) => {
+			const requestedLimit = Number(query.limit ?? 8);
 			const bundles = await listDicomWorkbenchBundles(
 				organizationId,
 				Number.isFinite(requestedLimit) ? requestedLimit : 8,

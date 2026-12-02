@@ -9,7 +9,7 @@ import {
 	positiveMoneyRubSchema,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
@@ -215,6 +215,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 							eq(patientInvoices.organizationId, orgId),
 						),
 					)
+					.orderBy(asc(patientInvoices.id))
 					.for("update")
 					.limit(1);
 				if (!inv) {
@@ -326,6 +327,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 							eq(cashBoxShifts.status, "open"),
 						),
 					)
+					.orderBy(asc(cashBoxShifts.id))
 					.for("update")
 					.limit(1);
 

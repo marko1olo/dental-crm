@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
@@ -284,6 +284,7 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 			.where(
 				and(eq(crmLeads.id, id), eq(crmLeads.organizationId, organizationId)),
 			)
+			.orderBy(asc(crmLeads.id))
 			.for("update")
 			.limit(1);
 

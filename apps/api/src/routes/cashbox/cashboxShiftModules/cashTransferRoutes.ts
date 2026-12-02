@@ -11,7 +11,7 @@
  * - Safe pessimistic locking for cash drawer concurrency
  */
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
@@ -113,6 +113,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					.select()
 					.from(cashBoxes)
 					.where(and(eq(cashBoxes.id, cashBoxId), eq(cashBoxes.organizationId, orgId)))
+					.orderBy(asc(cashBoxes.id))
 					.for("update")
 					.limit(1);
 				targetBox = box;
@@ -121,6 +122,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					.select()
 					.from(cashBoxes)
 					.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main")))
+					.orderBy(asc(cashBoxes.id))
 					.for("update")
 					.limit(1);
 				targetBox = box;
@@ -145,6 +147,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 						eq(cashBoxShifts.status, "open"),
 					),
 				)
+				.orderBy(asc(cashBoxShifts.id))
 				.for("update")
 				.limit(1);
 
@@ -328,6 +331,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					.select()
 					.from(cashBoxes)
 					.where(and(eq(cashBoxes.id, cashBoxId), eq(cashBoxes.organizationId, orgId)))
+					.orderBy(asc(cashBoxes.id))
 					.for("update")
 					.limit(1);
 				targetBox = box;
@@ -336,6 +340,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					.select()
 					.from(cashBoxes)
 					.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main")))
+					.orderBy(asc(cashBoxes.id))
 					.for("update")
 					.limit(1);
 				targetBox = box;
@@ -367,6 +372,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 						eq(cashBoxShifts.status, "open"),
 					),
 				)
+				.orderBy(asc(cashBoxShifts.id))
 				.for("update")
 				.limit(1);
 

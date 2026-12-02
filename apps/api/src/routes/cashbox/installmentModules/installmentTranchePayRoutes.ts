@@ -3,7 +3,7 @@
  */
 
 import { kopecksToRubles, positiveMoneyRubSchema, rublesToKopecks } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -157,6 +157,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				.select()
 				.from(installmentTranches)
 				.where(and(eq(installmentTranches.id, id), eq(installmentTranches.organizationId, orgId)))
+				.orderBy(asc(installmentTranches.id))
 				.for("update")
 				.limit(1);
 
@@ -201,6 +202,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 						eq(installmentContracts.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(installmentContracts.id))
 				.for("update")
 				.limit(1);
 
@@ -229,6 +231,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 						eq(cashBoxShifts.status, "open"),
 					),
 				)
+				.orderBy(asc(cashBoxShifts.id))
 				.for("update")
 				.limit(1);
 

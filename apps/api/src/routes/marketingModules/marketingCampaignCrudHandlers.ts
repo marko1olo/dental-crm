@@ -4,7 +4,7 @@
  */
 
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, eq, inArray, notExists } from "drizzle-orm";
+import { and, asc, eq, inArray, notExists } from "drizzle-orm";
 import type { z } from "zod";
 import {
 	crmLeads,
@@ -81,10 +81,14 @@ export async function updatePatientFieldRequirementsInDb(
 			.select({ flags: organizations.workspaceFeatureFlags })
 			.from(organizations)
 			.where(eq(organizations.id, orgId))
+			.orderBy(asc(organizations.id))
 			.for("update")
 			.limit(1);
 
-		const existingFlags = (org?.flags as Record<string, unknown>) || {};
+		const existingFlags: Record<string, unknown> = {};
+		if (org?.flags && typeof org.flags === "object" && !Array.isArray(org.flags)) {
+			Object.assign(existingFlags, org.flags);
+		}
 		const updatedFlags = {
 			...existingFlags,
 			patientFieldRequirements: requirements,

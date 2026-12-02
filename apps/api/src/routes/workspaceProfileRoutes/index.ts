@@ -13,8 +13,8 @@
  */
 
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import type { PresetName } from "./types.js";
 import {
 	executeWorkspacePresetApplyTx,
 	executeWorkspaceProfileUpdateTx,
@@ -83,6 +83,12 @@ export async function workspaceProfileRoutes(
 			executeWorkspaceProfileUpdateTx(tx, organizationId, request, reply),
 	});
 
+const workspacePresetParamsSchema = z
+	.object({
+		name: z.string(),
+	})
+	.strict();
+
 	// POST /api/workspace/preset/:name — применить именованный пресет и засеять данные
 	defineTenantMutation(fastify, {
 		method: "POST",
@@ -90,12 +96,12 @@ export async function workspaceProfileRoutes(
 		permission: "settings.write",
 		authOptions: WORKSPACE_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => {
-			const presetName = ((request.params as { name?: string })?.name ?? "") as PresetName;
+		paramsSchema: workspacePresetParamsSchema,
+		handler: async ({ tx, organizationId, params, request, reply }) => {
 			return executeWorkspacePresetApplyTx(
 				tx,
 				organizationId,
-				presetName,
+				params.name,
 				request,
 				reply,
 			);

@@ -5,7 +5,7 @@
  * Governed by Mandate 8e, 8v, 8bm, 8bo (Soft Negative Stock & Clinical Autonomy).
  */
 
-import { and, eq, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, ne, notInArray, sql } from "drizzle-orm";
 import {
 	kopecksToNumericString,
 	normalizePaymentMethod,
@@ -179,6 +179,7 @@ export async function processSettlementAndBomStage(
 			})
 			.from(visits)
 			.where(and(eq(visits.id, effectiveVisitId), eq(visits.organizationId, orgId)))
+			.orderBy(asc(visits.id))
 			.for("update")
 			.limit(1);
 

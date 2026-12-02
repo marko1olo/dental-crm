@@ -13,7 +13,7 @@ import {
 	resolveValidIanaTimeZone,
 	type RedeemCertificateBody,
 } from "@dental/shared";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
@@ -159,6 +159,7 @@ export async function executeRedeemGiftCertificate(
 						eq(payments.clientMutationId, clientMutationId),
 					),
 				)
+				.orderBy(asc(payments.id))
 				.limit(1)
 				.for("update");
 
@@ -197,6 +198,7 @@ export async function executeRedeemGiftCertificate(
 						eq(patientInvoices.id, invoiceId),
 					),
 				)
+				.orderBy(asc(patientInvoices.id))
 				.for("update")
 				.limit(1);
 
@@ -246,6 +248,7 @@ export async function executeRedeemGiftCertificate(
 					sql`REPLACE(REPLACE(${giftCertificates.serialNumber}, '-', ''), ' ', '') = ${cleaned}`,
 				),
 			)
+			.orderBy(asc(giftCertificates.id))
 			.limit(1)
 			.for("update");
 
@@ -350,6 +353,7 @@ export async function executeRedeemGiftCertificate(
 				.select()
 				.from(cashBoxes)
 				.where(eq(cashBoxes.organizationId, orgId))
+				.orderBy(asc(cashBoxes.id))
 				.limit(1)
 				.for("update");
 

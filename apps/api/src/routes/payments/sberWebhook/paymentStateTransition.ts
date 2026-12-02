@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { kopecksToRubles } from "@dental/shared";
 import { withSuperuserBypass, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -127,6 +127,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					),
 				),
 			)
+			.orderBy(asc(payments.id))
 			.for("update")
 			.limit(1);
 

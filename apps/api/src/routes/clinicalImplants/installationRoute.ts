@@ -6,7 +6,7 @@ import {
 	type ResolvedImplantInstallationInput,
 	createImplantInstallationSchema,
 } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
@@ -286,6 +286,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					.select({ id: patients.id })
 					.from(patients)
 					.where(and(eq(patients.id, targetPatientId), eq(patients.organizationId, orgId)))
+					.orderBy(asc(patients.id))
 					.for("update")
 					.limit(1);
 

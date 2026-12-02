@@ -4,7 +4,7 @@ import {
 	parseKopecks,
 	sumKopecks,
 } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	bonusTransactions,
@@ -90,6 +90,7 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 						eq(bonusTransactions.clientMutationId, p.clientMutationId),
 					),
 				)
+				.orderBy(asc(bonusTransactions.id))
 				.limit(1)
 				.for("update");
 
@@ -102,6 +103,7 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 			.select({ id: patients.id, familyGroupId: patients.familyGroupId })
 			.from(patients)
 			.where(and(eq(patients.organizationId, p.orgId), eq(patients.id, p.patientId)))
+			.orderBy(asc(patients.id))
 			.limit(1)
 			.for("update");
 		if (!patient) return { notFound: true as const };
@@ -117,6 +119,7 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 					eq(patientBonusBalances.patientId, p.patientId),
 				),
 			)
+			.orderBy(asc(patientBonusBalances.id))
 			.limit(1)
 			.for("update");
 

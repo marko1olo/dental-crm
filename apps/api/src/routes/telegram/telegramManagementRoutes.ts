@@ -61,14 +61,19 @@ import {
 } from "./telegramOutboxDelivery.js";
 import { executeDenteTelegramOutboxDueBatch } from "./telegramOutboxWorker.js";
 
+const rawQueryRecordSchema = z.record(z.string(), z.unknown());
+const outboxItemParamsSchema = z.object({ itemId: z.string() }).passthrough();
+const chatLinkParamsSchema = z.object({ linkId: z.string() }).passthrough();
+const billingUsageQuerySchema = z.object({ organizationId: z.string().optional() }).passthrough();
+
 function resolveAuthorizedTelegramQueryScope(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): Record<string, unknown> | null {
-	const queryObj =
-		request.query && typeof request.query === "object"
-			? { ...(request.query as Record<string, unknown>) }
-			: {};
+	const parsedQuery = rawQueryRecordSchema.safeParse(request.query);
+	const queryObj: Record<string, unknown> = parsedQuery.success
+		? { ...parsedQuery.data }
+		: {};
 	const identity = getRequestIdentity(request);
 	if (identity.verified && identity.organizationId) {
 		const requestedOrg =
@@ -267,7 +272,8 @@ export function registerTelegramOutboxRoutes(
 				request,
 				runtimeResult.runtime.context.organizationId,
 			);
-			const { itemId } = request.params as { itemId: string };
+			const parsedParams = outboxItemParamsSchema.safeParse(request.params);
+			const itemId = parsedParams.success ? parsedParams.data.itemId : "";
 			const result = await executeTelegramOutboxSend(
 				itemId,
 				parsedInput.value,
@@ -472,7 +478,8 @@ export function registerTelegramLinkRoutes(
 				});
 			}
 			const runtime = runtimeResult.runtime.context;
-			const { linkId } = request.params as { linkId: string };
+			const parsedParams = chatLinkParamsSchema.safeParse(request.params);
+			const linkId = parsedParams.success ? parsedParams.data.linkId : "";
 			const revoked = await revokeDenteTelegramChatLink(
 				{
 					organizationId: runtime.organizationId,
@@ -575,8 +582,10 @@ export function registerTelegramBillingRoutes(
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const identity = getRequestIdentity(request);
-			const reqQuery = request.query as { organizationId?: string } | undefined;
-			const requestedOrgId = reqQuery?.organizationId?.trim();
+			const parsedQuery = billingUsageQuerySchema.safeParse(request.query);
+			const requestedOrgId = parsedQuery.success
+				? parsedQuery.data.organizationId?.trim()
+				: undefined;
 			if (
 				identity.verified &&
 				identity.organizationId &&

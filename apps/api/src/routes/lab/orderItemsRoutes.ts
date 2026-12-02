@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
 import {
@@ -111,6 +111,7 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 						eq(labOrders.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(labOrders.id))
 				.for("update")
 				.limit(1);
 
@@ -202,6 +203,7 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 				.select({ id: labOrders.id })
 				.from(labOrders)
 				.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
+				.orderBy(asc(labOrders.id))
 				.for("update")
 				.limit(1);
 
@@ -290,6 +292,7 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 				.select({ id: labOrders.id })
 				.from(labOrders)
 				.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
+				.orderBy(asc(labOrders.id))
 				.for("update")
 				.limit(1);
 

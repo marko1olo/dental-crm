@@ -76,6 +76,7 @@ export async function deductImplantScrew(
 					.select()
 					.from(inventoryItems)
 					.where(and(eq(inventoryItems.id, targetItemId), eq(inventoryItems.organizationId, orgId)))
+					.orderBy(asc(inventoryItems.id))
 					.for("update")
 					.limit(1)
 			)[0]

@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { basisPointsFromPercent, kopecksToRubles, rublesToKopecks, percentageOfKopecks, toExactKopecks } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
@@ -13,6 +14,13 @@ import { debtNumericText } from "../../../../money/patientDebt.js";
 import { syncUpsertPlanLedgerItems, type SyncPlanLedgerItemInput } from "./planLedgerSync.js";
 import { createTreatmentPlanSchema } from "./schemas.js";
 
+const treatmentPlanIdempotencyBodySchema = z
+	.object({
+		idempotencyKey: z.string().optional(),
+		clientMutationId: z.string().optional(),
+	})
+	.passthrough();
+
 /**
  * handleCreateTreatmentPlan — Создание клинического плана лечения и этапов (SSOT).
  * Мандаты 8b, 8e: план лечения — это клиническая смета, черновик не искажает отчёт дебиторки.
@@ -23,12 +31,17 @@ export async function handleCreateTreatmentPlan(
 	organizationId: string,
 	tx?: TenantDb,
 ) {
+	const headerIdem =
+		typeof request.headers?.["idempotency-key"] === "string"
+			? request.headers["idempotency-key"]
+			: typeof request.headers?.["x-idempotency-key"] === "string"
+				? request.headers["x-idempotency-key"]
+				: undefined;
+	const parsedIdemBody = treatmentPlanIdempotencyBodySchema.safeParse(request.body);
 	const rawIdempotencyKey =
-		(request.headers?.["idempotency-key"] as string | undefined) ??
-		(request.headers?.["x-idempotency-key"] as string | undefined) ??
-		(request.body && typeof request.body === "object"
-			? ((request.body as Record<string, unknown>).idempotencyKey as string | undefined) ??
-			  ((request.body as Record<string, unknown>).clientMutationId as string | undefined)
+		headerIdem ??
+		(parsedIdemBody.success
+			? (parsedIdemBody.data.idempotencyKey ?? parsedIdemBody.data.clientMutationId)
 			: undefined);
 
 	const idempotencyKey = typeof rawIdempotencyKey === "string" ? rawIdempotencyKey.trim() : undefined;
@@ -280,7 +293,10 @@ export async function handleCreateTreatmentPlan(
 
 		const responsePayload: Record<string, unknown> = {
 			success: true,
-			treatmentPlan: newPlan,
+			treatmentPlan: {
+				...newPlan,
+				totalPriceRub: calculatedTotalRub,
+			},
 			stages: createdStages,
 			itemsCount: createdItems.length,
 		};

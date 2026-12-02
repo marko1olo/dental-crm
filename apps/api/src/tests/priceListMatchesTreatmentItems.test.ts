@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { kopecksToNumericString } from "@dental/shared";
 import { sql } from "drizzle-orm";
 
 import { db } from "../db/client.js";
@@ -50,12 +51,12 @@ describe("прайс и позиции лечения", () => {
 				tx.execute<Mismatch>(sql`
 					select t.title,
 					       s.title as service_title,
-					       t.unit_price_rub::text as item_price,
-					       s.base_price_rub::text as price_list,
+					       t.unit_price_kopecks::bigint::text as item_price,
+					       s.base_price_kopecks::bigint::text as price_list,
 					       count(*)::int as rows
 					  from treatment_items t
 					  join service_catalog_items s on s.id = t.service_id
-					 where t.unit_price_rub is distinct from s.base_price_rub
+					 where t.unit_price_kopecks is distinct from s.base_price_kopecks
 					 group by 1, 2, 3, 4
 					 order by 1
 				`),
@@ -78,8 +79,8 @@ describe("прайс и позиции лечения", () => {
 		const explained = rows
 			.map(
 				(row) =>
-					`«${row.title}» → прайс «${row.service_title}»: в позиции ${row.item_price} ₽, ` +
-					`в прайсе ${row.price_list} ₽, строк ${row.rows}`,
+					`«${row.title}» → прайс «${row.service_title}»: в позиции ${kopecksToNumericString(BigInt(row.item_price))} ₽, ` +
+					`в прайсе ${kopecksToNumericString(BigInt(row.price_list))} ₽, строк ${row.rows}`,
 			)
 			.join("\n  ");
 

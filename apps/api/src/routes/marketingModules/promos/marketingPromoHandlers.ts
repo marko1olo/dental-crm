@@ -3,7 +3,7 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
 	defineTenantMutation,
@@ -212,6 +212,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
+					.orderBy(asc(organizations.id))
 					.for("update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
 				const existingPromos = parseStoredPromos(flags.marketingPromos);
@@ -283,6 +284,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
+					.orderBy(asc(organizations.id))
 					.for("update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
 				const existingPromos = parseStoredPromos(flags.marketingPromos);
