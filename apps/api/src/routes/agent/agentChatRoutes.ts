@@ -7,7 +7,6 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { TenantDb } from "../../db/client.js";
 import { runAgentHarness, type AgentHarnessEvent } from "../../ai/agentHarness.js";
@@ -16,7 +15,7 @@ import type { AgentRuntimeMode } from "../../ai/dentalTools.js";
 import type { AgentRouterChatMessage } from "../../ai/agentRouterClient.js";
 import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
@@ -262,7 +261,7 @@ async function loadAgentChatContextFromDb(params: {
 		const executeRead =
 			params.runReadTx ??
 			(<T>(fn: (tx: TenantDb) => Promise<T>) =>
-				withTenantCtx(params.organizationId, fn));
+				withTenantReadCtx(params.organizationId, fn));
 		await executeRead(async (tx) => {
 			const prefRecord = await getDoctorPreferencesFromDb(
 				params.organizationId,

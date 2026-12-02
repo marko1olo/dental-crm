@@ -2,10 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import { patientRecalls, warrantyCertificates } from "../../db/schema.js";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { createCertificateBodySchema } from "./types.js";
 
@@ -13,15 +11,9 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/warranty/certificates",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"warranty certificates creation",
-			);
-			if (!context) return reply;
-
+		permission: "clinical.write",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async ({ organizationId, principal, request, reply, runWriteTx }) => {
 			const parsed = createCertificateBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -46,8 +38,6 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 			const nextRecallDate = data.nextRecallDate
 				? new Date(data.nextRecallDate)
 				: new Date(issuedAtDate.getTime() + 180 * 24 * 60 * 60 * 1000);
-
-			const identity = getRequestIdentity(request);
 
 			const normalizedItems = data.items.map((it) => {
 				const title = it.clinicalWorkTitle || it.name || it.restorationType || "Стоматологическая работа";
@@ -81,11 +71,11 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 				};
 			});
 
-			const { createdCert, createdRecall } = await withTenantWriteCtx(context.organizationId, async (tx) => {
+			const { createdCert, createdRecall } = await runWriteTx(async (tx) => {
 				const [cert] = await tx
 					.insert(warrantyCertificates)
 					.values({
-						organizationId: context.organizationId,
+						organizationId,
 						patientId: data.patientId,
 						visitId: data.visitId || null,
 						certificateNumber: data.certificateNumber,
@@ -103,7 +93,7 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 					})
 					.onConflictDoUpdate({
 						target: warrantyCertificates.certificateNumber,
-						setWhere: eq(warrantyCertificates.organizationId, context.organizationId),
+						setWhere: eq(warrantyCertificates.organizationId, organizationId),
 						set: {
 							status: data.status,
 							itemsJson: normalizedItems,
@@ -121,9 +111,9 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 				const [rec] = await tx
 					.insert(patientRecalls)
 					.values({
-						organizationId: context.organizationId,
+						organizationId,
 						patientId: data.patientId,
-						doctorId: identity.userId || null,
+						doctorId: principal.userId || null,
 						reason: `Контрольный осмотр по гарантийному паспорту ${data.certificateNumber}`,
 						cohortType: "orthopedic_warranty",
 						status: "pending",
@@ -136,7 +126,7 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 
 				if (rec) {
 					onTenantTxCommit(() => {
-						wsBroker.broadcastToOrganization(context.organizationId, {
+						wsBroker.broadcastToOrganization(organizationId, {
 							type: "PATIENT_RECALL_UPDATED",
 							payload: {
 								recallId: rec.id,

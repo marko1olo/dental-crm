@@ -1,29 +1,22 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
+import { and, asc, eq } from "drizzle-orm";
 import {
 	bactericidalEquipments,
 	bactericidalIrradiatorLogs,
 } from "../../../../db/schema.js";
-import { getRequestIdentity } from "../../../../security/identity.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { calculateBactericidalLampResource } from "../bactericidalHoursCalculator.js";
 import { eveningShiftBodySchema } from "../bactericidalSchemas.js";
 
-export async function handleCloseEveningShift(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"bactericidal close evening shift",
-	);
-	if (!organizationId) return;
-
+export async function handleCloseEveningShift({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = eveningShiftBodySchema.safeParse(req.body || {});
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -37,9 +30,9 @@ export async function handleCloseEveningShift(
 	const finalDisinfectionMinutes = 30;
 	const totalSessionHours = Number((shiftHours + finalDisinfectionMinutes / 60).toFixed(2));
 	const targetEquipmentId = body.equipmentId ? String(body.equipmentId) : undefined;
-	const operatorId = getRequestIdentity(req).userId ?? null;
+	const operatorId = principal?.userId ?? null;
 
-	const results = await withTenantWriteCtx(organizationId, async (tx) => {
+	const results = await runWriteTx(async (tx) => {
 		const dateStr =
 			explicitDate ??
 			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
@@ -53,6 +46,7 @@ export async function handleCloseEveningShift(
 					targetEquipmentId ? eq(bactericidalEquipments.id, targetEquipmentId) : undefined,
 				),
 			)
+			.orderBy(asc(bactericidalEquipments.id))
 			.for("update");
 
 		if (activeEquipments.length === 0) {

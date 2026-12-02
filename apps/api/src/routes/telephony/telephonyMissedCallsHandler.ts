@@ -1,8 +1,9 @@
 import { and, desc, eq, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess, requireResolvedOrganizationId } from "../../accessGuard.js";
+import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 export async function handleListMissedCalls(
 	request: FastifyRequest<{
@@ -10,10 +11,19 @@ export async function handleListMissedCalls(
 		Querystring: { page?: number; limit?: number; onlyOpen?: boolean };
 	}>,
 	reply: FastifyReply,
+	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "list missed calls"))) return;
-	const orgId = await requireResolvedOrganizationId(request, reply, "list missed calls");
-	if (!orgId) return;
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const verified = await requireVerifiedPrincipal(
+			request,
+			reply,
+			{ anyOf: ["communications.read", "clinical.read"] },
+			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		);
+		if (!verified) return;
+		orgId = verified.organizationId;
+	}
 
 	const rawOrgId = request.params?.organizationId;
 	if (rawOrgId && rawOrgId !== orgId) {
@@ -28,7 +38,7 @@ export async function handleListMissedCalls(
 	const offset = (page - 1) * limit;
 	const onlyOpen = request.query.onlyOpen !== false;
 
-	const missedCalls = await withTenantReadCtx(orgId, async (tx) => {
+	const runQuery = async (tx: TenantDb) => {
 		const conditions = [
 			eq(communicationEvents.organizationId, orgId),
 			eq(communicationEvents.channel, "phone"),
@@ -49,7 +59,9 @@ export async function handleListMissedCalls(
 			.orderBy(desc(communicationEvents.createdAt))
 			.limit(limit)
 			.offset(offset);
-	});
+	};
+
+	const missedCalls = ctx?.tx ? await runQuery(ctx.tx) : await withTenantReadCtx(orgId, runQuery);
 
 	return reply.status(200).send({ success: true, count: missedCalls.length, missedCalls });
 }

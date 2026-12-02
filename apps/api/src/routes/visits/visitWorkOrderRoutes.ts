@@ -3,6 +3,11 @@ import { defineStreamRoute } from "../../core/routeFactories.js";
 import { handleApplyPlanItemsToVisit } from "./visitWorkOrderApplyPlanHandler.js";
 import { handleCompleteVisitWorkOrder } from "./visitWorkOrderCompleteHandler.js";
 
+const VISIT_WORK_ORDER_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 const workOrderParamsSchema = {
 	type: "object",
 	required: ["visitId"],
@@ -29,17 +34,21 @@ export function registerVisitWorkOrderRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/apply-plan-items",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_WORK_ORDER_AUTH_OPTIONS,
 		schema: workOrderRouteSchema,
-		handler: async ({ request, reply }) => handleApplyPlanItemsToVisit(request, reply),
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			handleApplyPlanItemsToVisit(principal, organizationId, runWriteTx, request, reply),
 	});
 
 	// Атомарное завершение наряда приёма: списание материалов со склада и фиксация статуса визита
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/complete-work-order",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_WORK_ORDER_AUTH_OPTIONS,
 		schema: workOrderRouteSchema,
-		handler: async ({ request, reply }) => handleCompleteVisitWorkOrder(request, reply),
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			handleCompleteVisitWorkOrder(principal, organizationId, runWriteTx, request, reply),
 	});
 }

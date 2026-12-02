@@ -1,10 +1,11 @@
 import { DEMO_SHOWCASE_ORG_ID, isDemoOrganizationId } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { getRequestIdentity, verifyActiveStaffSession } from "../../../security/identity.js";
+import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import {
 	seedDemoLabOrdersIfEmpty,
 	selectLabOrdersQuery,
@@ -15,25 +16,22 @@ import { labOrdersQuerySchema } from "./labOrderValidationSchemas.js";
  * GET /api/clinical/lab-orders, /api/lab/orders, /api/dental-lab/orders
  * Получение всех заказов лаборатории клиники с возможностью фильтрации по пациенту.
  */
-export async function getLabOrdersHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"lab orders read",
-	);
-	if (!orgId) return;
+export async function getLabOrdersHandler(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runReadTx?: TenantTxRunner; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
-	if (identity.userId) {
-		const sessionOk = await verifyActiveStaffSession(
-			request,
-			reply,
-			orgId,
-			identity.userId,
-			identity.sessionId,
-		);
-		if (!sessionOk) return reply;
-	}
 	const staffRole = identity.role ?? request.user?.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
@@ -61,15 +59,20 @@ export async function getLabOrdersHandler(request: FastifyRequest, reply: Fastif
 	}
 	const patientId = parsedQuery.data.patientId ?? undefined;
 
+	const readTx: TenantTxRunner =
+		ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn));
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+
 	try {
-		const initialOrders = await withTenantReadCtx(orgId, async (tx) =>
+		const initialOrders = await readTx(async (tx) =>
 			selectLabOrdersQuery(tx, orgId, patientId),
 		);
 		const orders =
 			initialOrders.length === 0 &&
 			!patientId &&
 			(orgId === DEMO_SHOWCASE_ORG_ID || isDemoOrganizationId(orgId))
-				? await withTenantWriteCtx(orgId, async (tx) => {
+				? await writeTx(async (tx) => {
 						await seedDemoLabOrdersIfEmpty(tx, orgId);
 						return selectLabOrdersQuery(tx, orgId, patientId);
 					})

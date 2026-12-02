@@ -1,21 +1,17 @@
 import { and, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { serializeInventoryItem } from "../../db/inventoryQuery.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import { inventoryItems } from "../../db/schema.js";
 
 export function registerStockRoute(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/clinical/implants/stock",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const items = await withTenantReadCtx(orgId, async (tx) =>
+		permission: { anyOf: ["clinical.read", "inventory.read"] },
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async ({ organizationId: orgId, reply, runReadTx }) => {
+			const items = await runReadTx(async (tx) =>
 			tx
 				.select()
 				.from(inventoryItems)

@@ -14,9 +14,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { loadAdditionalServerEnv } from "../env/loadServerEnv.js";
+import { createApiLogger, safeLogError } from "../observability/index.js";
 import { carriesConcurrently, splitSqlStatements } from "../scripts/sqlStatements.js";
 
 loadAdditionalServerEnv();
+const logger = createApiLogger("migrate");
 
 const MIGRATIONS_DIR = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
@@ -153,8 +155,16 @@ export async function runMigrations(
 	let skipped = 0;
 	let changed = 0;
 	let modeUsed: "baseline-fast" | "incremental" | "existing-compatible" = "incremental";
+	let advisoryLockAcquired = false;
 
 	try {
+		// Миграции могут выполнять DDL и тяжёлый baseline: снимаем глобальный statement_timeout на сессию мигратора.
+		await client.query("SET statement_timeout = '0'");
+		await client.query("SET lock_timeout = '30000'");
+		// Сериализуем конкурентные вызовы runMigrations() между процессами/репликами через advisory lock.
+		await client.query("SELECT pg_advisory_lock(hashtext('dente_schema_migrations_v1'))");
+		advisoryLockAcquired = true;
+
 		await ensureLedger(client);
 		const ledger = await readLedger(client);
 
@@ -310,6 +320,16 @@ export async function runMigrations(
 			durationMs,
 		};
 	} finally {
+		if (advisoryLockAcquired) {
+			try {
+				await client.query("SELECT pg_advisory_unlock(hashtext('dente_schema_migrations_v1'))");
+			} catch (unlockError: unknown) {
+				logger.warn(
+					{ err: unlockError },
+					"Failed to explicitly release migration advisory lock before closing client",
+				);
+			}
+		}
 		client.release();
 		await pool.end();
 	}

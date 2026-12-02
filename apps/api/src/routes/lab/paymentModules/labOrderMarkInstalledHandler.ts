@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { executeLabOrderMarkInstalled } from "./labOrderMarkInstalledDb.js";
 
@@ -16,6 +16,7 @@ const markInstalledBodySchema = z.object({
 export async function labOrderMarkInstalledHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	preverifiedOrgId?: string,
 ) {
 	const rawIdempotencyKey =
 		(request.headers?.["idempotency-key"] as string | undefined) ??
@@ -40,12 +41,21 @@ export async function labOrderMarkInstalledHandler(
 
 	reply.header("Idempotency-Key", idempotencyKey);
 
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"lab order mark installed",
-	);
-	if (reply.sent || !orgId) return reply;
+	let orgId = preverifiedOrgId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(
+			request,
+			reply,
+			{ anyOf: ["finance.write", "clinical.write"] },
+			{
+				allowClinicTokenWithoutStaff: true,
+				allowAdminSecretBypass: true,
+				requireStaffToken: true,
+			},
+		);
+		if (!principal) return reply;
+		orgId = principal.organizationId;
+	}
 
 	const paramsParsed = markInstalledParamsSchema.safeParse(request.params);
 	if (!paramsParsed.success) {

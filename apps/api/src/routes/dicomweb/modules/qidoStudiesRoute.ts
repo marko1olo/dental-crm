@@ -1,8 +1,7 @@
 import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { requireOrganizationId } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
@@ -15,7 +14,6 @@ export async function handleQidoStudies(
 	}>,
 	reply: FastifyReply,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "dicom qido studies"))) return reply;
 	const organizationId = requireOrganizationId(request, reply);
 	if (!organizationId) return reply;
 
@@ -32,7 +30,7 @@ export async function handleQidoStudies(
 	const limit = Math.min(Math.max(1, Number(request.query.limit) || 25), 100);
 	const offset = Math.max(0, Number(request.query.offset) || 0);
 
-	const queryResult = await withTenantCtx(organizationId, async (tx) => {
+	const queryResult = await withTenantReadCtx(organizationId, async (tx) => {
 		const orgKnown = await organizationExists(organizationId, tx);
 		if (!orgKnown) return null;
 		const resolvedTimeZone = resolveValidIanaTimeZone(

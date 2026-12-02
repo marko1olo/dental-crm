@@ -1,22 +1,19 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../../../db/rls.js";
-import { getRequestIdentity } from "../../../../security/identity.js";
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import { executeSterilizationConsumablesDeduction } from "../../sterilizationModules/sterilizationStockDeduction.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { autofillShiftSchema } from "../shiftAutofillSchemas.js";
 import { executeShiftAutofillTransaction } from "./executeShiftAutofillTransaction.js";
 
-export async function handleAutofillShift(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sanpin shift autofill",
-	);
-	if (!organizationId) return;
-
+export async function handleAutofillShift({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = autofillShiftSchema.safeParse(req.body || {});
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -26,9 +23,9 @@ export async function handleAutofillShift(req: FastifyRequest, reply: FastifyRep
 	}
 	const body = parsed.data;
 	const explicitDate = body.shiftDate || body.date || null;
-	const resolvedUserId = getRequestIdentity(req).userId ?? null;
+	const resolvedUserId = principal?.userId ?? null;
 
-	const { insertedPso, insertedSteril, todayStr } = await withTenantWriteCtx(organizationId, async (tx) => {
+	const { insertedPso, insertedSteril, todayStr } = await runWriteTx(async (tx) => {
 		const effectiveToday =
 			explicitDate ??
 			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));

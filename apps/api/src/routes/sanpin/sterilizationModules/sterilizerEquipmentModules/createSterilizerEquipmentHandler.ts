@@ -1,22 +1,15 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { sterilizerEquipments } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { createSterilizerEquipmentDtoSchema } from "../sterilizationSchemas.js";
 
-export async function handleCreateSterilizerEquipment(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sterilizer equipment create",
-	);
-	if (!organizationId) return;
-
+export async function handleCreateSterilizerEquipment({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = createSterilizerEquipmentDtoSchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -26,7 +19,7 @@ export async function handleCreateSterilizerEquipment(
 	}
 	const data = parsed.data;
 
-	const [created] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [created] = await runWriteTx(async (tx) => {
 		const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
 		return tx
 			.insert(sterilizerEquipments)

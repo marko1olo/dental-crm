@@ -7,22 +7,22 @@
  */
 
 import type { FastifyPluginAsync } from "fastify";
-import { requireClinicalReadContext } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { CallerLookupService } from "../../services/telephony/callerLookupService.js";
+
+const CALLER_LOOKUP_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
 
 export const telephonyCallerLookupRoutes: FastifyPluginAsync = async (server) => {
 	const registerLookupRoute = (path: string) => {
-		defineStreamRoute(server, {
+		defineTenantQuery(server, {
 			method: "GET",
 			path,
-			permission: "public",
-			handler: async ({ request, reply }) => {
-				const context = await requireClinicalReadContext(request, reply, "lookup caller");
-				if (!context) return;
-				const resolvedOrgId = context.organizationId;
-
+			permission: { anyOf: ["communications.read", "clinical.read", "patients.read"] },
+			authOptions: CALLER_LOOKUP_AUTH,
+			handler: async ({ organizationId: resolvedOrgId, tx, request, reply }) => {
 				const params = (request.params ?? {}) as { organizationId?: string };
 				const query = (request.query ?? {}) as {
 					phone?: string;
@@ -37,17 +37,12 @@ export const telephonyCallerLookupRoutes: FastifyPluginAsync = async (server) =>
 					});
 				}
 
-				const phone = query.phone;
-				const patientId = query.patientId;
-
-				const result = await withTenantReadCtx(resolvedOrgId, async (tx) => {
-					return CallerLookupService.lookupCaller({
-						organizationId: resolvedOrgId,
-						phone,
-						patientId,
-						tx,
-						logger: request.log,
-					});
+				const result = await CallerLookupService.lookupCaller({
+					organizationId: resolvedOrgId,
+					phone: query.phone,
+					patientId: query.patientId,
+					tx,
+					logger: request.log,
 				});
 
 				return reply.send(result);

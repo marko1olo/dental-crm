@@ -1,14 +1,14 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import { outpatientVerifications, patients, users, visits } from "../../db/schema.js";
 import { getVerifyQueueQuerySchema } from "./outpatientTypes.js";
 
-export async function getVerifyQueueHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function getVerifyQueueHandler({
+	organizationId: orgId,
+	request,
+	reply,
+	runReadTx,
+}: StreamRouteContext) {
 	const parsed = getVerifyQueueQuerySchema.safeParse(request.query);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -23,7 +23,7 @@ export async function getVerifyQueueHandler(request: FastifyRequest, reply: Fast
 	if (parsed.data.doctorId) conditions.push(eq(outpatientVerifications.doctorId, parsed.data.doctorId));
 	if (parsed.data.patientId) conditions.push(eq(outpatientVerifications.patientId, parsed.data.patientId));
 
-	const queue = await withTenantReadCtx(orgId, async (tx) =>
+	const queue = await runReadTx(async (tx) =>
 		tx
 			.select({
 				id: outpatientVerifications.id,

@@ -1,10 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { requireSuperadmin } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	buildPersistentStateExport,
 	getPersistentStateIntegrityReport,
 } from "../../persistentState.js";
+import { requireSuperadmin } from "../../security/superadminGuard.js";
 import { recordPersistenceExportAudit } from "./systemAuditHandlers.js";
 
 export function timestampForDownloadName(value = new Date()): string {
@@ -12,10 +12,10 @@ export function timestampForDownloadName(value = new Date()): string {
 }
 
 export function registerSystemMaintenanceRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/system/persistence/verify",
-		permission: "public",
+		reason: "System-wide superadmin persistence integrity check gated by requireSuperadmin (no tenant required)",
 		handler: async ({ request, reply }) => {
 			if (
 				!(await requireSuperadmin(request, reply, "persistence verify"))
@@ -26,10 +26,10 @@ export function registerSystemMaintenanceRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/system/persistence/export",
-		permission: "public",
+		reason: "System-wide superadmin persistence state export gated by requireSuperadmin (no tenant required)",
 		handler: async ({ request, reply }) => {
 			if (
 				!(await requireSuperadmin(request, reply, "persistence export"))

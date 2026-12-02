@@ -1,9 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { LAB_READ_AUTH } from "../ordersCrudRoutes.js";
 import { labOrderMarkInstalledHandler } from "./labOrderMarkInstalledHandler.js";
 import { labOrderPayHandler } from "./labOrderPayHandler.js";
 
 const registeredLabPaymentApps = new WeakSet<FastifyInstance>();
+
+const LAB_PAYMENT_PERMISSION = {
+	anyOf: ["finance.write", "clinical.write"],
+} as const;
 
 export async function registerLabPaymentRoutes(app: FastifyInstance) {
 	if (registeredLabPaymentApps.has(app)) {
@@ -25,51 +30,61 @@ export async function registerLabPaymentRoutes(app: FastifyInstance) {
 	} as const;
 
 	// 1. Оплата наряда ЗТЛ из кассы по статье 11 («Оплата услуг лаборатории»)
-	// Контекст: requireClinicalMutationContext / withTenantWriteCtx (organizationId), Idempotency-Key (UUIDv7, RFC 9562)
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/lab-orders/:id/pay",
-		permission: "public",
+		permission: LAB_PAYMENT_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: paySchema,
-		handler: async ({ request, reply }) => labOrderPayHandler(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			labOrderPayHandler(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/pay",
-		permission: "public",
+		permission: LAB_PAYMENT_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: paySchema,
-		handler: async ({ request, reply }) => labOrderPayHandler(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			labOrderPayHandler(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/:id/pay",
-		permission: "public",
+		permission: LAB_PAYMENT_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: paySchema,
-		handler: async ({ request, reply }) => labOrderPayHandler(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			labOrderPayHandler(request, reply, organizationId),
 	});
 
 	// 2. Сдача конструкции пациенту и намертво блокировка наряда (installed)
-	// Контекст: withTenantWriteCtx (organizationId), атомарная транзакция db.transaction (tx), Idempotency-Key
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/lab-orders/:id/mark-installed",
-		permission: "public",
+		permission: LAB_PAYMENT_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: markInstalledSchema,
-		handler: async ({ request, reply }) => labOrderMarkInstalledHandler(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			labOrderMarkInstalledHandler(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/mark-installed",
-		permission: "public",
+		permission: LAB_PAYMENT_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: markInstalledSchema,
-		handler: async ({ request, reply }) => labOrderMarkInstalledHandler(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			labOrderMarkInstalledHandler(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/:id/mark-installed",
-		permission: "public",
+		permission: LAB_PAYMENT_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: markInstalledSchema,
-		handler: async ({ request, reply }) => labOrderMarkInstalledHandler(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			labOrderMarkInstalledHandler(request, reply, organizationId),
 	});
 }
 

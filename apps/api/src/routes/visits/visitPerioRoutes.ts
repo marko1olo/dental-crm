@@ -2,12 +2,12 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
-import { getRequestIdentity } from "../../security/identity.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+	defineStreamRoute,
+	defineTenantQuery,
+	type TenantTxRunner,
+	type VerifiedPrincipal,
+} from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -16,82 +16,85 @@ import {
 	upsertPatientFullPeriodontogramBodySchema,
 } from "../../services/periodontogramService.js";
 
+const VISIT_PERIO_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function registerVisitPerioRoutes(app: FastifyInstance) {
-	const getHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(
-			request,
-			reply,
-			"visit perio read",
-		);
-		if (!context) return;
+function readVisitIdParam(rawParams: unknown): string {
+	if (typeof rawParams !== "object" || rawParams === null) return "";
+	const value = Reflect.get(rawParams, "visitId");
+	return typeof value === "string" ? value : "";
+}
 
-		const { visitId } = request.params as { visitId: string };
+export function registerVisitPerioRoutes(app: FastifyInstance) {
+	const getHandler = async (
+		organizationId: string,
+		tx: TenantDb,
+		rawParams: unknown,
+		reply: FastifyReply,
+	) => {
+		const visitId = readVisitIdParam(rawParams);
 		const visitIdValidation = z.string().uuid().safeParse(visitId);
 		if (!visitIdValidation.success) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "InvalidVisitId",
 				message: "Некорректный идентификатор приёма",
-			});
+			};
 		}
 
-		const latestPerio = await withTenantReadCtx(context.organizationId, async (tx) => {
-			const [visit] = await tx
-				.select({
-					id: visits.id,
-					patientId: visits.patientId,
-					organizationId: visits.organizationId,
-					status: visits.status,
-				})
-				.from(visits)
-				.where(
-					and(
-						eq(visits.id, visitId),
-						eq(visits.organizationId, context.organizationId),
-					),
-				)
-				.limit(1);
+		const [visit] = await tx
+			.select({
+				id: visits.id,
+				patientId: visits.patientId,
+				organizationId: visits.organizationId,
+				status: visits.status,
+			})
+			.from(visits)
+			.where(
+				and(
+					eq(visits.id, visitId),
+					eq(visits.organizationId, organizationId),
+				),
+			)
+			.limit(1);
 
-			if (!visit) {
-				return null;
-			}
-
-			const data = await fetchPatientLatestPeriodontogram(
-				context.organizationId,
-				visit.patientId,
-				tx,
-			);
-			return { visit, data };
-		});
-
-		if (!latestPerio) {
-			return reply.code(404).send({
+		if (!visit) {
+			reply.code(404);
+			return {
 				error: "VisitNotFound",
 				message: "Приём не найден",
-			});
+			};
 		}
 
-		return reply.send({
+		const data = await fetchPatientLatestPeriodontogram(
+			organizationId,
+			visit.patientId,
+			tx,
+		);
+
+		return {
 			ok: true,
 			success: true,
-			visitId: latestPerio.visit.id,
-			patientId: latestPerio.visit.patientId,
-			data: latestPerio.data,
-		});
+			visitId: visit.id,
+			patientId: visit.patientId,
+			data,
+		};
 	};
 
-	const postHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"visit perio update",
-		);
-		if (!context) return;
-
-		const { visitId } = request.params as { visitId: string };
+	const postHandler = async (
+		principal: VerifiedPrincipal | null,
+		organizationId: string,
+		runWriteTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
+		const visitId = readVisitIdParam(request.params);
 		const visitIdValidation = z.string().uuid().safeParse(visitId);
 		if (!visitIdValidation.success) {
 			return reply.code(400).send({
@@ -145,10 +148,9 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 		}
 		const validData = parsed.data;
 
-		const identity = getRequestIdentity(request);
-		const doctorUserId = identity.userId ?? null;
+		const doctorUserId = principal?.userId ?? null;
 
-		const txResult = await withTenantWriteCtx(context.organizationId, async (tx) => {
+		const txResult = await runWriteTx(async (tx) => {
 			const [visit] = await tx
 				.select({
 					id: visits.id,
@@ -160,7 +162,7 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 				.where(
 					and(
 						eq(visits.id, visitId),
-						eq(visits.organizationId, context.organizationId),
+						eq(visits.organizationId, organizationId),
 					),
 				)
 				.limit(1);
@@ -179,7 +181,7 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 				.where(
 					and(
 						eq(visitDiaries.visitId, visitId),
-						eq(visitDiaries.organizationId, context.organizationId),
+						eq(visitDiaries.organizationId, organizationId),
 						eq(visitDiaries.isLocked, true),
 					),
 				)
@@ -191,7 +193,7 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 
 			// Сохраняем в единую каноническую систему periodontogram_snapshots / teeth / sites (ADR 0013)
 			const savedSnapshot = await upsertPatientFullPeriodontogram({
-				orgId: context.organizationId,
+				orgId: organizationId,
 				patientId: visit.patientId,
 				visitId: visit.id,
 				recordedByUserId: doctorUserId,
@@ -231,42 +233,54 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 	};
 
 	// Регистрация обоих путей: /api/visits/:visitId/perio и /api/clinical/visits/:visitId/perio
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/visits/:visitId/perio",
-		permission: "public",
-		handler: async ({ request, reply }) => getHandler(request, reply),
+		permission: "clinical.read",
+		authOptions: VISIT_PERIO_AUTH_OPTIONS,
+		handler: async ({ organizationId, tx, request, reply }) =>
+			getHandler(organizationId, tx, request.params, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/visits/:visitId/perio",
-		permission: "public",
-		handler: async ({ request, reply }) => getHandler(request, reply),
+		permission: "clinical.read",
+		authOptions: VISIT_PERIO_AUTH_OPTIONS,
+		handler: async ({ organizationId, tx, request, reply }) =>
+			getHandler(organizationId, tx, request.params, reply),
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/perio",
-		permission: "public",
-		handler: async ({ request, reply }) => postHandler(request, reply),
+		permission: "clinical.write",
+		authOptions: VISIT_PERIO_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			postHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/visits/:visitId/perio",
-		permission: "public",
-		handler: async ({ request, reply }) => postHandler(request, reply),
+		permission: "clinical.write",
+		authOptions: VISIT_PERIO_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			postHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/visits/:visitId/perio",
-		permission: "public",
-		handler: async ({ request, reply }) => postHandler(request, reply),
+		permission: "clinical.write",
+		authOptions: VISIT_PERIO_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			postHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/clinical/visits/:visitId/perio",
-		permission: "public",
-		handler: async ({ request, reply }) => postHandler(request, reply),
+		permission: "clinical.write",
+		authOptions: VISIT_PERIO_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			postHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 }

@@ -99,6 +99,7 @@ export interface PrincipalAuthOptions {
 	allowAdminSecretBypass?: boolean | undefined;
 	allowUnverifiedHeaderRead?: boolean | undefined;
 	distinguishExpiredClinicToken?: boolean | undefined;
+	missingAuthCode?: string | undefined;
 	missingAuthMessage?: string | undefined;
 	missingOrgPayload?: Record<string, unknown> | undefined;
 	permissionDeniedCode?: string | undefined;
@@ -330,7 +331,7 @@ export async function requireVerifiedPrincipal(
 			return null;
 		}
 		reply.code(401).send({
-			error: "AuthRequired",
+			error: options?.missingAuthCode ?? "AuthRequired",
 			message:
 				options?.missingAuthMessage ??
 				"Требуется авторизация рабочего кабинета клиники.",

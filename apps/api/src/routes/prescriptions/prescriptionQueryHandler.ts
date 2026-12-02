@@ -1,34 +1,25 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyReply } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import {
 	formatDateKeyInTimeZone,
 	resolveValidIanaTimeZone,
 	verifyPrescriptionStatutoryValidity,
 } from "@dental/shared";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import { electronicPrescriptionItems, electronicPrescriptions } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface PrescriptionListQuery {
-	patientId?: string;
-	visitId?: string;
-	formType?: string;
-	status?: string;
+function readStringField(obj: unknown, key: string): string | undefined {
+	if (typeof obj !== "object" || obj === null) return undefined;
+	const val = Reflect.get(obj, key);
+	return typeof val === "string" ? val : undefined;
 }
 
-interface PrescriptionParams {
-	id: string;
-}
-
-function checkClinicalReadAccess(request: FastifyRequest, reply: FastifyReply): boolean {
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
+function checkClinicalReadAccess(staffRole: string | null, reply: FastifyReply): boolean {
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
 		reply.code(403).send({
@@ -43,18 +34,22 @@ function checkClinicalReadAccess(request: FastifyRequest, reply: FastifyReply): 
 }
 
 /** 4. GET /api/prescriptions — List prescriptions for organization with filters */
-export async function handleListPrescriptions(
-	request: FastifyRequest<{ Querystring: PrescriptionListQuery }>,
-	reply: FastifyReply,
-) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-	if (!checkClinicalReadAccess(request, reply)) return;
+export async function handleListPrescriptions({
+	organizationId: orgId,
+	principal,
+	request,
+	reply,
+	runReadTx,
+}: StreamRouteContext) {
+	if (!checkClinicalReadAccess(principal.role ?? null, reply)) return;
 
-	const query = request.query;
+	const patientId = readStringField(request.query, "patientId");
+	const visitId = readStringField(request.query, "visitId");
+	const formType = readStringField(request.query, "formType");
+	const status = readStringField(request.query, "status");
 	if (
-		(query.patientId && !UUID_PATTERN.test(query.patientId)) ||
-		(query.visitId && !UUID_PATTERN.test(query.visitId))
+		(patientId && !UUID_PATTERN.test(patientId)) ||
+		(visitId && !UUID_PATTERN.test(visitId))
 	) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -62,12 +57,12 @@ export async function handleListPrescriptions(
 		});
 	}
 
-	const prescriptions = await withTenantReadCtx(orgId, async (tx) => {
+	const prescriptions = await runReadTx(async (tx) => {
 		const conditions = [eq(electronicPrescriptions.organizationId, orgId)];
-		if (query.patientId) conditions.push(eq(electronicPrescriptions.patientId, query.patientId));
-		if (query.visitId) conditions.push(eq(electronicPrescriptions.visitId, query.visitId));
-		if (query.formType) conditions.push(eq(electronicPrescriptions.formType, query.formType));
-		if (query.status) conditions.push(eq(electronicPrescriptions.status, query.status));
+		if (patientId) conditions.push(eq(electronicPrescriptions.patientId, patientId));
+		if (visitId) conditions.push(eq(electronicPrescriptions.visitId, visitId));
+		if (formType) conditions.push(eq(electronicPrescriptions.formType, formType));
+		if (status) conditions.push(eq(electronicPrescriptions.status, status));
 
 		return tx
 			.select()
@@ -87,15 +82,16 @@ export async function handleListPrescriptions(
 }
 
 /** 5. GET /api/prescriptions/:id — Get single prescription with drug items */
-export async function handleGetPrescriptionById(
-	request: FastifyRequest<{ Params: PrescriptionParams }>,
-	reply: FastifyReply,
-) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-	if (!checkClinicalReadAccess(request, reply)) return;
+export async function handleGetPrescriptionById({
+	organizationId: orgId,
+	principal,
+	request,
+	reply,
+	runReadTx,
+}: StreamRouteContext) {
+	if (!checkClinicalReadAccess(principal.role ?? null, reply)) return;
 
-	const { id } = request.params;
+	const id = readStringField(request.params, "id") ?? "";
 	if (!UUID_PATTERN.test(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -103,7 +99,7 @@ export async function handleGetPrescriptionById(
 		});
 	}
 
-	const loaded = await withTenantReadCtx(orgId, async (tx) => {
+	const loaded = await runReadTx(async (tx) => {
 		const [prescription] = await tx
 			.select()
 			.from(electronicPrescriptions)

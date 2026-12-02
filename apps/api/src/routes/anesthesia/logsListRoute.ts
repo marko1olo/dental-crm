@@ -6,28 +6,19 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import { anesthesiaLogs } from "../../db/schema.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { UUID_REGEX } from "./schemas.js";
-
-interface PatientAnesthesiaLogsParams {
-	patientId: string;
-}
 
 export function registerLogsListRoute(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/anesthesia/patients/:patientId/logs",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+		permission: "clinical.read",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async ({ organizationId: orgId, principal, request, reply, runReadTx }) => {
+			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
@@ -50,7 +41,7 @@ export function registerLogsListRoute(app: FastifyInstance): void {
 				});
 			}
 
-			const rows = await withTenantReadCtx(orgId, (tx) =>
+			const rows = await runReadTx((tx) =>
 				tx
 					.select()
 					.from(anesthesiaLogs)

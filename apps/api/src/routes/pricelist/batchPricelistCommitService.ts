@@ -7,7 +7,7 @@
  * 8bm (Копейки), 8e (Автономия врача), DEF-23-01..DEF-23-04.
  */
 
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	createServiceCatalogItemInDb,
 	updateServiceCatalogItemInDb,
@@ -59,7 +59,7 @@ export async function commitBatchImportItems(
 		return { createdCount: 0, updatedCount: 0, skippedCount: 0 };
 	}
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		for (const item of items) {
 			const category = normalizeCategory(item.category);
 			const specialty = normalizeSpecialty(item.specialty);
@@ -143,7 +143,7 @@ export async function commitScanAndImportItems(
 		return { createdCount: 0, updatedCount: 0, skippedCount: 0 };
 	}
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		for (const item of itemsToCommit) {
 			const category = normalizeCategory(item.category);
 			const specialty = normalizeSpecialty(item.specialty);
@@ -223,7 +223,7 @@ export async function commitIngestedPriceListItems(
 		return 0;
 	}
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		for (const item of itemsToCommit) {
 			const category = normalizeCategory(item.category);
 			const specialty = normalizeSpecialty(item.specialty);

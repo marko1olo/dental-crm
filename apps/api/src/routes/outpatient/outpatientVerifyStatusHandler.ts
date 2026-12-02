@@ -1,45 +1,18 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalMutationAccess,
-	requireResolvedOrganizationId,
-	unguardedBypassAllowed,
-} from "../../accessGuard.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import { outpatientVerifications, visits } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
 	updateOutpatientVerificationStatusSchema,
 	updateVerificationParamsSchema,
 } from "./outpatientTypes.js";
 
-export async function updateVerificationStatusHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "outpatient verify status"))) return;
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-
-	const identity = getRequestIdentity(request);
-	const rawRole = identity.role ?? request.user?.role ?? null;
-	const normalizedRole = rawRole?.trim().toLowerCase() ?? null;
-	const evalAccess = evaluateClinicalAccess(rawRole);
-	const isCmoOrLead =
-		normalizedRole === "owner" ||
-		normalizedRole === "admin" ||
-		normalizedRole === "chief_doctor" ||
-		normalizedRole === "chiefdoctor" ||
-		normalizedRole === "head_doctor";
-	const allowUnguarded =
-		rawRole === null && unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS");
-	if (!evalAccess.hasClinicalAccess && !isCmoOrLead && !allowUnguarded) {
-		return reply.code(403).send({
-			error: "PermissionDenied",
-			permission: "clinical.outpatient.verify",
-			role: rawRole,
-			message: "Верификация качества медицинских карт доступна только главному врачу или клиническому руководству.",
-		});
-	}
-
+export async function updateVerificationStatusHandler({
+	organizationId: orgId,
+	principal,
+	request,
+	reply,
+	runWriteTx,
+}: StreamRouteContext) {
 	const paramsParsed = updateVerificationParamsSchema.safeParse(request.params);
 	if (!paramsParsed.success) {
 		return reply.code(400).send({
@@ -67,7 +40,7 @@ export async function updateVerificationStatusHandler(request: FastifyRequest, r
 
 	const isFinished = bodyParsed.data.status === "approved" || bodyParsed.data.status === "rejected";
 
-	const updated = await withTenantWriteCtx(orgId, async (tx) => {
+	const updated = await runWriteTx(async (tx) => {
 		const [existing] = await tx
 			.select()
 			.from(outpatientVerifications)
@@ -84,7 +57,7 @@ export async function updateVerificationStatusHandler(request: FastifyRequest, r
 			.set({
 				status: bodyParsed.data.status,
 				rejectionReason: bodyParsed.data.rejectionReason || null,
-				cmoUserId: identity.userId || null,
+				cmoUserId: principal.userId || null,
 				verifiedAt: isFinished ? new Date() : null,
 			})
 			.where(and(eq(outpatientVerifications.id, existing.id), eq(outpatientVerifications.organizationId, orgId)))

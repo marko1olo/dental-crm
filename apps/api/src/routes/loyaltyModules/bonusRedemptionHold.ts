@@ -5,7 +5,7 @@ import {
 	sumKopecks,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients } from "../../db/schema.js";
 import {
 	deductUnspentPointsFifo,
@@ -188,7 +188,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 		};
 	};
 
-	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantCtx(p.orgId, runInTx));
+	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx));
 
 	if (p.clientMutationId) {
 		try {
@@ -228,7 +228,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 						newPendingPoints: Number(currBal?.pendingPoints ?? 0),
 					};
 				};
-				const replayed = await withTenantCtx(p.orgId, lookupReplay);
+				const replayed = await withTenantReadCtx(p.orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;
@@ -357,7 +357,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 		};
 	};
 
-	return p.txClient ? runInTx(p.txClient) : withTenantCtx(p.orgId, runInTx);
+	return p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx);
 }
 
 export interface ExecuteReleaseHoldParams {
@@ -487,5 +487,5 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 		};
 	};
 
-	return p.txClient ? runInTx(p.txClient) : withTenantCtx(p.orgId, runInTx);
+	return p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx);
 }

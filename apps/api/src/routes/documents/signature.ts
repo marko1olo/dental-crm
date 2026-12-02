@@ -1,12 +1,10 @@
 import crypto from "node:crypto";
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationAccess } from "../../accessGuard.js";
 import { recordAuditEvent } from "../../audit.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { type TenantDb } from "../../db/client.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	getDocumentById,
 	issueGeneratedDocumentInDb,
@@ -15,7 +13,7 @@ import {
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import * as schema from "../../db/schema.js";
 import { renderDocumentHtml } from "../../documents/renderDocument.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { verifyCredential, hashCredential } from "../../utils/cryptoHelper.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -197,6 +195,12 @@ const verifyPepSmsSchema = z
 	.strict();
 
 export async function register(app: FastifyInstance) {
+	const signatureAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+	const signaturePermission = { anyOf: ["clinical.write", "patients.write"] } as const;
+
 	/**
 	 * [DOC-06] Защищенная серверная генерация одноразового СМС-кода ПЭП (63-ФЗ)
 	 * Персистентное сохранение в PostgreSQL 18 (portal_otp_codes)
@@ -204,15 +208,9 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/pep-sms/send",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalMutationAccess(request, reply, "pep sms send"))) {
-				return reply;
-			}
-
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
+		permission: signaturePermission,
+		authOptions: signatureAuthOptions,
+		handler: async ({ organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send(apiError("Некорректный заголовок Idempotency-Key (ожидается UUID)"));
@@ -229,7 +227,7 @@ export async function register(app: FastifyInstance) {
 				return reply.code(400).send(apiError("Некорректный номер телефона пациента"));
 			}
 
-			const readCheck = await withTenantReadCtx(orgId, async () => {
+			const readCheck = await runReadTx(async () => {
 				const patient = await getPatientByIdFromDb(orgId, patientId);
 				if (!patient) {
 					return { kind: "patient_not_found" as const };
@@ -256,7 +254,7 @@ export async function register(app: FastifyInstance) {
 			const codeHash = await hashCredential(otpCode);
 			const expiresAt = new Date(now.getTime() + 180_000); // 3 минуты TTL
 
-			const sendOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+			const sendOutcome = await runWriteTx(async (tx) => {
 				const [recentOtp] = await tx
 					.select({ createdAt: schema.portalOtpCodes.createdAt })
 					.from(schema.portalOtpCodes)
@@ -331,15 +329,9 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/pep-sms/verify",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalMutationAccess(request, reply, "pep sms verify"))) {
-				return reply;
-			}
-
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
+		permission: signaturePermission,
+		authOptions: signatureAuthOptions,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send(apiError("Некорректный заголовок Idempotency-Key (ожидается UUID)"));
@@ -354,7 +346,7 @@ export async function register(app: FastifyInstance) {
 			const enteredCode = code.trim();
 			const now = new Date();
 
-			const verifyOutcome = await withTenantWriteCtx(orgId, (tx) =>
+			const verifyOutcome = await runWriteTx((tx) =>
 				verifyAndConsumePepOtpInTx(tx, orgId, patientId, enteredCode, now),
 			);
 
@@ -383,15 +375,9 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/:id/signature",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalMutationAccess(request, reply, "document signature"))) {
-				return reply;
-			}
-
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
+		permission: signaturePermission,
+		authOptions: signatureAuthOptions,
+		handler: async ({ organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send(apiError("Некорректный заголовок Idempotency-Key (ожидается UUID)"));
@@ -435,7 +421,7 @@ export async function register(app: FastifyInstance) {
 				return reply.code(400).send(apiError("Для ПЭП по СМС обязателен одноразовый код подтверждения."));
 			}
 
-			const prep = await withTenantReadCtx(orgId, async () => {
+			const prep = await runReadTx(async () => {
 				const existing = await getDocumentById(orgId, id);
 				if (!existing) {
 					return { ok: false as const, status: 404, body: apiError("Документ не найден") };
@@ -534,7 +520,7 @@ export async function register(app: FastifyInstance) {
 				note: `Подписано ПЭП 63-ФЗ. IP: ${clientIp}, Сессия: ${sessionId}${requiresSmsOtp ? ", Подтверждено СМС ПЭП (63-ФЗ)" : ""}`,
 			};
 
-			const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				const [lockedDoc] = await tx
 					.select()
 					.from(schema.generatedDocuments)

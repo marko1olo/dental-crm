@@ -1,10 +1,8 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../../../accessGuard.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../../db/rls.js";
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import { sterilizationLogs, visitDiaries } from "../../../../db/schema.js";
-import { getRequestIdentity } from "../../../../security/identity.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import {
 	buildAutoProvisionSterilizationLogValues,
 	evaluateSterilizationLogForLinking,
@@ -12,22 +10,24 @@ import {
 import { linkSchema } from "../sterilizationSchemas.js";
 import { executeLinkDiaryTransaction } from "./sterilizationLinkTransaction.js";
 
-export async function handleSterilizationLink(req: FastifyRequest, reply: FastifyReply) {
-	const clinical = await requireClinicalMutationContext(req, reply, "sterilization link");
-	if (!clinical) return;
-	const organizationId = clinical.organizationId;
-
+export async function handleSterilizationLink({
+	principal,
+	organizationId,
+	runReadTx,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const linkParsed = linkSchema.safeParse(req.body);
 	if (!linkParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "visitId обязателен." });
 	}
 	const { visitId, barcode } = linkParsed.data;
 	const trimmedBarcode = (barcode || "").trim();
-	const identity = getRequestIdentity(req);
-	const doctorUserId = identity.userId ?? null;
+	const doctorUserId = principal?.userId ?? null;
 
 	if (!trimmedBarcode) {
-		const [existingDiary] = await withTenantReadCtx(organizationId, async (tx) =>
+		const [existingDiary] = await runReadTx(async (tx) =>
 			tx
 				.select()
 				.from(visitDiaries)
@@ -56,7 +56,7 @@ export async function handleSterilizationLink(req: FastifyRequest, reply: Fastif
 		if (firstPart) barcodeCandidates.push(firstPart);
 	}
 
-	const linkOutcome = await withTenantWriteCtx(organizationId, async (tx) => {
+	const linkOutcome = await runWriteTx(async (tx) => {
 		const foundLogs = await tx
 			.select()
 			.from(sterilizationLogs)

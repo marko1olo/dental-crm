@@ -1,5 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { defineStreamRoute, defineWebhookRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+	defineWebhookRoute,
+} from "../../core/routeFactories.js";
 import { telephonyOutboxService } from "../../services/telephonyOutboxService.js";
 import { telephonyRecordingStreamRoutes } from "./telephonyRecordingStreamHandler.js";
 import { telephonySipRoutes } from "./telephonySipRoutes.js";
@@ -37,6 +42,11 @@ export {
 export { telephonyOutboxService } from "../../services/telephonyOutboxService.js";
 
 export interface TelephonyRoutesOptions extends TelephonyWebhookHandlerDeps {}
+
+const TELEPHONY_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
 
 export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async (server, options) => {
 	const webhookDeps: TelephonyWebhookHandlerDeps = {
@@ -106,90 +116,110 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 	});
 
 	// Missed calls SLA
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "GET",
 		path: "/missed-calls",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.read", "clinical.read"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyMissedCallsHandler(
 				request as Parameters<typeof telephonyMissedCallsHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "GET",
 		path: "/:organizationId/missed-calls",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.read", "clinical.read"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyMissedCallsHandler(
 				request as Parameters<typeof telephonyMissedCallsHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
 
 	// Telephony Calls List (GET /api/telephony/calls)
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "GET",
 		path: "/calls",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.read", "clinical.read"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyCallsListHandler(
 				request as Parameters<typeof telephonyCallsListHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "GET",
 		path: "/:organizationId/calls",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.read", "clinical.read"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyCallsListHandler(
 				request as Parameters<typeof telephonyCallsListHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
 
 	// Update Call Note (PATCH /api/telephony/calls/:id)
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "PATCH",
 		path: "/calls/:id",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyCallUpdateHandler(
 				request as Parameters<typeof telephonyCallUpdateHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "PATCH",
 		path: "/:organizationId/calls/:id",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyCallUpdateHandler(
 				request as Parameters<typeof telephonyCallUpdateHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
 
 	// Persist / update Call Speech Transcript in uis_call_speech_transcripts
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "POST",
 		path: "/calls/:id/transcript",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyTranscriptSaveHandler(
 				request as Parameters<typeof telephonyTranscriptSaveHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "POST",
 		path: "/:organizationId/calls/:id/transcript",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			telephonyTranscriptSaveHandler(
 				request as Parameters<typeof telephonyTranscriptSaveHandler>[0],
 				reply,
+				{ organizationId, tx },
 			),
 	});
 
@@ -197,41 +227,49 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/:organizationId/outbound-call",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
 			telephonyOutboundHandler(
 				request as Parameters<typeof telephonyOutboundHandler>[0],
 				reply,
+				{ organizationId, runWriteTx },
 			),
 	});
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/outbound-call",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
 			telephonyOutboundHandler(
 				request as Parameters<typeof telephonyOutboundHandler>[0],
 				reply,
+				{ organizationId, runWriteTx },
 			),
 	});
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/:organizationId/outbound",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
 			telephonyOutboundHandler(
 				request as Parameters<typeof telephonyOutboundHandler>[0],
 				reply,
+				{ organizationId, runWriteTx },
 			),
 	});
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/outbound",
-		permission: "public",
-		handler: async ({ request, reply }) =>
+		permission: { anyOf: ["communications.write", "schedule.write"] },
+		authOptions: TELEPHONY_AUTH,
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
 			telephonyOutboundHandler(
 				request as Parameters<typeof telephonyOutboundHandler>[0],
 				reply,
+				{ organizationId, runWriteTx },
 			),
 	});
 

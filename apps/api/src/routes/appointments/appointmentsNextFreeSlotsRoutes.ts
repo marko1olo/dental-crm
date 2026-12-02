@@ -2,8 +2,8 @@ import { formatDateKeyInTimeZone, shiftCalendarDay } from "@dental/shared";
 import { and, asc, eq, gt, lt, ne } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadContext } from "../../accessGuard.js";
 import { withTenantReadCtx } from "../../db/rls.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import {
 	appointments,
 	chairs,
@@ -169,14 +169,10 @@ function doesReservationMatchChair(
 export async function handleGetNextFreeSlots(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const context = await requireClinicalReadContext(
-		request,
-		reply,
-		"appointments next-free-slots",
-	);
-	if (!context) return reply;
-	const orgId = context.organizationId;
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
+	if (!orgId) return reply;
 
 	const parsedQuery = nextFreeSlotsQuerySchema.safeParse(request.query ?? {});
 	if (!parsedQuery.success) {

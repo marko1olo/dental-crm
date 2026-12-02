@@ -1,11 +1,12 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { createLabOrderEventSchema } from "../types.js";
 
 function readLabOrderIdParam(request: FastifyRequest): string {
@@ -18,9 +19,17 @@ export async function handleGetLabOrderEvents(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	externalTx?: TenantDb,
+	preverifiedOrgId?: string,
 ) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
+	let orgId = preverifiedOrgId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
@@ -53,13 +62,20 @@ export async function handleGetLabOrderEvents(
 	return reply.send({ events });
 }
 
-export async function handleCreateLabOrderEvent(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"lab order event create",
-	);
-	if (reply.sent || !orgId) return;
+export async function handleCreateLabOrderEvent(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
@@ -102,7 +118,9 @@ export async function handleCreateLabOrderEvent(request: FastifyRequest, reply: 
 	}
 	const body = parsed.data;
 
-	const result = await withTenantWriteCtx(orgId, async (tx) => {
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+	const result = await writeTx(async (tx) => {
 		const [order] = await tx
 			.select({ id: labOrders.id })
 			.from(labOrders)

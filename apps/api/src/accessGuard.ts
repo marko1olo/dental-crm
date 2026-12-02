@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { authTokenSecret, clinicalAdminSecret } from "./security/authSecret.js";
+import { requireClinicalReadAccess } from "./security/clinicalReadGuard.js";
 import {
 	getRequestIdentity,
 	identityRejectionOf,
@@ -36,10 +37,6 @@ export function isDemoShowcaseMode(): boolean {
 
 function clinicalMutationsUnguardedAllowed(): boolean {
 	return unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS");
-}
-
-function clinicalReadsUnguardedAllowed(): boolean {
-	return unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_READS");
 }
 
 function isDemoShowcaseTokenRequest(request: FastifyRequest): boolean {
@@ -121,131 +118,11 @@ export async function requireClinicalMutationAccess(
 	return false;
 }
 
-export function configuredSuperadminSecret(): string | null {
-	const explicit = process.env.DENTE_SUPERADMIN_SECRET?.trim();
-	return explicit || configuredClinicalMutationSecret();
-}
-
-export async function requireSuperadmin(
-	request: FastifyRequest,
-	reply: FastifyReply,
-	protectedArea = "superadmin action",
-): Promise<boolean> {
-	const superadminSecret = configuredSuperadminSecret();
-	const providedSuperadmin = request.headers["x-dente-superadmin-secret"];
-	const providedAdmin = request.headers[denteAdminSecretHeader];
-	const candidateSecret =
-		(Array.isArray(providedSuperadmin)
-			? providedSuperadmin[0]
-			: providedSuperadmin) ??
-		(Array.isArray(providedAdmin) ? providedAdmin[0] : providedAdmin);
-
-	if (
-		superadminSecret &&
-		timingSafeSecretEqual(
-			typeof candidateSecret === "string" ? candidateSecret : null,
-			superadminSecret,
-		)
-	) {
-		return true;
-	}
-
-	const identity = getRequestIdentity(request);
-	if (identity.verified && identity.role === "superadmin") {
-		if (identity.userId) {
-			return await verifyActiveStaffSession(
-				request,
-				reply,
-				identity.organizationId,
-				identity.userId,
-				identity.sessionId,
-			);
-		}
-		return true;
-	}
-
-	if (!superadminSecret) {
-		if (clinicalMutationsUnguardedAllowed()) return true;
-		reply.code(503).send({
-			error: "ClinicalAdminSecretMissing",
-			message:
-				"На сервере не задан секрет суперадминистратора для выполнения системной операции.",
-			protectedArea,
-		});
-		return false;
-	}
-
-	reply.code(403).send({
-		error: "ClinicalAdminSecretRequired",
-		message:
-			"Требуются права суперадминистратора или действующий секрет администратора.",
-		protectedArea,
-	});
-	return false;
-}
-
-export async function requireClinicalReadAccess(
-	request: FastifyRequest,
-	reply: FastifyReply,
-	protectedArea = "clinical read",
-): Promise<boolean> {
-	if (isDemoShowcaseTokenRequest(request)) {
-		return true;
-	}
-
-	const identity = getRequestIdentity(request);
-	if (
-		identity.verified &&
-		identity.organizationId &&
-		(identity.userId || identity.role)
-	) {
-		if (identity.userId) {
-			return await verifyActiveStaffSession(
-				request,
-				reply,
-				identity.organizationId,
-				identity.userId,
-				identity.sessionId,
-			);
-		}
-		return true;
-	}
-
-	const adminSecret = configuredClinicalAccessSecret();
-	if (!adminSecret) {
-		if (clinicalReadsUnguardedAllowed()) return true;
-		reply.code(503).send({
-			error: "ClinicalReadSecretMissing",
-			message:
-				"На сервере не задан секрет администратора клиники для просмотра защищенных данных.",
-			protectedArea,
-		});
-		return false;
-	}
-
-	const providedSecret = request.headers[denteAdminSecretHeader];
-	const normalizedProvidedSecret = Array.isArray(providedSecret)
-		? providedSecret[0]
-		: providedSecret;
-	if (
-		timingSafeSecretEqual(
-			typeof normalizedProvidedSecret === "string"
-				? normalizedProvidedSecret
-				: null,
-			adminSecret,
-		)
-	) {
-		return true;
-	}
-
-	reply.code(403).send({
-		error: "ClinicalReadSecretRequired",
-		message:
-			"Нужен действующий секрет администратора клиники для просмотра защищенных данных.",
-		protectedArea,
-	});
-	return false;
-}
+export {
+	configuredSuperadminSecret,
+	requireSuperadmin,
+} from "./security/superadminGuard.js";
+export { requireClinicalReadAccess };
 
 /**
  * Определяет организацию запроса.

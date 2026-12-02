@@ -6,44 +6,44 @@
 
 import { createMedicalWasteLogDtoSchema } from "@dental/shared";
 import { desc, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/rls.js";
 import { medicalWasteLogs, users } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
-export async function handleGetMedicalWaste(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "waste read");
-	if (!organizationId) return;
-
-	const logs = await withTenantReadCtx(organizationId, (tx) =>
-		tx
-			.select({
-				id: medicalWasteLogs.id,
-				organizationId: medicalWasteLogs.organizationId,
-				operationType: medicalWasteLogs.operationType,
-				logDate: medicalWasteLogs.logDate,
-				wasteClass: medicalWasteLogs.wasteClass,
-				wasteDescription: medicalWasteLogs.wasteDescription,
-				packageType: medicalWasteLogs.packageType,
-				packageCount: medicalWasteLogs.packageCount,
-				weightKg: medicalWasteLogs.weightKg,
-				volumeLiters: medicalWasteLogs.volumeLiters,
-				disinfectionMethod: medicalWasteLogs.disinfectionMethod,
-				disinfectantUsed: medicalWasteLogs.disinfectantUsed,
-				disposalCompany: medicalWasteLogs.disposalCompany,
-				contractNumber: medicalWasteLogs.contractNumber,
-				transferActNumber: medicalWasteLogs.transferActNumber,
-				responsibleStaffId: medicalWasteLogs.responsibleStaffId,
-				responsibleStaffName: users.fullName,
-				notes: medicalWasteLogs.notes,
-				createdAt: medicalWasteLogs.createdAt,
-			})
-			.from(medicalWasteLogs)
-			.leftJoin(users, eq(users.id, medicalWasteLogs.responsibleStaffId))
-			.where(eq(medicalWasteLogs.organizationId, organizationId))
-			.orderBy(desc(medicalWasteLogs.logDate)),
-	);
+export async function handleGetMedicalWaste({
+	tx,
+	organizationId,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+}) {
+	const logs = await tx
+		.select({
+			id: medicalWasteLogs.id,
+			organizationId: medicalWasteLogs.organizationId,
+			operationType: medicalWasteLogs.operationType,
+			logDate: medicalWasteLogs.logDate,
+			wasteClass: medicalWasteLogs.wasteClass,
+			wasteDescription: medicalWasteLogs.wasteDescription,
+			packageType: medicalWasteLogs.packageType,
+			packageCount: medicalWasteLogs.packageCount,
+			weightKg: medicalWasteLogs.weightKg,
+			volumeLiters: medicalWasteLogs.volumeLiters,
+			disinfectionMethod: medicalWasteLogs.disinfectionMethod,
+			disinfectantUsed: medicalWasteLogs.disinfectantUsed,
+			disposalCompany: medicalWasteLogs.disposalCompany,
+			contractNumber: medicalWasteLogs.contractNumber,
+			transferActNumber: medicalWasteLogs.transferActNumber,
+			responsibleStaffId: medicalWasteLogs.responsibleStaffId,
+			responsibleStaffName: users.fullName,
+			notes: medicalWasteLogs.notes,
+			createdAt: medicalWasteLogs.createdAt,
+		})
+		.from(medicalWasteLogs)
+		.leftJoin(users, eq(users.id, medicalWasteLogs.responsibleStaffId))
+		.where(eq(medicalWasteLogs.organizationId, organizationId))
+		.orderBy(desc(medicalWasteLogs.logDate));
 
 	return logs.map((l) => ({
 		...l,
@@ -52,10 +52,12 @@ export async function handleGetMedicalWaste(req: FastifyRequest, reply: FastifyR
 	}));
 }
 
-export async function handlePostMedicalWaste(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "waste create");
-	if (!organizationId) return;
-
+export async function handlePostMedicalWaste({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = createMedicalWasteLogDtoSchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -65,7 +67,7 @@ export async function handlePostMedicalWaste(req: FastifyRequest, reply: Fastify
 	}
 	const data = parsed.data;
 
-	const [log] = await withTenantWriteCtx(organizationId, (tx) =>
+	const [log] = await runWriteTx((tx) =>
 		tx
 			.insert(medicalWasteLogs)
 			.values({

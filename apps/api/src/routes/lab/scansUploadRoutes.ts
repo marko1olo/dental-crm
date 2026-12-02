@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
 import { MAX_SCAN_FILE_SIZE_BYTES } from "../../services/labScanDirectUpload.js";
+import { LAB_READ_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 import {
 	handleDirectStorageDownload,
 	handleDirectStorageUpload,
@@ -10,6 +11,9 @@ import {
 	handleLabScanDownloadUrl,
 	handleLabScanUploadUrl,
 } from "./scansUploadHandlers.js";
+
+const LAB_SCANS_READ_PERMISSION = labClinicalPermission("clinical.lab_order.read");
+const LAB_SCANS_WRITE_PERMISSION = labClinicalPermission("clinical.lab_order.write");
 
 export async function registerLabScansUploadRoutes(app: FastifyInstance) {
 	// Enable raw payload streaming for binary scan files to prevent RAM buffering / OOM
@@ -40,8 +44,10 @@ export async function registerLabScansUploadRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/scans/upload-url",
-		permission: "public",
-		handler: async ({ request, reply }) => handleLabScanUploadUrl(request, reply),
+		permission: LAB_SCANS_WRITE_PERMISSION,
+		authOptions: LAB_READ_AUTH,
+		handler: async ({ organizationId, runReadTx, request, reply }) =>
+			handleLabScanUploadUrl(request, reply, { organizationId, runReadTx }),
 	});
 
 	/**
@@ -51,8 +57,10 @@ export async function registerLabScansUploadRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/lab/orders/:id/scans/download-url",
-		permission: "public",
-		handler: async ({ request, reply }) => handleLabScanDownloadUrl(request, reply),
+		permission: LAB_SCANS_READ_PERMISSION,
+		authOptions: LAB_READ_AUTH,
+		handler: async ({ organizationId, runReadTx, request, reply }) =>
+			handleLabScanDownloadUrl(request, reply, { organizationId, runReadTx }),
 	});
 
 	/**
@@ -68,18 +76,17 @@ export async function registerLabScansUploadRoutes(app: FastifyInstance) {
 	/**
 	 * PUT /api/portal/direct-storage/upload
 	 * Локальное защищенное хранилище сканов клиники при отсутствии S3 (защита от path traversal, потоковый стриминг на диск).
-	 * Потоковая запись без удержания PG-соединений (defineStreamRoute).
+	 * Поддерживает HMAC presigned signature (exp & sig) или авторизованную сессию сотрудника.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "PUT",
 		path: "/api/portal/direct-storage/upload",
-		permission: "public",
 		bodyLimit: MAX_SCAN_FILE_SIZE_BYTES + 1024 * 1024,
 		schema: {
 			headers: {
 				type: "object",
 				description:
-					"Локальная загрузка 3D скана с проверкой organizationId и поддержкой Idempotency-Key",
+					"Локальная загрузка 3D скана с проверкой подписи URL или сессии сотрудника и Idempotency-Key",
 			},
 		},
 		handler: async ({ request, reply }) =>
@@ -88,12 +95,11 @@ export async function registerLabScansUploadRoutes(app: FastifyInstance) {
 
 	/**
 	 * GET /api/portal/direct-storage/download
-	 * Локальная защищенная выдача сканов клиники зубному технику или врачу при отсутствии S3 (defineStreamRoute).
+	 * Локальная защищенная выдача сканов клиники зубному технику (HMAC presigned sig) или врачу (сессия сотрудника).
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/portal/direct-storage/download",
-		permission: "public",
 		handler: async ({ request, reply }) =>
 			handleDirectStorageDownload(request, reply),
 	});

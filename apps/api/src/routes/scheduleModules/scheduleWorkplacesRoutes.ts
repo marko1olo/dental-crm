@@ -1,15 +1,23 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { appointments, chairs } from "../../db/schema.js";
 import {
 	DEFAULT_CLINIC_TIME_ZONE,
 	clinicTimeZone,
 } from "../../services/reports/managerReports/timezone.js";
 import { resolveScheduleDateBounds } from "../appointments/appointmentsQueryRoutes.js";
-import { requireScheduleReadContext } from "../scheduleAuthGuard.js";
+
+const SCHEDULE_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
+const SCHEDULE_READ_PERMISSION = {
+	anyOf: ["schedule.read", "clinical.read"],
+} as const;
 
 function formatDateInTimeZone(date: Date, timeZone: string): string {
 	try {
@@ -46,35 +54,30 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 	 * Получение списка рабочих мест (кресел) клиники.
 	 * Поддерживает соло-практику: если в клинике <= 1 кресло, возвращает флаг isSoloPractice: true.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule/workplaces",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const auth = await requireScheduleReadContext(request, reply);
-			if (!auth) return reply;
-			const orgId = auth.organizationId;
-
-			const dbChairs = await withTenantReadCtx(orgId, async (tx) =>
-				tx
-					.select({
-						id: chairs.id,
-						name: chairs.name,
-						clinicId: chairs.clinicId,
-						isActive: chairs.isActive,
-						equipment: chairs.equipment,
-						specializations: chairs.specializations,
-						workingHours: chairs.workingHours,
-					})
-					.from(chairs)
-					.where(
-						and(
-							eq(chairs.organizationId, orgId),
-							eq(chairs.isActive, true),
-						),
-					)
-					.orderBy(asc(chairs.name)),
-			);
+		permission: SCHEDULE_READ_PERMISSION,
+		authOptions: SCHEDULE_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, reply }) => {
+			const dbChairs = await tx
+				.select({
+					id: chairs.id,
+					name: chairs.name,
+					clinicId: chairs.clinicId,
+					isActive: chairs.isActive,
+					equipment: chairs.equipment,
+					specializations: chairs.specializations,
+					workingHours: chairs.workingHours,
+				})
+				.from(chairs)
+				.where(
+					and(
+						eq(chairs.organizationId, orgId),
+						eq(chairs.isActive, true),
+					),
+				)
+				.orderBy(asc(chairs.name));
 
 			const isSoloPractice = dbChairs.length <= 1;
 
@@ -92,15 +95,12 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 	 * Сетка слотов расписания на дату.
 	 * Если клиника имеет всего 1 кабинет/кресло, не требует выбора кабинета, а сразу агрегирует слоты дня.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule/slots",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const auth = await requireScheduleReadContext(request, reply);
-			if (!auth) return reply;
-			const orgId = auth.organizationId;
-
+		permission: SCHEDULE_READ_PERMISSION,
+		authOptions: SCHEDULE_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedQuery = scheduleSlotsQuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
 				return reply.code(400).send({
@@ -114,66 +114,54 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 			const doctorIdParam = (parsedQuery.data.doctorId || "").trim();
 
 			const now = new Date();
-			const { targetDateStr, dbChairs, apptRows, effectiveChairId } = await withTenantReadCtx(
-				orgId,
-				async (tx) => {
-					const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
-					const resolvedDateStr = dateParam || formatDateInTimeZone(now, zone);
-					const { dayStart, dayEnd } = resolveScheduleDateBounds(resolvedDateStr, zone);
+			const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
+			const targetDateStr = dateParam || formatDateInTimeZone(now, zone);
+			const { dayStart, dayEnd } = resolveScheduleDateBounds(targetDateStr, zone);
 
-					// Проверяем количество кресел для соло-режима
-					const chairsRows = await tx
-						.select({ id: chairs.id, name: chairs.name })
-						.from(chairs)
-						.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)));
+			// Проверяем количество кресел для соло-режима
+			const dbChairs = await tx
+				.select({ id: chairs.id, name: chairs.name })
+				.from(chairs)
+				.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)));
 
-					const soloPractice = chairsRows.length <= 1;
-					const chosenChairId =
-						chairIdParam ||
-						(soloPractice && chairsRows.length === 1 && chairsRows[0]?.id
-							? chairsRows[0].id
-							: undefined);
+			const soloPractice = dbChairs.length <= 1;
+			const effectiveChairId =
+				chairIdParam ||
+				(soloPractice && dbChairs.length === 1 && dbChairs[0]?.id
+					? dbChairs[0].id
+					: undefined);
 
-					// Условия выборки приёмов
-					const conditions = [
-						eq(appointments.organizationId, orgId),
-						gte(appointments.startsAt, dayStart),
-						lte(appointments.startsAt, dayEnd),
-					];
+			// Условия выборки приёмов
+			const conditions = [
+				eq(appointments.organizationId, orgId),
+				gte(appointments.startsAt, dayStart),
+				lte(appointments.startsAt, dayEnd),
+			];
 
-					if (chosenChairId) {
-						conditions.push(eq(appointments.chairId, chosenChairId));
-					}
-					if (doctorIdParam) {
-						conditions.push(eq(appointments.doctorUserId, doctorIdParam));
-					}
+			if (effectiveChairId) {
+				conditions.push(eq(appointments.chairId, effectiveChairId));
+			}
+			if (doctorIdParam) {
+				conditions.push(eq(appointments.doctorUserId, doctorIdParam));
+			}
 
-					const rows = await tx
-						.select({
-							id: appointments.id,
-							patientId: appointments.patientId,
-							doctorUserId: appointments.doctorUserId,
-							assistantUserId: appointments.assistantUserId,
-							chairId: appointments.chairId,
-							status: appointments.status,
-							startsAt: appointments.startsAt,
-							endsAt: appointments.endsAt,
-							reason: appointments.reason,
-							comment: appointments.comment,
-							isOverbooking: appointments.isOverbooking,
-						})
-						.from(appointments)
-						.where(and(...conditions))
-						.orderBy(asc(appointments.startsAt));
-
-					return {
-						targetDateStr: resolvedDateStr,
-						dbChairs: chairsRows,
-						apptRows: rows,
-						effectiveChairId: chosenChairId,
-					};
-				},
-			);
+			const apptRows = await tx
+				.select({
+					id: appointments.id,
+					patientId: appointments.patientId,
+					doctorUserId: appointments.doctorUserId,
+					assistantUserId: appointments.assistantUserId,
+					chairId: appointments.chairId,
+					status: appointments.status,
+					startsAt: appointments.startsAt,
+					endsAt: appointments.endsAt,
+					reason: appointments.reason,
+					comment: appointments.comment,
+					isOverbooking: appointments.isOverbooking,
+				})
+				.from(appointments)
+				.where(and(...conditions))
+				.orderBy(asc(appointments.startsAt));
 
 			const isSoloPractice = dbChairs.length <= 1;
 

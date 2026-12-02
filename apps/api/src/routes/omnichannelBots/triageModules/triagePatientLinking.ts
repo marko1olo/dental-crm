@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
@@ -27,7 +27,7 @@ export async function handleLinkPatient(
 	message?: string;
 	patient?: { id: string; fullName: string; phone: string | null };
 }> {
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		let targetPatient: { id: string; fullName: string; phone: string | null } | null = null;
 
 		if (patientId) {

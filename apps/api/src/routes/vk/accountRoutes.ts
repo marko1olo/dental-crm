@@ -1,13 +1,15 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteVkUserAccounts } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { VkApiClient } from "../../services/bots/VkApiClient.js";
 import { connectAccountSchema } from "./schemas.js";
+
+const VK_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 export function registerVkAccountRoutes(server: FastifyInstance): void {
 	/**
@@ -17,12 +19,10 @@ export function registerVkAccountRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "GET",
 		path: "/api/vk/account/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk account status");
-			if (!orgId) return;
-
-			const account = await withTenantReadCtx(orgId, async (tx) => {
+		permission: { anyOf: ["settings.read", "communications.read"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, reply, runReadTx }) => {
+			const account = await runReadTx(async (tx) => {
 				const accounts = await tx
 					.select()
 					.from(denteVkUserAccounts)
@@ -63,13 +63,9 @@ export function registerVkAccountRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/vk/account/connect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk account connect");
-			if (!orgId) return;
-
-			const identity = getRequestIdentity(request);
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, principal, request, reply, runWriteTx }) => {
 			const parsed = connectAccountSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -99,7 +95,7 @@ export function registerVkAccountRoutes(server: FastifyInstance): void {
 			const encryptedToken = OmnichannelTokenVault.encrypt(accessToken, orgId);
 			const vkIdStr = String(profile.id);
 
-			await withTenantWriteCtx(orgId, async (tx) => {
+			await runWriteTx(async (tx) => {
 				const [existing] = await tx
 					.select({ id: denteVkUserAccounts.id })
 					.from(denteVkUserAccounts)
@@ -135,7 +131,7 @@ export function registerVkAccountRoutes(server: FastifyInstance): void {
 				} else {
 					await tx.insert(denteVkUserAccounts).values({
 						organizationId: orgId,
-						userId: identity.userId || undefined,
+						userId: principal.userId || undefined,
 						vkUserId: vkIdStr,
 						accessToken: encryptedToken,
 						tokenSecretRef: encryptedToken,
@@ -172,12 +168,10 @@ export function registerVkAccountRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/vk/account/disconnect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk account disconnect");
-			if (!orgId) return;
-
-			await withTenantWriteCtx(orgId, async (tx) => {
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, reply, runWriteTx }) => {
+			await runWriteTx(async (tx) => {
 				await tx
 					.update(denteVkUserAccounts)
 					.set({

@@ -1,4 +1,3 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -6,8 +5,7 @@ import {
 	todayDateKeyInTimeZone,
 	verifyPrescriptionStatutoryValidity,
 } from "@dental/shared";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import {
 	electronicPrescriptionItems,
 	electronicPrescriptions,
@@ -17,11 +15,6 @@ import {
 import { validatePrescriptionAllergiesAndSafety } from "../../services/clinical/prescriptionValidationService.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { FORBIDDEN_NARCOTIC_INN_PATTERNS } from "./prescriptionSchemas.js";
-
-type StatutoryValidationPayload = Parameters<typeof verifyPrescriptionStatutoryValidity>[0] & {
-	patientAllergies?: string[];
-	patientId?: string;
-};
 
 const verifyPrescriptionParamsSchema = z.object({
 	id: z.string().uuid(),
@@ -62,13 +55,12 @@ const validatePrescriptionBodySchema = z
  * 2. POST /api/prescriptions/validate
  * Statutory rules engine validation per Order 1094n
  */
-export async function handleValidatePrescription(
-	request: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function handleValidatePrescription({
+	organizationId: orgId,
+	request,
+	reply,
+	runReadTx,
+}: StreamRouteContext) {
 	if (!request.body || typeof request.body !== "object") {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -152,7 +144,7 @@ export async function handleValidatePrescription(
 				message: "Некорректный идентификатор пациента (ожидается формат UUID).",
 			});
 		}
-		const { dbAllergies, patientRow } = await withTenantReadCtx(orgId, async (tx) => {
+		const { dbAllergies, patientRow } = await runReadTx(async (tx) => {
 			const dbAllergiesInner = await tx
 				.select()
 				.from(patientDrugAllergies)
@@ -199,13 +191,12 @@ export async function handleValidatePrescription(
  * 8. POST /api/prescriptions/:id/verify
  * Verify statutory validity and expiration status
  */
-export async function handleVerifyPrescription(
-	request: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function handleVerifyPrescription({
+	organizationId: orgId,
+	request,
+	reply,
+	runReadTx,
+}: StreamRouteContext) {
 	const parsedParams = verifyPrescriptionParamsSchema.safeParse(request.params ?? {});
 	if (!parsedParams.success) {
 		return reply.code(400).send({
@@ -217,7 +208,7 @@ export async function handleVerifyPrescription(
 
 	const [clinicTz, loaded] = await Promise.all([
 		clinicTimeZone(orgId),
-		withTenantReadCtx(orgId, async (tx) => {
+		runReadTx(async (tx) => {
 			const [prescInner] = await tx
 				.select()
 				.from(electronicPrescriptions)

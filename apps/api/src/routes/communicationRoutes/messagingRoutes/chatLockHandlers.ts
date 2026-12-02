@@ -1,23 +1,20 @@
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { ChatLockService } from "../../../services/communications/ChatLockService.js";
 import { chatIdParamSchema, lockChatBodySchema } from "../types.js";
+
+const CHAT_LOCK_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 export function registerChatLockHandlers(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/communications/chats/:chatId/lock",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"communications lock chat",
-			);
-			if (!organizationId) return;
-
+		permission: "communications.write",
+		authOptions: CHAT_LOCK_AUTH,
+		handler: async ({ principal, organizationId, request, reply }) => {
 			const paramResult = chatIdParamSchema.safeParse(request.params);
 			if (!paramResult.success) {
 				return reply.code(400).send({
@@ -34,10 +31,9 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const identity = getRequestIdentity(request);
 			const agentName =
 				bodyResult.data?.agentName?.trim() ||
-				identity.fullName?.trim() ||
+				principal?.fullName?.trim() ||
 				"Оператор";
 
 			const result = await ChatLockService.acquireLock({
@@ -70,15 +66,9 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/communications/chats/:chatId/heartbeat",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"communications heartbeat chat",
-			);
-			if (!organizationId) return;
-
+		permission: "communications.write",
+		authOptions: CHAT_LOCK_AUTH,
+		handler: async ({ principal, organizationId, request, reply }) => {
 			const paramResult = chatIdParamSchema.safeParse(request.params);
 			if (!paramResult.success) {
 				return reply.code(400).send({
@@ -95,10 +85,9 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const identity = getRequestIdentity(request);
 			const agentName =
 				bodyResult.data?.agentName?.trim() ||
-				identity.fullName?.trim() ||
+				principal?.fullName?.trim() ||
 				"Оператор";
 
 			const result = await ChatLockService.heartbeatLock({

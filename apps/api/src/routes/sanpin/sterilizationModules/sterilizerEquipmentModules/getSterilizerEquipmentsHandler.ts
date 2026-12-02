@@ -1,23 +1,16 @@
 import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import { eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../../db/rls.js";
 import { sterilizerEquipments } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 
-export async function handleGetSterilizerEquipments(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sterilizer equipments read",
-	);
-	if (!organizationId) return;
-
-	const initialLoad = await withTenantReadCtx(organizationId, async (tx) => {
+export async function handleGetSterilizerEquipments({
+	organizationId,
+	runReadTx,
+	runWriteTx,
+	request: req,
+}: SanpinStreamContext) {
+	const initialLoad = await runReadTx(async (tx) => {
 		const [rows, rawClinicTz] = await Promise.all([
 			tx
 				.select()
@@ -39,7 +32,7 @@ export async function handleGetSterilizerEquipments(
 		const in365Days = shiftCalendarDay(todayStr, 365);
 
 		try {
-			const [seeded] = await withTenantWriteCtx(organizationId, async (tx) => {
+			const [seeded] = await runWriteTx(async (tx) => {
 				return tx
 					.insert(sterilizerEquipments)
 					.values({

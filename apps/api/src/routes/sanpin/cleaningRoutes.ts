@@ -5,7 +5,8 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import { handlePostCleaningAutopilotMonth } from "./cleaningModules/cleaningAutopilotHandler.js";
 import {
 	handleGetCleaning,
@@ -29,33 +30,37 @@ const sanpinMutationSchema = {
 
 export function registerSanpinCleaningRoutes(app: FastifyInstance) {
 	// 1. Журнал генеральных уборок и дезинфекции
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/cleaning",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetCleaning(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetCleaning({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/cleaning",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostCleaning(request, reply),
+		handler: handlePostCleaning,
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/registers/cleaning/:id/verify",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleVerifyCleaning(request, reply),
+		handler: handleVerifyCleaning,
 	});
 
 	// 2. Месячный график генеральных уборок (пакетное формирование)
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/cleaning/autopilot-month",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostCleaningAutopilotMonth(request, reply),
+		handler: handlePostCleaningAutopilotMonth,
 	});
 }

@@ -1,23 +1,16 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { sterilizerEquipments } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 
-export async function handleDeleteSterilizerEquipment(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sterilizer equipment delete",
-	);
-	if (!organizationId) return;
-
+export async function handleDeleteSterilizerEquipment({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const rawId =
 		typeof req.params === "object" && req.params !== null && "id" in req.params
 			? req.params.id
@@ -30,7 +23,7 @@ export async function handleDeleteSterilizerEquipment(
 		});
 	}
 	const id = idParsed.data;
-	await withTenantWriteCtx(organizationId, async (tx) => {
+	await runWriteTx(async (tx) => {
 		const today = todayDateKeyInTimeZone(
 			resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)),
 		);

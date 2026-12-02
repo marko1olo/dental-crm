@@ -3,11 +3,8 @@ import {
 	acceptVisitDraftSchema,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	ensureClinicalStaffAccess,
-	requireClinicalMutationContext,
-} from "../../security/tenantContext.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import type { VerifiedPrincipal } from "../../core/routeFactories.js";
+import { ensureClinicalStaffAccess } from "../../security/tenantContext.js";
 import {
 	acceptVisitDraftInDb,
 	VisitSignedResponseIncompleteError,
@@ -24,18 +21,17 @@ import {
 } from "./visitErrors.js";
 
 export async function handleAcceptVisitDraft(
+	principal: VerifiedPrincipal | null,
+	orgId: string,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
-	const context = await requireClinicalMutationContext(
-		request,
-		reply,
-		"visit draft accept",
-	);
-	if (!context) return;
 	if (!ensureClinicalStaffAccess(request, reply, "подписанию черновика приёма")) return;
-	const orgId = context.organizationId;
-	const { visitId } = request.params as { visitId: string };
+	const rawVisitId =
+		typeof request.params === "object" && request.params !== null
+			? Reflect.get(request.params, "visitId")
+			: undefined;
+	const visitId = typeof rawVisitId === "string" ? rawVisitId : "";
 
 	if (visitId === noActiveVisitId) {
 		return sendNoActiveVisitRefusal(reply, "accept");
@@ -53,12 +49,12 @@ export async function handleAcceptVisitDraft(
 		if (process.env.DENTAL_MOCK_ACCEPT_VISIT_DRAFT_ERROR) {
 			throw new Error(process.env.DENTAL_MOCK_ACCEPT_VISIT_DRAFT_ERROR);
 		}
-		result = await withTenantWriteCtx(orgId, () => acceptVisitDraftInDb(orgId, outcome.data));
+		result = await acceptVisitDraftInDb(orgId, outcome.data);
 		if (result?.visit) {
 			await executeVisitCompletionSideEffects({
 				orgId,
 				visit: result.visit,
-				doctorId: (request as { user?: { id?: string } }).user?.id ?? null,
+				doctorId: principal?.userId ?? request.user?.id ?? null,
 				log: request.log,
 			});
 		}

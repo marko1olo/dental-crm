@@ -1,6 +1,6 @@
 import { kopecksToNumericString, parseKopecks, sumKopecks } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients, payments } from "../../db/schema.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
 import { deductUnspentPointsFifo, processPatientExpiredBonuses } from "./bonusBalanceService.js";
@@ -262,7 +262,7 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 		};
 	};
 
-	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantCtx(p.orgId, runInTx));
+	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx));
 
 	if (p.clientMutationId) {
 		try {
@@ -293,7 +293,7 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 						transactionId: existingTx.id,
 					};
 				};
-				const replayed = await withTenantCtx(p.orgId, lookupReplay);
+				const replayed = await withTenantReadCtx(p.orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;

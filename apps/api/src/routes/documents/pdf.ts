@@ -1,7 +1,7 @@
 import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	getDocumentById,
 	readIssuedDocumentSnapshot,
@@ -9,9 +9,10 @@ import {
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { renderDocumentHtml } from "../../documents/renderDocument.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
@@ -41,15 +42,31 @@ export function buildPdfContentDispositionHeader(
 }
 
 export async function register(app: FastifyInstance) {
+	const pdfAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+
 	// ────────────────────────────────────────────────────────────
 	// GET /api/documents/:id/pdf  — issued documents (signed archive)
 	// Чтение идёт под READ ONLY транзакцией, которая закрывается до печати PDF.
 	// ────────────────────────────────────────────────────────────
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/documents/:id/pdf",
-		permission: "public",
 		handler: async ({ request, reply }) => {
+			const portalPatient = await extractPortalPatient(request);
+			let orgId = portalPatient?.organizationId;
+			if (!orgId) {
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					{ anyOf: ["clinical.read", "patients.read"] },
+					pdfAuthOptions,
+				);
+				if (!principal) return reply;
+				orgId = principal.organizationId;
+			}
 			const parsedParams = documentPdfParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply
@@ -59,9 +76,6 @@ export async function register(app: FastifyInstance) {
 					);
 			}
 			const { id } = parsedParams.data;
-			const portalPatient = await extractPortalPatient(request);
-			const orgId = portalPatient ? portalPatient.organizationId : requireOrganizationId(request, reply);
-			if (!orgId) return reply;
 			const identity = getRequestIdentity(request);
 			const access = evaluateClinicalAccess(identity.role, {
 				clinicalRole: identity.clinicalRole ?? null,
@@ -187,14 +201,22 @@ export async function register(app: FastifyInstance) {
 	// ────────────────────────────────────────────────────────────
 	// GET /api/documents/:id/treatment-plan-pdf
 	// ────────────────────────────────────────────────────────────
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/documents/:id/treatment-plan-pdf",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const portalPatient = await extractPortalPatient(request);
-			const orgId = portalPatient ? portalPatient.organizationId : requireOrganizationId(request, reply);
-			if (!orgId) return reply;
+			let orgId = portalPatient?.organizationId;
+			if (!orgId) {
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					{ anyOf: ["clinical.read", "patients.read"] },
+					pdfAuthOptions,
+				);
+				if (!principal) return reply;
+				orgId = principal.organizationId;
+			}
 			const parsedParams = documentPdfParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply

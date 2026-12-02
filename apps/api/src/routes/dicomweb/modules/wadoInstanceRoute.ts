@@ -1,6 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { requireOrganizationId } from "../../../security/identity.js";
 import {
 	enforceClinicalDicomAccess,
@@ -15,7 +14,6 @@ export async function handleWadoRetrieveInstance(
 	request: FastifyRequest<{ Params: { studyUid: string; seriesUid: string; instanceUid: string } }>,
 	reply: FastifyReply,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "dicom instance read"))) return reply;
 	const organizationId = requireOrganizationId(request, reply);
 	if (!organizationId) return reply;
 
@@ -37,7 +35,7 @@ export async function handleWadoRetrieveInstance(
 		return reply.code(403).send({ error: "OrganizationUnknown", message: "Снимок не выдан: организация из токена не существует." });
 	}
 
-	const resolution = await withTenantCtx(organizationId, async (tx) => {
+	const resolution = await withTenantReadCtx(organizationId, async (tx) => {
 		let organizationKnown: boolean;
 		try {
 			organizationKnown = await organizationExists(organizationId, tx);

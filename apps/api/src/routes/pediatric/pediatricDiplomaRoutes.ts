@@ -3,13 +3,21 @@ import { and, desc, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { calculateAge } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { generatedDocuments, patientRelationships, patients } from "../../db/schema.js";
 import { ensurePatientInOrganization } from "../odontogram/planHelpers.js";
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PEDIATRIC_AUTH = { allowAdminSecretBypass: true } as const;
+
+function readPatientIdParam(params: unknown): string {
+	return typeof params === "object" &&
+		params !== null &&
+		"patientId" in params &&
+		typeof params.patientId === "string"
+		? params.patientId
+		: "";
+}
 
 export interface BraveryDiplomaRecord {
 	id: string;
@@ -94,12 +102,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/bravery-diploma",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "pediatric diploma audit");
-			if (!organizationId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: PEDIATRIC_AUTH,
+		handler: async ({ organizationId, request, reply, runReadTx }) => {
+			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
@@ -107,7 +113,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			}
 
 			try {
-				const dbDocs = await withTenantReadCtx(organizationId, async (tx) =>
+				const dbDocs = await runReadTx(async (tx) =>
 				tx.select().from(generatedDocuments)
 					.where(
 						and(
@@ -157,12 +163,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/bravery-diploma",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "issue pediatric diploma");
-			if (!organizationId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: PEDIATRIC_AUTH,
+		handler: async ({ organizationId, request, reply, runWriteTx }) => {
+			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
@@ -179,7 +183,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			const diplomaId = randomUUID();
 
 			try {
-				const responsePayload = await withTenantWriteCtx(organizationId, async (tx) => {
+				const responsePayload = await runWriteTx(async (tx) => {
 				const [patientRow] = await tx
 					.select({
 						fullName: patients.fullName,
@@ -240,12 +244,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/parent-memo",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "pediatric parent memo audit");
-			if (!organizationId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: PEDIATRIC_AUTH,
+		handler: async ({ organizationId, request, reply, runReadTx }) => {
+			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
@@ -253,7 +255,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			}
 
 			try {
-				const dbDocs = await withTenantReadCtx(organizationId, async (tx) =>
+				const dbDocs = await runReadTx(async (tx) =>
 				tx.select().from(generatedDocuments)
 					.where(
 						and(
@@ -314,12 +316,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/parent-memo",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "issue pediatric parent memo");
-			if (!organizationId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: PEDIATRIC_AUTH,
+		handler: async ({ organizationId, request, reply, runWriteTx }) => {
+			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
@@ -336,7 +336,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			const memoId = randomUUID();
 
 			try {
-				const responsePayload = await withTenantWriteCtx(organizationId, async (tx) => {
+				const responsePayload = await runWriteTx(async (tx) => {
 				const [patientRow] = await tx
 					.select({
 						fullName: patients.fullName,
@@ -414,12 +414,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/legal-representative",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "get pediatric legal representative");
-			if (!organizationId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: PEDIATRIC_AUTH,
+		handler: async ({ organizationId, request, reply, runReadTx }) => {
+			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
@@ -427,7 +425,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			}
 
 			try {
-				const representative = await withTenantReadCtx(organizationId, async (tx) => {
+				const representative = await runReadTx(async (tx) => {
 				const rels = await tx
 					.select({
 						id: patientRelationships.id,
@@ -505,12 +503,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/legal-representative",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "sync pediatric legal representative");
-			if (!organizationId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: PEDIATRIC_AUTH,
+		handler: async ({ organizationId, request, reply, runWriteTx }) => {
+			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
@@ -535,8 +531,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					: "Законный представитель (родитель / опекун)");
 
 			try {
-				let responsePayload: Record<string, unknown> | null = null;
-				await withTenantWriteCtx(organizationId, async (tx) => {
+				const responsePayload = await runWriteTx(async (tx) => {
 				const existingRels = await tx
 					.select()
 					.from(patientRelationships)
@@ -658,7 +653,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					isLegalRepresentative: true,
 				};
 
-				responsePayload = { success: true, representative: representativeResult };
+				return { success: true, representative: representativeResult };
 			});
 
 			return reply.code(200).send(responsePayload);

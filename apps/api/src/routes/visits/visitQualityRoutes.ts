@@ -1,16 +1,16 @@
 import { isValidUuid } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	getVisitsForQualityControlInDb,
 	updateVisitQualityControlStatusInDb,
 } from "../../db/visitsQuery.js";
+
+const VISIT_QUALITY_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 const visitQualityControlBodySchema = z
 	.object({
@@ -19,38 +19,28 @@ const visitQualityControlBodySchema = z
 	.strict();
 
 export function registerVisitQualityRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/visits/quality-control",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"visit quality control read",
-			);
-			if (!context) return reply;
-
-			const visitsList = await withTenantReadCtx(context.organizationId, async (tx) =>
-				getVisitsForQualityControlInDb(context.organizationId, tx),
-			);
+		permission: "clinical.read",
+		authOptions: VISIT_QUALITY_AUTH_OPTIONS,
+		handler: async ({ organizationId, tx }) => {
+			const visitsList = await getVisitsForQualityControlInDb(organizationId, tx);
 			return { visits: visitsList };
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/visits/:visitId/quality-control",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"visit quality control mutate",
-			);
-			if (!context) return reply;
-
-			const { visitId } = request.params as { visitId: string };
+		permission: "clinical.write",
+		authOptions: VISIT_QUALITY_AUTH_OPTIONS,
+		handler: async ({ organizationId, tx, req, reply }) => {
+			const rawVisitId =
+				typeof req.params === "object" && req.params !== null
+					? Reflect.get(req.params, "visitId")
+					: undefined;
+			const visitId = typeof rawVisitId === "string" ? rawVisitId : "";
 			if (!visitId || !isValidUuid(visitId.trim())) {
 				reply.code(400);
 				return {
@@ -59,7 +49,7 @@ export function registerVisitQualityRoutes(app: FastifyInstance) {
 				};
 			}
 
-			const parsed = visitQualityControlBodySchema.safeParse(request.body);
+			const parsed = visitQualityControlBodySchema.safeParse(req.body);
 			if (!parsed.success) {
 				reply.code(400);
 				return {
@@ -69,13 +59,11 @@ export function registerVisitQualityRoutes(app: FastifyInstance) {
 				};
 			}
 
-			const updated = await withTenantWriteCtx(context.organizationId, async (tx) =>
-				updateVisitQualityControlStatusInDb(
-					context.organizationId,
-					visitId.trim(),
-					parsed.data.status,
-					tx,
-				),
+			const updated = await updateVisitQualityControlStatusInDb(
+				organizationId,
+				visitId.trim(),
+				parsed.data.status,
+				tx,
 			);
 			if (!updated) {
 				reply.code(404);

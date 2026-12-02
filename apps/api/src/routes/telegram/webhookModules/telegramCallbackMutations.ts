@@ -6,7 +6,7 @@
  */
 
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	denteTelegramChatLinks,
@@ -62,7 +62,7 @@ export async function resolveLatestAppointmentForPatient(
 	if (tx) {
 		return execute(tx);
 	}
-	return withTenantCtx(organizationId, async (tenantTx) => {
+	return withTenantReadCtx(organizationId, async (tenantTx) => {
 		return execute(tenantTx);
 	});
 }
@@ -104,7 +104,7 @@ export async function recordPostOpCriticalAlertInDb(
 	if (tx) {
 		await execute(tx);
 	} else {
-		await withTenantCtx(organizationId, async (tenantTx) => {
+		await withTenantWriteCtx(organizationId, async (tenantTx) => {
 			await execute(tenantTx);
 		});
 	}
@@ -217,7 +217,7 @@ export async function updateAppointmentStatusFromTelegram(
 	if (tx) {
 		return execute(tx);
 	}
-	return withTenantCtx(organizationId, async (tenantTx) => {
+	return withTenantWriteCtx(organizationId, async (tenantTx) => {
 		return execute(tenantTx);
 	});
 }

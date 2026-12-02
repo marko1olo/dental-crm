@@ -1,10 +1,7 @@
 import { and, eq, ilike, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { patients } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { patientSearchQuerySchema } from "../types.js";
 
 interface RawInboxEventRow extends Record<string, unknown> {
@@ -20,18 +17,18 @@ interface RawInboxEventRow extends Record<string, unknown> {
 	patientPhone: string | null;
 }
 
+const INBOX_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export function registerInboxOverviewHandlers(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/communications/patients/search",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"communications patients search",
-			);
-			if (!orgId) return;
+		permission: { anyOf: ["communications.read", "patients.read"] },
+		authOptions: INBOX_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const queryParsed = patientSearchQuerySchema.safeParse(request.query ?? {});
 			if (!queryParsed.success) {
 				return reply.code(400).send({
@@ -42,52 +39,42 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 			const q = queryParsed.data.q;
 			if (!q || q.length < 2) return reply.send([]);
 
-			const result = await withTenantReadCtx(orgId, (tx) =>
-				tx
-					.select({
-						id: patients.id,
-						fullName: patients.fullName,
-						phone: patients.phone,
-					})
-					.from(patients)
-					.where(
-						and(
-							eq(patients.organizationId, orgId),
-							ilike(patients.fullName, `%${q}%`),
-						),
-					)
-					.limit(20),
-			);
+			const result = await tx
+				.select({
+					id: patients.id,
+					fullName: patients.fullName,
+					phone: patients.phone,
+				})
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, orgId),
+						ilike(patients.fullName, `%${q}%`),
+					),
+				)
+				.limit(20);
 
 			return reply.send(result);
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/communications/inbox",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"communications inbox",
-			);
-			if (!orgId) return reply;
-
-			const identity = getRequestIdentity(request);
-			if (identity.role === "marketer" || identity.role === "marketing") {
+		permission: "communications.read",
+		authOptions: INBOX_READ_AUTH,
+		handler: async ({ principal, organizationId: orgId, tx, reply }) => {
+			if (principal.role === "marketer" || principal.role === "marketing") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "communications.inbox.read",
-					role: identity.role,
+					role: principal.role,
 					message:
 						"Доступ к личным сообщениям пациентов для маркетологов ограничен 152-ФЗ и 323-ФЗ ст. 13.",
 				});
 			}
 
-			const latestEvents = await withTenantReadCtx(orgId, (tx) =>
-				tx.execute<RawInboxEventRow>(sql`
+			const latestEvents = await tx.execute<RawInboxEventRow>(sql`
 				WITH recent_threads AS (
 					SELECT DISTINCT ON (COALESCE(e.patient_id::text, e.caller_phone, e.id::text))
 						e.id,
@@ -127,8 +114,7 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 				) l ON TRUE
 				ORDER BY rt.created_at DESC
 				LIMIT 250
-			`),
-			);
+			`);
 
 			const rawRows = latestEvents.rows;
 			const summaries = rawRows.map((row) => {

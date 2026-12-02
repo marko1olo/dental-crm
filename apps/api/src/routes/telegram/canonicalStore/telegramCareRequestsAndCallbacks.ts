@@ -11,7 +11,7 @@ import {
 	type StaffRole,
 } from "@dental/shared";
 import { and, asc, eq, gte, notInArray } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments as appointmentsTable,
 	clinics as clinicsTable,
@@ -57,7 +57,7 @@ async function findActiveChatLink(
 	}
 
 	try {
-		const [row] = await withTenantCtx(targetOrgId, (tx) =>
+		const [row] = await withTenantReadCtx(targetOrgId, (tx) =>
 			tx
 				.select()
 				.from(denteTelegramChatLinksTable)
@@ -172,7 +172,7 @@ async function persistTelegramRequestTaskAndEvent(params: {
 		return { taskId: null, eventId: null };
 	}
 
-	return await withTenantCtx(targetOrgId, async (tx) => {
+	return await withTenantWriteCtx(targetOrgId, async (tx) => {
 		const [insertedTask] = await tx
 			.insert(communicationTasksTable)
 			.values({

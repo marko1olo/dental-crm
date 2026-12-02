@@ -1,12 +1,15 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { clinics } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { TelegramAccountService } from "../../services/telegram/TelegramAccountService.js";
+
+const TELEGRAM_ACCOUNT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -68,15 +71,9 @@ export function registerTelegramAccountQrRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/account/request-qr",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"telegram account request-qr",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
+		authOptions: TELEGRAM_ACCOUNT_AUTH,
+		handler: async ({ principal, organizationId: orgId, request, reply }) => {
 			const parsed = requestQrBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -93,8 +90,7 @@ export function registerTelegramAccountQrRoutes(app: FastifyInstance) {
 			);
 			if (!resolvedClinic.ok) return;
 
-			const identity = getRequestIdentity(request);
-			const userId = identity.userId || null;
+			const userId = principal.userId || null;
 
 			const qr = await TelegramAccountService.requestQr({
 				organizationId: orgId,
@@ -125,15 +121,9 @@ export function registerTelegramAccountQrRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/account/confirm-qr",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"telegram account confirm-qr",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
+		authOptions: TELEGRAM_ACCOUNT_AUTH,
+		handler: async ({ principal, organizationId: orgId, request, reply }) => {
 			const parsed = confirmQrBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -150,8 +140,7 @@ export function registerTelegramAccountQrRoutes(app: FastifyInstance) {
 			);
 			if (!resolvedClinic.ok) return;
 
-			const identity = getRequestIdentity(request);
-			const userId = identity.userId || null;
+			const userId = principal.userId || null;
 
 			const result = await TelegramAccountService.confirmQr({
 				organizationId: orgId,

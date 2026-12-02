@@ -12,20 +12,20 @@ import {
 	type SterilizationPackagingType,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { sterilizationLogs, users } from "../../../../db/schema.js";
-import { getRequestIdentity } from "../../../../security/identity.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { scanSchema } from "../sterilizationSchemas.js";
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
-export async function handleScanSterilization(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "sterilization scan");
-	if (!organizationId) return;
-
+export async function handleScanSterilization({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const scanParsed = scanSchema.safeParse(req.body);
 	if (!scanParsed.success) {
 		const firstIssue = scanParsed.error.issues[0];
@@ -44,8 +44,9 @@ export async function handleScanSterilization(req: FastifyRequest, reply: Fastif
 		: null;
 
 	const passedIndicator = data.status === "passed";
+	const actorUserId = principal?.userId ?? null;
 
-	const log = await withTenantWriteCtx(organizationId, async (tx) => {
+	const log = await runWriteTx(async (tx) => {
 		const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
 		const effectiveBarcode =
 			explicitBarcode ||
@@ -85,7 +86,7 @@ export async function handleScanSterilization(req: FastifyRequest, reply: Fastif
 
 		await executeSterilizationConsumablesDeduction({
 			organizationId,
-			userId: data.operatorId || getRequestIdentity(req).userId || null,
+			userId: data.operatorId || actorUserId,
 			count: 20,
 			packagingType: data.packagingType || "kraft_heat_sealed",
 			indicatorType: data.indicatorType || "class5_integrating",

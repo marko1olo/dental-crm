@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import { getLoyaltyTierDefinition, type LoyaltyTierId, kopecksToNumericString, parseKopecks, sumKopecks } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients } from "../../db/schema.js";
 
 type DatabaseTransaction = TenantDb;
@@ -193,7 +193,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 	if (txClient) {
 		return await execute(txClient);
 	}
-	return withTenantCtx(orgId, execute);
+	return withTenantWriteCtx(orgId, execute);
 }
 
 /**
@@ -442,7 +442,7 @@ export async function processExpiredBonuses(
 		};
 	};
 
-	return txClient ? run(txClient) : withTenantCtx(orgId, run);
+	return txClient ? run(txClient) : withTenantWriteCtx(orgId, run);
 }
 
 /**
@@ -540,5 +540,5 @@ export async function getPatientBonusBalance(params: {
 		};
 	};
 
-	return txClient ? run(txClient) : withTenantCtx(orgId, run);
+	return txClient ? run(txClient) : withTenantWriteCtx(orgId, run);
 }

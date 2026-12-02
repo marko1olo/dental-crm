@@ -8,12 +8,13 @@ import { CANONICAL_PG_LAB_STATUSES, mapStageToCanonicalPgStatus } from "@dental/
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
 import { mapStageOrStatusToMilestone } from "../types.js";
@@ -50,13 +51,21 @@ const batchStatusSchema = z
 	})
 	.strict();
 
-export async function batchPatchLabOrdersHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"lab orders batch write",
-	);
-	if (!orgId) return;
+export async function batchPatchLabOrdersHandler(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			requireStaffToken: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
@@ -80,7 +89,9 @@ export async function batchPatchLabOrdersHandler(request: FastifyRequest, reply:
 				message: "Некорректный заголовок Idempotency-Key (ожидается UUID).",
 			});
 		}
-		reply.header("Idempotency-Key", idempotencyKey);
+		if (typeof reply.header === "function") {
+			reply.header("Idempotency-Key", idempotencyKey);
+		}
 	}
 
 	const parsed = batchStatusSchema.safeParse(request.body);
@@ -96,8 +107,11 @@ export async function batchPatchLabOrdersHandler(request: FastifyRequest, reply:
 	const sortedOrderIds = Array.from(new Set(orderIds)).sort();
 	const targetStatus = status as LabOrderStatus;
 
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+
 	try {
-		const batchResult = await withTenantWriteCtx(orgId, async (tx) => {
+		const batchResult = await writeTx(async (tx) => {
 			const updatedOrders: Array<typeof labOrders.$inferSelect> = [];
 			const skippedOrders: Array<{ id: string; reason: string }> = [];
 

@@ -2,8 +2,7 @@ import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { requireOrganizationId } from "../../../security/identity.js";
 import { parseDicomHeader } from "../../imaging/dicomParsing.js";
@@ -21,7 +20,6 @@ export async function handleWadoRetrieveFrames(
 	request: FastifyRequest<{ Params: { studyUid: string; seriesUid: string; instanceUid: string; frame: string } }>,
 	reply: FastifyReply,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "dicom frame read"))) return reply;
 	const organizationId = requireOrganizationId(request, reply);
 	if (!organizationId) return reply;
 
@@ -40,7 +38,7 @@ export async function handleWadoRetrieveFrames(
 		return reply.code(400).send({ error: "InvalidFrameNumber", message: "Номер кадра должен быть положительным целым числом (1-indexed)." });
 	}
 
-	const resolution = await withTenantCtx(organizationId, async (tx) => {
+	const resolution = await withTenantReadCtx(organizationId, async (tx) => {
 		const orgKnown = await organizationExists(organizationId, tx);
 		if (!orgKnown || !studyUid || !seriesUid || !instanceUid) return { orgKnown, filePath: null };
 		return { orgKnown: true, filePath: await resolveInstanceFilePath(organizationId, studyUid, seriesUid, instanceUid, tx) };
@@ -84,7 +82,7 @@ export async function handleWadoRetrieveFrames(
 	if ((rows == null || columns == null) && typeof instanceUid === "string" && instanceUid) {
 		const targetUid = instanceUid;
 		try {
-			const [dbInst] = await withTenantCtx(organizationId, async (tx) =>
+			const [dbInst] = await withTenantReadCtx(organizationId, async (tx) =>
 				tx
 					.select({
 						rows: schema.imagingInstances.rows,

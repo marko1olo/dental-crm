@@ -4,24 +4,19 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
 import { medicalWasteLogs } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
-export async function handlePostMedicalWasteQuickShiftBundle(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"waste quick-shift create",
-	);
-	if (!organizationId) return;
-
-	const responsibleStaffId = getRequestIdentity(req).userId ?? null;
+export async function handlePostMedicalWasteQuickShiftBundle({
+	principal,
+	organizationId,
+	runWriteTx,
+	reply,
+}: SanpinStreamContext) {
+	const responsibleStaffId = principal?.userId ?? null;
 	const now = new Date();
-	const newLogs = await withTenantWriteCtx(organizationId, async (tx) => {
+	const newLogs = await runWriteTx(async (tx) => {
 		return tx
 			.insert(medicalWasteLogs)
 			.values([

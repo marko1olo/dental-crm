@@ -4,15 +4,11 @@ import {
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import {
 	getServiceCatalogForOrganization,
 	ServiceCatalogStorageDisabledError,
 } from "../../db/pricelistQuery.js";
 import { analyzePricelist } from "../../pricelist/analyzer.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import {
 	ingestPriceList,
 	priceListIngestionRequestSchema,
@@ -25,9 +21,8 @@ import { parsePricelistPayload, pricelistValidationMessage } from "./types.js";
 export async function handleAnalyzePricelist(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "pricelist analysis")))
-		return;
 	const input = parsePricelistPayload(dentalPricelistAnalysisRequestSchema, request.body);
 	if (!input) {
 		return reply.code(400).send({
@@ -36,7 +31,7 @@ export async function handleAnalyzePricelist(
 		});
 	}
 
-	const orgId = await requireResolvedOrganizationId(request, reply, "pricelist analysis");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 	const catalog = await getServiceCatalogForOrganization(orgId);
 	return dentalPricelistAnalysisResponseSchema.parse(await analyzePricelist(input, catalog));
@@ -45,10 +40,8 @@ export async function handleAnalyzePricelist(
 export async function handleIngestPricelist(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "pricelist ingestion")))
-		return;
-
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -60,7 +53,7 @@ export async function handleIngestPricelist(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const orgId = await requireResolvedOrganizationId(request, reply, "pricelist ingestion");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const input = parsePricelistPayload(priceListIngestionRequestSchema, request.body);
@@ -75,9 +68,6 @@ export async function handleIngestPricelist(
 	const ingestionResult = await ingestPriceList(input, existingCatalog);
 
 	if (input.commit) {
-		if (!(await requireClinicalMutationAccess(request, reply, "pricelist ingestion commit"))) {
-			return;
-		}
 
 		const itemsToCommit =
 			input.approvedItems && input.approvedItems.length > 0

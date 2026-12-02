@@ -1,5 +1,5 @@
 import { generateQrCodeSvg } from "@dental/shared";
-import { requireAuthTokenSecret } from "../../accessGuard.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import type { ShareConsentLinkInput } from "./types.js";
 
@@ -36,7 +36,7 @@ export function generateConsentShareLink(
 
 	let shareToken: string;
 	try {
-		shareToken = signToken(tokenPayload, requireAuthTokenSecret(), 7200); // 2 часа (TTL)
+		shareToken = signToken(tokenPayload, authTokenSecret(), 7200); // 2 часа (TTL)
 	} catch (err) {
 		logger?.warn({ err }, "[shareLink] Не удалось подписать криптографический токен согласия");
 		throw new Error("ConsentTokenGenerationFailed: Криптографическая подпись токена не удалась");

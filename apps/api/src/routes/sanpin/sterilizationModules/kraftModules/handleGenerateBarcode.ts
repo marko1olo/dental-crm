@@ -3,18 +3,10 @@ import {
 	computePackagingExpirationDate,
 	type SterilizationPackagingType,
 } from "@dental/shared";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { generateBarcodeBodySchema } from "../sterilizationSchemas.js";
 
-export async function handleGenerateBarcode(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"generate barcode",
-	);
-	if (!organizationId) return;
-
+export async function handleGenerateBarcode({ request: req, reply }: SanpinStreamContext) {
 	const parsed = generateBarcodeBodySchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({

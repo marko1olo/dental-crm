@@ -4,8 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { getRequestIdentity, requireOrganizationId } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
@@ -23,7 +22,6 @@ export async function handleDicomwebStow(
 	}>,
 	reply: FastifyReply,
 ) {
-	if (!(await requireClinicalMutationAccess(request, reply, "dicom stow store"))) return;
 	const organizationId = requireOrganizationId(request, reply);
 	if (!organizationId) return;
 
@@ -49,7 +47,7 @@ export async function handleDicomwebStow(
 
 	if (
 		!UUID_SHAPE.test(organizationId) ||
-		!(await withTenantCtx(organizationId, async (tx) => organizationExists(organizationId, tx)))
+		!(await withTenantReadCtx(organizationId, async (tx) => organizationExists(organizationId, tx)))
 	) {
 		return reply.code(403).send({ error: "OrganizationUnknown", message: "Организация из токена не существует в базе." });
 	}
@@ -118,7 +116,7 @@ export async function handleDicomwebStow(
 		return reply.code(409).send({ error: "StudyUidMismatch", message: `StudyInstanceUID в URL (${pathStudyUid}) не совпадает со значением в файле (${studyUid}).` });
 	}
 
-	const existingInstance = await withTenantCtx(organizationId, async (tx) => {
+	const existingInstance = await withTenantReadCtx(organizationId, async (tx) => {
 		const [inst] = await tx
 			.select({
 				id: schema.imagingInstances.id,

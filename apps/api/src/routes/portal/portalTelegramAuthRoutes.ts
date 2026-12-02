@@ -2,9 +2,8 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireAuthTokenSecret } from "../../accessGuard.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withSavepoint, withSuperuserBypass, withTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { withSavepoint, withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	denteTelegramBotConfigs,
 	organizations,
@@ -12,6 +11,7 @@ import {
 	portalOtpCodes,
 } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
 import { bookingVerificationEngine } from "../publicBooking/smsVerificationAndSpamGate.js";
 import { signToken, verifyCredential } from "../../utils/cryptoHelper.js";
@@ -314,7 +314,7 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 						kind: PORTAL_TOKEN_KIND,
 						jti: randomUUID(),
 					},
-					requireAuthTokenSecret(),
+					authTokenSecret(),
 					PORTAL_TOKEN_TTL_SECONDS,
 				);
 

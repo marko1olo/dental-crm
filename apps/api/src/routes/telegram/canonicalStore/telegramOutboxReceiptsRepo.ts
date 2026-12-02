@@ -3,7 +3,7 @@ import type {
 	DenteTelegramOutboxDeliveryReceipt,
 	DenteTelegramOutboxItem,
 } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	communicationEvents as communicationEventsTable,
 	denteTelegramOutboxDeliveryReceipts as denteTelegramOutboxDeliveryReceiptsTable,
@@ -117,7 +117,7 @@ export async function findDenteTelegramOutboxDeliveryReceiptDb(
 	if (!targetOrgId) return null;
 
 	try {
-		return await withTenantCtx(targetOrgId, (tx) =>
+		return await withTenantReadCtx(targetOrgId, (tx) =>
 			queryReceiptInTx(tx, targetOrgId, outboxItemId, clientMutationId),
 		);
 	} catch (err) {
@@ -173,7 +173,7 @@ export async function claimDenteTelegramOutboxDeliveryReceiptDb(
 	if (!targetOrgId) return null;
 
 	try {
-		return await withTenantCtx(targetOrgId, async (tx) => {
+		return await withTenantWriteCtx(targetOrgId, async (tx) => {
 			const existing = await queryReceiptInTx(
 				tx,
 				targetOrgId,
@@ -284,7 +284,7 @@ export async function recordDenteTelegramOutboxDeliveryDb(input: {
 	if (!targetOrgId) return memResult;
 
 	try {
-		dbEventId = await withTenantCtx(targetOrgId, async (tx) => {
+		dbEventId = await withTenantWriteCtx(targetOrgId, async (tx) => {
 			let insertedEventId: string | null = null;
 			if (patientId) {
 				const [insertedEvent] = await tx

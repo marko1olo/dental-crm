@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { communicationTasks } from "../../db/schema.js";
 import { BoundedStringSet } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -486,7 +486,7 @@ export async function executeTelegramOutboxSend(
 			const targetOrgId = runtimeResult.runtime.context.organizationId;
 			if (targetTaskId && targetOrgId) {
 				try {
-					await withTenantCtx(targetOrgId, async (tx) => {
+					await withTenantWriteCtx(targetOrgId, async (tx) => {
 						await tx
 							.update(communicationTasks)
 							.set({ dueAt: newDueAt, lastEventAt: new Date() })

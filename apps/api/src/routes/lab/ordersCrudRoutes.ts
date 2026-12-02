@@ -16,7 +16,7 @@ import {
  * Canonical facade for Dental Lab Orders CRUD routes.
  * Decomposed under /decomposer architecture into modular sub-layers in ./ordersCrudModules/.
  */
-const LAB_READ_AUTH = {
+export const LAB_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
 } as const;
@@ -64,18 +64,19 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		path: "/api/clinical/lab-orders",
 		permission: LAB_READ_PERMISSION,
 		authOptions: LAB_READ_AUTH,
-		handler: async ({ request, reply }) => getLabOrdersHandler(request, reply),
+		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) =>
+			getLabOrdersHandler(request, reply, { organizationId, runReadTx, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/lab/orders",
 		permission: LAB_READ_PERMISSION,
 		authOptions: LAB_READ_AUTH,
-		handler: async ({ request, reply }) => getLabOrdersHandler(request, reply),
+		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) =>
+			getLabOrdersHandler(request, reply, { organizationId, runReadTx, runWriteTx }),
 	});
 
 	// POST: Create lab order (канонический эндпоинт + экспресс-алиас)
-	// Контекст: withTenantWriteCtx (organizationId), Idempotency-Key (UUIDv7, RFC 9562)
 	const createSchema = {
 		headers: {
 			type: "object",
@@ -88,7 +89,8 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		permission: LAB_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		schema: createSchema,
-		handler: async ({ request, reply }) => createLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			createLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -96,7 +98,8 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		permission: LAB_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		schema: createSchema,
-		handler: async ({ request, reply }) => createLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			createLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 
 	// GET: Express Presets
@@ -105,11 +108,11 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		path: "/api/clinical/dental-lab/presets",
 		permission: LAB_READ_PERMISSION,
 		authOptions: LAB_READ_AUTH,
-		handler: async ({ request, reply }) => handleGetExpressPresets(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleGetExpressPresets(request, reply, organizationId),
 	});
 
 	// PUT: Update lab order & status transitions
-	// Контекст: withTenantWriteCtx (organizationId), атомарная транзакция db.transaction (tx), Idempotency-Key
 	const updateSchema = {
 		headers: {
 			type: "object",
@@ -122,7 +125,8 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		permission: LAB_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		schema: updateSchema,
-		handler: async ({ request, reply }) => putLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			putLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
@@ -130,11 +134,11 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		permission: LAB_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		schema: updateSchema,
-		handler: async ({ request, reply }) => putLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			putLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 
 	// DELETE: Remove draft or cancelled order
-	// Контекст: withTenantWriteCtx (organizationId), каскадная db.transaction (tx) очистка items/events, Idempotency-Key
 	const deleteSchema = {
 		headers: {
 			type: "object",
@@ -147,7 +151,8 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		permission: LAB_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		schema: deleteSchema,
-		handler: async ({ request, reply }) => deleteLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			deleteLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "DELETE",
@@ -155,7 +160,8 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		permission: LAB_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		schema: deleteSchema,
-		handler: async ({ request, reply }) => deleteLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			deleteLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 }
 

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, or, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { CommunicationChannelCode } from "../../../services/communications/channelRouter.js";
@@ -20,6 +21,7 @@ export async function processSendMessage(
 	orgId: string,
 	patientId: string,
 	data: SendMessageBody,
+	runWriteTx?: TenantTxRunner,
 ) {
 	const { message, channel: resolvedChannel, idempotencyKey, sanitize } = data;
 
@@ -79,7 +81,9 @@ export async function processSendMessage(
 	let failedEvent: typeof communicationEvents.$inferSelect | undefined;
 	let recipientFailedEvent: typeof communicationEvents.$inferSelect | undefined;
 
-	await withTenantCtx(orgId, async (tx) => {
+	const writeTx: TenantTxRunner =
+		runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+	await writeTx(async (tx) => {
 		const lockKey = `${orgId}:${patientId}:${resolvedChannel}`;
 		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
 

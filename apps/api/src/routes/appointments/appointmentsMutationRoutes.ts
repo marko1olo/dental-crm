@@ -774,7 +774,8 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		path: "/api/appointments/next-free-slots",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ request, reply }) => handleGetNextFreeSlots(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleGetNextFreeSlots(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "GET",

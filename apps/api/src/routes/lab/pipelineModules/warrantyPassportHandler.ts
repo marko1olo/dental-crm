@@ -10,7 +10,7 @@ import {
 } from "@dental/shared";
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	inventoryItems,
@@ -26,6 +26,7 @@ import {
 import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 
 function formatLocalDateToYmd(
@@ -38,9 +39,20 @@ function formatLocalDateToYmd(
 	return formatDateKeyInTimeZone(d, timeZone);
 }
 
-export async function handleGetWarrantyPassport(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "lab orders passport read");
-	if (!orgId) return;
+export async function handleGetWarrantyPassport(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const rawRole = (identity.role ?? request.user?.role ?? "").trim().toLowerCase();
@@ -77,8 +89,11 @@ export async function handleGetWarrantyPassport(request: FastifyRequest, reply: 
 		});
 	}
 
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+
 	try {
-		const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+		const txResult = await writeTx(async (tx) => {
 			const resolvedClinicTimeZone = resolveValidIanaTimeZone(
 				await clinicTimeZone(orgId, tx),
 			);

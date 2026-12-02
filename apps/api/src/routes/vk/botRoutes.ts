@@ -1,13 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteVkBotConfigs } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { VkApiClient } from "../../services/bots/VkApiClient.js";
 import { resolveDecryptedWebhookSecret } from "../../services/bots/webhookSecretAndReplay.js";
 import { connectBotSchema, testVkMessageSchema, verifyBotSchema } from "./schemas.js";
+
+const VK_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 export function registerVkBotRoutes(server: FastifyInstance): void {
 	/**
@@ -17,12 +20,10 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "GET",
 		path: "/api/vk/bot/settings",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk bot settings read");
-			if (!orgId) return;
-
-			const config = await withTenantReadCtx(orgId, async (tx) => {
+		permission: { anyOf: ["settings.read", "communications.read"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
+			const config = await runReadTx(async (tx) => {
 				const [cfg] = await tx
 					.select()
 					.from(denteVkBotConfigs)
@@ -91,11 +92,9 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/vk/bot/connect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk bot connect");
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx, runWriteTx }) => {
 			const parsed = connectBotSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -108,7 +107,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 
 			let effectiveGroupToken = groupToken;
 			if (groupToken === "KEEP_EXISTING") {
-				const existingCfg = await withTenantReadCtx(orgId, async (tx) => {
+				const existingCfg = await runReadTx(async (tx) => {
 					const [record] = await tx
 						.select({
 							groupToken: denteVkBotConfigs.groupToken,
@@ -154,7 +153,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 			const effectiveConfirmationCode =
 				confirmationCode?.trim() || VkApiClient.generateConfirmationCode();
 
-			await withTenantWriteCtx(orgId, async (tx) => {
+			await runWriteTx(async (tx) => {
 				const [existing] = await tx
 					.select({ id: denteVkBotConfigs.id })
 					.from(denteVkBotConfigs)
@@ -216,11 +215,9 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/vk/bot/verify",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk bot verify");
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
 			const parsed = verifyBotSchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -235,7 +232,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 			let groupToken = parsed.data.groupToken;
 
 			if (!groupId || !groupToken || groupToken === "KEEP_EXISTING") {
-				const cfg = await withTenantReadCtx(orgId, async (tx) => {
+				const cfg = await runReadTx(async (tx) => {
 					const [record] = await tx
 						.select()
 						.from(denteVkBotConfigs)
@@ -244,7 +241,8 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 					return record || null;
 				});
 
-				if (!cfg || !cfg.groupId || (!cfg.groupToken && !cfg.tokenSecretRef)) {
+				const storedEncrypted = cfg ? cfg.tokenSecretRef || cfg.groupToken : null;
+				if (!cfg || !cfg.groupId || !storedEncrypted) {
 					return reply.code(400).send({
 						error: "VkNotConfigured",
 						message: "Сообщество ВКонтакте ещё не настроено. Укажите ID и токен для проверки.",
@@ -252,7 +250,6 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				}
 
 				groupId = groupId || cfg.groupId;
-				const storedEncrypted = (cfg.tokenSecretRef || cfg.groupToken) as string;
 				const resolved = resolveDecryptedWebhookSecret(storedEncrypted, orgId, request.log);
 				if (!resolved) {
 					return reply.code(400).send({
@@ -287,11 +284,9 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/vk/bot/test-message",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk bot test message");
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
 			const parsed = testVkMessageSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -300,7 +295,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				});
 			}
 
-			const cfg = await withTenantReadCtx(orgId, async (tx) => {
+			const cfg = await runReadTx(async (tx) => {
 				const [record] = await tx
 					.select()
 					.from(denteVkBotConfigs)
@@ -309,14 +304,14 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				return record || null;
 			});
 
-			if (!cfg || (!cfg.groupToken && !cfg.tokenSecretRef)) {
+			const storedEncrypted = cfg ? cfg.tokenSecretRef || cfg.groupToken : null;
+			if (!cfg || !storedEncrypted) {
 				return reply.code(400).send({
 					error: "VkNotConfigured",
 					message: "Сообщество ВКонтакте не настроено: сначала сохраните токен доступа.",
 				});
 			}
 
-			const storedEncrypted = (cfg.tokenSecretRef || cfg.groupToken) as string;
 			const groupToken = resolveDecryptedWebhookSecret(storedEncrypted, orgId, request.log);
 			if (!groupToken) {
 				return reply.code(400).send({
@@ -354,12 +349,10 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/vk/bot/disconnect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "vk bot disconnect");
-			if (!orgId) return;
-
-			await withTenantWriteCtx(orgId, async (tx) => {
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: VK_AUTH,
+		handler: async ({ organizationId: orgId, reply, runWriteTx }) => {
+			await runWriteTx(async (tx) => {
 				await tx
 					.update(denteVkBotConfigs)
 					.set({

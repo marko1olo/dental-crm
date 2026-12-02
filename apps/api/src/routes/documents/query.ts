@@ -7,18 +7,15 @@ import {
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
 import { getDocumentById } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { generatedDocuments } from "../../db/schema.js";
-import {
-	getRequestIdentity,
-	requireOrganizationId,
-} from "../../security/identity.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { apiError, toPublicGeneratedDocument } from "./shared.js";
 
@@ -106,23 +103,28 @@ export function isReceptionistAllowedPrimaryDoc(
 }
 
 export async function registerQuery(app: FastifyInstance) {
+	const queryAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+
 	// 1. GET /api/documents — список документов с защитой врачебной тайны (152-ФЗ / 323-ФЗ)
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/documents",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const portalPatient = await extractPortalPatient(request);
-			if (!portalPatient) {
-				if (!(await requireClinicalReadAccess(request, reply, "documents list"))) {
-					return reply;
-				}
+			let orgId = portalPatient?.organizationId;
+			if (!orgId) {
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					{ anyOf: ["clinical.read", "patients.read"] },
+					queryAuthOptions,
+				);
+				if (!principal) return reply;
+				orgId = principal.organizationId;
 			}
-
-			const orgId = portalPatient
-				? portalPatient.organizationId
-				: requireOrganizationId(request, reply);
-			if (!orgId) return reply;
 
 			const queryParsed = documentListQuerySchema.safeParse(request.query ?? {});
 			if (!queryParsed.success) {
@@ -247,22 +249,22 @@ export async function registerQuery(app: FastifyInstance) {
 	});
 
 	// 2. GET /api/documents/:id — получение документа по идентификатору
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/documents/:id",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const portalPatient = await extractPortalPatient(request);
-			if (!portalPatient) {
-				if (!(await requireClinicalReadAccess(request, reply, "document read"))) {
-					return reply;
-				}
+			let orgId = portalPatient?.organizationId;
+			if (!orgId) {
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					{ anyOf: ["clinical.read", "patients.read"] },
+					queryAuthOptions,
+				);
+				if (!principal) return reply;
+				orgId = principal.organizationId;
 			}
-
-			const orgId = portalPatient
-				? portalPatient.organizationId
-				: requireOrganizationId(request, reply);
-			if (!orgId) return reply;
 
 			const paramsParsed = documentIdParamsSchema.safeParse(request.params);
 			if (!paramsParsed.success) {
@@ -355,14 +357,9 @@ export async function registerQuery(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/documents/templates",
-		permission: "public",
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: queryAuthOptions,
 		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "document templates list"))) {
-				return reply;
-			}
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
 			const identity = getRequestIdentity(request);
 			const access = evaluateClinicalAccess(identity.role, {
 				clinicalRole: identity.clinicalRole ?? null,
@@ -406,14 +403,9 @@ export async function registerQuery(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/documents/templates/:kind",
-		permission: "public",
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: queryAuthOptions,
 		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "document template read"))) {
-				return reply;
-			}
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
 			const paramsParsed = documentTemplateKindParamsSchema.safeParse(request.params);
 			if (!paramsParsed.success) {
 				return reply.code(404).send(apiError("Шаблон документа не найден"));

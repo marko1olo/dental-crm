@@ -1,9 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationAccess, resolveOrganizationId } from "../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import type { StreamRouteContext } from "../../../core/routeFactories.js";
 import { visitDiaries } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import {
 	isCertifiedUkepSignature,
 	resolveSignatureForStorage,
@@ -11,7 +8,6 @@ import {
 } from "../../../services/clinical/DiarySigningCeremonyService.js";
 import {
 	DIARY_ALREADY_LOCKED_CANONICAL_MESSAGE,
-	DIARY_CLINIC_UNKNOWN_SIGN_MESSAGE,
 	DIARY_SIGNING_ROLE_MESSAGE,
 	diaryIdParamsSchema,
 	diaryLockBodySchema,
@@ -20,8 +16,13 @@ import {
 import { executeReattachCeremony, lockedAtIsoFrom } from "./diaryReattachCeremony.js";
 import { handleDiarySigningError } from "./handleSigningError.js";
 
-export async function handleDiaryLockPost(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-	if (!(await requireClinicalMutationAccess(req, reply, "lock diary"))) return;
+export async function handleDiaryLockPost({
+	organizationId: orgId,
+	principal,
+	request: req,
+	reply,
+	runWriteTx,
+}: StreamRouteContext): Promise<void> {
 	const parsedIdParams = diaryIdParamsSchema.safeParse(req.params);
 	if (!parsedIdParams.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Идентификатор дневника в адресе должен быть UUID (id)." });
@@ -32,28 +33,15 @@ export async function handleDiaryLockPost(req: FastifyRequest, reply: FastifyRep
 		return reply.code(400).send({ error: "ValidationError", message: "Тело запроса подписания дневника должно быть JSON-объектом." });
 	}
 	const pkcs7Signature = typeof parsedLockBody.data.pkcs7Signature === "string" ? parsedLockBody.data.pkcs7Signature : undefined;
-	const identity = getRequestIdentity(req);
-	const userId: string | null = identity.userId ?? req.user?.id ?? null;
-	const role: string = identity.role ?? req.user?.role ?? "assistant";
+	const userId: string | null = principal.userId ?? null;
+	const role: string = principal.role ?? "assistant";
 
 	if (!isDoctorOrClinicalSigner(role)) {
 		return reply.code(403).send({ error: "OnlyDoctorsCanLock", message: DIARY_SIGNING_ROLE_MESSAGE });
 	}
 
-	const orgId = await resolveOrganizationId(req);
-	if (!orgId) {
-		return reply.code(403).send({ error: "OrgRequired", message: DIARY_CLINIC_UNKNOWN_SIGN_MESSAGE });
-	}
-	if (!identity.verified) {
-		return reply.code(401).send({
-			error: "UnverifiedOrganizationCannotMutate",
-			message:
-				"Заголовок x-organization-id не подтверждён подписанным токеном клиники.",
-		});
-	}
-
 	try {
-		const outcome = await withTenantWriteCtx(orgId, async (tx) => {
+		const outcome = await runWriteTx(async (tx) => {
 			const [existing] = await tx
 				.select()
 				.from(visitDiaries)

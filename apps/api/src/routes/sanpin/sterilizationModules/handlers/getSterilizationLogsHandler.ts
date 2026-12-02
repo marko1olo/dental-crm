@@ -6,23 +6,19 @@
  */
 
 import { and, desc, eq, gte, sql } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantReadCtx, type TenantDb } from "../../../../db/rls.js";
+import type { FastifyRequest } from "fastify";
+import type { TenantDb } from "../../../../db/rls.js";
 import { sterilizationLogs, users } from "../../../../db/schema.js";
 
-export async function handleGetSterilizationLogs(
-	req: FastifyRequest,
-	reply: FastifyReply,
-	externalTx?: TenantDb,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sterilization read",
-	);
-	if (!organizationId) return;
-
+export async function handleGetSterilizationLogs({
+	tx,
+	organizationId,
+	request: req,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+	request: FastifyRequest;
+}) {
 	const rawQuery =
 		typeof req.query === "object" && req.query !== null ? req.query : {};
 	const period =
@@ -62,46 +58,43 @@ export async function handleGetSterilizationLogs(
 		conditions.push(eq(sterilizationLogs.autoclaveId, autoclaveId));
 	}
 
-	const runQuery = (tx: TenantDb) =>
-		tx
-			.select({
-				id: sterilizationLogs.id,
-				organizationId: sterilizationLogs.organizationId,
-				deviceName: sterilizationLogs.deviceName,
-				autoclaveId: sterilizationLogs.autoclaveId,
-				serialNumber: sterilizationLogs.autoclaveId,
-				cycleNumber: sterilizationLogs.cycleNumber,
-				temperatureCelsius: sterilizationLogs.temperatureCelsius,
-				pressureBar: sterilizationLogs.pressureBar,
-				itemsDescription: sql<string>`coalesce(nullif(split_part(${sterilizationLogs.itemsDescription}, ' | ', 1), ''), ${sterilizationLogs.itemsDescription})`,
-				operatorId: sterilizationLogs.operatorId,
-				operatorName: sql<string>`coalesce(${users.fullName}, 'Медсестра ЦСО')`,
-				barcode: sterilizationLogs.barcode,
-				status: sterilizationLogs.status,
-				passedIndicator: sterilizationLogs.passedIndicator,
-				packagingType: sterilizationLogs.packagingType,
-				expiresAt: sterilizationLogs.expiresAt,
-				indicatorType: sterilizationLogs.indicatorType,
-				cycleMode: sterilizationLogs.cycleMode,
-				temperatureSet: sterilizationLogs.temperatureSet,
-				pressureSet: sterilizationLogs.pressureSet,
-				durationMin: sterilizationLogs.durationMin,
-				notes: sql<string | null>`case when position(' | ' in coalesce(${sterilizationLogs.itemsDescription}, '')) > 0 then substring(${sterilizationLogs.itemsDescription} from position(' | ' in ${sterilizationLogs.itemsDescription}) + 3) else null end`,
-				timestamp: sterilizationLogs.timestamp,
-				createdAt: sterilizationLogs.createdAt,
-			})
-			.from(sterilizationLogs)
-			.leftJoin(
-				users,
-				and(
-					eq(users.id, sterilizationLogs.operatorId),
-					eq(users.organizationId, organizationId),
-				),
-			)
-			.where(and(...conditions))
-			.orderBy(desc(sterilizationLogs.timestamp));
-
-	const logs = externalTx ? await runQuery(externalTx) : await withTenantReadCtx(organizationId, runQuery);
+	const logs = await tx
+		.select({
+			id: sterilizationLogs.id,
+			organizationId: sterilizationLogs.organizationId,
+			deviceName: sterilizationLogs.deviceName,
+			autoclaveId: sterilizationLogs.autoclaveId,
+			serialNumber: sterilizationLogs.autoclaveId,
+			cycleNumber: sterilizationLogs.cycleNumber,
+			temperatureCelsius: sterilizationLogs.temperatureCelsius,
+			pressureBar: sterilizationLogs.pressureBar,
+			itemsDescription: sql<string>`coalesce(nullif(split_part(${sterilizationLogs.itemsDescription}, ' | ', 1), ''), ${sterilizationLogs.itemsDescription})`,
+			operatorId: sterilizationLogs.operatorId,
+			operatorName: sql<string>`coalesce(${users.fullName}, 'Медсестра ЦСО')`,
+			barcode: sterilizationLogs.barcode,
+			status: sterilizationLogs.status,
+			passedIndicator: sterilizationLogs.passedIndicator,
+			packagingType: sterilizationLogs.packagingType,
+			expiresAt: sterilizationLogs.expiresAt,
+			indicatorType: sterilizationLogs.indicatorType,
+			cycleMode: sterilizationLogs.cycleMode,
+			temperatureSet: sterilizationLogs.temperatureSet,
+			pressureSet: sterilizationLogs.pressureSet,
+			durationMin: sterilizationLogs.durationMin,
+			notes: sql<string | null>`case when position(' | ' in coalesce(${sterilizationLogs.itemsDescription}, '')) > 0 then substring(${sterilizationLogs.itemsDescription} from position(' | ' in ${sterilizationLogs.itemsDescription}) + 3) else null end`,
+			timestamp: sterilizationLogs.timestamp,
+			createdAt: sterilizationLogs.createdAt,
+		})
+		.from(sterilizationLogs)
+		.leftJoin(
+			users,
+			and(
+				eq(users.id, sterilizationLogs.operatorId),
+				eq(users.organizationId, organizationId),
+			),
+		)
+		.where(and(...conditions))
+		.orderBy(desc(sterilizationLogs.timestamp));
 
 	if (search && search.trim()) {
 		const q = search.trim().toLowerCase();
@@ -117,15 +110,4 @@ export async function handleGetSterilizationLogs(
 	return logs;
 }
 
-export async function handleGetSanpinCycles(
-	req: FastifyRequest<{
-		Querystring: {
-			period?: "day" | "week" | "month" | "all";
-			autoclaveId?: string;
-			search?: string;
-		};
-	}>,
-	reply: FastifyReply,
-) {
-	return handleGetSterilizationLogs(req, reply);
-}
+export const handleGetSanpinCycles = handleGetSterilizationLogs;

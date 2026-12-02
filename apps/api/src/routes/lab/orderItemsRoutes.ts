@@ -2,96 +2,74 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
 import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+	defineStreamRoute,
+	defineTenantQuery,
+	type TenantTxRunner,
+} from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import { labItems, labOrders } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { createLabItemSchema, updateLabItemSchema } from "./types.js";
 import {
 	deleteLabItemTx,
 	insertLabItemTx,
 	updateLabItemTx,
 } from "./orderItemsCrud.js";
+import { LAB_READ_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 
-function readRouteParam(request: FastifyRequest, key: string): string {
-	if (typeof request.params !== "object" || request.params === null) return "";
-	const record = request.params as Record<string, unknown>;
-	return typeof record[key] === "string" ? record[key] : "";
+function readRouteParam(rawParams: unknown, key: string): string {
+	if (typeof rawParams !== "object" || rawParams === null) return "";
+	const value = Reflect.get(rawParams, key);
+	return typeof value === "string" ? value : "";
 }
+
+const LAB_ITEMS_READ_PERMISSION = labClinicalPermission("clinical.lab_order.read");
+const LAB_ITEMS_WRITE_PERMISSION = labClinicalPermission("clinical.lab_order.write");
 
 export async function registerOrderItemsRoutes(app: FastifyInstance) {
 	// ─── Multi-Unit Restoration Items CRUD ───────────────────────────────────
 
-	const getOrderItemsHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return reply;
+	const getOrderItemsHandler = async (
+		orgId: string,
+		tx: TenantDb,
+		rawParams: unknown,
+		reply: FastifyReply,
+	) => {
+		const labOrderId = readRouteParam(rawParams, "id");
 
-		// 152-ФЗ / 323-ФЗ: Единицы протезирования ЗТЛ содержат формулу зубов и параметры препарирования (врачебная тайна)
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.lab_order.read",
-				role: staffRole,
-				message: `Отказ в доступе к единицам протезирования ЗТЛ: ${evalAccess.reason}`,
-			});
-		}
-
-		const labOrderId = readRouteParam(request, "id");
-
-		const items = await withTenantReadCtx(orgId, async (tx) => {
-			return tx
-				.select()
-				.from(labItems)
-				.where(and(eq(labItems.organizationId, orgId), eq(labItems.labOrderId, labOrderId)))
-				.orderBy(labItems.toothFdi);
-		});
+		const items = await tx
+			.select()
+			.from(labItems)
+			.where(and(eq(labItems.organizationId, orgId), eq(labItems.labOrderId, labOrderId)))
+			.orderBy(labItems.toothFdi);
 
 		return reply.send({ items });
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/lab-orders/:id/items",
-		permission: "public",
-		handler: async ({ request, reply }) => getOrderItemsHandler(request, reply),
+		permission: LAB_ITEMS_READ_PERMISSION,
+		authOptions: LAB_READ_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) =>
+			getOrderItemsHandler(organizationId, tx, request.params, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/lab/orders/:id/items",
-		permission: "public",
-		handler: async ({ request, reply }) => getOrderItemsHandler(request, reply),
+		permission: LAB_ITEMS_READ_PERMISSION,
+		authOptions: LAB_READ_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) =>
+			getOrderItemsHandler(organizationId, tx, request.params, reply),
 	});
 
 	// ─── POST /items: Добавление позиции с неделимой транзакцией и пересчетом родителя (SEV-1 / Мандат 8bo) ───
 
-	const postOrderItemHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"lab order item add",
-		);
-		if (reply.sent || !orgId) return reply;
-
-		// 152-ФЗ / 323-ФЗ: Добавление единиц протезирования ЗТЛ разрешено только клиническому персоналу
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.lab_order.write",
-				role: staffRole,
-				message: `Отказ в добавлении единицы протезирования ЗТЛ: ${evalAccess.reason}`,
-			});
-		}
-
+	const postOrderItemHandler = async (
+		orgId: string,
+		runWriteTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const rawIdempotencyKey =
 			(request.headers?.["idempotency-key"] as string | undefined) ??
 			(request.headers?.["x-idempotency-key"] as string | undefined) ??
@@ -120,10 +98,10 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const labOrderId = readRouteParam(request, "id");
+		const labOrderId = readRouteParam(request.params, "id");
 		const body = parsed.data;
 
-		const result = await withTenantWriteCtx(orgId, async (tx) => {
+		const result = await runWriteTx(async (tx) => {
 			const [order] = await tx
 				.select({ id: labOrders.id })
 				.from(labOrders)
@@ -163,43 +141,30 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/:id/items",
-		permission: "public",
+		permission: LAB_ITEMS_WRITE_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: postItemSchema,
-		handler: async ({ request, reply }) => postOrderItemHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			postOrderItemHandler(organizationId, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/items",
-		permission: "public",
+		permission: LAB_ITEMS_WRITE_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: postItemSchema,
-		handler: async ({ request, reply }) => postOrderItemHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			postOrderItemHandler(organizationId, runWriteTx, request, reply),
 	});
 
 	// ─── PUT /items/:itemId: Обновление позиции с неделимой транзакцией и пересчетом родителя (SEV-3 / Мандат 8bo) ───
 
 	const putOrderItemHandler = async (
+		orgId: string,
+		runWriteTx: TenantTxRunner,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"lab order item update",
-		);
-		if (reply.sent || !orgId) return reply;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.lab_order.write",
-				role: staffRole,
-				message: `Отказ в обновлении единицы протезирования ЗТЛ: ${evalAccess.reason}`,
-			});
-		}
-
 		const rawIdempotencyKey =
 			(request.headers?.["idempotency-key"] as string | undefined) ??
 			(request.headers?.["x-idempotency-key"] as string | undefined) ??
@@ -228,11 +193,11 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const labOrderId = readRouteParam(request, "id");
-		const itemId = readRouteParam(request, "itemId");
+		const labOrderId = readRouteParam(request.params, "id");
+		const itemId = readRouteParam(request.params, "itemId");
 		const body = parsed.data;
 
-		const result = await withTenantWriteCtx(orgId, async (tx) => {
+		const result = await runWriteTx(async (tx) => {
 			const [order] = await tx
 				.select({ id: labOrders.id })
 				.from(labOrders)
@@ -277,43 +242,30 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/clinical/lab-orders/:id/items/:itemId",
-		permission: "public",
+		permission: LAB_ITEMS_WRITE_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: putItemSchema,
-		handler: async ({ request, reply }) => putOrderItemHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			putOrderItemHandler(organizationId, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/lab/orders/:id/items/:itemId",
-		permission: "public",
+		permission: LAB_ITEMS_WRITE_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: putItemSchema,
-		handler: async ({ request, reply }) => putOrderItemHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			putOrderItemHandler(organizationId, runWriteTx, request, reply),
 	});
 
 	// ─── DELETE /items/:itemId: Удаление позиции с неделимой транзакцией и пересчетом родителя (SEV-3 / Мандат 8bo) ───
 
 	const deleteOrderItemHandler = async (
+		orgId: string,
+		runWriteTx: TenantTxRunner,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"lab order item delete",
-		);
-		if (reply.sent || !orgId) return reply;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.lab_order.write",
-				role: staffRole,
-				message: `Отказ в удалении единицы протезирования ЗТЛ: ${evalAccess.reason}`,
-			});
-		}
-
 		const rawIdempotencyKey =
 			(request.headers?.["idempotency-key"] as string | undefined) ??
 			(request.headers?.["x-idempotency-key"] as string | undefined) ??
@@ -330,10 +282,10 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		}
 		reply.header("Idempotency-Key", idempotencyKey);
 
-		const labOrderId = readRouteParam(request, "id");
-		const itemId = readRouteParam(request, "itemId");
+		const labOrderId = readRouteParam(request.params, "id");
+		const itemId = readRouteParam(request.params, "itemId");
 
-		const result = await withTenantWriteCtx(orgId, async (tx) => {
+		const result = await runWriteTx(async (tx) => {
 			const [order] = await tx
 				.select({ id: labOrders.id })
 				.from(labOrders)
@@ -378,15 +330,19 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/clinical/lab-orders/:id/items/:itemId",
-		permission: "public",
+		permission: LAB_ITEMS_WRITE_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: deleteItemSchema,
-		handler: async ({ request, reply }) => deleteOrderItemHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			deleteOrderItemHandler(organizationId, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/lab/orders/:id/items/:itemId",
-		permission: "public",
+		permission: LAB_ITEMS_WRITE_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: deleteItemSchema,
-		handler: async ({ request, reply }) => deleteOrderItemHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			deleteOrderItemHandler(organizationId, runWriteTx, request, reply),
 	});
 }

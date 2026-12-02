@@ -8,7 +8,7 @@ import { onTenantTxCommit } from "../../db/rls.js";
 import { crmLeads, crmLeadStageHistory } from "../../db/schema.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../services/websocketBroker.js";
-import { leadSchema, patchLeadSchema } from "./types.js";
+import { leadSchema, patchLeadSchema, serializeLeadRow } from "./types.js";
 
 function buildLeadUpdatePayload(
 	data: z.infer<typeof patchLeadSchema>,
@@ -104,16 +104,17 @@ async function applyLeadUpdate(params: {
 		.returning();
 
 	if (!lead) return reply.code(404).send({ error: "LeadNotFound" });
+	const serializedLead = serializeLeadRow(lead);
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, {
 			type: "LEAD_UPDATED",
-			payload: lead,
+			payload: serializedLead,
 		});
 	});
 	if (idempotencyKey) {
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
-	return lead;
+	return serializedLead;
 }
 
 function rejectMalformedIdempotencyHeader(

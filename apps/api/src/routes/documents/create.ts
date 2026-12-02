@@ -1,6 +1,5 @@
 import { createDocumentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { requireClinicalMutationAccess } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import { getTreatmentPlanItemsForPatient } from "../../db/clinicalQuery.js";
@@ -9,7 +8,6 @@ import {
 	getDocumentsByPatientId,
 } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { getVisitByIdInDb } from "../../db/visitsQuery.js";
 import {
 	paidAmountRubForDocument,
@@ -19,10 +17,6 @@ import {
 	taxPaymentSelectionErrorForDocument,
 	validateDocumentCreation,
 } from "../../documents/guards.js";
-import {
-	getRequestIdentity,
-	requireOrganizationId,
-} from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
 	repairMojibakeDeep,
@@ -39,16 +33,14 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalMutationAccess(request, reply, "document create"))
-			)
-				return reply;
-
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			// 152-ФЗ / 323-ФЗ: Создание медицинских документов запрещено маркетологам
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+			const staffRole = principal?.role ?? request.user?.role ?? null;
 			if (staffRole === "marketer" || staffRole === "marketing") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
@@ -85,16 +77,13 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
 			const {
 				patient,
 				visit,
 				patientPayments,
 				patientPlanItems,
 				patientDocuments,
-			} = await withTenantReadCtx(orgId, async () => {
+			} = await runReadTx(async () => {
 				const p = await getPatientByIdFromDb(orgId, input.patientId);
 				const v = input.visitId
 					? await getVisitByIdInDb(orgId, input.visitId)
@@ -168,7 +157,7 @@ export async function register(app: FastifyInstance) {
 				return reply.code(validation.statusCode).send(apiError(validation.error));
 			}
 
-			const document = await withTenantWriteCtx(orgId, () =>
+			const document = await runWriteTx(() =>
 				createGeneratedDocumentInDb(orgId, validation.input),
 			);
 			return reply.code(201).send(toPublicGeneratedDocument(document));

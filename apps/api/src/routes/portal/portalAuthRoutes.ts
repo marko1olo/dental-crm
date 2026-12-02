@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { requireAuthTokenSecret } from "../../accessGuard.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withSuperuserBypass, withTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { readSmsCredentialsFromEnv } from "../../smsTransport.js";
 import {
 	hashCredential,
@@ -493,7 +493,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 							kind: PORTAL_TOKEN_KIND,
 							jti: randomUUID(),
 						},
-						requireAuthTokenSecret(),
+						authTokenSecret(),
 						PORTAL_TOKEN_TTL_SECONDS,
 					);
 					return { success: true, token, patientId: matchedExisting.id, isNewPatient: false };
@@ -528,7 +528,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 						kind: PORTAL_TOKEN_KIND,
 						jti: randomUUID(),
 					},
-					requireAuthTokenSecret(),
+					authTokenSecret(),
 					PORTAL_TOKEN_TTL_SECONDS,
 				);
 
@@ -624,7 +624,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 					kind: PORTAL_TOKEN_KIND,
 					jti: randomUUID(),
 				},
-				requireAuthTokenSecret(),
+				authTokenSecret(),
 				PORTAL_TOKEN_TTL_SECONDS,
 			);
 
@@ -657,7 +657,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 				return { error: "SessionRevoked", message: "Сессия уже завершена." };
 			}
 
-			const payload = verifyToken(token, requireAuthTokenSecret());
+			const payload = verifyToken(token, authTokenSecret());
 			if (
 				!payload ||
 				payload.kind !== PORTAL_TOKEN_KIND ||

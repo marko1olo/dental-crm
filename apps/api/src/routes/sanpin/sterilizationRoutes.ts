@@ -66,7 +66,8 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		path: "/api/sanpin/sterilization",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: async ({ tx, request, reply }) => handleGetSterilizationLogs(request, reply, tx),
+		handler: ({ tx, organizationId, request }) =>
+			handleGetSterilizationLogs({ tx, organizationId, request }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -74,14 +75,15 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleCreateSterilizationLog(request, reply),
+		handler: handleCreateSterilizationLog,
 	});
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sanpin/autoclave/cycles",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: async ({ tx, request, reply }) => handleGetSterilizationLogs(request, reply, tx),
+		handler: ({ tx, organizationId, request }) =>
+			handleGetSterilizationLogs({ tx, organizationId, request }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -89,14 +91,15 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleCreateSterilizationLog(request, reply),
+		handler: handleCreateSterilizationLog,
 	});
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sterilization/cycles",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: async ({ tx, request, reply }) => handleGetSterilizationLogs(request, reply, tx),
+		handler: ({ tx, organizationId, request }) =>
+			handleGetSterilizationLogs({ tx, organizationId, request }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -104,14 +107,15 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleCreateSterilizationLog(request, reply),
+		handler: handleCreateSterilizationLog,
 	});
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sanpin/sterilization/cycles",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: async ({ tx, request, reply }) => handleGetSterilizationLogs(request, reply, tx),
+		handler: ({ tx, organizationId, request }) =>
+			handleGetSterilizationLogs({ tx, organizationId, request }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -119,7 +123,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleCreateSterilizationLog(request, reply),
+		handler: handleCreateSterilizationLog,
 	});
 
 	// Запуск партии автоклава (134°C / 2.15 бар или 121°C / 1.15 бар) — канонический роут и алиасы
@@ -129,7 +133,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleQuickNormCycle(request, reply),
+		handler: handleQuickNormCycle,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -137,7 +141,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleQuickNormCycle(request, reply),
+		handler: handleQuickNormCycle,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -145,7 +149,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleQuickNormCycle(request, reply),
+		handler: handleQuickNormCycle,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -153,7 +157,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleQuickNormCycle(request, reply),
+		handler: handleQuickNormCycle,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -161,7 +165,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleSterilizationShiftBatch(request, reply),
+		handler: handleSterilizationShiftBatch,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -169,7 +173,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleSterilizationShiftBatch(request, reply),
+		handler: handleSterilizationShiftBatch,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -177,7 +181,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleSterilizationShiftBatch(request, reply),
+		handler: handleSterilizationShiftBatch,
 	});
 
 	// Контроль качества предстерилизационной очистки (азопирам, фенолфталеин)
@@ -186,7 +190,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		path: "/api/sanpin/sterilization/pso-tests",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: async ({ tx, request, reply }) => handleGetPsoTests(request, reply, tx),
+		handler: ({ tx, organizationId }) => handleGetPsoTests({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -194,7 +198,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleCreatePsoTest(request, reply),
+		handler: handleCreatePsoTest,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -202,7 +206,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePsoQuickNorm(request, reply),
+		handler: handlePsoQuickNorm,
 	});
 
 	// Ежедневный контроль автоклавов (Bowie-Dick, Вакуум-тест)
@@ -211,7 +215,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		path: "/api/sanpin/sterilization/daily-tests",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: async ({ tx, request, reply }) => handleGetDailyTests(request, reply, tx),
+		handler: ({ tx, organizationId }) => handleGetDailyTests({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -219,7 +223,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleCreateDailyTest(request, reply),
+		handler: handleCreateDailyTest,
 	});
 
 	// Парк стерилизаторов и автоклавов (оборудование ЦСО)
@@ -228,7 +232,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		path: "/api/sanpin/sterilization/equipments",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: async ({ request, reply }) => handleGetSterilizerEquipments(request, reply),
+		handler: handleGetSterilizerEquipments,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -236,7 +240,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleCreateSterilizerEquipment(request, reply),
+		handler: handleCreateSterilizerEquipment,
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
@@ -244,7 +248,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleUpdateSterilizerEquipment(request, reply),
+		handler: handleUpdateSterilizerEquipment,
 	});
 	defineStreamRoute(app, {
 		method: "DELETE",
@@ -252,7 +256,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleDeleteSterilizerEquipment(request, reply),
+		handler: handleDeleteSterilizerEquipment,
 	});
 
 	// Сканирование, привязка крафт-пакетов и маркировка штрихкодами
@@ -262,7 +266,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleScanSterilization(request, reply),
+		handler: handleScanSterilization,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -270,7 +274,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleSterilizationLink(request, reply),
+		handler: handleSterilizationLink,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -278,7 +282,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleGenerateBarcode(request, reply),
+		handler: handleGenerateBarcode,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -286,7 +290,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleUnsealKraftPackage(request, reply),
+		handler: handleUnsealKraftPackage,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -294,7 +298,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleScanSterilization(request, reply),
+		handler: handleScanSterilization,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -302,7 +306,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleSterilizationLink(request, reply),
+		handler: handleSterilizationLink,
 	});
 }
 

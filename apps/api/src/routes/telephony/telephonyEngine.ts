@@ -1,5 +1,5 @@
 import { eq, ilike, or, sql } from "drizzle-orm";
-import { namedDevelopmentModeActive } from "../../accessGuard.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { withSuperuserBypass } from "../../db/rls.js";
 import { clinics, organizations } from "../../db/schema.js";
 import {

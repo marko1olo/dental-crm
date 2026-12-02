@@ -3,11 +3,8 @@ import {
 	type ColumnMappingConfig,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
 import { getServiceCatalogForOrganization } from "../../db/pricelistQuery.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import { resolveSpreadsheetRowsAndSheets } from "./spreadsheetImport.js";
 import { pricelistParseFileSchema } from "./types.js";
 
@@ -18,22 +15,9 @@ import { pricelistParseFileSchema } from "./types.js";
 export async function handleParseFile(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (
-		!(await requireClinicalReadAccess(
-			request,
-			reply,
-			"pricelist parse file",
-		))
-	) {
-		return;
-	}
-
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"pricelist parse file",
-	);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const parseResult = pricelistParseFileSchema.safeParse(request.body ?? {});

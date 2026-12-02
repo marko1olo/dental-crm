@@ -5,7 +5,8 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import { handlePostTemperatureShiftAutopilot } from "./temperatureModules/temperatureAutopilotHandler.js";
 import {
 	handleGetTemperatureEquipments,
@@ -32,41 +33,46 @@ const sanpinMutationSchema = {
 
 export function registerSanpinTemperatureRoutes(app: FastifyInstance) {
 	// 1. Оборудование контроля (холодильники, помещения, гигрометры)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/temperature-humidity/equipments",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetTemperatureEquipments(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetTemperatureEquipments({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/temperature-humidity/equipments",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostTemperatureEquipment(request, reply),
+		handler: handlePostTemperatureEquipment,
 	});
 
 	// 2. Журнал замеров
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/temperature-humidity/logs",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetTemperatureLogs(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetTemperatureLogs({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/temperature-humidity/logs",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostTemperatureLog(request, reply),
+		handler: handlePostTemperatureLog,
 	});
 
 	// 3. Пакетное заполнение нормы смены
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/temperature-humidity/shift-autopilot",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostTemperatureShiftAutopilot(request, reply),
+		handler: handlePostTemperatureShiftAutopilot,
 	});
 }

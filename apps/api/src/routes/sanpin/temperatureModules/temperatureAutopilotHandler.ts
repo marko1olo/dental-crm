@@ -6,16 +6,14 @@
 
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/rls.js";
 import {
 	temperatureHumidityEquipments,
 	temperatureHumidityLogs,
 } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
 async function ensureDefaultEquipments(tx: TenantDb, organizationId: string) {
 	let equips = await tx
@@ -59,23 +57,22 @@ async function ensureDefaultEquipments(tx: TenantDb, organizationId: string) {
 	return equips;
 }
 
-export async function handlePostTemperatureShiftAutopilot(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"temperature shift autopilot",
-	);
-	if (!organizationId) return;
-
+export async function handlePostTemperatureShiftAutopilot({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const rawBody = req.body;
 	const bodyRecord = typeof rawBody === "object" && rawBody !== null ? rawBody : null;
 	const rawDate = bodyRecord && "date" in bodyRecord ? bodyRecord.date : undefined;
 	const rawPeriod = bodyRecord && "period" in bodyRecord ? bodyRecord.period : undefined;
 	const explicitDate = typeof rawDate === "string" && rawDate.length > 0 ? rawDate : null;
 	const measurementPeriod: "morning" | "evening" = rawPeriod === "evening" ? "evening" : "morning";
-	const operatorId = getRequestIdentity(req).userId ?? null;
+	const operatorId = principal?.userId ?? null;
 
-	const { createdLogs, measurementDate } = await withTenantWriteCtx(organizationId, async (tx) => {
+	const { createdLogs, measurementDate } = await runWriteTx(async (tx) => {
 		const resolvedMeasurementDate =
 			explicitDate ??
 			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));

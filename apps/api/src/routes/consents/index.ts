@@ -1,15 +1,11 @@
 import { createHash } from "node:crypto";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-	requireAuthTokenSecret,
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
 import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
 import { withSuperuserBypass } from "../../db/rls.js";
 import { organizations, patients } from "../../db/schema.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { verifyToken } from "../../utils/cryptoHelper.js";
 import {
 	ConsentDocumentNotFoundError,
@@ -125,16 +121,18 @@ function resolveSafeConsentOrigin(request: FastifyRequest): string {
 	return `${proto}://${host}`;
 }
 
+const CONSENTS_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/consents",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(request, reply, "consents read");
-			if (!context) return reply;
-			const orgId = context.organizationId;
-
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: CONSENTS_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parsedParams = consentPatientParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -150,12 +148,9 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/consents",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "consents save");
-			if (!context) return reply;
-			const orgId = context.organizationId;
-
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: CONSENTS_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parsedParams = consentPatientParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -208,12 +203,9 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/consents/share-link",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "consents share");
-			if (!context) return reply;
-			const orgId = context.organizationId;
-
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: CONSENTS_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parsedParams = consentPatientParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -252,7 +244,7 @@ export async function register(app: FastifyInstance) {
 			}
 			const { token } = parsedQuery.data;
 
-			const payload = verifyToken(token, requireAuthTokenSecret());
+			const payload = verifyToken(token, authTokenSecret());
 			const isValidScope = payload && (payload.scope === "cs" || payload.scope === "consent_share");
 			const patientId = payload ? String(payload.pid || payload.patientId || "") : "";
 			if (!payload || !isValidScope || !patientId) {
@@ -330,7 +322,7 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			const payload = verifyToken(parsed.data.token, requireAuthTokenSecret());
+			const payload = verifyToken(parsed.data.token, authTokenSecret());
 			const isValidScope = payload && (payload.scope === "cs" || payload.scope === "consent_share");
 			const patientId = payload ? String(payload.pid || payload.patientId || "") : "";
 			if (!payload || !isValidScope || !patientId) {

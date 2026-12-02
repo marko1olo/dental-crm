@@ -1,9 +1,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { executeLabOrderPatchTx } from "./labOrderPatchDb.js";
 import {
@@ -11,13 +12,21 @@ import {
 	resolveTargetLabStatus,
 } from "./labOrderPatchSchema.js";
 
-export async function patchLabOrderHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"lab orders write",
-	);
-	if (!orgId) return;
+export async function patchLabOrderHandler(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			requireStaffToken: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
@@ -68,8 +77,11 @@ export async function patchLabOrderHandler(request: FastifyRequest, reply: Fasti
 	const body = parsed.data;
 	const targetStatus = resolveTargetLabStatus(body);
 
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+
 	try {
-		const result = await withTenantWriteCtx(orgId, async (tx) => {
+		const result = await writeTx(async (tx) => {
 			return executeLabOrderPatchTx(tx, orgId, id, body, targetStatus);
 		});
 

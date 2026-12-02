@@ -2,17 +2,14 @@ import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
 import { xrayScans } from "../../../db/schema.js";
 import { getImagingStudyById } from "../../../db/imagingQuery.js";
 import { browserRenderableImageMimeType, isDicomOrRadiographFile } from "../../../imaging/previewFormats.js";
 import { LocalPacsStorageService, PathTraversalError, TenantIsolationError } from "../../../services/imaging/localPacsStorageService.js";
 import { anonymizeDicomBuffer } from "../../../services/imaging/dicomAnonymizer.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
-import { getImagingOrganizationId, sendImagingStudyNotFound } from "../imagingHelpers.js";
+import { extractRouteIdParam, sendImagingStudyNotFound, type StudiesReadContext } from "../imagingHelpers.js";
 import { previewSvg } from "../previewSvg.js";
 
 const fileStreamQuerySchema = z
@@ -27,15 +24,12 @@ function safeContentDispositionFilename(rawName: string): string {
 	return path.basename(rawName).replace(/[\r\n"\\]/g, "_") || "scan";
 }
 
-export async function previewSvgHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "imaging preview"))) return reply;
-	const { id } = request.params as { id: string };
+export async function previewSvgHandler({ organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+	const id = extractRouteIdParam(request.params, "id");
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return reply;
-	const study = await withTenantCtx(orgId, (tx) => getImagingStudyById(orgId, id, tx));
+	const study = await runReadTx((tx) => getImagingStudyById(orgId, id, tx));
 	if (!study) return sendImagingStudyNotFound(reply);
 
 	// Честный рендеринг реального кадра: если у исследования есть файл снимка на диске (png/jpg/webp), отдаем его
@@ -49,29 +43,26 @@ export async function previewSvgHandler(request: FastifyRequest, reply: FastifyR
 				reply.type(browserMime);
 				return reply.send(createReadStream(resolved));
 			}
-		} catch {
-			// fallback к честной информационной карточке статуса снимка
+		} catch (previewErr) {
+			request.log.debug({ err: previewErr, studyId: id }, "Fallback to informational SVG preview card");
 		}
 	}
 
 	return reply.type("image/svg+xml; charset=utf-8").send(previewSvg(study));
 }
 
-export async function fileStreamHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "imaging file"))) return;
-	const { id } = request.params as { id: string };
+export async function fileStreamHandler({ organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+	const id = extractRouteIdParam(request.params, "id");
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
 
 	const parsedQuery = fileStreamQuerySchema.safeParse(request.query ?? {});
 	if (!parsedQuery.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректные параметры запроса файла снимка." });
 	}
 
-	const { study, legacyDataUri, legacyMimeType } = await withTenantCtx(orgId, async (tx) => {
+	const { study, legacyDataUri, legacyMimeType } = await runReadTx(async (tx) => {
 		const foundStudy = await getImagingStudyById(orgId, id, tx);
 		if (!foundStudy) {
 			return { study: null, legacyDataUri: null, legacyMimeType: null };

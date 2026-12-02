@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Appointment } from "@dental/shared";
 import { createAppointmentInDb } from "../../../db/appointmentsQuery.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import {
 	chairs,
 	clinics,
@@ -55,7 +55,7 @@ export async function handleBookAppointment(
 		};
 	}
 
-	const preflight = await withTenantCtx(orgId, async (tx) => {
+	const preflight = await withTenantReadCtx(orgId, async (tx) => {
 		// 1. Проверяем пациента
 		const [patientRow] = await tx
 			.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
@@ -207,7 +207,7 @@ export async function handleBookAppointment(
 		const formattedDate = startDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long", weekday: "short" });
 		const formattedTime = startDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 
-		const clinicAddress = await withTenantCtx(orgId, async (tx) => {
+		const clinicAddress = await withTenantReadCtx(orgId, async (tx) => {
 			const [clinic] = await tx
 				.select({ name: clinics.name, address: clinics.address })
 				.from(clinics)

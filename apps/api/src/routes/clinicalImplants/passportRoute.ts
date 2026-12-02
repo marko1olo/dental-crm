@@ -1,9 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
 import {
 	implantIsqMeasurements,
 	organizations,
@@ -12,7 +10,6 @@ import {
 	users,
 	warrantyCertificates,
 } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
@@ -79,12 +76,14 @@ function resolveSafePublicOrigin(request: FastifyRequest, orgWebsite?: string | 
 }
 
 export function registerPassportRoute(app: FastifyInstance) {
-	const handlePassport = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
+	const handlePassport = async ({
+		organizationId: orgId,
+		principal,
+		request,
+		reply,
+		runReadTx,
+	}: StreamRouteContext) => {
+		const staffRole = principal.role ?? null;
 		const evalAccess = evaluateClinicalAccess(staffRole);
 		if (!evalAccess.hasClinicalAccess) {
 			return reply.code(403).send({
@@ -105,7 +104,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 		}
 
 		const { installationId } = parsedParams.data;
-		const passportDbResult = await withTenantReadCtx(orgId, async (tx) => {
+		const passportDbResult = await runReadTx(async (tx) => {
 			const [installation] = await tx
 				.select()
 				.from(patientImplantInstallations)
@@ -239,8 +238,8 @@ export function registerPassportRoute(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/clinical/implants/:installationId/passport",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handlePassport(request, reply),
+		permission: "clinical.read",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async (ctx) => handlePassport(ctx),
 	});
 }

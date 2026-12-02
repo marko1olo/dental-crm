@@ -6,7 +6,8 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import {
 	handleCreateBactericidalEquipment,
 	handleCreateBactericidalLog,
@@ -41,70 +42,79 @@ export function registerSanpinBactericidalRoutes(app: FastifyInstance): void {
 	// ─────────────────────────────────────────────────────────────────────────
 
 	// Парк оборудования (облучатели и рециркуляторы)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/bactericidal/equipments",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetBactericidalEquipments(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetBactericidalEquipments({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/equipments",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: bactericidalMutationSchema,
-		handler: async ({ request, reply }) => handleCreateBactericidalEquipment(request, reply),
+		handler: handleCreateBactericidalEquipment,
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/registers/bactericidal/equipments/:id",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: bactericidalMutationSchema,
-		handler: async ({ request, reply }) => handleUpdateBactericidalEquipment(request, reply),
+		handler: handleUpdateBactericidalEquipment,
 	});
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/registers/bactericidal/equipments/:id",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: bactericidalMutationSchema,
-		handler: async ({ request, reply }) => handleDeleteBactericidalEquipment(request, reply),
+		handler: handleDeleteBactericidalEquipment,
 	});
 
 	// Журнал учёта работы бактерицидных установок
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/bactericidal/logs",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetBactericidalLogs(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetBactericidalLogs({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/logs",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: bactericidalMutationSchema,
-		handler: async ({ request, reply }) => handleCreateBactericidalLog(request, reply),
+		handler: handleCreateBactericidalLog,
 	});
 
 	// Пакетные действия смены и автопилот наработки часов
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/shift-autopilot",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: bactericidalMutationSchema,
-		handler: async ({ request, reply }) => handleBactericidalShiftAutopilot(request, reply),
+		handler: handleBactericidalShiftAutopilot,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/open-morning-shift",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: bactericidalMutationSchema,
-		handler: async ({ request, reply }) => handleOpenMorningShift(request, reply),
+		handler: handleOpenMorningShift,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/close-evening-shift",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: bactericidalMutationSchema,
-		handler: async ({ request, reply }) => handleCloseEveningShift(request, reply),
+		handler: handleCloseEveningShift,
 	});
 }
 

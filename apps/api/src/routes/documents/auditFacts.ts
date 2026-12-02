@@ -1,11 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { getDocumentById } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
-import { withTenantReadCtx } from "../../db/rls.js";
-import { requireOrganizationId } from "../../security/identity.js";
 import { apiError, buildDocumentAuditFacts } from "./shared.js";
 
 const documentIdParamsSchema = z
@@ -15,15 +12,15 @@ const documentIdParamsSchema = z
 	.strict();
 
 export async function register(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/documents/:id/audit-facts",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(request, reply, "document audit facts"))
-			)
-				return reply;
+		permission: "clinical.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parsedParams = documentIdParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply
@@ -33,22 +30,18 @@ export async function register(app: FastifyInstance) {
 					);
 			}
 			const { id } = parsedParams.data;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
 
-			return withTenantReadCtx(orgId, async () => {
-				const document = await getDocumentById(orgId, id);
-				if (!document) {
-					return reply.code(404).send(apiError("Документ не найден"));
-				}
+			const document = await getDocumentById(orgId, id);
+			if (!document) {
+				return reply.code(404).send(apiError("Документ не найден"));
+			}
 
-				const patient = await getPatientByIdFromDb(orgId, document.patientId);
-				if (!patient) {
-					return reply.code(404).send(apiError("Пациент не найден"));
-				}
+			const patient = await getPatientByIdFromDb(orgId, document.patientId);
+			if (!patient) {
+				return reply.code(404).send(apiError("Пациент не найден"));
+			}
 
-				return reply.send(await buildDocumentAuditFacts(document, patient));
-			});
+			return reply.send(await buildDocumentAuditFacts(document, patient));
 		},
 	});
 }

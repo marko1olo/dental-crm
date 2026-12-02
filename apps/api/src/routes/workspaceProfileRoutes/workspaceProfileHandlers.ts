@@ -9,9 +9,9 @@
 
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { isDemoShowcaseMode } from "../../accessGuard.js";
-import { withTenantCtx, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import { isDemoShowcaseMode } from "../../security/bypass.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -42,7 +42,7 @@ export async function seedDemoDataForPreset(
 	preset: PresetName,
 	numberOfChairs?: number,
 ): Promise<void> {
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		// Safety: only seed if no patients exist yet for this org
 		const existing = await tx
 			.select({ id: schema.patients.id })

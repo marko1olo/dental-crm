@@ -5,7 +5,6 @@ import {
 	localBridgeReadinessResponseSchema,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { requireClinicalReadAccess } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	type LocalBridgeDefinition,
@@ -392,18 +391,12 @@ export function registerSystemHealthRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/system/local-bridges/readiness",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"local bridge readiness",
-				))
-			) {
-				return;
-			}
-			return buildLocalBridgeReadiness();
+		permission: { anyOf: ["clinical.read", "settings.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
 		},
+		handler: async () => buildLocalBridgeReadiness(),
 	});
 }

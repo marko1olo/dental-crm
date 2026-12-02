@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { messengerInboundEvents } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
 import { processInboundEvents } from "../../services/messengerIngestion.js";
@@ -128,7 +128,7 @@ export async function dispatchWebhookMessage(params: {
 			});
 
 			try {
-				await withTenantCtx(runtime.organizationId, async (tx) => {
+				await withTenantWriteCtx(runtime.organizationId, async (tx) => {
 					await tx.insert(messengerInboundEvents).values({
 						organizationId: runtime.organizationId,
 						channel: "telegram" as const,
@@ -400,7 +400,7 @@ export async function dispatchWebhookMessage(params: {
 			!command
 		) {
 			try {
-				await withTenantCtx(runtime.organizationId, async (tx) => {
+				await withTenantWriteCtx(runtime.organizationId, async (tx) => {
 					const msgId = `tg_${update.update_id}`;
 					const existing = await tx
 						.select({ id: messengerInboundEvents.id })

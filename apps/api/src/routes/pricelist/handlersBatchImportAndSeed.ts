@@ -1,12 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
-	requireClinicalMutationAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import {
 	seedBaseline804nServicesInDb,
 	ServiceCatalogStorageDisabledError,
 } from "../../db/pricelistQuery.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import { commitBatchImportItems } from "./catalogOperations.js";
 import {
 	pricelistBatchImportBodySchema,
@@ -16,11 +13,9 @@ import {
 export async function handleBatchImport(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalMutationAccess(request, reply, "pricelist batch import"))) {
-		return;
-	}
-	const orgId = await requireResolvedOrganizationId(request, reply, "pricelist batch import");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const parseResult = pricelistBatchImportBodySchema.safeParse(request.body ?? {});
@@ -62,11 +57,9 @@ export async function handleBatchImport(
 export async function handleSeedBaseline804n(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalMutationAccess(request, reply, "pricelist seed baseline"))) {
-		return;
-	}
-	const orgId = await requireResolvedOrganizationId(request, reply, "pricelist seed baseline");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const parseResult = seedBodySchema.safeParse(request.body ?? {});

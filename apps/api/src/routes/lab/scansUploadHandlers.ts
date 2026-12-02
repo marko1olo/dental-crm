@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
+import type { TenantTxRunner } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { labOrders } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	getLabScanDownloadPresignedUrl,
 	getLabScanUploadPresignedUrl,
@@ -16,13 +17,18 @@ import {
 export async function handleLabScanUploadUrl(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	ctx?: { organizationId?: string; runReadTx?: TenantTxRunner },
 ) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"lab scan upload url",
-	);
-	if (reply.sent || !orgId) return reply;
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			requireStaffToken: true,
+		});
+		if (!principal) return reply;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
@@ -80,7 +86,9 @@ export async function handleLabScanUploadUrl(
 		});
 	}
 
-	const order = await withTenantReadCtx(orgId, async (tx) => {
+	const readTx: TenantTxRunner =
+		ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn));
+	const order = await readTx(async (tx) => {
 		const [res] = await tx
 			.select({ id: labOrders.id })
 			.from(labOrders)

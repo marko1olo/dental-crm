@@ -2,7 +2,6 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
 	definePublicRoute,
-	defineStreamRoute,
 } from "../../core/routeFactories.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { telegramMultiTenantSupervisor } from "../../services/telegram/TelegramMultiTenantSupervisor.js";
@@ -101,10 +100,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Сводка High-Density Telegram Supervisor: мониторинг памяти, активных ботов, RPS и latency.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/supervisor/status",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const identity = getRequestIdentity(request);
@@ -127,10 +125,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Горячий перезапуск конкретного бота в супервизоре.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/supervisor/bots/:botId/reload",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const reqParams = request.params as { botId?: string };
@@ -182,10 +179,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Проверка здоровья конкретного бота и вебхука через Telegram Bot API.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/supervisor/bots/:botId/health",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const reqParams = request.params as { botId?: string };
@@ -230,10 +226,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Проверка токена Telegram-бота через getMe.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/bot/verify",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const parsed = verifyBotTokenBodySchema.safeParse(request.body ?? {});
@@ -253,10 +248,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Регистрация и настройка Webhook для бота через setWebhook.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/bot/setup-webhook",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const parsed = setupWebhookBodySchema.safeParse(request.body ?? {});
@@ -280,10 +274,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Каталог 5 клинических пресетов ботов (DENTE Bot Archetypes).
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/presets",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			return {
@@ -296,10 +289,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Получить метаданные и экраны конкретного пресета бота.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/presets/:presetId",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const reqParams = request.params as { presetId: string };
@@ -322,10 +314,9 @@ export function registerTelegramStatusRoutes(
 	/**
 	 * Пошаговая инструкция онбординга @BotFather для главврача / администратора клиники.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/onboarding-guide",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const reqQuery = request.query as { presetId?: string } | undefined;
@@ -347,10 +338,9 @@ export function registerTelegramStatusRoutes(
 	 * 4. Устанавливает краткое описание (setMyShortDescription)
 	 * 5. Настраивает Webhook при наличии webhookUrl
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/bot/apply-preset",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const parsed = applyPresetBodySchema.safeParse(request.body ?? {});
@@ -413,10 +403,9 @@ export function registerTelegramStatusRoutes(
 	 * При выявлении критических симптомов (боль >= 4, температура >38°C, кровотечение)
 	 * формирует срочный алерт врачу.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/surveys/evaluate-post-op",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const parsed = evaluatePostOpSurveyBodySchema.safeParse(request.body ?? {});
@@ -449,10 +438,9 @@ export function registerTelegramStatusRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/status",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const identity = getRequestIdentity(request);
@@ -472,10 +460,9 @@ export function registerTelegramStatusRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/status/:organizationId",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const reqParams = request.params as { organizationId: string };
@@ -509,10 +496,9 @@ export function registerTelegramStatusRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/status/:organizationId/:botConfigId",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const reqParams = request.params as { organizationId: string; botConfigId: string };

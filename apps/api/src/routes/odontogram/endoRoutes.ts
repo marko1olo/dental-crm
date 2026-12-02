@@ -1,13 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute, type TenantTxRunner, type VerifiedPrincipal } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	toothStateHistory,
 	toothStates,
 } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -20,6 +18,29 @@ import {
 	UUID_SHAPE,
 } from "./types.js";
 import { z } from "zod";
+
+const ENDO_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+} as const;
+
+function readOptionalStringField(record: Record<string, unknown> | undefined, key: string): string | undefined {
+	if (!record) return undefined;
+	const value = Reflect.get(record, key);
+	return typeof value === "string" ? value : undefined;
+}
+
+function readStageStamp(
+	record: Record<string, unknown> | undefined,
+): "COMPLETED" | "TEMP_CAOH2" | "DRAFT" | undefined {
+	const value = readOptionalStringField(record, "stageStamp");
+	return value === "COMPLETED" || value === "TEMP_CAOH2" || value === "DRAFT"
+		? value
+		: undefined;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function isDbUnavailable(err: unknown): boolean {
 	const collect = (e: unknown): string => {
@@ -117,18 +138,16 @@ function parseEndoParams(rawParams: unknown) {
  */
 export function registerEndoRoutes(app: FastifyInstance): void {
 	// Хендлер чтения эндодонтии (GET)
-	const getEndoHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"tooth endo read",
-		);
-		if (!organizationId) return;
-
+	const getEndoHandler = async (
+		principal: VerifiedPrincipal | null,
+		organizationId: string,
+		runReadTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		// 152-ФЗ / 323-ФЗ ст. 13: Врачебная тайна
-		const identity = getRequestIdentity(request);
 		const staffRole =
-			identity.role ??
+			principal?.role ??
 			request.user?.role ??
 			null;
 
@@ -192,7 +211,7 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			clinicalData: unknown;
 		} | undefined;
 		try {
-			const loaded = await withTenantReadCtx(organizationId, async (tx) => {
+			const loaded = await runReadTx(async (tx) => {
 				const foundPatient = await ensurePatientInOrganization(
 					patientId,
 					organizationId,
@@ -246,16 +265,17 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			clinicalData: EndoToothClinicalData | null;
 		} | undefined;
 		if (firstRow) {
+			const parsedCanals = endoCanalMeasurementSchema.array().safeParse(firstRow.canalMeasurements);
 			tooth = {
 				toothNumber: firstRow.toothNumber,
 				state: firstRow.state,
-				surfaces: Array.isArray(firstRow.surfaces) ? (firstRow.surfaces as string[]) : null,
-				notes: firstRow.notes,
-				canalMeasurements: Array.isArray(firstRow.canalMeasurements)
-					? (firstRow.canalMeasurements as EndoToothClinicalData["canals"])
+				surfaces: Array.isArray(firstRow.surfaces)
+					? firstRow.surfaces.filter((s): s is string => typeof s === "string")
 					: null,
-				clinicalData: (firstRow.clinicalData && typeof firstRow.clinicalData === "object")
-					? (firstRow.clinicalData as EndoToothClinicalData)
+				notes: firstRow.notes,
+				canalMeasurements: parsedCanals.success ? parsedCanals.data : null,
+				clinicalData: isPlainRecord(firstRow.clinicalData)
+					? parseClinicalDataFromNotes(JSON.stringify(firstRow.clinicalData))
 					: null,
 			};
 		}
@@ -284,19 +304,19 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 		let resolvedClinicalData: EndoToothClinicalData | null =
 			tooth.clinicalData || parseClinicalDataFromNotes(tooth.notes);
 		if (tooth.canalMeasurements && Array.isArray(tooth.canalMeasurements) && tooth.canalMeasurements.length > 0) {
-			const firstCanalMeta = (tooth.canalMeasurements[0] && typeof tooth.canalMeasurements[0] === "object")
-				? (tooth.canalMeasurements[0] as Record<string, unknown>)
+			const firstCanalMeta = isPlainRecord(tooth.canalMeasurements[0])
+				? tooth.canalMeasurements[0]
 				: undefined;
 
 			resolvedClinicalData = {
 				toothNumber: tooth.toothNumber,
 				canals: tooth.canalMeasurements,
-				irrigation: (resolvedClinicalData?.irrigation as string | undefined) ?? (firstCanalMeta?.irrigation as string | undefined) ?? null,
-				rotarySystem: (resolvedClinicalData?.rotarySystem as string | undefined) ?? (firstCanalMeta?.rotarySystem as string | undefined) ?? null,
-				radiologyControl: (resolvedClinicalData?.radiologyControl as string | undefined) ?? (firstCanalMeta?.radiologyControl as string | undefined) ?? null,
-				apexLocator: (resolvedClinicalData?.apexLocator as string | undefined) ?? (firstCanalMeta?.apexLocator as string | undefined) ?? (tooth.canalMeasurements[0]?.apexLocatorReading || null),
+				irrigation: resolvedClinicalData?.irrigation ?? readOptionalStringField(firstCanalMeta, "irrigation") ?? null,
+				rotarySystem: resolvedClinicalData?.rotarySystem ?? readOptionalStringField(firstCanalMeta, "rotarySystem") ?? null,
+				radiologyControl: resolvedClinicalData?.radiologyControl ?? readOptionalStringField(firstCanalMeta, "radiologyControl") ?? null,
+				apexLocator: resolvedClinicalData?.apexLocator ?? readOptionalStringField(firstCanalMeta, "apexLocator") ?? (tooth.canalMeasurements[0]?.apexLocatorReading || null),
 				notes: tooth.notes && !tooth.notes.startsWith("{") ? tooth.notes : (resolvedClinicalData?.notes || ""),
-				stageStamp: (resolvedClinicalData?.stageStamp as "COMPLETED" | "TEMP_CAOH2" | "DRAFT" | undefined) ?? (firstCanalMeta?.stageStamp as "COMPLETED" | "TEMP_CAOH2" | "DRAFT" | undefined) ?? (tooth.state === "Pulpitis" ? "TEMP_CAOH2" : "COMPLETED"),
+				stageStamp: resolvedClinicalData?.stageStamp ?? readStageStamp(firstCanalMeta) ?? (tooth.state === "Pulpitis" ? "TEMP_CAOH2" : "COMPLETED"),
 				updatedAt: resolvedClinicalData?.updatedAt || new Date().toISOString(),
 			};
 		}
@@ -318,18 +338,16 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 	};
 
 	// Хендлер записи эндодонтии (POST)
-	const postEndoHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"tooth endo save",
-		);
-		if (!organizationId) return;
-
+	const postEndoHandler = async (
+		principal: VerifiedPrincipal | null,
+		organizationId: string,
+		runWriteTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		// 152-ФЗ / 323-ФЗ ст. 13: Врачебная тайна и запись
-		const identity = getRequestIdentity(request);
 		const staffRole =
-			identity.role ??
+			principal?.role ??
 			request.user?.role ??
 			null;
 
@@ -391,7 +409,7 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const actorUserId = getRequestIdentity(request).userId;
+		const actorUserId = principal?.userId ?? null;
 		const now = new Date();
 
 		// Нормализация каналов с сохранением флага облитерации, апекслокатора и клинической защитой молочного прикуса 51–85 (Мандаты 8e, 8n, 8bj)
@@ -483,7 +501,7 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 		};
 
 		try {
-			const txResult = await withTenantWriteCtx(organizationId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 					return { kind: "patient_not_found" as const };
 				}
@@ -630,14 +648,18 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/tooth-states/:toothNumber/endo",
-		permission: "public",
-		handler: async ({ request, reply }) => getEndoHandler(request, reply),
+		permission: "clinical.read",
+		authOptions: ENDO_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) =>
+			getEndoHandler(principal, organizationId, runReadTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/tooth-states/:toothNumber/endo",
-		permission: "public",
-		handler: async ({ request, reply }) => postEndoHandler(request, reply),
+		permission: "clinical.write",
+		authOptions: ENDO_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			postEndoHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 }
 

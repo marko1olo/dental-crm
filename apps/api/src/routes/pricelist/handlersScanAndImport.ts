@@ -1,11 +1,7 @@
 import { scanPriceList, type ColumnMappingConfig } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
 import { getServiceCatalogForOrganization } from "../../db/pricelistQuery.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import { processScanAndImportCommit } from "./handlersScanAndImportCommit.js";
 import { resolveSpreadsheetScanInput } from "./spreadsheetImport.js";
 import { pricelistScanAndImportRequestSchema } from "./types.js";
@@ -13,6 +9,7 @@ import { pricelistScanAndImportRequestSchema } from "./types.js";
 export async function handleScanAndImport(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
 	const parseResult = pricelistScanAndImportRequestSchema.safeParse(request.body ?? {});
 	if (!parseResult.success) {
@@ -28,13 +25,7 @@ export async function handleScanAndImport(
 		customMapping, collisionStrategy, commit, approvedItems,
 	} = parseResult.data;
 
-	if (commit) {
-		if (!(await requireClinicalMutationAccess(request, reply, "pricelist scan and import commit"))) return;
-	} else {
-		if (!(await requireClinicalReadAccess(request, reply, "pricelist scan and import preview"))) return;
-	}
-
-	const orgId = await requireResolvedOrganizationId(request, reply, "pricelist scan and import");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	let scanInput: string | string[][] = "";

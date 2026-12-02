@@ -5,7 +5,7 @@ import {
 	sumKopecks,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	bonusTransactions,
 	patientBonusBalances,
@@ -243,7 +243,7 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 		};
 	};
 
-	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantCtx(p.orgId, runInTx));
+	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx));
 
 	if (p.clientMutationId) {
 		try {
@@ -264,7 +264,7 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 						.limit(1);
 					return existingTx ? buildRedeemReplayResponse(tx, p, existingTx) : null;
 				};
-				const replayed = await withTenantCtx(p.orgId, lookupReplay);
+				const replayed = await withTenantReadCtx(p.orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;

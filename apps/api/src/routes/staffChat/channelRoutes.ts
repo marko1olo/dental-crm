@@ -1,6 +1,5 @@
 import type { StaffMemberPresenceItem } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	getOrCreateDirectStaffChannel,
@@ -8,9 +7,23 @@ import {
 	listStaffChannels,
 	listStaffMembersForChat,
 } from "../../db/staffChatQuery.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { directChannelSchema, sendMappedStaffChatError } from "./schemasAndErrors.js";
+
+const STAFF_CHAT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
+const STAFF_CHAT_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const STAFF_CHAT_PERMISSION = {
+	anyOf: ["communications.read", "clinical.read", "schedule.read", "settings.read", "patients.read"],
+} as const;
 
 export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	/**
@@ -20,20 +33,13 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/staff-chat/channels",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: STAFF_CHAT_PERMISSION,
+		authOptions: STAFF_CHAT_AUTH,
+		handler: async ({ organizationId, principal, request, reply }) => {
 			try {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"staff-chat channels",
-				);
-				if (!organizationId) return;
-
-				const identity = getRequestIdentity(request);
 				const channels = await listStaffChannels(
 					organizationId,
-					identity.userId || undefined,
+					principal.userId || undefined,
 				);
 				return { channels };
 			} catch (error: unknown) {
@@ -53,18 +59,11 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/staff-chat/channels/direct",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: STAFF_CHAT_PERMISSION,
+		authOptions: STAFF_CHAT_WRITE_AUTH,
+		handler: async ({ organizationId, principal, request, reply }) => {
 			try {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"staff-chat direct channel",
-				);
-				if (!organizationId) return;
-
-				const identity = getRequestIdentity(request);
-				if (!identity.userId) {
+				if (!principal.userId) {
 					return reply.code(400).send({
 						error: "UserRequired",
 						message: "Для открытия личного диалога требуется сессия сотрудника.",
@@ -81,7 +80,7 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 
 				const channel = await getOrCreateDirectStaffChannel(
 					organizationId,
-					identity.userId,
+					principal.userId,
 					parsed.data.targetUserId,
 				);
 				return { channel };
@@ -103,16 +102,10 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/staff-chat/locations",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: STAFF_CHAT_PERMISSION,
+		authOptions: STAFF_CHAT_AUTH,
+		handler: async ({ organizationId, request, reply }) => {
 			try {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"staff-chat locations",
-				);
-				if (!organizationId) return;
-
 				const locations = await listClinicIntercomLocations(organizationId);
 				return { locations };
 			} catch (error: unknown) {
@@ -132,16 +125,10 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/staff-chat/members",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: STAFF_CHAT_PERMISSION,
+		authOptions: STAFF_CHAT_AUTH,
+		handler: async ({ organizationId, request, reply }) => {
 			try {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"staff-chat members",
-				);
-				if (!organizationId) return;
-
 				const dbUsers = await listStaffMembersForChat(organizationId);
 				const livePresence = wsBroker.getPresence(organizationId);
 				const presenceByStaffId = new Map(livePresence.map((p) => [p.staffId, p]));

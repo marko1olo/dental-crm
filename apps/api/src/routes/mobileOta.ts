@@ -23,11 +23,9 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import {
-	requireSuperadmin,
-	resolveOrganizationId,
-} from "../accessGuard.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { definePublicRoute } from "../core/routeFactories.js";
+import { getRequestIdentity } from "../security/identity.js";
+import { requireSuperadmin } from "../security/superadminGuard.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger } from "../observability/logger.js";
 
@@ -437,10 +435,9 @@ export async function registerMobileOtaRoutes(
 	/**
 	 * GET /api/mobile/version.json — Манифест актуальной версии.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/mobile/version.json",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const parsedQuery = mobileOtaVersionQuerySchema.safeParse(
 				request.query ?? {},
@@ -453,7 +450,7 @@ export async function registerMobileOtaRoutes(
 				});
 			}
 
-			const requesterOrgId = await resolveOrganizationId(request);
+			const requesterOrgId = getRequestIdentity(request).organizationId;
 			const state = getTenantOtaState(requesterOrgId);
 			const clientVersion = parsedQuery.data.clientVersion;
 
@@ -494,12 +491,11 @@ export async function registerMobileOtaRoutes(
 	/**
 	 * GET /api/mobile/bundle.zip — Потоковая раздача упакованного бандла.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/mobile/bundle.zip",
-		permission: "public",
 		handler: async ({ request, reply }) => {
-			const requesterOrgId = await resolveOrganizationId(request);
+			const requesterOrgId = getRequestIdentity(request).organizationId;
 			const state = getTenantOtaState(requesterOrgId);
 			const bundle = await getOrCreateOtaBundleAsync(
 				state.config.version,
@@ -544,10 +540,9 @@ export async function registerMobileOtaRoutes(
 	/**
 	 * POST /api/mobile/publish — Публикация новой версии (для CI/CD и стендов).
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/mobile/publish",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const accessGranted = await requireSuperadmin(
 				request,
@@ -556,7 +551,7 @@ export async function registerMobileOtaRoutes(
 			);
 			if (!accessGranted) return;
 
-			const requesterOrgId = await resolveOrganizationId(request);
+			const requesterOrgId = getRequestIdentity(request).organizationId;
 			const parsedBody = mobileOtaPublishBodySchema.safeParse(
 				request.body ?? {},
 			);
@@ -609,12 +604,11 @@ export async function registerMobileOtaRoutes(
 	/**
 	 * GET /api/mobile/health — Проверка статуса OTA подсистемы.
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/mobile/health",
-		permission: "public",
 		handler: async ({ request }) => {
-			const requesterOrgId = await resolveOrganizationId(request);
+			const requesterOrgId = getRequestIdentity(request).organizationId;
 			const state = getTenantOtaState(requesterOrgId);
 			const bundle = await getOrCreateOtaBundleAsync(
 				state.config.version,

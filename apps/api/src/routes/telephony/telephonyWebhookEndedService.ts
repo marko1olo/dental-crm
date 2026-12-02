@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents, crmLeads, uisCallSpeechTranscripts, type patients } from "../../db/schema.js";
 import {
 	type NormalizedPhone,
@@ -452,7 +452,7 @@ export async function handleEndedEvent(p: HandleEndedParams) {
 		return runEndedInTx(p.tx, p, verifiedRecUrl, virtualTrunkNumber, attribution);
 	}
 
-	return withTenantCtx(p.resolvedOrgId, async (tx) => {
+	return withTenantWriteCtx(p.resolvedOrgId, async (tx) => {
 		return runEndedInTx(tx, p, verifiedRecUrl, virtualTrunkNumber, attribution);
 	});
 }

@@ -1,9 +1,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { insertLabOrderInDb } from "./labOrderDbOperations.js";
 import { createLabOrderSchema } from "./labOrderValidationSchemas.js";
@@ -12,13 +13,21 @@ import { createLabOrderSchema } from "./labOrderValidationSchemas.js";
  * POST /api/clinical/lab-orders, /api/lab/orders, /api/dental-lab/orders
  * Создание нового наряд-заказа в зуботехническую лабораторию.
  */
-export async function createLabOrderHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"lab orders write",
-	);
-	if (!orgId) return;
+export async function createLabOrderHandler(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			requireStaffToken: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const rawIdempotencyKey =
 		(request.headers["idempotency-key"] as string | undefined) ??
@@ -63,7 +72,9 @@ export async function createLabOrderHandler(request: FastifyRequest, reply: Fast
 	const data = parsed.data;
 	const currentUserId = identity.userId ?? request.user?.id ?? null;
 
-	const result = await withTenantWriteCtx(orgId, async (tx) => {
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+	const result = await writeTx(async (tx) => {
 		return insertLabOrderInDb(tx, orgId, data, currentUserId);
 	});
 

@@ -1,5 +1,5 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
 	denteTelegramChatLinks,
@@ -32,7 +32,7 @@ export async function fetchInboxMessages(
 	patient: { id: string; fullName: string; phone: string | null } | null;
 	intercept: { isIntercepted: boolean; interceptedBy: string | null; interceptedAt: string | null };
 }> {
-	const { inbounds, patient, outbounds } = await withTenantCtx(orgId, async (tx) => {
+	const { inbounds, patient, outbounds } = await withTenantReadCtx(orgId, async (tx) => {
 		// 1. Входящие сообщения
 		const inboundRows = await tx
 			.select()

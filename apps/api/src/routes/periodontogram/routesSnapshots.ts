@@ -1,19 +1,28 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { periodontogramSnapshots } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import {
 	createDraftWithInitialTeeth,
 	fetchSnapshotTeethAndSites,
 	resolvePerioPatientId,
 } from "../../services/periodontogramService.js";
+
+const PERIO_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
+const PERIO_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	allowAdminSecretBypass: true,
+};
+const PERIO_READ_PERMISSION = {
+	anyOf: ["clinical.read", "patients.read"],
+} as const;
+const PERIO_WRITE_PERMISSION = {
+	anyOf: ["clinical.write", "patients.write"],
+} as const;
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,10 +60,9 @@ export async function registerSnapshotPeriodontogramRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/periodontogram/patients/:patientId/snapshots",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const orgId = await requireResolvedOrganizationId(req, reply);
-			if (!orgId) return reply;
+		permission: PERIO_READ_PERMISSION,
+		authOptions: PERIO_READ_AUTH,
+		handler: async ({ organizationId: orgId, runReadTx, request: req, reply }) => {
 			const paramParsed = patientIdParamSchema.safeParse(req.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({
@@ -64,7 +72,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 			}
 			const rawPatientId = paramParsed.data.patientId;
 			try {
-				const snapshots = await withTenantReadCtx(orgId, async (tx) => {
+				const snapshots = await runReadTx(async (tx) => {
 					const patientId = await resolvePerioPatientId(
 						orgId,
 						rawPatientId,
@@ -110,10 +118,9 @@ export async function registerSnapshotPeriodontogramRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/periodontogram/patients/:patientId/draft",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const orgId = await requireResolvedOrganizationId(req, reply);
-			if (!orgId) return reply;
+		permission: PERIO_READ_PERMISSION,
+		authOptions: PERIO_READ_AUTH,
+		handler: async ({ organizationId: orgId, runReadTx, request: req, reply }) => {
 			const paramParsed = patientIdParamSchema.safeParse(req.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({
@@ -123,7 +130,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 			}
 			const rawPatientId = paramParsed.data.patientId;
 			try {
-				const data = await withTenantReadCtx(orgId, async (tx) => {
+				const data = await runReadTx(async (tx) => {
 					const patientId = await resolvePerioPatientId(
 						orgId,
 						rawPatientId,
@@ -172,14 +179,9 @@ export async function registerSnapshotPeriodontogramRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/periodontogram/patients/:patientId/draft",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				req,
-				reply,
-				"periodontogram draft create",
-			);
-			if (!orgId) return reply;
+		permission: PERIO_WRITE_PERMISSION,
+		authOptions: PERIO_WRITE_AUTH,
+		handler: async ({ principal, organizationId: orgId, runWriteTx, request: req, reply }) => {
 			const paramParsed = patientIdParamSchema.safeParse(req.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({
@@ -188,9 +190,8 @@ export async function registerSnapshotPeriodontogramRoutes(
 				});
 			}
 			const rawPatientId = paramParsed.data.patientId;
-			const identity = getRequestIdentity(req);
 			try {
-				const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+				const txOutcome = await runWriteTx(async (tx) => {
 					const patientId = await resolvePerioPatientId(
 						orgId,
 						rawPatientId,
@@ -215,7 +216,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 					const created = await createDraftWithInitialTeeth(
 						orgId,
 						patientId,
-						identity.userId ?? null,
+						principal.userId ?? null,
 						null,
 						rawPatientId,
 						tx,
@@ -260,13 +261,11 @@ export async function registerSnapshotPeriodontogramRoutes(
 	 * 4. GET /api/periodontogram/snapshots/:id
 	 * Просмотр конкретного снимка по ID
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/periodontogram/snapshots/:id",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const orgId = await requireResolvedOrganizationId(req, reply);
-			if (!orgId) return reply;
+		permission: PERIO_READ_PERMISSION,
+		authOptions: PERIO_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, request: req, reply }) => {
 			const paramParsed = snapshotIdParamSchema.safeParse(req.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({
@@ -275,28 +274,24 @@ export async function registerSnapshotPeriodontogramRoutes(
 				});
 			}
 			const { id } = paramParsed.data;
-			const data = await withTenantReadCtx(orgId, async (tx) => {
-				const [snapshot] = await tx
-					.select()
-					.from(periodontogramSnapshots)
-					.where(
-						and(
-							eq(periodontogramSnapshots.id, id),
-							eq(periodontogramSnapshots.organizationId, orgId),
-						),
-					)
-					.limit(1);
-				if (!snapshot) return null;
-				const { formattedTeeth } = await fetchSnapshotTeethAndSites(snapshot.id, tx);
-				return { ...snapshot, teeth: formattedTeeth };
-			});
-			if (!data) {
+			const [snapshot] = await tx
+				.select()
+				.from(periodontogramSnapshots)
+				.where(
+					and(
+						eq(periodontogramSnapshots.id, id),
+						eq(periodontogramSnapshots.organizationId, orgId),
+					),
+				)
+				.limit(1);
+			if (!snapshot) {
 				return reply.code(404).send({
 					error: "SnapshotNotFound",
 					message: "Осмотр пародонтограммы не найден",
 				});
 			}
-			return reply.send({ success: true, data });
+			const { formattedTeeth } = await fetchSnapshotTeethAndSites(snapshot.id, tx);
+			return reply.send({ success: true, data: { ...snapshot, teeth: formattedTeeth } });
 		},
 	});
 }

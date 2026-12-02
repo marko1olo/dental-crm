@@ -8,8 +8,8 @@ import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { computePatientNoShowRisk } from "../../db/patientNoShowRiskQuery.js";
 import {
+	PATIENT_CLINIC_AUTH_OPTIONS,
 	PATIENT_ID_UUID_PATTERN,
-	requireClinicOrganizationId,
 	sendPatientNotFound,
 	sendPatientRouteValidationError,
 } from "./helpers.js";
@@ -24,13 +24,10 @@ export function registerPatientRiskRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/ai/predict-no-show",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const body = request.body as unknown;
-			const parsed = predictNoShowSchema.safeParse(body);
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, request, reply }) => {
+			const parsed = predictNoShowSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return sendPatientRouteValidationError(reply);
 			}

@@ -1,13 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../../../services/reports/managerReports/timezone.js";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
 import {
 	bactericidalEquipments,
 	bactericidalIrradiatorLogs,
 } from "../../../../db/schema.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import {
 	calculateBactericidalLampResource,
 	calculateCumulativeOperatingHours,
@@ -15,17 +13,12 @@ import {
 } from "../bactericidalHoursCalculator.js";
 import { bactericidalAutopilotBodySchema } from "../bactericidalSchemas.js";
 
-export async function handleBactericidalShiftAutopilot(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"bactericidal shift autopilot",
-	);
-	if (!organizationId) return;
-
+export async function handleBactericidalShiftAutopilot({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = bactericidalAutopilotBodySchema.safeParse(req.body || {});
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -46,7 +39,7 @@ export async function handleBactericidalShiftAutopilot(
 	const sessionHours = calculateSessionHours(durationMinutes);
 	const targetEquipmentId = body.equipmentId ? String(body.equipmentId) : undefined;
 
-	const results = await withTenantWriteCtx(organizationId, async (tx) => {
+	const results = await runWriteTx(async (tx) => {
 		const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
 		const dateStr =
 			explicitDateStr ??

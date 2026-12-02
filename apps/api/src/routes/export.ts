@@ -329,9 +329,13 @@ export async function registerExportRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/export/pricelist",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			return handleExportPricelist(request, reply);
+		permission: { anyOf: ["clinical.read", "settings.read", "finance.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
+			return handleExportPricelist(request, reply, organizationId);
 		},
 	});
 }

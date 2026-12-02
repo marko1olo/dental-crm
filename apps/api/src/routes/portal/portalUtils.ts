@@ -4,7 +4,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
-import { namedDevelopmentModeActive } from "../../accessGuard.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import type { treatmentPlanItemsNew, treatmentPlans } from "../../db/schema.js";
 import {
 	DEFAULT_OTP_SMS_TEMPLATE,

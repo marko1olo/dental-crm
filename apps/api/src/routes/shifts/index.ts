@@ -6,17 +6,15 @@
  * - GET /api/shifts/status: Returns live shift status, schedule bounds and expiry metadata.
  */
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
-	appointments,
-	cashBoxes,
-	cashBoxShifts,
-} from "../../db/schema.js";
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import { cashBoxShifts } from "../../db/schema.js";
 import { sendTelegramTextMessage } from "../../telegramTransport.js";
 import {
 	configuredBotToken,
@@ -51,25 +49,29 @@ const sendShiftSummarySchema = z
 	})
 	.strict();
 
+const SHIFTS_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const SHIFTS_READ_AUTH = {
+	...SHIFTS_AUTH,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
 export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 	/**
 	 * 1. POST /api/shifts/auto-close-check
 	 * Triggers inspection of open shifts in the organization and automatically closes
 	 * shifts that have expired by schedule (+ 30 min buffer), duration (> 12h) or midnight rollover.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/shifts/auto-close-check",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"shifts auto-close check",
-			);
-			if (reply.sent) return reply;
-			if (!orgId) return reply;
-
+		permission: { anyOf: ["schedule.write", "cashbox.write", "clinical.write"] },
+		authOptions: SHIFTS_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsed = autoCloseCheckSchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -83,9 +85,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 			if (typeof parsed.data.bufferMinutes === "number") options.bufferMinutesAfterSchedule = parsed.data.bufferMinutes;
 			if (typeof parsed.data.force === "boolean") options.force = parsed.data.force;
 
-			const result = await withTenantWriteCtx(orgId, async (tx) => {
-				return await checkAndAutoCloseExpiredShifts(tx, orgId, options);
-			});
+			const result = await checkAndAutoCloseExpiredShifts(tx, orgId, options);
 
 			return reply.send({
 				success: true,
@@ -103,51 +103,42 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 	 * 2. GET /api/shifts/status
 	 * Returns current status of doctor/clinic shifts with schedule bounds.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/shifts/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"shifts status read",
-			);
-			if (reply.sent) return reply;
-			if (!orgId) return reply;
+		permission: { anyOf: ["schedule.read", "cashbox.read", "clinical.read"] },
+		authOptions: SHIFTS_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, reply }) => {
+			const openShifts = await tx
+				.select()
+				.from(cashBoxShifts)
+				.where(
+					and(
+						eq(cashBoxShifts.organizationId, orgId),
+						eq(cashBoxShifts.status, "open"),
+					),
+				);
 
-			const statusData = await withTenantReadCtx(orgId, async (tx) => {
-				const openShifts = await tx
-					.select()
-					.from(cashBoxShifts)
-					.where(
-						and(
-							eq(cashBoxShifts.organizationId, orgId),
-							eq(cashBoxShifts.status, "open"),
-						),
-					);
+			const hasOpenShift = openShifts.length > 0;
+			const primaryShift = openShifts[0];
 
-				const hasOpenShift = openShifts.length > 0;
-				const primaryShift = openShifts[0];
-
-				return {
-					hasOpenShift,
-					activeShiftsCount: openShifts.length,
-					primaryShift: primaryShift
-						? {
-								id: primaryShift.id,
-								shiftNumber: primaryShift.shiftNumber,
-								openedAt: primaryShift.openedAt,
-								openedByUserId: primaryShift.openedByUserId,
-								startBalanceKopecks: Number(primaryShift.startBalanceKopecks ?? 0),
-								startBalanceRub: Number(primaryShift.startBalanceKopecks ?? 0) / 100,
-							}
-						: null,
-					autoClosedShiftsCount: 0,
-					defaultBufferMinutes: DEFAULT_SHIFT_BUFFER_MINUTES,
-					defaultMaxShiftHours: DEFAULT_MAX_SHIFT_HOURS,
-				};
-			});
+			const statusData = {
+				hasOpenShift,
+				activeShiftsCount: openShifts.length,
+				primaryShift: primaryShift
+					? {
+							id: primaryShift.id,
+							shiftNumber: primaryShift.shiftNumber,
+							openedAt: primaryShift.openedAt,
+							openedByUserId: primaryShift.openedByUserId,
+							startBalanceKopecks: Number(primaryShift.startBalanceKopecks ?? 0),
+							startBalanceRub: Number(primaryShift.startBalanceKopecks ?? 0) / 100,
+						}
+					: null,
+				autoClosedShiftsCount: 0,
+				defaultBufferMinutes: DEFAULT_SHIFT_BUFFER_MINUTES,
+				defaultMaxShiftHours: DEFAULT_MAX_SHIFT_HOURS,
+			};
 
 			return reply.send({
 				success: true,
@@ -164,15 +155,9 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/shifts/send-shift-summary",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"shifts send summary",
-			);
-			if (reply.sent) return reply;
-			if (!orgId) return reply;
+		permission: { anyOf: ["schedule.write", "clinical.write", "communications.write"] },
+		authOptions: SHIFTS_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 
 			const parsed = sendShiftSummarySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {

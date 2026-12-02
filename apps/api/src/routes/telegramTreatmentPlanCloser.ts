@@ -9,7 +9,6 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../accessGuard.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { resolveTelegramRuntimeContextWithDb } from "./telegram/telegramRuntimeResolver.js";
 import {
@@ -61,14 +60,13 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/telegram/treatment-plans/pending/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"telegram pending treatment plans",
-			);
-			if (!organizationId) return;
+		permission: { anyOf: ["clinical.read", "communications.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
 
 			const parsedParams = pendingPlansParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
@@ -100,14 +98,12 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/treatment-plans/:planId/installment-calc",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"telegram installment calc",
-			);
-			if (!organizationId) return;
+		permission: { anyOf: ["clinical.read", "communications.read", "finance.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
 
 			const parsedParams = installmentCalcParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
@@ -175,14 +171,12 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/treatment-plans/:planId/send-followup",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"telegram send followup",
-			);
-			if (!organizationId) return;
+		permission: { anyOf: ["communications.write", "clinical.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
 
 			const parsedParams = sendFollowupParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {

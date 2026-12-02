@@ -1,9 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import { patients } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
@@ -18,12 +15,14 @@ import {
 import { createPrescriptionBodySchema } from "./prescriptionSchemas.js";
 
 /** 6. POST /api/prescriptions — Create official statutory prescription */
-export async function handleCreatePrescription(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "create prescription");
-	if (!orgId) return;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
+export async function handleCreatePrescription({
+	organizationId: orgId,
+	principal,
+	request,
+	reply,
+	runWriteTx,
+}: StreamRouteContext) {
+	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
@@ -51,7 +50,7 @@ export async function handleCreatePrescription(request: FastifyRequest, reply: F
 		[item.tradeName, item.innLatin].filter((n): n is string => typeof n === "string" && n.trim().length > 0),
 	);
 
-	const outcome = await withTenantWriteCtx(orgId, async (tx) => {
+	const outcome = await runWriteTx(async (tx) => {
 		const [patient] = await tx
 			.select()
 			.from(patients)
@@ -70,7 +69,7 @@ export async function handleCreatePrescription(request: FastifyRequest, reply: F
 			return { kind: "oms_anonymous_denied" as const };
 		}
 
-		const doctor = await findPrescribingDoctor(orgId, input.prescribingDoctorId, identity.userId, tx);
+		const doctor = await findPrescribingDoctor(orgId, input.prescribingDoctorId, principal.userId, tx);
 		if (!doctor) {
 			return { kind: "doctor_not_found" as const };
 		}

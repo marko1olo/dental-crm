@@ -5,15 +5,13 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../../accessGuard.js";
-import { requireOrganizationId } from "../../../security/identity.js";
 import { EgiszOutboxDispatcher } from "../../../services/egisz/EgiszOutboxDispatcher.js";
 
-export async function handleOutboxReceipt(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "egisz outbox receipt read"))) return;
-	const orgId = requireOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function handleOutboxReceipt(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	orgId: string,
+) {
 	const parsed = z.object({ outboxId: z.string().uuid() }).safeParse(request.params);
 	if (!parsed.success) {
 		return reply.status(400).send({
@@ -33,11 +31,11 @@ export async function handleOutboxReceipt(request: FastifyRequest, reply: Fastif
 	return reply.status(200).send({ ok: true, receipt });
 }
 
-export async function handleVisitReceipt(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "egisz visit receipt read"))) return;
-	const orgId = requireOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function handleVisitReceipt(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	orgId: string,
+) {
 	const parsed = z.object({ visitId: z.string().uuid() }).safeParse(request.params);
 	if (!parsed.success) {
 		return reply.status(400).send({

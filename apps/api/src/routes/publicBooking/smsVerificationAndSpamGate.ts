@@ -8,8 +8,8 @@
 import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
-import { namedDevelopmentModeActive } from "../../accessGuard.js";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
+import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -217,7 +217,7 @@ export class BookingVerificationEngine {
 		try {
 			const targetOrgId = organizationId ? await resolveDefaultOrganizationId(organizationId) : null;
 			if (targetOrgId) {
-				const insertedOtp = await withTenantCtx(targetOrgId, async (tx) => {
+				const insertedOtp = await withTenantWriteCtx(targetOrgId, async (tx) => {
 					const [pt] = await tx
 						.select({ id: patients.id })
 						.from(patients)
@@ -262,7 +262,7 @@ export class BookingVerificationEngine {
 								credentials,
 							);
 							if (insertedOtp?.id) {
-								await withTenantCtx(targetOrgId, async (tx) => {
+								await withTenantWriteCtx(targetOrgId, async (tx) => {
 									await tx
 										.update(portalOtpCodes)
 										.set({ deliveryStatus: delivery.ok ? "sent" : "failed" })
@@ -272,7 +272,7 @@ export class BookingVerificationEngine {
 						}
 					} catch (smsErr) {
 						if (insertedOtp?.id) {
-							await withTenantCtx(targetOrgId, async (tx) => {
+							await withTenantWriteCtx(targetOrgId, async (tx) => {
 								await tx
 									.update(portalOtpCodes)
 									.set({ deliveryStatus: "failed" })
@@ -390,7 +390,7 @@ export class BookingVerificationEngine {
 				return this.verifyPhoneOtp(phone, code, organizationId);
 			}
 
-			const dbResult = await withTenantCtx(targetOrgId, async (tx) => {
+			const dbResult = await withTenantWriteCtx(targetOrgId, async (tx) => {
 				const rows = await tx
 					.select()
 					.from(portalOtpCodes)

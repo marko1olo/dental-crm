@@ -1,11 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../accessGuard.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import { patientCtPlannings, patients } from "../db/schema.js";
-import { getRequestIdentity } from "../security/identity.js";
 import { clinicSessionMissingMessage } from "../utils/clinicSessionRefusal.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
 
@@ -173,63 +170,47 @@ const planningSelection = {
 
 export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 	// POST /api/imaging/planning/save
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imaging/planning/save",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		try {
-			if (!getRequestIdentity(request).organizationId) {
-				return reply.status(401).send({
-					error: "AuthRequired",
-					message: CLINIC_UNKNOWN_SAVE_MESSAGE,
-				});
-			}
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"save ct planning",
-			);
-			if (!orgId) return;
+		permission: { anyOf: ["clinical.write", "workstation.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			missingAuthMessage: CLINIC_UNKNOWN_SAVE_MESSAGE,
+		},
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
+			try {
+				const parsed = savePlanningSchema.safeParse(request.body);
+				if (!parsed.success) {
+					return reply.status(400).send({
+						error: "InvalidPlanningPayload",
+						message: BAD_SAVE_BODY_MESSAGE,
+					});
+				}
+				const {
+					patientId,
+					studyInstanceUid,
+					splinePointsJson,
+					nervePointsJson,
+					implantsJson,
+				} = parsed.data;
 
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
-			const parsed = savePlanningSchema.safeParse(request.body);
-			if (!parsed.success) {
-				return reply.status(400).send({
-					error: "InvalidPlanningPayload",
-					message: BAD_SAVE_BODY_MESSAGE,
-				});
-			}
-			const {
-				patientId,
-				studyInstanceUid,
-				splinePointsJson,
-				nervePointsJson,
-				implantsJson,
-			} = parsed.data;
-
-			const saveOutcome = await withTenantWriteCtx(orgId, async (tx) => {
 				// Verify patient belongs to organization
 				const [patient] = await tx
 					.select({ id: patients.id })
 					.from(patients)
 					.where(
-						and(eq(patients.id, patientId), eq(patients.organizationId, orgId)),
+						and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)),
 					)
 					.limit(1);
 
 				if (!patient) {
-					return "patient_not_found" as const;
+					return reply.status(404).send({
+						error: "PatientNotFound",
+						message: PATIENT_NOT_FOUND_SAVE_MESSAGE,
+					});
 				}
 
 				// Check if planning already exists
@@ -238,7 +219,7 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 					.from(patientCtPlannings)
 					.where(
 						and(
-							eq(patientCtPlannings.organizationId, orgId),
+							eq(patientCtPlannings.organizationId, organizationId),
 							eq(patientCtPlannings.patientId, patientId),
 							eq(patientCtPlannings.studyInstanceUid, studyInstanceUid),
 						),
@@ -257,17 +238,23 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 						.where(
 							and(
 								eq(patientCtPlannings.id, existing.id),
-								eq(patientCtPlannings.organizationId, orgId),
+								eq(patientCtPlannings.organizationId, organizationId),
 							),
 						)
 						.returning({ id: patientCtPlannings.id });
-					return updated ? ("ok" as const) : ("save_failed" as const);
+					if (!updated) {
+						return reply.status(500).send({
+							error: "InternalServerError",
+							message: SAVE_FAILED_MESSAGE,
+						});
+					}
+					return reply.status(200).send({ success: true });
 				}
 
 				const [inserted] = await tx
 					.insert(patientCtPlannings)
 					.values({
-						organizationId: orgId,
+						organizationId,
 						patientId,
 						studyInstanceUid,
 						splinePointsJson: markupText(splinePointsJson),
@@ -275,73 +262,59 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 						implantsJson: markupText(implantsJson),
 					})
 					.returning({ id: patientCtPlannings.id });
-				return inserted ? ("ok" as const) : ("save_failed" as const);
-			});
+				if (!inserted) {
+					return reply.status(500).send({
+						error: "InternalServerError",
+						message: SAVE_FAILED_MESSAGE,
+					});
+				}
 
-			if (saveOutcome === "patient_not_found") {
-				return reply.status(404).send({
-					error: "PatientNotFound",
-					message: PATIENT_NOT_FOUND_SAVE_MESSAGE,
-				});
+				return reply.status(200).send({ success: true });
+			} catch (err) {
+				request.log.error(err);
+				return reply
+					.status(500)
+					.send({ error: "InternalServerError", message: SAVE_FAILED_MESSAGE });
 			}
-			if (saveOutcome === "save_failed") {
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: SAVE_FAILED_MESSAGE,
-				});
-			}
-
-			return reply.status(200).send({ success: true });
-		} catch (err) {
-			request.log.error(err);
-			return reply
-				.status(500)
-				.send({ error: "InternalServerError", message: SAVE_FAILED_MESSAGE });
-		}
 		},
 	});
 
 	// GET /api/imaging/planning/load
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/imaging/planning/load",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		try {
-			if (!getRequestIdentity(request).organizationId) {
-				return reply.status(401).send({
-					error: "AuthRequired",
-					message: CLINIC_UNKNOWN_LOAD_MESSAGE,
-				});
-			}
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"load ct planning",
-			);
-			if (!orgId) return;
+		permission: { anyOf: ["clinical.read", "workstation.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+			missingAuthMessage: CLINIC_UNKNOWN_LOAD_MESSAGE,
+		},
+		handler: async ({ tx, organizationId, request, reply }) => {
+			try {
+				const parsed = loadPlanningQuerySchema.safeParse(request.query);
+				if (!parsed.success) {
+					return reply.status(400).send({
+						error: "InvalidPlanningQuery",
+						message: BAD_LOAD_QUERY_MESSAGE,
+					});
+				}
+				const { studyUid, patientId } = parsed.data;
 
-			const parsed = loadPlanningQuerySchema.safeParse(request.query);
-			if (!parsed.success) {
-				return reply.status(400).send({
-					error: "InvalidPlanningQuery",
-					message: BAD_LOAD_QUERY_MESSAGE,
-				});
-			}
-			const { studyUid, patientId } = parsed.data;
-
-			const loadOutcome = await withTenantReadCtx(orgId, async (tx) => {
 				// Verify patient belongs to organization
 				const [patient] = await tx
 					.select({ id: patients.id })
 					.from(patients)
 					.where(
-						and(eq(patients.id, patientId), eq(patients.organizationId, orgId)),
+						and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)),
 					)
 					.limit(1);
 
 				if (!patient) {
-					return { patientFound: false as const, planning: null };
+					return reply.status(404).send({
+						error: "PatientNotFound",
+						message: PATIENT_NOT_FOUND_LOAD_MESSAGE,
+					});
 				}
 
 				const [planning] = await tx
@@ -349,30 +322,20 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 					.from(patientCtPlannings)
 					.where(
 						and(
-							eq(patientCtPlannings.organizationId, orgId),
+							eq(patientCtPlannings.organizationId, organizationId),
 							eq(patientCtPlannings.patientId, patientId),
 							eq(patientCtPlannings.studyInstanceUid, studyUid),
 						),
 					)
 					.limit(1);
 
-				return { patientFound: true as const, planning: planning ?? null };
-			});
-
-			if (!loadOutcome.patientFound) {
-				return reply.status(404).send({
-					error: "PatientNotFound",
-					message: PATIENT_NOT_FOUND_LOAD_MESSAGE,
-				});
+				return reply.send({ success: true, planning: planning ?? null });
+			} catch (err) {
+				request.log.error(err);
+				return reply
+					.status(500)
+					.send({ error: "InternalServerError", message: LOAD_FAILED_MESSAGE });
 			}
-
-			return reply.send({ success: true, planning: loadOutcome.planning });
-		} catch (err) {
-			request.log.error(err);
-			return reply
-				.status(500)
-				.send({ error: "InternalServerError", message: LOAD_FAILED_MESSAGE });
-		}
 		},
 	});
 }

@@ -1,11 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalReadAccess,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
-import { requireOrganizationId } from "../../security/identity.js";
+import { defineStreamRoute, type TenantTxRunner } from "../../core/routeFactories.js";
 import { NdflTaxService } from "../../services/documents/ndflTaxService.js";
 import { fnsTaxPayloadSchema } from "@dental/shared";
 
@@ -24,14 +19,19 @@ const ndflQuerySchema = z
 	})
 	.strict();
 
+const ndflAuthOptions = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function register(app: FastifyInstance) {
 	// 1. GET /api/v1/documents/tax-deduction/preview/:patientId (Feature #5)
-	const handlePreview = async (request: FastifyRequest, reply: FastifyReply) => {
-		if (!(await requireClinicalReadAccess(request, reply, "document read")))
-			return reply;
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return reply;
-
+	const handlePreview = async (
+		organizationId: string,
+		runReadTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const paramsParsed = ndflParamsSchema.safeParse(request.params);
 		if (!paramsParsed.success) {
 			return reply.code(400).send({
@@ -61,7 +61,7 @@ export async function register(app: FastifyInstance) {
 		if (query.endDate !== undefined) options.endDate = query.endDate;
 
 		try {
-			const preview = await withTenantReadCtx(organizationId, () =>
+			const preview = await runReadTx(() =>
 				NdflTaxService.calculatePreview(
 					organizationId,
 					patientId,
@@ -111,8 +111,10 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/documents/tax-deduction/preview/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => handlePreview(request, reply),
+		permission: { anyOf: ["clinical.read", "finance.read"] },
+		authOptions: ndflAuthOptions,
+		handler: async ({ organizationId, runReadTx, request, reply }) =>
+			handlePreview(organizationId, runReadTx, request, reply),
 	});
 
 function asPlainRecord(value: unknown): Record<string, unknown> | null {
@@ -131,12 +133,11 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 }
 
 	// 2. POST /api/v1/documents/tax-deduction/xml (Feature #33)
-	const handleGenerateXml = async (request: FastifyRequest, reply: FastifyReply) => {
-		if (!(await requireClinicalReadAccess(request, reply, "document tax xml")))
-			return reply;
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return reply;
-
+	const handleGenerateXml = async (
+		organizationId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const rawBody = asPlainRecord(request.body);
 		const payerObj = asPlainRecord(rawBody?.payer);
 		const patientObj = asPlainRecord(rawBody?.patient);
@@ -202,7 +203,9 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/tax-deduction/xml",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGenerateXml(request, reply),
+		permission: { anyOf: ["clinical.read", "finance.read"] },
+		authOptions: ndflAuthOptions,
+		handler: async ({ organizationId, request, reply }) =>
+			handleGenerateXml(organizationId, request, reply),
 	});
 }

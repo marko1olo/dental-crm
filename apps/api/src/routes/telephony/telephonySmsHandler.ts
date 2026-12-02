@@ -1,6 +1,6 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents, crmLeads, patients } from "../../db/schema.js";
 import {
 	authenticatePbxWebhook,
@@ -63,7 +63,7 @@ export async function telephonySmsWebhookHandler(
 	const escapedNational10 = escapeLikePattern(callerPhone.national10);
 
 	try {
-		return await withTenantCtx(orgId, async (tx) => {
+		return await withTenantWriteCtx(orgId, async (tx) => {
 			const smsId = (data.sms_id || data.call_id || data.id || "").trim();
 			if (smsId) {
 				const existing = await tx

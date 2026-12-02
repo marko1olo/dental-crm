@@ -1,11 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantTxRunner } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { labOrders } from "../../db/schema.js";
-import {
-	getRequestIdentity,
-	verifyActiveStaffSession,
-} from "../../security/identity.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	getLabScanDownloadPresignedUrl,
 	isS3DirectUploadConfigured,
@@ -14,29 +12,21 @@ import {
 export async function handleLabScanDownloadUrl(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	ctx?: { organizationId?: string; runReadTx?: TenantTxRunner },
 ) {
 	const rawId =
 		typeof request.params === "object" && request.params !== null && "id" in request.params
 			? request.params.id
 			: undefined;
 	const id = typeof rawId === "string" ? rawId : "";
-	const identity = getRequestIdentity(request);
-	const orgId = identity?.organizationId;
+	let orgId = ctx?.organizationId;
 	if (!orgId) {
-		return reply.code(401).send({
-			error: "Unauthorized",
-			message: "Требуется авторизация сотрудника клиники.",
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
 		});
-	}
-	if (identity.userId) {
-		const sessionValid = await verifyActiveStaffSession(
-			request,
-			reply,
-			orgId,
-			identity.userId,
-			identity.sessionId,
-		);
-		if (!sessionValid) return;
+		if (!principal) return;
+		orgId = principal.organizationId;
 	}
 
 	const query =
@@ -51,7 +41,9 @@ export async function handleLabScanDownloadUrl(
 		});
 	}
 
-	const order = await withTenantReadCtx(orgId, async (tx) => {
+	const readTx: TenantTxRunner =
+		ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn));
+	const order = await readTx(async (tx) => {
 		const [found] = await tx
 			.select({ id: labOrders.id })
 			.from(labOrders)

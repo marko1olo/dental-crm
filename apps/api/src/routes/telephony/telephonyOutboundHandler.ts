@@ -1,7 +1,8 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { TelephonyGatewayService } from "../../services/telephony/telephonyGatewayService.js";
 import {
 	normalizePhoneNumber,
@@ -16,11 +17,23 @@ export async function telephonyOutboundCallHandler(
 		Body: { phone: string; patientId?: string; patientName?: string };
 	}>,
 	reply: FastifyReply,
+	ctx?: {
+		organizationId: string;
+		runWriteTx?: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+	},
 ) {
 	const rawOrgId = request.params.organizationId;
-	const context = await requireClinicalMutationContext(request, reply, "outbound call");
-	if (!context) return;
-	const resolvedOrgId = context.organizationId;
+	let resolvedOrgId = ctx?.organizationId;
+	if (!resolvedOrgId) {
+		const verified = await requireVerifiedPrincipal(
+			request,
+			reply,
+			{ anyOf: ["communications.write", "schedule.write"] },
+			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		);
+		if (!verified) return;
+		resolvedOrgId = verified.organizationId;
+	}
 
 	if (rawOrgId && rawOrgId !== resolvedOrgId) {
 		return reply.status(403).send({
@@ -29,6 +42,9 @@ export async function telephonyOutboundCallHandler(
 		});
 	}
 	const orgId = resolvedOrgId;
+	const runWriteTx =
+		ctx?.runWriteTx ??
+		(<T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> => withTenantWriteCtx(orgId, fn));
 
 	const parsedBody = telephonyOutboundCallBodySchema.safeParse(request.body ?? {});
 	if (!parsedBody.success) {
@@ -77,7 +93,7 @@ export async function telephonyOutboundCallHandler(
 	const idempotencyKey = typeof rawIdempotencyKey === "string" && rawIdempotencyKey.trim() ? rawIdempotencyKey.trim() : null;
 
 	if (!outboundResult.dispatched) {
-		await withTenantCtx(orgId, async (tx) => {
+		await runWriteTx(async (tx) => {
 			await tx.insert(communicationEvents).values({
 				organizationId: orgId,
 				providerCallId: outboundResult.callId,
@@ -104,7 +120,7 @@ export async function telephonyOutboundCallHandler(
 	const callId = outboundResult.callId;
 
 	// In progress call recorded as queued, never fake completed before talk
-	await withTenantCtx(orgId, async (tx) => {
+	await runWriteTx(async (tx) => {
 		await tx.insert(communicationEvents).values({
 			organizationId: orgId,
 			providerCallId: callId,

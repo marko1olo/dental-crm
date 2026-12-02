@@ -9,10 +9,7 @@ import {
 	denteTelegramTemplateKindSchema, updateDenteTelegramBotSettingsSchema,
 	type UpdateDenteTelegramBotSettingsInput,
 } from "@dental/shared";
-import {
-	requireResolvedOrganizationId, requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	buildDenteTelegramChatLinkList,
 	revokeDenteTelegramChatLink,
@@ -119,10 +116,9 @@ export function registerTelegramSettingsRoutes(
 			},
 		},
 	};
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/settings/telegram",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const identity = getRequestIdentity(request);
@@ -142,10 +138,9 @@ export function registerTelegramSettingsRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "PUT",
 		path: "/api/settings/telegram",
-		permission: "public",
 		schema: telegramMutationSchema,
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
@@ -200,10 +195,9 @@ export function registerTelegramSettingsRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/feature-plan",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const identity = getRequestIdentity(request);
@@ -220,10 +214,9 @@ export function registerTelegramOutboxRoutes(
 		preHandler: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 	},
 ) {
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/outbox",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
@@ -249,10 +242,9 @@ export function registerTelegramOutboxRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/outbox/:itemId/send",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const parsedInput = parseTelegramRouteBody(
@@ -286,10 +278,9 @@ export function registerTelegramOutboxRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/outbox/send-due",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const input = parseTelegramOutboxSendDueInput(request.body ?? {});
@@ -337,10 +328,9 @@ export function registerTelegramLinkRoutes(
 		preHandler: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 	},
 ) {
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/link-codes",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const parsedInput = parseTelegramRouteBody(
@@ -413,10 +403,9 @@ export function registerTelegramLinkRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/link-codes",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
@@ -440,10 +429,9 @@ export function registerTelegramLinkRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/chat-links",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
@@ -467,10 +455,9 @@ export function registerTelegramLinkRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/chat-links/:linkId/revoke",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
@@ -521,10 +508,9 @@ export function registerTelegramPreviewRoutes(
 		preHandler: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 	},
 ) {
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/messages/preview",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
@@ -568,10 +554,9 @@ export function registerTelegramBillingRoutes(
 	},
 ) {
 	// 1. Каталог B2B SaaS-тарифов сервиса Telegram-ботов
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/billing/plans",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			return {
@@ -584,10 +569,9 @@ export function registerTelegramBillingRoutes(
 	});
 
 	// 2. Статистика использования квоты сообщений текущей клиники
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/telegram/billing/usage",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const identity = getRequestIdentity(request);
@@ -638,10 +622,9 @@ export function registerTelegramBillingRoutes(
 		Object.prototype.hasOwnProperty.call(TELEGRAM_BOT_SAAS_TIERS, value);
 
 	// 3. Смена тарифного плана клиники
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/billing/change-plan",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const parsedBody = telegramBillingChangePlanSchema.safeParse(request.body);

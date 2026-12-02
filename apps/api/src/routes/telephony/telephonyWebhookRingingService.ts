@@ -1,7 +1,7 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { crmLeads, patients } from "../../db/schema.js";
 import {
 	detectMarketingAttribution,
@@ -100,5 +100,5 @@ export async function handleRingingEvent(p: HandleRingingParams) {
 	if (p.tx) {
 		return runRingingInTx(p.tx, p);
 	}
-	return withTenantCtx(p.resolvedOrgId, async (tx) => runRingingInTx(tx, p));
+	return withTenantWriteCtx(p.resolvedOrgId, async (tx) => runRingingInTx(tx, p));
 }

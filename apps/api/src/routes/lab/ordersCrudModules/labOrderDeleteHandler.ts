@@ -1,9 +1,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7 } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { deleteLabOrderInDb } from "./labOrderDbOperations.js";
 
@@ -11,13 +12,21 @@ import { deleteLabOrderInDb } from "./labOrderDbOperations.js";
  * DELETE /api/clinical/lab-orders/:id, /api/lab/orders/:id, /api/dental-lab/orders/:id
  * Удаление заказа ЗТЛ (только черновики или отмененные) с атомарной транзакцией и идемпотентностью.
  */
-export async function deleteLabOrderHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"lab orders delete",
-	);
-	if (!orgId) return;
+export async function deleteLabOrderHandler(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			requireStaffToken: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
@@ -57,7 +66,9 @@ export async function deleteLabOrderHandler(request: FastifyRequest, reply: Fast
 	}
 	reply.header("Idempotency-Key", idempotencyKey);
 
-	const result = await withTenantWriteCtx(orgId, async (tx) => {
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+	const result = await writeTx(async (tx) => {
 		return deleteLabOrderInDb(tx, orgId, id);
 	});
 

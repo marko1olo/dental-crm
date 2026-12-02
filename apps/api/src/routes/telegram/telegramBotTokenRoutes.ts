@@ -1,25 +1,20 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
+
+const TELEGRAM_BOT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
 
 export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/bot-token",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"telegram bot token save",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
+		authOptions: TELEGRAM_BOT_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const bodySchema = z
 				.object({
 					token: z.string().trim().min(5, "Токен бота обязателен"),
@@ -65,15 +60,9 @@ export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/telegram/bot-token",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"telegram bot token status",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.read", "communications.read", "clinical.read"] },
+		authOptions: TELEGRAM_BOT_AUTH,
+		handler: async ({ organizationId: orgId, reply }) => {
 			const status = await TelegramBotHostingService.getBotStatus({
 				organizationId: orgId,
 			});
@@ -84,10 +73,9 @@ export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/telegram/bot/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "telegram bot status");
-			if (!orgId) return;
+		permission: { anyOf: ["settings.read", "communications.read", "clinical.read"] },
+		authOptions: TELEGRAM_BOT_AUTH,
+		handler: async ({ organizationId: orgId, reply }) => {
 			const status = await TelegramBotHostingService.getBotStatus({ organizationId: orgId });
 			return reply.code(200).send(status);
 		},
@@ -96,11 +84,9 @@ export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/bot/test",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "telegram bot test");
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
+		authOptions: TELEGRAM_BOT_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const bodySchema = z
 				.object({ token: z.string().trim().optional() })
 				.strict();

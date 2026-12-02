@@ -6,7 +6,7 @@ import dicomParser from "dicom-parser";
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { db, type TenantDb } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import * as schema from "../db/schema.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
@@ -432,7 +432,7 @@ export async function verifyDicomOrganization(
 	}
 
 	if (db) {
-		const orgKnown = await withTenantCtx(organizationId, async (tx) =>
+		const orgKnown = await withTenantReadCtx(organizationId, async (tx) =>
 			organizationExists(organizationId, tx),
 		);
 		if (!orgKnown) {

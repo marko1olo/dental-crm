@@ -1,7 +1,7 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { maskPhoneDisplay } from "@dental/shared";
-import { onTenantTxCommit, withSavepoint, withTenantCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import { crmLeads, patients } from "../../db/schema.js";
 import { MissedCallService } from "../../services/telephony/missedCallService.js";
 import {
@@ -119,7 +119,7 @@ export async function telephonyWebhookHandler(
 	const escapedNational10 = escapeLikePattern(callerPhone.national10);
 
 	if (event === "ringing") {
-		return withTenantCtx(resolvedOrgId, async (tx) => {
+		return withTenantWriteCtx(resolvedOrgId, async (tx) => {
 			return handleRingingEvent({
 				request, resolvedOrgId, callerPhone, targetPhone, targetRaw,
 				data, detectedProvider, callId, recordingUrl, transcriptionSnippet, tx,
@@ -129,7 +129,7 @@ export async function telephonyWebhookHandler(
 
 	if (event === "answered") {
 		if (callerPhone.national10.length >= 7) {
-			await withTenantCtx(resolvedOrgId, async (tx) => {
+			await withTenantWriteCtx(resolvedOrgId, async (tx) => {
 				const searchPatient = await tx.select({ id: patients.id }).from(patients).where(
 					and(
 						eq(patients.organizationId, resolvedOrgId),
@@ -203,7 +203,7 @@ export async function telephonyWebhookHandler(
 	}
 
 	if (event === "ended") {
-		return withTenantCtx(resolvedOrgId, async (tx) => {
+		return withTenantWriteCtx(resolvedOrgId, async (tx) => {
 			const searchPatient = await tx.select().from(patients).where(
 				and(
 					eq(patients.organizationId, resolvedOrgId),

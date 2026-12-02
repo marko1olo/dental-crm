@@ -7,10 +7,8 @@ import {
 	type TemplateExecutionContext,
 } from "@dental/shared";
 import { type SQL, and, eq, isNull, or } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
+import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	documentTemplates,
@@ -42,9 +40,15 @@ export async function registerTemplateRenderAndPreviewRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/document-templates/:id/render",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identifier = (request.params as { id?: string }).id?.trim();
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async ({ organizationId, request, reply, runReadTx }) => {
+			const rawParams = request.params;
+			const rawId =
+				typeof rawParams === "object" && rawParams !== null && "id" in rawParams && typeof rawParams.id === "string"
+					? rawParams.id
+					: undefined;
+			const identifier = rawId?.trim();
 			if (!identifier) {
 				return reply.code(400).send({
 					error: "MissingId",
@@ -62,15 +66,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 			}
 			const body = parseResult.data;
 
-			// 1. Определение организации (клиники) строго из проверенного токена
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"document templates render",
-			);
-			if (!organizationId) return;
-
-			return await withTenantReadCtx(organizationId, async (tx) => {
+			return await runReadTx(async (tx) => {
 				let org: typeof organizations.$inferSelect | undefined;
 				if (UUID_REGEX.test(organizationId)) {
 					const [foundOrg] = await tx

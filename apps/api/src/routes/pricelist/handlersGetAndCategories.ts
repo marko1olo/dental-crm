@@ -1,9 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
 import { getServiceCatalogForOrganization } from "../../db/pricelistQuery.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import { SERVICE_CATEGORIES_METADATA } from "./catalogOperations.js";
 
 /**
@@ -13,21 +10,9 @@ import { SERVICE_CATEGORIES_METADATA } from "./catalogOperations.js";
 export async function handleGetPricelists(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (
-		!(await requireClinicalReadAccess(
-			request,
-			reply,
-			"pricelist get",
-		))
-	)
-		return;
-
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"pricelist get",
-	);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const catalog = await getServiceCatalogForOrganization(orgId);
@@ -43,18 +28,9 @@ export async function handleGetPricelists(
  * Справочник валидных клинических категорий услуг со статьями и описанием.
  */
 export async function handleGetCategories(
-	request: FastifyRequest,
+	_request: FastifyRequest,
 	reply: FastifyReply,
 ) {
-	if (
-		!(await requireClinicalReadAccess(
-			request,
-			reply,
-			"pricelist categories",
-		))
-	)
-		return;
-
 	return reply.code(200).send({
 		success: true,
 		categories: SERVICE_CATEGORIES_METADATA,

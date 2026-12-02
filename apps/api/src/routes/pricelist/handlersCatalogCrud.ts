@@ -6,10 +6,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import {
 	createServiceCatalogItemInDb,
 	deactivateServiceCatalogItemInDb,
 	getServiceBomFromDb,
@@ -17,9 +13,9 @@ import {
 	updateServiceCatalogItemInDb,
 	upsertServiceBomInDb,
 } from "../../db/pricelistQuery.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import {
 	parseSettingsPayload,
-	requireCatalogMutationAccess,
 	serviceCatalogMutationRejection,
 } from "../settings/helpers.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
@@ -61,11 +57,28 @@ const serviceBomUpdateSchema = z
  * Создание новой позиции прейскуранта клиники.
  * Доступно врачу у кресла, администратору и руководству (Мандат 8e / 8n).
  */
+function extractServiceIdParam(request: FastifyRequest): string | undefined {
+	if (
+		typeof request.params === "object" &&
+		request.params !== null &&
+		"serviceId" in request.params &&
+		typeof request.params.serviceId === "string"
+	) {
+		return request.params.serviceId;
+	}
+	return undefined;
+}
+
+/**
+ * POST /api/pricelist & POST /api/pricelist/items
+ * Создание новой услуги в прейскуранте клиники.
+ */
 export async function handleCreateCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const orgId = await requireCatalogMutationAccess(request, reply);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const input = parseSettingsPayload<CreateServiceCatalogItemInput>(
@@ -102,19 +115,13 @@ export async function handleCreateCatalogItem(
 export async function handleGetCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "pricelist item get"))) {
-		return;
-	}
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"pricelist item get",
-	);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
-	const params = request.params as { serviceId?: string };
-	if (!params.serviceId || !isValidUuid(params.serviceId)) {
+	const serviceId = extractServiceIdParam(request);
+	if (!serviceId || !isValidUuid(serviceId)) {
 		reply.code(400);
 		return {
 			error: "RouteValidationError",
@@ -122,7 +129,7 @@ export async function handleGetCatalogItem(
 		};
 	}
 
-	const item = await getSingleServiceCatalogItemFromDb(orgId, params.serviceId);
+	const item = await getSingleServiceCatalogItemFromDb(orgId, serviceId);
 	if (!item) {
 		reply.code(404);
 		return {
@@ -144,12 +151,13 @@ export async function handleGetCatalogItem(
 export async function handleUpdateCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const orgId = await requireCatalogMutationAccess(request, reply);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
-	const params = request.params as { serviceId?: string };
-	if (!params.serviceId || !isValidUuid(params.serviceId)) {
+	const serviceId = extractServiceIdParam(request);
+	if (!serviceId || !isValidUuid(serviceId)) {
 		reply.code(400);
 		return {
 			error: "SettingsRouteValidationError",
@@ -180,7 +188,7 @@ export async function handleUpdateCatalogItem(
 	try {
 		const updated = await updateServiceCatalogItemInDb(
 			orgId,
-			params.serviceId,
+			serviceId,
 			input,
 		);
 		return updated;
@@ -202,12 +210,13 @@ export async function handleUpdateCatalogItem(
 export async function handleDeactivateCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const orgId = await requireCatalogMutationAccess(request, reply);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
-	const params = request.params as { serviceId?: string };
-	if (!params.serviceId || !isValidUuid(params.serviceId)) {
+	const serviceId = extractServiceIdParam(request);
+	if (!serviceId || !isValidUuid(serviceId)) {
 		reply.code(400);
 		return {
 			error: "SettingsRouteValidationError",
@@ -218,7 +227,7 @@ export async function handleDeactivateCatalogItem(
 	try {
 		const deactivated = await deactivateServiceCatalogItemInDb(
 			orgId,
-			params.serviceId,
+			serviceId,
 		);
 		return deactivated;
 	} catch (error) {
@@ -239,19 +248,13 @@ export async function handleDeactivateCatalogItem(
 export async function handleGetServiceBom(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "pricelist bom get"))) {
-		return;
-	}
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"pricelist bom get",
-	);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
-	const params = request.params as { serviceId?: string };
-	if (!params.serviceId || !isValidUuid(params.serviceId)) {
+	const serviceId = extractServiceIdParam(request);
+	if (!serviceId || !isValidUuid(serviceId)) {
 		reply.code(400);
 		return {
 			error: "RouteValidationError",
@@ -259,7 +262,7 @@ export async function handleGetServiceBom(
 		};
 	}
 
-	const bom = await getServiceBomFromDb(orgId, params.serviceId);
+	const bom = await getServiceBomFromDb(orgId, serviceId);
 	if (!bom) {
 		reply.code(404);
 		return {
@@ -282,12 +285,13 @@ export async function handleGetServiceBom(
 export async function handleUpdateServiceBom(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const orgId = await requireCatalogMutationAccess(request, reply);
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
-	const params = request.params as { serviceId?: string };
-	if (!params.serviceId || !isValidUuid(params.serviceId)) {
+	const serviceId = extractServiceIdParam(request);
+	if (!serviceId || !isValidUuid(serviceId)) {
 		reply.code(400);
 		return {
 			error: "RouteValidationError",
@@ -307,7 +311,7 @@ export async function handleUpdateServiceBom(
 	try {
 		const updatedBom = await upsertServiceBomInDb(
 			orgId,
-			params.serviceId,
+			serviceId,
 			{
 				...(parseResult.data.title !== undefined ? { title: parseResult.data.title } : {}),
 				...(parseResult.data.description !== undefined ? { description: parseResult.data.description } : {}),

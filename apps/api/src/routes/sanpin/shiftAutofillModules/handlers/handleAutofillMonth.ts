@@ -1,19 +1,16 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../../../db/rls.js";
-import { getRequestIdentity } from "../../../../security/identity.js";
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { autofillMonthSchema } from "../shiftAutofillSchemas.js";
 import { executeMonthAutofillTransaction } from "./executeMonthAutofillTransaction.js";
 
-export async function handleAutofillMonth(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sanpin month autofill",
-	);
-	if (!organizationId) return;
-
+export async function handleAutofillMonth({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = autofillMonthSchema.safeParse(req.body || {});
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -23,9 +20,9 @@ export async function handleAutofillMonth(req: FastifyRequest, reply: FastifyRep
 	}
 	const body = parsed.data;
 
-	const operatorId = getRequestIdentity(req).userId ?? null;
+	const operatorId = principal?.userId ?? null;
 
-	const result = await withTenantWriteCtx(organizationId, async (tx) => {
+	const result = await runWriteTx(async (tx) => {
 		const monthResult = await executeMonthAutofillTransaction(tx, {
 			organizationId,
 			body,

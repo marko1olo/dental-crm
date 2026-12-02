@@ -17,16 +17,13 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { imagingStudyKindSchema, type ImagingStudyKind } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationAccess, requireClinicalReadAccess } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { createImagingStudyInDb } from "../../db/imagingQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { patients, xrayScans } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger } from "../../observability/logger.js";
-import { requireOrganizationId } from "../../security/identity.js";
 import {
 	InvalidMagicBytesError,
 	LocalPacsStorageService,
@@ -213,6 +210,19 @@ const initChunkSchema = z
 	})
 	.strict();
 
+const IMAGING_CHUNK_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const IMAGING_CHUNK_READ_PERMISSION = {
+	anyOf: ["workstation.read" as const, "clinical.read" as const],
+};
+
+const IMAGING_CHUNK_WRITE_PERMISSION = {
+	anyOf: ["workstation.write" as const, "clinical.write" as const],
+};
+
 export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise<void> {
 	/**
 	 * POST /api/imaging/chunks/init
@@ -221,14 +231,9 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/chunks/init",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "init chunked imaging upload"))) {
-			return;
-		}
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return;
-
+		permission: IMAGING_CHUNK_WRITE_PERMISSION,
+		authOptions: IMAGING_CHUNK_AUTH_OPTIONS,
+		handler: async ({ organizationId, runReadTx, request, reply }) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.status(400).send({
@@ -250,7 +255,7 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 		}
 
 		const data = parsed.data;
-		const [patient] = await withTenantReadCtx(organizationId, async (tx) =>
+		const [patient] = await runReadTx(async (tx) =>
 			tx
 				.select({ id: patients.id })
 				.from(patients)
@@ -304,14 +309,9 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/imaging/chunks/:uploadId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalReadAccess(request, reply, "get chunked upload status"))) {
-			return;
-		}
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return;
-
+		permission: IMAGING_CHUNK_READ_PERMISSION,
+		authOptions: IMAGING_CHUNK_AUTH_OPTIONS,
+		handler: async ({ organizationId, request, reply }) => {
 		const parsedParams = uploadIdParamsSchema.safeParse(request.params ?? {});
 		if (!parsedParams.success) {
 			return reply.status(400).send({
@@ -355,19 +355,13 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 		 * PUT /api/imaging/chunks/:uploadId/part
 		 * Verifies auth, organizationId, session, chunk index and SHA-256 integrity.
 		 */
-		chunkScope.put(
-			"/api/imaging/chunks/:uploadId/part",
-			{
-				bodyLimit: MAX_CHUNK_BYTES + 1024 * 64,
-				config: { tenantTxSelfManaged: true },
-			},
-			async (request: FastifyRequest, reply: FastifyReply) => {
-				if (!(await requireClinicalMutationAccess(request, reply, "upload imaging chunk part"))) {
-					return;
-				}
-				const organizationId = requireOrganizationId(request, reply);
-				if (!organizationId) return;
-
+		defineStreamRoute(chunkScope, {
+			method: "PUT",
+			path: "/api/imaging/chunks/:uploadId/part",
+			permission: IMAGING_CHUNK_WRITE_PERMISSION,
+			authOptions: IMAGING_CHUNK_AUTH_OPTIONS,
+			bodyLimit: MAX_CHUNK_BYTES + 1024 * 64,
+			handler: async ({ organizationId, request, reply }) => {
 				const parsedParams = uploadIdParamsSchema.safeParse(request.params ?? {});
 				if (!parsedParams.success) {
 					return reply.status(400).send({
@@ -495,25 +489,20 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 					throw err;
 				}
 			},
-		);
+		});
 	});
 
 	/**
 	 * POST /api/imaging/chunks/:uploadId/complete
 	 * Streams assembled parts into tenant PACS storage, verifies final SHA-256 & magic bytes,
-	 * and creates DB records inside withTenantCtx.
+	 * and creates DB records inside runWriteTx.
 	 */
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/chunks/:uploadId/complete",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "complete chunked imaging upload"))) {
-			return;
-		}
-		const organizationId = requireOrganizationId(request, reply);
-		if (!organizationId) return;
-
+		permission: IMAGING_CHUNK_WRITE_PERMISSION,
+		authOptions: IMAGING_CHUNK_AUTH_OPTIONS,
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.status(400).send({
@@ -624,7 +613,7 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 				}
 			}
 
-			const study = await withTenantWriteCtx(organizationId, async (tx) => {
+			const study = await runWriteTx(async (tx) => {
 				const createdStudy = await createImagingStudyInDb(
 					organizationId,
 					{

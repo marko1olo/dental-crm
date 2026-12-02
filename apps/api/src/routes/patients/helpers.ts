@@ -31,18 +31,12 @@
 
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { isDemoShowcaseMode } from "../../accessGuard.js";
 import {
 	canonicalizeHomoglyphs,
 	type PatientDuplicateCandidate,
 	type PatientDuplicateResult,
 } from "../../services/patients/duplicateDetection.js";
-import {
-	clinicSessionMissingMessage,
-	clinicSessionRejectedMessage,
-} from "../../utils/clinicSessionRefusal.js";
-import { verifyToken } from "../../utils/cryptoHelper.js";
-import { TOKEN_SECRET } from "../auth.js";
+import { clinicSessionMissingMessage } from "../../utils/clinicSessionRefusal.js";
 import type { PatientPayloadSchema, PatientRepresentativeInput } from "./types.js";
 
 export const patientCreateValidationMessage =
@@ -247,55 +241,15 @@ export function hasIncompleteRepresentativeIdentity(
 export const clinicAuthRequiredMessage = clinicSessionMissingMessage(
 	"картотека пациентов открывается только из кабинета",
 );
-export const clinicAuthRejectedMessage = clinicSessionRejectedMessage;
 
-/**
- * Организация из ПОДПИСАННОГО токена кабинета, либо 401 с причиной и действием.
- * Возвращает null, когда ответ клиенту уже отправлен. Единственная проверка
- * доступа в этом файле: на ней стоят все пятнадцать обработчиков.
- *
- * ПРОВЕРОК БЫЛО ДВЕ. Второй помощник, readClinicOrgId, возвращал null и на
- * отсутствие токена, и на негодный, поэтому восемь маршрутов рекламаций и задач
- * отвечали одной и той же фразой «Требуется авторизация рабочего кабинета
- * клиники.» в обоих состояниях. Человеку с истёкшим входом это читается как
- * «доступа вам не давали»: клиент, не получив различия причин, строит совет по
- * коду 401 (apps/web/src/lib/panelStateText.ts) и отправляет к администратору,
- * хотя достаточно войти в кабинет заново. Врач с оборвавшейся смены бросал
- * фиксацию рекламации, а рекламация — основание для гарантии, возврата и
- * переделки, её не записывают «потом».
- *
- * Код ответа сохранён дословно: 401 в обоих состояниях, как и было, поэтому
- * поведенческий гейт scripts/smoke-clinical-mutation-guard.mjs видит то же
- * самое. Изменились поле error (AuthExpired вместо AuthRequired на негодном
- * токене) и текст, который называет причину и следующий шаг.
- */
-export function requireClinicOrganizationId(
-	request: FastifyRequest,
-	reply: FastifyReply,
-): string | null {
-	const clinicHeader = request.headers["x-dente-clinic-token"];
-	const clinicToken = Array.isArray(clinicHeader)
-		? clinicHeader[0]
-		: clinicHeader;
-	if (typeof clinicToken !== "string" || !clinicToken) {
-		reply
-			.code(401)
-			.send({ error: "AuthRequired", message: clinicAuthRequiredMessage });
-		return null;
-	}
-	if (
-		isDemoShowcaseMode() &&
-		(clinicToken.startsWith("demo-showcase-token") ||
-			clinicToken.startsWith("demo-showcase-clinic-token"))
-	) {
-		return DEMO_SHOWCASE_ORG_ID;
-	}
-	const payload = verifyToken(clinicToken, TOKEN_SECRET());
-	if (!payload?.organizationId) {
-		reply
-			.code(401)
-			.send({ error: "AuthExpired", message: clinicAuthRejectedMessage });
-		return null;
-	}
-	return payload.organizationId as string;
+export const PATIENT_CLINIC_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	distinguishExpiredClinicToken: true,
+	missingAuthMessage: clinicAuthRequiredMessage,
+} as const;
+
+export function readPatientRouteParam(rawParams: unknown, key: string): string {
+	if (typeof rawParams !== "object" || rawParams === null) return "";
+	const value = Reflect.get(rawParams, key);
+	return typeof value === "string" ? value : "";
 }

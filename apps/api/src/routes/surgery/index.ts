@@ -17,7 +17,6 @@ import {
 	evaluateWarehouseOverdraft,
 	rublesToKopecks,
 	kopecksToRubles,
-	parseKopecks,
 } from "@dental/shared";
 import { and, desc, eq, notInArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -37,18 +36,6 @@ import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.
 import { wsBroker } from "../../services/websocketBroker.js";
 import { TreatmentConsumablesService, type UnifiedStockDeductionResult } from "../../services/treatmentConsumablesService.js";
 
-function resolveInvoiceTotalKopecks(invoice: {
-	totalPriceKopecks?: bigint | null;
-	totalAmountRub?: string | number | null;
-	totalRub?: string | number | null;
-}): bigint {
-	const legacyKopecks = BigInt(parseKopecks(invoice.totalAmountRub ?? invoice.totalRub ?? 0));
-	if (typeof invoice.totalPriceKopecks === "bigint" && (invoice.totalPriceKopecks > 0n || legacyKopecks === 0n)) {
-		return invoice.totalPriceKopecks;
-	}
-	return legacyKopecks;
-}
-
 async function resolveCatalogServicePriceKopecks(
 	tx: TenantDb,
 	orgId: string,
@@ -59,7 +46,6 @@ async function resolveCatalogServicePriceKopecks(
 	const [catalogRow] = await tx
 		.select({
 			priceKopecks: serviceCatalogItems.priceKopecks,
-			priceRub: serviceCatalogItems.priceRub,
 		})
 		.from(serviceCatalogItems)
 		.where(
@@ -71,11 +57,49 @@ async function resolveCatalogServicePriceKopecks(
 		)
 		.limit(1);
 	if (!catalogRow) return fallbackKopecks;
-	const legacyKop = BigInt(rublesToKopecks(Number(catalogRow.priceRub ?? 0)));
-	if (typeof catalogRow.priceKopecks === "bigint" && (catalogRow.priceKopecks > 0n || legacyKop === 0n)) {
-		return catalogRow.priceKopecks;
+	return BigInt(catalogRow.priceKopecks ?? 0);
+}
+
+function serializeSurgeryBigIntKopecks(value: bigint | number): number | string {
+	if (typeof value === "number") return value;
+	if (
+		value >= BigInt(Number.MIN_SAFE_INTEGER) &&
+		value <= BigInt(Number.MAX_SAFE_INTEGER)
+	) {
+		return Number(value);
 	}
-	return legacyKop;
+	return value.toString();
+}
+
+function serializeSurgicalNormsForJson(
+	norms: typeof CANONICAL_SURGICAL_OPERATION_NORMS,
+) {
+	return norms.map((norm) => ({
+		...norm,
+		...(norm.priceKopecks !== undefined
+			? { priceKopecks: serializeSurgeryBigIntKopecks(norm.priceKopecks) }
+			: {}),
+		...(norm.catalogServices
+			? {
+					catalogServices: norm.catalogServices.map((srv) => ({
+						...srv,
+						...(srv.priceKopecks !== undefined
+							? { priceKopecks: serializeSurgeryBigIntKopecks(srv.priceKopecks) }
+							: {}),
+					})),
+				}
+			: {}),
+		...(norm.order804nServices
+			? {
+					order804nServices: norm.order804nServices.map((srv) => ({
+						...srv,
+						...(srv.priceKopecks !== undefined
+							? { priceKopecks: serializeSurgeryBigIntKopecks(srv.priceKopecks) }
+							: {}),
+					})),
+				}
+			: {}),
+	}));
 }
 
 export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void> {
@@ -95,7 +119,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		query: async () => ({
 			success: true,
 			count: CANONICAL_SURGICAL_OPERATION_NORMS.length,
-			templates: CANONICAL_SURGICAL_OPERATION_NORMS,
+			templates: serializeSurgicalNormsForJson(CANONICAL_SURGICAL_OPERATION_NORMS),
 		}),
 	});
 
@@ -437,31 +461,25 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					.limit(1);
 				if (existingInvoice) {
 					linkedInvoiceId = existingInvoice.id;
-					const currentTotalKopecks = resolveInvoiceTotalKopecks(existingInvoice);
+					const currentTotalKopecks = BigInt(existingInvoice.totalPriceKopecks ?? 0);
 					const newTotalKopecks = currentTotalKopecks + operationPriceKopecks;
-					const updatedTotalRub = kopecksToRubles(newTotalKopecks);
 					await tx
 						.update(patientInvoices)
 						.set({
-							totalAmountRub: updatedTotalRub,
-							totalRub: String(updatedTotalRub),
-							totalPriceKopecks: newTotalKopecks,
+							totalPriceKopecks: Number(newTotalKopecks),
 						})
 						.where(and(eq(patientInvoices.id, existingInvoice.id), eq(patientInvoices.organizationId, orgId)));
 				}
 			}
 
 			if (!linkedInvoiceId) {
-				const invoiceTotalRub = kopecksToRubles(operationPriceKopecks);
 				const [newInvoice] = await tx
 					.insert(patientInvoices)
 					.values({
 						organizationId: orgId,
 						patientId: targetPatientId,
 						visitId: targetVisitId ?? null,
-						totalAmountRub: invoiceTotalRub,
-						totalRub: String(invoiceTotalRub),
-						totalPriceKopecks: operationPriceKopecks,
+						totalPriceKopecks: Number(operationPriceKopecks),
 						status: "issued",
 						issuedAt: new Date(),
 					})
@@ -477,10 +495,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					invoiceId: linkedInvoiceId ?? null,
 					toothCode: item.toothCode,
 					title: item.title,
-					priceRub: item.priceRub,
-					unitPriceRub: item.unitPriceRub,
-					priceKopecks: item.priceKopecks,
-					unitPriceKopecks: item.unitPriceKopecks,
+					priceKopecks: Number(item.priceKopecks),
+					unitPriceKopecks: Number(item.unitPriceKopecks),
 					quantity: item.quantity,
 					status: "completed",
 					notes: item.notes,
@@ -521,7 +537,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				savedAt: new Date().toISOString(),
 			};
 
-			const responsePayload: Record<string, unknown> = {
+			const responsePayload = {
 				success: true,
 				protocol: protocolResult,
 				...(deductionResult ? { deduction: deductionResult } : {}),

@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { requireOrganizationId } from "../../../security/identity.js";
 import {
@@ -18,7 +17,6 @@ export async function handleQidoSeries(
 	request: FastifyRequest<{ Params: { studyUid: string } }>,
 	reply: FastifyReply,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "dicom qido series"))) return reply;
 	const organizationId = requireOrganizationId(request, reply);
 	if (!organizationId) return reply;
 
@@ -31,7 +29,7 @@ export async function handleQidoSeries(
 
 	if (!(await verifyDicomOrganization(organizationId, reply))) return reply;
 
-	const rows = await withTenantCtx(organizationId, async (tx) => {
+	const rows = await withTenantReadCtx(organizationId, async (tx) => {
 		const orgKnown = await organizationExists(organizationId, tx);
 		if (!orgKnown) return null;
 

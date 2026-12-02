@@ -7,20 +7,21 @@
 
 import type { SterilizationPackagingType } from "@dental/shared";
 import { and, desc, eq, gte } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../../../db/rls.js";
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import { preSterilizationCleaningLogs, sterilizationLogs } from "../../../../db/schema.js";
-import { getRequestIdentity } from "../../../../security/identity.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { computeSterilizationExpiration, generateSterilizationBarcode } from "../sterilizationCycleEngine.js";
 import { sterilizationShiftBatchSchema } from "../sterilizationSchemas.js";
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
-export async function handleSterilizationShiftBatch(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "sterilization shift batch create");
-	if (!organizationId) return;
-
+export async function handleSterilizationShiftBatch({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = sterilizationShiftBatchSchema.safeParse(req.body ?? {});
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -30,7 +31,7 @@ export async function handleSterilizationShiftBatch(req: FastifyRequest, reply: 
 		});
 	}
 
-	const operatorId = getRequestIdentity(req).userId ?? null;
+	const operatorId = principal?.userId ?? null;
 	const body = parsed.data;
 	const cyclesCount = Math.min(Math.max(Number(body.cyclesCount) || 1, 1), 5);
 	const deviceName = body.deviceName || "Melag Vacuklav 23 B+ (ЦСО №1)";
@@ -38,7 +39,7 @@ export async function handleSterilizationShiftBatch(req: FastifyRequest, reply: 
 	const itemsDescription = body.itemsDescription || "Базовый стоматологический набор смены (лотки, зеркала, зонды, пинцеты, боры)";
 	const now = new Date();
 
-	const { inserted } = await withTenantWriteCtx(organizationId, async (tx) => {
+	const { inserted } = await runWriteTx(async (tx) => {
 		const existingToday = await tx
 			.select({ cycleNumber: sterilizationLogs.cycleNumber })
 			.from(sterilizationLogs)

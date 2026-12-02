@@ -9,7 +9,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { hydrateDomainStateFromDb } from "../../db/domainStateHydration.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteTelegramBotConfigs } from "../../db/schema/communications/channelsSchema.js";
 import { createApiLogger } from "../../observability/logger.js";
 import { isDbConnectionError } from "../../services/telegram/TelegramReferralLoyaltyService.js";
@@ -115,7 +115,7 @@ export async function persistTelegramBotSettingsToDatabase(
 					? `disabled:${orgId}`
 					: `shared_dente_bot:${orgId}`;
 
-		await withTenantCtx(orgId, async (tx) => {
+		await withTenantWriteCtx(orgId, async (tx) => {
 			const [existing] = await tx
 				.select({ id: denteTelegramBotConfigs.id })
 				.from(denteTelegramBotConfigs)
@@ -210,7 +210,7 @@ export async function loadTelegramBotSettingsFromDatabase(
 	options?: TelegramDbSyncOptions,
 ): Promise<DenteTelegramBotSettings | null> {
 	try {
-		const row = await withTenantCtx(organizationId, async (tx) => {
+		const row = await withTenantReadCtx(organizationId, async (tx) => {
 			const [found] = await tx
 				.select()
 				.from(denteTelegramBotConfigs)

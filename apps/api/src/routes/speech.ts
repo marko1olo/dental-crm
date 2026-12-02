@@ -18,7 +18,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
-import { withTenantCtx, withTenantReadCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import { patients, visits } from "../db/schema.js";
 import {
 	buildSpeechRecordingStrategy,

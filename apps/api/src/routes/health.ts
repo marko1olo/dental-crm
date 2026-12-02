@@ -8,8 +8,9 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { requireClinicalReadAccess, resolveOrganizationId } from "../accessGuard.js";
-import { definePublicRoute, defineStreamRoute } from "../core/routeFactories.js";
+import { definePublicRoute } from "../core/routeFactories.js";
+import { requireClinicalReadAccess } from "../security/clinicalReadGuard.js";
+import { getRequestIdentity } from "../security/identity.js";
 import { ServerHealthWatchdog } from "../services/system/ServerHealthWatchdog.js";
 
 export async function registerHealthRoutes(app: FastifyInstance): Promise<void> {
@@ -46,10 +47,9 @@ export async function registerHealthRoutes(app: FastifyInstance): Promise<void> 
 	 * Детальный отчет о здоровье сервера и системных ресурсах.
 	 * Доступен администраторам клиники (защищен requireClinicalReadAccess).
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/system/health/detailed",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const isAllowed = await requireClinicalReadAccess(
 				request,
@@ -63,7 +63,7 @@ export async function registerHealthRoutes(app: FastifyInstance): Promise<void> 
 			const metrics = await ServerHealthWatchdog.getSystemMetrics();
 
 			// Опциональное сохранение снимка в базу данных при запросе с токеном организации
-			const orgId = await resolveOrganizationId(request);
+			const orgId = getRequestIdentity(request).organizationId;
 			if (orgId) {
 				try {
 					await ServerHealthWatchdog.recordRamSnapshot(orgId);
@@ -83,10 +83,9 @@ export async function registerHealthRoutes(app: FastifyInstance): Promise<void> 
 	 * Prometheus-совместимый эндпоинт метрик для scraping'а системами мониторинга (Prometheus / Grafana / VictoriaMetrics).
 	 * Защищен requireClinicalReadAccess (секрет администратора или верифицированный токен).
 	 */
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/system/metrics",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const isAllowed = await requireClinicalReadAccess(
 				request,

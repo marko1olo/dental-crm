@@ -10,7 +10,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { requireNonDoctorAccess } from "../../accessGuard.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import {
 	isWebhookPath,
 	registerWhatsappWebhookRoutes,
@@ -41,10 +41,17 @@ export async function registerWhatsappRoutes(
 ): Promise<void> {
 	app.addHook("preHandler", async (request, reply) => {
 		// Webhook endpoints authenticate via Meta's HMAC SHA-256 / verify token.
-		// All other endpoints require staff or admin privileges.
+		// All other endpoints use routeFactories permissions + prohibit clinical doctor role.
 		if (isWebhookPath(request.url)) return;
-		const allowed = await requireNonDoctorAccess(request, reply);
-		if (!allowed) {
+		const identity = getRequestIdentity(request);
+		if (identity.role === "doctor") {
+			reply.code(403).send({
+				error: "DoctorsNotAllowed",
+				protectedArea: "whatsapp integration",
+				message:
+					"Врачам это действие в программе клиники закрыто. " +
+					"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
+			});
 			return reply;
 		}
 	});

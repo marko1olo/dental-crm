@@ -6,45 +6,45 @@
 
 import { SanPiNRegulatoryEngine, createTemperatureHumidityLogDtoSchema, type TemperatureEquipmentType } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/rls.js";
 import { temperatureHumidityEquipments, temperatureHumidityLogs, users } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
-export async function handleGetTemperatureLogs(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "temperature logs read");
-	if (!organizationId) return;
-
-	const logs = await withTenantReadCtx(organizationId, async (tx) => {
-		return tx
-			.select({
-				id: temperatureHumidityLogs.id,
-				organizationId: temperatureHumidityLogs.organizationId,
-				equipmentId: temperatureHumidityLogs.equipmentId,
-				equipmentName: temperatureHumidityEquipments.name,
-				equipmentType: temperatureHumidityEquipments.equipmentType,
-				location: temperatureHumidityEquipments.location,
-				targetTempMin: temperatureHumidityEquipments.targetTempMinCelsius,
-				targetTempMax: temperatureHumidityEquipments.targetTempMaxCelsius,
-				measurementDate: temperatureHumidityLogs.measurementDate,
-				measurementPeriod: temperatureHumidityLogs.measurementPeriod,
-				temperatureCelsius: temperatureHumidityLogs.temperatureCelsius,
-				relativeHumidityPercent: temperatureHumidityLogs.relativeHumidityPercent,
-				isWithinNorm: temperatureHumidityLogs.isWithinNorm,
-				deviationReason: temperatureHumidityLogs.deviationReason,
-				correctiveAction: temperatureHumidityLogs.correctiveAction,
-				operatorId: temperatureHumidityLogs.operatorId,
-				operatorName: users.fullName,
-				notes: temperatureHumidityLogs.notes,
-				createdAt: temperatureHumidityLogs.createdAt,
-			})
-			.from(temperatureHumidityLogs)
-			.innerJoin(temperatureHumidityEquipments, eq(temperatureHumidityEquipments.id, temperatureHumidityLogs.equipmentId))
-			.leftJoin(users, eq(users.id, temperatureHumidityLogs.operatorId))
-			.where(eq(temperatureHumidityLogs.organizationId, organizationId))
-			.orderBy(desc(temperatureHumidityLogs.measurementDate), desc(temperatureHumidityLogs.createdAt));
-	});
+export async function handleGetTemperatureLogs({
+	tx,
+	organizationId,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+}) {
+	const logs = await tx
+		.select({
+			id: temperatureHumidityLogs.id,
+			organizationId: temperatureHumidityLogs.organizationId,
+			equipmentId: temperatureHumidityLogs.equipmentId,
+			equipmentName: temperatureHumidityEquipments.name,
+			equipmentType: temperatureHumidityEquipments.equipmentType,
+			location: temperatureHumidityEquipments.location,
+			targetTempMin: temperatureHumidityEquipments.targetTempMinCelsius,
+			targetTempMax: temperatureHumidityEquipments.targetTempMaxCelsius,
+			measurementDate: temperatureHumidityLogs.measurementDate,
+			measurementPeriod: temperatureHumidityLogs.measurementPeriod,
+			temperatureCelsius: temperatureHumidityLogs.temperatureCelsius,
+			relativeHumidityPercent: temperatureHumidityLogs.relativeHumidityPercent,
+			isWithinNorm: temperatureHumidityLogs.isWithinNorm,
+			deviationReason: temperatureHumidityLogs.deviationReason,
+			correctiveAction: temperatureHumidityLogs.correctiveAction,
+			operatorId: temperatureHumidityLogs.operatorId,
+			operatorName: users.fullName,
+			notes: temperatureHumidityLogs.notes,
+			createdAt: temperatureHumidityLogs.createdAt,
+		})
+		.from(temperatureHumidityLogs)
+		.innerJoin(temperatureHumidityEquipments, eq(temperatureHumidityEquipments.id, temperatureHumidityLogs.equipmentId))
+		.leftJoin(users, eq(users.id, temperatureHumidityLogs.operatorId))
+		.where(eq(temperatureHumidityLogs.organizationId, organizationId))
+		.orderBy(desc(temperatureHumidityLogs.measurementDate), desc(temperatureHumidityLogs.createdAt));
 
 	return logs.map((l) => ({
 		...l,
@@ -55,10 +55,13 @@ export async function handleGetTemperatureLogs(req: FastifyRequest, reply: Fasti
 	}));
 }
 
-export async function handlePostTemperatureLog(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "temperature log create");
-	if (!organizationId) return;
-
+export async function handlePostTemperatureLog({
+	organizationId,
+	runReadTx,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = createTemperatureHumidityLogDtoSchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -68,7 +71,7 @@ export async function handlePostTemperatureLog(req: FastifyRequest, reply: Fasti
 	}
 	const data = parsed.data;
 
-	const [equipment] = await withTenantReadCtx(organizationId, async (tx) => {
+	const [equipment] = await runReadTx(async (tx) => {
 		return tx.select().from(temperatureHumidityEquipments).where(
 			and(eq(temperatureHumidityEquipments.id, data.equipmentId), eq(temperatureHumidityEquipments.organizationId, organizationId)),
 		).limit(1);
@@ -88,7 +91,7 @@ export async function handlePostTemperatureLog(req: FastifyRequest, reply: Fasti
 		actualHumidity: data.relativeHumidityPercent ?? null,
 	});
 
-	const [log] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [log] = await runWriteTx(async (tx) => {
 		return tx.insert(temperatureHumidityLogs).values({
 			organizationId,
 			equipmentId: data.equipmentId,

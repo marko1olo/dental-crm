@@ -114,3 +114,14 @@ export const patchLeadStatusSchema = z
 	.strict();
 
 export type PatchLeadStatusInput = z.infer<typeof patchLeadStatusSchema>;
+
+export function serializeLeadRow<T extends { expectedRevenueKopecks?: bigint | number | null }>(
+	row: T,
+): Omit<T, "expectedRevenueKopecks"> & { expectedRevenueKopecks: number | null } {
+	const raw = row.expectedRevenueKopecks;
+	return {
+		...row,
+		expectedRevenueKopecks:
+			raw === null || raw === undefined ? null : Number(raw),
+	};
+}

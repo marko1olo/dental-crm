@@ -10,11 +10,12 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 
 const pipelineStageBodySchema = z.object({
@@ -23,13 +24,20 @@ const pipelineStageBodySchema = z.object({
 	scheduledDate: z.string().optional().nullable(),
 }).strict();
 
-export async function handleUpdatePipelineStage(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"lab orders pipeline stage update",
-	);
-	if (reply.sent || !orgId) return reply;
+export async function handleUpdatePipelineStage(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
@@ -80,7 +88,9 @@ export async function handleUpdatePipelineStage(request: FastifyRequest, reply: 
 		(CANONICAL_5STAGE_LAB_PIPELINE as Record<string, { shortTitleRu: string; titleRu: string; id: string; step: number; descriptionRu: string; badgeClass: string; iconName: string }>)[stage] ||
 		{ id: stage, step: 1, titleRu: stage, shortTitleRu: stage, descriptionRu: "", badgeClass: "", iconName: "layers" };
 
-	const result = await withTenantWriteCtx(orgId, async (tx) => {
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+	const result = await writeTx(async (tx) => {
 		const [existing] = await tx
 			.select()
 			.from(labOrders)

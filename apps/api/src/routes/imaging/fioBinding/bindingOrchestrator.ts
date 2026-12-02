@@ -6,7 +6,7 @@
 
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, type TenantDb } from "../../../db/client.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { calculateMatchScore } from "./fioMatcher.js";
 import { cleanDicomName } from "./translitUtils.js";
@@ -209,7 +209,7 @@ export async function matchPatientForDicom(
 	if (targetDb !== db) {
 		return runLookup(targetDb);
 	}
-	return withTenantCtx(organizationId, async (tx) => runLookup(tx));
+	return withTenantReadCtx(organizationId, async (tx) => runLookup(tx));
 }
 
 /**
@@ -218,7 +218,7 @@ export async function matchPatientForDicom(
 export async function autoBindUnassignedStudies(
 	organizationId: string,
 ): Promise<AutoBindScanSummary> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		const studies = await tx
 			.select({
 				id: schema.imagingStudies.id,

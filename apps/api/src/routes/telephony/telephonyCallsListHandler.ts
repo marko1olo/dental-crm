@@ -1,12 +1,10 @@
 import type { SpeechTranscriptUtterance } from "@dental/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import { withTenantCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { communicationEvents, patients, uisCallSpeechTranscripts } from "../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 function normalizeTranscriptSentiment(raw: string | null | undefined): "neutral" | "positive" | "negative" {
 	const v = (raw ?? "").trim().toLowerCase();
@@ -53,23 +51,19 @@ export async function telephonyCallsListHandler(
 		Querystring: { limit?: string | number; offset?: string | number };
 	}>,
 	reply: FastifyReply,
+	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
-	if (
-		!(await requireClinicalReadAccess(
+	let orgId = ctx?.organizationId;
+	if (!orgId) {
+		const verified = await requireVerifiedPrincipal(
 			request,
 			reply,
-			"list telephony calls",
-		))
-	) {
-		return;
+			{ anyOf: ["communications.read", "clinical.read"] },
+			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		);
+		if (!verified) return;
+		orgId = verified.organizationId;
 	}
-
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"list telephony calls",
-	);
-	if (!orgId) return;
 
 	const rawOrgId = request.params?.organizationId;
 	if (rawOrgId && rawOrgId !== orgId) {
@@ -91,7 +85,9 @@ export async function telephonyCallsListHandler(
 			? Math.floor(rawOffset)
 			: 0;
 
-	const calls = await withTenantCtx(orgId, async (tx) => {
+	const runInReadTx = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+		ctx?.tx ? fn(ctx.tx) : withTenantReadCtx(orgId, fn);
+	const calls = await runInReadTx(async (tx) => {
 		const rows = await tx
 			.select({
 				id: communicationEvents.id,

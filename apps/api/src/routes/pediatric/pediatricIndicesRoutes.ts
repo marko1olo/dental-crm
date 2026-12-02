@@ -1,31 +1,21 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { calculateFedorovVolodkinaScore, calculatePediatricIndices } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import { toothStates } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { parseClinicalDataFromNotes } from "../odontogram/types.js";
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface PediatricIndicesParams {
-	patientId: string;
-}
-
 export function registerPediatricIndicesRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/indices",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "pediatric indices calculation");
-			if (!organizationId) return reply;
-
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: { allowAdminSecretBypass: true },
+		handler: async ({ organizationId, principal, request, reply, runReadTx }) => {
+			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
@@ -36,12 +26,19 @@ export function registerPediatricIndicesRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const { patientId } = request.params as PediatricIndicesParams;
+			const rawParams = request.params;
+			const patientId =
+				typeof rawParams === "object" &&
+				rawParams !== null &&
+				"patientId" in rawParams &&
+				typeof rawParams.patientId === "string"
+					? rawParams.patientId
+					: "";
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			let teeth: { toothNumber: number; state: string; surfaces: unknown; notes: string | null }[] = [];
 			try {
-				teeth = await withTenantReadCtx(organizationId, async (tx) =>
+				teeth = await runReadTx(async (tx) =>
 					tx.select({
 						toothNumber: toothStates.toothNumber,
 						state: toothStates.state,
@@ -62,9 +59,12 @@ export function registerPediatricIndicesRoutes(app: FastifyInstance): void {
 		for (const t of teeth) {
 			if (fedorovTeethSet.has(t.toothNumber)) {
 				const clin = parseClinicalDataFromNotes(t.notes);
-				const clinRecord = clin as Record<string, unknown> | null;
-				const fedorovScore = typeof clinRecord?.fedorovScore === "number" ? clinRecord.fedorovScore : undefined;
-				const debrisScore = typeof clinRecord?.debrisScore === "number" ? clinRecord.debrisScore : undefined;
+				const clinRecord =
+					typeof clin === "object" && clin !== null && !Array.isArray(clin) ? clin : null;
+				const rawFedorov = clinRecord && "fedorovScore" in clinRecord ? clinRecord.fedorovScore : undefined;
+				const rawDebris = clinRecord && "debrisScore" in clinRecord ? clinRecord.debrisScore : undefined;
+				const fedorovScore = typeof rawFedorov === "number" ? rawFedorov : undefined;
+				const debrisScore = typeof rawDebris === "number" ? rawDebris : undefined;
 				fedorovAssessments.push({
 					toothNumber: t.toothNumber,
 					...(fedorovScore !== undefined ? { fedorovScore } : {}),

@@ -1,5 +1,4 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { db } from "../../db/client.js";
 import {
@@ -13,19 +12,21 @@ import {
 	createPatientFromLead,
 } from "../leadsConversionModules/index.js";
 
+const LEAD_CONVERSION_PERMISSION = {
+	anyOf: ["patients.write", "schedule.write"],
+} as const;
+const LEAD_CONVERSION_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	allowAdminSecretBypass: true,
+};
+
 export async function registerLeadConversionRoutes(app: FastifyInstance): Promise<void> {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/leads/:id/convert",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				req,
-				reply,
-				"lead convert",
-			);
-			if (!organizationId) return;
-
+		permission: LEAD_CONVERSION_PERMISSION,
+		authOptions: LEAD_CONVERSION_AUTH,
+		handler: async ({ organizationId, request: req, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(req);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -65,16 +66,10 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 	});
 
 	const createPatientFromLeadHandler = async (
+		organizationId: string,
 		req: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-			req,
-			reply,
-			"lead create patient",
-		);
-		if (!organizationId) return;
-
 		const idempotencyKey = extractIdempotencyKey(req);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -106,13 +101,17 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/leads/:id/create-patient",
-		permission: "public",
-		handler: async ({ request, reply }) => createPatientFromLeadHandler(request, reply),
+		permission: LEAD_CONVERSION_PERMISSION,
+		authOptions: LEAD_CONVERSION_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			createPatientFromLeadHandler(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/leads/:id/convert-to-patient",
-		permission: "public",
-		handler: async ({ request, reply }) => createPatientFromLeadHandler(request, reply),
+		permission: LEAD_CONVERSION_PERMISSION,
+		authOptions: LEAD_CONVERSION_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			createPatientFromLeadHandler(organizationId, request, reply),
 	});
 }

@@ -9,61 +9,53 @@ import {
 	createPsoCleaningLogDtoSchema,
 } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
 import { recordAuditEvent } from "../../../audit.js";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/rls.js";
 import { preSterilizationCleaningLogs, users } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
-export async function handleGetPso(req: FastifyRequest, reply: FastifyReply, externalTx?: TenantDb) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"pso read",
-	);
-	if (!organizationId) return;
-
-	const runQuery = async (tx: TenantDb) => {
-		return tx
-			.select({
-				id: preSterilizationCleaningLogs.id,
-				organizationId: preSterilizationCleaningLogs.organizationId,
-				instrumentName: sql<string>`coalesce(nullif(split_part(pre_sterilization_cleaning_logs.notes, ' | ', 1), ''), 'Стоматологический инструментарий')`,
-				testType: preSterilizationCleaningLogs.testType,
-				batchItemCount: preSterilizationCleaningLogs.batchItemCount,
-				testedSampleCount: preSterilizationCleaningLogs.testedSampleCount,
-				isAzopyramNegative: preSterilizationCleaningLogs.isAzopyramNegative,
-				isPhenolphthaleinNegative: preSterilizationCleaningLogs.isPhenolphthaleinNegative,
-				isBatchApproved: preSterilizationCleaningLogs.isBatchApproved,
-				detergentBrand: preSterilizationCleaningLogs.detergentBrand,
-				rejectionReason: preSterilizationCleaningLogs.rejectionReason,
-				operatorId: preSterilizationCleaningLogs.operatorId,
-				operatorName: sql<string>`coalesce(${users.fullName}, 'Медсестра ЦСО')`,
-				notes: sql<string>`case when position(' | ' in coalesce(pre_sterilization_cleaning_logs.notes, '')) > 0 then substring(pre_sterilization_cleaning_logs.notes from position(' | ' in pre_sterilization_cleaning_logs.notes) + 3) else '' end`,
-				timestamp: preSterilizationCleaningLogs.timestamp,
-				createdAt: preSterilizationCleaningLogs.createdAt,
-			})
-			.from(preSterilizationCleaningLogs)
-			.leftJoin(users, eq(users.id, preSterilizationCleaningLogs.operatorId))
-			.where(eq(preSterilizationCleaningLogs.organizationId, organizationId))
-			.orderBy(desc(preSterilizationCleaningLogs.timestamp));
-	};
-
-	return externalTx ? await runQuery(externalTx) : await withTenantReadCtx(organizationId, runQuery);
+export async function handleGetPso({
+	tx,
+	organizationId,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+}) {
+	return tx
+		.select({
+			id: preSterilizationCleaningLogs.id,
+			organizationId: preSterilizationCleaningLogs.organizationId,
+			instrumentName: sql<string>`coalesce(nullif(split_part(pre_sterilization_cleaning_logs.notes, ' | ', 1), ''), 'Стоматологический инструментарий')`,
+			testType: preSterilizationCleaningLogs.testType,
+			batchItemCount: preSterilizationCleaningLogs.batchItemCount,
+			testedSampleCount: preSterilizationCleaningLogs.testedSampleCount,
+			isAzopyramNegative: preSterilizationCleaningLogs.isAzopyramNegative,
+			isPhenolphthaleinNegative: preSterilizationCleaningLogs.isPhenolphthaleinNegative,
+			isBatchApproved: preSterilizationCleaningLogs.isBatchApproved,
+			detergentBrand: preSterilizationCleaningLogs.detergentBrand,
+			rejectionReason: preSterilizationCleaningLogs.rejectionReason,
+			operatorId: preSterilizationCleaningLogs.operatorId,
+			operatorName: sql<string>`coalesce(${users.fullName}, 'Медсестра ЦСО')`,
+			notes: sql<string>`case when position(' | ' in coalesce(pre_sterilization_cleaning_logs.notes, '')) > 0 then substring(pre_sterilization_cleaning_logs.notes from position(' | ' in pre_sterilization_cleaning_logs.notes) + 3) else '' end`,
+			timestamp: preSterilizationCleaningLogs.timestamp,
+			createdAt: preSterilizationCleaningLogs.createdAt,
+		})
+		.from(preSterilizationCleaningLogs)
+		.leftJoin(users, eq(users.id, preSterilizationCleaningLogs.operatorId))
+		.where(eq(preSterilizationCleaningLogs.organizationId, organizationId))
+		.orderBy(desc(preSterilizationCleaningLogs.timestamp));
 }
 
-export async function handlePostPso(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"pso create",
-	);
-	if (!organizationId) return;
-
+export async function handlePostPso({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const idempotencyKey = extractIdempotencyKey(req);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -75,7 +67,10 @@ export async function handlePostPso(req: FastifyRequest, reply: FastifyReply) {
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const rawBody = { ...((req.body as Record<string, unknown>) || {}) };
+	const rawBody: Record<string, unknown> =
+		typeof req.body === "object" && req.body !== null && !Array.isArray(req.body)
+			? { ...req.body }
+			: {};
 	if (typeof rawBody.operatorId === "string") {
 		const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 		if (!uuidRe.test(rawBody.operatorId)) delete rawBody.operatorId;
@@ -89,6 +84,7 @@ export async function handlePostPso(req: FastifyRequest, reply: FastifyReply) {
 		});
 	}
 	const data = parsed.data;
+	const actorUserId = principal?.userId ?? null;
 
 	const evaluation = SanPiNRegulatoryEngine.evaluatePsoSampling(
 		data.batchItemCount,
@@ -98,7 +94,7 @@ export async function handlePostPso(req: FastifyRequest, reply: FastifyReply) {
 		data.isSudanNegative ?? true,
 	);
 
-	const [log] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [log] = await runWriteTx(async (tx) => {
 		const [created] = await tx
 			.insert(preSterilizationCleaningLogs)
 			.values({
@@ -111,7 +107,7 @@ export async function handlePostPso(req: FastifyRequest, reply: FastifyReply) {
 				isBatchApproved: evaluation.isBatchApproved,
 				detergentBrand: data.detergentBrand ?? null,
 				rejectionReason: evaluation.rejectionReason,
-				operatorId: data.operatorId ?? getRequestIdentity(req).userId ?? null,
+				operatorId: data.operatorId ?? actorUserId,
 				notes: data.notes ? `${data.instrumentName} | ${data.notes}` : data.instrumentName,
 				timestamp: new Date(),
 			})
@@ -120,7 +116,7 @@ export async function handlePostPso(req: FastifyRequest, reply: FastifyReply) {
 		if (created) {
 			await recordAuditEvent({
 				organizationId,
-				actorUserId: getRequestIdentity(req).userId ?? null,
+				actorUserId,
 				entityType: "sanpin_pso_log",
 				entityId: created.id,
 				action: "pso_log_created",
@@ -140,14 +136,13 @@ export async function handlePostPso(req: FastifyRequest, reply: FastifyReply) {
 	return reply.code(201).send({ success: true, log, evaluation });
 }
 
-export async function handleDeletePso(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"pso delete",
-	);
-	if (!organizationId) return;
-
+export async function handleDeletePso({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const idempotencyKey = extractIdempotencyKey(req);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -159,7 +154,11 @@ export async function handleDeletePso(req: FastifyRequest, reply: FastifyReply) 
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const idParsed = z.string().uuid().safeParse((req.params as { id?: unknown })?.id);
+	const rawId =
+		typeof req.params === "object" && req.params !== null && "id" in req.params
+			? req.params.id
+			: undefined;
+	const idParsed = z.string().uuid().safeParse(rawId);
 	if (!idParsed.success) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -167,7 +166,8 @@ export async function handleDeletePso(req: FastifyRequest, reply: FastifyReply) 
 		});
 	}
 	const id = idParsed.data;
-	const [deleted] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const actorUserId = principal?.userId ?? null;
+	const [deleted] = await runWriteTx(async (tx) => {
 		const [res] = await tx
 			.delete(preSterilizationCleaningLogs)
 			.where(
@@ -181,7 +181,7 @@ export async function handleDeletePso(req: FastifyRequest, reply: FastifyReply) 
 		if (res) {
 			await recordAuditEvent({
 				organizationId,
-				actorUserId: getRequestIdentity(req).userId ?? null,
+				actorUserId,
 				entityType: "sanpin_pso_log",
 				entityId: id,
 				action: "pso_log_deleted",

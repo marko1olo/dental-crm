@@ -1,10 +1,8 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { bactericidalEquipments } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import {
 	createBactericidalEquipmentDtoSchema,
 	updateBactericidalEquipmentBodySchema,
@@ -12,17 +10,12 @@ import {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function handleCreateBactericidalEquipment(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"bactericidal equipment create",
-	);
-	if (!organizationId) return;
-
+export async function handleCreateBactericidalEquipment({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = createBactericidalEquipmentDtoSchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -32,7 +25,7 @@ export async function handleCreateBactericidalEquipment(
 	}
 	const data = parsed.data;
 
-	const [created] = await withTenantWriteCtx(organizationId, async (tx) =>
+	const [created] = await runWriteTx(async (tx) =>
 		tx
 			.insert(bactericidalEquipments)
 			.values({
@@ -58,17 +51,12 @@ export async function handleCreateBactericidalEquipment(
 	return reply.code(201).send(created);
 }
 
-export async function handleUpdateBactericidalEquipment(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"bactericidal equipment update",
-	);
-	if (!organizationId) return;
-
+export async function handleUpdateBactericidalEquipment({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const rawId =
 		typeof req.params === "object" && req.params !== null && "id" in req.params
 			? req.params.id
@@ -91,7 +79,7 @@ export async function handleUpdateBactericidalEquipment(
 	const body = parsedBody.data;
 
 	if (body.action === "replace_lamps") {
-		const [updated] = await withTenantWriteCtx(organizationId, async (tx) => {
+		const [updated] = await runWriteTx(async (tx) => {
 			const today = todayDateKeyInTimeZone(
 				resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)),
 			);
@@ -121,7 +109,7 @@ export async function handleUpdateBactericidalEquipment(
 		return reply.send(updated);
 	}
 
-	const [updated] = await withTenantWriteCtx(organizationId, async (tx) =>
+	const [updated] = await runWriteTx(async (tx) =>
 		tx
 			.update(bactericidalEquipments)
 			.set({
@@ -150,17 +138,12 @@ export async function handleUpdateBactericidalEquipment(
 	return reply.send(updated);
 }
 
-export async function handleDeleteBactericidalEquipment(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"bactericidal equipment delete",
-	);
-	if (!organizationId) return;
-
+export async function handleDeleteBactericidalEquipment({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const rawId =
 		typeof req.params === "object" && req.params !== null && "id" in req.params
 			? req.params.id
@@ -173,7 +156,7 @@ export async function handleDeleteBactericidalEquipment(
 		});
 	}
 
-	const [deleted] = await withTenantWriteCtx(organizationId, async (tx) =>
+	const [deleted] = await runWriteTx(async (tx) =>
 		tx
 			.update(bactericidalEquipments)
 			.set({

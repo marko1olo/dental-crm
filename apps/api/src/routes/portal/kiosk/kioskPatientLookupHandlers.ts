@@ -7,7 +7,7 @@
 
 import { and, eq, gte, lt, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { withSuperuserBypass, withTenantCtx } from "../../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -87,7 +87,7 @@ export async function lookupPatient(
 		patientFullName?: string;
 	},
 ): Promise<KioskPatientRecord | null> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const {
 			rawPatientId,
 			rawPhone,
@@ -228,7 +228,7 @@ export async function lookupTodayAppointment(
 	organizationId: string,
 	patientId: string,
 ): Promise<KioskAppointmentRecord | null> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const now = new Date();
 		const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
 		const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
@@ -285,7 +285,7 @@ export async function createEmergencyAppointment(
 
 	let created: KioskAppointmentRecord | null = null;
 
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		const [createdAppt] = await tx
 			.insert(appointments)
 			.values({
@@ -338,7 +338,7 @@ export async function createFirstTimeAppointment(
 
 	let created: KioskAppointmentRecord | null = null;
 
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		const [createdAppt] = await tx
 			.insert(appointments)
 			.values({
@@ -373,7 +373,7 @@ export async function getDoctorAndCabinetInfo(
 	doctorUserId: string | null,
 	chairId: string | null,
 ): Promise<{ doctorName: string; cabinetName: string }> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		let doctorName = doctorUserId ? "Дежурный врач-стоматолог" : "Дежурный врач";
 		let cabinetName = chairId ? "Кабинет 1" : "Стойка регистрации";
 

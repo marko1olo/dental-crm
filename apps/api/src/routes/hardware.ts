@@ -20,10 +20,6 @@ import {
 } from "../core/routeFactories.js";
 import { withTenantReadCtx } from "../db/rls.js";
 import { clinicHardwareDevices } from "../db/schema/hardware.js";
-import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../accessGuard.js";
 
 import {
 	deviceInterfaceSchema,
@@ -263,11 +259,13 @@ export async function registerHardwareRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/hardware/devices",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(request, reply, "get hardware devices");
-			if (!context) return;
-
+		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
 			const parsedQuery = getDevicesQuerySchema.safeParse(request.query);
 			if (!parsedQuery.success) {
 				return reply.status(400).send({
@@ -279,11 +277,11 @@ export async function registerHardwareRoutes(
 			const query = parsedQuery.data;
 
 			if (query.scope === "configured") {
-				const devices = await withTenantReadCtx(context.organizationId, async (tx) =>
+				const devices = await withTenantReadCtx(organizationId, async (tx) =>
 					tx
 						.select()
 						.from(clinicHardwareDevices)
-						.where(eq(clinicHardwareDevices.organizationId, context.organizationId))
+						.where(eq(clinicHardwareDevices.organizationId, organizationId))
 						.orderBy(desc(clinicHardwareDevices.createdAt)),
 				);
 
@@ -313,7 +311,7 @@ export async function registerHardwareRoutes(
 				: undefined;
 
 			const result = await activeHardwareService.discoverDevices({
-				organizationId: context.organizationId,
+				organizationId,
 				probeNetworkTcp: query.probeNetwork,
 				includeOffline: query.includeOffline,
 				networkSubnets: subnets,
@@ -335,11 +333,13 @@ export async function registerHardwareRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/hardware/devices/probe-tcp",
-		permission: "public",
+		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
 		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(request, reply, "hardware tcp probe");
-			if (!context) return;
-
 			const parsedQuery = probeTcpQuerySchema.safeParse(request.query ?? {});
 
 			if (!parsedQuery.success) {
@@ -379,11 +379,12 @@ export async function registerHardwareRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/hardware/test-print",
-		permission: "public",
+		permission: { anyOf: ["workstation.write", "settings.write", "clinical.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "hardware test print");
-			if (!context) return;
-
 			const parsedBody = testPrintBodySchema.safeParse(request.body);
 			if (!parsedBody.success) {
 				return reply.status(400).send({
@@ -454,11 +455,13 @@ export async function registerHardwareRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/hardware/sensor-status",
-		permission: "public",
+		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
 		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(request, reply, "hardware sensor status");
-			if (!context) return;
-
 			const parsedQuery = sensorStatusQuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
 				return reply.status(400).send({

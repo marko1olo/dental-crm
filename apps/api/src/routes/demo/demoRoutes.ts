@@ -29,7 +29,7 @@ import {
 	isDemoShowcaseMode,
 	namedDevelopmentModeActive,
 	unguardedBypassAllowed,
-} from "../../accessGuard.js";
+} from "../../security/bypass.js";
 import { db } from "../../db/client.js";
 import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
 import { definePublicRoute } from "../../core/routeFactories.js";

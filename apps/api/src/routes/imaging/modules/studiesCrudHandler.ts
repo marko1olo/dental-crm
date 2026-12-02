@@ -1,14 +1,10 @@
 import { createImagingStudySchema, imagingStudySchema } from "@dental/shared";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireClinicalMutationAccess } from "../../../accessGuard.js";
 import { createImagingStudyInDb, updateImagingStudyInDb } from "../../../db/imagingQuery.js";
-import { withTenantCtx } from "../../../db/rls.js";
 import { InvalidMagicBytesError, LocalPacsStorageService } from "../../../services/imaging/localPacsStorageService.js";
-import { getImagingOrganizationId, parseImagingPayload, sendImagingStudyNotFound, sendImagingStudyScopeError } from "../imagingHelpers.js";
+import { parseImagingPayload, sendImagingStudyNotFound, sendImagingStudyScopeError, type StudiesWriteContext } from "../imagingHelpers.js";
 import { imagingStudies, patients, visits, xrayScans } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
 
@@ -38,7 +34,7 @@ const patientOptionalParamSchema = z.object({
 	patientId: z.string().optional(),
 });
 
-export async function createStudyHandler(request: FastifyRequest, reply: FastifyReply) {
+export async function createStudyHandler({ organizationId: orgId, runReadTx, runWriteTx, request, reply }: StudiesWriteContext) {
 	const rawBody: Record<string, unknown> =
 		request.body && typeof request.body === "object" && !Array.isArray(request.body)
 			? { ...request.body }
@@ -49,9 +45,6 @@ export async function createStudyHandler(request: FastifyRequest, reply: Fastify
 
 	const parsed = parseImagingPayload(createImagingStudyBodySchema, rawBody, "Снимок не создан: выберите пациента, вид снимка и название.");
 	if (!parsed.ok) return reply.code(400).send(parsed.response);
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return reply;
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging study create"))) return reply;
 
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -72,7 +65,7 @@ export async function createStudyHandler(request: FastifyRequest, reply: Fastify
 		return reply.code(400).send({ error: "ImagingStudyScopeError", message: "Некорректный UUID приёма для снимка." });
 	}
 
-	const scopeCheck = await withTenantCtx(orgId, async (tx) => {
+	const scopeCheck = await runReadTx(async (tx) => {
 		const [patient] = await tx
 			.select({ id: patients.id, organizationId: patients.organizationId })
 			.from(patients)
@@ -129,7 +122,7 @@ export async function createStudyHandler(request: FastifyRequest, reply: Fastify
 
 	let study;
 	try {
-		study = await withTenantCtx(orgId, async (tx) => {
+		study = await runWriteTx(async (tx) => {
 			const createdStudy = await createImagingStudyInDb(
 				orgId,
 				{
@@ -188,11 +181,7 @@ export async function createStudyHandler(request: FastifyRequest, reply: Fastify
 	return reply.code(201).send(imagingStudySchema.parse(study));
 }
 
-export async function updateStudyHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return reply;
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging study update"))) return reply;
-
+export async function updateStudyHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -214,7 +203,7 @@ export async function updateStudyHandler(request: FastifyRequest, reply: Fastify
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректные параметры обновления снимка", issues: parsed.error.issues });
 	}
 
-	const study = await withTenantCtx(orgId, async (tx) => {
+	const study = await runWriteTx(async (tx) => {
 		const updatedStudy = await updateImagingStudyInDb(orgId, id, parsed.data, tx);
 
 		const xrayUpdates: Partial<typeof xrayScans.$inferInsert> = {};
@@ -249,13 +238,8 @@ export async function updateStudyHandler(request: FastifyRequest, reply: Fastify
 	return reply.send(imagingStudySchema.parse(study));
 }
 
-export async function deleteStudyHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return reply;
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging study delete"))) return reply;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
+export async function deleteStudyHandler({ principal, organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
+	const staffRole = principal?.role ?? request.user?.role ?? null;
 	const allowed = new Set(["chief_doctor", "chiefdoctor", "head_doctor", "owner", "admin"]);
 	if (!staffRole || !allowed.has(staffRole)) {
 		return reply.code(403).send({
@@ -271,7 +255,7 @@ export async function deleteStudyHandler(request: FastifyRequest, reply: Fastify
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-	const deleted = await withTenantCtx(orgId, async (tx) => {
+	const deleted = await runWriteTx(async (tx) => {
 		const [studyRes] = await tx
 			.delete(imagingStudies)
 			.where(and(eq(imagingStudies.id, id), eq(imagingStudies.organizationId, orgId)))

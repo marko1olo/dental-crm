@@ -1,6 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { unguardedBypassAllowed } from "../../accessGuard.js";
+import { unguardedBypassAllowed } from "../../security/bypass.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { CLINICAL_PHASE_CODES } from "../../services/clinical/ClinicalRouter.js";
 

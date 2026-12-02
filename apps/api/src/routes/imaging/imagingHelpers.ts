@@ -1,8 +1,35 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { setImmediate as yieldImmediate } from "node:timers/promises";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { denteAdminSecretHeader, unguardedBypassAllowed } from "../../accessGuard.js";
+import type { TenantTxRunner } from "../../core/routeFactories.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import { unguardedBypassAllowed } from "../../security/bypass.js";
 import { requireOrganizationId } from "../../security/identity.js";
+
+export interface StudiesReadContext {
+	principal: VerifiedPrincipal | null;
+	organizationId: string;
+	runReadTx: TenantTxRunner;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}
+
+export interface StudiesWriteContext {
+	principal: VerifiedPrincipal | null;
+	organizationId: string;
+	runReadTx: TenantTxRunner;
+	runWriteTx: TenantTxRunner;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}
+
+export function extractRouteIdParam(params: unknown, key = "id"): string {
+	if (typeof params !== "object" || params === null) return "";
+	const val = Reflect.get(params, key);
+	return typeof val === "string" ? val : "";
+}
+
+const denteAdminSecretHeader = "x-dente-admin-secret";
 
 export function getImagingOrganizationId(
 	request: FastifyRequest,

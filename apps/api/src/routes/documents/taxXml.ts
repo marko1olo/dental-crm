@@ -1,14 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, type TenantTxRunner } from "../../core/routeFactories.js";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import {
 	getDocumentById,
 	getDocumentsByPatientId,
 } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
 import {
 	documentIssueBlockReason,
@@ -18,10 +16,7 @@ import {
 	buildTaxPaymentSnapshotForIssue,
 	taxDocumentUsesPaymentSnapshot,
 } from "../../documents/taxPaymentSnapshot.js";
-import {
-	getRequestIdentity,
-	requireOrganizationId,
-} from "../../security/identity.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { buildPdfContentDispositionHeader } from "./pdf.js";
 import {
@@ -42,8 +37,13 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/documents/:id/tax-xml",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetTaxXml(request, reply),
+		permission: { anyOf: ["clinical.read", "finance.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, runReadTx, request, reply }) =>
+			handleGetTaxXml(organizationId, runReadTx, request, reply),
 	});
 }
 
@@ -53,9 +53,12 @@ const documentIdParamsSchema = z
 	})
 	.strict();
 
-async function handleGetTaxXml(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "document tax xml")))
-		return;
+async function handleGetTaxXml(
+	orgId: string,
+	runReadTx: TenantTxRunner,
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
 	const parsedParams = documentIdParamsSchema.safeParse(request.params);
 	if (!parsedParams.success) {
 		return reply
@@ -65,14 +68,8 @@ async function handleGetTaxXml(request: FastifyRequest, reply: FastifyReply) {
 			);
 	}
 	const { id } = parsedParams.data;
-	// БЫЛО: при отсутствии/невалидности токена подставлялась строка "mock-org".
-	// Все проверки принадлежности сравнивали подделку саму с собой и сходились,
-	// а в uuid-колонку уходило "mock-org" → 500 на каждом маршруте документов.
-	// Организация теперь берётся только из проверенного токена (401 иначе).
-	const orgId = requireOrganizationId(request, reply);
-	if (!orgId) return reply;
 
-	const prep = await withTenantReadCtx(orgId, async () => {
+	const prep = await runReadTx(async () => {
 		const document = await getDocumentById(orgId, id);
 		if (!document) {
 			return { kind: "error" as const, status: 404, body: apiError("Документ не найден") };

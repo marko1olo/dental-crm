@@ -5,12 +5,9 @@
  */
 
 import crypto from "node:crypto";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 import { saveShiftAutoclaveRecords } from "./shiftCloseAutoclaveSaver.js";
 import { saveShiftBactericidalRecords } from "./shiftCloseBactericidalSaver.js";
 import { saveShiftMicroclimateRecords } from "./shiftCloseMicroclimateSaver.js";
@@ -51,14 +48,13 @@ function isValidCalendarDateYmd(dateStr: string): boolean {
 	);
 }
 
-export async function handlePostSanpinShiftClose(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sanpin shift-close write",
-	);
-	if (!organizationId) return;
-
+export async function handlePostSanpinShiftClose({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsedBody = sanpinShiftCloseBodySchema.safeParse(req.body ?? {});
 	if (!parsedBody.success) {
 		return reply.status(400).send({
@@ -79,11 +75,11 @@ export async function handlePostSanpinShiftClose(req: FastifyRequest, reply: Fas
 	const operatorName = bodyData.responsibleStaffName || bodyData.operatorStaffFullName || "Дежурная медсестра / ассистент";
 	const digitalStampHash =
 		bodyData.digitalStampHash || `DENTE-SANPIN-${dateStr}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-	const operatorId = getRequestIdentity(req).userId || null;
+	const operatorId = principal?.userId || null;
 	const body: Record<string, unknown> = { ...bodyData };
 
 	try {
-		const result = await withTenantWriteCtx(organizationId, async (tx) => {
+		const result = await runWriteTx(async (tx) => {
 			const insertedPsoCount = await saveShiftPsoRecords(tx, organizationId, body, operatorId, operatorName);
 			const insertedSterilCount = await saveShiftAutoclaveRecords(tx, organizationId, body, operatorId, dateStr);
 			const insertedWasteCount = await saveShiftWasteRecords(tx, organizationId, body, operatorId, dateStr, operatorName);

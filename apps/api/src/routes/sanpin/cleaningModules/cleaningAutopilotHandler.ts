@@ -5,12 +5,9 @@
  */
 
 import { and, gte, lte, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
 import { generalCleaningLogs } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
 const DEFAULT_CLINIC_ROOMS = [
 	{ name: "Кабинет № 1 (Терапия)", area: "24.5" },
@@ -19,14 +16,12 @@ const DEFAULT_CLINIC_ROOMS = [
 	{ name: "Стерилизационная (ЦСО)", area: "18.0" },
 ];
 
-export async function handlePostCleaningAutopilotMonth(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"cleaning autopilot create",
-	);
-	if (!organizationId) return;
-
+export async function handlePostCleaningAutopilotMonth({
+	principal,
+	organizationId,
+	runWriteTx,
+	reply,
+}: SanpinStreamContext) {
 	const now = new Date();
 	const year = now.getFullYear();
 	const month = now.getMonth();
@@ -40,7 +35,7 @@ export async function handlePostCleaningAutopilotMonth(req: FastifyRequest, repl
 	const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
 	const monthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
 
-	const created = await withTenantWriteCtx(organizationId, async (tx) => {
+	const created = await runWriteTx(async (tx) => {
 		const existing = await tx
 			.select({
 				scheduledDate: generalCleaningLogs.scheduledDate,
@@ -82,7 +77,7 @@ export async function handlePostCleaningAutopilotMonth(req: FastifyRequest, repl
 					exposureTimeMinutes: 60,
 					uvIrradiationMinutes: 60,
 					ventilationMinutes: 15,
-					operatorId: getRequestIdentity(req).userId ?? null,
+					operatorId: principal?.userId ?? null,
 					status: isPastOrToday ? "completed" : "scheduled",
 					notes: "График генеральных уборок (интервал 7 дней)",
 				});

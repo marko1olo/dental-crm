@@ -40,7 +40,7 @@ export async function registerPacsRoutes(app: FastifyInstance) {
 		path: "/api/imaging/imports/preview",
 		permission: pacsReadPermission,
 		authOptions: pacsAuthOptions,
-		handler: ({ request, reply }) => handleImagingImportPreview(request, reply),
+		handler: ({ organizationId, request, reply }) => handleImagingImportPreview(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -68,20 +68,20 @@ export async function registerPacsRoutes(app: FastifyInstance) {
 		path: "/api/imaging/launch-external-viewer",
 		permission: pacsWritePermission,
 		authOptions: pacsAuthOptions,
-		handler: ({ request, reply }) => handleLaunchExternalViewer(request, reply),
+		handler: ({ organizationId, request, reply }) => handleLaunchExternalViewer(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/imports/commit",
 		permission: pacsWritePermission,
 		authOptions: pacsAuthOptions,
-		handler: ({ request, reply }) => handleImagingImportCommit(request, reply),
+		handler: ({ organizationId, runWriteTx, request, reply }) => handleImagingImportCommit(organizationId, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/folders/scan-preview",
 		permission: pacsReadPermission,
 		authOptions: pacsAuthOptions,
-		handler: ({ request, reply }) => handleFolderScanPreview(request, reply),
+		handler: ({ organizationId, request, reply }) => handleFolderScanPreview(organizationId, request, reply),
 	});
 }

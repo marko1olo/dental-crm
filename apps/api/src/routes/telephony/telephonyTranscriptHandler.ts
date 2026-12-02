@@ -1,8 +1,9 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents, uisCallSpeechTranscripts } from "../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { UUID_REGEX } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { telephonyTranscriptBodySchema } from "./types.js";
@@ -12,15 +13,20 @@ export async function telephonyTranscriptSaveHandler(
 		Params: { id: string; organizationId?: string };
 	}>,
 	reply: FastifyReply,
+	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
 	const rawOrgId = request.params.organizationId;
-	const context = await requireClinicalMutationContext(
-		request,
-		reply,
-		"save call transcript",
-	);
-	if (!context) return;
-	const resolvedOrgId = context.organizationId;
+	let resolvedOrgId = ctx?.organizationId;
+	if (!resolvedOrgId) {
+		const verified = await requireVerifiedPrincipal(
+			request,
+			reply,
+			{ anyOf: ["communications.write", "schedule.write"] },
+			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		);
+		if (!verified) return;
+		resolvedOrgId = verified.organizationId;
+	}
 	if (rawOrgId && rawOrgId !== resolvedOrgId) {
 		return reply.status(403).send({
 			error: "OrganizationMismatch",
@@ -46,7 +52,9 @@ export async function telephonyTranscriptSaveHandler(
 	}
 
 	const body = parsed.data;
-	const saved = await withTenantCtx(resolvedOrgId, async (tx) => {
+	const runInWriteTx = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+		ctx?.tx ? fn(ctx.tx) : withTenantWriteCtx(resolvedOrgId, fn);
+	const saved = await runInWriteTx(async (tx) => {
 		const [matchedEvent] = await tx
 			.select({
 				id: communicationEvents.id,

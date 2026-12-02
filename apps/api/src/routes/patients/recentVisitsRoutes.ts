@@ -1,9 +1,7 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadContext } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	invoiceItems,
@@ -16,6 +14,11 @@ import {
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { ensureClinicalStaffAccess } from "../../security/tenantContext.js";
 import { sendPatientNotFound, sendPatientRouteValidationError } from "./helpers.js";
+
+const RECENT_VISITS_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 const recentVisitsParamsSchema = z
 	.object({
@@ -86,14 +89,9 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/visits/recent-summary",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"patient recent visits summary",
-			);
-			if (!context) return reply;
+		permission: "clinical.read",
+		authOptions: RECENT_VISITS_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
 			if (
 				!ensureClinicalStaffAccess(
 					request,
@@ -103,7 +101,6 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 			) {
 				return reply;
 			}
-			const orgId = context.organizationId;
 
 			const parsedParams = recentVisitsParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
@@ -111,7 +108,7 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 			}
 			const { patientId } = parsedParams.data;
 
-			const result = await withTenantReadCtx(orgId, async (tx) => {
+			const result = await runReadTx(async (tx) => {
 				const [patientRow] = await tx
 					.select({ id: patients.id })
 					.from(patients)

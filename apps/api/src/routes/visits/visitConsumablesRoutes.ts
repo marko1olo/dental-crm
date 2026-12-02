@@ -21,12 +21,12 @@ import {
 	type TreatmentConsumableDeductionWarning,
 } from "@dental/shared";
 import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
-import { getRequestIdentity } from "../../security/identity.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+	defineStreamRoute,
+	defineTenantQuery,
+	type TenantTxRunner,
+	type VerifiedPrincipal,
+} from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	inventoryTransactions,
 	treatmentConsumableDeductions,
@@ -36,10 +36,10 @@ import { TreatmentConsumablesService } from "../../services/treatmentConsumables
 import { wsBroker } from "../../services/websocketBroker.js";
 import { executeFefoBatchDeduction } from "../inventory/writeOffModules/writeOffFefoExecution.js";
 
-interface VisitConsumablesRouteParams {
-	id?: string;
-	visitId?: string;
-}
+const VISIT_CONSUMABLES_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 const consumablesItemSchema = z
 	.object({
@@ -71,8 +71,12 @@ const visitConsumablesBodySchema = z
 	})
 	.strict();
 
-function extractTargetVisitId(params: VisitConsumablesRouteParams): string | null {
-	return params.id || params.visitId || null;
+function extractTargetVisitId(rawParams: unknown): string | null {
+	if (typeof rawParams !== "object" || rawParams === null) return null;
+	const idVal = Reflect.get(rawParams, "id");
+	if (typeof idVal === "string" && idVal.length > 0) return idVal;
+	const visitIdVal = Reflect.get(rawParams, "visitId");
+	return typeof visitIdVal === "string" && visitIdVal.length > 0 ? visitIdVal : null;
 }
 
 function extractAndValidateIdempotencyKey(
@@ -84,8 +88,8 @@ function extractAndValidateIdempotencyKey(
 		request.headers["x-idempotency-key"] ??
 		request.headers["x-idempotence-key"] ??
 		(rawBody && typeof rawBody === "object"
-			? (rawBody as Record<string, unknown>).idempotencyKey ??
-			  (rawBody as Record<string, unknown>).clientMutationId
+			? Reflect.get(rawBody, "idempotencyKey") ??
+			  Reflect.get(rawBody, "clientMutationId")
 			: null);
 
 	const keyStr = Array.isArray(rawKey) ? rawKey[0] : rawKey;
@@ -104,19 +108,12 @@ function extractAndValidateIdempotencyKey(
 }
 
 async function handlePostVisitConsumables(
-	request: FastifyRequest<{
-		Params: VisitConsumablesRouteParams;
-	}>,
+	principal: VerifiedPrincipal | null,
+	orgId: string,
+	runWriteTx: TenantTxRunner,
+	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
-	const context = await requireClinicalMutationContext(
-		request,
-		reply,
-		"visit consumables deduction",
-	);
-	if (!context) return;
-	const orgId = context.organizationId;
-
 	const targetVisitId = extractTargetVisitId(request.params);
 	if (!targetVisitId || !isValidUuid(targetVisitId)) {
 		return reply.status(400).send({
@@ -149,11 +146,10 @@ async function handlePostVisitConsumables(
 			? body.clientMutationId.trim()
 			: null;
 	const effectiveIdemKey = idempotencyKey || clientMutationId || null;
-	const identity = getRequestIdentity(request);
-	const doctorUserId = identity.userId ?? request.user?.id ?? null;
+	const doctorUserId = principal?.userId ?? request.user?.id ?? null;
 
 	try {
-		const outcome = await withTenantWriteCtx(orgId, async (tx) => {
+		const outcome = await runWriteTx(async (tx) => {
 			if (effectiveIdemKey) {
 				const [existingDeduction] = await tx
 					.select()
@@ -377,43 +373,36 @@ async function handlePostVisitConsumables(
 }
 
 async function handleGetVisitConsumables(
-	request: FastifyRequest<{ Params: VisitConsumablesRouteParams }>,
+	orgId: string,
+	tx: Parameters<Parameters<typeof import("../../db/rls.js").withTenantReadCtx>[1]>[0],
+	rawParams: unknown,
 	reply: FastifyReply,
 ) {
-	const context = await requireClinicalReadContext(
-		request,
-		reply,
-		"visit consumables read",
-	);
-	if (!context) return;
-	const orgId = context.organizationId;
-
-	const targetVisitId = extractTargetVisitId(request.params);
+	const targetVisitId = extractTargetVisitId(rawParams);
 	if (!targetVisitId || !isValidUuid(targetVisitId)) {
-		return reply.status(400).send({
+		reply.code(400);
+		return {
 			error: "ValidationError",
 			message: "Некорректный идентификатор приёма (ожидается UUID)",
-		});
+		};
 	}
 
-	const transactions = await withTenantReadCtx(orgId, async (tx) => {
-		return tx
-			.select()
-			.from(inventoryTransactions)
-			.where(
-				and(
-					eq(inventoryTransactions.organizationId, orgId),
-					eq(inventoryTransactions.visitId, targetVisitId),
-				),
-			)
-			.orderBy(desc(inventoryTransactions.createdAt));
-	});
+	const transactions = await tx
+		.select()
+		.from(inventoryTransactions)
+		.where(
+			and(
+				eq(inventoryTransactions.organizationId, orgId),
+				eq(inventoryTransactions.visitId, targetVisitId),
+			),
+		)
+		.orderBy(desc(inventoryTransactions.createdAt));
 
-	return reply.send({
+	return {
 		visitId: targetVisitId,
 		consumables: transactions,
 		count: transactions.length,
-	});
+	};
 }
 
 const consumablesMutationSchema: Record<string, unknown> = {
@@ -433,32 +422,36 @@ export function registerVisitConsumablesRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/consumables",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
 		schema: consumablesMutationSchema,
-		handler: async ({ request, reply }) =>
-			handlePostVisitConsumables(request as FastifyRequest<{ Params: VisitConsumablesRouteParams }>, reply),
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			handlePostVisitConsumables(principal, organizationId, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/visits/:visitId/consumables",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
 		schema: consumablesMutationSchema,
-		handler: async ({ request, reply }) =>
-			handlePostVisitConsumables(request as FastifyRequest<{ Params: VisitConsumablesRouteParams }>, reply),
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			handlePostVisitConsumables(principal, organizationId, runWriteTx, request, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/visits/:visitId/consumables",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleGetVisitConsumables(request as FastifyRequest<{ Params: VisitConsumablesRouteParams }>, reply),
+		permission: "clinical.read",
+		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleGetVisitConsumables(organizationId, tx, request.params, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/visits/:visitId/consumables",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleGetVisitConsumables(request as FastifyRequest<{ Params: VisitConsumablesRouteParams }>, reply),
+		permission: "clinical.read",
+		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleGetVisitConsumables(organizationId, tx, request.params, reply),
 	});
 }

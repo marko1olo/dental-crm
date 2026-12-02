@@ -4,9 +4,7 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents, communicationTasks } from "../../../db/schema.js";
 import {
 	communicationTaskNotFoundMessage,
@@ -17,15 +15,12 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/communications/tasks/complete",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"communication task complete",
-			);
-			if (!organizationId) return;
-
+		permission: "communications.write",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
 			const parsedInput = completeCommunicationTaskSchema.safeParse(request.body);
 			if (!parsedInput.success) {
 				return reply.code(400).send({
@@ -35,7 +30,7 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 			}
 
 			try {
-				const result = await withTenantWriteCtx(organizationId, async (tx) => {
+				const result = await runWriteTx(async (tx) => {
 				const [task] = await tx
 					.select()
 					.from(communicationTasks)

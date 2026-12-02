@@ -6,7 +6,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import { doctorCommissions, pricelistDoctorPayrolls, users } from "../db/schema.js";
 import {
 	basisPointsFromPercent,
@@ -103,7 +103,7 @@ export async function handleGetDoctorMyEarnings(
 		commRecords,
 		pricelistRows,
 		dataset: { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop },
-	} = await withTenantCtx(orgId, async (tx) => {
+	} = await withTenantReadCtx(orgId, async (tx) => {
 		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 		let resolvedFromStr: string;
 		let resolvedToStr: string;

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { and, desc, eq, or, sql } from "drizzle-orm";
-import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
+import { definePublicRoute, defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
+import { withSuperuserBypass } from "../../db/rls.js";
 import {
 	clinics,
 	labItems,
@@ -11,7 +11,6 @@ import {
 	patientImplantInstallations,
 	warrantyCertificates,
 } from "../../db/schema.js";
-import { requireClinicalReadContext } from "../../accessGuard.js";
 import { isValidUuid, LAB_WORK_TYPE_LABELS_RU } from "@dental/shared";
 
 interface PublicCertificateResolution {
@@ -229,17 +228,12 @@ async function fetchPublicClinicInfo(organizationId: string) {
 }
 
 export function registerReadCertificateRoutes(app: FastifyInstance) {
-	const handleGetPatientCertificates = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const context = await requireClinicalReadContext(
-			request,
-			reply,
-			"warranty certificates read",
-		);
-		if (!context) return reply;
-
+	const handleGetPatientCertificates = async ({
+		organizationId,
+		request,
+		reply,
+		runReadTx,
+	}: StreamRouteContext) => {
 		const rawParams = request.params;
 		const rawPatientId =
 			typeof rawParams === "object" && rawParams !== null && "patientId" in rawParams && typeof rawParams.patientId === "string"
@@ -253,13 +247,13 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const list = await withTenantReadCtx(context.organizationId, async (tx) =>
+		const list = await runReadTx(async (tx) =>
 			tx
 				.select()
 				.from(warrantyCertificates)
 				.where(
 					and(
-						eq(warrantyCertificates.organizationId, context.organizationId),
+						eq(warrantyCertificates.organizationId, organizationId),
 						eq(warrantyCertificates.patientId, patientId),
 					),
 				)
@@ -275,15 +269,17 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/warranty/certificates/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetPatientCertificates(request, reply),
+		permission: "clinical.read",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async (ctx) => handleGetPatientCertificates(ctx),
 	});
 
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/warranty/patient/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetPatientCertificates(request, reply),
+		permission: "clinical.read",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async (ctx) => handleGetPatientCertificates(ctx),
 	});
 
 	definePublicRoute(app, {

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	getDocumentById,
 	readIssuedDocumentSnapshot,
@@ -11,9 +11,10 @@ import {
 	escapeHtml,
 	renderDocumentHtml,
 } from "../../documents/renderDocument.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
 import {
@@ -65,11 +66,25 @@ function injectVoidWatermarkIntoHtml(
 }
 
 export async function register(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/documents/:id/html",
-		permission: "public",
 		handler: async ({ request, reply }) => {
+			const portalPatient = await extractPortalPatient(request);
+			let orgId = portalPatient?.organizationId;
+			if (!orgId) {
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					{ anyOf: ["clinical.read", "patients.read"] },
+					{
+						allowClinicTokenWithoutStaff: true,
+						allowAdminSecretBypass: true,
+					},
+				);
+				if (!principal) return reply;
+				orgId = principal.organizationId;
+			}
 			const parsedParams = documentHtmlParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send(apiError("Некорректный идентификатор документа (ожидается UUID)"));
@@ -79,9 +94,6 @@ export async function register(app: FastifyInstance) {
 				return reply.code(400).send(apiError("Некорректные параметры запроса HTML-версии документа"));
 			}
 			const { id } = parsedParams.data;
-			const portalPatient = await extractPortalPatient(request);
-			const orgId = portalPatient?.organizationId ?? requireOrganizationId(request, reply);
-			if (!orgId) return reply;
 
 			const identity = getRequestIdentity(request);
 			const access = evaluateClinicalAccess(identity.role, {

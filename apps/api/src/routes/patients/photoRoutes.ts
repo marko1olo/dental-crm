@@ -1,9 +1,11 @@
 import { and, desc, eq, like, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { isDemoShowcaseMode } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	defineStreamRoute,
+	defineTenantQuery,
+	type TenantTxRunner,
+} from "../../core/routeFactories.js";
 import {
 	attachments,
 	patientPhotoProtocols,
@@ -11,7 +13,12 @@ import {
 	visitExaminationPhotoLinks,
 	visits,
 } from "../../db/schema.js";
-import { requireClinicOrganizationId, sendPatientNotFound } from "./helpers.js";
+import { isDemoShowcaseMode } from "../../security/bypass.js";
+import {
+	PATIENT_CLINIC_AUTH_OPTIONS,
+	readPatientRouteParam,
+	sendPatientNotFound,
+} from "./helpers.js";
 import { dsdAnalysisDataSchema } from "@dental/shared";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -73,16 +80,17 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	 * GET /api/patients/:patientId/photo-protocol
 	 */
 	const getPatientPhotosHandler = async ({
+		organizationId: orgId,
+		runReadTx,
 		request,
 		reply,
 	}: {
+		organizationId: string;
+		runReadTx: TenantTxRunner;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const { patientId } = request.params as { patientId: string };
+		const patientId = readPatientRouteParam(request.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД (Мандат 8e / Дефект 2)
 		if (!patientId || !UUID_REGEX.test(patientId)) {
@@ -103,7 +111,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		}
 
 		try {
-			const loaded = await withTenantReadCtx(orgId, async (tx) => {
+			const loaded = await runReadTx(async (tx) => {
 				const [patient] = await tx
 					.select({ id: patients.id, fullName: patients.fullName })
 					.from(patients)
@@ -230,16 +238,19 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	 * POST /api/patients/:patientId/photo-protocol
 	 */
 	const postPatientPhotosHandler = async ({
+		organizationId: orgId,
+		runReadTx,
+		runWriteTx,
 		request,
 		reply,
 	}: {
+		organizationId: string;
+		runReadTx: TenantTxRunner;
+		runWriteTx: TenantTxRunner;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const { patientId } = request.params as { patientId: string };
+		const patientId = readPatientRouteParam(request.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД
 		if (!patientId || !UUID_REGEX.test(patientId)) {
@@ -250,7 +261,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		}
 
 		// Проверка существования пациента (RLS-контекст клиники)
-		const patient = await withTenantReadCtx(orgId, async (tx) => {
+		const patient = await runReadTx(async (tx) => {
 			const [row] = await tx
 				.select({ id: patients.id })
 				.from(patients)
@@ -278,9 +289,10 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		const hasBlobUrl = Object.values(slots).some((item) => {
 			if (typeof item === "string") return item.startsWith("blob:");
 			if (item && typeof item === "object") {
-				const obj = item as Record<string, unknown>;
-				if (typeof obj.imageUrl === "string" && obj.imageUrl.startsWith("blob:")) return true;
-				if (typeof obj.url === "string" && obj.url.startsWith("blob:")) return true;
+				const imageUrl = Reflect.get(item, "imageUrl");
+				const url = Reflect.get(item, "url");
+				if (typeof imageUrl === "string" && imageUrl.startsWith("blob:")) return true;
+				if (typeof url === "string" && url.startsWith("blob:")) return true;
 			}
 			return false;
 		});
@@ -295,7 +307,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 
 		try {
 			const effectiveStage = stage || "before";
-			const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+			const txOutcome = await runWriteTx(async (tx) => {
 				if (visitId) {
 					const [visitRow] = await tx
 						.select({ id: visits.id })
@@ -385,80 +397,79 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/photos",
-		permission: "public",
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: getPatientPhotosHandler,
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/photo-protocol",
-		permission: "public",
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: getPatientPhotosHandler,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/photos",
-		permission: "public",
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: postPatientPhotosHandler,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/photo-protocol",
-		permission: "public",
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: postPatientPhotosHandler,
 	});
 
 	// Роуты для визита (зеркалирование)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/visits/:visitId/photo-protocol",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-			const { visitId } = request.params as { visitId: string };
+		permission: "clinical.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
+			const visitId = readPatientRouteParam(request.params, "visitId");
 
 			if (!visitId || !UUID_REGEX.test(visitId)) {
-				return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден." });
+				reply.code(404);
+				return { error: "VisitNotFound", message: "Приём не найден." };
 			}
 
-			const loaded = await withTenantReadCtx(orgId, async (tx) => {
-				const [visit] = await tx
-					.select({ id: visits.id, patientId: visits.patientId })
-					.from(visits)
-					.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
-					.limit(1);
-				if (!visit) return null;
-
-				const [protocol] = await tx
-					.select()
-					.from(patientPhotoProtocols)
-					.where(
-						and(
-							eq(patientPhotoProtocols.visitId, visitId),
-							eq(patientPhotoProtocols.organizationId, orgId),
-						),
-					)
-					.orderBy(desc(patientPhotoProtocols.updatedAt))
-					.limit(1);
-				return { protocol: protocol || null };
-			});
-
-			if (!loaded) {
-				return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден." });
+			const [visit] = await tx
+				.select({ id: visits.id, patientId: visits.patientId })
+				.from(visits)
+				.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+				.limit(1);
+			if (!visit) {
+				reply.code(404);
+				return { error: "VisitNotFound", message: "Приём не найден." };
 			}
 
-			return reply.send({ success: true, protocol: loaded.protocol });
+			const [protocol] = await tx
+				.select()
+				.from(patientPhotoProtocols)
+				.where(
+					and(
+						eq(patientPhotoProtocols.visitId, visitId),
+						eq(patientPhotoProtocols.organizationId, orgId),
+					),
+				)
+				.orderBy(desc(patientPhotoProtocols.updatedAt))
+				.limit(1);
+
+			return { success: true, protocol: protocol || null };
 		},
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/photo-protocol",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-		const { visitId } = request.params as { visitId: string };
+		permission: "clinical.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+		const visitId = readPatientRouteParam(request.params, "visitId");
 
 		if (!visitId || !UUID_REGEX.test(visitId)) {
 			return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден." });
@@ -478,9 +489,10 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		const hasBlobUrl = Object.values(slots).some((item) => {
 			if (typeof item === "string") return item.startsWith("blob:");
 			if (item && typeof item === "object") {
-				const obj = item as Record<string, unknown>;
-				if (typeof obj.imageUrl === "string" && obj.imageUrl.startsWith("blob:")) return true;
-				if (typeof obj.url === "string" && obj.url.startsWith("blob:")) return true;
+				const imageUrl = Reflect.get(item, "imageUrl");
+				const url = Reflect.get(item, "url");
+				if (typeof imageUrl === "string" && imageUrl.startsWith("blob:")) return true;
+				if (typeof url === "string" && url.startsWith("blob:")) return true;
 			}
 			return false;
 		});
@@ -494,7 +506,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		const effectiveSlots = dsdAnalysis ? { ...slots, dsdAnalysis } : slots;
 		const effectiveStage = stage || "during";
 
-		const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+		const txOutcome = await runWriteTx(async (tx) => {
 			const [visit] = await tx
 				.select({ id: visits.id, patientId: visits.patientId })
 				.from(visits)

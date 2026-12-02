@@ -1,32 +1,24 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, isNull } from "drizzle-orm";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import { electronicPrescriptions } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { signUkepBodySchema } from "./prescriptionSchemas.js";
 import { validateUkepSignaturePayload } from "./prescriptionUkepValidator.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface SignUkepParams {
-	id: string;
-}
-
 /**
  * 7. POST /api/prescriptions/:id/sign-ukep
  * Apply Doctor Electronic Digital Signature (УКЭП)
  */
-export async function handleSignUkepPrescription(
-	request: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(request, reply, "sign prescription ukep");
-	if (!orgId) return;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
+export async function handleSignUkepPrescription({
+	organizationId: orgId,
+	principal,
+	request,
+	reply,
+	runWriteTx,
+}: StreamRouteContext) {
+	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
@@ -37,7 +29,11 @@ export async function handleSignUkepPrescription(
 		});
 	}
 
-	const { id } = request.params as SignUkepParams;
+	const rawParams = request.params;
+	const id =
+		typeof rawParams === "object" && rawParams !== null && "id" in rawParams && typeof rawParams.id === "string"
+			? rawParams.id
+			: "";
 	if (!UUID_PATTERN.test(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -63,7 +59,7 @@ export async function handleSignUkepPrescription(
 		});
 	}
 
-	const outcome = await withTenantWriteCtx(orgId, async (tx) => {
+	const outcome = await runWriteTx(async (tx) => {
 		const [doc] = await tx
 			.select()
 			.from(electronicPrescriptions)

@@ -11,7 +11,7 @@ import {
 	handleOutboxDispatch,
 	handleOutboxStatus,
 	handleOutboxSyncStatus,
-	outboxDispatchRouteOptions,
+	outboxDispatchSchema,
 } from "./outbox/outboxActionHandlers.js";
 
 const EGISZ_AUTH_OPTIONS = {
@@ -26,16 +26,18 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 		path: "/api/clinical/egisz/outbox/dispatch",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		schema: outboxDispatchRouteOptions.schema,
-		handler: async ({ request, reply }) => handleOutboxDispatch(request, reply),
+		schema: outboxDispatchSchema,
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxDispatch(request, reply, organizationId ?? ""),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/egisz/outbox/dispatch",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		schema: outboxDispatchRouteOptions.schema,
-		handler: async ({ request, reply }) => handleOutboxDispatch(request, reply),
+		schema: outboxDispatchSchema,
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxDispatch(request, reply, organizationId ?? ""),
 	});
 
 	defineStreamRoute(app, {
@@ -43,26 +45,30 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 		path: "/api/clinical/egisz/outbox/sync-status",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleOutboxSyncStatus(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxSyncStatus(request, reply, organizationId ?? ""),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/egisz/outbox/sync-status",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleOutboxSyncStatus(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxSyncStatus(request, reply, organizationId ?? ""),
 	});
 	defineTenantQuery(app, {
 		path: "/api/clinical/egisz/outbox/status",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleOutboxStatus(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxStatus(request, reply, organizationId),
 	});
 	defineTenantQuery(app, {
 		path: "/api/egisz/outbox/status",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleOutboxStatus(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxStatus(request, reply, organizationId),
 	});
 
 	// Journal & Queue list queries
@@ -93,18 +99,21 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 		path: "/api/clinical/egisz/outbox/:outboxId/receipt",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleOutboxReceipt(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxReceipt(request, reply, organizationId),
 	});
 	defineTenantQuery(app, {
 		path: "/api/egisz/outbox/:outboxId/receipt",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleOutboxReceipt(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxReceipt(request, reply, organizationId),
 	});
 	defineTenantQuery(app, {
 		path: "/api/clinical/egisz/visits/:visitId/receipt",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleVisitReceipt(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handleVisitReceipt(request, reply, organizationId),
 	});
 }

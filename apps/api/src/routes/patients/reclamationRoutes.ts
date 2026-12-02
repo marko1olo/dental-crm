@@ -2,13 +2,12 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { warrantyCertificates } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
+	PATIENT_CLINIC_AUTH_OPTIONS,
 	PATIENT_ID_UUID_PATTERN,
-	requireClinicOrganizationId,
+	readPatientRouteParam,
 	sendPatientNotFound,
 	sendPatientRouteValidationError,
 } from "./helpers.js";
@@ -24,11 +23,10 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/reclamations",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-			const { patientId } = request.params as { patientId?: string };
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
+			const patientId = readPatientRouteParam(request.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
 				return sendPatientRouteValidationError(reply);
 			}
@@ -37,13 +35,13 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { getPatientReclamationsFromDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const readResult = await withTenantReadCtx(orgId, async (tx) => {
+				const readResult = await runReadTx(async (tx) => {
 					const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
 					if (!patient) return { kind: "not_found" as const };
 
 					if (patient.status === "archived") {
-						const identity = getRequestIdentity(request);
-						const staffRole = identity.role ?? request.user?.role ?? null;
+						const staffRole =
+							principal?.authMode === "staff_token" ? principal.role : null;
 						const evalAccess = evaluateClinicalAccess(staffRole);
 						if (!evalAccess.hasClinicalAccess) {
 							return { kind: "forbidden" as const, staffRole };
@@ -85,11 +83,10 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/reclamations",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-			const { patientId } = request.params as { patientId?: string };
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
+			const patientId = readPatientRouteParam(request.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
 				return sendPatientRouteValidationError(reply);
 			}
@@ -121,11 +118,8 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				PATIENT_ID_UUID_PATTERN.test(body.doctorId.trim())
 					? body.doctorId.trim()
 					: null;
-			if (!doctorId) {
-				const reqId = getRequestIdentity(request);
-				if (reqId.userId && PATIENT_ID_UUID_PATTERN.test(reqId.userId)) {
-					doctorId = reqId.userId;
-				}
+			if (!doctorId && principal?.userId && PATIENT_ID_UUID_PATTERN.test(principal.userId)) {
+				doctorId = principal.userId;
 			}
 			if (!doctorId) {
 				return reply.code(400).send({
@@ -169,7 +163,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { createPatientReclamationInDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const createdResult = await withTenantWriteCtx(orgId, async (tx) => {
+				const createdResult = await runWriteTx(async (tx) => {
 					const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
 					if (!patient) return { kind: "not_found" as const };
 
@@ -227,14 +221,11 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/reclamations/:reclamationId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-			const { patientId, reclamationId } = request.params as {
-				patientId?: string;
-				reclamationId?: string;
-			};
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+			const patientId = readPatientRouteParam(request.params, "patientId");
+			const reclamationId = readPatientRouteParam(request.params, "reclamationId");
 			if (
 				!patientId ||
 				!PATIENT_ID_UUID_PATTERN.test(patientId.trim()) ||
@@ -273,7 +264,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { setPatientReclamationStatusInDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const updated = await withTenantWriteCtx(orgId, (tx) =>
+				const updated = await runWriteTx((tx) =>
 					setPatientReclamationStatusInDb(
 						orgId,
 						patientId.trim(),
@@ -307,14 +298,11 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/patients/:patientId/reclamations/:reclamationId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-			const { patientId, reclamationId } = request.params as {
-				patientId?: string;
-				reclamationId?: string;
-			};
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+			const patientId = readPatientRouteParam(request.params, "patientId");
+			const reclamationId = readPatientRouteParam(request.params, "reclamationId");
 			if (
 				!patientId ||
 				!PATIENT_ID_UUID_PATTERN.test(patientId.trim()) ||
@@ -328,7 +316,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { deletePatientReclamationFromDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const removed = await withTenantWriteCtx(orgId, (tx) =>
+				const removed = await runWriteTx((tx) =>
 					deletePatientReclamationFromDb(
 						orgId,
 						patientId.trim(),

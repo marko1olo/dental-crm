@@ -6,50 +6,46 @@
 
 import { createGeneralCleaningLogDtoSchema } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/rls.js";
 import { generalCleaningLogs, users } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
-export async function handleGetCleaning(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"cleaning read",
-	);
-	if (!organizationId) return;
-
-	const logs = await withTenantReadCtx(organizationId, async (tx) => {
-		return tx
-			.select({
-				id: generalCleaningLogs.id,
-				organizationId: generalCleaningLogs.organizationId,
-				cleaningType: generalCleaningLogs.cleaningType,
-				scheduledDate: generalCleaningLogs.scheduledDate,
-				actualDateTime: generalCleaningLogs.actualDateTime,
-				roomName: generalCleaningLogs.roomName,
-				treatedAreaM2: generalCleaningLogs.treatedAreaM2,
-				disinfectantName: generalCleaningLogs.disinfectantName,
-				activeIngredient: generalCleaningLogs.activeIngredient,
-				solutionConcentrationPercent: generalCleaningLogs.solutionConcentrationPercent,
-				applicationMethod: generalCleaningLogs.applicationMethod,
-				exposureTimeMinutes: generalCleaningLogs.exposureTimeMinutes,
-				uvIrradiationMinutes: generalCleaningLogs.uvIrradiationMinutes,
-				ventilationMinutes: generalCleaningLogs.ventilationMinutes,
-				operatorId: generalCleaningLogs.operatorId,
-				operatorName: users.fullName,
-				inspectorId: generalCleaningLogs.inspectorId,
-				status: generalCleaningLogs.status,
-				notes: generalCleaningLogs.notes,
-				createdAt: generalCleaningLogs.createdAt,
-			})
-			.from(generalCleaningLogs)
-			.leftJoin(users, eq(users.id, generalCleaningLogs.operatorId))
-			.where(eq(generalCleaningLogs.organizationId, organizationId))
-			.orderBy(desc(generalCleaningLogs.scheduledDate), desc(generalCleaningLogs.actualDateTime));
-	});
+export async function handleGetCleaning({
+	tx,
+	organizationId,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+}) {
+	const logs = await tx
+		.select({
+			id: generalCleaningLogs.id,
+			organizationId: generalCleaningLogs.organizationId,
+			cleaningType: generalCleaningLogs.cleaningType,
+			scheduledDate: generalCleaningLogs.scheduledDate,
+			actualDateTime: generalCleaningLogs.actualDateTime,
+			roomName: generalCleaningLogs.roomName,
+			treatedAreaM2: generalCleaningLogs.treatedAreaM2,
+			disinfectantName: generalCleaningLogs.disinfectantName,
+			activeIngredient: generalCleaningLogs.activeIngredient,
+			solutionConcentrationPercent: generalCleaningLogs.solutionConcentrationPercent,
+			applicationMethod: generalCleaningLogs.applicationMethod,
+			exposureTimeMinutes: generalCleaningLogs.exposureTimeMinutes,
+			uvIrradiationMinutes: generalCleaningLogs.uvIrradiationMinutes,
+			ventilationMinutes: generalCleaningLogs.ventilationMinutes,
+			operatorId: generalCleaningLogs.operatorId,
+			operatorName: users.fullName,
+			inspectorId: generalCleaningLogs.inspectorId,
+			status: generalCleaningLogs.status,
+			notes: generalCleaningLogs.notes,
+			createdAt: generalCleaningLogs.createdAt,
+		})
+		.from(generalCleaningLogs)
+		.leftJoin(users, eq(users.id, generalCleaningLogs.operatorId))
+		.where(eq(generalCleaningLogs.organizationId, organizationId))
+		.orderBy(desc(generalCleaningLogs.scheduledDate), desc(generalCleaningLogs.actualDateTime));
 
 	return logs.map((l) => ({
 		...l,
@@ -58,14 +54,12 @@ export async function handleGetCleaning(req: FastifyRequest, reply: FastifyReply
 	}));
 }
 
-export async function handlePostCleaning(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"cleaning create",
-	);
-	if (!organizationId) return;
-
+export async function handlePostCleaning({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = createGeneralCleaningLogDtoSchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -75,7 +69,7 @@ export async function handlePostCleaning(req: FastifyRequest, reply: FastifyRepl
 	}
 	const data = parsed.data;
 
-	const [log] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [log] = await runWriteTx(async (tx) => {
 		return tx
 			.insert(generalCleaningLogs)
 			.values({
@@ -108,15 +102,17 @@ export async function handlePostCleaning(req: FastifyRequest, reply: FastifyRepl
 	return reply.code(201).send(log);
 }
 
-export async function handleVerifyCleaning(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"cleaning verify",
-	);
-	if (!organizationId) return;
-
-	const idParsed = z.string().uuid().safeParse((req.params as { id?: unknown })?.id);
+export async function handleVerifyCleaning({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
+	const rawId =
+		typeof req.params === "object" && req.params !== null && "id" in req.params
+			? req.params.id
+			: undefined;
+	const idParsed = z.string().uuid().safeParse(rawId);
 	if (!idParsed.success) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -124,7 +120,7 @@ export async function handleVerifyCleaning(req: FastifyRequest, reply: FastifyRe
 		});
 	}
 	const id = idParsed.data;
-	const [updated] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [updated] = await runWriteTx(async (tx) => {
 		return tx
 			.update(generalCleaningLogs)
 			.set({ status: "verified_by_inspector" })

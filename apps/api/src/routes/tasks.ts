@@ -132,27 +132,6 @@ const taskIdParamSchema = z
 	})
 	.strict();
 
-export const taskIdempotencyMutationOptionsWithOrgIdContext = {
-	config: {
-		tenantTxSelfManaged: true,
-	},
-	schema: {
-		description:
-			"CRM task mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				"organizationid": { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
-		},
-	},
-};
-
-export const taskMutationRouteOptions = taskIdempotencyMutationOptionsWithOrgIdContext;
-
 const TASKS_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,

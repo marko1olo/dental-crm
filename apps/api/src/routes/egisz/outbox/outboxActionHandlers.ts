@@ -5,8 +5,6 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationAccess, requireClinicalReadAccess } from "../../../accessGuard.js";
-import { requireOrganizationId } from "../../../security/identity.js";
 import { EgiszOutboxDispatcher } from "../../../services/egisz/EgiszOutboxDispatcher.js";
 
 export const outboxHeadersSchema = z
@@ -16,25 +14,22 @@ export const outboxHeadersSchema = z
 	})
 	.passthrough();
 
-export const outboxDispatchRouteOptions = {
-	config: { tenantTxSelfManaged: true },
-	schema: {
-		description: "EGISZ Outbox dispatch queue with optional RFC 9562 Idempotency-Key",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-			},
+export const outboxDispatchSchema = {
+	description: "EGISZ Outbox dispatch queue with optional RFC 9562 Idempotency-Key",
+	headers: {
+		type: "object",
+		properties: {
+			"idempotency-key": { type: "string" },
+			organizationid: { type: "string" },
 		},
 	},
 };
 
-export const outboxSyncStatusRouteOptions = {
-	config: { tenantTxSelfManaged: true },
-};
-
-export async function handleOutboxDispatch(request: FastifyRequest, reply: FastifyReply) {
+export async function handleOutboxDispatch(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	orgId: string,
+) {
 	const headerValidation = outboxHeadersSchema.safeParse(request.headers);
 	if (!headerValidation.success) {
 		return reply.status(400).send({
@@ -45,30 +40,26 @@ export async function handleOutboxDispatch(request: FastifyRequest, reply: Fasti
 		});
 	}
 
-	if (!(await requireClinicalMutationAccess(request, reply, "egisz outbox dispatch"))) return;
-	const orgId = requireOrganizationId(request, reply);
-	if (!orgId) return;
-
 	const dispatcher = new EgiszOutboxDispatcher();
 	const result = await dispatcher.processPendingQueue(orgId);
 	return reply.status(200).send({ success: true, ...result });
 }
 
-export async function handleOutboxSyncStatus(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "egisz outbox sync status"))) return;
-	const orgId = requireOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function handleOutboxSyncStatus(
+	_request: FastifyRequest,
+	reply: FastifyReply,
+	orgId: string,
+) {
 	const dispatcher = new EgiszOutboxDispatcher();
 	const updatedCount = await dispatcher.syncPendingStatuses(orgId);
 	return reply.status(200).send({ success: true, updatedCount });
 }
 
-export async function handleOutboxStatus(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "egisz outbox status"))) return;
-	const orgId = requireOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function handleOutboxStatus(
+	_request: FastifyRequest,
+	reply: FastifyReply,
+	orgId: string,
+) {
 	const dispatcher = new EgiszOutboxDispatcher();
 	const status = await dispatcher.getQueueStatus(orgId);
 	return reply.status(200).send({ success: true, status });

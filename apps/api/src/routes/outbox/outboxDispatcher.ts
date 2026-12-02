@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	communicationOutbox,
 	communicationSettings,
@@ -48,7 +48,7 @@ export async function insertTemplate(params: {
 	variables: string[];
 	isActive: boolean;
 }) {
-	return withTenantCtx(params.organizationId, async (tx) => {
+	return withTenantWriteCtx(params.organizationId, async (tx) => {
 		const [created] = await tx
 			.insert(communicationTemplates)
 			.values({
@@ -80,7 +80,7 @@ export async function updateTemplateRow(params: {
 	isActive: boolean;
 	clinicId?: string | null;
 }) {
-	return withTenantCtx(params.organizationId, async (tx) => {
+	return withTenantWriteCtx(params.organizationId, async (tx) => {
 		const [updated] = await tx
 			.update(communicationTemplates)
 			.set({
@@ -109,7 +109,7 @@ export async function saveSettingsRow(
 	organizationId: string,
 	next: Record<string, unknown>,
 ) {
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.insert(communicationSettings)
 			.values({ organizationId, ...next })
@@ -145,7 +145,7 @@ export async function upsertPatientConsents(params: {
 		decidedAt: now,
 	}));
 
-	await withTenantCtx(params.organizationId, async (tx) => {
+	await withTenantWriteCtx(params.organizationId, async (tx) => {
 		await tx
 			.insert(patientCommunicationConsents)
 			.values(valuesToInsert)
@@ -223,7 +223,7 @@ export async function cancelQueuedMessage(
 	organizationId: string,
 	outboxId: string,
 ) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		const [cancelled] = await tx
 			.update(communicationOutbox)
 			.set({
@@ -250,7 +250,7 @@ export async function retryQueuedMessage(
 	outboxId: string,
 ) {
 	const now = new Date();
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		const [restored] = await tx
 			.update(communicationOutbox)
 			.set({

@@ -7,8 +7,7 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/rls.js";
 import {
 	bactericidalIrradiatorLogs,
 	medicalWasteLogs,
@@ -75,73 +74,65 @@ async function fetchSanpinDayStats(
 	return { psoStats, sterilStats, wasteStats, microStats, bactStats };
 }
 
-export async function handleGetSanpinRegister(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "sanpin register read");
-	if (!organizationId) return;
-
+export async function handleGetSanpinRegister({
+	tx,
+	organizationId,
+	request: req,
+	reply,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}) {
 	const parsedQuery = sanpinRegisterQuerySchema.safeParse(req.query ?? {});
 	if (!parsedQuery.success) {
-		return reply.status(400).send({
+		reply.code(400);
+		return {
 			error: "ValidationError",
 			message: "Некорректный параметр date (ожидается формат YYYY-MM-DD).",
-		});
+		};
 	}
 
-	const tz = (await clinicTimeZone(organizationId)) || "UTC";
+	const tz = (await clinicTimeZone(organizationId, tx)) || "UTC";
 	const todayStr =
 		parsedQuery.data.date ??
 		new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 
 	if (!isValidCalendarDateYmd(todayStr)) {
-		return reply.status(400).send({
+		reply.code(400);
+		return {
 			error: "ValidationError",
 			message: "Указана несуществующая календарная дата смены.",
-		});
+		};
 	}
 
 	const bounds =
 		dayBoundsInTimeZone(todayStr, tz, req.log) ??
 		dayBoundsInTimeZone(todayStr, "UTC", req.log);
 	if (!bounds) {
-		return reply.status(400).send({
+		reply.code(400);
+		return {
 			error: "ValidationError",
 			message: "Не удалось вычислить временные границы указанной даты.",
-		});
+		};
 	}
 	const { from: startOfDay, to: endOfDay } = bounds;
 
-	const {
-		psoStats,
-		sterilStats,
-		wasteStats,
-		microStats,
-		bactStats,
-		sterilizationRecords,
-		psoRecords,
-		wasteRecords,
-		microclimateRecords,
-	} = await withTenantReadCtx(organizationId, async (tx) => {
-		const stats = await fetchSanpinDayStats(tx, organizationId, startOfDay, endOfDay, todayStr);
-		const [sterilRows, psoRows, wasteRows, microRows] = await Promise.all([
-			tx.select().from(sterilizationLogs).where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, startOfDay), lte(sterilizationLogs.timestamp, endOfDay))),
-			tx.select().from(preSterilizationCleaningLogs).where(and(eq(preSterilizationCleaningLogs.organizationId, organizationId), gte(preSterilizationCleaningLogs.timestamp, startOfDay), lte(preSterilizationCleaningLogs.timestamp, endOfDay))),
-			tx.select().from(medicalWasteLogs).where(and(eq(medicalWasteLogs.organizationId, organizationId), gte(medicalWasteLogs.logDate, startOfDay), lte(medicalWasteLogs.logDate, endOfDay))),
-			tx.select().from(temperatureHumidityLogs).where(and(eq(temperatureHumidityLogs.organizationId, organizationId), eq(temperatureHumidityLogs.measurementDate, todayStr))),
-		]);
-		return {
-			...stats,
-			sterilizationRecords: sterilRows,
-			psoRecords: psoRows,
-			wasteRecords: wasteRows,
-			microclimateRecords: microRows,
-		};
-	});
+	const stats = await fetchSanpinDayStats(tx, organizationId, startOfDay, endOfDay, todayStr);
+	const [sterilizationRecords, psoRecords, wasteRecords, microclimateRecords] = await Promise.all([
+		tx.select().from(sterilizationLogs).where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, startOfDay), lte(sterilizationLogs.timestamp, endOfDay))),
+		tx.select().from(preSterilizationCleaningLogs).where(and(eq(preSterilizationCleaningLogs.organizationId, organizationId), gte(preSterilizationCleaningLogs.timestamp, startOfDay), lte(preSterilizationCleaningLogs.timestamp, endOfDay))),
+		tx.select().from(medicalWasteLogs).where(and(eq(medicalWasteLogs.organizationId, organizationId), gte(medicalWasteLogs.logDate, startOfDay), lte(medicalWasteLogs.logDate, endOfDay))),
+		tx.select().from(temperatureHumidityLogs).where(and(eq(temperatureHumidityLogs.organizationId, organizationId), eq(temperatureHumidityLogs.measurementDate, todayStr))),
+	]);
+	const { psoStats, sterilStats, wasteStats, microStats, bactStats } = stats;
 
 	const psoCompliant = (psoStats?.total ?? 0) === 0 || (psoStats?.passed ?? 0) === (psoStats?.total ?? 0);
 	const sterilCompliant = (sterilStats?.totalCycles ?? 0) === 0 || (sterilStats?.passedCycles ?? 0) === (sterilStats?.totalCycles ?? 0);
 	const allPassed = psoCompliant && sterilCompliant;
 
-	return reply.send({
+	return {
 		success: true,
 		date: todayStr,
 		allPassed,
@@ -173,5 +164,5 @@ export async function handleGetSanpinRegister(req: FastifyRequest, reply: Fastif
 		complianceStatusRu: allPassed
 			? "Соответствует санитарно-эпидемиологическим нормам"
 			: "Выявлены отклонения санитарно-эпидемиологического контроля",
-	});
+	};
 }

@@ -1,16 +1,27 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { treatmentPlans } from "../../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import {
 	CANONICAL_DENTAL_LAB_PRESETS,
 	checkPlanContinuitySchema,
 } from "../types.js";
 
-export async function handleGetExpressPresets(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return reply;
+export async function handleGetExpressPresets(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	preverifiedOrgId?: string,
+) {
+	let orgId = preverifiedOrgId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		});
+		if (!principal) return reply;
+		orgId = principal.organizationId;
+	}
 
 	const presetInfo = {
 		rule: "Истечение 30 дней с момента составления плана лечения не блокирует наряды ЗТЛ",
@@ -24,9 +35,20 @@ export async function handleGetExpressPresets(request: FastifyRequest, reply: Fa
 	});
 }
 
-export async function handleCheckPlanContinuity(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
+export async function handleCheckPlanContinuity(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	preverifiedOrgId?: string,
+) {
+	let orgId = preverifiedOrgId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		});
+		if (!principal) return;
+		orgId = principal.organizationId;
+	}
 
 	const parsed = checkPlanContinuitySchema.safeParse(request.body);
 	if (!parsed.success) {

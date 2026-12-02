@@ -14,7 +14,7 @@ import {
 	type IssueCertificateBody,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	cashBoxes,
 	cashOperations,
@@ -323,7 +323,7 @@ export async function executeIssueGiftCertificate(
 		return formatIssuedCertificateDto(created);
 	};
 
-	const execTenant = () => (txClient ? execute(txClient) : withTenantCtx(orgId, execute));
+	const execTenant = () => (txClient ? execute(txClient) : withTenantWriteCtx(orgId, execute));
 
 	if (clientMutationId) {
 		try {
@@ -339,7 +339,7 @@ export async function executeIssueGiftCertificate(
 					);
 					return existingCert ? formatIssuedCertificateDto(existingCert) : null;
 				};
-				const replayed = await withTenantCtx(orgId, lookupReplay);
+				const replayed = await withTenantReadCtx(orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;
@@ -409,5 +409,5 @@ export async function lookupGiftCertificateBySerial(
 		};
 	};
 
-	return txClient ? run(txClient) : withTenantCtx(orgId, run);
+	return txClient ? run(txClient) : withTenantWriteCtx(orgId, run);
 }

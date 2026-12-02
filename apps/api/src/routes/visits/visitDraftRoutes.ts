@@ -23,50 +23,67 @@ const visitMutationRouteSchema: Record<string, unknown> = {
 	},
 };
 
+const VISIT_DRAFT_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export function registerVisitDraftRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/visits/:visitId/draft/autosave",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetVisitDraft(request, reply),
+		permission: "clinical.read",
+		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
+		handler: async ({ organizationId, runReadTx, request, reply }) =>
+			handleGetVisitDraft(organizationId, runReadTx, request, reply),
 	});
 
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/visits/:visitId/draft/autosave",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
 		schema: visitMutationRouteSchema,
-		handler: async ({ request, reply }) => handlePutVisitDraft(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handlePutVisitDraft(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/draft/autosave",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
 		schema: visitMutationRouteSchema,
-		handler: async ({ request, reply }) => handlePutVisitDraft(request, reply),
+		handler: async ({ organizationId, request, reply }) =>
+			handlePutVisitDraft(organizationId, request, reply),
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/draft/accept",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
 		schema: visitMutationRouteSchema,
-		handler: async ({ request, reply }) => handleAcceptVisitDraft(request, reply),
+		handler: async ({ principal, organizationId, request, reply }) =>
+			handleAcceptVisitDraft(principal, organizationId, request, reply),
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/complete",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
 		schema: visitMutationRouteSchema,
-		handler: async ({ request, reply }) => handleCompleteVisit(request, reply),
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) =>
+			handleCompleteVisit(principal, organizationId, runReadTx, runWriteTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/visits/:visitId/complete",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
 		schema: visitMutationRouteSchema,
-		handler: async ({ request, reply }) => handleCompleteVisit(request, reply),
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) =>
+			handleCompleteVisit(principal, organizationId, runReadTx, runWriteTx, request, reply),
 	});
 
 	registerVisitHygieneRoutes(app);

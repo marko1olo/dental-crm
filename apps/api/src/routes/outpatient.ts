@@ -5,7 +5,9 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { definePublicRoute, defineStreamRoute } from "../core/routeFactories.js";
+import { unguardedBypassAllowed } from "../security/bypass.js";
+import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 import {
 	getTeethCatalogHandler,
 	getToothDefectsHandler,
@@ -17,44 +19,54 @@ import { handleGetOutpatientTemplates } from "./outpatient/outpatientTemplatesHa
 import { getVerifyQueueHandler } from "./outpatient/outpatientVerifyQueueHandler.js";
 import { updateVerificationStatusHandler } from "./outpatient/outpatientVerifyStatusHandler.js";
 
+const OUTPATIENT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const OUTPATIENT_READ_AUTH = {
+	...OUTPATIENT_AUTH,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
 export async function registerOutpatientRoutes(app: FastifyInstance): Promise<void> {
 	// 1. Каталоги зубной системы (55 сущностей) и дефектов (91 дефект)
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/catalogs/teeth",
-		permission: "public",
+		reason: "Static global dental teeth reference dictionary without tenant or patient data",
 		handler: async ({ request, reply }) => getTeethCatalogHandler(request, reply),
 	});
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/catalogs/tooth-defects",
-		permission: "public",
+		reason: "Static global tooth defects reference dictionary without tenant or patient data",
 		handler: async ({ request, reply }) => getToothDefectsHandler(request, reply),
 	});
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/catalogs/tooth-defects/tree",
-		permission: "public",
+		reason: "Static global tooth defects tree dictionary without tenant or patient data",
 		handler: async ({ request, reply }) => getToothDefectsTreeHandler(request, reply),
 	});
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/catalogs/mkb/categories/tree",
-		permission: "public",
+		reason: "Static global MKB-10 categories tree dictionary without tenant or patient data",
 		handler: async ({ request, reply }) => getMkbCategoriesTreeHandler(request, reply),
 	});
 
 	// 2. Шаблоны амбулаторной карты (Медицинская карта приёма)
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/outpatient/templates",
-		permission: "public",
+		reason: "Global clinical outpatient templates dictionary without tenant or patient data",
 		handler: async ({ request, reply }) => handleGetOutpatientTemplates(request, reply),
 	});
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/clinical/outpatient-templates",
-		permission: "public",
+		reason: "Global clinical outpatient templates dictionary without tenant or patient data",
 		handler: async ({ request, reply }) => handleGetOutpatientTemplates(request, reply),
 	});
 
@@ -62,20 +74,47 @@ export async function registerOutpatientRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/outpatient/verify",
-		permission: "public",
-		handler: async ({ request, reply }) => getVerifyQueueHandler(request, reply),
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: OUTPATIENT_READ_AUTH,
+		handler: async (ctx) => getVerifyQueueHandler(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/outpatient/verify/:id/status",
-		permission: "public",
-		handler: async ({ request, reply }) => updateVerificationStatusHandler(request, reply),
+		permission: {
+			customCheck: (principal, _request, reply) => {
+				const rawRole = principal.role ?? null;
+				const normalizedRole = rawRole?.trim().toLowerCase() ?? null;
+				const evalAccess = evaluateClinicalAccess(rawRole);
+				const isCmoOrLead =
+					normalizedRole === "owner" ||
+					normalizedRole === "admin" ||
+					normalizedRole === "chief_doctor" ||
+					normalizedRole === "chiefdoctor" ||
+					normalizedRole === "head_doctor";
+				const allowUnguarded =
+					rawRole === null && unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS");
+				if (!evalAccess.hasClinicalAccess && !isCmoOrLead && !allowUnguarded) {
+					reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.outpatient.verify",
+						role: rawRole,
+						message: "Верификация качества медицинских карт доступна только главному врачу или клиническому руководству.",
+					});
+					return false;
+				}
+				return true;
+			},
+		},
+		authOptions: OUTPATIENT_AUTH,
+		handler: async (ctx) => updateVerificationStatusHandler(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/outpatient/verify/visit/:visitId/lock-status",
-		permission: "public",
-		handler: async ({ request, reply }) => checkLockStatusHandler(request, reply),
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: OUTPATIENT_READ_AUTH,
+		handler: async (ctx) => checkLockStatusHandler(ctx),
 	});
 }
 

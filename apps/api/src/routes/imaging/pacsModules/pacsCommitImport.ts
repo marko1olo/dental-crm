@@ -4,20 +4,20 @@ import {
 	imagingImportCommitResponseSchema,
 	type ImagingSourceKind,
 } from "@dental/shared";
-import { getImagingOrganizationId, parseImagingPayload } from "../imagingHelpers.js";
-import { requireClinicalMutationAccess } from "../../../accessGuard.js";
+import { parseImagingPayload } from "../imagingHelpers.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { parseImagingManifest } from "../manifestParser.js";
 import { createImagingStudyInDb } from "../../../db/imagingQuery.js";
 import { kindLabels } from "../imagingConstants.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
 
-export async function handleImagingImportCommit(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging import commit"))) return;
-
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function handleImagingImportCommit(
+	organizationId: string,
+	runWriteTx: TenantTxRunner,
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -34,14 +34,17 @@ export async function handleImagingImportCommit(request: FastifyRequest, reply: 
 		"Импорт снимков не выполнен: повторно передайте ту же непустую выгрузку перед записью.",
 	);
 	if (!parsed.ok) return reply.code(400).send(parsed.response);
-	return commitImagingImport(orgId, parsed.data);
+	return commitImagingImport(organizationId, parsed.data, runWriteTx);
 }
 
 export async function commitImagingImport(
 	orgId: string,
 	input: { sourceName: string; sourceKind: ImagingSourceKind; rawText: string },
+	runWriteTx?: TenantTxRunner,
 ) {
-	return withTenantCtx(orgId, async (tx) => {
+	const executeCommit: TenantTxRunner =
+		runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+	return executeCommit(async (tx) => {
 		const preview = await parseImagingManifest(orgId, input);
 		const ids: string[] = [];
 		for (const row of preview.rows) {

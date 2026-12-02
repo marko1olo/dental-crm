@@ -6,10 +6,6 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../accessGuard.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { mdlpDisposalService, mdlpQueueService } from "../services/mdlp/index.js";
 
@@ -168,15 +164,11 @@ export async function registerMdlpRoutes(
 	 * POST /api/mdlp/scan
 	 * Verify GS1 DataMatrix barcode, check checksum, registration, expiration, and recognize drug.
 	 */
-	const handleScan = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"mdlp barcode scan",
-		);
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleScan = async (
+		orgId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const parsedBody = mdlpScanBodySchema.safeParse(request.body);
 		if (!parsedBody.success) {
 			return reply.status(400).send({
@@ -213,15 +205,11 @@ export async function registerMdlpRoutes(
 	 * POST /api/mdlp/dispose
 	 * Record single medicine disposal under official MDLP Schema 10560.
 	 */
-	const handleDispose = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"mdlp medication disposal",
-		);
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleDispose = async (
+		orgId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const parsedBody = mdlpDisposeBodySchema.safeParse(request.body);
 		if (!parsedBody.success) {
 			return reply.status(400).send({
@@ -259,15 +247,11 @@ export async function registerMdlpRoutes(
 	 * POST /api/mdlp/dispose-batch
 	 * Batch write-off under Schema 10560 (from explicit array or from current queue).
 	 */
-	const handleDisposeBatch = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"mdlp batch medication disposal",
-		);
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleDisposeBatch = async (
+		orgId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const parsedBody = mdlpBatchDisposeBodySchema.safeParse(request.body);
 		if (!parsedBody.success) {
 			return reply.status(400).send({
@@ -308,11 +292,11 @@ export async function registerMdlpRoutes(
 	 * GET /api/mdlp/queue
 	 * Get current carpule disposal queue for organization.
 	 */
-	const handleGetQueue = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(request, reply, "mdlp get queue");
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleGetQueue = async (
+		orgId: string,
+		_request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const result = await mdlpQueueService.getQueueAsync(orgId);
 		return reply.send({
 			success: true,
@@ -325,11 +309,11 @@ export async function registerMdlpRoutes(
 	 * POST /api/mdlp/queue/add
 	 * Add scanned carpule to queue.
 	 */
-	const handleQueueAdd = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(request, reply, "mdlp queue add");
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleQueueAdd = async (
+		orgId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const parsedBody = mdlpQueueAddBodySchema.safeParse(request.body);
 		if (!parsedBody.success) {
 			return reply.status(400).send({
@@ -351,11 +335,11 @@ export async function registerMdlpRoutes(
 	 * POST /api/mdlp/queue/remove
 	 * Remove carpule from queue.
 	 */
-	const handleQueueRemove = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(request, reply, "mdlp queue remove");
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleQueueRemove = async (
+		orgId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const parsedBody = mdlpQueueRemoveBodySchema.safeParse(request.body);
 		if (!parsedBody.success) {
 			return reply.status(400).send({
@@ -372,11 +356,11 @@ export async function registerMdlpRoutes(
 	 * POST /api/mdlp/queue/clear
 	 * Clear entire queue for organization.
 	 */
-	const handleQueueClear = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(request, reply, "mdlp queue clear");
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleQueueClear = async (
+		orgId: string,
+		_request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const result = await mdlpQueueService.clearQueueAsync(orgId);
 		return reply.send(result);
 	};
@@ -385,9 +369,11 @@ export async function registerMdlpRoutes(
 	 * GET /api/mdlp/catalog/anesthetics
 	 * Returns full dental anesthetics catalog.
 	 */
-	const handleGetAnestheticsCatalog = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(request, reply, "mdlp anesthetics catalog");
-		if (!context) return;
+	const handleGetAnestheticsCatalog = async (
+		_orgId: string,
+		_request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		return reply.send({
 			success: true,
 			catalog: getAllAnesthetics(),
@@ -398,11 +384,11 @@ export async function registerMdlpRoutes(
 	 * POST /api/mdlp/disposal-act
 	 * Generates printable Senior Nurse Medication Disposal Act HTML & structured data.
 	 */
-	const handleGenerateAct = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(request, reply, "mdlp generate act");
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleGenerateAct = async (
+		orgId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const parsedBody = mdlpActGenerateBodySchema.safeParse(request.body);
 		if (!parsedBody.success) {
 			return reply.status(400).send({
@@ -444,15 +430,11 @@ export async function registerMdlpRoutes(
 	 * GET /api/mdlp/items
 	 * List scanned and tracked medications from database.
 	 */
-	const handleItems = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(
-			request,
-			reply,
-			"mdlp items list",
-		);
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleItems = async (
+		orgId: string,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const queryParsed = mdlpItemsQuerySchema.safeParse(request.query);
 		if (!queryParsed.success) {
 			return reply.status(400).send({
@@ -476,11 +458,11 @@ export async function registerMdlpRoutes(
 	 * GET /api/mdlp/status
 	 * Real health-check of MDLP / Chestny Znak gateway connection status.
 	 */
-	const handleStatus = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(request, reply, "mdlp status check");
-		if (!context) return;
-		const orgId = context.organizationId;
-
+	const handleStatus = async (
+		orgId: string,
+		_request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const statusInfo = await mdlpDisposalService.getStatus(orgId);
 		return reply.send({
 			success: true,
@@ -488,78 +470,102 @@ export async function registerMdlpRoutes(
 		});
 	};
 
+	const mdlpReadPermission = { anyOf: ["inventory.read", "clinical.read", "workstation.read"] } as const;
+	const mdlpWritePermission = { anyOf: ["inventory.write", "clinical.write", "workstation.write"] } as const;
+	const mdlpReadAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+		allowUnverifiedHeaderRead: true,
+	} as const;
+	const mdlpWriteAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+
 	// Register canonical /api/mdlp/* routes
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/mdlp/status",
-		permission: "public",
-		handler: async ({ request, reply }) => handleStatus(request, reply),
+		permission: mdlpReadPermission,
+		authOptions: mdlpReadAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleStatus(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/scan",
-		permission: "public",
-		handler: async ({ request, reply }) => handleScan(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleScan(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/dispose",
-		permission: "public",
-		handler: async ({ request, reply }) => handleDispose(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleDispose(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/dispose-batch",
-		permission: "public",
-		handler: async ({ request, reply }) => handleDisposeBatch(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleDisposeBatch(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/batch-disposal",
-		permission: "public",
-		handler: async ({ request, reply }) => handleDisposeBatch(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleDisposeBatch(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/mdlp/queue",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetQueue(request, reply),
+		permission: mdlpReadPermission,
+		authOptions: mdlpReadAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleGetQueue(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/queue/add",
-		permission: "public",
-		handler: async ({ request, reply }) => handleQueueAdd(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleQueueAdd(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/queue/remove",
-		permission: "public",
-		handler: async ({ request, reply }) => handleQueueRemove(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleQueueRemove(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/queue/clear",
-		permission: "public",
-		handler: async ({ request, reply }) => handleQueueClear(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleQueueClear(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/mdlp/catalog/anesthetics",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetAnestheticsCatalog(request, reply),
+		permission: mdlpReadPermission,
+		authOptions: mdlpReadAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleGetAnestheticsCatalog(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/mdlp/disposal-act",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGenerateAct(request, reply),
+		permission: mdlpWritePermission,
+		authOptions: mdlpWriteAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleGenerateAct(organizationId, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/mdlp/items",
-		permission: "public",
-		handler: async ({ request, reply }) => handleItems(request, reply),
+		permission: mdlpReadPermission,
+		authOptions: mdlpReadAuthOptions,
+		handler: async ({ organizationId, request, reply }) => handleItems(organizationId, request, reply),
 	});
 }
 

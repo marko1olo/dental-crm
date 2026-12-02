@@ -6,26 +6,22 @@
 
 import { createTemperatureHumidityEquipmentDtoSchema } from "@dental/shared";
 import { eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/rls.js";
 import { temperatureHumidityEquipments } from "../../../db/schema.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
-export async function handleGetTemperatureEquipments(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"temperature equipments read",
-	);
-	if (!organizationId) return;
-
-	const list = await withTenantReadCtx(organizationId, async (tx) => {
-		return tx
-			.select()
-			.from(temperatureHumidityEquipments)
-			.where(eq(temperatureHumidityEquipments.organizationId, organizationId))
-			.orderBy(temperatureHumidityEquipments.name);
-	});
+export async function handleGetTemperatureEquipments({
+	tx,
+	organizationId,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+}) {
+	const list = await tx
+		.select()
+		.from(temperatureHumidityEquipments)
+		.where(eq(temperatureHumidityEquipments.organizationId, organizationId))
+		.orderBy(temperatureHumidityEquipments.name);
 
 	return list.map((e) => ({
 		...e,
@@ -36,14 +32,12 @@ export async function handleGetTemperatureEquipments(req: FastifyRequest, reply:
 	}));
 }
 
-export async function handlePostTemperatureEquipment(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"temperature equipment create",
-	);
-	if (!organizationId) return;
-
+export async function handlePostTemperatureEquipment({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = createTemperatureHumidityEquipmentDtoSchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -53,7 +47,7 @@ export async function handlePostTemperatureEquipment(req: FastifyRequest, reply:
 	}
 	const data = parsed.data;
 
-	const [created] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [created] = await runWriteTx(async (tx) => {
 		return tx
 			.insert(temperatureHumidityEquipments)
 			.values({

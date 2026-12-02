@@ -1,8 +1,6 @@
 import { type SQL, and, asc, eq, ilike, isNull, or } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
+import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	documentTemplateCategories,
 	documentTemplates,
@@ -18,6 +16,11 @@ import {
 	documentTemplatesCatalogQuerySchema,
 } from "./typesAndSchemas.js";
 
+const DOC_TEMPLATES_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 /**
  * Маршруты каталога переменных, списка 10 рубрик Минздрава РФ и чтения шаблона документа
  */
@@ -31,17 +34,11 @@ export async function registerTemplateCrudRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/document-templates/variables",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"document template variables",
-			);
-			if (!organizationId) return;
-
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: DOC_TEMPLATES_READ_AUTH,
+		handler: async ({ reply, runReadTx }) => {
 			// Чтение переменных из базы под tenant context
-			const dbVariables = await withTenantReadCtx(organizationId, async (tx) =>
+			const dbVariables = await runReadTx(async (tx) =>
 				tx
 					.select()
 					.from(documentTemplateVariables)
@@ -79,20 +76,14 @@ export async function registerTemplateCrudRoutes(
 
 	/**
 	 * GET /api/document-templates
-	 * Каталог шаблонов с группировкой по 10 рубрикам Минздрава РФ
+	 * Каталог шаблонов с группировкой по 10 рубрикaм Минздрава РФ
 	 */
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/document-templates",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"document templates catalog",
-			);
-			if (!organizationId) return;
-
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: DOC_TEMPLATES_READ_AUTH,
+		handler: async ({ organizationId, request, reply, runReadTx }) => {
 			const parsedQuery = documentTemplatesCatalogQuerySchema.safeParse(
 				request.query ?? {},
 			);
@@ -105,7 +96,7 @@ export async function registerTemplateCrudRoutes(
 			}
 			const query = parsedQuery.data;
 
-			return await withTenantReadCtx(organizationId, async (tx) => {
+			return await runReadTx(async (tx) => {
 				// Загрузка 10 рубрик
 				const categories = await tx
 					.select()
@@ -191,15 +182,9 @@ export async function registerTemplateCrudRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/document-templates/:id",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"document template get",
-			);
-			if (!organizationId) return;
-
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: DOC_TEMPLATES_READ_AUTH,
+		handler: async ({ organizationId, request, reply, runReadTx }) => {
 			const parsedParams = documentTemplateIdParamsSchema.safeParse(
 				request.params,
 			);
@@ -231,7 +216,7 @@ export async function registerTemplateCrudRoutes(
 					isNull(documentTemplates.organizationId),
 				) ?? eq(documentTemplates.organizationId, organizationId);
 
-			return await withTenantReadCtx(organizationId, async (tx) => {
+			return await runReadTx(async (tx) => {
 				const [template] = await tx
 					.select()
 					.from(documentTemplates)

@@ -31,17 +31,11 @@ import {
 	dicomFolderWorkupPlanResponseSchema,
 } from "@dental/shared";
 import {
-	getImagingOrganizationId,
 	parseImagingPayload,
 	runAbortableImagingScan,
 } from "./imagingHelpers.js";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { parseDicomSeriesManifest } from "./dicomSeries.js";
 import { buildDicomViewerToolStateBundle } from "./viewerToolState.js";
 import { buildDicomRenderCachePlan } from "./renderCachePlan.js";
@@ -52,19 +46,26 @@ import {
 	listDicomWorkbenchBundles,
 } from "../../db/imagingQuery.js";
 
+const CBCT_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const CBCT_READ_PERMISSION = {
+	anyOf: ["workstation.read" as const, "clinical.read" as const],
+};
+
+const CBCT_WRITE_PERMISSION = {
+	anyOf: ["workstation.write" as const, "clinical.write" as const],
+};
+
 export async function registerCbctRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/series-preview",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(request, reply, "dicom series preview"))
-			)
-				return;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return;
-
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		handler: async ({ organizationId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -82,28 +83,16 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Предпросмотр DICOM-серии не построен: передайте непустой список метаданных серии.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return parseDicomSeriesManifest(orgId, input);
+			return parseDicomSeriesManifest(organizationId, parsed.data);
 		},
 	});
-
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/viewer-tool-state",
-		permission: "public",
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom viewer tool state",
-				))
-			)
-				return;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return;
-
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -121,28 +110,16 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Пакет инструментов просмотра не построен: передайте выбранную серию, состояние и разметку.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return buildDicomViewerToolStateBundle(input);
+			return buildDicomViewerToolStateBundle(parsed.data);
 		},
 	});
-
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/render-cache-plan",
-		permission: "public",
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom render cache plan",
-				))
-			)
-				return;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return;
-
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -160,27 +137,16 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"План кэша просмотра не построен: передайте серию и план мощности устройства.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return buildDicomRenderCachePlan(input);
+			return buildDicomRenderCachePlan(parsed.data);
 		},
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/workstation-readiness",
-		permission: "public",
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom workstation readiness",
-				))
-			)
-				return;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return;
-
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -198,27 +164,16 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Проверка готовности рабочего места не выполнена: передайте серию и сведения об устройстве.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return buildDicomWorkstationReadiness(input);
+			return buildDicomWorkstationReadiness(parsed.data);
 		},
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/viewer-workbench-manifest",
-		permission: "public",
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom viewer workbench manifest",
-				))
-			)
-				return;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return;
-
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -236,86 +191,50 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Рабочий пакет просмотра не построен: передайте серию, устройство и состояние просмотра.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return buildDicomViewerWorkbenchManifest(input);
+			return buildDicomViewerWorkbenchManifest(parsed.data);
 		},
 	});
 
-
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/workbench-bundles",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalMutationAccess(
-					request,
-					reply,
-					"dicom workbench bundle save",
-				))
-			)
-				return reply;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		permission: CBCT_WRITE_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = parseImagingPayload(
 				saveDicomWorkbenchBundleRequestSchema,
 				request.body,
 				"Набор просмотра не сохранен: передайте сформированный рабочий пакет просмотра.",
 			);
-			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			const bundle = await withTenantWriteCtx(orgId, (tx) =>
-				saveDicomWorkbenchBundle(orgId, input, tx),
-			);
-			return reply.code(201).send(
-				dicomWorkbenchBundleResponseSchema.parse({
-					bundle,
-					warnings: bundle.warnings,
-				}),
-			);
+			if (!parsed.ok) {
+				reply.code(400);
+				return parsed.response;
+			}
+			const bundle = await saveDicomWorkbenchBundle(organizationId, parsed.data, tx);
+			reply.code(201);
+			return dicomWorkbenchBundleResponseSchema.parse({
+				bundle,
+				warnings: bundle.warnings,
+			});
 		},
 	});
 
-
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/imaging/dicom/workbench-bundles",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom workbench bundles",
-				))
-			)
-				return reply;
-			const query = request.query as { limit?: string | number | undefined };
-			const requestedLimit = Number(query.limit ?? 8);
-			// БЫЛО: getDefaultOrganizationId() — «первая строка таблицы organizations»,
-			// а не клиника, приславшая запрос. В установке на несколько клиник врач
-			// клиники Б получал 404 на собственное исследование, а в худшем случае —
-			// доступ к снимкам клиники А. Организация берётся из проверенного токена.
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return reply;
-			const bundles = await withTenantReadCtx(orgId, (tx) =>
-				listDicomWorkbenchBundles(
-					orgId,
-					Number.isFinite(requestedLimit) ? requestedLimit : 8,
-					tx,
-				),
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		handler: async ({ tx, organizationId, request }) => {
+			const rawQuery =
+				typeof request.query === "object" && request.query !== null
+					? (request.query as { limit?: unknown })
+					: {};
+			const requestedLimit = Number(rawQuery.limit ?? 8);
+			const bundles = await listDicomWorkbenchBundles(
+				organizationId,
+				Number.isFinite(requestedLimit) ? requestedLimit : 8,
+				tx,
 			);
 			return dicomWorkbenchBundleListResponseSchema.parse({
 				bundles,
@@ -332,19 +251,9 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/local-folder-discovery",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom local folder discovery",
-				))
-			)
-				return;
-			const discoveryOrgId = getImagingOrganizationId(request, reply);
-			if (!discoveryOrgId) return;
-
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		handler: async ({ organizationId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -362,9 +271,8 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Поиск папок снимков не запущен: проверьте корни поиска и лимиты обхода.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
 			return runAbortableImagingScan(request, reply, (options) =>
-				discoverLocalDicomFolders(input, options, discoveryOrgId),
+				discoverLocalDicomFolders(parsed.data, options, organizationId),
 			);
 		},
 	});
@@ -372,19 +280,9 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/local-organizer/scan-preview",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"local imaging organizer preview",
-				))
-			)
-				return;
-			const previewOrgId = getImagingOrganizationId(request, reply);
-			if (!previewOrgId) return;
-
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		handler: async ({ organizationId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -402,9 +300,8 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Разбор локальных снимков не запущен: проверьте корни поиска и лимиты обхода.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
 			return runAbortableImagingScan(request, reply, (options) =>
-				organizeLocalImagingSources(input, options, previewOrgId),
+				organizeLocalImagingSources(parsed.data, options, organizationId),
 			);
 		},
 	});
@@ -412,19 +309,9 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/folder-series-preview",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom folder series preview",
-				))
-			)
-				return;
-			const previewOrgId = getImagingOrganizationId(request, reply);
-			if (!previewOrgId) return;
-
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		handler: async ({ organizationId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -442,30 +329,18 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Предпросмотр папки DICOM не построен: выберите папку снимков и безопасные лимиты чтения.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
 			return runAbortableImagingScan(request, reply, (options) =>
-				buildDicomFolderSeriesPreview(input, options, previewOrgId),
+				buildDicomFolderSeriesPreview(parsed.data, options, organizationId),
 			);
 		},
 	});
 
-
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/first-frame-preview",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom first frame preview",
-				))
-			)
-				return;
-			const firstFrameOrgId = getImagingOrganizationId(request, reply);
-			if (!firstFrameOrgId) return;
-
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		handler: async ({ organizationId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -483,30 +358,18 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"Первый кадр DICOM не построен: выберите папку снимков и безопасные лимиты чтения.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
 			return runAbortableImagingScan(request, reply, (options) =>
-				buildDicomFirstFramePreview(input, options, firstFrameOrgId),
+				buildDicomFirstFramePreview(parsed.data, options, organizationId),
 			);
 		},
 	});
 
-
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/folder-workup-plan",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"dicom folder workup plan",
-				))
-			)
-				return;
-			const workupOrgId = getImagingOrganizationId(request, reply);
-			if (!workupOrgId) return;
-
+		permission: CBCT_READ_PERMISSION,
+		authOptions: CBCT_AUTH_OPTIONS,
+		handler: async ({ organizationId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -524,11 +387,9 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 				"План работы с папкой DICOM не построен: выберите папку снимков и передайте сведения об устройстве.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
 			return runAbortableImagingScan(request, reply, (options) =>
-				buildDicomFolderWorkupPlan(input, options, workupOrgId),
+				buildDicomFolderWorkupPlan(parsed.data, options, organizationId),
 			);
 		},
 	});
-
 }

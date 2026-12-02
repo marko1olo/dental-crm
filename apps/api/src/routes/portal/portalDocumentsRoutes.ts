@@ -1,6 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireAuthTokenSecret } from "../../accessGuard.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	getDocumentById,

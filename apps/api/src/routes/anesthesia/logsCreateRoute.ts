@@ -5,16 +5,13 @@
 
 import {
 	calculateAnestheticSafety,
-	kopecksToRub,
 	multiplyKopecks,
-	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq, ilike, or, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
+import type { FastifyInstance } from "fastify";
+import { defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
+import { withSavepoint } from "../../db/rls.js";
 import { anesthesiaLogs, patients, serviceCatalogItems, treatmentItems, users, visits } from "../../db/schema.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { TreatmentConsumablesService } from "../../services/treatmentConsumablesService.js";
 import { calculateSafetyBodySchema, createAnesthesiaLogBodySchema, UUID_REGEX } from "./schemas.js";
@@ -22,17 +19,19 @@ import { calculateSafetyBodySchema, createAnesthesiaLogBodySchema, UUID_REGEX } 
 type QuickCarpuleDeductionResult = Awaited<ReturnType<typeof TreatmentConsumablesService.quickWriteoffCarpules>>;
 type TreatmentItemRecord = typeof treatmentItems.$inferSelect;
 
+const ANESTHESIA_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export function registerLogsCreateRoute(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/anesthesia/calculate-safety",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+		permission: "clinical.read",
+		authOptions: ANESTHESIA_AUTH,
+		handler: async ({ principal, request, reply }) => {
+			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({ error: "PermissionDenied", permission: "clinical.anesthesia.calculate", role: staffRole, message: `Отказ в доступе к калькулятору анестезии: ${evalAccess.reason}` });
@@ -45,12 +44,8 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 			return reply.status(200).send({ success: true, calculation });
 		},
 	});
-	const createLogHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = requireOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
+	const createLogHandler = async ({ organizationId: orgId, principal, request, reply, runWriteTx }: StreamRouteContext) => {
+		const staffRole = principal.role ?? null;
 		const evalAccess = evaluateClinicalAccess(staffRole);
 		if (!evalAccess.hasClinicalAccess) {
 			return reply.code(403).send({ error: "PermissionDenied", permission: "clinical.anesthesia.write", role: staffRole, message: `Отказ в создании протокола: ${evalAccess.reason}` });
@@ -73,7 +68,7 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 			});
 		}
 
-		return withTenantWriteCtx(orgId, async (tx) => {
+		return runWriteTx(async (tx) => {
 			const patientId = reqPatientId;
 			if (!patientId) {
 				return reply.status(400).send({
@@ -136,17 +131,11 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 							.limit(1);
 						let unitPriceKop = 0;
 						if (anesthesiaService) {
-							if (typeof anesthesiaService.priceKopecks === "bigint" && anesthesiaService.priceKopecks > 0n) {
-								unitPriceKop = Number(anesthesiaService.priceKopecks);
-							} else if (typeof anesthesiaService.basePriceKopecks === "bigint" && anesthesiaService.basePriceKopecks > 0n) {
-								unitPriceKop = Number(anesthesiaService.basePriceKopecks);
-							} else {
-								unitPriceKop = rublesToKopecks(Number(anesthesiaService.priceRub || anesthesiaService.basePriceRub || 0));
-							}
+							unitPriceKop = Number(
+								anesthesiaService.priceKopecks || anesthesiaService.basePriceKopecks || 0,
+							);
 						}
 						const totalKop = multiplyKopecks(unitPriceKop, data.carpulesAdministered);
-						const unitPriceRub = kopecksToRub(unitPriceKop);
-						const totalRub = kopecksToRub(totalKop);
 						const techTitle = data.technique === "mandibular_block" || data.technique === "tuberal_block" ? "проводниковая" : "инфильтрационная";
 						const [tItem] = await spTx.insert(treatmentItems).values({
 							organizationId: orgId,
@@ -156,12 +145,9 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 							toothCode: data.toothNumbers.length > 0 ? data.toothNumbers.join(", ") : null,
 							title: `Анестезия ${techTitle} (${data.drugBrandName} 1.7 мл)`,
 							quantity: String(data.carpulesAdministered),
-							unitPriceRub,
-							priceRub: totalRub,
-							unitPriceKopecks: BigInt(unitPriceKop),
-							priceKopecks: BigInt(totalKop),
-							discountRub: 0,
-							discountKopecks: 0n,
+							unitPriceKopecks: unitPriceKop,
+							priceKopecks: totalKop,
+							discountKopecks: 0,
 							status: "completed",
 							plannedDoctorUserId: data.doctorId || null,
 						}).returning();
@@ -195,15 +181,17 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/anesthesia/patients/:patientId/logs",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: ANESTHESIA_AUTH,
 		schema: anesthesiaMutationSchema,
-		handler: async ({ request, reply }) => createLogHandler(request, reply),
+		handler: async (ctx) => createLogHandler(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/anesthesia/logs",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: ANESTHESIA_AUTH,
 		schema: anesthesiaMutationSchema,
-		handler: async ({ request, reply }) => createLogHandler(request, reply),
+		handler: async (ctx) => createLogHandler(ctx),
 	});
 }

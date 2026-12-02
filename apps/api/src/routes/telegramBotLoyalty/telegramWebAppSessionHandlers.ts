@@ -2,7 +2,7 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import { z } from "zod";
-import { requireAuthTokenSecret } from "../../accessGuard.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -522,7 +522,7 @@ export async function registerTelegramWebAppSessionRoutes(
 						organizationId,
 						kind: PORTAL_TOKEN_KIND,
 					},
-					requireAuthTokenSecret(),
+					authTokenSecret(),
 					PORTAL_TOKEN_TTL_SECONDS,
 				);
 

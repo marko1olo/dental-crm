@@ -1,24 +1,20 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
+
+const TELEGRAM_BOT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
 
 export function registerTelegramBotConnectionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/bot/connect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"telegram bot connect",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
+		authOptions: TELEGRAM_BOT_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const bodySchema = z.object({
 				token: z.string().trim().min(5, "Токен бота обязателен"),
 				webhookUrl: z.string().trim().url().optional().nullable(),
@@ -63,15 +59,9 @@ export function registerTelegramBotConnectionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/bot/disconnect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"telegram bot disconnect",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
+		authOptions: TELEGRAM_BOT_AUTH,
+		handler: async ({ organizationId: orgId, reply }) => {
 			await TelegramBotHostingService.disconnectBot({
 				organizationId: orgId,
 			});

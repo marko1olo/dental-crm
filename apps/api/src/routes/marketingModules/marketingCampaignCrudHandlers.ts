@@ -17,10 +17,7 @@ import {
 	withTenantWriteCtx,
 	type TenantDb,
 } from "../../db/rls.js";
-import {
-	requireClinicalMutationAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import { requireMarketingReadAccess } from "./marketingAccessGuard.js";
 import {
 	extractIdempotencyKey,
@@ -115,8 +112,9 @@ export async function updatePatientFieldRequirementsInDb(
 export async function handleGetPatientFieldRequirements(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const orgId = await requireMarketingReadAccess(request, reply, "patient field requirements");
+	const orgId = resolvedOrgId ?? (await requireMarketingReadAccess(request, reply, "patient field requirements"));
 	if (!orgId) return;
 
 	try {
@@ -137,11 +135,9 @@ export async function handleGetPatientFieldRequirements(
 export async function handlePutPatientFieldRequirements(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const mutateAllowed = await requireClinicalMutationAccess(request, reply, "update patient field requirements");
-	if (!mutateAllowed) return;
-
-	const orgId = await requireResolvedOrganizationId(request, reply, "update patient field requirements");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const idempotencyKey = extractIdempotencyKey(request);
@@ -181,8 +177,9 @@ export async function handlePutPatientFieldRequirements(
 export async function handleGetMarketingReports(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	const orgId = await requireMarketingReadAccess(request, reply, "marketing reports");
+	const orgId = resolvedOrgId ?? (await requireMarketingReadAccess(request, reply, "marketing reports"));
 	if (!orgId) return;
 
 	const parsedQuery = marketingReportsQuerySchema.safeParse(request.query ?? {});

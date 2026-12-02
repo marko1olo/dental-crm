@@ -5,15 +5,13 @@
  */
 
 import { SanPiNRegulatoryEngine } from "@dental/shared";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
 import { recordAuditEvent } from "../../../audit.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit } from "../../../db/rls.js";
 import { preSterilizationCleaningLogs } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
 const psoQuickNormBodySchema = z
 	.object({
@@ -26,14 +24,13 @@ const psoQuickNormBodySchema = z
 	})
 	.strict();
 
-export async function handlePostPsoQuickNorm(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"pso quick norm",
-	);
-	if (!organizationId) return;
-
+export async function handlePostPsoQuickNorm({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const idempotencyKey = extractIdempotencyKey(req);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -73,9 +70,9 @@ export async function handlePostPsoQuickNorm(req: FastifyRequest, reply: Fastify
 	);
 
 	const bodyOperatorId = body.operatorId ?? null;
-	const actorUserId = getRequestIdentity(req).userId ?? null;
+	const actorUserId = principal?.userId ?? null;
 
-	const [log] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [log] = await runWriteTx(async (tx) => {
 		const [created] = await tx
 			.insert(preSterilizationCleaningLogs)
 			.values({

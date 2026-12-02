@@ -3,19 +3,16 @@ import {
 	patientSchema,
 	updatePatientSchema,
 } from "@dental/shared";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { sql } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
-	createPatientInDb,
 	createPatientSafeInDb,
 	getPatientByIdFromDb,
 	getPatientsFromDb,
 	queryPatientDuplicateCandidates,
 	updatePatientInDb,
 } from "../../db/patientsQuery.js";
-import { getRequestIdentity, type RequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import {
 	evaluateClinicalAccess,
@@ -30,11 +27,12 @@ import {
 	type PatientDuplicateResult,
 } from "../../services/patients/duplicateDetection.js";
 import {
+	PATIENT_CLINIC_AUTH_OPTIONS,
 	PATIENT_ID_UUID_PATTERN,
 	parsePatientPayload,
 	patientCreateValidationMessage,
 	patientUpdateValidationMessage,
-	requireClinicOrganizationId,
+	readPatientRouteParam,
 	sendPatientDuplicate,
 	sendPatientNameOnlyDuplicate,
 	sendPatientNotFound,
@@ -43,22 +41,14 @@ import {
 import { filterPatientsBySearchQuery } from "./patientSearchFilter.js";
 import { registerPatientRecordsRoutes } from "./patientRecordsRoutes.js";
 
-interface ExtendedRequestIdentity extends RequestIdentity {
-	clinicalRole?: string | null;
-	canSignMedicalRecords?: boolean;
+function readQueryField(query: unknown, key: string): unknown {
+	if (typeof query !== "object" || query === null) return undefined;
+	return Reflect.get(query, key);
 }
 
-interface AuthenticatedUserContext {
-	role?: string | null;
-	canSignMedicalRecords?: boolean;
-	clinicalRole?: string | null;
-}
-
-function extractRequestUser(request: FastifyRequest): AuthenticatedUserContext | undefined {
-	if ("user" in request && typeof request.user === "object" && request.user !== null) {
-		return request.user as AuthenticatedUserContext;
-	}
-	return undefined;
+function readHeaderString(headers: Record<string, unknown>, name: string): string | null {
+	const raw = headers[name];
+	return typeof raw === "string" ? raw : null;
 }
 
 export function registerPatientCrudRoutes(app: FastifyInstance) {
@@ -68,27 +58,25 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const query = (request.query || {}) as {
-			search?: string;
-			q?: string;
-			includeMerged?: string | boolean;
-			limit?: string | number;
-			offset?: string | number;
-		};
-		const searchRaw = (query.search ?? query.q ?? "").trim();
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
+		const rawSearch = readQueryField(request.query, "search");
+		const rawQ = readQueryField(request.query, "q");
+		const searchRaw = (
+			typeof rawSearch === "string"
+				? rawSearch
+				: typeof rawQ === "string"
+					? rawQ
+					: ""
+		).trim();
 
 		// 152-ФЗ / 323-ФЗ ст. 13: Защита от inference-атак (выявления больных через поиск по МКБ-10 и диагнозам)
 		if (searchRaw) {
 			const isMedicalSearch = isClinicalSearchQuery(searchRaw);
 			if (isMedicalSearch) {
-				const identity = getRequestIdentity(request);
-				const reqUser = extractRequestUser(request);
-				const staffRole = identity.role ?? reqUser?.role ?? null;
+				const staffRole =
+					principal?.authMode === "staff_token" ? principal.role : null;
 				const evalAccess = evaluateClinicalAccess(staffRole);
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
@@ -102,9 +90,10 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			}
 		}
 
+		const queryLimitVal = readQueryField(request.query, "limit");
 		const rawLimit =
-			query.limit !== undefined
-				? Number.parseInt(String(query.limit), 10)
+			queryLimitVal !== undefined
+				? Number.parseInt(String(queryLimitVal), 10)
 				: undefined;
 		const limit =
 			rawLimit !== undefined && Number.isFinite(rawLimit) && rawLimit > 0
@@ -112,22 +101,24 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				: searchRaw
 					? 50
 					: undefined;
+		const queryOffsetVal = readQueryField(request.query, "offset");
 		const rawOffset =
-			query.offset !== undefined
-				? Number.parseInt(String(query.offset), 10)
+			queryOffsetVal !== undefined
+				? Number.parseInt(String(queryOffsetVal), 10)
 				: undefined;
 		const offset =
 			rawOffset !== undefined && Number.isFinite(rawOffset) && rawOffset >= 0
 				? rawOffset
 				: undefined;
+		const includeMergedVal = readQueryField(request.query, "includeMerged");
 
 		try {
-			let dbPatients = await withTenantReadCtx(orgId, (tx) =>
+			let dbPatients = await runReadTx((tx) =>
 				getPatientsFromDb(
 					orgId,
 					{
 						includeMerged:
-							query.includeMerged === true || query.includeMerged === "true",
+							includeMergedVal === true || includeMergedVal === "true",
 						search: searchRaw || undefined,
 						limit,
 						offset,
@@ -167,22 +158,20 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const params = request.params as { patientId?: string };
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
+		const rawPatientId = readPatientRouteParam(request.params, "patientId");
 		if (
-			!params.patientId ||
-			!PATIENT_ID_UUID_PATTERN.test(params.patientId.trim())
+			!rawPatientId ||
+			!PATIENT_ID_UUID_PATTERN.test(rawPatientId.trim())
 		) {
 			return sendPatientRouteValidationError(reply);
 		}
-		const patientId = params.patientId.trim();
+		const patientId = rawPatientId.trim();
 
 		try {
-			const patient = await withTenantReadCtx(orgId, (tx) =>
+			const patient = await runReadTx((tx) =>
 				getPatientByIdFromDb(orgId, patientId, tx),
 			);
 			if (!patient) {
@@ -190,28 +179,25 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			}
 
 			// 152-ФЗ / 323-ФЗ ст. 13: Аудит доступа к медицинской карте
-			const identity = getRequestIdentity(request) as ExtendedRequestIdentity;
-			const reqUser = extractRequestUser(request);
-			const authenticatedRole = identity.role ?? reqUser?.role ?? null;
+			const authenticatedRole =
+				principal?.authMode === "staff_token" ? principal.role : null;
 			const isSuperAdmin =
 				authenticatedRole === "super_admin" ||
 				authenticatedRole === "system" ||
 				authenticatedRole === "owner" ||
 				authenticatedRole === "admin";
-			const headerUserRole = typeof request.headers["x-user-role"] === "string" ? request.headers["x-user-role"] : null;
-			const headerStaffRole = typeof request.headers["x-staff-role"] === "string" ? request.headers["x-staff-role"] : null;
-			const headerClinicalRole = typeof request.headers["x-clinical-role"] === "string" ? request.headers["x-clinical-role"] : null;
+			const headerUserRole = readHeaderString(request.headers, "x-user-role");
+			const headerStaffRole = readHeaderString(request.headers, "x-staff-role");
+			const headerClinicalRole = readHeaderString(request.headers, "x-clinical-role");
 			const staffRole = (isSuperAdmin ? (headerUserRole ?? headerStaffRole) : null) ?? authenticatedRole;
 
 			if (staffRole) {
 				const evalAccess = evaluateClinicalAccess(staffRole, {
 					clinicalRole:
-						identity.clinicalRole ??
-						reqUser?.clinicalRole ??
+						principal?.clinicalRole ??
 						(isSuperAdmin ? headerClinicalRole : null),
 					canSignMedicalRecords:
-						identity.canSignMedicalRecords ??
-						reqUser?.canSignMedicalRecords ??
+						principal?.canSignMedicalRecords ??
 						(isSuperAdmin && request.headers["x-can-sign-medical-records"] === "true"),
 				});
 
@@ -235,12 +221,10 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				const evalAccess = staffRole
 					? evaluateClinicalAccess(staffRole, {
 							clinicalRole:
-								identity.clinicalRole ??
-								reqUser?.clinicalRole ??
+								principal?.clinicalRole ??
 								(isSuperAdmin ? headerClinicalRole : null),
 							canSignMedicalRecords:
-								identity.canSignMedicalRecords ??
-								reqUser?.canSignMedicalRecords ??
+								principal?.canSignMedicalRecords ??
 								(isSuperAdmin && request.headers["x-can-sign-medical-records"] === "true"),
 						})
 					: { hasClinicalAccess: false, reason: "Анонимный запрос без роли медработника" };
@@ -280,11 +264,9 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
 		const input = parsePatientPayload(createPatientSchema, request.body);
 		if (!input) {
 			return reply.code(400).send({
@@ -327,7 +309,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			);
 
 			if (safeResult.type === "duplicate") {
-				const dup = safeResult.duplicate as PatientDuplicateResult | null;
+				const dup = safeResult.duplicate;
 				if (dup?.isNameOnlyDuplicate) {
 					return sendPatientNameOnlyDuplicate(reply, dup.candidate);
 				}
@@ -337,10 +319,11 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			return reply.code(201).send(patientSchema.parse(safeResult.patient));
 		} catch (e: unknown) {
 			request.log.error({ err: e }, "[Patients] Create error");
-			const errObj = typeof e === "object" && e !== null ? (e as Record<string, unknown>) : null;
-			const errCause = errObj?.cause && typeof errObj.cause === "object" ? (errObj.cause as Record<string, unknown>) : null;
-			const code = String(errObj?.code ?? "");
-			const causeCode = String(errCause?.code ?? "");
+			const errObj = typeof e === "object" && e !== null ? e : null;
+			const errCauseRaw = errObj ? Reflect.get(errObj, "cause") : null;
+			const errCause = typeof errCauseRaw === "object" && errCauseRaw !== null ? errCauseRaw : null;
+			const code = String((errObj ? Reflect.get(errObj, "code") : undefined) ?? "");
+			const causeCode = String((errCause ? Reflect.get(errCause, "code") : undefined) ?? "");
 			const errMsg = e instanceof Error ? e.message : String(e ?? "");
 			const isUniqueViolation =
 				code === "23505" ||
@@ -350,7 +333,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 
 			if (isUniqueViolation) {
 				try {
-					const candidatePatients = await withTenantReadCtx(orgId, (tx) =>
+					const candidatePatients = await runReadTx((tx) =>
 						queryPatientDuplicateCandidates(orgId, inputWithSnils, tx),
 					);
 					const duplicate = findPatientDuplicate(candidatePatients, inputWithSnils, undefined, {
@@ -381,15 +364,13 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const params = request.params as { patientId?: string };
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+		const targetPatientId = readPatientRouteParam(request.params, "patientId").trim();
 		if (
-			!params.patientId ||
-			!PATIENT_ID_UUID_PATTERN.test(params.patientId.trim())
+			!targetPatientId ||
+			!PATIENT_ID_UUID_PATTERN.test(targetPatientId)
 		) {
 			return sendPatientRouteValidationError(reply);
 		}
@@ -419,16 +400,18 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		}
 
 		try {
-			const targetPatientId = params.patientId;
 			const inputWithSnils: PatientDuplicateInput = {
 				fullName: input.fullName,
 				birthDate: input.birthDate,
 				phone: input.phone,
 				snils: input.snils ?? input.administrativeProfile?.snils ?? null,
-				administrativeProfile: (input.administrativeProfile as Record<string, unknown> | undefined) ?? null,
+				administrativeProfile:
+					input.administrativeProfile && typeof input.administrativeProfile === "object"
+						? input.administrativeProfile
+						: null,
 			};
 
-			const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
 				const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
 				const snilsDigits = String(inputWithSnils.snils ?? "").replace(/\D/g, "");

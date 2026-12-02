@@ -8,16 +8,15 @@
  * - Mandate 8z / 8wy: Zero Mocks — Real PostgreSQL transactions for imports & settings.
  */
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
 import { clinicOperationalModeSchema } from "@dental/shared";
 import { z } from "zod";
 import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { updateClinicProfileInDb } from "../../db/settings/clinicProfileQueries.js";
 import {
 	auditEvents,
@@ -30,6 +29,35 @@ import {
 	importPatientsStream,
 	importPricelistStream,
 } from "../../services/import/streamingDataImporter.js";
+
+function toJsonFlagsRecord(value: unknown): Record<string, unknown> {
+	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+		const record: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(value)) {
+			record[key] = entry;
+		}
+		return record;
+	}
+	return {};
+}
+
+const ONBOARDING_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const ONBOARDING_READ_AUTH = {
+	...ONBOARDING_AUTH,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
+const ONBOARDING_READ_PERMISSION = {
+	anyOf: ["settings.read", "clinical.read"],
+} as const;
+
+const ONBOARDING_WRITE_PERMISSION = {
+	anyOf: ["settings.write", "clinical.write"],
+} as const;
 
 const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -70,56 +98,42 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 	 * GET /api/onboarding/status
 	 * Returns current onboarding status, scale mode, and setup counts.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/onboarding/status",
-		permission: "public",
-		handler: async ({ request, reply }: { request: FastifyRequest; reply: FastifyReply }) => {
-			const context = await requireClinicalReadContext(request, reply, "onboarding status");
-			if (!context) return;
-			const { organizationId } = context;
+		permission: ONBOARDING_READ_PERMISSION,
+		authOptions: ONBOARDING_READ_AUTH,
+		handler: async ({ organizationId, tx }) => {
+			const [org] = await tx
+				.select()
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
 
-			const { org, clinic, chairsCount, servicesCount } = await withTenantReadCtx(
-				organizationId,
-				async (tx) => {
-					const [orgRow] = await tx
-						.select()
-						.from(organizations)
-						.where(eq(organizations.id, organizationId))
-						.limit(1);
+			const [clinic] = await tx
+				.select()
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.limit(1);
 
-					const [clinicRow] = await tx
-						.select()
-						.from(clinics)
-						.where(eq(clinics.organizationId, organizationId))
-						.limit(1);
+			const [chairsAgg] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(chairs)
+				.where(eq(chairs.organizationId, organizationId));
 
-					const [chairsAgg] = await tx
-						.select({ count: sql<number>`count(*)::int` })
-						.from(chairs)
-						.where(eq(chairs.organizationId, organizationId));
+			const [servicesAgg] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(serviceCatalogItems)
+				.where(eq(serviceCatalogItems.organizationId, organizationId));
 
-					const [servicesAgg] = await tx
-						.select({ count: sql<number>`count(*)::int` })
-						.from(serviceCatalogItems)
-						.where(eq(serviceCatalogItems.organizationId, organizationId));
-
-					return {
-						org: orgRow,
-						clinic: clinicRow,
-						chairsCount: Number(chairsAgg?.count ?? 0),
-						servicesCount: Number(servicesAgg?.count ?? 0),
-					};
-				},
-			);
-
-			const flags =
-				(org?.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
+			const chairsCount = Number(chairsAgg?.count ?? 0);
+			const servicesCount = Number(servicesAgg?.count ?? 0);
+			const flags = toJsonFlagsRecord(org?.workspaceFeatureFlags);
 			const isCompleted = Boolean(flags.onboardingCompleted);
 
 			return {
 				completed: isCompleted,
-				mode: (org?.clinicMode as string) || "solo_doctor",
+				mode: typeof org?.clinicMode === "string" && org.clinicMode ? org.clinicMode : "solo_doctor",
 				clinicName: clinic?.name || org?.name || "Стоматологический кабинет",
 				phone: clinic?.phone || "",
 				timezone: clinic?.timezone || "Europe/Moscow",
@@ -136,15 +150,13 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 	 * POST /api/onboarding/complete
 	 * 1-Click Fast Launch: commits clinic profile, chairs, schedule, and scale preset to PostgreSQL.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/onboarding/complete",
-		permission: "public",
-		handler: async ({ request, reply }: { request: FastifyRequest; reply: FastifyReply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "onboarding complete");
-			if (!context) return;
-			const { organizationId } = context;
-
+		permission: ONBOARDING_WRITE_PERMISSION,
+		authOptions: ONBOARDING_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId, tx, request, reply }) => {
 			const parsed = onboardingCompleteBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -161,129 +173,126 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			const mode = body.preset || body.profile?.mode || "solo_doctor";
 			const now = new Date();
 
-			await withTenantWriteCtx(organizationId, async (tx) => {
-				// 1. Update organization & clinic profile
-				const [currentOrg] = await tx
-					.select()
-					.from(organizations)
-					.where(eq(organizations.id, organizationId))
-					.for("update")
-					.limit(1);
+			// 1. Update organization & clinic profile
+			const [currentOrg] = await tx
+				.select()
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.for("update")
+				.limit(1);
 
-				const isSolo = mode === "solo_doctor" || mode === "one_chair";
-				const existingFlags =
-					(currentOrg?.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
+			const isSolo = mode === "solo_doctor" || mode === "one_chair";
+			const existingFlags = toJsonFlagsRecord(currentOrg?.workspaceFeatureFlags);
 
-				const updatedFlags = {
-					...existingFlags,
-					onboardingCompleted: true,
-					workspacePreset: mode,
-					hasMultipleChairs: (body.chairs?.length ?? 1) > 1,
-					hasAssistants: !isSolo,
-					hasDentalLab: !isSolo,
-					hasPayrollModule: !isSolo,
-					hasMarketingModule: !isSolo,
-					hasAnalyticsModule: !isSolo,
-					hasInventoryModule: true,
-				};
+			const updatedFlags = {
+				...existingFlags,
+				onboardingCompleted: true,
+				workspacePreset: mode,
+				hasMultipleChairs: (body.chairs?.length ?? 1) > 1,
+				hasAssistants: !isSolo,
+				hasDentalLab: !isSolo,
+				hasPayrollModule: !isSolo,
+				hasMarketingModule: !isSolo,
+				hasAnalyticsModule: !isSolo,
+				hasInventoryModule: true,
+			};
 
+			await tx
+				.update(organizations)
+				.set({
+					name: clinicName,
+					clinicMode: mode,
+					workspaceFeatureFlags: updatedFlags,
+					updatedAt: now,
+				})
+				.where(eq(organizations.id, organizationId));
+
+			if (body.schedule) {
+				await updateClinicProfileInDb(
+					organizationId,
+					{
+						scheduleDefaults: {
+							workdayStart: body.schedule.workdayStart ?? "09:00",
+							workdayEnd: body.schedule.workdayEnd ?? "18:00",
+							workingDays: body.schedule.workingDays ?? [1, 2, 3, 4, 5],
+							appointmentBufferMinutes: body.schedule.appointmentBufferMinutes ?? 5,
+						},
+						...(body.schedule.defaultVisitMinutes !== undefined
+							? { defaultVisitMinutes: body.schedule.defaultVisitMinutes }
+							: {}),
+					},
+					tx,
+				);
+			}
+
+			let clinicId: string;
+			const [existingClinic] = await tx
+				.select({ id: clinics.id })
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.limit(1);
+
+			if (existingClinic) {
+				clinicId = existingClinic.id;
 				await tx
-					.update(organizations)
+					.update(clinics)
 					.set({
 						name: clinicName,
-						clinicMode: mode,
-						workspaceFeatureFlags: updatedFlags,
-						updatedAt: now,
+						phone: phone || null,
+						timezone,
 					})
-					.where(eq(organizations.id, organizationId));
-
-				if (body.schedule) {
-					await updateClinicProfileInDb(
+					.where(eq(clinics.id, existingClinic.id));
+			} else {
+				const [insertedClinic] = await tx
+					.insert(clinics)
+					.values({
 						organizationId,
-						{
-							scheduleDefaults: {
-								workdayStart: body.schedule.workdayStart ?? "09:00",
-								workdayEnd: body.schedule.workdayEnd ?? "18:00",
-								workingDays: body.schedule.workingDays ?? [1, 2, 3, 4, 5],
-								appointmentBufferMinutes: body.schedule.appointmentBufferMinutes ?? 5,
-							},
-							...(body.schedule.defaultVisitMinutes !== undefined
-								? { defaultVisitMinutes: body.schedule.defaultVisitMinutes }
-								: {}),
-						},
-						tx,
-					);
+						name: clinicName,
+						phone: phone || null,
+						timezone,
+					})
+					.returning({ id: clinics.id });
+				if (!insertedClinic) {
+					throw new Error("Не удалось создать профиль клиники при онбординге");
 				}
+				clinicId = insertedClinic.id;
+			}
 
-				let clinicId: string;
-				const [existingClinic] = await tx
-					.select({ id: clinics.id })
-					.from(clinics)
-					.where(eq(clinics.organizationId, organizationId))
-					.limit(1);
+			// 3. Upsert chairs if provided
+			if (body.chairs && body.chairs.length > 0) {
+				for (let i = 0; i < body.chairs.length; i++) {
+					const c = body.chairs[i];
+					if (!c) continue;
+					const chairName = c.name?.trim() || `Кресло ${i + 1}`;
+					const existingChair = await tx
+						.select({ id: chairs.id })
+						.from(chairs)
+						.where(
+							and(
+								eq(chairs.organizationId, organizationId),
+								eq(chairs.name, chairName),
+							),
+						)
+						.limit(1);
 
-				if (existingClinic) {
-					clinicId = existingClinic.id;
-					await tx
-						.update(clinics)
-						.set({
-							name: clinicName,
-							phone: phone || null,
-							timezone,
-						})
-						.where(eq(clinics.id, existingClinic.id));
-				} else {
-					const [insertedClinic] = await tx
-						.insert(clinics)
-						.values({
+					if (existingChair.length === 0) {
+						await tx.insert(chairs).values({
 							organizationId,
-							name: clinicName,
-							phone: phone || null,
-							timezone,
-						})
-						.returning({ id: clinics.id });
-					if (!insertedClinic) {
-						throw new Error("Не удалось создать профиль клиники при онбординге");
-					}
-					clinicId = insertedClinic.id;
-				}
-
-				// 3. Upsert chairs if provided
-				if (body.chairs && body.chairs.length > 0) {
-					for (let i = 0; i < body.chairs.length; i++) {
-						const c = body.chairs[i];
-						if (!c) continue;
-						const chairName = c.name?.trim() || `Кресло ${i + 1}`;
-						const existingChair = await tx
-							.select({ id: chairs.id })
-							.from(chairs)
-							.where(
-								and(
-									eq(chairs.organizationId, organizationId),
-									eq(chairs.name, chairName),
-								),
-							)
-							.limit(1);
-
-						if (existingChair.length === 0) {
-							await tx.insert(chairs).values({
-								organizationId,
-								clinicId,
-								name: chairName,
-								isActive: true,
-							});
-						}
+							clinicId,
+							name: chairName,
+							isActive: true,
+						});
 					}
 				}
+			}
 
-				// 4. Audit trail
-				await tx.insert(auditEvents).values({
-					organizationId,
-					entityType: "clinic_profile",
-					entityId: organizationId,
-					action: "onboarding_completed",
-					reason: `Быстрый запуск клиники: профиль «${clinicName}», режим «${mode}».`,
-				});
+			// 4. Audit trail
+			await tx.insert(auditEvents).values({
+				organizationId,
+				entityType: "clinic_profile",
+				entityId: organizationId,
+				action: "onboarding_completed",
+				reason: `Быстрый запуск клиники: профиль «${clinicName}», режим «${mode}».`,
 			});
 
 			return {
@@ -299,38 +308,33 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 	 * POST /api/onboarding/skip
 	 * 1-Click Skip: marks onboarding as skipped without blocking doctor.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/onboarding/skip",
-		permission: "public",
-		handler: async ({ request, reply }: { request: FastifyRequest; reply: FastifyReply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "onboarding skip");
-			if (!context) return;
-			const { organizationId } = context;
-
+		permission: ONBOARDING_WRITE_PERMISSION,
+		authOptions: ONBOARDING_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId, tx }) => {
 			const now = new Date();
-			await withTenantWriteCtx(organizationId, async (tx) => {
-				const [org] = await tx
-					.select({ flags: organizations.workspaceFeatureFlags })
-					.from(organizations)
-					.where(eq(organizations.id, organizationId))
-					.for("update")
-					.limit(1);
+			const [org] = await tx
+				.select({ flags: organizations.workspaceFeatureFlags })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.for("update")
+				.limit(1);
 
-				const existingFlags =
-					(org?.flags as Record<string, unknown> | null) ?? {};
+			const existingFlags = toJsonFlagsRecord(org?.flags);
 
-				await tx
-					.update(organizations)
-					.set({
-						workspaceFeatureFlags: {
-							...existingFlags,
-							onboardingCompleted: true,
-						},
-						updatedAt: now,
-					})
-					.where(eq(organizations.id, organizationId));
-			});
+			await tx
+				.update(organizations)
+				.set({
+					workspaceFeatureFlags: {
+						...existingFlags,
+						onboardingCompleted: true,
+					},
+					updatedAt: now,
+				})
+				.where(eq(organizations.id, organizationId));
 
 			return {
 				success: true,
@@ -346,13 +350,10 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/onboarding/import/upload",
-		permission: "public",
+		permission: ONBOARDING_READ_PERMISSION,
+		authOptions: ONBOARDING_AUTH,
 		bodyLimit: 16 * 1024 * 1024,
-		handler: async ({ request, reply }: { request: FastifyRequest; reply: FastifyReply }) => {
-			const context = await requireClinicalReadContext(request, reply, "onboarding import preview");
-			if (!context) return;
-			const { organizationId } = context;
-
+		handler: async ({ organizationId, request, reply }) => {
 			const parsed = onboardingImportBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -405,13 +406,10 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/onboarding/import/commit",
-		permission: "public",
+		permission: ONBOARDING_WRITE_PERMISSION,
+		authOptions: ONBOARDING_AUTH,
 		bodyLimit: 16 * 1024 * 1024,
-		handler: async ({ request, reply }: { request: FastifyRequest; reply: FastifyReply }) => {
-			const context = await requireClinicalMutationContext(request, reply, "onboarding import commit");
-			if (!context) return;
-			const { organizationId } = context;
-
+		handler: async ({ organizationId, request, reply }) => {
 			const parsed = onboardingImportBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({

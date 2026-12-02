@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { TelegramAccountService } from "../../services/telegram/TelegramAccountService.js";
+
+const TELEGRAM_ACCOUNT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
 
 const disconnectAccountBodySchema = z
 	.object({
@@ -18,15 +19,9 @@ export function registerTelegramAccountSessionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/telegram/account/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"telegram account status",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.read", "communications.read", "clinical.read"] },
+		authOptions: TELEGRAM_ACCOUNT_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const phone = (request.query as Record<string, string | undefined>)?.phone;
 			const status = await TelegramAccountService.getAccountStatus({
 				organizationId: orgId,
@@ -40,15 +35,9 @@ export function registerTelegramAccountSessionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/telegram/account/disconnect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"telegram account disconnect",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
+		authOptions: TELEGRAM_ACCOUNT_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parsed = disconnectAccountBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({

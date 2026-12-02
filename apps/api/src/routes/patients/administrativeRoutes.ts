@@ -4,24 +4,29 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	defineStreamRoute,
+	defineTenantQuery,
+	type TenantTxRunner,
+} from "../../core/routeFactories.js";
 import { patients } from "../../db/schema.js";
 import {
 	getPatientByIdFromDb,
 	updatePatientAdministrativeProfileInDb,
 } from "../../db/patientsQuery.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import {
+	PATIENT_CLINIC_AUTH_OPTIONS,
+	PATIENT_ID_UUID_PATTERN,
 	hasIncompleteRepresentativeIdentity,
 	normalizePatientNameForDuplicate,
 	parsePatientPayload,
 	patientAdministrativeValidationMessage,
+	patientMissingRouteMessage,
+	patientNotFoundMessage,
 	patientRepresentativeValidationMessage,
-	requireClinicOrganizationId,
+	readPatientRouteParam,
 	sendPatientNotFound,
 	sendPatientRouteValidationError,
-	PATIENT_ID_UUID_PATTERN,
 } from "./helpers.js";
 import {
 	type PatientArchiveRowLike,
@@ -83,13 +88,11 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/administrative-profile",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const params = request.params as { patientId?: string };
-			if (!params.patientId || !PATIENT_ID_UUID_PATTERN.test(params.patientId)) {
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+			const patientId = readPatientRouteParam(request.params, "patientId");
+			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 				return sendPatientRouteValidationError(reply);
 			}
 			const input = parsePatientPayload(
@@ -124,16 +127,18 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			}
 
 			try {
-				const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+				const txResult = await runWriteTx(async (tx) => {
 					const existingPatient = await getPatientByIdFromDb(
 						orgId,
-						params.patientId as string,
+						patientId,
 						tx,
 					);
 					if (!existingPatient) return { kind: "not_found" as const };
+					const rawProfile = existingPatient.administrativeProfile;
 					const existingProfile =
-						(existingPatient.administrativeProfile as Record<string, unknown>) ??
-						{};
+						typeof rawProfile === "object" && rawProfile !== null && !Array.isArray(rawProfile)
+							? rawProfile
+							: {};
 					const mergedProfile = { ...existingProfile, ...input };
 
 					if (hasIncompleteRepresentativeIdentity(mergedProfile)) {
@@ -144,9 +149,10 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 						mergedProfile.isAnonymous === true ||
 						Boolean(existingPatient.fullName?.startsWith("UUID_ANON")) ||
 						Boolean(existingPatient.fullName?.toLowerCase().includes("аноним"));
+					const rawPolicy = Reflect.get(mergedProfile, "insurancePolicyNumber");
 					const policyProfile =
-						typeof mergedProfile.insurancePolicyNumber === "string"
-							? (mergedProfile.insurancePolicyNumber as string).trim()
+						typeof rawPolicy === "string"
+							? rawPolicy.trim()
 							: "";
 					if (isAnonProfile && policyProfile.length > 0) {
 						return { kind: "anon_policy" as const };
@@ -154,8 +160,8 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 
 					const patient = await updatePatientAdministrativeProfileInDb(
 						orgId,
-						params.patientId as string,
-						mergedProfile as typeof input,
+						patientId,
+						mergedProfile,
 						tx,
 					);
 					if (!patient) return { kind: "not_found" as const };
@@ -178,8 +184,6 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				}
 				return patientSchema.parse(txResult.patient);
 			} catch (e: unknown) {
-				// См. комментарий выше: 404 после успешной записи вводил оператора в
-				// заблуждение и приводил к повторному вводом тех же данных.
 				request.log.error(
 					{ err: e },
 					"[Patients] Ошибка обновления профиля пациента",
@@ -194,68 +198,70 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 	});
 
 	// COMPETITOR FEATURE #20: пациенты::архив_причин_и_черный_список
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/archive-status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-			const { patientId } = request.params as { patientId?: string };
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
+			const patientId = readPatientRouteParam(request.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
-				return sendPatientRouteValidationError(reply);
+				reply.code(400);
+				return {
+					error: "PatientRouteValidationError",
+					message: patientMissingRouteMessage,
+				};
 			}
 
 			try {
 				const { getPatientArchiveReasonsAndBlacklistsFromDb } = await import(
 					"../../db/patientArchiveReasonsAndBlacklistsQuery.js"
 				);
-				// Карточка чужого или удалённого пациента раньше отвечала пустым списком,
-				// то есть «этот человек не заблокирован». Отсутствие пациента и отсутствие
-				// блокировки — разные ответы, и путать их нельзя.
-				const outcome = await withTenantReadCtx(orgId, async (tx) => {
-					const patient = await getPatientByIdFromDb(orgId, patientId, tx);
-					if (!patient) return null;
-					const clinicRows = await getPatientArchiveReasonsAndBlacklistsFromDb(
-						orgId,
-						patientId,
-						tx,
-					);
-					return selectPatientArchiveRows(
-						clinicRows,
-						patientId,
-						patient.fullName,
-					);
-				});
-				if (!outcome) return sendPatientNotFound(reply);
-
-				return reply.status(200).send(outcome);
+				const patient = await getPatientByIdFromDb(orgId, patientId, tx);
+				if (!patient) {
+					reply.code(404);
+					return {
+						error: "PatientNotFound",
+						message: patientNotFoundMessage,
+					};
+				}
+				const clinicRows = await getPatientArchiveReasonsAndBlacklistsFromDb(
+					orgId,
+					patientId,
+					tx,
+				);
+				return selectPatientArchiveRows(
+					clinicRows,
+					patientId,
+					patient.fullName,
+				);
 			} catch (e: unknown) {
-				// Пустой список вместо отказа читается виджетом как «пациент чист», и
-				// администратор запишет на приём того, кому запись запрещена.
 				request.log.error(
 					{ err: e },
 					"[Patients] Ошибка чтения архива и черного списка",
 				);
-				return reply.code(500).send({
+				reply.code(500);
+				return {
 					error: "PatientArchiveStatusUnavailable",
 					message:
 						"Не удалось прочитать запрет записи по этой карте. Не считайте пациента разрешённым к записи: повторите чтение перед записью на приём.",
-				});
+				};
 			}
 		},
 	});
 
 	const handleArchiveStatus = async ({
+		organizationId: orgId,
+		runWriteTx,
 		request,
 		reply,
 	}: {
+		organizationId: string;
+		runWriteTx: TenantTxRunner;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-		const { patientId } = request.params as { patientId?: string };
+		const patientId = readPatientRouteParam(request.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 			return sendPatientRouteValidationError(reply);
 		}
@@ -281,7 +287,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				setPatientArchiveStatusInDb,
 			} = await import("../../db/patientArchiveReasonsAndBlacklistsQuery.js");
 
-			const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				await tx.execute(
 					sql`SELECT pg_advisory_xact_lock(hashtext(${`${orgId}:patient_archive_status:${patientId}`}))`,
 				);
@@ -359,27 +365,25 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/archive-status",
-		permission: "public",
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: handleArchiveStatus,
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/archive-status",
-		permission: "public",
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: handleArchiveStatus,
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/archive",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		// 152-ФЗ / 323-ФЗ: Архивация и внесение пациентов в черный список требуют авторизованного сотрудника-администратора
-		const identity = getRequestIdentity(request);
-		if (!identity.userId) {
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId: orgId, request, reply }) => {
+		if (!principal?.userId) {
 			return reply.code(401).send({
 				error: "StaffAuthRequired",
 				message:
@@ -387,7 +391,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const staffRole = identity.role ?? request.user?.role ?? null;
+		const staffRole = principal.role ?? null;
 		const allowedArchiveRoles = new Set([
 			"admin",
 			"administrator",
@@ -407,7 +411,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const { patientId } = request.params as { patientId?: string };
+		const patientId = readPatientRouteParam(request.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 			return sendPatientRouteValidationError(reply);
 		}
@@ -428,7 +432,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			notes,
 		} = parsedBody.data;
 
-		const userId = identity.userId;
+		const userId = principal.userId;
 
 		try {
 			const { PatientArchiveReasonService } = await import(
@@ -473,11 +477,9 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/archive-reasons",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireClinicOrganizationId(request, reply);
-			if (!orgId) return reply;
-
+		permission: "patients.read",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, reply }) => {
 			const { PatientArchiveReasonService } = await import(
 				"../../services/patients/PatientArchiveReasonService.js"
 			);
@@ -506,14 +508,11 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/unarchive",
-		permission: "public",
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		schema: adminMutationSchema,
-		handler: async ({ request, reply }) => {
-		const orgId = requireClinicOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const identity = getRequestIdentity(request);
-		if (!identity.userId) {
+		handler: async ({ principal, organizationId: orgId, request, reply }) => {
+		if (!principal?.userId) {
 			return reply.code(401).send({
 				error: "StaffAuthRequired",
 				message:
@@ -521,7 +520,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const staffRole = identity.role ?? request.user?.role ?? null;
+		const staffRole = principal.role ?? null;
 		const allowedArchiveRoles = new Set([
 			"admin",
 			"administrator",
@@ -542,7 +541,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const { patientId } = request.params as { patientId?: string };
+		const patientId = readPatientRouteParam(request.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 			return sendPatientRouteValidationError(reply);
 		}

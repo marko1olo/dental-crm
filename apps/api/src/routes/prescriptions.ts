@@ -4,7 +4,7 @@
  * Decomposed facade strictly <= 80 lines (Mandate 8b).
  */
 
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import {
 	handlePrescriptionPreviewHtml,
@@ -33,6 +33,16 @@ export {
 	signUkepBodySchema,
 };
 
+const PRESCRIPTION_READ_PERM = { anyOf: ["clinical.read", "patients.read"] } as const;
+const PRESCRIPTION_WRITE_PERM = { anyOf: ["clinical.write", "patients.write"] } as const;
+const PRESCRIPTION_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+const PRESCRIPTION_WRITE_AUTH = {
+	allowAdminSecretBypass: true,
+} as const;
+
 const prescriptionMutationSchema: Record<string, unknown> = {
 	description: "Prescription mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
 	headers: {
@@ -51,77 +61,77 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/prescriptions/reference-catalog",
-		permission: "public",
-		handler: async ({ request, reply }) => handlePrescriptionReferenceCatalog(request, reply),
+		permission: PRESCRIPTION_READ_PERM,
+		authOptions: PRESCRIPTION_READ_AUTH,
+		handler: async (ctx) => handlePrescriptionReferenceCatalog(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/prescriptions/preview-html",
-		permission: "public",
+		permission: PRESCRIPTION_READ_PERM,
+		authOptions: PRESCRIPTION_READ_AUTH,
 		schema: prescriptionMutationSchema,
-		handler: async ({ request, reply }) => handlePrescriptionPreviewHtml(request, reply),
+		handler: async (ctx) => handlePrescriptionPreviewHtml(ctx),
 	});
 
 	// 2. Statutory validation & verification
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/prescriptions/validate",
-		permission: "public",
+		permission: PRESCRIPTION_READ_PERM,
+		authOptions: PRESCRIPTION_READ_AUTH,
 		schema: prescriptionMutationSchema,
-		handler: async ({ request, reply }) => handleValidatePrescription(request, reply),
+		handler: async (ctx) => handleValidatePrescription(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/prescriptions/:id/verify",
-		permission: "public",
+		permission: PRESCRIPTION_READ_PERM,
+		authOptions: PRESCRIPTION_READ_AUTH,
 		schema: prescriptionMutationSchema,
-		handler: async ({ request, reply }) => handleVerifyPrescription(request, reply),
+		handler: async (ctx) => handleVerifyPrescription(ctx),
 	});
 
 	// 3. Clinical queries
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/prescriptions",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleListPrescriptions(
-				request as FastifyRequest<{ Querystring: { patientId?: string; visitId?: string; formType?: string; status?: string } }>,
-				reply,
-			),
+		permission: PRESCRIPTION_READ_PERM,
+		authOptions: PRESCRIPTION_READ_AUTH,
+		handler: async (ctx) => handleListPrescriptions(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/prescriptions/:id",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleGetPrescriptionById(request as FastifyRequest<{ Params: { id: string } }>, reply),
+		permission: PRESCRIPTION_READ_PERM,
+		authOptions: PRESCRIPTION_READ_AUTH,
+		handler: async (ctx) => handleGetPrescriptionById(ctx),
 	});
 
 	// 4. Clinical authoring & UKEP signing
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/prescriptions",
-		permission: "public",
+		permission: PRESCRIPTION_WRITE_PERM,
+		authOptions: PRESCRIPTION_WRITE_AUTH,
 		schema: prescriptionMutationSchema,
-		handler: async ({ request, reply }) => handleCreatePrescription(request, reply),
+		handler: async (ctx) => handleCreatePrescription(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/prescriptions/:id/sign-ukep",
-		permission: "public",
+		permission: PRESCRIPTION_WRITE_PERM,
+		authOptions: PRESCRIPTION_WRITE_AUTH,
 		schema: prescriptionMutationSchema,
-		handler: async ({ request, reply }) => handleSignUkepPrescription(request, reply),
+		handler: async (ctx) => handleSignUkepPrescription(ctx),
 	});
 
 	// 5. Official print-ready HTML
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/prescriptions/:id/print-html",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handlePrescriptionPrintHtml(
-				request as FastifyRequest<{ Params: { id: string }; Querystring: { withStamp?: string; autoprint?: string } }>,
-				reply,
-			),
+		permission: PRESCRIPTION_READ_PERM,
+		authOptions: PRESCRIPTION_READ_AUTH,
+		handler: async (ctx) => handlePrescriptionPrintHtml(ctx),
 	});
 }

@@ -1,7 +1,7 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	ensureClinicalStaffAccess,
 	requireClinicalReadContext,
@@ -87,7 +87,7 @@ export async function handleGetDoctorTodaySummary(
 		});
 	}
 
-	const { summary } = await withTenantCtx(orgId, async (tx) => {
+	const { summary } = await withTenantReadCtx(orgId, async (tx) => {
 		const dateIso =
 			explicitDateIso ??
 			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx)));

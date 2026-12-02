@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { analyzeVisiographImage } from "../ai/visiograph.js";
 import { transactionStorage } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import { imagingStudies, xrayScans } from "../db/schema.js";
 
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,7 +93,7 @@ export async function persistXrayAnalysisOutcome(
 	job: XrayAnalysisJob,
 	patch: XrayAnalysisPatch,
 ): Promise<void> {
-	await withTenantCtx(job.organizationId, async (tx) => {
+	await withTenantWriteCtx(job.organizationId, async (tx) => {
 		await tx
 			.update(xrayScans)
 			.set({ ...patch, updatedAt: new Date() })

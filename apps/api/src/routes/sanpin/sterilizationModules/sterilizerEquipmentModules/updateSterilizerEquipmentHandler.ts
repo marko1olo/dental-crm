@@ -1,23 +1,16 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { sterilizerEquipments } from "../../../../db/schema.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { updateSterilizerEquipmentDtoSchema } from "../sterilizationSchemas.js";
 import { executeEquipmentLifecycleAction } from "./updateSterilizerEquipmentActions.js";
 
-export async function handleUpdateSterilizerEquipment(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sterilizer equipment update",
-	);
-	if (!organizationId) return;
-
+export async function handleUpdateSterilizerEquipment({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const rawId =
 		typeof req.params === "object" && req.params !== null && "id" in req.params
 			? req.params.id
@@ -52,7 +45,7 @@ export async function handleUpdateSterilizerEquipment(
 		return { ...updated, chamberVolumeLiters: Number(updated.chamberVolumeLiters) };
 	}
 
-	const [updated] = await withTenantWriteCtx(organizationId, async (tx) => {
+	const [updated] = await runWriteTx(async (tx) => {
 		return tx
 			.update(sterilizerEquipments)
 			.set({

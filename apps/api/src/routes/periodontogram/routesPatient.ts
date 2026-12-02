@@ -1,12 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import { defineStreamRoute, type TenantTxRunner } from "../../core/routeFactories.js";
 import {
 	fetchPatientLatestPeriodontogram,
 	resolvePerioPatientId,
@@ -17,6 +11,21 @@ import {
 	getHygieneRecommendations,
 	getHygienePlanText,
 } from "../../services/periodontogramIndices.js";
+
+const PERIO_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
+const PERIO_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	allowAdminSecretBypass: true,
+};
+const PERIO_READ_PERMISSION = {
+	anyOf: ["clinical.read", "patients.read"],
+} as const;
+const PERIO_WRITE_PERMISSION = {
+	anyOf: ["clinical.write", "patients.write"],
+} as const;
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,10 +56,12 @@ export async function registerPatientPeriodontogramRoutes(
 	app: FastifyInstance,
 	demoOptions?: { readonly allowSyntheticDemoIds?: boolean | undefined },
 ) {
-	const handleGet = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
+	const handleGet = async (
+		orgId: string,
+		runReadTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const paramsParsed = patientParamsSchema.safeParse(request.params);
 		if (!paramsParsed.success) {
 			return reply.code(400).send({
@@ -63,7 +74,7 @@ export async function registerPatientPeriodontogramRoutes(
 		let patientId: string;
 		let data: Awaited<ReturnType<typeof fetchPatientLatestPeriodontogram>>;
 		try {
-			const result = await withTenantReadCtx(orgId, async (tx) => {
+			const result = await runReadTx(async (tx) => {
 				const resolvedPatientId = await resolvePerioPatientId(
 					orgId,
 					rawPatientId,
@@ -122,14 +133,13 @@ export async function registerPatientPeriodontogramRoutes(
 		});
 	};
 
-	const handlePost = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"periodontogram patient full upsert",
-		);
-		if (!orgId) return;
-
+	const handlePost = async (
+		orgId: string,
+		userId: string | null,
+		runWriteTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
 		const paramsParsed = patientParamsSchema.safeParse(request.params);
 		if (!paramsParsed.success) {
 			return reply.code(400).send({
@@ -160,8 +170,7 @@ export async function registerPatientPeriodontogramRoutes(
 			});
 		}
 		const body = parsedBody.data;
-		const identity = getRequestIdentity(request);
-		const recordedByUserId = identity.userId ?? null;
+		const recordedByUserId = userId;
 
 		const rawIndices = isPlainRecord(body.indices) ? body.indices : undefined;
 		const rawPsrData = isPlainRecord(rawIndices?.psrData)
@@ -171,7 +180,7 @@ export async function registerPatientPeriodontogramRoutes(
 				: undefined;
 
 		try {
-			const { patientId, result } = await withTenantWriteCtx(orgId, async (tx) => {
+			const { patientId, result } = await runWriteTx(async (tx) => {
 				const resolvedPatientId = await resolvePerioPatientId(
 					orgId,
 					rawPatientId,
@@ -245,22 +254,28 @@ export async function registerPatientPeriodontogramRoutes(
 		defineStreamRoute(app, {
 			method: "GET",
 			path,
-			permission: "public",
-			handler: async ({ request, reply }) => handleGet(request, reply),
+			permission: PERIO_READ_PERMISSION,
+			authOptions: PERIO_READ_AUTH,
+			handler: async ({ organizationId, runReadTx, request, reply }) =>
+				handleGet(organizationId, runReadTx, request, reply),
 		});
 		defineStreamRoute(app, {
 			method: "POST",
 			path,
-			permission: "public",
+			permission: PERIO_WRITE_PERMISSION,
+			authOptions: PERIO_WRITE_AUTH,
 			schema: perioMutationSchema,
-			handler: async ({ request, reply }) => handlePost(request, reply),
+			handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+				handlePost(organizationId, principal.userId ?? null, runWriteTx, request, reply),
 		});
 		defineStreamRoute(app, {
 			method: "PUT",
 			path,
-			permission: "public",
+			permission: PERIO_WRITE_PERMISSION,
+			authOptions: PERIO_WRITE_AUTH,
 			schema: perioMutationSchema,
-			handler: async ({ request, reply }) => handlePost(request, reply),
+			handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+				handlePost(organizationId, principal.userId ?? null, runWriteTx, request, reply),
 		});
 	}
 }

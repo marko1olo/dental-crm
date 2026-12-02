@@ -1,14 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
+import {
+	requireVerifiedPrincipal,
+	type VerifiedPrincipal,
+} from "../../security/unifiedAuthPerimeter.js";
 
 const MARKETING_ALLOWED_ROLES = new Set([
 	"owner",
@@ -23,32 +22,21 @@ const MARKETING_ALLOWED_ROLES = new Set([
 	"administrator",
 ]);
 
-/**
- * [W13-BIZ-20] Ограничивает чтение маркетинговых бюджетов, ROMI и атрибуции
- * авторизованным управленческим/маркетинговым ролям (или клиник-токену без userId),
- * закрывая утечку ассистентам, медсёстрам и врачам многокресельных клиник.
- */
-export async function requireMarketingReadAccess(
-	request: FastifyRequest,
+export async function checkMarketingPrincipalAccess(
+	principal: VerifiedPrincipal,
+	_request: FastifyRequest,
 	reply: FastifyReply,
-	area: string,
-): Promise<string | null> {
-	const readAllowed = await requireClinicalReadAccess(request, reply, area);
-	if (!readAllowed) return null;
-
-	const orgId = await requireResolvedOrganizationId(request, reply, area);
-	if (!orgId) return null;
-
-	const identity = getRequestIdentity(request);
-	if (!identity.userId) {
-		return orgId;
+): Promise<boolean> {
+	if (!principal.userId) {
+		return true;
 	}
 
-	const role = (identity.role ?? "").toLowerCase();
+	const role = principal.role.toLowerCase();
 	if (MARKETING_ALLOWED_ROLES.has(role)) {
-		return orgId;
+		return true;
 	}
 
+	const orgId = principal.organizationId;
 	const { overrides, clinicMode } = await withTenantReadCtx(orgId, async (tx) => {
 		const loadedOverrides = await fetchRoleMatrixOverrides(orgId, tx);
 		let mode: string | null | undefined = null;
@@ -64,15 +52,42 @@ export async function requireMarketingReadAccess(
 	});
 
 	if (roleHasPermissionWithOverrides(role, "analytics.read", overrides)) {
-		return orgId;
+		return true;
 	}
 	if (role === "doctor" && (clinicMode === "solo_doctor" || clinicMode === "one_chair")) {
-		return orgId;
+		return true;
 	}
 
 	reply.code(403).send({
 		error: "PermissionDenied",
 		message: "Недостаточно прав для просмотра маркетинговой аналитики и бюджетов.",
 	});
-	return null;
+	return false;
+}
+
+export const MARKETING_READ_PERMISSION = {
+	customCheck: checkMarketingPrincipalAccess,
+} as const;
+
+/**
+ * [W13-BIZ-20] Ограничивает чтение маркетинговых бюджетов, ROMI и атрибуции
+ * авторизованным управленческим/маркетинговым ролям (или клиник-токену без userId),
+ * закрывая утечку ассистентам, медсёстрам и врачам многокресельных клиник.
+ */
+export async function requireMarketingReadAccess(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	_area: string,
+): Promise<string | null> {
+	const principal = await requireVerifiedPrincipal(
+		request,
+		reply,
+		MARKETING_READ_PERMISSION,
+		{
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+	);
+	return principal?.organizationId ?? null;
 }

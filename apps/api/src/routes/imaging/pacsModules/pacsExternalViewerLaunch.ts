@@ -3,7 +3,6 @@ import fs from "node:fs";
 import { spawn } from "node:child_process";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../../accessGuard.js";
 import { requireOrganizationId } from "../../../security/identity.js";
 import {
 	validateAndResolvePacsLocalFilePath,
@@ -84,10 +83,12 @@ function isWhitelistedViewer(exePathToCheck: string, viewerIdToCheck?: string): 
 	return true;
 }
 
-export async function handleLaunchExternalViewer(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "launch external viewer"))) return;
-
-	const orgId = requireOrganizationId(request, reply);
+export async function handleLaunchExternalViewer(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	resolvedOrgId?: string,
+) {
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const parsed = launchExternalViewerSchema.safeParse(request.body ?? {});

@@ -8,13 +8,7 @@
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { z } from "zod";
-import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { WhatsappConnectionHubService } from "../../services/messaging/whatsappConnectionHub.js";
@@ -25,6 +19,15 @@ import {
 	wabaConnectSchema,
 	wabaTestSchema,
 } from "./types.js";
+
+const WA_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const WA_WRITE_AUTH = {
+	allowAdminSecretBypass: true,
+} as const;
 
 export function maskToken(raw: string): string {
 	return createHash("sha256").update(raw).digest("hex").slice(0, 12);
@@ -65,16 +68,10 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/whatsapp/settings",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp settings read",
-			);
-			if (!orgId) return;
-
-			const config = await withTenantReadCtx(orgId, async (tx) => {
+		permission: { anyOf: ["settings.read", "communications.read"] },
+		authOptions: WA_READ_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
+			const config = await runReadTx(async (tx) => {
 				const [row] = await tx
 					.select()
 					.from(denteWhatsappBotConfigs)
@@ -120,15 +117,9 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/whatsapp/settings",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"whatsapp settings write",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: WA_WRITE_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runWriteTx }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				reply.code(400);
@@ -169,7 +160,7 @@ export async function registerConnectionHubRoutes(
 					: OmnichannelTokenVault.encrypt(input.greenApiToken, orgId);
 			}
 
-			await withTenantWriteCtx(orgId, async (tx) => {
+			await runWriteTx(async (tx) => {
 				await tx.execute(
 					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'whatsapp_settings', ${orgId}::text)))`,
 				);
@@ -245,16 +236,10 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/whatsapp/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp status",
-			);
-			if (!orgId) return;
-
-			const config = await withTenantReadCtx(orgId, async (tx) => {
+		permission: { anyOf: ["settings.read", "communications.read"] },
+		authOptions: WA_READ_AUTH,
+		handler: async ({ organizationId: orgId, runReadTx }) => {
+			const config = await runReadTx(async (tx) => {
 				const [row] = await tx
 					.select()
 					.from(denteWhatsappBotConfigs)
@@ -294,15 +279,9 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/whatsapp/qr/session/start",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"whatsapp qr session start",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: WA_WRITE_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				reply.code(400);
@@ -362,15 +341,9 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/whatsapp/qr/session/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp qr session status",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.read", "communications.read"] },
+		authOptions: WA_READ_AUTH,
+		handler: async ({ organizationId: orgId }) => {
 			const status = WhatsappConnectionHubService.getQrSessionStatus(orgId);
 
 			return {
@@ -387,15 +360,9 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/whatsapp/qr/session/disconnect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"whatsapp qr disconnect",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: WA_WRITE_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				reply.code(400);
@@ -431,15 +398,9 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/whatsapp/waba/connect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"whatsapp waba connect",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: WA_WRITE_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				reply.code(400);
@@ -491,15 +452,9 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/whatsapp/waba/test",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp waba test",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.write", "communications.write"] },
+		authOptions: WA_READ_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				reply.code(400);
@@ -526,7 +481,7 @@ export async function registerConnectionHubRoutes(
 
 			// Если параметры не переданы в теле, берем сохраненные из базы
 			if (!phoneNumberId || !accessToken) {
-				const config = await withTenantReadCtx(orgId, async (tx) => {
+				const config = await runReadTx(async (tx) => {
 					const [row] = await tx
 						.select()
 						.from(denteWhatsappBotConfigs)
@@ -585,15 +540,9 @@ export async function registerConnectionHubRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/whatsapp/waba/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"whatsapp waba status",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.read", "communications.read"] },
+		authOptions: WA_READ_AUTH,
+		handler: async ({ organizationId: orgId, request }) => {
 			const origin = `${request.protocol}://${request.hostname}`;
 			const status = await WhatsappConnectionHubService.getWabaStatus(
 				orgId,

@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { denteTelegramBotConfigs } from "../../db/schema.js";
 import { isDbConnectionError } from "../../services/telegram/referralLoyalty/webAppValidator.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
@@ -144,7 +144,7 @@ export async function resolveTelegramRuntimeContextWithDb(
 
 	let dbRow: typeof denteTelegramBotConfigs.$inferSelect | null = null;
 	try {
-		dbRow = await withTenantCtx(targetOrgId, async (tx) => {
+		dbRow = await withTenantReadCtx(targetOrgId, async (tx) => {
 			const [row] = await tx
 				.select()
 				.from(denteTelegramBotConfigs)

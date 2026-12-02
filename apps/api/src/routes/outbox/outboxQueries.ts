@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { communicationCampaigns } from "../../db/communicationsSchema.js";
 import {
 	communicationOutbox,
@@ -15,7 +15,7 @@ import { type OutboxQuery, parseVariables } from "./types.js";
 const logger = createApiLogger("outboxQueries");
 
 export async function fetchTemplateList(organizationId: string) {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select()
 			.from(communicationTemplates)
@@ -40,7 +40,7 @@ export async function fetchTemplateById(
 	organizationId: string,
 	templateId: string,
 ) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [existing] = await tx
 			.select()
 			.from(communicationTemplates)
@@ -57,7 +57,7 @@ export async function fetchTemplateById(
 }
 
 export async function fetchActiveReminderTemplate(organizationId: string) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [reminderTemplate] = await tx
 			.select({ id: communicationTemplates.id })
 			.from(communicationTemplates)
@@ -82,7 +82,7 @@ export async function fetchPatientConsents(
 	organizationId: string,
 	patientId: string,
 ) {
-	return withTenantCtx(organizationId, async (tx) =>
+	return withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select()
 			.from(patientCommunicationConsents)
@@ -99,7 +99,7 @@ export async function findPatientById(
 	organizationId: string,
 	patientId: string,
 ) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [patient] = await tx
 			.select({ id: patients.id })
 			.from(patients)
@@ -138,7 +138,7 @@ export async function fetchOutboxJournal(
 
 	const where = and(...filters);
 
-	const [rows, summary] = await withTenantCtx(organizationId, async (tx) =>
+	const [rows, summary] = await withTenantReadCtx(organizationId, async (tx) =>
 		Promise.all([
 			tx
 				.select()
@@ -169,7 +169,7 @@ export async function fetchOutboxJournal(
 }
 
 export async function fetchCampaignsList(organizationId: string) {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select()
 			.from(communicationCampaigns)
@@ -204,7 +204,7 @@ export async function queueBacklog(
 	organizationId: string,
 ): Promise<{ waiting: number; oldestWaitingAt: Date | null }> {
 	const now = new Date();
-	const [row] = await withTenantCtx(organizationId, async (tx) =>
+	const [row] = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				waiting: sql<number>`count(*)::int`,

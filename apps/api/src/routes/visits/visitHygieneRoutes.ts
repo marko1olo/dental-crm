@@ -5,56 +5,56 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, sql } from "drizzle-orm";
-import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const VISIT_HYGIENE_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+function readVisitParam(rawParams: unknown, key: string): string {
+	if (typeof rawParams !== "object" || rawParams === null) return "";
+	const value = Reflect.get(rawParams, key);
+	return typeof value === "string" ? value : "";
+}
+
 export function registerVisitHygieneRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/hygiene-indices/latest",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"patient latest hygiene indices",
-			);
-			if (!context) return reply;
-			const { patientId } = request.params as { patientId: string };
+		permission: "clinical.read",
+		authOptions: VISIT_HYGIENE_AUTH_OPTIONS,
+		handler: async ({ organizationId, tx, request, reply }) => {
+			const patientId = readVisitParam(request.params, "patientId");
 			if (!UUID_REGEX.test(patientId)) {
-				return reply.code(400).send({
+				reply.code(400);
+				return {
 					error: "InvalidPatientId",
 					message: "Некорректный идентификатор пациента",
-				});
+				};
 			}
-			const latest = await withTenantReadCtx(context.organizationId, async (tx) => {
-				const [row] = await tx
-					.select({
-						id: visits.id,
-						hygieneIndices: visits.hygieneIndices,
-						createdAt: visits.createdAt,
-					})
-					.from(visits)
-					.where(
-						and(
-							eq(visits.patientId, patientId),
-							eq(visits.organizationId, context.organizationId),
-							sql`${visits.hygieneIndices} IS NOT NULL`,
-						),
-					)
-					.orderBy(desc(visits.createdAt))
-					.limit(1);
-				return row ?? null;
-			});
+			const [row] = await tx
+				.select({
+					id: visits.id,
+					hygieneIndices: visits.hygieneIndices,
+					createdAt: visits.createdAt,
+				})
+				.from(visits)
+				.where(
+					and(
+						eq(visits.patientId, patientId),
+						eq(visits.organizationId, organizationId),
+						sql`${visits.hygieneIndices} IS NOT NULL`,
+					),
+				)
+				.orderBy(desc(visits.createdAt))
+				.limit(1);
+			const latest = row ?? null;
 
 			const parsedLatest: HygieneIndices | null = latest?.hygieneIndices
 				? (hygieneIndicesSchema.safeParse(latest.hygieneIndices).data ?? null)
@@ -71,15 +71,10 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/hygiene-indices",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"update visit hygiene indices",
-			);
-			if (!context) return reply;
-			const { visitId } = request.params as { visitId: string };
+		permission: "clinical.write",
+		authOptions: VISIT_HYGIENE_AUTH_OPTIONS,
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
+			const visitId = readVisitParam(request.params, "visitId");
 			if (!UUID_REGEX.test(visitId)) {
 				return reply.code(400).send({
 					error: "InvalidVisitId",
@@ -104,7 +99,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
-			const txResult = await withTenantWriteCtx(context.organizationId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				const [visit] = await tx
 					.select({
 						id: visits.id,
@@ -114,7 +109,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 					.where(
 						and(
 							eq(visits.id, visitId),
-							eq(visits.organizationId, context.organizationId),
+							eq(visits.organizationId, organizationId),
 						),
 					)
 					.for("update")
@@ -134,7 +129,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 					.where(
 						and(
 							eq(visitDiaries.visitId, visitId),
-							eq(visitDiaries.organizationId, context.organizationId),
+							eq(visitDiaries.organizationId, organizationId),
 							eq(visitDiaries.isLocked, true),
 						),
 					)
@@ -153,7 +148,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 					.where(
 						and(
 							eq(visits.id, visitId),
-							eq(visits.organizationId, context.organizationId),
+							eq(visits.organizationId, organizationId),
 						),
 					)
 					.returning({ id: visits.id, hygieneIndices: visits.hygieneIndices });

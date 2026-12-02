@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import type { StowStoreResult } from "./stowTypes.js";
 import { persistStowSeriesAndInstance } from "./stowSeriesInstanceStorage.js";
@@ -31,7 +31,7 @@ export interface StowPersistParams {
 }
 
 export async function persistStowDicomEntities(p: StowPersistParams): Promise<StowStoreResult> {
-	return withTenantCtx(p.organizationId, async (tx) => {
+	return withTenantWriteCtx(p.organizationId, async (tx) => {
 		// 1. Study
 		let [study] = await tx
 			.select({ id: schema.imagingStudies.id })

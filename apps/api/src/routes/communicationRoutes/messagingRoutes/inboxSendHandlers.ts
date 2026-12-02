@@ -1,10 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../../db/rls.js";
 import { patients } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { patientIdParamSchema, sendMessageSchema } from "../types.js";
 import { processSendMessage } from "./inboxMessageSender.js";
 
@@ -12,21 +9,17 @@ export function registerInboxSendHandlers(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/communications/inbox/:patientId/send",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"communications send message",
-			);
-			if (!orgId) return;
-
-			const identity = getRequestIdentity(request);
-			if (identity.role === "marketer" || identity.role === "marketing") {
+		permission: { anyOf: ["communications.write", "clinical.write", "patients.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
+			if (principal.role === "marketer" || principal.role === "marketing") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "communications.inbox.send",
-					role: identity.role,
+					role: principal.role,
 					message:
 						"Отправка сообщений в личный диалог пациента маркетологам запрещена (152-ФЗ / 323-ФЗ ст. 13).",
 				});
@@ -41,7 +34,7 @@ export function registerInboxSendHandlers(app: FastifyInstance): void {
 			}
 			const { patientId } = paramsParsed.data;
 
-			const [patient] = await withTenantReadCtx(orgId, (tx) =>
+			const [patient] = await runReadTx((tx) =>
 				tx
 					.select({ id: patients.id, status: patients.status })
 					.from(patients)
@@ -77,7 +70,7 @@ export function registerInboxSendHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const result = await processSendMessage(orgId, patientId, bodyParsed.data);
+			const result = await processSendMessage(orgId, patientId, bodyParsed.data, runWriteTx);
 			if ("status" in result && result.status) {
 				return reply.code(result.status).send(result);
 			}

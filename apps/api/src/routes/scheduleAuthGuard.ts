@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import { isDemoShowcaseMode, unguardedBypassAllowed } from "../accessGuard.js";
+import { isDemoShowcaseMode, unguardedBypassAllowed } from "../security/bypass.js";
 import { getRequestIdentity, verifyActiveStaffSession } from "../security/identity.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import {

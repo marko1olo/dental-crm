@@ -12,9 +12,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireOrganizationId } from "../../security/identity.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
 	executeIssueGiftCertificate,
@@ -24,6 +22,17 @@ import {
 	executeRedeemGiftCertificate,
 	listGiftCertificates,
 } from "./certificateRedemption.js";
+
+const LOYALTY_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
+const LOYALTY_READ_PERMISSION = {
+	anyOf: ["patients.read", "finance.read", "communications.read"],
+} as const;
+const LOYALTY_WRITE_PERMISSION = {
+	anyOf: ["patients.write", "finance.write", "communications.write"],
+} as const;
 
 const serialParamSchema = z
 	.object({
@@ -43,14 +52,13 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 	 * Выпуск нового подарочного сертификата клиники (16-значный Luhn-серийный номер)
 	 * Фискализация аванса по 54-ФЗ (тег 1214) и предмет расчета 1212 = 10
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/certificates/issue",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
+		permission: LOYALTY_WRITE_PERMISSION,
+		authOptions: LOYALTY_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -67,36 +75,33 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			return withTenantWriteCtx(orgId, async (tx) => {
-				const certDto = await executeIssueGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
-				if (!certDto) {
-					return reply.status(500).send({ message: "Не удалось выпустить сертификат" });
-				}
+			const certDto = await executeIssueGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
+			if (!certDto) {
+				return reply.status(500).send({ message: "Не удалось выпустить сертификат" });
+			}
 
-				if (idempotencyKey && certDto.relatedPaymentId) {
-					reply.header("idempotency-replayed", "true");
-				}
+			if (idempotencyKey && certDto.relatedPaymentId) {
+				reply.header("idempotency-replayed", "true");
+			}
 
-				return reply.status(201).send({
-					success: true,
-					certificate: certDto,
-				});
+			return reply.status(201).send({
+				success: true,
+				certificate: certDto,
 			});
 		},
 	});
 
 	/**
 	 * Проверка подлинности и текущего остатка подарочного сертификата
+	 * Использует defineStreamRoute + runWriteTx из-за ленивого обновления статуса expired при проверке.
 	 */
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/loyalty/certificates/verify/:serial",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
-			const paramsParsed = serialParamSchema.safeParse(request.params);
+		permission: LOYALTY_READ_PERMISSION,
+		authOptions: LOYALTY_AUTH,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+			const paramsParsed = serialParamSchema.safeParse(request.params ?? {});
 			if (!paramsParsed.success) {
 				return reply.status(400).send({
 					valid: false,
@@ -112,7 +117,7 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			return withTenantReadCtx(orgId, async (tx) => {
+			return runWriteTx(async (tx) => {
 				const res = await lookupGiftCertificateBySerial(orgId, formattedSerial, tx);
 				if (!res.found || !res.certificate) {
 					return reply.status(404).send({
@@ -135,11 +140,9 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/loyalty/certificates/validate",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
+		permission: LOYALTY_READ_PERMISSION,
+		authOptions: LOYALTY_AUTH,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
 			const parsedBody = validateCertificateBodySchema.safeParse(request.body ?? {});
 			if (!parsedBody.success) {
 				return reply.status(400).send({
@@ -158,7 +161,7 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			return withTenantReadCtx(orgId, async (tx) => {
+			return runWriteTx(async (tx) => {
 				const res = await lookupGiftCertificateBySerial(orgId, rawSerial, tx);
 				if (!res.found || !res.certificate) {
 					return reply.status(404).send({
@@ -181,14 +184,13 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 	 * Списание средств с подарочного сертификата в счет оплаты лечения
 	 * Фискальный зачёт аванса по 54-ФЗ (тег 1215), метод оплаты "certificate" (SEV-1)
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/certificates/redeem",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
+		permission: LOYALTY_WRITE_PERMISSION,
+		authOptions: LOYALTY_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -211,40 +213,33 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			return withTenantWriteCtx(orgId, async (tx) => {
-				const result = await executeRedeemGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
+			const result = await executeRedeemGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
 
-				if ("notFound" in result) {
-					return reply.status(404).send({ message: result.message });
-				}
-				if ("error" in result) {
-					return reply.status(result.code ?? 400).send({ message: result.message });
-				}
+			if ("notFound" in result) {
+				return reply.status(404).send({ message: result.message });
+			}
+			if ("error" in result) {
+				return reply.status(result.code ?? 400).send({ message: result.message });
+			}
 
-				if (result.replayed) {
-					reply.header("idempotency-replayed", "true");
-				}
+			if (result.replayed) {
+				reply.header("idempotency-replayed", "true");
+			}
 
-				return reply.status(200).send(result);
-			});
+			return reply.status(200).send(result);
 		},
 	});
 
 	/**
 	 * Журнал выпущенных подарочных сертификатов клиники
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/loyalty/certificates/list",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
-			return withTenantReadCtx(orgId, async (tx) => {
-				const certificates = await listGiftCertificates(orgId, tx);
-				return reply.send({ certificates });
-			});
+		permission: LOYALTY_READ_PERMISSION,
+		authOptions: LOYALTY_AUTH,
+		handler: async ({ organizationId: orgId, tx, reply }) => {
+			const certificates = await listGiftCertificates(orgId, tx);
+			return reply.send({ certificates });
 		},
 	});
 }

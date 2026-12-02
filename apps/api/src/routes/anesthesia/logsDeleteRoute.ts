@@ -3,15 +3,11 @@
  * Anesthesia Protocol Deletion & Annulment with Warehouse Storno and Estimate Rollback (Mandate 8b, <= 120 lines)
  */
 
-import { rublesToKopecks } from "@dental/shared";
 import { and, eq, ilike } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
 import { anesthesiaLogs, inventoryItems, inventoryTransactions, treatmentItems } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
@@ -23,14 +19,10 @@ export function registerLogsDeleteRoute(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/anesthesia/logs/:logId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const ctx = await requireClinicalMutationContext(request, reply, "delete anesthesia log");
-			if (!ctx) return reply;
-			const orgId = ctx.organizationId;
-
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+		permission: "clinical.write",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async ({ organizationId: orgId, principal, request, reply, runWriteTx }) => {
+			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
@@ -50,7 +42,7 @@ export function registerLogsDeleteRoute(app: FastifyInstance): void {
 			}
 			const { logId } = parsedParams.data;
 
-			const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				const [log] = await tx
 					.select()
 					.from(anesthesiaLogs)
@@ -78,11 +70,11 @@ export function registerLogsDeleteRoute(app: FastifyInstance): void {
 							.set({ stockQuantity: String(newStock), currentQty: String(newStock), updatedAt: new Date() })
 							.where(and(eq(inventoryItems.id, inv.id), eq(inventoryItems.organizationId, orgId)));
 
-						const stornoUnitCostKopecks =
+						const stornoUnitCostKopecks = Number(
 							inv.unitCostKopecks ??
-							(inv.pricePerUnitKopecks != null
-								? inv.pricePerUnitKopecks
-								: BigInt(rublesToKopecks(Number(inv.unitCostRub ?? inv.pricePerUnit ?? 0))));
+								inv.pricePerUnitKopecks ??
+								0,
+						);
 
 						await tx.insert(inventoryTransactions).values({
 							organizationId: orgId,
@@ -91,11 +83,10 @@ export function registerLogsDeleteRoute(app: FastifyInstance): void {
 							inventoryItemId: inv.id,
 							quantityChanged: String(carpulesCount),
 							qty: String(carpulesCount),
-							unitCostRub: inv.unitCostRub ?? "0",
 							unitCostKopecks: stornoUnitCostKopecks,
 							transactionType: "storno",
 							isOverdraft: false,
-							userId: identity.userId ?? log.doctorId ?? null,
+							userId: principal.userId ?? log.doctorId ?? null,
 							notes: `Сторно списания анестезии (${drugName}) при аннулировании протокола #${log.id.slice(0, 8)}`,
 						});
 					}

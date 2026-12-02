@@ -1,9 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../accessGuard.js";
 import { and, eq, gt, or } from "drizzle-orm";
-import { defineStreamRoute } from "../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import * as schema from "../db/schema.js";
 import { communicationEvents } from "../db/schema.js";
 import {
@@ -22,24 +20,25 @@ const chatSendSchema = z
 	})
 	.strict();
 
+const CHAT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const CHAT_READ_AUTH = {
+	...CHAT_AUTH,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
 export async function registerChatRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/chat/quota",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["communications.read", "clinical.read", "patients.read"] },
+		authOptions: CHAT_READ_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) => {
 			try {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"chat quota",
-				);
-				if (!organizationId) return;
-
-				const quota = await withTenantReadCtx(organizationId, (tx) =>
-					getDailySmsQuota(organizationId, tx),
-				);
-				return quota;
+				return await getDailySmsQuota(organizationId, tx);
 			} catch (error: unknown) {
 				request.log.error(error);
 				return reply.status(500).send({
@@ -50,19 +49,14 @@ export async function registerChatRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/chat/sms/send",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["communications.write", "clinical.write", "patients.write"] },
+		authOptions: CHAT_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId, tx, request, reply }) => {
 			try {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"chat sms send",
-				);
-				if (!organizationId) return;
-
 				const parsed = chatSendSchema.safeParse(request.body);
 				if (!parsed.success) {
 					return reply.code(400).send({
@@ -76,7 +70,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 					parsed.data.message,
 				);
 
-				const txResult = await withTenantWriteCtx(organizationId, async (tx) => {
+				const txResult = await (async () => {
 				const quota = await ensureAndLockDailySmsQuota(organizationId, tx);
 				if (quota.remaining <= 0) {
 					return { kind: "quota_exceeded" as const };
@@ -199,7 +193,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 					event,
 					remainingQuota: Math.max(0, quota.remaining - 1),
 				};
-			});
+			})();
 
 			switch (txResult.kind) {
 				case "quota_exceeded":

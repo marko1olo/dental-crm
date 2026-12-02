@@ -28,6 +28,8 @@ export class BoundedTtlMap<K, V> {
     | ((key: K, value: V, reason: "ttl" | "capacity" | "bytes" | "clear") => void)
     | undefined;
   private totalBytes = 0;
+  private hasExpiringEntries = false;
+  private nextExpirationCheckAt = Number.POSITIVE_INFINITY;
 
   constructor(options: BoundedTtlMapOptions<V, K>) {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries));
@@ -106,6 +108,12 @@ export class BoundedTtlMap<K, V> {
 
     this.store.set(key, { value, expiresAt, bytes });
     this.totalBytes += bytes;
+    if (expiresAt > 0) {
+      this.hasExpiringEntries = true;
+      if (expiresAt < this.nextExpirationCheckAt) {
+        this.nextExpirationCheckAt = expiresAt;
+      }
+    }
     return this;
   }
 
@@ -124,17 +132,36 @@ export class BoundedTtlMap<K, V> {
     }
     this.store.clear();
     this.totalBytes = 0;
+    this.hasExpiringEntries = false;
+    this.nextExpirationCheckAt = Number.POSITIVE_INFINITY;
   }
 
   pruneExpired(now = Date.now()): number {
-    if (this.store.size === 0) return 0;
+    if (
+      this.store.size === 0 ||
+      !this.hasExpiringEntries ||
+      now < this.nextExpirationCheckAt
+    ) {
+      return 0;
+    }
     let removed = 0;
+    let nextMinExpiry = Number.POSITIVE_INFINITY;
+    let stillHasExpiring = false;
     for (const [k, entry] of this.store.entries()) {
-      if (entry.expiresAt > 0 && now >= entry.expiresAt) {
-        this.deleteEntry(k, entry, "ttl");
-        removed++;
+      if (entry.expiresAt > 0) {
+        if (now >= entry.expiresAt) {
+          this.deleteEntry(k, entry, "ttl");
+          removed++;
+        } else {
+          stillHasExpiring = true;
+          if (entry.expiresAt < nextMinExpiry) {
+            nextMinExpiry = entry.expiresAt;
+          }
+        }
       }
     }
+    this.hasExpiringEntries = stillHasExpiring;
+    this.nextExpirationCheckAt = nextMinExpiry;
     return removed;
   }
 

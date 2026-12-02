@@ -1,28 +1,20 @@
-import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantReadCtx } from "../../../../db/rls.js";
+import { eq } from "drizzle-orm";
+import type { TenantDb } from "../../../../db/rls.js";
 import { bactericidalEquipments } from "../../../../db/schema.js";
 import { calculateBactericidalLampResource } from "../bactericidalHoursCalculator.js";
 
-export async function handleGetBactericidalEquipments(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"bactericidal equipments read",
-	);
-	if (!organizationId) return;
-
-	const list = await withTenantReadCtx(organizationId, (tx) =>
-		tx
-			.select()
-			.from(bactericidalEquipments)
-			.where(eq(bactericidalEquipments.organizationId, organizationId))
-			.orderBy(bactericidalEquipments.roomName),
-	);
+export async function handleGetBactericidalEquipments({
+	tx,
+	organizationId,
+}: {
+	tx: TenantDb;
+	organizationId: string;
+}) {
+	const list = await tx
+		.select()
+		.from(bactericidalEquipments)
+		.where(eq(bactericidalEquipments.organizationId, organizationId))
+		.orderBy(bactericidalEquipments.roomName);
 
 	return list.map((eqRow) => {
 		const totalHours = Number(eqRow.totalOperatingHours);

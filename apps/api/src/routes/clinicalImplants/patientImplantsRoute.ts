@@ -1,11 +1,8 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
 import { patientImplantInstallations } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
@@ -67,65 +64,57 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/clinical/implants/patient/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply);
-			if (!orgId) return reply;
+		permission: "clinical.read",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async ({ organizationId: orgId, principal, request, reply, runReadTx }) => {
+			const staffRole = principal.role ?? null;
+			const evalAccess = evaluateClinicalAccess(staffRole);
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.implants.read",
+					role: staffRole,
+					message: `Отказ в доступе к имплантологическому паспорту: ${evalAccess.reason}`,
+				});
+			}
 
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.implants.read",
-				role: staffRole,
-				message: `Отказ в доступе к имплантологическому паспорту: ${evalAccess.reason}`,
+			const parsedParams = patientParamsSchema.safeParse(request.params);
+			if (!parsedParams.success) {
+				return reply.code(400).send({
+					error: "InvalidPatientId",
+					message: "Некорректный идентификатор пациента (ожидается UUID).",
+				});
+			}
+			const { patientId } = parsedParams.data;
+
+			const rawInstallations = await runReadTx(async (tx) =>
+				tx
+					.select()
+					.from(patientImplantInstallations)
+					.where(and(eq(patientImplantInstallations.patientId, patientId), eq(patientImplantInstallations.organizationId, orgId)))
+					.orderBy(desc(patientImplantInstallations.installedAt)),
+			);
+
+			const installations = rawInstallations.map((inst) =>
+				mapInstallationRow(inst, (err) => request.log.warn({ err, installationId: inst.id }, "[patientImplantsRoute] Failed to parse legacy JSON notes")),
+			);
+
+			await auditMedicalAccessFromRequest(request, {
+				organizationId: orgId,
+				patientId,
+				action: "VIEW_IMPLANT_PASSPORT",
+				diagnosis: "Имплантологический паспорт",
 			});
-		}
 
-		const parsedParams = patientParamsSchema.safeParse(request.params);
-		if (!parsedParams.success) {
-			return reply.code(400).send({
-				error: "InvalidPatientId",
-				message: "Некорректный идентификатор пациента (ожидается UUID).",
-			});
-		}
-		const { patientId } = parsedParams.data;
-
-		const rawInstallations = await withTenantReadCtx(orgId, async (tx) =>
-			tx
-				.select()
-				.from(patientImplantInstallations)
-				.where(and(eq(patientImplantInstallations.patientId, patientId), eq(patientImplantInstallations.organizationId, orgId)))
-				.orderBy(desc(patientImplantInstallations.installedAt)),
-		);
-
-		const installations = rawInstallations.map((inst) =>
-			mapInstallationRow(inst, (err) => request.log.warn({ err, installationId: inst.id }, "[patientImplantsRoute] Failed to parse legacy JSON notes")),
-		);
-
-		await auditMedicalAccessFromRequest(request, {
-			organizationId: orgId,
-			patientId,
-			action: "VIEW_IMPLANT_PASSPORT",
-			diagnosis: "Имплантологический паспорт",
-		});
-
-		return reply.send({ success: true, installations });
+			return reply.send({ success: true, installations });
 		},
 	});
 
 	const handleSurgeryImplantsQuery = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
+		{ organizationId: orgId, principal, request, reply, runReadTx }: StreamRouteContext,
 		explicitPatientId?: string,
 	) => {
-		const orgId = await requireResolvedOrganizationId(request, reply);
-		if (!orgId) return;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
+		const staffRole = principal.role ?? null;
 		const evalAccess = evaluateClinicalAccess(staffRole);
 		if (!evalAccess.hasClinicalAccess) {
 			return reply.code(403).send({
@@ -180,7 +169,7 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 
 		const limit = query.limit ?? 50;
 
-		const rawInstallations = await withTenantReadCtx(orgId, async (tx) =>
+		const rawInstallations = await runReadTx(async (tx) =>
 			tx
 				.select()
 				.from(patientImplantInstallations)
@@ -213,8 +202,8 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/clinical/implants",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleSurgeryImplantsQuery(request, reply),
+		permission: "clinical.read",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async (ctx) => handleSurgeryImplantsQuery(ctx),
 	});
 }

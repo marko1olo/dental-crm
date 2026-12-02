@@ -1,22 +1,19 @@
-import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withSavepoint, withTenantWriteCtx } from "../../../../db/rls.js";
+import { and, asc, eq } from "drizzle-orm";
+import { withSavepoint } from "../../../../db/rls.js";
 import { sterilizationLogs } from "../../../../db/schema.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { executeSterilizationConsumablesDeduction } from "../handlers/sterilizationConsumablesDeduction.js";
 import { buildUnsealKraftPackageResponse } from "../sterilizationHelpers.js";
 import { unsealBodySchema } from "../sterilizationSchemas.js";
 import { executeLinkDiaryTransaction } from "./sterilizationLinkTransaction.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../../../services/reports/managerReports/timezone.js";
 
-export async function handleUnsealKraftPackage(req: FastifyRequest, reply: FastifyReply) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sterilization unseal kraft package",
-	);
-	if (!organizationId) return;
-
+export async function handleUnsealKraftPackage({
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const parsed = unsealBodySchema.safeParse(req.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -31,7 +28,7 @@ export async function handleUnsealKraftPackage(req: FastifyRequest, reply: Fasti
 		(data.barcode || "").trim() ||
 		(data.visitId ? `TRAY-VISIT-${data.visitId}` : "");
 
-	const effectiveBarcode = await withTenantWriteCtx(organizationId, async (tx) => {
+	const effectiveBarcode = await runWriteTx(async (tx) => {
 		let resolvedBarcode = explicitOrVisitBarcode;
 		if (!resolvedBarcode) {
 			const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
@@ -55,6 +52,7 @@ export async function handleUnsealKraftPackage(req: FastifyRequest, reply: Fasti
 						eq(sterilizationLogs.barcode, resolvedBarcode),
 					),
 				)
+				.orderBy(asc(sterilizationLogs.id))
 				.limit(1)
 				.for("update");
 

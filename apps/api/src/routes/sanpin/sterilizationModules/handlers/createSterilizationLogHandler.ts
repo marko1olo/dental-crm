@@ -5,13 +5,10 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { sterilizationLogs } from "../../../../db/schema.js";
-import { getRequestIdentity } from "../../../../security/identity.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../../utils/httpIdempotency.js";
+import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import {
 	computeSterilizationExpiration,
 	evaluateAutoclaveCycle,
@@ -23,17 +20,13 @@ import {
 } from "../sterilizationSchemas.js";
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
-export async function handleCreateSterilizationLog(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-		req,
-		reply,
-		"sterilization create",
-	);
-	if (!organizationId) return;
-
+export async function handleCreateSterilizationLog({
+	principal,
+	organizationId,
+	runWriteTx,
+	request: req,
+	reply,
+}: SanpinStreamContext) {
 	const idempotencyKey = extractIdempotencyKey(req);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -45,7 +38,10 @@ export async function handleCreateSterilizationLog(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const rawBody = (req.body as Record<string, unknown>) || {};
+	const rawBody: Record<string, unknown> =
+		typeof req.body === "object" && req.body !== null && !Array.isArray(req.body)
+			? { ...req.body }
+			: {};
 	const normalizedBody = normalizeSterilizationBody(rawBody);
 	const parsed = createSterilizationLogDtoSchema.safeParse(normalizedBody);
 	if (!parsed.success) {
@@ -75,13 +71,13 @@ export async function handleCreateSterilizationLog(
 	const rawNotes = typeof rawBody.notes === "string" ? rawBody.notes.trim() : "";
 	const combinedItemsDesc = rawNotes ? `${data.itemsDescription} | ${rawNotes}` : data.itemsDescription;
 
-	const operatorId = data.operatorId ?? getRequestIdentity(req).userId ?? null;
+	const operatorId = data.operatorId ?? principal?.userId ?? null;
 	const batchCount = Math.max(
 		1,
 		Number(rawBody.packagesCount ?? rawBody.batchSize ?? 1),
 	);
 
-	const log = await withTenantWriteCtx(organizationId, async (tx) => {
+	const log = await runWriteTx(async (tx) => {
 		const [createdLog] = await tx
 			.insert(sterilizationLogs)
 			.values({
@@ -129,6 +125,6 @@ export async function handleCreateSterilizationLog(
 	return reply.code(201).send(log);
 }
 
-export async function handleCreateSanpinCycle(req: FastifyRequest, reply: FastifyReply) {
-	return handleCreateSterilizationLog(req, reply);
+export async function handleCreateSanpinCycle(ctx: SanpinStreamContext) {
+	return handleCreateSterilizationLog(ctx);
 }

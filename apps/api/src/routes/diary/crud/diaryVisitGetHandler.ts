@@ -1,19 +1,21 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess, resolveOrganizationId } from "../../../accessGuard.js";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import type { StreamRouteContext } from "../../../core/routeFactories.js";
 import { users, visitDiaries, visits } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import {
 	formatDoctorSpecialtyLabel,
 	redactLegacyPinSignature,
 } from "../../../services/clinical/DiarySigningCeremonyService.js";
-import { DIARY_CLINIC_UNKNOWN_READ_MESSAGE, diaryVisitParamsSchema } from "../types.js";
+import { diaryVisitParamsSchema } from "../types.js";
 
-export async function handleDiaryVisitGet(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-	if (!(await requireClinicalReadAccess(req, reply, "read diary"))) return;
+export async function handleDiaryVisitGet({
+	organizationId: orgId,
+	principal,
+	request: req,
+	reply,
+	runReadTx,
+}: StreamRouteContext): Promise<void> {
 	const parsedVisitParams = diaryVisitParamsSchema.safeParse(req.params);
 	if (!parsedVisitParams.success) {
 		return reply.code(400).send({
@@ -22,11 +24,8 @@ export async function handleDiaryVisitGet(req: FastifyRequest, reply: FastifyRep
 		});
 	}
 	const { visitId } = parsedVisitParams.data;
-	const orgId = await resolveOrganizationId(req);
-	if (!orgId) return reply.code(403).send({ error: "OrgRequired", message: DIARY_CLINIC_UNKNOWN_READ_MESSAGE });
 
-	const identity = getRequestIdentity(req);
-	const staffRole = identity.role ?? req.user?.role ?? null;
+	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
 		await auditMedicalAccessFromRequest(req, {
@@ -43,7 +42,7 @@ export async function handleDiaryVisitGet(req: FastifyRequest, reply: FastifyRep
 		});
 	}
 
-	const { visitRow, diary } = await withTenantReadCtx(orgId, async (tx) => {
+	const { visitRow, diary } = await runReadTx(async (tx) => {
 		const [loadedVisit] = await tx
 			.select()
 			.from(visits)
@@ -99,7 +98,7 @@ export async function handleDiaryVisitGet(req: FastifyRequest, reply: FastifyRep
 	let doctorFullName: string | null = null;
 	let doctorSpecialty: string | null = null;
 	if (typeof signingUserId === "string" && signingUserId.length > 0) {
-		const [docUser] = await withTenantReadCtx(orgId, (tx) =>
+		const [docUser] = await runReadTx((tx) =>
 			tx
 				.select({ fullName: users.fullName, specialties: users.specialties })
 				.from(users)

@@ -8,7 +8,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { normalizePhone } from "@dental/shared";
 import { z } from "zod";
 import type { db } from "../../db/client.js";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import { crmLeads, patients } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { wsBroker } from "../../services/websocketBroker.js";
@@ -93,7 +93,7 @@ export async function createPatientFromLead(params: {
 }) {
 	const { wsBroker, organizationId, leadId, reply, req } = params;
 
-	const result = await withTenantCtx(organizationId, async (tx) => {
+	const result = await withTenantWriteCtx(organizationId, async (tx) => {
 		const [lead] = await tx
 			.select()
 			.from(crmLeads)

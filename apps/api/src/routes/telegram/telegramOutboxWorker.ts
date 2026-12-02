@@ -21,7 +21,7 @@ import {
 	telegramOutboxScheduleState,
 	telegramOutboxScheduleUnreadableWarning,
 } from "./telegramOutboxDelivery.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { resolveAllTelegramOutboxRuntimes } from "./telegramOutboxScope.js";
 import {
 	resolveTelegramOutboxRuntimeScopeFromQuery,
@@ -73,7 +73,7 @@ export async function executeDenteTelegramOutboxDueBatch(
 	const orgId = runtimeResult.runtime?.context?.organizationId;
 	if (!effectiveDomainState && orgId) {
 		try {
-			const hydrated = await withTenantCtx(orgId, async () => {
+			const hydrated = await withTenantReadCtx(orgId, async () => {
 				return await hydrateDomainStateFromDb(orgId);
 			});
 			if (hydrated?.state) {

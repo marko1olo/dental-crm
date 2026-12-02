@@ -14,7 +14,7 @@ import {
 	type RedeemCertificateBody,
 } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	cashBoxes,
@@ -436,7 +436,7 @@ export async function executeRedeemGiftCertificate(
 		};
 	};
 
-	const execTenant = () => (txClient ? execute(txClient) : withTenantCtx(orgId, execute));
+	const execTenant = () => (txClient ? execute(txClient) : withTenantWriteCtx(orgId, execute));
 
 	if (clientMutationId) {
 		try {
@@ -463,7 +463,7 @@ export async function executeRedeemGiftCertificate(
 						existingPayment,
 					});
 				};
-				const replayed = await withTenantCtx(orgId, lookupReplay);
+				const replayed = await withTenantReadCtx(orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;
@@ -509,5 +509,5 @@ export async function listGiftCertificates(
 		});
 	};
 
-	return txClient ? run(txClient) : withTenantCtx(orgId, run);
+	return txClient ? run(txClient) : withTenantReadCtx(orgId, run);
 }

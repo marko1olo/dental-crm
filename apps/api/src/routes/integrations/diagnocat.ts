@@ -1,13 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineWebhookRoute } from "../../core/routeFactories.js";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	defineTenantQuery,
+	defineWebhookRoute,
+	type TenantQueryContext,
+} from "../../core/routeFactories.js";
+import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
 import { patients, radiologyAiReports } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
-import { requireClinicalReadContext } from "../../security/tenantContext.js";
 import { verifyWebhookSecret } from "../../security/webhookAuth.js";
 
 const UUID_REGEX =
@@ -163,15 +166,12 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		return reply.send({ success: true, reportId: inserted[0]?.id });
 	};
 
-	const reportsHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalReadContext(
-			request,
-			reply,
-			"integrations.diagnocat.read",
-		);
-		if (!context) return;
-		const { organizationId } = context;
-
+	const reportsHandler = async ({
+		organizationId,
+		tx,
+		request,
+		reply,
+	}: TenantQueryContext) => {
 		// 152-ФЗ / 323-ФЗ: Отчеты Clinical AI содержат врачебную тайну (AI-диагностику зубов)
 		const identity = getRequestIdentity(request);
 		const access = evaluateClinicalAccess(identity.role);
@@ -194,18 +194,16 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		}
 		const { patientId } = parsedParams.data;
 
-		const reports = await withTenantReadCtx(organizationId, async (tx) =>
-			tx
-				.select()
-				.from(radiologyAiReports)
-				.where(
-					and(
-						eq(radiologyAiReports.patientId, patientId),
-						eq(radiologyAiReports.organizationId, organizationId),
-					),
-				)
-				.orderBy(radiologyAiReports.createdAt),
-		);
+		const reports = await tx
+			.select()
+			.from(radiologyAiReports)
+			.where(
+				and(
+					eq(radiologyAiReports.patientId, patientId),
+					eq(radiologyAiReports.organizationId, organizationId),
+				),
+			)
+			.orderBy(radiologyAiReports.createdAt);
 
 		await auditMedicalAccessFromRequest(request, {
 			organizationId,
@@ -220,17 +218,24 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		return reply.send({ success: true, reports });
 	};
 
+	const DIAGNOCAT_READ_AUTH = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+		allowUnverifiedHeaderRead: true,
+	} as const;
+
 	// Canonical neutral routes (Mandate 8ap)
 	defineWebhookRoute(app, {
 		method: "POST",
 		path: "/api/clinical-ai/webhook",
 		handler: async ({ request, reply }) => webhookHandler(request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical-ai/reports/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => reportsHandler(request, reply),
+		permission: { anyOf: ["clinical.read", "imaging.read"] },
+		authOptions: DIAGNOCAT_READ_AUTH,
+		handler: reportsHandler,
 	});
 
 	// Legacy compatibility aliases
@@ -239,11 +244,12 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		path: "/api/integrations/diagnocat/webhook",
 		handler: async ({ request, reply }) => webhookHandler(request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/integrations/diagnocat/reports/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => reportsHandler(request, reply),
+		permission: { anyOf: ["clinical.read", "imaging.read"] },
+		authOptions: DIAGNOCAT_READ_AUTH,
+		handler: reportsHandler,
 	});
 }
 

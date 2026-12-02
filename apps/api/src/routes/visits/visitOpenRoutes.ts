@@ -2,16 +2,17 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
-import {
-	requireClinicalMutationContext,
-	requireClinicalReadContext,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import { appointments, visits } from "../../db/schema.js";
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { sendVisitOpenError } from "./visitOpenErrors.js";
+
+const VISIT_OPEN_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 const appointmentIdParamsSchema = z.object({
 	appointmentId: z.string().trim().uuid(),
@@ -54,18 +55,12 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 			}
 		});
 
-		defineStreamRoute(scope, {
+		defineTenantQuery(scope, {
 			method: "GET",
 			path: "/api/appointments/:appointmentId/visit",
-			permission: "public",
-			handler: async ({ request, reply }) => {
-				const context = await requireClinicalReadContext(
-					request,
-					reply,
-					"visit check",
-				);
-				if (!context) return reply;
-				const orgId = context.organizationId;
+			permission: "clinical.read",
+			authOptions: VISIT_OPEN_AUTH_OPTIONS,
+			handler: async ({ organizationId: orgId, tx, request, reply }) => {
 				const parsedParams = appointmentIdParamsSchema.safeParse(request.params ?? {});
 
 				if (!parsedParams.success) {
@@ -77,20 +72,18 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 				}
 				const trimmedAppointmentId = parsedParams.data.appointmentId;
 
-				const existing = await withTenantReadCtx(orgId, async (tx) => {
-					const [row] = await tx
-						.select()
-						.from(visits)
-						.where(
-							and(
-								eq(visits.appointmentId, trimmedAppointmentId),
-								eq(visits.organizationId, orgId),
-							),
-						)
-						.orderBy(visits.createdAt)
-						.limit(1);
-					return row ?? null;
-				});
+				const [row] = await tx
+					.select()
+					.from(visits)
+					.where(
+						and(
+							eq(visits.appointmentId, trimmedAppointmentId),
+							eq(visits.organizationId, orgId),
+						),
+					)
+					.orderBy(visits.createdAt)
+					.limit(1);
+				const existing = row ?? null;
 
 				const visit = existing
 					? {
@@ -110,15 +103,9 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 		defineStreamRoute(scope, {
 			method: "POST",
 			path: "/api/appointments/:appointmentId/visit",
-			permission: "public",
-			handler: async ({ request, reply }) => {
-				const context = await requireClinicalMutationContext(
-					request,
-					reply,
-					"visit open",
-				);
-				if (!context) return reply;
-				const orgId = context.organizationId;
+			permission: "clinical.write",
+			authOptions: VISIT_OPEN_AUTH_OPTIONS,
+			handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
 				const parsedParams = appointmentIdParamsSchema.safeParse(request.params ?? {});
 
 				if (!parsedParams.success) {
@@ -146,7 +133,7 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 				}
 
 				try {
-					const responsePayload = await withTenantWriteCtx(orgId, async (tx) => {
+					const responsePayload = await runWriteTx(async (tx) => {
 						const res = await openVisitForAppointmentInDb(orgId, trimmedAppointmentId, tx);
 						await tx
 							.update(appointments)

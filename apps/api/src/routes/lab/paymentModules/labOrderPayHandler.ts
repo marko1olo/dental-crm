@@ -1,8 +1,8 @@
 import { kopecksToNumericString, kopecksToRub, positiveMoneyRubSchema } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { executeLabOrderPayment } from "./labOrderPayDb.js";
 
 const payParamsSchema = z.object({
@@ -20,13 +20,23 @@ const payBodySchema = z.object({
 export async function labOrderPayHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	preverifiedOrgId?: string,
 ) {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"lab order pay from cashbox",
-	);
-	if (reply.sent || !orgId) return reply;
+	let orgId = preverifiedOrgId;
+	if (!orgId) {
+		const principal = await requireVerifiedPrincipal(
+			request,
+			reply,
+			{ anyOf: ["finance.write", "clinical.write"] },
+			{
+				allowClinicTokenWithoutStaff: true,
+				allowAdminSecretBypass: true,
+				requireStaffToken: true,
+			},
+		);
+		if (!principal) return reply;
+		orgId = principal.organizationId;
+	}
 
 	const paramsParsed = payParamsSchema.safeParse(request.params);
 	if (!paramsParsed.success) {

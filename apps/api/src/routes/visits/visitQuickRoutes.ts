@@ -1,27 +1,37 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import {
+	defineStreamRoute,
+	type TenantTxRunner,
+	type VerifiedPrincipal,
+} from "../../core/routeFactories.js";
 import { createPatientInDb } from "../../db/patientsQuery.js";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { resolveDefaultChairForCreate } from "../appointments/queries/appointmentDefaults.js";
 
+const VISIT_QUICK_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+function readRecordString(obj: unknown, key: string): string {
+	if (typeof obj !== "object" || obj === null) return "";
+	const value = Reflect.get(obj, key);
+	return typeof value === "string" ? value : "";
+}
+
 function isOverlapError(error: unknown): boolean {
-	const errObj = error as Record<string, unknown>;
-	const cause = (errObj?.cause && typeof errObj.cause === "object"
-		? errObj.cause
-		: {}) as Record<string, unknown>;
-	const code = String(errObj?.code ?? cause?.code ?? "");
-	const msg = String(errObj?.message ?? cause?.message ?? "");
-	const cstr = String(
-		errObj?.constraint ??
-			cause?.constraint ??
-			errObj?.constraint_name ??
-			cause?.constraint_name ??
-			"",
-	);
+	const cause =
+		typeof error === "object" && error !== null
+			? Reflect.get(error, "cause")
+			: undefined;
+	const code = readRecordString(error, "code") || readRecordString(cause, "code");
+	const msg = readRecordString(error, "message") || readRecordString(cause, "message");
+	const cstr =
+		readRecordString(error, "constraint") ||
+		readRecordString(cause, "constraint") ||
+		readRecordString(error, "constraint_name") ||
+		readRecordString(cause, "constraint_name");
 	return (
 		code === "23P01" ||
 		cstr.includes("overlap_excl") ||
@@ -34,17 +44,14 @@ function isOverlapError(error: unknown): boolean {
 }
 
 export function registerVisitQuickRoutes(app: FastifyInstance) {
-	const quickVisitHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const context = await requireClinicalMutationContext(
-			request,
-			reply,
-			"visit quick",
-		);
-		if (!context) return;
-		const orgId = context.organizationId;
-
-		const identity = getRequestIdentity(request);
-		const doctorUserId = identity.userId ?? request.user?.id;
+	const quickVisitHandler = async (
+		principal: VerifiedPrincipal | null,
+		orgId: string,
+		runWriteTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
+		const doctorUserId = principal?.userId ?? request.user?.id;
 
 		if (!doctorUserId) {
 			reply.code(400);
@@ -57,7 +64,7 @@ export function registerVisitQuickRoutes(app: FastifyInstance) {
 		const startsAt = new Date().toISOString();
 		const endsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 		try {
-			const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				const chairId = await resolveDefaultChairForCreate(tx, orgId);
 				if (!chairId) {
 					return { kind: "no_chair" as const };
@@ -141,8 +148,10 @@ export function registerVisitQuickRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/visits/quick",
-		permission: "public",
+		permission: "clinical.write",
+		authOptions: VISIT_QUICK_AUTH_OPTIONS,
 		schema: quickVisitRouteSchema,
-		handler: async ({ request, reply }) => quickVisitHandler(request, reply),
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			quickVisitHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 }

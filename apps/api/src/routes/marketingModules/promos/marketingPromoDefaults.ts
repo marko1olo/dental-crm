@@ -3,7 +3,7 @@
  */
 
 import { eq } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import {
 	marketingPromoSchema,
@@ -208,5 +208,5 @@ export async function readOrSeedOrganizationPromos(
 	if (executor) {
 		return run(executor);
 	}
-	return withTenantCtx(orgId, run);
+	return withTenantReadCtx(orgId, run);
 }

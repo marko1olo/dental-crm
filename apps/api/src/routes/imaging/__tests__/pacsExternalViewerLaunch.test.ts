@@ -1,9 +1,12 @@
+process.env.NODE_ENV ??= "test";
 import { describe, it, beforeEach, afterEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import type { ChildProcess } from "node:child_process";
 import type { FastifyRequest, FastifyReply } from "fastify";
+import { authTokenSecret } from "../../../security/authSecret.js";
+import { signToken } from "../../../utils/cryptoHelper.js";
 
 let spawnCalls: [string, string[], unknown][] = [];
 let mockChildProcess: ChildProcess | null = null;
@@ -60,9 +63,13 @@ describe("RAD-01: PACS External Viewer Launch Server Stability Inquisition", () 
 				return mockReply;
 			},
 		};
+		const testClinicToken = signToken(
+			{ organizationId: "00000000-0000-4000-8000-000000000001" },
+			authTokenSecret(),
+		);
 		mockRequest = {
 			headers: {
-				"x-dente-clinic-token": "demo-showcase-token-inquisition",
+				"x-dente-clinic-token": testClinicToken,
 			},
 			body: {},
 			log: {

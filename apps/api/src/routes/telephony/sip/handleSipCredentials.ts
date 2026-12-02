@@ -1,6 +1,4 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess, requireResolvedOrganizationId } from "../../../accessGuard.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { TelephonyGatewayService } from "../../../services/telephony/telephonyGatewayService.js";
 import { telephonySipCredentialsBodySchema } from "../types.js";
 
@@ -10,12 +8,9 @@ export async function handleSipCredentials(
 		Body: { extension?: string; staffFullName?: string };
 	}>,
 	reply: FastifyReply,
+	ctx: { organizationId: string; userId?: string | null },
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "provision sip credentials"))) {
-		return;
-	}
-	const orgId = await requireResolvedOrganizationId(request, reply, "provision sip credentials");
-	if (!orgId) return;
+	const orgId = ctx.organizationId;
 
 	const rawOrgId = request.params?.organizationId;
 	if (rawOrgId && rawOrgId !== orgId) {
@@ -33,10 +28,9 @@ export async function handleSipCredentials(
 		});
 	}
 
-	const identity = getRequestIdentity(request);
 	const credentials = TelephonyGatewayService.generateWebRtcSipCredentials({
 		organizationId: orgId,
-		userId: identity.userId || "anonymous",
+		userId: ctx.userId || "anonymous",
 		extension: parsedBody.data.extension,
 		staffFullName: parsedBody.data.staffFullName,
 	});

@@ -66,9 +66,8 @@ export async function executeSterilizationConsumablesDeduction(
 					stockQuantity: "0",
 					minQty: "20",
 					criticalThreshold: "20",
-					unitCostRub: "0",
-					unitCostKopecks: 0n,
-					pricePerUnitKopecks: 0n,
+					unitCostKopecks: 0,
+					pricePerUnitKopecks: 0,
 					notes: "Авто-создано системой учета стерилизации",
 				})
 				.returning({ id: inventoryItems.id });
@@ -128,8 +127,7 @@ export async function executeSterilizationConsumablesDeduction(
 				transactionType: isOverdraft ? "emergency_overdraft" : "auto_deduct",
 				qty: String(spec.qty),
 				quantityChanged: String(-spec.qty),
-				unitCostRub: item.unitCostRub ?? "0",
-				unitCostKopecks: item.unitCostKopecks ?? 0n,
+				unitCostKopecks: item.unitCostKopecks ?? 0,
 				isOverdraft,
 				userId: params.userId ?? null,
 				notes: note,

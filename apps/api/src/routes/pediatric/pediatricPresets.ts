@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { PRIMARY_TEETH_SET } from "@dental/shared";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute } from "../../core/routeFactories.js";
 
 export const PRIMARY_TEETH = PRIMARY_TEETH_SET;
 export { PRIMARY_TEETH_SET };
@@ -195,10 +195,10 @@ export const CANONICAL_PEDIATRIC_PRESETS: readonly PediatricPresetDto[] = [
 ];
 
 export function registerPediatricPresetRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/pediatric/presets",
-		permission: "public",
+		reason: "Canonical static catalog of pediatric clinical presets without tenant or patient data",
 		handler: async ({ reply }) =>
 			reply.send({
 				success: true,

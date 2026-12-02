@@ -1,18 +1,12 @@
 import { voidDocumentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationAccess } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	getDocumentById,
 	voidGeneratedDocumentInDb,
 } from "../../db/documentQuery.js";
 import { settleRefundedPaymentsForPatient } from "../../documents/refundSettlement.js";
-import {
-	getRequestIdentity,
-	requireOrganizationId,
-} from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { clinicalDocKinds } from "./query.js";
 import {
@@ -36,11 +30,12 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/:id/void",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalMutationAccess(request, reply, "document void")))
-				return reply;
-
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -52,8 +47,6 @@ export async function register(app: FastifyInstance) {
 				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
 			const parsedParams = documentIdParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply
@@ -63,15 +56,14 @@ export async function register(app: FastifyInstance) {
 					);
 			}
 			const { id } = parsedParams.data;
-			const existing = await withTenantReadCtx(orgId, () =>
+			const existing = await runReadTx(() =>
 				getDocumentById(orgId, id),
 			);
 			if (!existing) {
 				return reply.code(404).send(apiError("Документ не найден"));
 			}
 
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+			const staffRole = principal?.role ?? request.user?.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (clinicalDocKinds.has(existing.kind) && !evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
@@ -117,7 +109,7 @@ export async function register(app: FastifyInstance) {
 			}
 
 			if (correctionDocumentId) {
-				const correctionDocument = await withTenantReadCtx(orgId, () =>
+				const correctionDocument = await runReadTx(() =>
 					getDocumentById(orgId, correctionDocumentId),
 				);
 				if (
@@ -137,9 +129,9 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const voidedAt = new Date().toISOString();
-			const document = await withTenantWriteCtx(orgId, async (tx) => {
+			const document = await runWriteTx(async (tx) => {
 				const voidedDoc = await voidGeneratedDocumentInDb(orgId, id, {
-					voidedByUserId: getRequestIdentity(request).userId,
+					voidedByUserId: principal?.userId ?? null,
 					voidedAt,
 					voidAttestation: {
 						...voidAttestationInput,

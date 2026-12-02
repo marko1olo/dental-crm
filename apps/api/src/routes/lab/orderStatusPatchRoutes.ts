@@ -1,12 +1,15 @@
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { LAB_READ_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 import { patchLabOrderHandler } from "./patchModules/labOrderPatchHandler.js";
 import { batchPatchLabOrdersHandler } from "./patchModules/labOrderBatchPatchHandler.js";
+
+const LAB_PATCH_PERMISSION = labClinicalPermission("clinical.lab_order.write");
 
 export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 	/**
 	 * Пакетное обновление статусов нарядов ЗТЛ (макро-батч).
-	 * Контекст: withTenantWriteCtx (organizationId), атомарная db.transaction (tx), Idempotency-Key (UUIDv7, RFC 9562).
+	 * Контекст: defineStreamRoute -> runWriteTx (organizationId), атомарная db.transaction (tx), Idempotency-Key (UUIDv7, RFC 9562).
 	 */
 	const batchStatusSchema = {
 		headers: {
@@ -18,29 +21,34 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/lab/orders/batch-status",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: batchStatusSchema,
-		handler: async ({ request, reply }) => batchPatchLabOrdersHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			batchPatchLabOrdersHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/clinical/lab-orders/batch-status",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: batchStatusSchema,
-		handler: async ({ request, reply }) => batchPatchLabOrdersHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			batchPatchLabOrdersHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/batch-status",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: batchStatusSchema,
-		handler: async ({ request, reply }) => batchPatchLabOrdersHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			batchPatchLabOrdersHandler(request, reply, { organizationId, runWriteTx }),
 	});
 
 	/**
 	 * PATCH /api/lab/orders/:id, /api/clinical/lab-orders/:id
 	 * Частичное обновление наряда ЗТЛ (статус, этап, клинические заметки, фиксация события в labOrderEvents).
-	 * Контекст: withTenantWriteCtx (organizationId), атомарная транзакция db.transaction (tx), Idempotency-Key.
 	 */
 	const partialUpdateSchema = {
 		headers: {
@@ -64,45 +72,57 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/lab/orders/:id",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: partialUpdateSchema,
-		handler: async ({ request, reply }) => patchLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/lab/orders/:id/status",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: statusUpdateSchema,
-		handler: async ({ request, reply }) => patchLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/clinical/lab-orders/:id",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: partialUpdateSchema,
-		handler: async ({ request, reply }) => patchLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/clinical/lab-orders/:id/status",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: statusUpdateSchema,
-		handler: async ({ request, reply }) => patchLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 
 	// PUT aliases for unified status updates
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/clinical/lab-orders/:id/status",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: putStatusUpdateSchema,
-		handler: async ({ request, reply }) => patchLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/lab/orders/:id/status",
-		permission: "public",
+		permission: LAB_PATCH_PERMISSION,
+		authOptions: LAB_READ_AUTH,
 		schema: putStatusUpdateSchema,
-		handler: async ({ request, reply }) => patchLabOrderHandler(request, reply),
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
 	});
 }

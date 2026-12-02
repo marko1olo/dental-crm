@@ -1,8 +1,4 @@
 import type { FastifyInstance } from "fastify";
-import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../../accessGuard.js";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
 import { MessageTemplateEngine } from "../../../services/communications/MessageTemplateEngine.js";
 import { renderTemplateRouteSchema } from "../types.js";
@@ -11,24 +7,12 @@ export function registerTemplateRenderHandlers(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/communications/templates/render",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (
-			!(await requireClinicalReadAccess(
-				request,
-				reply,
-				"render communication template",
-			))
-		)
-			return;
-
-		const organizationId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"render communication template",
-		);
-		if (!organizationId) return;
-
+		permission: { anyOf: ["clinical.read", "communications.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
 		const parsed = renderTemplateRouteSchema.safeParse(request.body);
 		if (!parsed.success) {
 			return reply.code(400).send({

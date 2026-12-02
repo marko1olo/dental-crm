@@ -5,9 +5,7 @@
 
 import { renderPrescriptionUniversalHtml } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import {
 	clinics,
 	electronicPrescriptionItems,
@@ -15,21 +13,11 @@ import {
 	organizations,
 	patients,
 } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { buildPrescriptionPrintPayload } from "./prescriptionPrintPayloadBuilder.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-interface PrescriptionPrintParams {
-	id: string;
-}
-
-interface PrescriptionPrintQuery {
-	withStamp?: string;
-	autoprint?: string;
-}
 
 interface PatientAddressProfile {
 	residentialAddress?: string | null;
@@ -37,15 +25,14 @@ interface PatientAddressProfile {
 	address?: string | null;
 }
 
-export async function handlePrescriptionPrintHtml(
-	request: FastifyRequest<{ Params: PrescriptionPrintParams; Querystring: PrescriptionPrintQuery }>,
-	reply: FastifyReply,
-) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
+export async function handlePrescriptionPrintHtml({
+	organizationId: orgId,
+	principal,
+	request,
+	reply,
+	runReadTx,
+}: StreamRouteContext) {
+	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
@@ -57,7 +44,11 @@ export async function handlePrescriptionPrintHtml(
 		});
 	}
 
-	const { id } = request.params;
+	const rawParams = request.params;
+	const id =
+		typeof rawParams === "object" && rawParams !== null && "id" in rawParams && typeof rawParams.id === "string"
+			? rawParams.id
+			: "";
 	if (!UUID_PATTERN.test(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -65,7 +56,7 @@ export async function handlePrescriptionPrintHtml(
 		});
 	}
 
-	const loaded = await withTenantReadCtx(orgId, async (tx) => {
+	const loaded = await runReadTx(async (tx) => {
 		const [presc] = await tx
 			.select()
 			.from(electronicPrescriptions)
@@ -128,7 +119,16 @@ export async function handlePrescriptionPrintHtml(
 
 	const resolvedPatientAddress =
 		patientProfile?.residentialAddress || patientProfile?.passportAddress || patientProfile?.address || "—";
-	const withStampAndSignature = request.query.withStamp !== "false";
+	const rawQuery = request.query;
+	const qWithStamp =
+		typeof rawQuery === "object" && rawQuery !== null && "withStamp" in rawQuery
+			? rawQuery.withStamp
+			: undefined;
+	const qAutoprint =
+		typeof rawQuery === "object" && rawQuery !== null && "autoprint" in rawQuery
+			? rawQuery.autoprint
+			: undefined;
+	const withStampAndSignature = qWithStamp !== "false";
 
 	const payload = buildPrescriptionPrintPayload({
 		presc,
@@ -140,7 +140,7 @@ export async function handlePrescriptionPrintHtml(
 	});
 
 	let html = renderPrescriptionUniversalHtml(payload);
-	if (request.query.autoprint === "true" || request.query.autoprint === "1") {
+	if (qAutoprint === "true" || qAutoprint === "1") {
 		html = html.replace("</body>", "<script>window.addEventListener('DOMContentLoaded', function() { setTimeout(function() { window.print(); }, 300); });</script></body>");
 	}
 	reply.type("text/html; charset=utf-8");

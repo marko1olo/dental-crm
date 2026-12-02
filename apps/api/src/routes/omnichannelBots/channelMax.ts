@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { denteMaxBotConfigs } from "../../db/schema.js";
 import { omnichannelBotEngine } from "../../services/bots/OmnichannelBotEngine.js";
 import type { BotInboundMessage } from "../../services/bots/types.js";
@@ -34,7 +34,7 @@ export async function handleMaxWebhook(
 				: null;
 	const candidateSecret = incomingSecret ?? secretFromPayload;
 
-	const [cfg] = await withTenantCtx(organizationId, async (tx) =>
+	const [cfg] = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				maxBotToken: denteMaxBotConfigs.maxBotToken,

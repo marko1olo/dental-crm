@@ -1,13 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import {
 	getDoctorPreferencesFromDb,
 	saveDoctorPreferencesInDb,
 } from "../db/doctorPreferencesQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
-import { getRequestIdentity } from "../security/identity.js";
-import { requireResolvedStaffOrAdminOrganizationId } from "../accessGuard.js";
 
 const getDoctorPreferencesQuerySchema = z
 	.object({
@@ -23,25 +20,22 @@ const putDoctorPreferencesBodySchema = z
 	})
 	.strict();
 
+const DOCTOR_PREFERENCES_AUTH = {
+	requireStaffToken: true,
+} as const;
+
 export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/settings/doctor-preferences
 	 * Reads doctor clinical preferences from PostgreSQL (127.0.0.1:5432).
 	 * Ensures cross-device and remote workstation persistence.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/settings/doctor-preferences",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"doctor preferences read",
-			);
-			if (!orgId) return reply;
-
-			const identity = getRequestIdentity(request);
+		permission: { anyOf: ["clinical.read", "settings.read"] },
+		authOptions: DOCTOR_PREFERENCES_AUTH,
+		handler: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const parsedQuery = getDoctorPreferencesQuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
 				return reply.code(400).send({
@@ -54,11 +48,11 @@ export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 
 			// IDOR защита (DEF-DOCPREF-01): врач может запрашивать только свои настройки,
 			// если запрашивается чужой doctorId — требуется роль admin или owner.
-			const isPrivileged = identity.role === "admin" || identity.role === "owner";
+			const isPrivileged = principal.role === "admin" || principal.role === "owner";
 			if (
 				requestedDoctorId &&
-				identity.userId &&
-				requestedDoctorId !== identity.userId &&
+				principal.userId &&
+				requestedDoctorId !== principal.userId &&
 				!isPrivileged
 			) {
 				return reply.code(403).send({
@@ -67,11 +61,9 @@ export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const targetDoctorId = requestedDoctorId || identity.userId || null;
+			const targetDoctorId = requestedDoctorId || principal.userId || null;
 
-			const record = await withTenantReadCtx(orgId, async (tx) =>
-				getDoctorPreferencesFromDb(orgId, targetDoctorId, tx),
-			);
+			const record = await getDoctorPreferencesFromDb(orgId, targetDoctorId, tx);
 			if (!record) {
 				return reply.send({
 					preferences: null,
@@ -93,18 +85,13 @@ export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 	 * Saves doctor clinical preferences (anesthesia, materials, 6-specialty presets, 043/u templates)
 	 * directly to PostgreSQL (127.0.0.1:5432).
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/doctor-preferences",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"doctor preferences write",
-			);
-			if (!orgId) return reply;
-
+		permission: { anyOf: ["clinical.write", "settings.write"] },
+		authOptions: DOCTOR_PREFERENCES_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const parsed = putDoctorPreferencesBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -115,15 +102,14 @@ export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const identity = getRequestIdentity(request);
 			const requestedDoctorId = parsed.data.doctorId?.trim() || null;
 
 			// IDOR защита (DEF-DOCPREF-01): сохранять настройки чужого врача могут только admin и owner
-			const isPrivileged = identity.role === "admin" || identity.role === "owner";
+			const isPrivileged = principal.role === "admin" || principal.role === "owner";
 			if (
 				requestedDoctorId &&
-				identity.userId &&
-				requestedDoctorId !== identity.userId &&
+				principal.userId &&
+				requestedDoctorId !== principal.userId &&
 				!isPrivileged
 			) {
 				return reply.code(403).send({
@@ -133,17 +119,15 @@ export async function registerDoctorPreferencesRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const doctorId = requestedDoctorId || identity.userId || null;
+			const doctorId = requestedDoctorId || principal.userId || null;
 			const specialty = parsed.data.specialty || "therapist";
 
-			const saved = await withTenantWriteCtx(orgId, async (tx) =>
-				saveDoctorPreferencesInDb(
-					orgId,
-					doctorId,
-					parsed.data.preferences,
-					specialty,
-					tx,
-				),
+			const saved = await saveDoctorPreferencesInDb(
+				orgId,
+				doctorId,
+				parsed.data.preferences,
+				specialty,
+				tx,
 			);
 
 			return reply.send({

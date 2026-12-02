@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import {
 	autofillMonthSchema,
 	autofillShiftSchema,
@@ -66,31 +67,35 @@ export function registerSanpinShiftAutofillRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/autofill-shift",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinAutofillMutationSchema,
-		handler: async ({ request, reply }) => handleAutofillShift(request, reply),
+		handler: handleAutofillShift,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sanpin/shift-autofill",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinAutofillMutationSchema,
-		handler: async ({ request, reply }) => handleAutofillShift(request, reply),
+		handler: handleAutofillShift,
 	});
 
 	// 8. Автопилот месяца журналов СанПиН
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/autofill-month",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinAutofillMutationSchema,
-		handler: async ({ request, reply }) => handleAutofillMonth(request, reply),
+		handler: handleAutofillMonth,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sanpin/month-autofill",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinAutofillMutationSchema,
-		handler: async ({ request, reply }) => handleAutofillMonth(request, reply),
+		handler: handleAutofillMonth,
 	});
 }

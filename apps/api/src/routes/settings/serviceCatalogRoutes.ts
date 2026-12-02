@@ -11,8 +11,6 @@ import {
 	handleUpdateCatalogItem,
 } from "../pricelist/handlersCatalogCrud.js";
 import {
-	requireCatalogMutationAccess,
-	requireSettingsMutationAccess,
 	serviceCatalogMutationRejection,
 } from "./helpers.js";
 import {
@@ -31,25 +29,40 @@ const seedCatalogBaselineSchema = z
  * Делегирует в канонические обработчики прейскуранта /api/pricelist (Мандаты 8e, 8n, 8aa).
  * Ролевой барьер: requireCatalogMutationAccess (свободный доступ для врача у кресла без 403 Forbidden).
  */
+const CATALOG_WRITE_PERMISSION = {
+	anyOf: ["clinical.write", "settings.write", "finance.write"],
+} as const;
+
+const CATALOG_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 	// Делегация в канонические обработчики CRUD с ролевым контролем прейскуранта (Мандат 8e / 8n)
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/settings/catalog",
-		permission: "public",
-		handler: async ({ request, reply }) => handleCreateCatalogItem(request, reply),
+		permission: CATALOG_WRITE_PERMISSION,
+		authOptions: CATALOG_WRITE_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			handleCreateCatalogItem(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/settings/catalog/:serviceId",
-		permission: "public",
-		handler: async ({ request, reply }) => handleUpdateCatalogItem(request, reply),
+		permission: CATALOG_WRITE_PERMISSION,
+		authOptions: CATALOG_WRITE_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			handleUpdateCatalogItem(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/settings/catalog/:serviceId",
-		permission: "public",
-		handler: async ({ request, reply }) => handleDeactivateCatalogItem(request, reply),
+		permission: CATALOG_WRITE_PERMISSION,
+		authOptions: CATALOG_WRITE_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			handleDeactivateCatalogItem(request, reply, organizationId),
 	});
 
 	/**
@@ -59,16 +72,8 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/settings/catalog-seed-baseline",
-		permission: {
-			customCheck: async (_principal, request, reply) => {
-				const orgId = await requireCatalogMutationAccess(request, reply);
-				return Boolean(orgId);
-			},
-		},
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
+		permission: CATALOG_WRITE_PERMISSION,
+		authOptions: CATALOG_WRITE_AUTH,
 		handler: async ({ organizationId: orgId, request, reply }) => {
 		if (!orgId) return;
 

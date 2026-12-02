@@ -5,7 +5,8 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import {
 	handleGetEmergencyBiohazard,
 	handlePostEmergencyBiohazard,
@@ -32,39 +33,44 @@ const sanpinMutationSchema = {
 
 export function registerSanpinWasteAndBiohazardRoutes(app: FastifyInstance) {
 	// 1. Медицинские отходы классов А и Б
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/medical-waste",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetMedicalWaste(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetMedicalWaste({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/medical-waste",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostMedicalWaste(request, reply),
+		handler: handlePostMedicalWaste,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/medical-waste/quick-shift-bundle",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostMedicalWasteQuickShiftBundle(request, reply),
+		handler: handlePostMedicalWasteQuickShiftBundle,
 	});
 
 	// 2. Журнал аварийных ситуаций («Анти-ВИЧ»)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/emergency-biohazard",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetEmergencyBiohazard(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetEmergencyBiohazard({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/emergency-biohazard",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostEmergencyBiohazard(request, reply),
+		handler: handlePostEmergencyBiohazard,
 	});
 }

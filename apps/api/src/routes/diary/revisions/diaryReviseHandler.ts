@@ -1,8 +1,5 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationAccess, resolveOrganizationId } from "../../../accessGuard.js";
-import { getRequestIdentity } from "../../../security/identity.js";
+import type { StreamRouteContext } from "../../../core/routeFactories.js";
 import {
-	DIARY_CLINIC_UNKNOWN_REVISE_MESSAGE,
 	DIARY_NOT_FOUND_REVISE_MESSAGE,
 	diaryIdParamsSchema,
 	diaryReviseBodySchema,
@@ -11,17 +8,23 @@ import {
 import { executeDiaryReviseTx } from "./diaryReviseTransaction.js";
 import type { ReviseInputData } from "./revisionsTypes.js";
 
-export async function handleDiaryRevisePost(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-	const bodyKey = (req.body && typeof req.body === "object")
-		? ((req.body as Record<string, unknown>).idempotencyKey ?? (req.body as Record<string, unknown>).clientMutationId)
-		: undefined;
-	const rawIdempotencyKey = (req.headers["idempotency-key"] || req.headers["x-idempotency-key"] || bodyKey) as string | undefined;
+export async function handleDiaryRevisePost({
+	organizationId: orgId,
+	principal,
+	request: req,
+	reply,
+}: StreamRouteContext): Promise<void> {
+	const rawBody = req.body;
+	const bodyKey =
+		rawBody && typeof rawBody === "object"
+			? ("idempotencyKey" in rawBody ? rawBody.idempotencyKey : undefined) ??
+				("clientMutationId" in rawBody ? rawBody.clientMutationId : undefined)
+			: undefined;
+	const rawIdempotencyKey = req.headers["idempotency-key"] || req.headers["x-idempotency-key"] || bodyKey;
 	const idempotencyKey = typeof rawIdempotencyKey === "string" ? rawIdempotencyKey.trim() : undefined;
 	if (idempotencyKey) {
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
-
-	if (!(await requireClinicalMutationAccess(req, reply, "revise locked diary"))) return;
 
 	const parsedIdParams = diaryIdParamsSchema.safeParse(req.params);
 	if (!parsedIdParams.success) {
@@ -39,30 +42,14 @@ export async function handleDiaryRevisePost(req: FastifyRequest, reply: FastifyR
 			message: "Тело запроса ревизии дневника должно быть JSON-объектом.",
 		});
 	}
-	const identity = getRequestIdentity(req);
-	const userId: string | null = identity.userId ?? req.user?.id ?? null;
-	const role: string = identity.role ?? req.user?.role ?? "assistant";
+	const userId: string | null = principal.userId ?? null;
+	const role: string = principal.role ?? "assistant";
 
 	if (!isDoctorOrClinicalSigner(role)) {
 		return reply.code(403).send({
 			error: "DoctorOrClinicalSignerRequired",
 			message:
 				"Исправить уже подписанный дневник приёма может лечащий врач или администратор клиники. Обратитесь к лечащему врачу или администратору клиники — он внесёт правку с пометкой «Исправленному верить», а прежний текст надёжно сохранится в истории версий.",
-		});
-	}
-
-	const orgId = await resolveOrganizationId(req);
-	if (!orgId) {
-		return reply.code(403).send({
-			error: "OrgRequired",
-			message: DIARY_CLINIC_UNKNOWN_REVISE_MESSAGE,
-		});
-	}
-	if (!identity.verified) {
-		return reply.code(401).send({
-			error: "UnverifiedOrganizationCannotMutate",
-			message:
-				"Заголовок x-organization-id не подтверждён подписанным токеном клиники.",
 		});
 	}
 

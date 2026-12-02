@@ -1,15 +1,15 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import type { StreamRouteContext } from "../../core/routeFactories.js";
 import { outpatientVerifications } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { checkLockParamsSchema } from "./outpatientTypes.js";
 
-export async function checkLockStatusHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function checkLockStatusHandler({
+	organizationId: orgId,
+	principal,
+	request,
+	reply,
+	runReadTx,
+}: StreamRouteContext) {
 	const paramsParsed = checkLockParamsSchema.safeParse(request.params);
 	if (!paramsParsed.success) {
 		return reply.code(400).send({
@@ -19,7 +19,7 @@ export async function checkLockStatusHandler(request: FastifyRequest, reply: Fas
 		});
 	}
 
-	const [verif] = await withTenantReadCtx(orgId, async (tx) =>
+	const [verif] = await runReadTx(async (tx) =>
 		tx
 			.select()
 			.from(outpatientVerifications)
@@ -32,13 +32,12 @@ export async function checkLockStatusHandler(request: FastifyRequest, reply: Fas
 			.limit(1),
 	);
 
-	const identity = getRequestIdentity(request);
 	const isDirectorOrCmo =
-		identity.role === "owner" ||
-		identity.role === "admin" ||
-		identity.role === "cmo" ||
-		identity.role === "head_doctor" ||
-		identity.role === "chief_doctor";
+		principal.role === "owner" ||
+		principal.role === "admin" ||
+		principal.role === "cmo" ||
+		principal.role === "head_doctor" ||
+		principal.role === "chief_doctor";
 
 	if (!verif) {
 		return reply.send({
@@ -57,9 +56,9 @@ export async function checkLockStatusHandler(request: FastifyRequest, reply: Fas
 
 	// Мандат 8e (п. 4): автономия врача — запрет 24-часовых замков намертво для лечащего врача
 	const isAttendingDoctor =
-		Boolean(identity.userId && verif.doctorId && identity.userId === verif.doctorId) ||
-		identity.role === "doctor" ||
-		!identity.role;
+		Boolean(principal.userId && verif.doctorId && principal.userId === verif.doctorId) ||
+		principal.role === "doctor" ||
+		!principal.role;
 
 	const isDoctorOrPrivileged = isAttendingDoctor || isDirectorOrCmo;
 	const isLocked = isDoctorOrPrivileged ? false : (isDeadlineExpired || isApproved);

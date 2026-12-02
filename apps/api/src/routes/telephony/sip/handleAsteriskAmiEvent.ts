@@ -1,5 +1,4 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
 import {
 	type AsteriskAmiEventPayload,
 	TelephonyGatewayService,
@@ -13,6 +12,7 @@ export async function handleAsteriskAmiEvent(
 		Body: AsteriskAmiEventPayload;
 	}>,
 	reply: FastifyReply,
+	orgId: string,
 ) {
 	const rawOrgId = request.params.organizationId;
 	if (rawOrgId && !UUID_REGEX.test(rawOrgId)) {
@@ -21,9 +21,6 @@ export async function handleAsteriskAmiEvent(
 			message: "organizationId must be a valid UUID format",
 		});
 	}
-
-	const orgId = await requireResolvedOrganizationId(request, reply, "asterisk ami event");
-	if (!orgId) return;
 
 	// DEF-TEL-10: Предотвращение обхода изоляции арендатора при передаче чужого organizationId в params
 	if (rawOrgId && rawOrgId !== orgId) {

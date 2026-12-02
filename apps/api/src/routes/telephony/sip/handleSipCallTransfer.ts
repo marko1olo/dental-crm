@@ -1,6 +1,4 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../../accessGuard.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { TelephonyGatewayService } from "../../../services/telephony/telephonyGatewayService.js";
 import { telephonySipTransferBodySchema } from "../types.js";
 
@@ -14,12 +12,9 @@ export async function handleSipCallTransfer(
 		};
 	}>,
 	reply: FastifyReply,
+	ctx: { organizationId: string; userId?: string | null },
 ) {
-	const mutationContext = await requireClinicalMutationContext(request, reply, "transfer sip call");
-	if (!mutationContext) {
-		return;
-	}
-	const orgId = mutationContext.organizationId;
+	const orgId = ctx.organizationId;
 
 	const rawOrgId = request.params?.organizationId;
 	if (rawOrgId && rawOrgId !== orgId) {
@@ -37,13 +32,12 @@ export async function handleSipCallTransfer(
 		});
 	}
 
-	const identity = getRequestIdentity(request);
 	const result = await TelephonyGatewayService.transferCall({
 		organizationId: orgId,
 		callId: parsedBody.data.callId,
 		targetExtensionOrPhone: parsedBody.data.targetExtensionOrPhone,
 		transferType: parsedBody.data.transferType,
-		initiatedByUserId: identity.userId ?? undefined,
+		initiatedByUserId: ctx.userId ?? undefined,
 		logger: request.log,
 	});
 

@@ -5,7 +5,8 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import { handleGetRegulatoryExport } from "./regulatoryExportModules/autoclaveRegulatoryExportHandler.js";
 import { handlePostSanpinShiftClose } from "./regulatoryExportModules/shiftCloseBatchHandler.js";
 import { handleGetSanpinRegister } from "./regulatoryExportModules/shiftSummaryRegisterHandler.js";
@@ -26,34 +27,39 @@ const sanpinMutationSchema = {
 
 export function registerSanpinRegulatoryExportAndShiftCloseRoutes(app: FastifyInstance) {
 	// 1. Нормативная выгрузка журналов автоклавирования и предстерилизационной очистки
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/regulatory-export",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetRegulatoryExport(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetRegulatoryExport({ tx, organizationId }),
 	});
 
 	// 2. Сводка журналов СанПиН за дату
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/sanpin",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetSanpinRegister(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId, request, reply }) =>
+			handleGetSanpinRegister({ tx, organizationId, request, reply }),
 	});
 
 	// 3. Закрытие смены и фиксация комплекта журналов
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/sanpin",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostSanpinShiftClose(request, reply),
+		handler: handlePostSanpinShiftClose,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/sanpin/shift-close",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostSanpinShiftClose(request, reply),
+		handler: handlePostSanpinShiftClose,
 	});
 }

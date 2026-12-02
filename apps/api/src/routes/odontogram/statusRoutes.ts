@@ -1,13 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+	defineStreamRoute,
+	type TenantTxRunner,
+	type VerifiedPrincipal,
+} from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import { toothStates } from "../../db/schema.js";
-import { getRequestIdentity, verifyActiveStaffSession, type RequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -24,54 +23,47 @@ import {
 	odontogramStatusMutationSchema,
 } from "./types.js";
 
-interface ExtendedRequestIdentity extends RequestIdentity {
-	clinicalRole?: string | null;
-	canSignMedicalRecords?: boolean;
+const ODONTOGRAM_STATUS_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+} as const;
+
+function readPatientIdParam(request: FastifyRequest): string {
+	if (typeof request.params !== "object" || request.params === null) return "";
+	const value = Reflect.get(request.params, "patientId");
+	return typeof value === "string" ? value : "";
 }
 
-interface AuthenticatedUserContext {
-	role?: string | null;
-	canSignMedicalRecords?: boolean;
-	clinicalRole?: string | null;
-}
-
-function extractRequestUser(request: FastifyRequest): AuthenticatedUserContext | undefined {
+function readUserRole(request: FastifyRequest): string | null {
 	if ("user" in request && typeof request.user === "object" && request.user !== null) {
-		return request.user as AuthenticatedUserContext;
+		const role = Reflect.get(request.user, "role");
+		return typeof role === "string" ? role : null;
 	}
-	return undefined;
+	return null;
+}
+
+function normalizeSurfacesList(value: unknown): string[] | undefined {
+	if (!Array.isArray(value)) return undefined;
+	return value.filter((item): item is string => typeof item === "string");
 }
 
 export function registerStatusRoutes(app: FastifyInstance) {
-	const getToothStatesHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-		const organizationId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"tooth states read",
-		);
-		if (!organizationId) return;
-		const { patientId } = request.params as { patientId: string };
+	const getToothStatesHandler = async (
+		principal: VerifiedPrincipal | null,
+		organizationId: string,
+		runReadTx: TenantTxRunner,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => {
+		const patientId = readPatientIdParam(request);
 		if (!UUID_SHAPE.test(patientId)) {
 			return reply.code(400).send({ error: "InvalidPatientId" });
 		}
 
 		// 152-ФЗ / 323-ФЗ ст. 13: Доступ к зубной формуле и диагнозам разрешен ТОЛЬКО клиническому персоналу
-		const identity = getRequestIdentity(request) as ExtendedRequestIdentity;
-		if (identity.userId) {
-			const sessionOk = await verifyActiveStaffSession(
-				request,
-				reply,
-				organizationId,
-				identity.userId,
-				identity.sessionId,
-			);
-			if (!sessionOk) return reply;
-		}
-		const reqUser = extractRequestUser(request);
-		const staffRole = identity.role ?? reqUser?.role ?? null;
+		const staffRole = principal?.role ?? readUserRole(request);
 
 		if (!staffRole) {
-			const exists = await withTenantReadCtx(organizationId, (tx) =>
+			const exists = await runReadTx((tx) =>
 				ensurePatientInOrganization(patientId, organizationId, tx),
 			);
 			if (!exists) {
@@ -94,13 +86,12 @@ export function registerStatusRoutes(app: FastifyInstance) {
 		}
 
 		const evalAccess = evaluateClinicalAccess(staffRole, {
-			clinicalRole: identity.clinicalRole ?? reqUser?.clinicalRole ?? null,
-			canSignMedicalRecords:
-				identity.canSignMedicalRecords ?? reqUser?.canSignMedicalRecords ?? false,
+			clinicalRole: principal?.clinicalRole ?? null,
+			canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
 		});
 
 		if (!evalAccess.hasClinicalAccess) {
-			const exists = await withTenantReadCtx(organizationId, (tx) =>
+			const exists = await runReadTx((tx) =>
 				ensurePatientInOrganization(patientId, organizationId, tx),
 			);
 			if (!exists) {
@@ -120,7 +111,7 @@ export function registerStatusRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const rawStates = await withTenantReadCtx(organizationId, async (tx) => {
+		const rawStates = await runReadTx(async (tx) => {
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return null;
 			}
@@ -160,47 +151,42 @@ export function registerStatusRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/tooth-states",
-		permission: "public",
-		handler: async ({ request, reply }) => getToothStatesHandler(request, reply),
+		permission: "clinical.read",
+		authOptions: ODONTOGRAM_STATUS_AUTH,
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) =>
+			getToothStatesHandler(principal, organizationId, runReadTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/odontogram",
-		permission: "public",
-		handler: async ({ request, reply }) => getToothStatesHandler(request, reply),
+		permission: "clinical.read",
+		authOptions: ODONTOGRAM_STATUS_AUTH,
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) =>
+			getToothStatesHandler(principal, organizationId, runReadTx, request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/odontogram/patient/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => getToothStatesHandler(request, reply),
+		permission: "clinical.read",
+		authOptions: ODONTOGRAM_STATUS_AUTH,
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) =>
+			getToothStatesHandler(principal, organizationId, runReadTx, request, reply),
 	});
 
 	const postToothStateMutationHandler = async (
+		principal: VerifiedPrincipal | null,
+		organizationId: string,
+		runWriteTx: TenantTxRunner,
 		request: FastifyRequest,
 		reply: FastifyReply,
-		preResolvedOrgId?: string,
-		preExtractedIdempotencyKey?: string | null,
 	) => {
-		const idempotencyKey =
-			preExtractedIdempotencyKey !== undefined
-				? preExtractedIdempotencyKey
-				: extractIdempotencyKey(request);
+		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
 				error: "ValidationError",
 				message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
 			});
 		}
-
-		const organizationId =
-			preResolvedOrgId ??
-			(await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"odontogram status mutation",
-			));
-		if (!organizationId) return;
 
 		const parsed = odontogramStatusMutationSchema.safeParse(request.body);
 		if (!parsed.success) {
@@ -222,9 +208,9 @@ export function registerStatusRoutes(app: FastifyInstance) {
 		const toothNumbers =
 			parsed.data.toothNumbers ??
 			(parsed.data.toothNumber !== undefined ? [parsed.data.toothNumber] : []);
-		const actorUserId = getRequestIdentity(request).userId;
+		const actorUserId = principal?.userId ?? null;
 
-		const inserted = await withTenantWriteCtx(organizationId, async (tx) => {
+		const inserted = await runWriteTx(async (tx) => {
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return null;
 			}
@@ -235,7 +221,7 @@ export function registerStatusRoutes(app: FastifyInstance) {
 				{
 					...parsed.data,
 					toothNumbers,
-					surfaces: parsed.data.surfaces as string[] | undefined,
+					surfaces: normalizeSurfacesList(parsed.data.surfaces),
 				},
 				false,
 				tx,
@@ -259,62 +245,27 @@ export function registerStatusRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/odontogram/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
-				});
-			}
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"odontogram status mutation",
-			);
-			if (!organizationId) return reply;
-			return postToothStateMutationHandler(
-				request,
-				reply,
-				organizationId,
-				idempotencyKey,
-			);
-		},
+		permission: "clinical.write",
+		authOptions: ODONTOGRAM_STATUS_AUTH,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			postToothStateMutationHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/odontogram/tooth-state",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
-				});
-			}
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"odontogram tooth-state mutation",
-			);
-			if (!organizationId) return reply;
-			return postToothStateMutationHandler(
-				request,
-				reply,
-				organizationId,
-				idempotencyKey,
-			);
-		},
+		permission: "clinical.write",
+		authOptions: ODONTOGRAM_STATUS_AUTH,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
+			postToothStateMutationHandler(principal, organizationId, runWriteTx, request, reply),
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/odontogram/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.write",
+		authOptions: ODONTOGRAM_STATUS_AUTH,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -323,21 +274,14 @@ export function registerStatusRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"patient odontogram status mutation",
-			);
-			if (!organizationId) return reply;
-
-			const { patientId } = request.params as { patientId: string };
+			const patientId = readPatientIdParam(request);
 			if (!UUID_SHAPE.test(patientId)) {
 				return reply.code(400).send({ error: "InvalidPatientId" });
 			}
 
 			const bodyObj =
-				typeof request.body === "object" && request.body
-					? (request.body as Record<string, unknown>)
+				typeof request.body === "object" && request.body !== null && !Array.isArray(request.body)
+					? request.body
 					: {};
 			const parsed = odontogramStatusMutationSchema.safeParse({
 				...bodyObj,
@@ -354,9 +298,9 @@ export function registerStatusRoutes(app: FastifyInstance) {
 			const toothNumbers =
 				parsed.data.toothNumbers ??
 				(parsed.data.toothNumber !== undefined ? [parsed.data.toothNumber] : []);
-			const actorUserId = getRequestIdentity(request).userId;
+			const actorUserId = principal?.userId ?? null;
 
-			const inserted = await withTenantWriteCtx(organizationId, async (tx) => {
+			const inserted = await runWriteTx(async (tx) => {
 				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 					return null;
 				}
@@ -367,7 +311,7 @@ export function registerStatusRoutes(app: FastifyInstance) {
 					{
 						...parsed.data,
 						toothNumbers,
-						surfaces: parsed.data.surfaces as string[] | undefined,
+						surfaces: normalizeSurfacesList(parsed.data.surfaces),
 					},
 					false,
 					tx,
@@ -392,8 +336,9 @@ export function registerStatusRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/tooth-states/batch",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.write",
+		authOptions: ODONTOGRAM_STATUS_AUTH,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -402,13 +347,7 @@ export function registerStatusRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"tooth states update",
-			);
-			if (!organizationId) return reply;
-			const { patientId } = request.params as { patientId: string };
+			const patientId = readPatientIdParam(request);
 			if (!UUID_SHAPE.test(patientId)) {
 				return reply.code(400).send({ error: "InvalidPatientId" });
 			}
@@ -423,13 +362,13 @@ export function registerStatusRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const actorUserId = getRequestIdentity(request).userId;
+			const actorUserId = principal?.userId ?? null;
 			const updates = parsed.data.updates;
 			if (updates && updates.length > 0) {
 				const sortedUpdates = [...updates].sort(
 					(a, b) => a.toothNumber - b.toothNumber,
 				);
-				const allInserted = await withTenantWriteCtx(organizationId, async (tx) => {
+				const allInserted = await runWriteTx(async (tx) => {
 					if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 						return null;
 					}
@@ -485,7 +424,7 @@ export function registerStatusRoutes(app: FastifyInstance) {
 						? [parsed.data.toothNumber]
 						: [];
 
-			const inserted = await withTenantWriteCtx(organizationId, async (tx) => {
+			const inserted = await runWriteTx(async (tx) => {
 				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 					return null;
 				}
@@ -496,7 +435,7 @@ export function registerStatusRoutes(app: FastifyInstance) {
 					{
 						...parsed.data,
 						toothNumbers,
-						surfaces: parsed.data.surfaces as string[] | undefined,
+						surfaces: normalizeSurfacesList(parsed.data.surfaces),
 					},
 					false,
 					tx,

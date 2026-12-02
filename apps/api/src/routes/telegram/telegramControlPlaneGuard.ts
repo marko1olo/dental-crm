@@ -1,5 +1,8 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { isDemoShowcaseMode, unguardedBypassAllowed } from "../../accessGuard.js";
+import {
+	isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode,
+	unguardedBypassAllowed,
+} from "../../security/bypass.js";
 import { getRequestIdentity, ADMIN_ROLES } from "../../security/identity.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 

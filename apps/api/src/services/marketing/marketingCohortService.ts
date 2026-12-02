@@ -9,8 +9,7 @@
  */
 
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { rublesToKopecks } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { appointments, patients, payments } from "../../db/schema.js";
 
 export interface RfmCohortSummary {
@@ -181,7 +180,6 @@ export async function calculateRealMarketingCohorts(
 				visitsPast12m: visitsPast12MonthsSql.as("visits_past_12m"),
 				totalCompletedVisits: totalCompletedVisitsSql.as("total_completed_visits"),
 				exactRevenuePast12mKop: exactRevenuePast12MonthsKopSql.as("exact_revenue_past_12m_kop"),
-				legacyRevenuePast12mRub: legacyRevenuePast12MonthsRubSql.as("legacy_revenue_past_12m_rub"),
 				hasOrthoTherapy: hasOrthoOrTherapySql.as("has_ortho_therapy"),
 				hasHygiene: hasHygieneSql.as("has_hygiene"),
 			})
@@ -196,7 +194,7 @@ export async function calculateRealMarketingCohorts(
 
 	const rows = executor
 		? await queryRows(executor)
-		: await withTenantCtx(organizationId, queryRows);
+		: await withTenantReadCtx(organizationId, queryRows);
 
 	const now = Date.now();
 	let noVisit6mCount = 0;
@@ -222,10 +220,7 @@ export async function calculateRealMarketingCohorts(
 		const futureAppts = Number(r.futureCount || 0);
 		const visits12m = Number(r.visitsPast12m || 0);
 		const totalVisits = Number(r.totalCompletedVisits || 0);
-		const revenueKop = Math.max(
-			0,
-			Number(r.exactRevenuePast12mKop || 0) + rublesToKopecks(Number(r.legacyRevenuePast12mRub || 0)),
-		);
+		const revenueKop = Math.max(0, Number(r.exactRevenuePast12mKop || 0));
 
 		if (revenueKop > 0) {
 			totalRevenueKop += revenueKop;

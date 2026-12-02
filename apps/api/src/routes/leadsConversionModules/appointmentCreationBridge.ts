@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { Appointment } from "@dental/shared";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import type { db } from "../../db/client.js";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import { chairs, crmLeads, users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { wsBroker } from "../../services/websocketBroker.js";
@@ -112,7 +112,7 @@ export async function convertLeadToAppointment(params: {
 	const apptEnd = payload.appointmentEnd?.trim();
 	const hasDates = Boolean(apptStart && apptEnd);
 
-	const result = await withTenantCtx(organizationId, async (tx) => {
+	const result = await withTenantWriteCtx(organizationId, async (tx) => {
 		const [lead] = await tx.select().from(crmLeads).where(
 			and(eq(crmLeads.id, leadId), eq(crmLeads.organizationId, organizationId)),
 		).for("update").limit(1);

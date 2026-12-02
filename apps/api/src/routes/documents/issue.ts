@@ -5,10 +5,8 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationAccess } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	getDocumentById,
 	getDocumentsByPatientId,
@@ -27,10 +25,6 @@ import {
 	taxDocumentDuplicateSensitive,
 	taxDocumentUsesPaymentSnapshot,
 } from "../../documents/taxPaymentSnapshot.js";
-import {
-	getRequestIdentity,
-	requireOrganizationId,
-} from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
 import {
@@ -65,14 +59,12 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/:id/issue",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalMutationAccess(request, reply, "document issue"))
-			)
-				return reply;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			const parsedParams = documentIdParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply
@@ -91,12 +83,10 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+			const staffRole = principal?.role ?? request.user?.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole, {
-				clinicalRole: identity.clinicalRole ?? null,
-				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-				specialties: identity.specialties ?? null,
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
 			});
 
 			const requestHost = request.headers.host ?? "127.0.0.1:4100";
@@ -104,7 +94,7 @@ export async function register(app: FastifyInstance) {
 				(request.headers["x-forwarded-proto"] as string) ?? "http";
 			const origin = `${requestProto}://${requestHost}`;
 
-			const prep = await withTenantReadCtx(orgId, async () => {
+			const prep = await runReadTx(async () => {
 				const existing = await getDocumentById(orgId, id);
 				if (!existing) {
 					return { kind: "error" as const, status: 404, body: apiError("Документ не найден") };
@@ -316,9 +306,9 @@ export async function register(app: FastifyInstance) {
 				renderContext,
 			);
 
-			const document = await withTenantWriteCtx(orgId, async (tx) => {
+			const document = await runWriteTx(async (tx) => {
 				const issuedDoc = await issueGeneratedDocumentInDb(orgId, id, {
-					issuedByUserId: getRequestIdentity(request).userId,
+					issuedByUserId: principal?.userId ?? null,
 					issuedAt,
 					releaseJournalEntry,
 					snapshotHtml: issuedHtml,

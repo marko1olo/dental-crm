@@ -97,7 +97,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/bots/configs",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => getBotConfigsHandler(request, reply),
+		handler: async (ctx) => getBotConfigsHandler(ctx),
 	});
 
 	/**
@@ -109,14 +109,14 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/messengers/overview",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => getMessengersOverviewHandler(request, reply),
+		handler: async (ctx) => getMessengersOverviewHandler(ctx),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/bots/overview",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => getMessengersOverviewHandler(request, reply),
+		handler: async (ctx) => getMessengersOverviewHandler(ctx),
 	});
 
 	/**
@@ -128,7 +128,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/messengers/test-connection",
 		permission: "communications.write",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleTestConnection(request, reply),
+		handler: async (ctx) => handleTestConnection(ctx),
 	});
 
 	/**
@@ -140,7 +140,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/bots/configs",
 		permission: "communications.write",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => saveBotConfigHandler(request, reply),
+		handler: async (ctx) => saveBotConfigHandler(ctx),
 	});
 
 	/**
@@ -152,7 +152,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/bots/:botId/status",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => getBotStatusHandler(request, reply),
+		handler: async (ctx) => getBotStatusHandler(ctx),
 	});
 
 	/**
@@ -164,7 +164,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/bots/metrics",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => getEngineMetricsHandler(request, reply),
+		handler: async (ctx) => getEngineMetricsHandler(ctx),
 	});
 
 	/**
@@ -176,7 +176,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/bots/:botId/export-source",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => exportZipHandler(request, reply),
+		handler: async (ctx) => exportZipHandler(ctx),
 	});
 
 	defineStreamRoute(app, {
@@ -184,7 +184,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 		path: "/api/bots/:botId/export-zip",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => exportZipHandler(request, reply),
+		handler: async (ctx) => exportZipHandler(ctx),
 	});
 
 	/**

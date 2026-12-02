@@ -3,9 +3,7 @@ import {
 	isValidUuid,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import type { TenantTxRunner, VerifiedPrincipal } from "../../core/routeFactories.js";
 import {
 	VisitWorkOrderError,
 	VisitWorkOrderService,
@@ -16,17 +14,17 @@ const UUID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function handleApplyPlanItemsToVisit(
+	principal: VerifiedPrincipal | null,
+	organizationId: string,
+	runWriteTx: TenantTxRunner,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
-	const context = await requireClinicalMutationContext(
-		request,
-		reply,
-		"visit work order apply plan items",
-	);
-	if (!context) return;
-
-	const { visitId } = request.params as { visitId: string };
+	const rawVisitId =
+		typeof request.params === "object" && request.params !== null
+			? Reflect.get(request.params, "visitId")
+			: undefined;
+	const visitId = typeof rawVisitId === "string" ? rawVisitId : "";
 	if (!visitId || !UUID_PATTERN.test(visitId.trim())) {
 		reply.code(400);
 		return {
@@ -58,14 +56,13 @@ export async function handleApplyPlanItemsToVisit(
 	}
 
 	try {
-		const identity = getRequestIdentity(request);
-		const result = await withTenantWriteCtx(context.organizationId, () =>
+		const result = await runWriteTx(() =>
 			VisitWorkOrderService.applyPlanItemsToVisit({
-				organizationId: context.organizationId,
+				organizationId,
 				visitId,
 				planId: parsed.data.planId,
 				itemIds: parsed.data.itemIds,
-				actorUserId: identity.userId ?? null,
+				actorUserId: principal?.userId ?? null,
 			}),
 		);
 

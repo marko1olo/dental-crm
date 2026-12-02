@@ -1,18 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireClinicalMutationAccess,
-	resolveOrganizationId,
-	unguardedBypassAllowed,
-} from "../../../accessGuard.js";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import type { TenantDb } from "../../../db/client.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
 import { visits } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
+import { unguardedBypassAllowed } from "../../../security/bypass.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { DiarySigningError } from "../../../services/clinical/DiarySigningCeremonyService.js";
-import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import {
 	DIARY_CLINIC_UNKNOWN_SAVE_MESSAGE,
 	DIARY_SIGNING_ROLE_MESSAGE,
@@ -151,64 +144,4 @@ export function registerDiaryUpsertRoute(app: FastifyInstance): void {
 			return await runDiaryUpsertCore({ tx, orgId, userId, data, reply });
 		},
 	});
-}
-
-export async function handleDiaryUpsertPost(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-	const idempotencyKey = extractIdempotencyKey(req) ?? undefined;
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
-	if (!(await requireClinicalMutationAccess(req, reply, "write diary"))) return;
-
-	const orgId = await resolveOrganizationId(req);
-	if (!orgId) return reply.code(403).send({ error: "OrgRequired", message: DIARY_CLINIC_UNKNOWN_SAVE_MESSAGE });
-
-	const identity = getRequestIdentity(req);
-	if (!identity.verified) {
-		return reply.code(401).send({
-			error: "UnverifiedOrganizationCannotMutate",
-			message:
-				"Заголовок x-organization-id не подтверждён подписанным токеном клиники.",
-		});
-	}
-	const staffRole = identity.role ?? req.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
-	if (!evalAccess.hasClinicalAccess && !unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS")) {
-		return reply.code(403).send({
-			error: "PermissionDenied",
-			permission: "clinical.diary.write",
-			role: staffRole,
-			message: `Отказ в записи дневника приёма: ${evalAccess.reason}. Набранный текст остаётся в форме, не закрывайте окно приёма.`,
-		});
-	}
-
-	const parsedUpsert = diaryUpsertSchema.safeParse(req.body);
-	if (!parsedUpsert.success) {
-		return reply.code(400).send({
-			error: "ValidationError",
-			message: "Проверьте поля дневника приёма. Нужны корректные visitId и patientId (UUID).",
-		});
-	}
-	const data = parsedUpsert.data;
-	const userId: string | null = identity.userId ?? req.user?.id ?? null;
-	const role: string = identity.role ?? req.user?.role ?? "assistant";
-	data.organizationId = orgId;
-
-	if (data.status === "signed" && !isDoctorOrClinicalSigner(role)) {
-		return reply.code(403).send({ error: "OnlyDoctorsCanSign", message: DIARY_SIGNING_ROLE_MESSAGE });
-	}
-
-	try {
-		const payload = await withTenantWriteCtx(orgId, (tx) =>
-			runDiaryUpsertCore({ tx, orgId, userId, data, reply }),
-		);
-		if (payload && !reply.sent) {
-			return reply.send(payload);
-		}
-	} catch (err) {
-		if (!handleDiarySigningErrorReply(err, reply)) {
-			throw err;
-		}
-	}
 }

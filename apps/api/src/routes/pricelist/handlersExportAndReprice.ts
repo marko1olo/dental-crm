@@ -6,15 +6,11 @@ import {
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import {
 	batchRepriceServicesInDb,
 	getServiceCatalogBatchForOrganization,
 	ServiceCatalogStorageDisabledError,
 } from "../../db/pricelistQuery.js";
+import { requireOrganizationId } from "../../security/identity.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { formatPricelistCsvHeader, formatPricelistCsvRow } from "./spreadsheetImport.js";
 import {
@@ -27,11 +23,9 @@ const PRICELIST_EXPORT_BATCH_SIZE = 500;
 export async function handleExportPricelist(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalReadAccess(request, reply, "pricelist export"))) {
-		return;
-	}
-	const orgId = await requireResolvedOrganizationId(request, reply, "pricelist export");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const queryParse = pricelistExportQuerySchema.safeParse(request.query ?? {});
@@ -101,11 +95,9 @@ export async function handleExportPricelist(
 export async function handleBatchReprice(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	resolvedOrgId?: string,
 ) {
-	if (!(await requireClinicalMutationAccess(request, reply, "pricelist batch reprice"))) {
-		return;
-	}
-	const orgId = await requireResolvedOrganizationId(request, reply, "pricelist batch reprice");
+	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
 	const parseResult = batchRepriceBodySchema.safeParse(request.body ?? {});

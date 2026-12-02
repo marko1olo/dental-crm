@@ -5,7 +5,8 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import {
 	handleDeletePso,
 	handleGetPso,
@@ -29,33 +30,37 @@ const sanpinMutationSchema = {
 
 export function registerSanpinPsoRoutes(app: FastifyInstance) {
 	// 1. Журнал предстерилизационной очистки
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/pso",
-		permission: "public",
-		handler: async ({ request, reply }) => handleGetPso(request, reply),
+		permission: "inventory.read",
+		authOptions: SANPIN_AUTH_OPTIONS,
+		handler: ({ tx, organizationId }) => handleGetPso({ tx, organizationId }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/pso",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostPso(request, reply),
+		handler: handlePostPso,
 	});
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/registers/pso/:id",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handleDeletePso(request, reply),
+		handler: handleDeletePso,
 	});
 
 	// 2. Пакетная фиксация нормы (азопирам + фенолфталеин)
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/registers/pso/quick-norm",
-		permission: "public",
+		permission: "inventory.write",
+		authOptions: SANPIN_AUTH_OPTIONS,
 		schema: sanpinMutationSchema,
-		handler: async ({ request, reply }) => handlePostPsoQuickNorm(request, reply),
+		handler: handlePostPsoQuickNorm,
 	});
 }

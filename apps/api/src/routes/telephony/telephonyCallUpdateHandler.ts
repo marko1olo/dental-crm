@@ -7,9 +7,10 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
+import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { UUID_REGEX } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { telephonyCallUpdateBodySchema } from "./types.js";
@@ -46,11 +47,20 @@ export async function telephonyCallUpdateHandler(
 		Body: UpdateCallNoteBody;
 	}>,
 	reply: FastifyReply,
+	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
 	const rawOrgId = request.params.organizationId;
-	const context = await requireClinicalMutationContext(request, reply, "update call note");
-	if (!context) return;
-	const resolvedOrgId = context.organizationId;
+	let resolvedOrgId = ctx?.organizationId;
+	if (!resolvedOrgId) {
+		const verified = await requireVerifiedPrincipal(
+			request,
+			reply,
+			{ anyOf: ["communications.write", "schedule.write"] },
+			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		);
+		if (!verified) return;
+		resolvedOrgId = verified.organizationId;
+	}
 	if (rawOrgId && rawOrgId !== resolvedOrgId) {
 		return reply.status(403).send({
 			error: "OrganizationMismatch",
@@ -84,7 +94,9 @@ export async function telephonyCallUpdateHandler(
 		});
 	}
 
-	const updatedCall = await withTenantCtx(orgId, async (tx) => {
+	const runInWriteTx = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+		ctx?.tx ? fn(ctx.tx) : withTenantWriteCtx(orgId, fn);
+	const updatedCall = await runInWriteTx(async (tx) => {
 		if (UUID_REGEX.test(callId)) {
 			const existing = await tx
 				.select({

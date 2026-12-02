@@ -8,10 +8,8 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
 import { recordAuditEvent } from "../../audit.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	readIssuedDocumentSnapshot,
 	writeStampedDocumentSnapshot,
@@ -134,16 +132,13 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/:id/sign-ukep",
-		permission: "public",
+		permission: { anyOf: ["clinical.write", "patients.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		schema: ukepSignMutationSchema,
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"document ukep signature",
-			);
-			if (!orgId) return reply;
-
+		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			const parsedParams = documentUkepSignParamsSchema.safeParse(request.params);
 			const parsedBody = documentUkepSignBodySchema.safeParse(request.body);
 			if (!parsedParams.success || !parsedBody.success) {
@@ -157,7 +152,7 @@ export async function register(app: FastifyInstance) {
 			const { pkcs7Signature } = parsedBody.data;
 
 			try {
-				const [doc] = await withTenantReadCtx(orgId, (tx) =>
+				const [doc] = await runReadTx((tx) =>
 					tx
 						.select({
 							id: generatedDocuments.id,
@@ -189,7 +184,7 @@ export async function register(app: FastifyInstance) {
 				}
 
 				const identity = getRequestIdentity(request);
-				const staffRole = identity.role ?? request.user?.role ?? null;
+				const staffRole = principal?.role ?? identity.role ?? request.user?.role ?? null;
 				const evalAccess = evaluateClinicalAccess(staffRole, {
 					clinicalRole: identity.clinicalRole ?? null,
 					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
@@ -245,7 +240,7 @@ export async function register(app: FastifyInstance) {
 					});
 				}
 
-				const [replayed] = await withTenantReadCtx(orgId, (tx) =>
+				const [replayed] = await runReadTx((tx) =>
 					tx
 						.select({ id: generatedDocuments.id })
 						.from(generatedDocuments)
@@ -307,7 +302,7 @@ export async function register(app: FastifyInstance) {
 					? new Date(parsedBody.data.signedAt)
 					: now;
 
-				const signResult = await withTenantWriteCtx(orgId, async (tx) => {
+				const signResult = await runWriteTx(async (tx) => {
 					const updated = await tx
 						.update(generatedDocuments)
 						.set({

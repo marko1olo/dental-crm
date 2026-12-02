@@ -1,19 +1,20 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess, resolveOrganizationId } from "../../../accessGuard.js";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import type { StreamRouteContext } from "../../../core/routeFactories.js";
 import { users, visitDiaries, visitDiaryRevisions } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import {
-	DIARY_CLINIC_UNKNOWN_REVISIONS_MESSAGE,
 	DIARY_NOT_FOUND_REVISIONS_MESSAGE,
 	diaryIdParamsSchema,
 } from "../types.js";
 
-export async function handleDiaryRevisionsGet(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-	if (!(await requireClinicalReadAccess(req, reply, "read diary revisions"))) return;
+export async function handleDiaryRevisionsGet({
+	organizationId: orgId,
+	principal,
+	request: req,
+	reply,
+	runReadTx,
+}: StreamRouteContext): Promise<void> {
 	const parsedIdParams = diaryIdParamsSchema.safeParse(req.params);
 	if (!parsedIdParams.success) {
 		return reply.code(400).send({
@@ -22,16 +23,8 @@ export async function handleDiaryRevisionsGet(req: FastifyRequest, reply: Fastif
 		});
 	}
 	const { id } = parsedIdParams.data;
-	const orgId = await resolveOrganizationId(req);
-	if (!orgId) {
-		return reply.code(403).send({
-			error: "OrgRequired",
-			message: DIARY_CLINIC_UNKNOWN_REVISIONS_MESSAGE,
-		});
-	}
 
-	const identity = getRequestIdentity(req);
-	const staffRole = identity.role ?? req.user?.role ?? null;
+	const staffRole = principal.role ?? null;
 	if (staffRole) {
 		const evalAccess = evaluateClinicalAccess(staffRole);
 		if (!evalAccess.hasClinicalAccess) {
@@ -44,7 +37,7 @@ export async function handleDiaryRevisionsGet(req: FastifyRequest, reply: Fastif
 		}
 	}
 
-	const [diary] = await withTenantReadCtx(orgId, (tx) =>
+	const [diary] = await runReadTx((tx) =>
 		tx
 			.select({
 				id: visitDiaries.id,
@@ -69,7 +62,7 @@ export async function handleDiaryRevisionsGet(req: FastifyRequest, reply: Fastif
 		diagnosis: diary.diagnosisIcd10 ?? "Ревизии дневника приёма",
 	});
 
-	const { revisions, reviserRows } = await withTenantReadCtx(orgId, async (tx) => {
+	const { revisions, reviserRows } = await runReadTx(async (tx) => {
 		const revRows = await tx
 			.select()
 			.from(visitDiaryRevisions)

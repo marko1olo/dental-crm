@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	DEMO_SHOWCASE_ORG_ID,
@@ -8,50 +8,53 @@ import {
 	patchLeadStageSchema,
 } from "@dental/shared";
 import {
-	isDemoShowcaseMode,
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
-import {
 	extractIdempotencyKey,
 	isValidUuid,
 } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	crmLeads,
 	crmLeadStageHistory,
 	patients,
 } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import { isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode } from "../../security/bypass.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
 	DEMO_SHOWCASE_SEED_LEADS,
 	leadSchema,
 	patchLeadStatusSchema,
+	serializeLeadRow,
 } from "./types.js";
 import { registerLeadCrudRoutes } from "./leadCrudRoutes.js";
 
-export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise<void> {
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/leads",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				req,
-				reply,
-				"leads read",
-			);
-			if (!organizationId) return;
+const LEAD_READ_PERMISSION = {
+	anyOf: ["patients.read", "schedule.read", "communications.read"],
+} as const;
+const LEAD_WRITE_PERMISSION = {
+	anyOf: ["patients.write", "schedule.write"],
+} as const;
+const LEAD_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+};
+const LEAD_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	allowAdminSecretBypass: true,
+};
 
-			let leads = await withTenantReadCtx(organizationId, (tx) =>
-				tx
-					.select()
-					.from(crmLeads)
-					.where(eq(crmLeads.organizationId, organizationId))
-					.orderBy(desc(crmLeads.createdAt)),
-			);
+export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise<void> {
+	defineTenantQuery(app, {
+		path: "/api/leads",
+		permission: LEAD_READ_PERMISSION,
+		authOptions: LEAD_READ_AUTH,
+		handler: async ({ organizationId, tx }) => {
+			let leads = await tx
+				.select()
+				.from(crmLeads)
+				.where(eq(crmLeads.organizationId, organizationId))
+				.orderBy(desc(crmLeads.createdAt));
 
 			if (
 				leads.length === 0 &&
@@ -96,21 +99,19 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 			const patientMap = new Map<string, { id: string; fullName: string }>();
 			if (phoneList.length > 0) {
 				const uniquePhones = Array.from(new Set(phoneList));
-				const matchedPatients = await withTenantReadCtx(organizationId, (tx) =>
-					tx
-						.select({
-							id: patients.id,
-							fullName: patients.fullName,
-							phone: patients.phone,
-						})
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, organizationId),
-								inArray(patients.phone, uniquePhones),
-							),
+				const matchedPatients = await tx
+					.select({
+						id: patients.id,
+						fullName: patients.fullName,
+						phone: patients.phone,
+					})
+					.from(patients)
+					.where(
+						and(
+							eq(patients.organizationId, organizationId),
+							inArray(patients.phone, uniquePhones),
 						),
-				);
+					);
 
 				for (const p of matchedPatients) {
 					if (p.phone) {
@@ -131,27 +132,22 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 					? normalizePhone(lead.phone) ?? lead.phone.trim()
 					: null;
 				const existingPatient = clean ? patientMap.get(clean) ?? null : null;
-				return {
+				return serializeLeadRow({
 					...lead,
 					...(freshDemoStageIso ? { stageEnteredAt: freshDemoStageIso } : {}),
 					existingPatient,
-				};
+				});
 			});
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/leads",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				req,
-				reply,
-				"lead create",
-			);
-			if (!organizationId) return;
-
+		permission: LEAD_WRITE_PERMISSION,
+		authOptions: LEAD_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ tx, principal, organizationId, request: req, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(req);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -168,10 +164,9 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 				});
 			}
 			const data = parsed.data;
-			const identity = getRequestIdentity(req);
 			const changedByUserId =
-				identity?.userId && z.string().uuid().safeParse(identity.userId).success
-					? identity.userId
+				principal.userId && z.string().uuid().safeParse(principal.userId).success
+					? principal.userId
 					: null;
 			const now = new Date();
 
@@ -179,69 +174,70 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 				? normalizePhone(data.phone) ?? data.phone.trim()
 				: null;
 
-			const { lead, existingPatient } = await withTenantWriteCtx(organizationId, async (tx) => {
-				const insertValues: typeof crmLeads.$inferInsert = {
+			const insertValues: typeof crmLeads.$inferInsert = {
+				organizationId,
+				name: data.name,
+				patientName: data.patientName,
+				patientId: data.patientId,
+				phone: cleanPhone,
+				source: data.source,
+				expectedRevenue: data.expectedRevenue,
+				expectedRevenueKopecks: data.expectedRevenue
+					? BigInt(parseKopecks(data.expectedRevenue))
+					: null,
+				notes: data.notes,
+				dropReason: data.dropReason ?? data.reason ?? null,
+				assignedDoctorId: data.assignedDoctorId,
+				priority: data.priority || "normal",
+				clinicalTags: data.clinicalTags ?? [],
+				audioRecordUrl: data.audioRecordUrl,
+				transcriptionSnippet: data.transcriptionSnippet,
+				metadata: data.metadata ?? null,
+				stageEnteredAt: now,
+				status: "new",
+			};
+			const [created] = await tx
+				.insert(crmLeads)
+				.values(insertValues)
+				.returning();
+
+			if (created) {
+				await tx.insert(crmLeadStageHistory).values({
 					organizationId,
-					name: data.name,
-					patientName: data.patientName,
-					patientId: data.patientId,
-					phone: cleanPhone,
-					source: data.source,
-					expectedRevenue: data.expectedRevenue,
-					expectedRevenueKopecks: data.expectedRevenue
-						? BigInt(parseKopecks(data.expectedRevenue))
-						: null,
-					notes: data.notes,
-					dropReason: data.dropReason ?? data.reason ?? null,
-					assignedDoctorId: data.assignedDoctorId,
-					priority: data.priority || "normal",
-					clinicalTags: data.clinicalTags ?? [],
-					audioRecordUrl: data.audioRecordUrl,
-					transcriptionSnippet: data.transcriptionSnippet,
-					metadata: data.metadata ?? null,
-					stageEnteredAt: now,
-					status: "new",
-				};
-				const [created] = await tx
-					.insert(crmLeads)
-					.values(insertValues)
-					.returning();
+					leadId: created.id,
+					fromStage: null,
+					toStage: created.status || "new",
+					changedByUserId,
+					durationSeconds: 0,
+					createdAt: now,
+				});
+			}
 
-				if (created) {
-					await tx.insert(crmLeadStageHistory).values({
-						organizationId,
-						leadId: created.id,
-						fromStage: null,
-						toStage: created.status || "new",
-						changedByUserId,
-						durationSeconds: 0,
-						createdAt: now,
-					});
-				}
+			let matchedPatient: { id: string; fullName: string } | null = null;
+			if (cleanPhone) {
+				const [matched] = await tx
+					.select({ id: patients.id, fullName: patients.fullName })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.organizationId, organizationId),
+							eq(patients.phone, cleanPhone),
+						),
+					)
+					.limit(1);
+				if (matched) matchedPatient = matched;
+			}
 
-				let matchedPatient: { id: string; fullName: string } | null = null;
-				if (cleanPhone) {
-					const [matched] = await tx
-						.select({ id: patients.id, fullName: patients.fullName })
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, organizationId),
-								eq(patients.phone, cleanPhone),
-							),
-						)
-						.limit(1);
-					if (matched) matchedPatient = matched;
-				}
-
-				return { lead: created, existingPatient: matchedPatient };
+			const leadWithPatient = serializeLeadRow({
+				...created,
+				existingPatient: matchedPatient,
 			});
 
-			const leadWithPatient = { ...lead, existingPatient };
-
-			wsBroker.broadcastToOrganization(organizationId, {
-				type: "LEAD_CREATED",
-				payload: leadWithPatient,
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "LEAD_CREATED",
+					payload: leadWithPatient,
+				});
 			});
 			if (idempotencyKey) {
 				reply.header("Idempotency-Key", idempotencyKey);
@@ -251,7 +247,8 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 	});
 
 	async function executeLeadStageTransition(params: {
-		req: FastifyRequest;
+		tx: TenantDb;
+		userId: string | null;
 		reply: FastifyReply;
 		organizationId: string;
 		id: string;
@@ -264,7 +261,8 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 		assignedDoctorId?: string | null | undefined;
 	}) {
 		const {
-			req,
+			tx,
+			userId,
 			reply,
 			organizationId,
 			id,
@@ -277,97 +275,91 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 			assignedDoctorId,
 		} = params;
 
-		const identity = getRequestIdentity(req);
-		const changedByUserId =
-			identity?.userId && isValidUuid(identity.userId) ? identity.userId : null;
+		const changedByUserId = userId && isValidUuid(userId) ? userId : null;
 		const now = new Date();
 
-		const result = await withTenantWriteCtx(organizationId, async (tx) => {
-			const [lead] = await tx
-				.select()
-				.from(crmLeads)
-				.where(
-					and(eq(crmLeads.id, id), eq(crmLeads.organizationId, organizationId)),
-				)
-				.for("update")
-				.limit(1);
+		const [lead] = await tx
+			.select()
+			.from(crmLeads)
+			.where(
+				and(eq(crmLeads.id, id), eq(crmLeads.organizationId, organizationId)),
+			)
+			.for("update")
+			.limit(1);
 
-			if (!lead) {
-				return { notFound: true as const };
-			}
-
-			const fromStage = lead.status;
-			const stageStart = lead.stageEnteredAt || lead.createdAt;
-			const durationSeconds = Math.max(
-				0,
-				Math.floor((now.getTime() - stageStart.getTime()) / 1000),
-			);
-
-			await tx.insert(crmLeadStageHistory).values({
-				organizationId,
-				leadId: lead.id,
-				fromStage,
-				toStage,
-				changedByUserId,
-				durationSeconds,
-				createdAt: now,
-			});
-
-			const updateFields: Partial<typeof crmLeads.$inferInsert> = {
-				status: toStage,
-				stageEnteredAt: now,
-			};
-			if (notes !== undefined) updateFields.notes = notes;
-			if (toStage === "trash" && dropReason) {
-				updateFields.dropReason = dropReason;
-			}
-			if (priority !== undefined) updateFields.priority = priority;
-			if (clinicalTags !== undefined) updateFields.clinicalTags = clinicalTags;
-			if (assignedDoctorId !== undefined) {
-				updateFields.assignedDoctorId = assignedDoctorId;
-			}
-
-			const [updated] = await tx
-				.update(crmLeads)
-				.set(updateFields)
-				.where(
-					and(eq(crmLeads.id, id), eq(crmLeads.organizationId, organizationId)),
-				)
-				.returning();
-
-			return { lead: updated };
-		});
-
-		if ("notFound" in result) {
+		if (!lead) {
 			return reply
 				.code(404)
 				.send({ error: "LeadNotFound", message: "Обращение не найдено." });
 		}
 
-		wsBroker.broadcastToOrganization(organizationId, {
-			type: "LEAD_UPDATED",
-			payload: result.lead,
+		const fromStage = lead.status;
+		const stageStart = lead.stageEnteredAt || lead.createdAt;
+		const durationSeconds = Math.max(
+			0,
+			Math.floor((now.getTime() - stageStart.getTime()) / 1000),
+		);
+
+		await tx.insert(crmLeadStageHistory).values({
+			organizationId,
+			leadId: lead.id,
+			fromStage,
+			toStage,
+			changedByUserId,
+			durationSeconds,
+			createdAt: now,
+		});
+
+		const updateFields: Partial<typeof crmLeads.$inferInsert> = {
+			status: toStage,
+			stageEnteredAt: now,
+		};
+		if (notes !== undefined) updateFields.notes = notes;
+		if (toStage === "trash" && dropReason) {
+			updateFields.dropReason = dropReason;
+		}
+		if (priority !== undefined) updateFields.priority = priority;
+		if (clinicalTags !== undefined) updateFields.clinicalTags = clinicalTags;
+		if (assignedDoctorId !== undefined) {
+			updateFields.assignedDoctorId = assignedDoctorId;
+		}
+
+		const [updated] = await tx
+			.update(crmLeads)
+			.set(updateFields)
+			.where(
+				and(eq(crmLeads.id, id), eq(crmLeads.organizationId, organizationId)),
+			)
+			.returning();
+
+		if (!updated) {
+			return reply
+				.code(404)
+				.send({ error: "LeadNotFound", message: "Обращение не найдено." });
+		}
+		const serializedUpdated = serializeLeadRow(updated);
+
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(organizationId, {
+				type: "LEAD_UPDATED",
+				payload: serializedUpdated,
+			});
 		});
 
 		if (idempotencyKey) {
 			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
-		return result.lead;
+		return serializedUpdated;
 	}
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/leads/:id/stage",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				req,
-				reply,
-				"lead stage update",
-			);
-			if (!organizationId) return;
-
+		permission: LEAD_WRITE_PERMISSION,
+		authOptions: LEAD_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ tx, principal, organizationId, request: req, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(req);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -396,7 +388,8 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 				parsed.data;
 
 			return await executeLeadStageTransition({
-				req,
+				tx,
+				userId: principal.userId ?? null,
 				reply,
 				organizationId,
 				id,
@@ -411,18 +404,11 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 		},
 	});
 
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/leads/:id/stage-history",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				req,
-				reply,
-				"lead stage history read",
-			);
-			if (!organizationId) return;
-
+		permission: LEAD_READ_PERMISSION,
+		authOptions: LEAD_READ_AUTH,
+		handler: async ({ organizationId, tx, request: req, reply }) => {
 			const paramsParsed = z.object({ id: z.string().uuid() }).strict().safeParse(req.params ?? {});
 			if (!paramsParsed.success) {
 				return reply.code(400).send({
@@ -431,35 +417,26 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 				});
 			}
 			const { id } = paramsParsed.data;
-			const history = await withTenantReadCtx(organizationId, (tx) =>
-				tx
-					.select()
-					.from(crmLeadStageHistory)
-					.where(
-						and(
-							eq(crmLeadStageHistory.organizationId, organizationId),
-							eq(crmLeadStageHistory.leadId, id),
-						),
-					)
-					.orderBy(desc(crmLeadStageHistory.createdAt)),
-			);
-
-			return history;
+			return await tx
+				.select()
+				.from(crmLeadStageHistory)
+				.where(
+					and(
+						eq(crmLeadStageHistory.organizationId, organizationId),
+						eq(crmLeadStageHistory.leadId, id),
+					),
+				)
+				.orderBy(desc(crmLeadStageHistory.createdAt));
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/leads/:id/status",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				req,
-				reply,
-				"lead status update",
-			);
-			if (!organizationId) return;
-
+		permission: LEAD_WRITE_PERMISSION,
+		authOptions: LEAD_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ tx, principal, organizationId, request: req, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(req);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -485,7 +462,8 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 			}
 			const { status, dropReason, reason } = statusParsed.data;
 			return await executeLeadStageTransition({
-				req,
+				tx,
+				userId: principal.userId ?? null,
 				reply,
 				organizationId,
 				id,

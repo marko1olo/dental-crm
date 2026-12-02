@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { requireAuthTokenSecret } from "../../accessGuard.js";
 import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { organizations, patients, portalOtpCodes, portalRevokedTokens } from "../../db/schema.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	resolveChannelCredentials,
 	sendThroughChannel,
@@ -254,7 +254,7 @@ export async function extractPortalPatient(
 	if (revokedPortalTokens.has(token) || revokedPortalTokenHashes.has(hashPortalToken(token))) {
 		return null;
 	}
-	const payload = verifyToken(token, requireAuthTokenSecret());
+	const payload = verifyToken(token, authTokenSecret());
 	if (
 		!payload ||
 		payload.kind !== PORTAL_TOKEN_KIND ||

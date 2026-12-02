@@ -2,24 +2,38 @@ import { nonNegativeMoneyRubSchema } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	getActivePriceFreezeToken,
 	issuePriceFreezeToken,
 	setPlanDiscountMode,
 } from "../../db/priceFreezeTokensQuery.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import { treatmentPlans } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { ensurePatientInOrganization } from "./planHelpers.js";
 import { UUID_SHAPE } from "./types.js";
 
-interface CustomHttpError {
-	statusCode?: number;
-	message?: string;
+const PRICE_FREEZE_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+function readHttpError(err: unknown): { statusCode?: number; message?: string } {
+	if (typeof err !== "object" || err === null) return {};
+	const statusCode = Reflect.get(err, "statusCode");
+	const message = Reflect.get(err, "message");
+	return {
+		...(typeof statusCode === "number" ? { statusCode } : {}),
+		...(typeof message === "string" ? { message } : {}),
+	};
+}
+
+function readParam(rawParams: unknown, key: string): string {
+	if (typeof rawParams !== "object" || rawParams === null) return "";
+	const val = Reflect.get(rawParams, key);
+	return typeof val === "string" ? val : "";
 }
 
 const priceFreezeBodySchema = z
@@ -46,16 +60,17 @@ const discountModeBodySchema = z
 	})
 	.strict();
 
-function resolveStaffRole(request: FastifyRequest): string | null {
-	const identity = getRequestIdentity(request);
-	if (identity.role) return identity.role;
+function resolveStaffRole(
+	principalRole: string | null | undefined,
+	request: FastifyRequest,
+): string | null {
+	if (principalRole) return principalRole;
 	if (
 		"user" in request &&
 		typeof request.user === "object" &&
-		request.user !== null &&
-		"role" in request.user
+		request.user !== null
 	) {
-		const role = (request.user as { role?: unknown }).role;
+		const role = Reflect.get(request.user, "role");
 		return typeof role === "string" ? role : null;
 	}
 	return null;
@@ -79,17 +94,10 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 		defineStreamRoute(app, {
 			method: "POST",
 			path: freezeUrl,
-			permission: "public",
-			handler: async ({ request, reply }) => {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"issue price freeze token",
-				);
-				if (!organizationId) return reply;
-
-				const identity = getRequestIdentity(request);
-				const staffRole = resolveStaffRole(request);
+			permission: "clinical.write",
+			authOptions: PRICE_FREEZE_AUTH,
+			handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+				const staffRole = resolveStaffRole(principal?.role, request);
 				const evalAccess = evaluateClinicalAccess(staffRole);
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
@@ -100,15 +108,8 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 					});
 				}
 
-				const rawParams = request.params;
-				const patientId =
-					typeof rawParams === "object" && rawParams !== null && "patientId" in rawParams && typeof rawParams.patientId === "string"
-						? rawParams.patientId
-						: "";
-				const planId =
-					typeof rawParams === "object" && rawParams !== null && "planId" in rawParams && typeof rawParams.planId === "string"
-						? rawParams.planId
-						: "";
+				const patientId = readParam(request.params, "patientId");
+				const planId = readParam(request.params, "planId");
 				if (!UUID_SHAPE.test(patientId) || !UUID_SHAPE.test(planId)) {
 					return reply.code(400).send({ error: "InvalidRequestParameters" });
 				}
@@ -122,9 +123,10 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 					});
 				}
 				const body = parsedBody.data;
+				const actorUserId = principal?.userId ?? undefined;
 
 				try {
-					const txResult = await withTenantWriteCtx(organizationId, async (tx) => {
+					const txResult = await runWriteTx(async (tx) => {
 						if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 							return { kind: "patient_not_found" as const };
 						}
@@ -136,7 +138,7 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 							...(body.customValidityDays !== undefined
 								? { customValidityDays: body.customValidityDays }
 								: {}),
-							...(identity.userId ? { actorUserId: identity.userId } : {}),
+							...(actorUserId ? { actorUserId } : {}),
 							...(body.notes ? { notes: body.notes } : {}),
 						});
 						onTenantTxCommit(() => {
@@ -162,11 +164,8 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 
 					return reply.code(201).send({ success: true, ...result });
 				} catch (err: unknown) {
-					const httpErr =
-						typeof err === "object" && err !== null
-							? (err as CustomHttpError)
-							: undefined;
-					if (typeof httpErr?.statusCode === "number") {
+					const httpErr = readHttpError(err);
+					if (typeof httpErr.statusCode === "number") {
 						return reply.code(httpErr.statusCode).send({
 							error: "PriceFreezeError",
 							message: httpErr.message,
@@ -182,16 +181,10 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 		defineStreamRoute(app, {
 			method: "GET",
 			path: freezeUrl,
-			permission: "public",
-			handler: async ({ request, reply }) => {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"get price freeze status",
-				);
-				if (!organizationId) return reply;
-
-				const staffRole = resolveStaffRole(request);
+			permission: "clinical.read",
+			authOptions: PRICE_FREEZE_AUTH,
+			handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
+				const staffRole = resolveStaffRole(principal?.role, request);
 				const evalAccess = evaluateClinicalAccess(staffRole);
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
@@ -202,48 +195,38 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 					});
 				}
 
-				const rawParams = request.params;
-				const patientId =
-					typeof rawParams === "object" && rawParams !== null && "patientId" in rawParams && typeof rawParams.patientId === "string"
-						? rawParams.patientId
-						: "";
-				const planId =
-					typeof rawParams === "object" && rawParams !== null && "planId" in rawParams && typeof rawParams.planId === "string"
-						? rawParams.planId
-						: "";
+				const patientId = readParam(request.params, "patientId");
+				const planId = readParam(request.params, "planId");
 				if (!UUID_SHAPE.test(patientId) || !UUID_SHAPE.test(planId)) {
 					return reply.code(400).send({ error: "InvalidRequestParameters" });
 				}
 
-				const freezeState = await withTenantReadCtx(
-					organizationId,
-					async (tx) => {
-						if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-							return { kind: "patient_not_found" as const };
-						}
-						const [plan] = await tx
-							.select({ id: treatmentPlans.id })
-							.from(treatmentPlans)
-							.where(
-								and(
-									eq(treatmentPlans.id, planId),
-									eq(treatmentPlans.patientId, patientId),
-									eq(treatmentPlans.organizationId, organizationId),
-								),
-							)
-							.limit(1);
+				const freezeState = await runReadTx(async (tx) => {
+					if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
+						return { kind: "patient_not_found" as const };
+					}
+					const [plan] = await tx
+						.select({ id: treatmentPlans.id })
+						.from(treatmentPlans)
+						.where(
+							and(
+								eq(treatmentPlans.id, planId),
+								eq(treatmentPlans.patientId, patientId),
+								eq(treatmentPlans.organizationId, organizationId),
+							),
+						)
+						.limit(1);
 
-						if (!plan) return { kind: "plan_not_found" as const };
+					if (!plan) return { kind: "plan_not_found" as const };
 
-						const status = await getActivePriceFreezeToken(
-							tx,
-							organizationId,
-							planId,
-							patientId,
-						);
-						return { kind: "ok" as const, tokenStatus: status };
-					},
-				);
+					const status = await getActivePriceFreezeToken(
+						tx,
+						organizationId,
+						planId,
+						patientId,
+					);
+					return { kind: "ok" as const, tokenStatus: status };
+				});
 
 				if (freezeState.kind === "patient_not_found") {
 					return reply.code(404).send({ error: "PatientNotFound" });
@@ -269,17 +252,10 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 		defineStreamRoute(app, {
 			method: "POST",
 			path: discountUrl,
-			permission: "public",
-			handler: async ({ request, reply }) => {
-				const organizationId = await requireResolvedOrganizationId(
-					request,
-					reply,
-					"set plan discount mode",
-				);
-				if (!organizationId) return reply;
-
-				const identity = getRequestIdentity(request);
-				const staffRole = resolveStaffRole(request);
+			permission: "clinical.write",
+			authOptions: PRICE_FREEZE_AUTH,
+			handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+				const staffRole = resolveStaffRole(principal?.role, request);
 				const evalAccess = evaluateClinicalAccess(staffRole);
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
@@ -290,15 +266,8 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 					});
 				}
 
-				const rawParams = request.params;
-				const patientId =
-					typeof rawParams === "object" && rawParams !== null && "patientId" in rawParams && typeof rawParams.patientId === "string"
-						? rawParams.patientId
-						: "";
-				const planId =
-					typeof rawParams === "object" && rawParams !== null && "planId" in rawParams && typeof rawParams.planId === "string"
-						? rawParams.planId
-						: "";
+				const patientId = readParam(request.params, "patientId");
+				const planId = readParam(request.params, "planId");
 				if (!UUID_SHAPE.test(patientId) || !UUID_SHAPE.test(planId)) {
 					return reply.code(400).send({ error: "InvalidRequestParameters" });
 				}
@@ -313,9 +282,10 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 					});
 				}
 				const body = parsedBody.data;
+				const actorUserId = principal?.userId ?? undefined;
 
 				try {
-					const txOutcome = await withTenantWriteCtx(organizationId, async (tx) => {
+					const txOutcome = await runWriteTx(async (tx) => {
 						if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 							return { kind: "patient_not_found" as const };
 						}
@@ -330,7 +300,7 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 							...(body.planDiscountRub !== undefined
 								? { planDiscountRub: body.planDiscountRub }
 								: {}),
-							...(identity.userId ? { actorUserId: identity.userId } : {}),
+							...(actorUserId ? { actorUserId } : {}),
 						});
 						onTenantTxCommit(() => {
 							wsBroker.broadcastToOrganization(organizationId, {
@@ -356,11 +326,8 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 
 					return reply.send(result);
 				} catch (err: unknown) {
-					const httpErr =
-						typeof err === "object" && err !== null
-							? (err as CustomHttpError)
-							: undefined;
-					if (typeof httpErr?.statusCode === "number") {
+					const httpErr = readHttpError(err);
+					if (typeof httpErr.statusCode === "number") {
 						return reply.code(httpErr.statusCode).send({
 							error: "DiscountModeError",
 							message: httpErr.message,
