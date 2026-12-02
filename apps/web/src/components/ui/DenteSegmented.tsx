@@ -4,9 +4,11 @@ import "./uiPrimitives.css";
 export interface DenteSegmentedOption<T extends string> {
 	readonly value: T;
 	readonly label: string;
+	readonly shortLabel?: string | undefined;
 	readonly icon?: React.ReactNode | undefined;
 	readonly count?: number | undefined;
 	readonly disabled?: boolean | undefined;
+	readonly testId?: string | undefined;
 }
 
 export interface DenteSegmentedProps<T extends string> {
@@ -95,6 +97,7 @@ export function DenteSegmented<T extends string>({
 						aria-selected={isActive}
 						tabIndex={isActive ? 0 : -1}
 						disabled={opt.disabled}
+						data-testid={opt.testId}
 						onClick={() => {
 							if (!opt.disabled) onChange(opt.value);
 						}}
@@ -119,7 +122,14 @@ export function DenteSegmented<T extends string>({
 								{opt.icon}
 							</span>
 						) : null}
-						<span>{opt.label}</span>
+						{opt.shortLabel ? (
+							<>
+								<span className="hidden sm:inline">{opt.label}</span>
+								<span className="sm:hidden">{opt.shortLabel}</span>
+							</>
+						) : (
+							<span>{opt.label}</span>
+						)}
 						{opt.count !== undefined ? (
 							<span
 								className={[

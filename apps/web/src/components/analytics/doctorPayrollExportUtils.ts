@@ -44,10 +44,10 @@ export interface DoctorPayrollTotals {
 	readonly totalPayoutRub: number;
 	readonly totalPayoutKopecks: number;
 	readonly totalAppointmentsCompleted: number;
-	readonly totalAssistantPayoutRub?: number;
-	readonly totalAssistantPayoutKopecks?: number;
-	readonly totalClinicPayrollRub?: number;
-	readonly totalClinicPayrollKopecks?: number;
+	readonly totalAssistantPayoutRub?: number | undefined;
+	readonly totalAssistantPayoutKopecks?: number | undefined;
+	readonly totalClinicPayrollRub?: number | undefined;
+	readonly totalClinicPayrollKopecks?: number | undefined;
 }
 
 export interface AssistantPayrollItem {

@@ -1,5 +1,8 @@
 import type React from "react";
 import { Award } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteButton, DenteMoney } from "../../components/ui";
+import { useIsMobile } from "../../hooks/useIsMobile";
 
 export interface CashboxQuickCardProps {
 	readonly summaryAmount: number;
@@ -15,47 +18,65 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 	onOpenLoyaltyModal,
 	onOpenPaymentModal,
 }) => {
+	const isCompactScreen = useIsMobile(640);
+	const isMediumOrSmaller = useIsMobile(768);
+	const isZeroDue = summaryAmount <= 0;
+	const paymentCtaLabel = isZeroDue
+		? isCompactScreen
+			? "Внести аванс"
+			: "Внести аванс / Пробить чек"
+		: isCompactScreen
+			? "Оплатить и чек"
+			: "Принять оплату и выбить чек";
+
 	return (
-		<div className="payment-quick-card mb-4 p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-sm">
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+		<div className="payment-quick-card mb-3 sm:mb-4 p-3 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-sm">
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
 				<div className="min-w-0">
-					<div className="text-xs font-semibold text-[var(--muted)]">
-						Быстрый расчёт пациента
+					<div className="text-xs font-semibold text-[var(--ink-muted)]">Быстрый расчёт пациента</div>
+					<div className="my-0.5">
+						<DenteMoney kopecks={rublesToKopecks(summaryAmount)} size="hero" align="left" />
 					</div>
-					<div className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-[var(--ink)] my-0.5">
-						{summaryAmount.toLocaleString("ru-RU")} ₽
-					</div>
-					<div className="text-xs text-[var(--muted)] truncate">
+					<div className="text-xs text-[var(--ink-muted)] break-words">
 						{patientName ? (
-							<>Пациент: <strong className="text-[var(--ink)]">{patientName}</strong></>
+							isZeroDue ? (
+								<>
+									Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> · Долг 0 ₽ · Можно внести аванс на депозит
+								</>
+							) : (
+								<>
+									Пациент: <strong className="text-[var(--ink)]">{patientName}</strong>
+								</>
+							)
 						) : (
 							"Пациент не выбран — выберите карточку в картотеке"
 						)}
 					</div>
 				</div>
-				<div className="flex items-center gap-2 shrink-0 flex-nowrap">
-					<button
-						type="button"
+				<div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onOpenLoyaltyModal}
-						className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 sm:px-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+						clinicalAutonomy
+						className="whitespace-nowrap shrink-0"
 						data-testid="btn-open-cashbox-loyalty-modal"
 						title="Списание бонусов и сертификаты пациента"
+						leftIcon={<Award className="w-4 h-4 text-[var(--primary)]" />}
 					>
-						<Award size={16} className="text-[var(--primary)]" />
-						<span className="hidden md:inline">Бонусы и сертификаты</span>
-						<span className="md:hidden">Бонусы</span>
-					</button>
-					<button
-						type="button"
+						{isMediumOrSmaller ? "Бонусы" : "Бонусы и сертификаты"}
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
 						onClick={onOpenPaymentModal}
-						className="primary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-4 sm:px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs sm:text-sm whitespace-nowrap flex-1 sm:flex-initial justify-center flex items-center gap-2 cursor-pointer active:scale-[0.99] transition-all shadow-xs"
+						clinicalAutonomy
+						className="whitespace-nowrap flex-1 sm:flex-initial"
 						data-testid="btn-open-cashbox-payment-modal"
-						title="Принять оплату от пациента"
+						title={isZeroDue ? "Внести аванс на депозит или пробить чек" : "Принять оплату от пациента"}
 					>
-						<span className="sr-only">Принять оплату</span>
-						<span className="hidden sm:inline">Принять оплату и выбить чек</span>
-						<span className="sm:hidden">Оплатить и чек</span>
-					</button>
+						{paymentCtaLabel}
+					</DenteButton>
 				</div>
 			</div>
 		</div>

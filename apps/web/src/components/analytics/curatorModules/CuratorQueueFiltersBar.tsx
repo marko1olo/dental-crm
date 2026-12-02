@@ -1,5 +1,8 @@
 import React from "react";
 import { AlertTriangle, Search } from "lucide-react";
+import { DenteButton, DenteSegmented, DenteSelect } from "../../ui";
+
+export type CuratorSortBy = "priority" | "sum_desc" | "days_in_stage_desc" | "assigned_at_desc";
 
 export interface CuratorQueueFiltersBarProps {
 	readonly searchQuery: string;
@@ -8,9 +11,23 @@ export interface CuratorQueueFiltersBarProps {
 	readonly onSelectPriceRange: (r: "all" | "low" | "medium" | "high") => void;
 	readonly onlyAttentionFlags: boolean;
 	readonly onToggleAttentionFlags: () => void;
-	readonly sortBy: "priority" | "sum_desc" | "days_in_stage_desc" | "assigned_at_desc";
-	readonly onSortChange: (s: "priority" | "sum_desc" | "days_in_stage_desc" | "assigned_at_desc") => void;
+	readonly sortBy: CuratorSortBy;
+	readonly onSortChange: (s: CuratorSortBy) => void;
 }
+
+const PRICE_RANGE_OPTIONS = [
+	{ value: "all", label: "Все чеки" },
+	{ value: "low", label: "До 50 тыс." },
+	{ value: "medium", label: "50–150 тыс." },
+	{ value: "high", label: "От 150 тыс." },
+] as const;
+
+const SORT_OPTIONS = [
+	{ value: "priority", label: "По срочности" },
+	{ value: "sum_desc", label: "По сумме сметы" },
+	{ value: "days_in_stage_desc", label: "По дням без движения" },
+	{ value: "assigned_at_desc", label: "Сначала новые" },
+] as const;
 
 export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 	searchQuery,
@@ -35,50 +52,27 @@ export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 				/>
 			</div>
 
-			<div className="curator-filter-pills">
-				<button
-					type="button"
-					onClick={() => onSelectPriceRange("all")}
-					className={`curator-pill-btn ${selectedPriceRange === "all" ? "active" : ""}`}
-				>
-					Все чеки
-				</button>
-				<button
-					type="button"
-					onClick={() => onSelectPriceRange("low")}
-					className={`curator-pill-btn ${selectedPriceRange === "low" ? "active" : ""}`}
-				>
-					До 50к
-				</button>
-				<button
-					type="button"
-					onClick={() => onSelectPriceRange("medium")}
-					className={`curator-pill-btn ${selectedPriceRange === "medium" ? "active" : ""}`}
-				>
-					50k–150k
-				</button>
-				<button
-					type="button"
-					onClick={() => onSelectPriceRange("high")}
-					className={`curator-pill-btn ${selectedPriceRange === "high" ? "active" : ""}`}
-				>
-					VIP &gt; 150k
-				</button>
-			</div>
+			<DenteSegmented
+				options={[...PRICE_RANGE_OPTIONS]}
+				value={selectedPriceRange}
+				onChange={onSelectPriceRange}
+				size="sm"
+				ariaLabel="Фильтр по сумме плана лечения"
+			/>
 
-			<button
-				type="button"
+			<DenteButton
+				variant={onlyAttentionFlags ? "primary" : "secondary"}
+				size="sm"
 				onClick={onToggleAttentionFlags}
-				className={`curator-toggle-filter-btn ${onlyAttentionFlags ? "active" : ""}`}
+				clinicalAutonomy
+				leftIcon={<AlertTriangle className="w-3.5 h-3.5" />}
 			>
-				<AlertTriangle className="w-3.5 h-3.5" />
-				<span>Только требующие внимания</span>
-			</button>
+				Только требующие внимания
+			</DenteButton>
 
-			<select
+			<DenteSelect
 				value={sortBy}
-				onChange={(e) => {
-					const val = e.target.value;
+				onChange={(val) => {
 					if (
 						val === "priority" ||
 						val === "sum_desc" ||
@@ -88,13 +82,10 @@ export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 						onSortChange(val);
 					}
 				}}
-				className="curator-select-input min-h-[34px] px-2.5 py-1 text-xs"
-			>
-				<option value="priority">По срочности</option>
-				<option value="sum_desc">По сумме сметы</option>
-				<option value="days_in_stage_desc">По дням без движения</option>
-				<option value="assigned_at_desc">Сначала новые</option>
-			</select>
+				options={[...SORT_OPTIONS]}
+				ariaLabel="Сортировка очереди куратора"
+				className="min-w-[180px]"
+			/>
 		</div>
 	);
 };

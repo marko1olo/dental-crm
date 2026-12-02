@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -8,41 +10,56 @@ import {
 	writeFailureText,
 } from "./clipboardUtils";
 
+const clipboardItemSchema = z.object({
+	id: z.string(),
+	patientId: z.string().nullable(),
+	patientName: z.string(),
+	doctorId: z.string().nullable(),
+	doctorName: z.string(),
+	serviceTitle: z.string(),
+	durationMinutes: z.number(),
+	copiedAt: z.string(),
+});
+
 export async function fetchClipboardItems(
 	headers: Record<string, string>,
 ): Promise<{ items?: ClipboardItem[]; error?: string }> {
 	let response: Response;
 	try {
 		response = await fetch("/api/schedule/clipboard-items", { headers });
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[clipboardApi] Failed to fetch schedule clipboard items:", err);
 		return {
 			error:
 				"Сервер клиники не ответил. Проверьте, что программа клиники запущена и есть сеть.",
 		};
 	}
-	const payload = (await response.json().catch((err) => {
+	let rawPayload: unknown = null;
+	try {
+		rawPayload = await response.json();
+	} catch (err) {
 		logger.error("[Dente]", err);
 		showToast(
 			actionFailureToast(
 				"Ответ с буфером расписания не прочитан",
-				(err as { status?: number })?.status ?? null,
+				null,
 			),
 			"error",
 		);
-		return null;
-	})) as ClipboardItem[] | { message?: string } | null;
+	}
 
 	if (!response.ok) {
 		const msg =
-			payload && !Array.isArray(payload) && typeof payload.message === "string"
-				? payload.message
+			isPlainRecord(rawPayload) && typeof rawPayload.message === "string"
+				? rawPayload.message
 				: null;
 		return { error: loadFailureText(response.status, msg) };
 	}
-	if (!Array.isArray(payload)) {
+	const parsed = z.array(clipboardItemSchema).safeParse(rawPayload);
+	if (!parsed.success) {
 		return { error: "Сервер ответил, но списка буфера в ответе нет." };
 	}
-	return { items: payload };
+	return { items: parsed.data };
 }
 
 export async function deleteClipboardItem(
@@ -54,7 +71,8 @@ export async function deleteClipboardItem(
 			method: "DELETE",
 			headers: clipboardWriteHeaders(),
 		});
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[clipboardApi] Failed to delete schedule clipboard item:", err);
 		return { ok: false, error: "Сервер клиники не ответил. Запись в буфере не убрана." };
 	}
 	if (!response.ok) {
@@ -74,7 +92,8 @@ export async function pasteClipboardItem(
 			headers: clipboardWriteHeaders(),
 			body: JSON.stringify({ startsAt: startsAtIso }),
 		});
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[clipboardApi] Failed to paste schedule clipboard item:", err);
 		return {
 			ok: false,
 			error: "Сервер клиники не ответил. Приём из буфера не вставлен.",
@@ -86,16 +105,18 @@ export async function pasteClipboardItem(
 			error: await writeFailureText(response, "вставить приём из буфера"),
 		};
 	}
-	const dashboard = await response.json().catch((err) => {
+	let dashboard: unknown = null;
+	try {
+		dashboard = await response.json();
+	} catch (err) {
 		logger.error("[Dente]", err);
 		showToast(
 			actionFailureToast(
 				"Ответ после вставки приёма не прочитан",
-				(err as { status?: number })?.status ?? null,
+				null,
 			),
 			"error",
 		);
-		return null;
-	});
+	}
 	return { ok: true, dashboard };
 }

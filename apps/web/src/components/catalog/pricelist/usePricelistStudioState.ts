@@ -93,6 +93,21 @@ export interface UsePricelistStudioStateOptions {
 	readonly chiefDoctorName?: string | undefined;
 }
 
+function readStr(obj: object, key: string): string | undefined {
+	const val: unknown = Reflect.get(obj, key);
+	return typeof val === "string" && val.length > 0 ? val : undefined;
+}
+
+function readNum(obj: object, key: string): number | undefined {
+	const val: unknown = Reflect.get(obj, key);
+	return typeof val === "number" && Number.isFinite(val) ? val : undefined;
+}
+
+function readBool(obj: object, key: string): boolean | undefined {
+	const val: unknown = Reflect.get(obj, key);
+	return typeof val === "boolean" ? val : undefined;
+}
+
 export function usePricelistStudioState({
 	isOpen,
 	initialItems,
@@ -108,36 +123,46 @@ export function usePricelistStudioState({
 	const [items, setItems] = useState<readonly PricelistStudioItem[]>(() => {
 		if (initialItems && initialItems.length > 0) {
 			return initialItems.map((rawItem, idx) => {
-				const item = rawItem as Record<string, unknown>;
+				const rawCode = readStr(rawItem, "code");
+				const rawServiceCode = readStr(rawItem, "serviceCode");
+				const rawRegulatoryCode = readStr(rawItem, "regulatoryCode");
+				const rawPriceKopecks = readNum(rawItem, "priceKopecks");
+				const rawPriceRub = readNum(rawItem, "priceRub");
+				const rawBasePriceRub = readNum(rawItem, "basePriceRub");
+				const rawCostKopecks = readNum(rawItem, "costKopecks");
+				const rawMaterialCostRub = readNum(rawItem, "materialCostRub");
+				const rawMaterialsCostRub = readNum(rawItem, "materialsCostRub");
+				const rawCostRub = readNum(rawItem, "costRub");
+				const rawTags: unknown = Reflect.get(rawItem, "tags");
 				return {
-					id: typeof item.id === "string" ? item.id : `srv-${idx}`,
-					code: (typeof item.code === "string" && item.code) || (typeof item.serviceCode === "string" && item.serviceCode) || (typeof item.regulatoryCode === "string" && item.regulatoryCode) || `ПОЗ-${idx + 1}`,
-					serviceCode: (typeof item.serviceCode === "string" && item.serviceCode) || (typeof item.code === "string" && item.code) || `ПОЗ-${idx + 1}`,
-					regulatoryCode: (typeof item.regulatoryCode === "string" && item.regulatoryCode) || (typeof item.code === "string" ? item.code : undefined),
-					title: (typeof item.title === "string" && item.title) || (typeof item.commercialTitle === "string" && item.commercialTitle) || "Стоматологическая услуга",
-					category: normalizeCategoryFromBackend(typeof item.category === "string" ? item.category : undefined),
+					id: readStr(rawItem, "id") ?? `srv-${idx}`,
+					code: rawCode || rawServiceCode || rawRegulatoryCode || `ПОЗ-${idx + 1}`,
+					serviceCode: rawServiceCode || rawCode || `ПОЗ-${idx + 1}`,
+					regulatoryCode: rawRegulatoryCode || rawCode,
+					title: readStr(rawItem, "title") || readStr(rawItem, "commercialTitle") || "Стоматологическая услуга",
+					category: normalizeCategoryFromBackend(readStr(rawItem, "category")),
 					priceKopecks:
-						typeof item.priceKopecks === "number" && Number.isFinite(item.priceKopecks)
-							? Math.round(item.priceKopecks)
-							: typeof item.priceRub === "number" && Number.isFinite(item.priceRub)
-								? rublesToKopecks(item.priceRub)
-								: typeof item.basePriceRub === "number" && Number.isFinite(item.basePriceRub)
-									? rublesToKopecks(item.basePriceRub)
+						rawPriceKopecks !== undefined
+							? Math.round(rawPriceKopecks)
+							: rawPriceRub !== undefined
+								? rublesToKopecks(rawPriceRub)
+								: rawBasePriceRub !== undefined
+									? rublesToKopecks(rawBasePriceRub)
 									: 350000,
 					costKopecks:
-						typeof item.costKopecks === "number" && Number.isFinite(item.costKopecks)
-							? Math.round(item.costKopecks)
-							: typeof item.materialCostRub === "number" && Number.isFinite(item.materialCostRub)
-								? rublesToKopecks(item.materialCostRub)
-								: typeof item.materialsCostRub === "number" && Number.isFinite(item.materialsCostRub)
-									? rublesToKopecks(item.materialsCostRub)
-									: typeof item.costRub === "number" && Number.isFinite(item.costRub)
-										? rublesToKopecks(item.costRub)
+						rawCostKopecks !== undefined
+							? Math.round(rawCostKopecks)
+							: rawMaterialCostRub !== undefined
+								? rublesToKopecks(rawMaterialCostRub)
+								: rawMaterialsCostRub !== undefined
+									? rublesToKopecks(rawMaterialsCostRub)
+									: rawCostRub !== undefined
+										? rublesToKopecks(rawCostRub)
 										: 50000,
-					durationMin: typeof item.durationMin === "number" ? item.durationMin : typeof item.estimatedDurationMin === "number" ? item.estimatedDurationMin : 30,
-					isActive: (item.active !== undefined ? item.active !== false : true) && item.isActive !== false,
-					tags: Array.isArray(item.tags) ? item.tags : [],
-					isBundle: Boolean(item.isBundle),
+					durationMin: readNum(rawItem, "durationMin") ?? readNum(rawItem, "estimatedDurationMin") ?? 30,
+					isActive: readBool(rawItem, "active") !== false && readBool(rawItem, "isActive") !== false,
+					tags: Array.isArray(rawTags) ? rawTags.filter((t): t is string => typeof t === "string") : [],
+					isBundle: Boolean(readBool(rawItem, "isBundle")),
 				};
 			});
 		}

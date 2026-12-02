@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Calendar as CalendarIcon, Download } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { RosterHeaderToolbarProps } from "./types";
 
 export const RosterHeaderToolbar: React.FC<RosterHeaderToolbarProps> = React.memo(
@@ -17,31 +18,20 @@ export const RosterHeaderToolbar: React.FC<RosterHeaderToolbarProps> = React.mem
 		onClose,
 	}) {
 		return (
-			<div
-				style={{
-					display: "flex",
-					justifyContent: "space-between",
-					alignItems: "center",
-				}}
-			>
+			<div className="flex flex-wrap justify-between items-center gap-3">
 				<div>
-					<h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
+					<h3 className="m-0 text-base font-bold text-[var(--ink)]">
 						Табель рабочего времени — {monthNormObj?.nameRu} {selectedYear}
 					</h3>
-					<span
-						style={{
-							fontSize: "0.8125rem",
-							color: "var(--muted, #64748b)",
-						}}
-					>
+					<span className="text-[13px] text-[var(--ink-muted)]">
 						Норма: {monthNormObj?.normHours33 || 138.6} ч (врачи: 33 ч/нед,
 						ассистенты: 39 ч/нед)
 					</span>
 				</div>
-				<div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-					<button
-						type="button"
-						className="roster-btn roster-btn-secondary"
+				<div className="flex items-center gap-2 flex-wrap">
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							if (onOpenT13Timesheet) {
 								onClose();
@@ -52,19 +42,19 @@ export const RosterHeaderToolbar: React.FC<RosterHeaderToolbarProps> = React.mem
 						}}
 						style={{ minHeight: "44px" }}
 						title="Интерактивный табель рабочего времени"
+						leftIcon={<CalendarIcon className="w-4 h-4" />}
 					>
-						<CalendarIcon size={16} />
-						<span>Интерактивный табель</span>
-					</button>
-					<button
-						type="button"
-						className="roster-btn roster-btn-secondary"
+						Интерактивный табель
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onExportT13}
 						style={{ minHeight: "44px" }}
+						leftIcon={<Download className="w-4 h-4" />}
 					>
-						<Download size={16} />
-						<span>Скачать CSV (Excel / 1C)</span>
-					</button>
+						Скачать CSV (Excel / 1C)
+					</DenteButton>
 				</div>
 			</div>
 		);

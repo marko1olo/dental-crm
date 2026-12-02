@@ -5,6 +5,7 @@
 
 import { Check, Link2, Plus, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type {
 	ExistingCatalogReference,
 	IngestedMappingItem,
@@ -131,57 +132,59 @@ export const PriceDiffRowPriceCol: React.FC<{
 					<span style={{ fontSize: "0.6875rem", color: "var(--muted)" }}>₽</span>
 				</div>
 			) : (
-				<button
-					type="button"
-					className={`pricelist-diff-price-btn ${isWarranty ? "warranty" : ""}`}
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={isWarranty ? "text-[var(--ok-fg)]" : ""}
 					onClick={onStartEditPrice}
 					title="Кликните для изменения цены вручную"
 				>
-					<span>{isWarranty ? "0 ₽ (Гарантия)" : formatPrice(item.priceRub)}</span>
-				</button>
+					{isWarranty ? "0 ₽ (Гарантия)" : formatPrice(item.priceRub)}
+				</DenteButton>
 			)}
 
 			<div className="pricelist-diff-price-modifiers">
-				<button
-					type="button"
-					className="pricelist-diff-delta-btn"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onModifyDelta(-500)}
 					title="Вычесть 500 ₽"
 				>
 					-500 ₽
-				</button>
-				<button
-					type="button"
-					className="pricelist-diff-delta-btn"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onModifyDelta(-100)}
 					title="Вычесть 100 ₽"
 				>
 					-100 ₽
-				</button>
-				<button
-					type="button"
-					className="pricelist-diff-delta-btn"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onModifyDelta(100)}
 					title="Прибавить 100 ₽"
 				>
 					+100 ₽
-				</button>
-				<button
-					type="button"
-					className="pricelist-diff-delta-btn"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onModifyDelta(500)}
 					title="Прибавить 500 ₽"
 				>
 					+500 ₽
-				</button>
-				<button
-					type="button"
-					className={`pricelist-diff-delta-btn warranty ${isWarranty ? "active" : ""}`}
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className={isWarranty ? "border-[var(--ok-fg)] text-[var(--ok-fg)]" : ""}
 					onClick={onSetZeroPrice}
 					title="Установить 0 ₽ (Гарантия / Бесплатно)"
 				>
 					0 ₽
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);
@@ -206,29 +209,32 @@ export const PriceDiffRowActions: React.FC<{
 }) => {
 	return (
 		<div className="pricelist-diff-row-actions">
-			<button
-				type="button"
-				className={`pricelist-diff-action-btn ${item.suggestedAction === "create_new" ? "active" : ""}`}
+			<DenteButton
+				variant={item.suggestedAction === "create_new" ? "secondary" : "ghost"}
+				size="sm"
+				className={item.suggestedAction === "create_new" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 				onClick={onSetCreateNew}
 				title="Создать новую услугу в прейскуранте"
+				leftIcon={<Plus className="w-3 h-3" />}
 			>
-				<Plus size={11} />
-				<span>Новая</span>
-			</button>
+				Новая
+			</DenteButton>
 
-			<button
-				type="button"
-				className={`pricelist-diff-action-btn ${item.suggestedAction === "link_existing" ? "active" : ""}`}
+			<DenteButton
+				variant={item.suggestedAction === "link_existing" ? "secondary" : "ghost"}
+				size="sm"
+				className={item.suggestedAction === "link_existing" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 				onClick={isLinking ? onCancelLinking : onStartLinking}
 				title="Привязать к существующей позиции каталога"
+				leftIcon={<Link2 className="w-3 h-3" />}
 			>
-				<Link2 size={11} />
-				<span>Привязать</span>
-			</button>
+				Привязать
+			</DenteButton>
 
-			<button
-				type="button"
-				className={`pricelist-diff-icon-btn ${item.isApproved ? "approved" : ""}`}
+			<DenteButton
+				variant={item.isApproved ? "secondary" : "ghost"}
+				size="sm"
+				className={item.isApproved ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 				onClick={onToggleApprove}
 				title={
 					item.isApproved
@@ -236,9 +242,8 @@ export const PriceDiffRowActions: React.FC<{
 						: "Исключено из загрузки (нажмите, чтобы включить)"
 				}
 				aria-label={item.isApproved ? "Исключить услугу" : "Включить услугу"}
-			>
-				<Check size={13} />
-			</button>
+				leftIcon={<Check className="w-3.5 h-3.5" />}
+			/>
 		</div>
 	);
 };
@@ -273,14 +278,14 @@ export const PriceDiffRowLinkDrawer: React.FC<{
 					В каталоге клиники пока нет сохранённых услуг. Будет создана как новая.
 				</div>
 			)}
-			<button
-				type="button"
-				className="pricelist-diff-icon-btn"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={onCancelLinking}
 				title="Отмена"
-			>
-				<X size={12} />
-			</button>
+				aria-label="Отмена привязки"
+				leftIcon={<X className="w-3.5 h-3.5" />}
+			/>
 		</div>
 	);
 };

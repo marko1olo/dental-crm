@@ -16,25 +16,26 @@ import {
 	Armchair,
 	Calculator,
 	CreditCard,
-	DollarSign,
 	Download,
-	FileSpreadsheet,
 	Printer,
 	Repeat,
-	TrendingUp,
 	Users,
 	Wallet,
 } from "lucide-react";
+import { z } from "zod";
 import { ChairOccupancyReport } from "./ChairOccupancyReport";
 import { DoctorPayrollReport } from "./DoctorPayrollReport";
 import { ExecutiveFinancialSummary } from "./ExecutiveFinancialSummary";
 import { ExecutiveReceivablesPanel } from "./ExecutiveReceivablesPanel";
 import { RebookingConversionPanel } from "./RebookingConversionPanel";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
+import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { showToast } from "../GlobalToast";
+import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../ui";
 import {
 	generateManagerReportsCsv,
 	type ManagerReportsDataBundle,
@@ -75,6 +76,14 @@ export function resolveExecutiveDashboardVisibility(params: {
 	return { isSoloDoctor, showPayrollTab, showChairsTab, showPnlButton };
 }
 
+const exportSummaryEnvelopeSchema = z.object({
+	period: z.object({ from: z.string().optional(), to: z.string().optional() }).optional(),
+	revenue: z.unknown().optional(),
+	appointments: z.unknown().optional(),
+	doctors: z.unknown().optional(),
+	chairs: z.unknown().optional(),
+});
+
 export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => {
 	const {
 		period = "month",
@@ -97,7 +106,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	const [activeTab, setActiveTab] = useState<ExecutiveActiveTab>(() => {
 		if (initialTab && (initialTab !== "payroll" || showPayrollTab)) return initialTab;
 		if (typeof window !== "undefined") {
-			const savedTab = sessionStorage.getItem("dente_executive_tab") || localStorage.getItem("dente_executive_tab");
+			const savedTab =
+				(typeof sessionStorage !== "undefined" ? sessionStorage.getItem("dente_executive_tab") : null) ||
+				(typeof localStorage !== "undefined" ? localStorage.getItem("dente_executive_tab") : null);
 			if (
 				(savedTab === "payroll" && showPayrollTab) ||
 				(savedTab === "chairs" && showChairsTab) ||
@@ -163,10 +174,11 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 
 			const unwrapJson = async (res: Response): Promise<unknown> => {
 				if (!res.ok) return null;
-				const raw = (await res.json()) as unknown;
-				return raw && typeof raw === "object" && "data" in raw
-					? ((raw as { data?: unknown }).data ?? raw)
-					: raw;
+				return parseJsonEnvelope(
+					res,
+					(u): u is unknown => u !== undefined,
+					"Ошибка разбора отчёта руководителя",
+				);
 			};
 
 			const [sumPayload, recPayload, svcPayload] = await Promise.all([
@@ -175,165 +187,134 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				unwrapJson(svcRes),
 			]);
 
-			const sumObj = (sumPayload && typeof sumPayload === "object" ? sumPayload : null) as Record<string, unknown> | null;
-			const periodObj = (sumObj?.period ?? null) as { from?: string; to?: string } | null;
+			const parsedSum = exportSummaryEnvelopeSchema.safeParse(sumPayload);
 			const todayIso = new Date().toISOString().slice(0, 10);
-			const fromIso = periodObj?.from ? String(periodObj.from).slice(0, 10) : todayIso;
-			const toIso = periodObj?.to ? String(periodObj.to).slice(0, 10) : todayIso;
+			const fromIso = parsedSum.success && parsedSum.data.period?.from
+				? parsedSum.data.period.from.slice(0, 10)
+				: todayIso;
+			const toIso = parsedSum.success && parsedSum.data.period?.to
+				? parsedSum.data.period.to.slice(0, 10)
+				: todayIso;
 
 			const bundle: ManagerReportsDataBundle = {
 				period: { from: fromIso, to: toIso },
-				summary: (sumObj as ManagerReportsDataBundle["summary"]) ?? null,
-				services: (svcPayload as ManagerReportsDataBundle["services"]) ?? null,
-				receivables: (recPayload as ManagerReportsDataBundle["receivables"]) ?? null,
+				summary: (parsedSum.success ? parsedSum.data : null) as ManagerReportsDataBundle["summary"],
+				services: (svcPayload ?? null) as ManagerReportsDataBundle["services"],
+				receivables: (recPayload ?? null) as ManagerReportsDataBundle["receivables"],
 				scheduleLoad: null,
 			};
 			const csv = generateManagerReportsCsv(bundle);
 			const filename = `DENTE_Analytics_${fromIso}_${toIso}.csv`;
 			triggerCsvDownload(csv, filename);
 			showToast(`Сводный отчёт (${filename}) выгружен в CSV`, "success");
-		} catch {
+		} catch (err) {
+			clientLogger.warn("CSV export failed in ExecutiveDashboard", {
+				module: "ExecutiveDashboard",
+				error: err instanceof Error ? err.message : String(err),
+			});
 			showToast("Не удалось выгрузить сводный отчёт в CSV", "error");
 		}
 	}, [currentPeriod]);
+
+	const tabOptions: DenteSegmentedOption<ExecutiveActiveTab>[] = [
+		{
+			value: "financial",
+			label: "Финансовый пульт",
+			shortLabel: "Финансы",
+			icon: <CreditCard className="w-4 h-4" />,
+			testId: "executive-tab-financial",
+		},
+		...(showPayrollTab
+			? [
+					{
+						value: "payroll" as const,
+						label: "Зарплаты врачей (Net)",
+						shortLabel: "Зарплаты",
+						icon: <Users className="w-4 h-4" />,
+						testId: "executive-tab-payroll",
+					},
+				]
+			: []),
+		...(showChairsTab
+			? [
+					{
+						value: "chairs" as const,
+						label: "Загрузка кресел",
+						shortLabel: "Кресла",
+						icon: <Armchair className="w-4 h-4" />,
+						testId: "executive-tab-chairs",
+					},
+				]
+			: []),
+		{
+			value: "rebooking",
+			label: "Повторная запись",
+			shortLabel: "Повторы",
+			icon: <Repeat className="w-4 h-4" />,
+			testId: "executive-tab-rebooking",
+		},
+		{
+			value: "receivables",
+			label: "Дебиторка и авансы",
+			shortLabel: "Дебиторка",
+			icon: <Wallet className="w-4 h-4" />,
+			testId: "executive-tab-receivables",
+		},
+	];
 
 	return (
 		<div
 			className="executive-dashboard-container space-y-4"
 			data-testid="executive-dashboard-root"
 		>
-			{/* Верхний лаконичный селектор режима — адаптивная переносная строка без перекрытия и обрезания */}
 			<div className="flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm max-w-full">
-				<div
-					className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex items-center flex-nowrap gap-1 overflow-x-auto no-scrollbar max-w-full min-w-0"
-					role="tablist"
-					aria-label="Вкладки финансового пульта"
-				>
-					<button
-						type="button"
-						role="tab"
-						data-testid="executive-tab-financial"
-						aria-selected={activeTab === "financial"}
-						onClick={() => setActiveTab("financial")}
-						className={`min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-							activeTab === "financial"
-								? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
-								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						<CreditCard size={14} aria-hidden="true" className="shrink-0" />
-						<span className="sm:hidden">Финансы</span>
-						<span className="hidden sm:inline">Финансовый пульт</span>
-					</button>
-
-					{showPayrollTab && (
-						<button
-							type="button"
-							role="tab"
-							data-testid="executive-tab-payroll"
-							aria-selected={activeTab === "payroll"}
-							onClick={() => setActiveTab("payroll")}
-							className={`min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-								activeTab === "payroll"
-									? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
-									: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
-						>
-							<Users size={14} aria-hidden="true" className="shrink-0" />
-							<span className="sm:hidden">Зарплаты</span>
-							<span className="hidden sm:inline">Зарплаты врачей (Net)</span>
-						</button>
-					)}
-
-					{showChairsTab && (
-						<button
-							type="button"
-							role="tab"
-							data-testid="executive-tab-chairs"
-							aria-selected={activeTab === "chairs"}
-							onClick={() => setActiveTab("chairs")}
-							className={`min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-								activeTab === "chairs"
-									? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
-									: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
-						>
-							<Armchair size={14} aria-hidden="true" className="shrink-0" />
-							<span className="sm:hidden">Кресла</span>
-							<span className="hidden sm:inline">Загрузка кресел</span>
-						</button>
-					)}
-
-					<button
-						type="button"
-						role="tab"
-						data-testid="executive-tab-rebooking"
-						aria-selected={activeTab === "rebooking"}
-						onClick={() => setActiveTab("rebooking")}
-						className={`min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-							activeTab === "rebooking"
-								? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
-								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						<Repeat size={14} aria-hidden="true" className="shrink-0" />
-						<span className="sm:hidden">Повтор</span>
-						<span className="hidden sm:inline">Повторная запись</span>
-					</button>
-
-					<button
-						type="button"
-						role="tab"
-						data-testid="executive-tab-receivables"
-						aria-selected={activeTab === "receivables"}
-						onClick={() => setActiveTab("receivables")}
-						className={`min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-							activeTab === "receivables"
-								? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
-								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						<Wallet size={14} aria-hidden="true" className="shrink-0" />
-						<span className="sm:hidden">Долги</span>
-						<span className="hidden sm:inline">Дебиторка и авансы</span>
-					</button>
-				</div>
+				<DenteSegmented
+					options={tabOptions}
+					value={activeTab}
+					onChange={setActiveTab}
+					size="sm"
+					ariaLabel="Вкладки финансового пульта"
+					className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full"
+				/>
 
 				<div className="flex items-center justify-end gap-2 shrink-0 ml-auto">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => void handleExportCsv()}
 						data-testid="executive-export-csv-btn"
-						className="secondary-button min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium hover:border-[var(--primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+						clinicalAutonomy
+						leftIcon={<Download className="w-3.5 h-3.5" />}
 						title="Выгрузить сводный отчёт в CSV (Excel)"
 					>
-						<Download size={13} aria-hidden="true" className="shrink-0" />
 						<span className="hidden sm:inline">CSV</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handlePrint}
-						className="secondary-button min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium hover:border-[var(--primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+						clinicalAutonomy
+						leftIcon={<Printer className="w-3.5 h-3.5" />}
 						title="Распечатать отчёт"
 					>
-						<Printer size={13} aria-hidden="true" className="shrink-0" />
 						<span className="hidden sm:inline">Печать</span>
-					</button>
+					</DenteButton>
 
 					{showPnlButton && (
-						<button
-							type="button"
+						<DenteButton
+							variant="primary"
+							size="sm"
+							clinicalAutonomy
+							leftIcon={<Calculator className="w-3.5 h-3.5" />}
 							onClick={() => {
 								if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
 								else if (onNavigateToSection) onNavigateToSection("financial_analytics");
 								else setIsPnlModalOpen(true);
 							}}
-							className="primary-button min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-hover)] transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 shadow-sm"
 						>
-							<Calculator size={13} aria-hidden="true" className="shrink-0" />
-							<span>Управленческий P&amp;L</span>
-						</button>
+							<span>Отчёт о прибыли</span>
+						</DenteButton>
 					)}
 				</div>
 			</div>

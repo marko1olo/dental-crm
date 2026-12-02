@@ -5,6 +5,7 @@
 
 import { ArrowRight, Check, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type { IngestedMappingItem } from "../types";
 import { calculateItemPriceDiff, type ItemPriceDiffResult } from "./usePriceDiffPanesState";
 
@@ -116,45 +117,46 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 
 				{onModifyDelta && onSetZero && (
 					<div className="pricelist-diff-price-modifiers">
-						<button
-							type="button"
-							className="pricelist-diff-delta-btn"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => onModifyDelta(-100)}
 							title="Уменьшить цену на 100 ₽"
 						>
 							-100 ₽
-						</button>
-						<button
-							type="button"
-							className="pricelist-diff-delta-btn"
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => onModifyDelta(100)}
 							title="Увеличить цену на 100 ₽"
 						>
 							+100 ₽
-						</button>
-						<button
-							type="button"
-							className={`pricelist-diff-delta-btn ${isWarranty ? "btn-warranty" : ""}`}
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className={isWarranty ? "border-[var(--ok-fg)] text-[var(--ok-fg)]" : ""}
 							onClick={onSetZero}
 							title="Установить 0 ₽ (Гарантийный случай / бесплатно)"
 						>
 							0 ₽
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>
 
 			{onToggleSelect && (
 				<div className="pricelist-diff-row-actions">
-					<button
-						type="button"
-						className={`pricelist-diff-icon-btn ${isSelected ? "approved" : ""}`}
+					<DenteButton
+						variant={isSelected ? "secondary" : "ghost"}
+						size="sm"
+						className={isSelected ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 						onClick={onToggleSelect}
 						title={isSelected ? "Услуга включена в прейскурант" : "Услуга исключена"}
 						aria-label={isSelected ? "Исключить услугу" : "Включить услугу"}
-					>
-						<Check size={13} />
-					</button>
+						leftIcon={<Check className="w-3.5 h-3.5" />}
+					/>
 				</div>
 			)}
 		</div>

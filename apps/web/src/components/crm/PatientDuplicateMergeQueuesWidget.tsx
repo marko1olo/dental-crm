@@ -4,8 +4,16 @@
  */
 
 import type React from "react";
-import { DOUBTFUL_BELOW, duplicatePairKey } from "../../lib/patientDuplicatesApi";
-import { PatientDuplicateTableRow } from "./patientDuplicates/PatientDuplicateTableRow";
+import { useMemo } from "react";
+import { CheckCircle2, Users } from "lucide-react";
+import {
+	DOUBTFUL_BELOW,
+	type DuplicateCandidate,
+	duplicatePairKey,
+} from "../../lib/patientDuplicatesApi";
+import { DenteBadge, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../ui";
+import { PatientDuplicateActions } from "./patientDuplicates/PatientDuplicateActions";
+import { formatBirthDate } from "./patientDuplicates/patientDuplicateFormatters";
 import { usePatientDuplicates } from "./patientDuplicates/usePatientDuplicates";
 
 export interface PatientDuplicateMergeQueuesWidgetProps {
@@ -27,6 +35,81 @@ export const PatientDuplicateMergeQueuesWidget: React.FC<PatientDuplicateMergeQu
 		dismiss,
 	} = usePatientDuplicates(patientId);
 
+	const candidates = report?.candidates ?? [];
+
+	const columns = useMemo<readonly DenteVirtualColumn<DuplicateCandidate>[]>(
+		() => [
+			{
+				key: "left",
+				header: "Первая карточка",
+				render: (candidate) => (
+					<div className="space-y-0.5">
+						<div className="font-semibold text-[var(--ink)]">{candidate.leftName}</div>
+						<div className="text-xs text-[var(--ink-muted)]">{formatBirthDate(candidate.left?.birthDate)}</div>
+						<div className="text-xs text-[var(--ink-muted)]">{candidate.left?.phone ?? "телефон не указан"}</div>
+						{candidate.left?.email ? (
+							<div className="text-xs text-[var(--ink-muted)]">{candidate.left.email}</div>
+						) : null}
+					</div>
+				),
+			},
+			{
+				key: "right",
+				header: "Вторая карточка",
+				render: (candidate) => (
+					<div className="space-y-0.5">
+						<div className="font-semibold text-[var(--ink)]">{candidate.rightName}</div>
+						<div className="text-xs text-[var(--ink-muted)]">{formatBirthDate(candidate.right?.birthDate)}</div>
+						<div className="text-xs text-[var(--ink-muted)]">{candidate.right?.phone ?? "телефон не указан"}</div>
+						{candidate.right?.email ? (
+							<div className="text-xs text-[var(--ink-muted)]">{candidate.right.email}</div>
+						) : null}
+					</div>
+				),
+			},
+			{
+				key: "similarity",
+				header: "Чем похожи",
+				render: (candidate) => {
+					const doubtful = candidate.confidence < DOUBTFUL_BELOW;
+					return (
+						<div className="space-y-1">
+							<DenteBadge tone={doubtful ? "warning" : "success"}>
+								{Math.round(candidate.confidence * 100)}% совпадения
+							</DenteBadge>
+							<div className="text-xs text-[var(--ink-muted)]">{candidate.explanation}</div>
+							{candidate.caution ? (
+								<div className="text-xs text-[var(--warning-ink)]">
+									<strong>Осторожно:</strong> {candidate.caution}
+								</div>
+							) : null}
+						</div>
+					);
+				},
+			},
+			{
+				key: "actions",
+				header: "Что делать",
+				render: (candidate) => {
+					const key = duplicatePairKey(candidate);
+					return (
+						<PatientDuplicateActions
+							candidate={candidate}
+							pairKey={key}
+							isBusy={busyPair === key}
+							pendingConfirm={confirming?.key === key ? confirming : null}
+							onStartConfirm={(k, keepLeft) => setConfirming({ key: k, keepLeft })}
+							onCancelConfirm={() => setConfirming(null)}
+							onMerge={merge}
+							onDismiss={dismiss}
+						/>
+					);
+				},
+			},
+		],
+		[busyPair, confirming, dismiss, merge, setConfirming],
+	);
+
 	return (
 		<section
 			className="panel ops-panel"
@@ -35,9 +118,9 @@ export const PatientDuplicateMergeQueuesWidget: React.FC<PatientDuplicateMergeQu
 			<div className="panel-heading">
 				<h2>Дубли карточек пациентов</h2>
 				{report ? (
-					<span className="status-pill status-planned">
+					<DenteBadge tone="info">
 						просмотрено карточек: {report.examinedPatients}
-					</span>
+					</DenteBadge>
 				) : null}
 			</div>
 
@@ -61,47 +144,68 @@ export const PatientDuplicateMergeQueuesWidget: React.FC<PatientDuplicateMergeQu
 			) : null}
 
 			{report ? (
-				(report?.candidates ?? []).length === 0 ? (
-					<p className="ops-empty ops-empty--good">
-						Похожих карточек не найдено: просмотрено {report.examinedPatients}. Картотека чистая.
-					</p>
+				candidates.length === 0 ? (
+					<DenteEmptyState
+						icon={<CheckCircle2 className="w-8 h-8 text-[var(--ok-fg)]" />}
+						title="Дубли карточек не обнаружены"
+						description={`Просмотрено карточек: ${report.examinedPatients}. Картотека чистая.`}
+					/>
 				) : (
 					<>
-						<div className="ops-table-wrap">
-							<table className="ops-table">
-								<caption className="sr-only">Пары похожих карточек пациентов</caption>
-								<thead>
-									<tr>
-										<th scope="col">Первая карточка</th>
-										<th scope="col">Вторая карточка</th>
-										<th scope="col">Чем похожи</th>
-										<th scope="col">Что делать</th>
-									</tr>
-								</thead>
-								<tbody>
-									{(report?.candidates ?? []).map((candidate) => {
-										const key = duplicatePairKey(candidate);
-										const doubtful = candidate.confidence < DOUBTFUL_BELOW;
-										const isBusy = busyPair === key;
-										const pendingConfirm = confirming?.key === key ? confirming : null;
-
-										return (
-											<PatientDuplicateTableRow
-												key={key}
-												candidate={candidate}
-												doubtful={doubtful}
-												isBusy={isBusy}
-												pendingConfirm={pendingConfirm}
-												onStartConfirm={(k, keepLeft) => setConfirming({ key: k, keepLeft })}
-												onCancelConfirm={() => setConfirming(null)}
-												onMerge={merge}
-												onDismiss={dismiss}
-											/>
-										);
-									})}
-								</tbody>
-							</table>
-						</div>
+						<DenteVirtualTable
+							rows={candidates}
+							columns={columns}
+							getRowKey={(candidate) => duplicatePairKey(candidate)}
+							rowHeightPx={116}
+							containerHeightPx={460}
+							ariaLabel="Пары похожих карточек пациентов"
+							emptyState={
+								<DenteEmptyState
+									icon={<Users className="w-8 h-8" />}
+									title="Список дублей пуст"
+								/>
+							}
+							renderMobileCard={(candidate) => {
+								const key = duplicatePairKey(candidate);
+								const doubtful = candidate.confidence < DOUBTFUL_BELOW;
+								return (
+									<div className="space-y-2.5">
+										<div className="flex items-start justify-between gap-2">
+											<div className="text-xs font-semibold text-[var(--ink)]">
+												{candidate.leftName} ↔ {candidate.rightName}
+											</div>
+											<DenteBadge tone={doubtful ? "warning" : "success"}>
+												{Math.round(candidate.confidence * 100)}%
+											</DenteBadge>
+										</div>
+										<div className="grid grid-cols-1 gap-1.5 text-xs text-[var(--ink-muted)] bg-[var(--paper-soft)] p-2 rounded-lg border border-[var(--line)]">
+											<div>
+												<strong className="text-[var(--ink)]">1:</strong> {formatBirthDate(candidate.left?.birthDate)} · {candidate.left?.phone ?? "телефон не указан"}
+											</div>
+											<div>
+												<strong className="text-[var(--ink)]">2:</strong> {formatBirthDate(candidate.right?.birthDate)} · {candidate.right?.phone ?? "телефон не указан"}
+											</div>
+											<div>{candidate.explanation}</div>
+											{candidate.caution ? (
+												<div className="text-[var(--warning-ink)]">
+													<strong>Осторожно:</strong> {candidate.caution}
+												</div>
+											) : null}
+										</div>
+										<PatientDuplicateActions
+											candidate={candidate}
+											pairKey={key}
+											isBusy={busyPair === key}
+											pendingConfirm={confirming?.key === key ? confirming : null}
+											onStartConfirm={(k, keepLeft) => setConfirming({ key: k, keepLeft })}
+											onCancelConfirm={() => setConfirming(null)}
+											onMerge={merge}
+											onDismiss={dismiss}
+										/>
+									</div>
+								);
+							}}
+						/>
 
 						<p className="ops-hint">
 							{report.note}

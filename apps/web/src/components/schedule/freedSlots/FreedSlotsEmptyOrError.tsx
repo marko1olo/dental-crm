@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteBadge, DenteButton } from "../../ui";
 
 interface EmptyStateProps {
 	message?: string;
@@ -9,7 +10,7 @@ export const FreedSlotsEmptyState: React.FC<EmptyStateProps> = () => {
 		<section className="panel ops-panel" data-testid="freed-slots-panel">
 			<div className="panel-heading">
 				<h2>Освободившиеся окна</h2>
-				<span className="status-pill status-planned">0</span>
+				<DenteBadge tone="info">0</DenteBadge>
 			</div>
 			<p style={{ color: "var(--muted)", fontSize: "0.8125rem", padding: "1rem", margin: 0 }}>
 				На ближайшие дни отменённых приёмов нет. При отмене слота система автоматически предложит кандидатов из листа ожидания.
@@ -33,14 +34,15 @@ export const FreedSlotsErrorNotice: React.FC<ErrorNoticeProps> = ({ error, loadi
 				Пока список не открылся, время таких приёмов считайте свободным и сверяйтесь с расписанием дня вручную,
 				иначе час кресла простоит зря.
 			</p>
-			<button
-				className="secondary-button border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors"
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				loading={loading}
+				clinicalAutonomy
 				onClick={onRetry}
-				disabled={false}
 			>
 				{loading ? "Загружаю…" : "Попробовать снова"}
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

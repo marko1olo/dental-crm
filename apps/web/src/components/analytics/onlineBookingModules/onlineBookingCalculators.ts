@@ -6,6 +6,12 @@ import type {
 	SelfBookingChannelMetric,
 } from "./onlineBookingTypes";
 
+function calcRomiPercent(profitValue: number, spentValue: number): number | null {
+	if (spentValue <= 0) return null;
+	const romiRatio = profitValue / spentValue;
+	return Math.round(romiRatio * 100);
+}
+
 export function computeOnlineSummary(
 	channels: readonly SelfBookingChannelMetric[],
 	selectedChannelKey: string,
@@ -41,10 +47,7 @@ export function computeOnlineSummary(
 		totalPaid > 0 ? (Math.round(totalRevenueKopecks / totalPaid) as Kopecks) : (0 as Kopecks);
 
 	const profitKopecks = totalRevenueKopecks - totalSpentKopecks;
-	const romiPercent =
-		totalSpentKopecks > 0
-			? Math.round((profitKopecks / totalSpentKopecks) * 100)
-			: null;
+	const romiPercent = calcRomiPercent(profitKopecks, totalSpentKopecks);
 
 	return {
 		totalViews,

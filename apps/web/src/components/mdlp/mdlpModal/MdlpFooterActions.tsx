@@ -1,5 +1,6 @@
 import type React from "react";
 import { Clock, FileCode2, PackageCheck, Printer, ShieldCheck, Trash2 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { showToast } from "../../GlobalToast";
 
 export interface MdlpFooterActionsProps {
@@ -76,65 +77,67 @@ export const MdlpFooterActions: React.FC<MdlpFooterActionsProps> = ({
 
 			{/* Правая часть: Действия */}
 			<div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-				<button
-					type="button"
+				<DenteButton
+					variant="destructive-ghost"
+					size="sm"
 					onClick={handleClearClick}
-					className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 text-[var(--danger)] hover:bg-[var(--danger-soft)] border border-[var(--danger-soft)] cursor-pointer transition-colors"
 					data-testid="mdlp-clear-all-btn"
 					title="Очистить список сканирования"
+					leftIcon={<Trash2 className="w-3.5 h-3.5" />}
 				>
-					<Trash2 className="w-3.5 h-3.5 shrink-0" />
 					<span className="hidden sm:inline">Очистить</span>
-				</button>
+				</DenteButton>
 
 				{onOpenSeniorNurseAct && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onOpenSeniorNurseAct}
-						className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 						data-testid="print-disposal-act-btn"
 						title="Сформировать акт списания для старшей медсестры"
+						leftIcon={<Printer className="w-3.5 h-3.5" />}
 					>
-						<Printer className="w-3.5 h-3.5 shrink-0" />
 						<span className="hidden sm:inline">Акт списания</span>
 						<span className="sm:hidden">Акт</span>
-					</button>
+					</DenteButton>
 				)}
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onDeferredDisposal}
-					className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 					data-testid="mdlp-footer-deferred-btn"
 					title="Лекарство выдается врачу немедленно, пакет выбытия встает в фоновую очередь на отправку"
+					leftIcon={<Clock className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<Clock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 					<span className="hidden sm:inline">В буфер</span>
 					<span className="sm:hidden">Буфер</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleGenerateXmlClick}
-					className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 					data-testid="mdlp-generate-xml-btn"
 					title="Сформировать XML документ для маркировки"
+					leftIcon={<FileCode2 className="w-3.5 h-3.5" />}
 				>
-					<FileCode2 className="w-3.5 h-3.5 shrink-0" />
-					<span>Экспорт XML</span>
-				</button>
+					Экспорт XML
+				</DenteButton>
 
 				{/* Мандат 8am: Ровно ОДНА Primary CTA кнопка «Вывести из оборота» */}
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
+					clinicalAutonomy
+					className="w-full sm:w-auto"
 					onClick={() => onConfirmDisposal?.()}
-					className="h-9 px-3.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold gap-2 inline-flex items-center justify-center shrink-0 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm cursor-pointer transition-colors w-full sm:w-auto"
 					data-testid="mdlp-confirm-disposal-primary-cta"
 					title="Вывести отсканированные упаковки из оборота"
+					leftIcon={<PackageCheck className="w-4 h-4" />}
 				>
-					<PackageCheck className="w-4 h-4 shrink-0" />
-					<span>Вывести из оборота</span>
-				</button>
+					Вывести из оборота
+				</DenteButton>
 			</div>
 		</footer>
 	);

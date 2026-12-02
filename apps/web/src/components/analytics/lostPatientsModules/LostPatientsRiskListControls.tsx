@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
+import { DenteButton, DenteSelect } from "../../ui";
 
 interface RiskListControlsProps {
 	readonly searchQuery: string;
@@ -9,6 +10,20 @@ interface RiskListControlsProps {
 	readonly riskBandFilter: string;
 	readonly onRiskBandChange: (rb: string) => void;
 }
+
+const CATEGORY_OPTIONS = [
+	{ value: "all", label: "Все профили лечения" },
+	{ value: "sanitation", label: "После санации полости рта" },
+	{ value: "implantation", label: "После имплантации и протезирования" },
+	{ value: "general_therapy", label: "Терапевтический приём" },
+] as const;
+
+const RISK_BAND_OPTIONS = [
+	{ value: "all", label: "Любой срок риска" },
+	{ value: "due_6m", label: "6+ мес (срок профгигиены)" },
+	{ value: "overdue_12m", label: "12+ мес (пропущен осмотр)" },
+	{ value: "critical_24m", label: "24+ мес (критический отток)" },
+] as const;
 
 export function LostPatientsRiskListControls({
 	searchQuery,
@@ -30,41 +45,34 @@ export function LostPatientsRiskListControls({
 					className="dente-search-input"
 				/>
 				{searchQuery && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onSearchChange("")}
-						className="dente-search-clear"
+						clinicalAutonomy
+						className="dente-search-clear h-6 w-6 px-0"
 						aria-label="Очистить поиск"
-					>
-						<X size={13} />
-					</button>
+						leftIcon={<X className="w-3.5 h-3.5" />}
+					/>
 				)}
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
-				<select
+				<DenteSelect
 					value={categoryFilter}
-					onChange={(e) => onCategoryChange(e.target.value)}
-					className="h-8 px-2.5 text-[12.5px] rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] cursor-pointer"
-					aria-label="Фильтр по типу лечения"
-				>
-					<option value="all">Все профили лечения</option>
-					<option value="sanitation">После санации полости рта</option>
-					<option value="implantation">После имплантации / протезирования</option>
-					<option value="general_therapy">Терапевтический приём</option>
-				</select>
+					onChange={onCategoryChange}
+					options={[...CATEGORY_OPTIONS]}
+					ariaLabel="Фильтр по типу лечения"
+					className="min-w-[200px]"
+				/>
 
-				<select
+				<DenteSelect
 					value={riskBandFilter}
-					onChange={(e) => onRiskBandChange(e.target.value)}
-					className="h-8 px-2.5 text-[12.5px] rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] cursor-pointer"
-					aria-label="Фильтр по сроку отсутствия"
-				>
-					<option value="all">Любой срок риска</option>
-					<option value="due_6m">6+ мес (срок профгигиены)</option>
-					<option value="overdue_12m">12+ мес (пропущен осмотр)</option>
-					<option value="critical_24m">24+ мес (критический отток)</option>
-				</select>
+					onChange={onRiskBandChange}
+					options={[...RISK_BAND_OPTIONS]}
+					ariaLabel="Фильтр по сроку отсутствия"
+					className="min-w-[200px]"
+				/>
 			</div>
 		</div>
 	);

@@ -455,10 +455,12 @@ describe("cashShiftClosingEngine — 54-FZ Shift Closing & Encashment", () => {
 			];
 
 			for (const r of reasons) {
-				assert.ok(CASH_DISCREPANCY_REASON_LABELS[r], `Reason label missing for: ${r}`);
-				assert.ok(typeof CASH_DISCREPANCY_REASON_LABELS[r] === "string");
-				assert.ok(CASH_DISCREPANCY_REASON_LABELS[r].length > 0);
+				const label = CASH_DISCREPANCY_REASON_LABELS[r];
+				assert.equal(typeof label, "string", `Reason label missing for: ${r}`);
+				assert.equal(label.trim().length > 2, true, `Reason label too short for: ${r}`);
+				assert.equal(/[А-Яа-яЁё]/.test(label), true, `Expected Russian label for: ${r}`);
 			}
+			assert.equal(Object.keys(CASH_DISCREPANCY_REASON_LABELS).length >= reasons.length, true);
 		});
 	});
 });

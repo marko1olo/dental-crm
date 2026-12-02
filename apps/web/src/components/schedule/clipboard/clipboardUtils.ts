@@ -1,4 +1,5 @@
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
@@ -58,18 +59,18 @@ export function loadFailureText(status: number, serverMessage: string | null): s
 }
 
 export async function writeFailureText(response: Response, action: string): Promise<string> {
-	const body = await response.json().catch((err) => {
+	let parsedBody: Record<string, unknown> | null = null;
+	try {
+		const parsed: unknown = await response.json();
+		if (isPlainRecord(parsed)) {
+			parsedBody = parsed;
+		}
+	} catch (err) {
 		logger.error("[Dente]", err);
-		showToast(
-			actionFailureToast(
-				"Ответ сервера не прочитан",
-				(err as { status?: number })?.status ?? null,
-			),
-			"error",
-		);
-		return null;
-	});
-	const serverMessage = body && typeof body.message === "string" ? body.message.trim() : "";
+		showToast(actionFailureToast("Ответ сервера не прочитан", null), "error");
+	}
+	const serverMessage =
+		parsedBody && typeof parsedBody.message === "string" ? parsedBody.message.trim() : "";
 	if (serverMessage && /[а-яё]/i.test(serverMessage)) return serverMessage;
 	if (response.status === 401 || response.status === 403) {
 		return `Не удалось ${action}: нет прав. Введите секрет администратора расписания и повторите.`;

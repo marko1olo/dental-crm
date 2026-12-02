@@ -1,11 +1,24 @@
-import React from "react";
-import { formatKopecksRu } from "@dental/shared";
+import React, { useMemo } from "react";
 import { Globe } from "lucide-react";
+import {
+	DenteCard,
+	DenteEmptyState,
+	DenteMoney,
+	DenteSelect,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../ui";
 import type {
 	OnlineBookingSummary,
 	SelfBookingChannelMetric,
 } from "./onlineBookingModules/onlineBookingTypes";
-import { OnlineBookingChannelRow } from "./onlineBookingModules/OnlineBookingChannelRow";
+import { OnlineBookingChannelIcon } from "./onlineBookingModules/OnlineBookingChannelIcon";
+
+function calcChannelRomi(revenueKopecks: number, spentKopecks: number): number | null {
+	if (spentKopecks <= 0) return null;
+	const profitRatio = (revenueKopecks - spentKopecks) / spentKopecks;
+	return Math.round(profitRatio * 100);
+}
 
 export interface OnlineBookingChannelsTableProps {
 	readonly channels: readonly SelfBookingChannelMetric[];
@@ -22,80 +35,224 @@ export function OnlineBookingChannelsTable({
 	savedHours,
 	onlineSummary,
 }: OnlineBookingChannelsTableProps) {
-	return (
-		<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-3">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
-					<h4 className="text-sm font-bold text-[var(--ink)] m-0">
-						Эффективность каналов автоматической самозаписи
-					</h4>
-					{channels.length > 0 && (
-						<select
-							aria-label="Фильтр по каналу записи"
-							value={selectedChannelKey}
-							onChange={(e) => onSelectChannelKey(e.target.value)}
-							className="h-8 text-xs rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] px-2 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-						>
-							<option value="all">Все каналы ({channels.length})</option>
-							{channels.map((ch) => (
-								<option key={ch.key} value={ch.key}>{ch.nameRu}</option>
-							))}
-						</select>
-					)}
-				</div>
-				<div className="text-xs text-[var(--ink-muted)]">
-					Сэкономлено времени администраторов:{" "}
-					<span className="font-bold text-[var(--primary)]">{savedHours} ч.</span>
-				</div>
-			</div>
+	const selectOptions = useMemo(
+		() => [
+			{ value: "all", label: `Все каналы (${channels.length})` },
+			...channels.map((ch) => ({ value: ch.key, label: ch.nameRu })),
+		],
+		[channels],
+	);
 
-			{channels.length === 0 ? (
-				<div className="text-center py-8 px-4 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
-					<Globe size={32} className="mx-auto text-[var(--ink-muted)] mb-2 opacity-50" aria-hidden="true" />
-					<div className="text-sm font-semibold text-[var(--ink)]">Нет подключенных каналов онлайн-самозаписи</div>
-					<p className="text-xs text-[var(--ink-muted)] mt-1 max-w-md mx-auto">
-						Подключите виджет самозаписи на сайт клиники, настройте кнопки в Яндекс Картах, 2ГИС или ботах.
-					</p>
-				</div>
-			) : (
-				<div className="overflow-x-auto">
-					<table className="w-full text-left text-xs border-collapse">
-						<thead>
-							<tr className="border-b border-[var(--line)] text-[var(--ink-muted)] font-semibold">
-								<th className="py-2.5 px-3">Канал самозаписи</th>
-								<th className="py-2.5 px-3">Категория</th>
-								<th className="py-2.5 px-3 text-right">Просмотры</th>
-								<th className="py-2.5 px-3 text-right">Записи</th>
-								<th className="py-2.5 px-3 text-right">Конверсия</th>
-								<th className="py-2.5 px-3 text-right">Явка (чел / %)</th>
-								<th className="py-2.5 px-3 text-right">Неявки</th>
-								<th className="py-2.5 px-3 text-right">Выручка (₽)</th>
-								<th className="py-2.5 px-3 text-right">ROMI</th>
-							</tr>
-						</thead>
-						<tbody className="divide-y divide-[var(--line)]">
-							{channels.map((ch) => (
-								<OnlineBookingChannelRow key={ch.key} channel={ch} />
-							))}
-						</tbody>
-						<tfoot>
-							<tr className="border-t-2 border-[var(--line)] bg-[var(--paper-soft)]/40 font-bold text-[var(--ink)]">
-								<td className="py-2.5 px-3" colSpan={2}>Итого по онлайн-записи:</td>
-								<td className="py-2.5 px-3 text-right">{onlineSummary.totalViews.toLocaleString("ru-RU")}</td>
-								<td className="py-2.5 px-3 text-right text-[var(--primary)]">{onlineSummary.totalBookings}</td>
-								<td className="py-2.5 px-3 text-right text-[var(--primary)]">{onlineSummary.conversionRatePercent.toFixed(1)}%</td>
-								<td className="py-2.5 px-3 text-right text-[var(--ink)]">{onlineSummary.totalAttended} ({onlineSummary.attendanceRatePercent.toFixed(0)}%)</td>
-								<td className="py-2.5 px-3 text-right text-[var(--danger)]">{onlineSummary.totalNoShow}</td>
-								<td className="py-2.5 px-3 text-right text-[var(--primary)]">{formatKopecksRu(onlineSummary.totalRevenueKopecks)}</td>
-								<td className="py-2.5 px-3 text-right text-[var(--primary)]">
-									{onlineSummary.romiPercent !== null ? (onlineSummary.romiPercent > 0 ? `+${onlineSummary.romiPercent}%` : `${onlineSummary.romiPercent}%`) : "—"}
-								</td>
-							</tr>
-						</tfoot>
-					</table>
-				</div>
-			)}
-		</div>
+	const visibleChannels = useMemo(
+		() =>
+			selectedChannelKey === "all"
+				? channels
+				: channels.filter((ch) => ch.key === selectedChannelKey),
+		[channels, selectedChannelKey],
+	);
+
+	const columns = useMemo<readonly DenteVirtualColumn<SelfBookingChannelMetric>[]>(
+		() => [
+			{
+				key: "channel",
+				header: "Канал самозаписи",
+				render: (ch) => (
+					<div className="flex items-center gap-2 font-semibold text-[var(--ink)] min-w-0 max-w-[240px]">
+						<OnlineBookingChannelIcon type={ch.iconType} />
+						<span className="truncate" title={ch.nameRu}>
+							{ch.nameRu}
+						</span>
+					</div>
+				),
+			},
+			{
+				key: "category",
+				header: "Категория",
+				render: (ch) => (
+					<span className="text-[var(--ink-muted)] truncate max-w-[140px] block" title={ch.categoryRu}>
+						{ch.categoryRu}
+					</span>
+				),
+			},
+			{
+				key: "views",
+				header: "Просмотры",
+				align: "right",
+				render: (ch) => (
+					<span className="tabular-nums">{ch.viewsCount.toLocaleString("ru-RU")}</span>
+				),
+			},
+			{
+				key: "bookings",
+				header: "Записи",
+				align: "right",
+				render: (ch) => (
+					<span className="font-semibold text-[var(--primary)] tabular-nums">
+						{ch.bookingsCount}
+					</span>
+				),
+			},
+			{
+				key: "conversion",
+				header: "Конверсия",
+				align: "right",
+				render: (ch) => {
+					const conv = ch.viewsCount > 0 ? (ch.bookingsCount / ch.viewsCount) * 100 : 0;
+					return (
+						<span className="font-semibold text-[var(--primary)] tabular-nums">
+							{conv.toFixed(1)}%
+						</span>
+					);
+				},
+			},
+			{
+				key: "attendance",
+				header: "Явка",
+				align: "right",
+				render: (ch) => {
+					const attend = ch.bookingsCount > 0 ? (ch.attendedCount / ch.bookingsCount) * 100 : 0;
+					return (
+						<span className="tabular-nums whitespace-nowrap">
+							{ch.attendedCount}{" "}
+							<span className="text-xs text-[var(--ink-muted)]">({attend.toFixed(0)}%)</span>
+						</span>
+					);
+				},
+			},
+			{
+				key: "noShow",
+				header: "Неявки",
+				align: "right",
+				render: (ch) => (
+					<span className="font-medium text-[var(--bad-fg)] tabular-nums">{ch.noShowCount}</span>
+				),
+			},
+			{
+				key: "revenue",
+				header: "Выручка",
+				align: "right",
+				render: (ch) => <DenteMoney kopecks={ch.revenueKopecks} size="sm" />,
+			},
+			{
+				key: "romi",
+				header: "ROMI",
+				align: "right",
+				render: (ch) => {
+					const romi = calcChannelRomi(ch.revenueKopecks, ch.spentKopecks);
+					return (
+						<span className="font-semibold text-[var(--primary)] tabular-nums">
+							{romi === null ? "—" : romi > 0 ? `+${romi}%` : `${romi}%`}
+						</span>
+					);
+				},
+			},
+		],
+		[],
+	);
+
+	return (
+		<DenteCard
+			title="Эффективность каналов автоматической самозаписи"
+			subtitle={`Сэкономлено времени администраторов: ${savedHours} ч.`}
+			headerActions={
+				channels.length > 0 ? (
+					<div className="w-52 max-w-full">
+						<DenteSelect
+							ariaLabel="Фильтр по каналу записи"
+							value={selectedChannelKey}
+							onChange={onSelectChannelKey}
+							options={selectOptions}
+						/>
+					</div>
+				) : undefined
+			}
+		>
+			<div className="space-y-3">
+				<DenteVirtualTable
+					rows={visibleChannels}
+					columns={columns}
+					getRowKey={(ch) => ch.key}
+					rowHeightPx={48}
+					containerHeightPx={420}
+					ariaLabel="Каналы автоматической самозаписи"
+					emptyState={
+						<DenteEmptyState
+							icon={<Globe className="w-10 h-10" strokeWidth={1.5} />}
+							title="Нет подключённых каналов онлайн-самозаписи"
+							description="Подключите виджет самозаписи на сайт клиники, настройте кнопки в Яндекс Картах, 2ГИС или ботах."
+						/>
+					}
+					renderMobileCard={(ch) => {
+						const conv = ch.viewsCount > 0 ? (ch.bookingsCount / ch.viewsCount) * 100 : 0;
+						const romi = calcChannelRomi(ch.revenueKopecks, ch.spentKopecks);
+						return (
+							<div className="space-y-2 min-w-0">
+								<div className="flex items-center justify-between gap-2">
+									<div className="flex items-center gap-2 min-w-0 flex-1">
+										<OnlineBookingChannelIcon type={ch.iconType} />
+										<div className="min-w-0">
+											<div className="text-sm font-semibold text-[var(--ink)] truncate">{ch.nameRu}</div>
+											<div className="text-xs text-[var(--ink-muted)] truncate">{ch.categoryRu}</div>
+										</div>
+									</div>
+									<DenteMoney kopecks={ch.revenueKopecks} size="sm" emphasize="positive" />
+								</div>
+								<div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--line-subtle)] text-xs">
+									<div>
+										<span className="text-[11px] text-[var(--ink-muted)] block">Записи</span>
+										<span className="font-semibold tabular-nums">
+											{ch.bookingsCount} ({conv.toFixed(1)}%)
+										</span>
+									</div>
+									<div>
+										<span className="text-[11px] text-[var(--ink-muted)] block">Явка / Неявки</span>
+										<span className="tabular-nums">
+											{ch.attendedCount} / <span className="text-[var(--bad-fg)]">{ch.noShowCount}</span>
+										</span>
+									</div>
+									<div className="text-right">
+										<span className="text-[11px] text-[var(--ink-muted)] block">ROMI</span>
+										<span className="font-semibold text-[var(--primary)] tabular-nums">
+											{romi === null ? "—" : romi > 0 ? `+${romi}%` : `${romi}%`}
+										</span>
+									</div>
+								</div>
+							</div>
+						);
+					}}
+				/>
+
+				{visibleChannels.length > 0 ? (
+					<div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs">
+						<span className="font-semibold text-[var(--ink)]">Итого по онлайн-записи:</span>
+						<div className="flex flex-wrap items-center gap-4 tabular-nums">
+							<span className="text-[var(--ink-muted)]">
+								Просмотры: <strong className="text-[var(--ink)]">{onlineSummary.totalViews.toLocaleString("ru-RU")}</strong>
+							</span>
+							<span className="text-[var(--ink-muted)]">
+								Записи: <strong className="text-[var(--primary)]">{onlineSummary.totalBookings}</strong> ({onlineSummary.conversionRatePercent.toFixed(1)}%)
+							</span>
+							<span className="text-[var(--ink-muted)]">
+								Явка: <strong className="text-[var(--ink)]">{onlineSummary.totalAttended} ({onlineSummary.attendanceRatePercent.toFixed(0)}%)</strong>
+							</span>
+							<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
+								Выручка: <DenteMoney kopecks={onlineSummary.totalRevenueKopecks} size="xs" emphasize="positive" />
+							</span>
+							<span className="text-[var(--ink-muted)]">
+								ROMI:{" "}
+								<strong className="text-[var(--primary)]">
+									{onlineSummary.romiPercent !== null
+										? onlineSummary.romiPercent > 0
+											? `+${onlineSummary.romiPercent}%`
+											: `${onlineSummary.romiPercent}%`
+										: "—"}
+								</strong>
+							</span>
+						</div>
+					</div>
+				) : null}
+			</div>
+		</DenteCard>
 	);
 }
 export default OnlineBookingChannelsTable;

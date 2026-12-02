@@ -2,13 +2,7 @@
  * apps/web/src/components/analytics/ExecutiveFinancialSummary.tsx
  *
  * Сводный финансовый пульт руководителя клиники (SSOT).
- *
- * ЧЕСТНЫЙ УЧЕТ ДЕНЕГ:
- * - Выручка кассы за выбранный период (день / неделя / месяц / квартал / год)
- * - Разбивка по 4 реальным типам оплат: Наличные, Банковские карты, QR СБП, Авансы/депозиты
- * - Средний чек и количество оформленных нарядов
- * - 100% токенизация темы: var(--paper), var(--ink), var(--line), var(--primary)
- * - Адаптивность: десктопная плотность и нативные Grouped Cards на смартфонах (390px)
+ * Целочисленные копейки через DenteMoney, периоды на DenteSegmented, кнопки на DenteButton.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -22,11 +16,14 @@ import {
 	TrendingUp,
 	Wallet,
 } from "lucide-react";
+import { z } from "zod";
+import { rublesToKopecks } from "@dental/shared";
+import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { DenteButton, DenteCard, DenteMoney, DenteSegmented } from "../ui";
 
 export interface PaymentBreakdownItem {
 	readonly method: "cash" | "card" | "sbp" | "deposit";
@@ -40,10 +37,10 @@ export interface PaymentBreakdownItem {
 export interface FinancialSummaryData {
 	readonly totalRevenueRub: number;
 	readonly totalRevenueKopecks: number;
-	readonly cashInflowRub?: number;
-	readonly cashInflowKopecks?: number;
-	readonly depositRealizedRub?: number;
-	readonly depositRealizedKopecks?: number;
+	readonly cashInflowRub?: number | undefined;
+	readonly cashInflowKopecks?: number | undefined;
+	readonly depositRealizedRub?: number | undefined;
+	readonly depositRealizedKopecks?: number | undefined;
 	readonly invoicesCount: number;
 	readonly totalInvoicedRub: number;
 	readonly totalInvoicedKopecks: number;
@@ -59,19 +56,49 @@ export interface FinancialSummaryData {
 }
 
 export interface ExecutiveFinancialSummaryProps {
-	readonly period?: string;
-	readonly onPeriodChange?: (period: string) => void;
-	readonly onPrint?: () => void;
+	readonly period?: string | undefined;
+	readonly onPeriodChange?: ((period: string) => void) | undefined;
+	readonly onPrint?: (() => void) | undefined;
 }
 
-function formatMoneyKopecks(kopecks?: number, rubFallback?: number): string {
-	if (typeof kopecks === "number" && !isNaN(kopecks) && kopecks !== 0) {
-		return formatKopecksToRub(kopecks);
+const paymentBreakdownItemSchema = z.object({
+	method: z.enum(["cash", "card", "sbp", "deposit"]),
+	label: z.string(),
+	amountRub: z.number(),
+	amountKopecks: z.number(),
+	percent: z.number(),
+	count: z.number(),
+});
+
+const financialSummarySchema = z.object({
+	totalRevenueRub: z.number(),
+	totalRevenueKopecks: z.number(),
+	cashInflowRub: z.number().optional(),
+	cashInflowKopecks: z.number().optional(),
+	depositRealizedRub: z.number().optional(),
+	depositRealizedKopecks: z.number().optional(),
+	invoicesCount: z.number(),
+	totalInvoicedRub: z.number(),
+	totalInvoicedKopecks: z.number(),
+	averageCheckRub: z.number(),
+	averageCheckKopecks: z.number(),
+	paymentBreakdown: z.object({
+		cash: paymentBreakdownItemSchema,
+		card: paymentBreakdownItemSchema,
+		sbp: paymentBreakdownItemSchema,
+		deposit: paymentBreakdownItemSchema,
+	}),
+	isEmpty: z.boolean(),
+});
+
+function resolveKopecks(kopecks?: number, rubFallback?: number): number {
+	if (typeof kopecks === "number" && !Number.isNaN(kopecks) && kopecks !== 0) {
+		return kopecks;
 	}
-	if (typeof rubFallback === "number" && !isNaN(rubFallback)) {
-		return formatKopecksToRub(rublesToKopecks(rubFallback));
+	if (typeof rubFallback === "number" && !Number.isNaN(rubFallback)) {
+		return rublesToKopecks(rubFallback);
 	}
-	return formatKopecksToRub(kopecks ?? 0);
+	return kopecks ?? 0;
 }
 
 const createEmptySummary = (): FinancialSummaryData => ({
@@ -91,13 +118,21 @@ const createEmptySummary = (): FinancialSummaryData => ({
 	isEmpty: true,
 });
 
-const PERIOD_LABELS: Record<string, string> = {
+const PERIOD_LABELS: Readonly<Record<string, string>> = {
 	day: "Сегодня",
 	week: "Неделя",
 	month: "Месяц",
 	quarter: "Квартал",
 	year: "Год",
 };
+
+const PERIOD_OPTIONS = [
+	{ value: "day", label: "Сегодня" },
+	{ value: "week", label: "Неделя" },
+	{ value: "month", label: "Месяц" },
+	{ value: "quarter", label: "Квартал" },
+	{ value: "year", label: "Год" },
+] as const;
 
 export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps> = ({
 	period = "month",
@@ -106,7 +141,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 }) => {
 	const [activePeriod, setActivePeriod] = useState<string>(period);
 	const [loading, setLoading] = useState<boolean>(true);
-	const [summary, setSummary] = useState<FinancialSummaryData>(createEmptySummary);
+	const [summary, setSummary] = useState<FinancialSummaryData | null>(null);
 
 	const handlePeriodSelect = useCallback(
 		(p: string) => {
@@ -123,17 +158,21 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
-				const json = await res.json();
-				const payload = (json && typeof json === "object" && "data" in json && json.data) ? json.data : json;
-				setSummary(payload);
+				const parsed = await parseJsonEnvelope(
+					res,
+					financialSummarySchema,
+					"Ошибка чтения финансовой сводки",
+				);
+				setSummary(parsed);
 				setLoading(false);
 				return;
+			} else {
+				clientLogger.warn(
+					"Failed to fetch executive financial summary",
+					{ status: res.status, period: p },
+					{ module: "ExecutiveFinancialSummary" },
+				);
 			}
-			clientLogger.warn(
-				"Failed to fetch executive financial summary",
-				{ status: res.status, period: p },
-				{ module: "ExecutiveFinancialSummary" },
-			);
 			if (!isDemoShowcaseMode()) {
 				showToast("Не удалось загрузить финансовую сводку", "warning");
 			}
@@ -153,121 +192,143 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	}, []);
 
 	useEffect(() => {
-		fetchSummary(activePeriod);
+		void fetchSummary(activePeriod);
 	}, [activePeriod, fetchSummary]);
 
 	const data = summary;
 
 	return (
 		<div className="space-y-6" data-testid="executive-financial-summary">
-			{/* Единая компактная строка тулбара (32-36px) по закону Хика */}
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
-				<div className="flex items-center gap-1 overflow-x-auto py-0.5 no-scrollbar flex-nowrap">
-					{(["day", "week", "month", "quarter", "year"] as const).map((p) => (
-						<button
-							key={p}
-							type="button"
-							onClick={() => handlePeriodSelect(p)}
-							className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 ${
-								activePeriod === p
-									? "bg-[var(--primary)] text-white font-semibold shadow-sm"
-									: "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-							}`}
-						>
-							{PERIOD_LABELS[p]}
-						</button>
-					))}
-				</div>
+				<DenteSegmented
+					options={[...PERIOD_OPTIONS]}
+					value={activePeriod}
+					onChange={handlePeriodSelect}
+					size="sm"
+					ariaLabel="Период финансовой сводки"
+					className="w-full sm:w-auto"
+				/>
 
 				<div className="flex items-center justify-end gap-2 shrink-0">
-					<button
-						type="button"
-						onClick={() => fetchSummary(activePeriod)}
-						className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--primary)] transition-colors cursor-pointer"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => void fetchSummary(activePeriod)}
+						clinicalAutonomy
+						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
 						title="Обновить данные"
-					>
-						<RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-					</button>
+						aria-label="Обновить данные"
+					/>
 
-					<button
-						type="button"
-						onClick={onPrint || (() => window.print())}
-						className="secondary-button min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium hover:border-[var(--primary)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onPrint ?? (() => window.print())}
+						clinicalAutonomy
+						leftIcon={<Receipt className="w-3.5 h-3.5" />}
 					>
-						<Receipt size={14} aria-hidden="true" />
 						<span>Распечатать сводку</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
-			{/* Главные показатели клиники (3 карточки без матрешки) */}
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-				<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-1">
 						<span>Выручка кассы</span>
-						<DollarSign size={16} className="text-[var(--primary)]" />
+						<DollarSign className="w-4 h-4 text-[var(--primary)]" />
 					</div>
 					<div className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-						{loading ? "..." : formatMoneyKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub)}
+						{loading ? (
+							"..."
+						) : (
+							<DenteMoney
+								kopecks={resolveKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub)}
+								size="hero"
+								align="left"
+							/>
+						)}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
 						Фактически поступило за {PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}
 					</div>
-				</div>
+				</DenteCard>
 
-				<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-1">
 						<span>Оформлено нарядов</span>
-						<FileText size={16} className="text-[var(--primary)]" />
+						<FileText className="w-4 h-4 text-[var(--primary)]" />
 					</div>
-					<div className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
+					<div className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight font-mono tabular-nums">
 						{loading ? "..." : (data?.invoicesCount || 0).toLocaleString("ru-RU")}
 					</div>
-					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
-						Всего выставлено на сумму {formatMoneyKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub)}
+					<div className="text-[11px] text-[var(--ink-muted)] mt-1 flex items-center gap-1 flex-wrap">
+						<span>Всего выставлено на сумму</span>
+						<DenteMoney
+							kopecks={resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub)}
+							size="xs"
+							align="left"
+						/>
 					</div>
-				</div>
+				</DenteCard>
 
-				<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-1">
 						<span>Средний чек</span>
-						<TrendingUp size={16} className="text-[var(--primary)]" />
+						<TrendingUp className="w-4 h-4 text-[var(--primary)]" />
 					</div>
 					<div className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-						{loading ? "..." : formatMoneyKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
+						{loading ? (
+							"..."
+						) : (
+							<DenteMoney
+								kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
+								size="hero"
+								align="left"
+							/>
+						)}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
 						Выручка на один завершённый наряд
 					</div>
-				</div>
+				</DenteCard>
 			</div>
 
-			{/* Разбивка по способам оплат */}
-			<div className="p-5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+			<DenteCard padding="md">
 				<div className="flex items-center justify-between mb-4">
 					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-						<Wallet size={16} className="text-[var(--primary)]" />
+						<Wallet className="w-4 h-4 text-[var(--primary)]" />
 						<span>Разбивка оплат по способам расчёта</span>
 					</h3>
-					<span className="text-xs font-medium text-[var(--ink-muted)]">
-						Итого: {formatMoneyKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub)}
-					</span>
+					<div className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1">
+						<span>Итого:</span>
+						<DenteMoney
+							kopecks={resolveKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub)}
+							size="xs"
+						/>
+					</div>
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-					{/* Наличные */}
 					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
 						<div className="flex items-center justify-between">
 							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<Receipt size={14} className="text-[var(--primary)]" />
+								<Receipt className="w-3.5 h-3.5 text-[var(--primary)]" />
 								<span>Наличные (Касса)</span>
 							</span>
-							<span className="text-xs font-bold text-[var(--ink)]">
+							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
 								{data?.paymentBreakdown.cash.percent || 0}%
 							</span>
 						</div>
-						<div className="text-lg font-bold text-[var(--ink)]">
-							{formatMoneyKopecks(data?.paymentBreakdown.cash.amountKopecks, data?.paymentBreakdown.cash.amountRub)}
+						<div>
+							<DenteMoney
+								kopecks={resolveKopecks(
+									data?.paymentBreakdown.cash.amountKopecks,
+									data?.paymentBreakdown.cash.amountRub,
+								)}
+								size="md"
+								align="left"
+							/>
 						</div>
 						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
 							<div
@@ -280,19 +341,25 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						</div>
 					</div>
 
-					{/* Карты */}
 					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
 						<div className="flex items-center justify-between">
 							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<CreditCard size={14} className="text-[var(--primary)]" />
+								<CreditCard className="w-3.5 h-3.5 text-[var(--primary)]" />
 								<span>Банковские карты</span>
 							</span>
-							<span className="text-xs font-bold text-[var(--ink)]">
+							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
 								{data?.paymentBreakdown.card.percent || 0}%
 							</span>
 						</div>
-						<div className="text-lg font-bold text-[var(--ink)]">
-							{formatMoneyKopecks(data?.paymentBreakdown.card.amountKopecks, data?.paymentBreakdown.card.amountRub)}
+						<div>
+							<DenteMoney
+								kopecks={resolveKopecks(
+									data?.paymentBreakdown.card.amountKopecks,
+									data?.paymentBreakdown.card.amountRub,
+								)}
+								size="md"
+								align="left"
+							/>
 						</div>
 						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
 							<div
@@ -305,19 +372,25 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						</div>
 					</div>
 
-					{/* СБП */}
 					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
 						<div className="flex items-center justify-between">
 							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<QrCode size={14} className="text-[var(--primary)]" />
+								<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />
 								<span>Оплата по QR (СБП)</span>
 							</span>
-							<span className="text-xs font-bold text-[var(--ink)]">
+							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
 								{data?.paymentBreakdown.sbp.percent || 0}%
 							</span>
 						</div>
-						<div className="text-lg font-bold text-[var(--ink)]">
-							{formatMoneyKopecks(data?.paymentBreakdown.sbp.amountKopecks, data?.paymentBreakdown.sbp.amountRub)}
+						<div>
+							<DenteMoney
+								kopecks={resolveKopecks(
+									data?.paymentBreakdown.sbp.amountKopecks,
+									data?.paymentBreakdown.sbp.amountRub,
+								)}
+								size="md"
+								align="left"
+							/>
 						</div>
 						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
 							<div
@@ -330,19 +403,25 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						</div>
 					</div>
 
-					{/* Авансы и депозиты */}
 					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
 						<div className="flex items-center justify-between">
 							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<Wallet size={14} className="text-[var(--primary)]" />
+								<Wallet className="w-3.5 h-3.5 text-[var(--primary)]" />
 								<span>Авансы и депозиты</span>
 							</span>
-							<span className="text-xs font-bold text-[var(--ink)]">
+							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
 								{data?.paymentBreakdown.deposit.percent || 0}%
 							</span>
 						</div>
-						<div className="text-lg font-bold text-[var(--ink)]">
-							{formatMoneyKopecks(data?.paymentBreakdown.deposit.amountKopecks, data?.paymentBreakdown.deposit.amountRub)}
+						<div>
+							<DenteMoney
+								kopecks={resolveKopecks(
+									data?.paymentBreakdown.deposit.amountKopecks,
+									data?.paymentBreakdown.deposit.amountRub,
+								)}
+								size="md"
+								align="left"
+							/>
 						</div>
 						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
 							<div
@@ -355,7 +434,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						</div>
 					</div>
 				</div>
-			</div>
+			</DenteCard>
 		</div>
 	);
 };

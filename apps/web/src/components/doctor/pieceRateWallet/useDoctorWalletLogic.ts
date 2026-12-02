@@ -15,6 +15,7 @@ import {
 import { showToast } from "../../GlobalToast.js";
 import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, parseJsonEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { closeSettlementPeriodApi } from "../../payroll/closeSettlementPeriodApi.js";
 import type { EarningsDataState } from "./types.js";
@@ -91,10 +92,15 @@ export function useDoctorWalletLogic(
 				}
 				throw new Error(errJson?.message || `Ошибка сервера (${lastRes?.status || 500})`);
 			}
-			const json = (await lastRes.json()) as unknown;
-			const payload = (json != null && typeof json === "object" && "data" in json && json.data
-				? (json as { data: EarningsDataState }).data
-				: json) as EarningsDataState;
+			const isEarningsState = (value: unknown): value is EarningsDataState =>
+				isPlainRecord(value) &&
+				isPlainRecord(value.summary) &&
+				Array.isArray(value.appointments);
+			const payload = await parseJsonEnvelope(
+				lastRes,
+				isEarningsState,
+				"Не удалось загрузить начисления врача",
+			);
 			if (!controller.signal.aborted) {
 				setData(payload);
 			}

@@ -1,5 +1,6 @@
 import { CheckCircle2, MoreVertical, Printer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { SeniorNurseDisposalActMoreMenu } from "./SeniorNurseDisposalActMoreMenu.js";
 
 export interface SeniorNurseDisposalActFooterProps {
@@ -26,18 +27,14 @@ export const SeniorNurseDisposalActFooter: React.FC<SeniorNurseDisposalActFooter
 	setShowMoreActions,
 }) => {
 	return (
-		<footer className="h-16 px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between gap-3 shrink-0">
+		<footer className="min-h-16 py-2 px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
-					className="h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center cursor-pointer transition-colors"
-					onClick={onClose}
-				>
+				<DenteButton variant="secondary" size="md" onClick={onClose}>
 					Закрыть
-				</button>
-				<button
-					type="button"
-					className="h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center cursor-pointer transition-colors"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={async () => {
 						await onApproveAct(true);
 						onClose();
@@ -45,29 +42,28 @@ export const SeniorNurseDisposalActFooter: React.FC<SeniorNurseDisposalActFooter
 					title="Утвердить списание в фоновом режиме"
 				>
 					Фоновое списание
-				</button>
+				</DenteButton>
 			</div>
 
-			<div className="flex items-center gap-2 relative">
-				<button
-					type="button"
-					className="h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-2 cursor-pointer transition-colors"
+			<div className="flex items-center gap-2 relative flex-wrap">
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onPrint}
+					leftIcon={<Printer className="w-4 h-4" />}
 				>
-					<Printer size={16} />
-					<span>Печать акта списания</span>
-				</button>
+					Печать акта списания
+				</DenteButton>
 
 				<div className="relative">
-					<button
-						type="button"
-						className="h-9 w-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center cursor-pointer transition-colors"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => setShowMoreActions((v) => !v)}
 						title="Дополнительные действия..."
 						aria-label="Дополнительные действия"
-					>
-						<MoreVertical size={16} />
-					</button>
+						leftIcon={<MoreVertical className="w-4 h-4" />}
+					/>
 
 					{showMoreActions && (
 						<SeniorNurseDisposalActMoreMenu
@@ -78,9 +74,10 @@ export const SeniorNurseDisposalActFooter: React.FC<SeniorNurseDisposalActFooter
 					)}
 				</div>
 
-				<button
-					type="button"
-					className="h-9 px-3.5 rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] text-sm font-medium shadow-sm inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-colors"
+				<DenteButton
+					variant="primary"
+					size="md"
+					clinicalAutonomy
 					onClick={() => onApproveAct(paperJournalAcknowledged)}
 					data-testid="approve-act-paper-journal-btn"
 					title={
@@ -88,18 +85,16 @@ export const SeniorNurseDisposalActFooter: React.FC<SeniorNurseDisposalActFooter
 							? "Утвердить списание (бумажный журнал учтён)"
 							: "Утвердить акт списания материалов"
 					}
+					leftIcon={<CheckCircle2 className="w-4 h-4" />}
 				>
-					<CheckCircle2 className="w-4 h-4 shrink-0" />
-					<span>
-						{isApproved
-							? paperJournalAcknowledged
-								? "Списание утверждено (бумажный журнал учтён)"
-								: "Акт списания утверждён"
-							: paperJournalAcknowledged
-								? "Утвердить списание (бумажный журнал учтён)"
-								: "Утвердить акт списания"}
-					</span>
-				</button>
+					{isApproved
+						? paperJournalAcknowledged
+							? "Списание утверждено (бумажный журнал учтён)"
+							: "Акт списания утверждён"
+						: paperJournalAcknowledged
+							? "Утвердить списание (бумажный журнал учтён)"
+							: "Утвердить акт списания"}
+				</DenteButton>
 			</div>
 		</footer>
 	);

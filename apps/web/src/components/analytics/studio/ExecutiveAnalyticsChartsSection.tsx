@@ -17,6 +17,7 @@ import {
 	Wallet,
 } from "lucide-react";
 import { type ClinicAnalyticsSSOT, normalizeServiceCategoryRu } from "../analyticsCatalogData";
+import { DenteButton } from "../../ui";
 
 export interface ExecutiveAnalyticsChartsSectionProps {
 	readonly data: ClinicAnalyticsSSOT;
@@ -178,26 +179,24 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 										</div>
 									</div>
 
-									<button
-										type="button"
+									<DenteButton
+										variant="secondary"
+										size="sm"
 										onClick={() =>
 											onCopyWhatsapp(cohort.messageTemplate, cohort.cohortKey)
 										}
-										className="secondary-button h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)] text-[11px] font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+										clinicalAutonomy
 										title="Скопировать шаблон приглашения в WhatsApp"
-									>
-										{isCopied ? (
-											<>
+										leftIcon={
+											isCopied ? (
 												<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
-												<span>Скопировано в буфер!</span>
-											</>
-										) : (
-											<>
-												<MessageCircle className="w-3.5 h-3.5 text-current" />
-												<span>Шаблон WhatsApp</span>
-											</>
-										)}
-									</button>
+											) : (
+												<MessageCircle className="w-3.5 h-3.5" />
+											)
+										}
+									>
+										{isCopied ? "Скопировано в буфер!" : "Шаблон WhatsApp"}
+									</DenteButton>
 								</div>
 							);
 						})}

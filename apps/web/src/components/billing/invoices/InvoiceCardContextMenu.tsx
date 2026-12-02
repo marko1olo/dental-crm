@@ -2,12 +2,12 @@
  * apps/web/src/components/billing/invoices/InvoiceCardContextMenu.tsx
  *
  * Context menu dropdown for InvoiceCardItem.
- * Strictly <= 120 lines per Mandate 8b.
  */
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { FileText, Receipt, CreditCard, QrCode, ShieldCheck, RotateCcw, FileCheck } from "lucide-react";
+import { CreditCard, FileCheck, FileText, QrCode, Receipt, RotateCcw, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { BillingInvoice } from "../invoiceTypes.js";
 
 interface InvoiceCardContextMenuProps {
@@ -26,10 +26,18 @@ interface InvoiceCardContextMenuProps {
 
 export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (props) => {
 	const {
-		invoice: inv, anchorRef, isPending, isPaid, onPrintAct, onPrintReceipt,
-		onSplitPay, onBankInstallment, onApplyWarranty, onRefund, onPrepareFnsTaxDeduction,
+		invoice: inv,
+		anchorRef,
+		isPending,
+		isPaid,
+		onPrintAct,
+		onPrintReceipt,
+		onSplitPay,
+		onBankInstallment,
+		onApplyWarranty,
+		onRefund,
+		onPrepareFnsTaxDeduction,
 	} = props;
-	const itemBtnCls = "w-full min-h-[32px] max-md:min-h-[44px] px-3 py-1.5 text-left flex items-center gap-2 cursor-pointer transition-colors";
 
 	const computePos = (): { top: number; right: number } | null => {
 		if (typeof window === "undefined" || !anchorRef?.current) return null;
@@ -57,84 +65,112 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 		<div
 			className={
 				portalPos
-					? "fixed w-56 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] shadow-xl z-[80] py-1 text-xs text-[var(--ink,#0f172a)] animate-in fade-in zoom-in-95 duration-100"
-					: "absolute right-0 top-full mt-1 w-56 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] shadow-xl z-[80] py-1 text-xs text-[var(--ink,#0f172a)] animate-in fade-in zoom-in-95 duration-100"
+					? "fixed w-56 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl z-[80] p-1 text-xs text-[var(--ink)] flex flex-col gap-0.5"
+					: "absolute right-0 top-full mt-1 w-56 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl z-[80] p-1 text-xs text-[var(--ink)] flex flex-col gap-0.5"
 			}
 			style={portalPos ? { top: `${portalPos.top}px`, right: `${portalPos.right}px` } : undefined}
 			role="menu"
 		>
-			<button
-				type="button" onClick={onPrintAct}
-				className={`${itemBtnCls} hover:bg-[var(--paper-soft,#f8fafc)]`}
-				role="menuitem" data-testid={`menu-print-act-${inv.id}`}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				onClick={onPrintAct}
+				clinicalAutonomy
+				className="w-full justify-start"
+				role="menuitem"
+				data-testid={`menu-print-act-${inv.id}`}
+				leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
-				<FileText size={14} className="text-teal-600 shrink-0" />
-				<span>Акт выполненных услуг</span>
-			</button>
+				Акт выполненных услуг
+			</DenteButton>
 
 			{onPrintReceipt && (
-				<button
-					type="button" onClick={onPrintReceipt}
-					className={`${itemBtnCls} hover:bg-[var(--paper-soft,#f8fafc)]`}
-					role="menuitem" data-testid={`menu-print-receipt-${inv.id}`}
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onPrintReceipt}
+					clinicalAutonomy
+					className="w-full justify-start"
+					role="menuitem"
+					data-testid={`menu-print-receipt-${inv.id}`}
+					leftIcon={<Receipt className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<Receipt size={14} className="text-teal-600 shrink-0" />
-					<span>Кассовый чек / Квитанция</span>
-				</button>
+					Кассовый чек / Квитанция
+				</DenteButton>
 			)}
 
 			{isPending && onSplitPay && (
-				<button
-					type="button" onClick={onSplitPay}
-					className={`${itemBtnCls} hover:bg-[var(--paper-hover,var(--paper-soft))] text-[var(--ink)] font-medium`}
-					role="menuitem" data-testid={`menu-split-pay-${inv.id}`}
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onSplitPay}
+					clinicalAutonomy
+					className="w-full justify-start"
+					role="menuitem"
+					data-testid={`menu-split-pay-${inv.id}`}
+					leftIcon={<CreditCard className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<CreditCard size={14} className="text-teal-600 shrink-0" />
-					<span>Сплит-оплата (нал + карта)</span>
-				</button>
+					Сплит-оплата (нал + карта)
+				</DenteButton>
 			)}
 
 			{isPending && onBankInstallment && (
-				<button
-					type="button" onClick={onBankInstallment}
-					className={`${itemBtnCls} hover:bg-teal-50 dark:hover:bg-teal-950/30 text-teal-700 dark:text-teal-300 font-medium`}
-					role="menuitem" data-testid={`menu-bank-installment-${inv.id}`}
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onBankInstallment}
+					clinicalAutonomy
+					className="w-full justify-start"
+					role="menuitem"
+					data-testid={`menu-bank-installment-${inv.id}`}
+					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<QrCode size={14} className="text-teal-600 shrink-0" />
-					<span>Банковская рассрочка (QR)</span>
-				</button>
+					Банковская рассрочка (QR)
+				</DenteButton>
 			)}
 
 			{isPending && (
-				<button
-					type="button" onClick={onApplyWarranty}
-					className={`${itemBtnCls} hover:bg-[var(--paper-hover,var(--paper-soft))] text-[var(--ink)] font-medium`}
-					role="menuitem" data-testid={`menu-apply-warranty-${inv.id}`}
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onApplyWarranty}
+					clinicalAutonomy
+					className="w-full justify-start"
+					role="menuitem"
+					data-testid={`menu-apply-warranty-${inv.id}`}
+					leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--ok-fg)]" />}
 				>
-					<ShieldCheck size={14} className="text-emerald-600 shrink-0" />
-					<span>Гарантия 100% (0 ₽)</span>
-				</button>
+					Гарантия 100% (0 ₽)
+				</DenteButton>
 			)}
 
 			{(isPaid || inv.status === "partially_paid") && onRefund && (
-				<button
-					type="button" onClick={onRefund}
-					className={`${itemBtnCls} hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-medium`}
-					role="menuitem" data-testid={`menu-refund-${inv.id}`}
+				<DenteButton
+					variant="destructive-ghost"
+					size="sm"
+					onClick={onRefund}
+					clinicalAutonomy
+					className="w-full justify-start"
+					role="menuitem"
+					data-testid={`menu-refund-${inv.id}`}
+					leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
 				>
-					<RotateCcw size={14} className="text-rose-600 shrink-0" />
-					<span>Оформить возврат</span>
-				</button>
+					Оформить возврат
+				</DenteButton>
 			)}
 
-			<button
-				type="button" onClick={onPrepareFnsTaxDeduction}
-				className={`${itemBtnCls} hover:bg-[var(--paper-soft,#f8fafc)]`}
-				role="menuitem" data-testid={`menu-fns-deduction-${inv.id}`}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				onClick={onPrepareFnsTaxDeduction}
+				clinicalAutonomy
+				className="w-full justify-start"
+				role="menuitem"
+				data-testid={`menu-fns-deduction-${inv.id}`}
+				leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
-				<FileCheck size={14} className="text-blue-600 shrink-0" />
-				<span>Справка на налоговый вычет</span>
-			</button>
+				Справка на налоговый вычет
+			</DenteButton>
 		</div>
 	);
 

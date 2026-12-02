@@ -5,6 +5,7 @@
 
 import React from "react";
 import { X } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 import type { WeekDayItem } from "../types";
 
 export interface ShiftEditorHeaderProps {
@@ -32,16 +33,16 @@ export const ShiftEditorHeader: React.FC<ShiftEditorHeaderProps> = ({
 						{popoverDayInfo?.dayName || ""}, {dateIso}
 					</div>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={onClose}
 					className="shift-editor-close-btn"
 					style={{ minHeight: "44px", minWidth: "44px" }}
 					title="Закрыть"
 					aria-label="Закрыть окно смены"
-				>
-					<X size={18} />
-				</button>
+					leftIcon={<X className="w-4 h-4" />}
+				/>
 			</div>
 		</>
 	);

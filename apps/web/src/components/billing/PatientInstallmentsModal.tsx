@@ -8,7 +8,8 @@
 
 import React from "react";
 import { createPortal } from "react-dom";
-import { Wallet, X, PlusCircle, Landmark } from "lucide-react";
+import { Landmark, PlusCircle, Wallet, X } from "lucide-react";
+import { DenteButton, DenteEmptyState } from "../ui";
 import type { PatientInstallmentsModalProps } from "./installments/installmentsTypes.js";
 import { usePatientInstallmentsState } from "./installments/usePatientInstallmentsState.js";
 import { InstallmentsHeader } from "./installments/InstallmentsHeader.js";
@@ -57,15 +58,16 @@ export const PatientInstallmentsModal: React.FC<PatientInstallmentsModalProps> =
 								Пациент: <strong className="text-[var(--ink)]">{patientName || "Не выбран"}</strong>
 							</div>
 						</div>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onClose}
 							data-testid="btn-close-installments"
-							className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+							className="w-9 px-0"
 							title="Закрыть"
-						>
-							<X className="w-4 h-4" />
-						</button>
+							aria-label="Закрыть"
+							leftIcon={<X className="w-4 h-4" />}
+						/>
 					</div>
 				)}
 
@@ -109,39 +111,42 @@ export const PatientInstallmentsModal: React.FC<PatientInstallmentsModalProps> =
 					</>
 				) : (
 					activeSubView !== "create_preset" && (
-						<div className="py-12 px-6 flex flex-col items-center text-center gap-2.5" data-testid="installments-empty-state">
-							<Wallet className="w-10 h-10 text-[var(--ink-muted)]" />
-							<div className="text-sm font-semibold text-[var(--ink)]">
-								{isContractLoading
-									? "Загрузка договора рассрочки…"
-									: "Активный договор рассрочки не найден"}
-							</div>
-							<p className="text-xs text-[var(--ink-muted)] max-w-md">
-								Оформите внутренний график рассрочки без переплаты или отправьте заявку на банковскую рассрочку.
-							</p>
-							{!isContractLoading && (
-								<div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-									<button
-										type="button"
-										onClick={() => setActiveSubView("create_preset")}
-										data-testid="btn-empty-create-installment"
-										className="h-11 sm:h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-medium inline-flex items-center gap-2 cursor-pointer shadow-sm"
-									>
-										<PlusCircle className="w-4 h-4 shrink-0" />
-										<span>Оформить рассрочку</span>
-									</button>
-									{onOpenBankInstallment && (
-										<button
-											type="button"
-											onClick={onOpenBankInstallment}
-											className="h-11 sm:h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-sm font-medium text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer"
+						<div data-testid="installments-empty-state">
+							<DenteEmptyState
+								icon={<Wallet className="w-10 h-10" />}
+								title={
+									isContractLoading
+										? "Загрузка договора рассрочки…"
+										: "Активный договор рассрочки не найден"
+								}
+								description="Оформите внутренний график рассрочки без переплаты или отправьте заявку на банковскую рассрочку."
+							>
+								{!isContractLoading ? (
+									<div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+										<DenteButton
+											variant="primary"
+											size="md"
+											onClick={() => setActiveSubView("create_preset")}
+											clinicalAutonomy
+											data-testid="btn-empty-create-installment"
+											leftIcon={<PlusCircle className="w-4 h-4" />}
 										>
-											<Landmark className="w-4 h-4 shrink-0" />
-											<span>Банковская рассрочка (QR)</span>
-										</button>
-									)}
-								</div>
-							)}
+											Оформить рассрочку
+										</DenteButton>
+										{onOpenBankInstallment && (
+											<DenteButton
+												variant="secondary"
+												size="md"
+												onClick={onOpenBankInstallment}
+												clinicalAutonomy
+												leftIcon={<Landmark className="w-4 h-4" />}
+											>
+												Банковская рассрочка (QR)
+											</DenteButton>
+										)}
+									</div>
+								) : null}
+							</DenteEmptyState>
 						</div>
 					)
 				)}

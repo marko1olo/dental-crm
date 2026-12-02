@@ -10,6 +10,7 @@ import {
 import { showToast } from "../../GlobalToast";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { DenteButton } from "../../ui";
 
 export function PatientFieldRequirementsSettings() {
 	const [requirements, setRequirements] = useState<PatientFieldRequirements>(() => loadPatientFieldRequirements());
@@ -22,10 +23,23 @@ export function PatientFieldRequirementsSettings() {
 		})
 			.then((res) => (res.ok ? res.json() : null))
 			.then((serverData) => {
-				if (!isMounted || !serverData) return;
-				const payload = (serverData?.data ?? serverData) as PatientFieldRequirements;
-				setRequirements(payload);
-				savePatientFieldRequirements(payload);
+				if (!isMounted || !serverData || typeof serverData !== "object") return;
+				const envelope = serverData as { data?: unknown };
+				const raw = envelope.data && typeof envelope.data === "object" ? envelope.data : serverData;
+				const rec = raw as Partial<PatientFieldRequirements>;
+				const next: PatientFieldRequirements = {
+					...loadPatientFieldRequirements(),
+					...(typeof rec.requirePhone === "boolean" ? { requirePhone: rec.requirePhone } : {}),
+					...(typeof rec.requireAdvertisingSource === "boolean"
+						? { requireAdvertisingSource: rec.requireAdvertisingSource }
+						: {}),
+					...(typeof rec.requireSnils === "boolean" ? { requireSnils: rec.requireSnils } : {}),
+					...(typeof rec.requireBirthDate === "boolean"
+						? { requireBirthDate: rec.requireBirthDate }
+						: {}),
+				};
+				setRequirements(next);
+				savePatientFieldRequirements(next);
 			})
 			.catch((err) => {
 				clientLogger.warn("Offline/fallback mode while loading patient field requirements", err, {
@@ -109,12 +123,26 @@ export function PatientFieldRequirementsSettings() {
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
-					<button type="button" onClick={handleReset} className="secondary-button h-8 px-3 rounded-lg text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer shadow-xs" title="Сбросить к стандарту">
-						<RotateCcw size={14} /><span>По умолчанию</span>
-					</button>
-					<button type="button" onClick={handleSave} className="primary-button h-8 px-4 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs" data-testid="save-patient-field-requirements-btn">
-						<Save size={14} /><span>{isSaved ? "Сохранено!" : "Сохранить"}</span>
-					</button>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={handleReset}
+						clinicalAutonomy
+						title="Сбросить к стандарту"
+						leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+					>
+						По умолчанию
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="sm"
+						onClick={handleSave}
+						clinicalAutonomy
+						data-testid="save-patient-field-requirements-btn"
+						leftIcon={<Save className="w-3.5 h-3.5" />}
+					>
+						{isSaved ? "Сохранено!" : "Сохранить"}
+					</DenteButton>
 				</div>
 			</div>
 

@@ -6,14 +6,13 @@
 import {
 	AlertTriangle,
 	CheckCheck,
-	Filter,
 	Search,
 	Sparkles,
-	TrendingDown,
 	TrendingUp,
 	X,
 } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteSegmented } from "../../../ui";
 import type { ExtendedDiffFilter } from "./usePriceDiffPanesState";
 
 export interface PanesToolbarStats {
@@ -77,51 +76,26 @@ export const PriceDiffToolbar: React.FC<PriceDiffPanesToolbarProps> = ({
 					</div>
 				)}
 
-				<nav
-					className="pricelist-diff-filters"
-					role="tablist"
-					aria-label="Фильтры списка"
-				>
-					<button
-						type="button"
-						className={`pricelist-diff-filter-btn ${filterTab === "all" ? "active" : ""}`}
-						onClick={() => onFilterTabChange("all")}
-					>
-						{`Все (${stats.total})`}
-					</button>
-					<button
-						type="button"
-						className={`pricelist-diff-filter-btn ${filterTab === "new" ? "active" : ""}`}
-						onClick={() => onFilterTabChange("new")}
-					>
-						{`Новые (${stats.newCount})`}
-					</button>
-					<button
-						type="button"
-						className={`pricelist-diff-filter-btn ${filterTab === "changed" ? "active" : ""}`}
-						onClick={() => onFilterTabChange("changed")}
-						title={`Повышено: ${stats.increasedCount}, Снижено: ${stats.decreasedCount}`}
-					>
-						<TrendingUp size={11} style={{ display: "inline", marginRight: 3 }} />
-						{`Изменены (${stats.increasedCount + stats.decreasedCount})`}
-					</button>
-					<button
-						type="button"
-						className={`pricelist-diff-filter-btn ${filterTab === "update" ? "active" : ""}`}
-						onClick={() => onFilterTabChange("update")}
-					>
-						{`Обновления (${stats.updateCount})`}
-					</button>
-					{stats.attentionCount > 0 && (
-						<button
-							type="button"
-							className={`pricelist-diff-filter-btn ${filterTab === "attention" ? "active" : ""}`}
-							onClick={() => onFilterTabChange("attention")}
-						>
-							{`Проверить (${stats.attentionCount})`}
-						</button>
-					)}
-				</nav>
+				<DenteSegmented<ExtendedDiffFilter>
+					size="sm"
+					ariaLabel="Фильтры списка"
+					value={filterTab}
+					onChange={onFilterTabChange}
+					options={[
+						{ value: "all", label: "Все", count: stats.total },
+						{ value: "new", label: "Новые", count: stats.newCount },
+						{
+							value: "changed",
+							label: "Изменены",
+							count: stats.increasedCount + stats.decreasedCount,
+							icon: <TrendingUp className="w-3 h-3" />,
+						},
+						{ value: "update", label: "Обновления", count: stats.updateCount },
+						...(stats.attentionCount > 0
+							? [{ value: "attention" as const, label: "Проверить", count: stats.attentionCount }]
+							: []),
+					]}
+				/>
 			</div>
 
 			<div className="pricelist-diff-toolbar-right">
@@ -137,39 +111,39 @@ export const PriceDiffToolbar: React.FC<PriceDiffPanesToolbarProps> = ({
 						data-testid="panes-diff-search-input"
 					/>
 					{searchTerm && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							className="dente-search-clear pricelist-diff-search-clear"
 							onClick={() => onSearchTermChange("")}
 							aria-label="Очистить строку поиска"
-						>
-							<X size={12} />
-						</button>
+							leftIcon={<X className="w-3.5 h-3.5" />}
+						/>
 					)}
 				</div>
 
 				{onAcceptAll && (
-					<button
-						type="button"
-						className="pricelist-diff-btn pricelist-diff-btn-success"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onAcceptAll}
 						title="Принять все сопоставления прейскуранта"
 						data-testid="panes-btn-accept-all"
+						leftIcon={<CheckCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					>
-						<CheckCheck size={13} />
-						<span>{`Принять всё (${stats.total})`}</span>
-					</button>
+						{`Принять всё (${stats.total})`}
+					</DenteButton>
 				)}
 
 				{onDeselectAll && stats.approvedCount > 0 && stats.approvedCount < stats.total && (
-					<button
-						type="button"
-						className="pricelist-diff-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onDeselectAll}
 						title="Снять выбор со всех позиций"
 					>
-						<span>Снять выбор</span>
-					</button>
+						Снять выбор
+					</DenteButton>
 				)}
 			</div>
 		</header>

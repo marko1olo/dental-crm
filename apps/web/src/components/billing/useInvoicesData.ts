@@ -18,7 +18,11 @@ import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import type { useMemoryLeakGuard } from "../../hooks/useMemoryLeakGuard.js";
 import type { BillingInvoice, InvoiceLineItem } from "./invoiceTypes.js";
-import { loadStoredInvoices, saveStoredInvoices } from "./invoicesStorage.js";
+import {
+	loadStoredInvoices,
+	mergeServerInvoicesIntoLocal,
+	saveStoredInvoices,
+} from "./invoicesStorage.js";
 
 export interface UseInvoicesDataParams {
 	readonly initialInvoices?: BillingInvoice[] | undefined;
@@ -217,16 +221,7 @@ export function useInvoicesData({
 				if (!memoryGuard.isMounted()) return;
 
 				setInvoices((prev) => {
-					const map = new Map<string, BillingInvoice>();
-					for (const inv of prev) {
-						map.set(inv.id, inv);
-						if (inv.number) map.set(inv.number, inv);
-					}
-					for (const inv of mapped) {
-						map.set(inv.id, inv);
-						if (inv.number) map.set(inv.number, inv);
-					}
-					const merged = Array.from(new Set(map.values()));
+					const merged = mergeServerInvoicesIntoLocal(prev, mapped);
 					saveStoredInvoices(merged);
 					return merged;
 				});

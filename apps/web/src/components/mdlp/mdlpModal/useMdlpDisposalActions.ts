@@ -5,7 +5,7 @@ import {
 	generateUuidV7,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders.js";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { logger } from "../../../utils/logger.js";
 import {
@@ -28,11 +28,16 @@ function getActiveStaffName(): string {
 			localStorage.getItem("dente_cached_active_staff_user") ||
 			localStorage.getItem("dental-crm:active-user:v1");
 		if (cached) {
-			const u = JSON.parse(cached);
-			if (u?.fullName || u?.name) return String(u.fullName || u.name);
+			const parsed: unknown = JSON.parse(cached);
+			if (parsed && typeof parsed === "object") {
+				const fullName: unknown = Reflect.get(parsed, "fullName");
+				const name: unknown = Reflect.get(parsed, "name");
+				if (typeof fullName === "string" && fullName) return fullName;
+				if (typeof name === "string" && name) return name;
+			}
 		}
-	} catch {
-		// fallback
+	} catch (err: unknown) {
+		logger.warn("[useMdlpDisposalActions] Failed to read staff name from storage", err);
 	}
 	return "Дежурный врач-стоматолог";
 }
@@ -125,8 +130,8 @@ export function useMdlpDisposalActions(
 				showToast(`Списано ${realItems.length} карпул анестетика со склада клиники (партии FEFO)`, "success");
 				return;
 			}
-		} catch {
-			// fallback
+		} catch (err: unknown) {
+			logger.warn("[useMdlpDisposalActions] fetchMdlpInStockItems fallback", err);
 		}
 
 		// Если на складе нет или включен демонстрационный режим
@@ -208,7 +213,7 @@ export function useMdlpDisposalActions(
 					"Content-Type": "application/json",
 					"Idempotency-Key": idempotencyKey,
 					"X-Idempotency-Key": idempotencyKey,
-					...denteAdminSecretRequestHeaders(),
+					...denteClinicalMutationHeaders(),
 				},
 				body: JSON.stringify({
 					docNum,

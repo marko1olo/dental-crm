@@ -495,7 +495,7 @@ describe("Schedule Shift Matrix & 1-Click Chair-Doctor Binding Autonomy (Mandate
 			assert.match(html, /var\(--line/);
 
 			// Add buttons rendered for empty doctor days with >=44px touch target
-			assert.match(html, /class="roster-cell-add-btn"[^>]*min-height:\s*44px/);
+			assert.match(html, /class="[^"]*roster-cell-add-btn[^"]*"[^>]*min-height:\s*44px/);
 		});
 	});
 });

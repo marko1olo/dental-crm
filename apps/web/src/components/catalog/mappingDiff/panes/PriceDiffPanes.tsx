@@ -3,8 +3,9 @@
  * Unified SSOT Presentation Module (Mandates 8b, 8zi, 8ze, 8am)
  */
 
-import { FileText, Layers, ShieldCheck } from "lucide-react";
+import { FileText, ShieldCheck } from "lucide-react";
 import React, { useState } from "react";
+import { DenteSegmented } from "../../../ui";
 import type { PriceDiffTableProps } from "../types";
 import { PriceDiffSourcePane } from "./PriceDiffSourcePane";
 import { PriceDiffTargetPane } from "./PriceDiffTargetPane";
@@ -49,24 +50,25 @@ export const PriceDiffPanes: React.FC<ExtendedPriceDiffPanesProps> = ({
 		<div className="pricelist-diff-panes-wrapper" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
 			{/* Mobile tab bar for screens <= 768px (hidden on desktop via CSS) */}
 			<div className="pricelist-diff-mobile-tabbar">
-				<button
-					type="button"
-					className={`pricelist-diff-btn ${mobileActiveTab === "target" ? "pricelist-diff-btn-primary" : ""}`}
-					style={{ flex: 1, height: "44px", minHeight: "44px", fontSize: "0.8125rem" }}
-					onClick={() => setMobileActiveTab("target")}
-				>
-					<ShieldCheck size={16} />
-					<span>{`Сопоставление (${totalApprovedCount}/${totalCount})`}</span>
-				</button>
-				<button
-					type="button"
-					className={`pricelist-diff-btn ${mobileActiveTab === "source" ? "pricelist-diff-btn-primary" : ""}`}
-					style={{ flex: 1, height: "44px", minHeight: "44px", fontSize: "0.8125rem" }}
-					onClick={() => setMobileActiveTab("source")}
-				>
-					<FileText size={16} />
-					<span>{`Исходный файл (${filteredItems.length})`}</span>
-				</button>
+				<DenteSegmented<"target" | "source">
+					fullWidth
+					size="md"
+					ariaLabel="Вид сравнения прайс-листа"
+					value={mobileActiveTab}
+					onChange={setMobileActiveTab}
+					options={[
+						{
+							value: "target",
+							label: `Сопоставление (${totalApprovedCount}/${totalCount})`,
+							icon: <ShieldCheck className="w-4 h-4" />,
+						},
+						{
+							value: "source",
+							label: `Исходный файл (${filteredItems.length})`,
+							icon: <FileText className="w-4 h-4" />,
+						},
+					]}
+				/>
 			</div>
 
 			<div className="pricelist-diff-panes">

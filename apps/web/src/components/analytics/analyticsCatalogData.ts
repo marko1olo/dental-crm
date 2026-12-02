@@ -11,9 +11,26 @@
  * (Мандат 8ap: Реляционная правда из PostgreSQL 18, zero fake simulation).
  */
 
+import { isPlainRecord } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { formatCurrency, formatKopecksToRub, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+
+function calcSharePercent(numerator: number, denominator: number): number {
+	if (denominator <= 0) return 0;
+	const shareRatio = numerator / denominator;
+	return Math.round(shareRatio * 100);
+}
+
+function readNumProp(obj: Record<string, unknown>, key: string): number | undefined {
+	const v = obj[key];
+	return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+function readStrProp(obj: Record<string, unknown>, key: string): string | undefined {
+	const v = obj[key];
+	return typeof v === "string" && v.length > 0 ? v : undefined;
+}
 
 export type AnalyticsPeriod = "day" | "yesterday" | "week" | "month" | "quarter" | "year" | "custom";
 
@@ -285,28 +302,28 @@ export async function fetchClinicAnalyticsSSOT(
 				id: "card",
 				label: "Банковские карты",
 				amountKopecks: cardKop,
-				percent: sumKop > 0 ? Math.round((cardKop / sumKop) * 100) : 0,
+				percent: calcSharePercent(cardKop, sumKop),
 				formatted: formatKopecksToRubles(cardKop),
 			},
 			{
 				id: "sbp",
 				label: "СБП QR-код",
 				amountKopecks: sbpKop,
-				percent: sumKop > 0 ? Math.round((sbpKop / sumKop) * 100) : 0,
+				percent: calcSharePercent(sbpKop, sumKop),
 				formatted: formatKopecksToRubles(sbpKop),
 			},
 			{
 				id: "cash",
 				label: "Наличные (касса)",
 				amountKopecks: cashKop,
-				percent: sumKop > 0 ? Math.round((cashKop / sumKop) * 100) : 0,
+				percent: calcSharePercent(cashKop, sumKop),
 				formatted: formatKopecksToRubles(cashKop),
 			},
 			{
 				id: "deposit",
 				label: "Аванс / Депозит",
 				amountKopecks: depositKop,
-				percent: sumKop > 0 ? Math.round((depositKop / sumKop) * 100) : 0,
+				percent: calcSharePercent(depositKop, sumKop),
 				formatted: formatKopecksToRubles(depositKop),
 			},
 		];
@@ -314,56 +331,67 @@ export async function fetchClinicAnalyticsSSOT(
 		const occPercent = Number(kpis.chairOccupancyRatePercent ?? 0);
 		const periodLabel = ANALYTICS_PERIOD_OPTIONS.find((p) => p.key === period)?.label ?? "Текущий период";
 
-		const rawDocs = Array.isArray(payload.topDoctors) ? (payload.topDoctors as Record<string, unknown>[]) : [];
+		const rawDocs = Array.isArray(payload.topDoctors)
+			? payload.topDoctors.filter(isPlainRecord)
+			: [];
 		const doctors: DoctorPerformanceSSOT[] = rawDocs.map((d, idx: number) => {
+			const revKop = readNumProp(d, "revenueKopecks");
+			const billedKop = readNumProp(d, "billedKopecks");
 			const docKop =
-				typeof d.revenueKopecks === "number"
-					? Math.round(d.revenueKopecks)
-					: typeof d.billedKopecks === "number"
-						? Math.round(d.billedKopecks)
-						: rublesToKopecks(Number(d.billedRub || d.revenueRub || 0));
-			const visits = Number(d.visits || d.visitsCount || 0);
+				revKop !== undefined
+					? Math.round(revKop)
+					: billedKop !== undefined
+						? Math.round(billedKop)
+						: rublesToKopecks(readNumProp(d, "billedRub") ?? readNumProp(d, "revenueRub") ?? 0);
+			const visits = readNumProp(d, "visits") ?? readNumProp(d, "visitsCount") ?? 0;
+			const rawAvgKop = readNumProp(d, "averageCheckKopecks");
 			const avgKop =
 				visits > 0
-					? typeof d.averageCheckKopecks === "number"
-						? Math.round(d.averageCheckKopecks)
+					? rawAvgKop !== undefined
+						? Math.round(rawAvgKop)
 						: Math.round(docKop / visits)
 					: 0;
 			// [ANL-01] Ликвидация симуляции visits * 0.9: расчет строго по реальным часам в кресле из PostgreSQL 18
+			const rawChairHours = readNumProp(d, "chairHours");
+			const rawWorkedHours = readNumProp(d, "workedHours");
+			const rawOccupiedMinutes = readNumProp(d, "occupiedMinutes");
 			const chairHours =
-				typeof d.chairHours === "number" && !isNaN(d.chairHours)
-					? Number(d.chairHours.toFixed(1))
-					: typeof d.workedHours === "number" && !isNaN(d.workedHours)
-						? Number(d.workedHours.toFixed(1))
-						: typeof d.occupiedMinutes === "number" && !isNaN(d.occupiedMinutes)
-							? Number((d.occupiedMinutes / 60).toFixed(1))
+				rawChairHours !== undefined
+					? Number(rawChairHours.toFixed(1))
+					: rawWorkedHours !== undefined
+						? Number(rawWorkedHours.toFixed(1))
+						: rawOccupiedMinutes !== undefined
+							? Number((rawOccupiedMinutes / 60).toFixed(1))
 							: 0;
 
 			return {
-				id: String(d.id || d.doctorUserId || `doc-${idx + 1}`),
-				name: String(d.name || d.fullName || `Врач ${idx + 1}`),
-				specialty: String(d.specialty || "Стоматолог"),
+				id: readStrProp(d, "id") || readStrProp(d, "doctorUserId") || `doc-${idx + 1}`,
+				name: readStrProp(d, "name") || readStrProp(d, "fullName") || `Врач ${idx + 1}`,
+				specialty: readStrProp(d, "specialty") || "Стоматолог",
 				revenueKopecks: docKop,
 				revenueFormatted: formatKopecksToRubles(docKop),
 				visitsCount: visits,
 				chairHours,
 				averageCheckKopecks: avgKop,
 				averageCheckFormatted: formatKopecksToRubles(avgKop),
-				rebookingPercent: Number(d.rebookingPercent || 0),
+				rebookingPercent: readNumProp(d, "rebookingPercent") ?? 0,
 			};
 		});
 
-		const rawProcs = Array.isArray(payload.topProcedures) ? (payload.topProcedures as Record<string, unknown>[]) : [];
-		const totalProcCount = rawProcs.reduce((acc: number, p) => acc + Number(p.count || 0), 0);
+		const rawProcs = Array.isArray(payload.topProcedures)
+			? payload.topProcedures.filter(isPlainRecord)
+			: [];
+		const totalProcCount = rawProcs.reduce((acc: number, p) => acc + (readNumProp(p, "count") ?? 0), 0);
 		const serviceStructure: ServiceCategoryDistribution[] = rawProcs.map((p) => {
+			const rawRevKop = readNumProp(p, "revenueKopecks");
 			const revKop =
-				typeof p.revenueKopecks === "number"
-					? Math.round(p.revenueKopecks)
-					: rublesToKopecks(Number(p.revenueRub || 0));
-			const count = Number(p.count || 0);
-			const sharePct = totalProcCount > 0 ? Math.round((count / totalProcCount) * 100) : 0;
+				rawRevKop !== undefined
+					? Math.round(rawRevKop)
+					: rublesToKopecks(readNumProp(p, "revenueRub") ?? 0);
+			const count = readNumProp(p, "count") ?? 0;
+			const sharePct = calcSharePercent(count, totalProcCount);
 			return {
-				category: normalizeServiceCategoryRu(String(p.title || p.category || "Процедура")),
+				category: normalizeServiceCategoryRu(readStrProp(p, "title") || readStrProp(p, "category") || "Процедура"),
 				count,
 				revenueKopecks: revKop,
 				sharePercent: sharePct,
@@ -375,13 +403,13 @@ export async function fetchClinicAnalyticsSSOT(
 			typeof kpis.repeatPatientsPercent === "number"
 				? Math.round(Number(kpis.repeatPatientsPercent))
 				: Number(kpis.totalPatientsCount ?? 0) > 0 && typeof kpis.repeatPatientsCount === "number"
-					? Math.round((Number(kpis.repeatPatientsCount) / Number(kpis.totalPatientsCount)) * 100)
+					? calcSharePercent(Number(kpis.repeatPatientsCount), Number(kpis.totalPatientsCount))
 					: typeof kpis.primaryPatientsPercent === "number" && Number(kpis.totalPatientsCount ?? 0) > 0
 						? Math.max(0, Math.min(100, Math.round(100 - Number(kpis.primaryPatientsPercent))))
 						: 0;
 		const isEmpty = Boolean(payload.isEmpty) || (totalRevenueKop === 0 && totalVisits === 0);
 
-		const kpiRecallCohorts = (kpis as { recallCohorts?: PatientRecallCohort[] }).recallCohorts;
+		const kpiRecallCohorts: unknown = isPlainRecord(kpis) ? kpis.recallCohorts : undefined;
 
 		return {
 			period,

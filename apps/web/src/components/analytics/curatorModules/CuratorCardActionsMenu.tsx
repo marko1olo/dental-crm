@@ -1,6 +1,7 @@
 import React from "react";
 import type { CuratorPatientQueueItem } from "@dental/shared";
 import { MoreVertical, Phone, UserPlus } from "lucide-react";
+import { DenteButton, DentePopover } from "../../ui";
 
 export interface CuratorCardActionsMenuProps {
 	readonly item: CuratorPatientQueueItem;
@@ -26,30 +27,50 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 	onAssignCurator,
 }) => {
 	return (
-		<div className="relative">
-			<button
-				type="button"
-				onClick={onToggleMenu}
-				className="curator-action-btn curator-action-secondary !w-11 !min-w-[44px] !p-0 justify-center"
-				title="Дополнительные действия"
-			>
-				<MoreVertical className="w-4 h-4" />
-			</button>
-			{isOpenMenu && (
-				<div className="absolute right-0 bottom-[calc(100%+4px)] min-w-[180px] bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl p-1 z-30 flex flex-col gap-0.5">
+		<DentePopover
+			open={isOpenMenu}
+			onOpenChange={(nextOpen) => {
+				if (nextOpen !== isOpenMenu) {
+					if (nextOpen) onToggleMenu();
+					else onCloseMenu();
+				}
+			}}
+			align="end"
+			side="top"
+			widthPx={200}
+			trigger={
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					onClick={onToggleMenu}
+					clinicalAutonomy
+					className="w-11 min-w-[44px] px-0"
+					title="Дополнительные действия"
+					aria-label="Дополнительные действия"
+					leftIcon={<MoreVertical className="w-4 h-4" />}
+				/>
+			}
+		>
+			{(close) => (
+				<div className="flex flex-col gap-1">
 					{item.patientPhone && (
 						<a
 							href={`tel:${item.patientPhone}`}
 							className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg min-h-[44px]"
-							onClick={onCloseMenu}
+							onClick={() => {
+								close();
+								onCloseMenu();
+							}}
 						>
-							<Phone className="w-4 h-4 text-[var(--teal)]" />
+							<Phone className="w-4 h-4 text-[var(--primary)]" />
 							<span>Позвонить</span>
 						</a>
 					)}
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => {
+							close();
 							onCloseMenu();
 							onAssignCurator({
 								patientId: item.patientId,
@@ -59,25 +80,29 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 								currentCuratorId: item.curatorId,
 							});
 						}}
-						className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg text-left min-h-[44px] w-full"
+						clinicalAutonomy
+						className="w-full justify-start min-h-[44px]"
+						leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary)]" />}
 					>
-						<UserPlus className="w-4 h-4 text-[var(--teal)]" />
-						<span>Сменить куратора</span>
-					</button>
+						Сменить куратора
+					</DenteButton>
 					{onOpenPatientCard && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => {
+								close();
 								onCloseMenu();
 								onOpenPatientCard(item.patientId);
 							}}
-							className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg text-left min-h-[44px] w-full"
+							clinicalAutonomy
+							className="w-full justify-start min-h-[44px]"
 						>
-							<span>Карта пациента</span>
-						</button>
+							Карта пациента
+						</DenteButton>
 					)}
 				</div>
 			)}
-		</div>
+		</DentePopover>
 	);
 };

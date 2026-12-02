@@ -1,24 +1,39 @@
 /**
- * DoctorPayrollTabPanel.tsx — Keyed Remount Tab Panel for Doctor Payroll Studio (SEV-3.2, Mandate 8b <= 200 lines).
+ * DoctorPayrollTabPanel.tsx — Keyed Remount Tab Panel for Doctor Payroll Studio (SEV-3.2).
  * Zero-Leak Draft: Keyed remount ensures each doctor gets fresh isolated advance & rate state.
  */
 
-import React, { useState, useMemo } from "react";
-import { Printer, Send, FileSpreadsheet } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { FileSpreadsheet, Printer, Send } from "lucide-react";
 import {
-	type PayrollDoctorProfile,
-	type DoctorPayrollSummary,
-	type PayrollServiceOrder,
-	calculateDoctorPayrollSummary,
-} from "./payrollCatalogData";
-import { generateUuidV7, rublesToKopecks, type CashAdvanceAllocationPolicy, type IdentSalaryModel } from "@dental/shared";
+	generateUuidV7,
+	rublesToKopecks,
+	type CashAdvanceAllocationPolicy,
+	type IdentSalaryModel,
+} from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import {
-	printDoctorPayslip,
-	copyPayslipToClipboard,
-	exportDoctorPayrollToCsv,
+	DenteBadge,
+	DenteButton,
+	DenteEmptyState,
+	DenteMoney,
+	DenteSegmented,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../ui";
+import {
+	calculateDoctorPayrollSummary,
+	type DoctorPayrollSummary,
+	type PayrollDoctorProfile,
+	type PayrollServiceOrder,
+} from "./payrollCatalogData";
+import {
 	buildDoctorPayrollCalculation,
 	calculateOrderNetAndFee,
+	copyPayslipToClipboard,
+	exportDoctorPayrollToCsv,
+	printDoctorPayslip,
 } from "./doctorPayrollModalUtils";
 import { PendingCashierOrdersSection } from "./PendingCashierOrdersSection";
 
@@ -33,13 +48,30 @@ export interface DoctorPayrollTabPanelProps {
 	readonly apiSummary?: DoctorPayrollSummary | null | undefined;
 	readonly isDemo: boolean;
 	readonly rub: (kop: number) => string;
-	readonly allDoctorsSummaries: readonly { readonly doctor: PayrollDoctorProfile; readonly summary: DoctorPayrollSummary }[];
+	readonly allDoctorsSummaries: readonly {
+		readonly doctor: PayrollDoctorProfile;
+		readonly summary: DoctorPayrollSummary;
+	}[];
 	readonly identSalaryModel?: IdentSalaryModel | undefined;
 	readonly onChangeIdentSalaryModel?: ((model: IdentSalaryModel) => void) | undefined;
 	readonly cashAdvancePolicy?: CashAdvanceAllocationPolicy | undefined;
 	readonly onChangeCashAdvancePolicy?: ((policy: CashAdvanceAllocationPolicy) => void) | undefined;
-	readonly onSummaryCalculated?: ((summary: DoctorPayrollSummary, advanceRub: number, customPercent: number | null) => void) | undefined;
+	readonly onSummaryCalculated?:
+		| ((summary: DoctorPayrollSummary, advanceRub: number, customPercent: number | null) => void)
+		| undefined;
 }
+
+const IDENT_MODEL_OPTIONS = [
+	{ value: "gross_before_discount", label: "От прайса" },
+	{ value: "net_proportional_discount", label: "Пропорционально скидке" },
+	{ value: "net_doctor_bears_discount", label: "Скидка с врача" },
+] as const;
+
+const ADVANCE_POLICY_OPTIONS = [
+	{ value: "clinic_first", label: "Сначала клиника" },
+	{ value: "doctor_first", label: "Сначала врач" },
+	{ value: "proportional", label: "Пропорционально" },
+] as const;
 
 export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	doctor,
@@ -65,14 +97,23 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
 	const summary: DoctorPayrollSummary = useMemo(() => {
+		const apiModel =
+			apiSummary && isPlainRecord(apiSummary) && typeof apiSummary.identSalaryModel === "string"
+				? apiSummary.identSalaryModel
+				: undefined;
+		const apiPolicy =
+			apiSummary && isPlainRecord(apiSummary) && typeof apiSummary.cashAdvancePolicy === "string"
+				? apiSummary.cashAdvancePolicy
+				: undefined;
+
 		if (
 			apiSummary &&
 			!isDemo &&
 			customPercent === null &&
 			advanceRub === 0 &&
 			apiSummary.doctorId === doctor.id &&
-			(!("identSalaryModel" in apiSummary) || (apiSummary as { identSalaryModel?: string }).identSalaryModel === identSalaryModel) &&
-			(!("cashAdvancePolicy" in apiSummary) || (apiSummary as { cashAdvancePolicy?: string }).cashAdvancePolicy === cashAdvancePolicy)
+			(apiModel === undefined || apiModel === identSalaryModel) &&
+			(apiPolicy === undefined || apiPolicy === cashAdvancePolicy)
 		) {
 			return { ...apiSummary, payoutStatus: isRkoPaid ? "paid_rko" : "accrued" };
 		}
@@ -156,6 +197,112 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 		setTimeout(() => setFeedbackMsg(null), 3500);
 	};
 
+	const columns = useMemo<readonly DenteVirtualColumn<PayrollServiceOrder>[]>(
+		() => [
+			{
+				key: "order",
+				header: "Наряд / Дата",
+				render: (ord) => (
+					<div className="font-mono font-medium">
+						<div>{ord.orderNumber}</div>
+						<div className="text-[11px] text-[var(--ink-muted)]">{ord.dateIso}</div>
+					</div>
+				),
+			},
+			{
+				key: "patient",
+				header: "Пациент",
+				render: (ord) => (
+					<div className="font-medium">
+						<div>{ord.patientName}</div>
+						<div className="text-[11px] text-[var(--ink-muted)]">Карта: {ord.medicalCardNumber}</div>
+					</div>
+				),
+			},
+			{
+				key: "service",
+				header: "Услуга",
+				render: (ord) => (
+					<div>
+						<div className="truncate max-w-[200px]">{ord.serviceNameRu}</div>
+						<DenteBadge tone="neutral">{ord.categoryLabelRu}</DenteBadge>
+					</div>
+				),
+			},
+			{
+				key: "gross",
+				header: "Кассовый чек",
+				align: "right",
+				render: (ord) => <DenteMoney kopecks={ord.grossKopecks} size="xs" className="font-semibold" />,
+			},
+			{
+				key: "salaryPrice",
+				header: "Цена для ЗП",
+				align: "right",
+				render: (ord) =>
+					ord.salaryPriceKopecks !== undefined ? (
+						<DenteMoney kopecks={ord.salaryPriceKopecks} size="xs" emphasize="muted" />
+					) : (
+						<span className="text-[var(--ink-muted)]">—</span>
+					),
+			},
+			{
+				key: "lab",
+				header: "ЗТЛ",
+				align: "right",
+				render: (ord) =>
+					ord.labCostKopecks > 0 ? (
+						<span className="inline-flex items-center gap-0.5 text-[var(--danger)]">
+							<span>−</span>
+							<DenteMoney kopecks={ord.labCostKopecks} size="xs" emphasize="debt" />
+						</span>
+					) : (
+						<span className="text-[var(--ink-muted)]">—</span>
+					),
+			},
+			{
+				key: "materials",
+				header: "Материалы",
+				align: "right",
+				render: (ord) =>
+					ord.materialCostKopecks > 0 ? (
+						<span className="inline-flex items-center gap-0.5 text-[var(--warning)]">
+							<span>−</span>
+							<DenteMoney kopecks={ord.materialCostKopecks} size="xs" />
+						</span>
+					) : (
+						<span className="text-[var(--ink-muted)]">—</span>
+					),
+			},
+			{
+				key: "netBase",
+				header: "Чистая база",
+				align: "right",
+				render: (ord) => {
+					const { netBase } = calculateOrderNetAndFee(ord, doctor, customPercent, identSalaryModel, cashAdvancePolicy);
+					return <DenteMoney kopecks={netBase} size="xs" className="font-medium" />;
+				},
+			},
+			{
+				key: "fee",
+				header: "Врачу",
+				align: "right",
+				render: (ord) => {
+					const { fee } = calculateOrderNetAndFee(ord, doctor, customPercent, identSalaryModel, cashAdvancePolicy);
+					return (
+						<DenteMoney
+							kopecks={fee}
+							size="xs"
+							emphasize="positive"
+							className="font-bold text-[var(--primary)]"
+						/>
+					);
+				},
+			},
+		],
+		[doctor, customPercent, identSalaryModel, cashAdvancePolicy],
+	);
+
 	return (
 		<div className="flex flex-col gap-4">
 			{feedbackMsg && (
@@ -165,53 +312,89 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 			)}
 
 			{doctors.length === 0 ? (
-				<div className="text-xs text-[var(--muted)] py-1">Врачи не зарегистрированы</div>
+				<div className="text-xs text-[var(--ink-muted)] py-1">Врачи не зарегистрированы</div>
 			) : (
-				<div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none flex-nowrap">
+				<div className="flex items-center gap-2 overflow-x-auto pb-1 flex-nowrap">
 					{doctors.map((doc) => {
 						const isSelected = doc.id === doctor.id;
 						return (
-							<button
+							<DenteButton
 								key={doc.id}
-								type="button"
+								variant={isSelected ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => onSelectDoctor(doc.id)}
-								className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${isSelected ? "bg-[var(--primary)] text-white shadow-xs" : "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--line-strong)]"}`}
+								clinicalAutonomy
 							>
-								<span className="w-5 h-5 rounded-full bg-black/15 flex items-center justify-center text-[10px]">{doc.initials}</span>
+								<span className="w-5 h-5 rounded-full bg-black/15 flex items-center justify-center text-[10px]">
+									{doc.initials}
+								</span>
 								<span>{doc.name}</span>
-								<span className="text-[10px] opacity-80">({doc.payoutModel === "chair_rental" ? "Аренда" : `${doc.commissionPercent}%`})</span>
-							</button>
+								<span className="text-[11px] opacity-80">
+									({doc.payoutModel === "chair_rental" ? "Аренда" : `${doc.commissionPercent}%`})
+								</span>
+							</DenteButton>
 						);
 					})}
 				</div>
 			)}
 
 			<div className="payroll-studio-kpi-grid">
-				<div className="payroll-studio-kpi-card"><span className="payroll-studio-kpi-label">Выручка услуг</span><span className="payroll-studio-kpi-value">{rub(summary.totalGrossKopecks)}</span></div>
-				<div className="payroll-studio-kpi-card"><span className="payroll-studio-kpi-label">ЗТЛ (Лаборатория)</span><span className="payroll-studio-kpi-value text-[var(--danger)]">− {rub(summary.totalLabCostKopecks)}</span></div>
-				<div className="payroll-studio-kpi-card"><span className="payroll-studio-kpi-label">Расходные материалы</span><span className="payroll-studio-kpi-value text-[var(--warning)]">− {rub(summary.totalMaterialCostKopecks)}</span></div>
-				<div className="payroll-studio-kpi-card"><span className="payroll-studio-kpi-label">Чистая база (Net Base)</span><span className="payroll-studio-kpi-value">{rub(summary.totalNetBaseKopecks)}</span></div>
+				<div className="payroll-studio-kpi-card">
+					<span className="payroll-studio-kpi-label">Выручка услуг</span>
+					<span className="payroll-studio-kpi-value">
+						<DenteMoney kopecks={summary.totalGrossKopecks} size="md" align="left" />
+					</span>
+				</div>
+				<div className="payroll-studio-kpi-card">
+					<span className="payroll-studio-kpi-label">ЗТЛ (Лаборатория)</span>
+					<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
+						<span>−</span>
+						<DenteMoney kopecks={summary.totalLabCostKopecks} size="md" emphasize="debt" align="left" />
+					</span>
+				</div>
+				<div className="payroll-studio-kpi-card">
+					<span className="payroll-studio-kpi-label">Расходные материалы</span>
+					<span className="payroll-studio-kpi-value text-[var(--warning)] inline-flex items-center gap-1">
+						<span>−</span>
+						<DenteMoney kopecks={summary.totalMaterialCostKopecks} size="md" align="left" />
+					</span>
+				</div>
+				<div className="payroll-studio-kpi-card">
+					<span className="payroll-studio-kpi-label">Чистая база (Net Base)</span>
+					<span className="payroll-studio-kpi-value">
+						<DenteMoney kopecks={summary.totalNetBaseKopecks} size="md" align="left" />
+					</span>
+				</div>
 			</div>
 
 			<div className="payroll-studio-hero">
 				<div>
 					<div className="text-xs font-bold text-[var(--primary)]">Начислено врачу по ставке</div>
-					<div className="payroll-studio-hero-accrued mt-0.5">{rub(summary.doctorAccruedKopecks)}</div>
-					<div className="text-[11px] text-[var(--muted)] mt-1">
-						{doctor.payoutModel === "chair_rental" ? "Модель: Аренда кресла" : `Сдельный процент: ${customPercent ?? doctor.commissionPercent}% от чистой базы`}
+					<div className="payroll-studio-hero-accrued mt-0.5">
+						<DenteMoney kopecks={summary.doctorAccruedKopecks} size="hero" align="left" />
+					</div>
+					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
+						{doctor.payoutModel === "chair_rental"
+							? "Модель: Аренда кресла"
+							: `Сдельный процент: ${customPercent ?? doctor.commissionPercent}% от чистой базы`}
 						{summary.minimumGuaranteeApplied && " • Минимальный гарантированный оклад"}
-						{(summary.serviceSalaryPriceKopecks ?? 0) > 0 && ` • База по цене ЗП: ${rub(summary.serviceSalaryPriceKopecks ?? 0)}`}
+						{(summary.serviceSalaryPriceKopecks ?? 0) > 0 &&
+							` • База по цене ЗП: ${rub(summary.serviceSalaryPriceKopecks ?? 0)}`}
 					</div>
 					{((summary.negativeCarryOverKopecks ?? 0) > 0 || (summary.priorDebtDeductedKopecks ?? 0) > 0) && (
 						<div className="text-[11px] font-medium text-[var(--danger)] mt-1">
-							{(summary.priorDebtDeductedKopecks ?? 0) > 0 && `Удержан долг прошлых периодов: −${rub(summary.priorDebtDeductedKopecks ?? 0)}`}
-							{(summary.negativeCarryOverKopecks ?? 0) > 0 && ` • Перенос долга на следующий период: ${rub(summary.negativeCarryOverKopecks ?? 0)}`}
+							{(summary.priorDebtDeductedKopecks ?? 0) > 0 &&
+								`Удержан долг прошлых периодов: −${rub(summary.priorDebtDeductedKopecks ?? 0)}`}
+							{(summary.negativeCarryOverKopecks ?? 0) > 0 &&
+								` • Перенос долга на следующий период: ${rub(summary.negativeCarryOverKopecks ?? 0)}`}
 						</div>
 					)}
 				</div>
 				<div className="sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-[var(--line)]">
-					<div className="text-xs text-[var(--muted)]">К выплате на руки (с учетом аванса и аренды):</div>
-					<div className="text-xl sm:text-2xl font-black text-[var(--ink)] mt-0.5">{rub(summary.payoutKopecks)}</div>
+					<div className="text-xs text-[var(--ink-muted)]">К выплате на руки (с учетом аванса и аренды):</div>
+					<div className="text-xl sm:text-2xl font-black text-[var(--ink)] mt-0.5">
+						<DenteMoney kopecks={summary.payoutKopecks} size="hero" align="right" />
+					</div>
 				</div>
 			</div>
 
@@ -219,27 +402,23 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				<div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
 					<div className="flex flex-wrap items-center gap-1.5">
 						<span className="font-semibold text-[var(--ink)]">База начисления:</span>
-						<div className="p-1 bg-[var(--paper)] rounded-xl border border-[var(--line)] inline-flex items-center gap-1">
-							{([
-								{ id: "gross_before_discount", label: "От прайса" },
-								{ id: "net_proportional_discount", label: "Пропорционально скидке" },
-								{ id: "net_doctor_bears_discount", label: "Скидка с врача" },
-							] as const).map((m) => (
-								<button key={m.id} type="button" onClick={() => onChangeIdentSalaryModel?.(m.id)} className={`h-8 px-2.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${identSalaryModel === m.id ? "bg-[var(--primary)] text-white shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}>{m.label}</button>
-							))}
-						</div>
+						<DenteSegmented
+							options={[...IDENT_MODEL_OPTIONS]}
+							value={identSalaryModel}
+							onChange={(val) => onChangeIdentSalaryModel?.(val)}
+							size="sm"
+							ariaLabel="База начисления"
+						/>
 					</div>
 					<div className="flex flex-wrap items-center gap-1.5">
 						<span className="font-semibold text-[var(--ink)]">Частичная оплата:</span>
-						<div className="p-1 bg-[var(--paper)] rounded-xl border border-[var(--line)] inline-flex items-center gap-1">
-							{([
-								{ id: "clinic_first", label: "Сначала клиника" },
-								{ id: "doctor_first", label: "Сначала врач" },
-								{ id: "proportional", label: "Пропорционально" },
-							] as const).map((p) => (
-								<button key={p.id} type="button" onClick={() => onChangeCashAdvancePolicy?.(p.id)} className={`h-8 px-2.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${cashAdvancePolicy === p.id ? "bg-[var(--primary)] text-white shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}>{p.label}</button>
-							))}
-						</div>
+						<DenteSegmented
+							options={[...ADVANCE_POLICY_OPTIONS]}
+							value={cashAdvancePolicy}
+							onChange={(val) => onChangeCashAdvancePolicy?.(val)}
+							size="sm"
+							ariaLabel="Частичная оплата"
+						/>
 					</div>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-3">
@@ -247,79 +426,150 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 						{doctor.payoutModel === "chair_rental" ? (
 							<div className="flex items-center gap-2">
 								<span className="font-semibold text-[var(--ink)]">Аренда кресла:</span>
-								<span className="text-[var(--muted)] font-mono tracking-tight tabular-nums">{shiftsCount} смен × {rub(doctor.defaultShiftRateKop)} = {rub(summary.chairRentalKopecks)}</span>
-								<button type="button" onClick={() => setShiftsCount((s) => Math.max(0, s - 1))} className="min-h-[36px] min-w-[36px] h-9 w-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold flex items-center justify-center hover:bg-[var(--paper-soft)] cursor-pointer" title="Уменьшить количество смен">-</button>
+								<span className="text-[var(--ink-muted)] font-mono tracking-tight tabular-nums">
+									{shiftsCount} смен × {rub(doctor.defaultShiftRateKop)} = {rub(summary.chairRentalKopecks)}
+								</span>
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => setShiftsCount((s) => Math.max(0, s - 1))}
+									clinicalAutonomy
+									className="w-8 px-0"
+									title="Уменьшить количество смен"
+								>
+									−
+								</DenteButton>
 								<span className="font-bold px-1">{shiftsCount}</span>
-								<button type="button" onClick={() => setShiftsCount((s) => s + 1)} className="min-h-[36px] min-w-[36px] h-9 w-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold flex items-center justify-center hover:bg-[var(--paper-soft)] cursor-pointer" title="Увеличить количество смен">+</button>
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => setShiftsCount((s) => s + 1)}
+									clinicalAutonomy
+									className="w-8 px-0"
+									title="Увеличить количество смен"
+								>
+									+
+								</DenteButton>
 							</div>
 						) : (
-							<div className="flex items-center gap-2">
+							<div className="flex items-center gap-2 flex-wrap">
 								<span className="font-semibold text-[var(--ink)]">Ставка врача:</span>
-								{[20, 25, 30, 35, 40].map((pct) => (
-									<button key={pct} type="button" onClick={() => setCustomPercent(pct)} className={`px-2 py-1 rounded text-xs cursor-pointer ${(customPercent ?? doctor.commissionPercent ?? 25) === pct ? "bg-[var(--primary)] text-white font-bold" : "bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)]"}`}>{pct}%</button>
-								))}
+								<DenteSegmented
+									options={[20, 25, 30, 35, 40].map((pct) => ({
+										value: String(pct),
+										label: `${pct}%`,
+									}))}
+									value={String(customPercent ?? doctor.commissionPercent ?? 25)}
+									onChange={(val) => setCustomPercent(Number(val))}
+									size="sm"
+									ariaLabel="Ставка врача"
+								/>
 							</div>
 						)}
 						<div className="flex items-center gap-1.5 ml-1">
-							<span className="text-[var(--muted)]">Аванс:</span>
-							<input type="number" value={advanceRub || ""} placeholder="0 ₽" onChange={(e) => setAdvanceRub(Number(e.target.value) || 0)} className="w-20 px-2 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]" />
-							<button type="button" onClick={handlePayAdvance} className="min-h-[30px] px-2.5 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer" title="Выплатить аванс">Выплатить аванс</button>
+							<span className="text-[var(--ink-muted)]">Аванс:</span>
+							<input
+								type="number"
+								value={advanceRub || ""}
+								placeholder="0 ₽"
+								onChange={(e) => setAdvanceRub(Number(e.target.value) || 0)}
+								className="w-20 h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]"
+							/>
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={() => void handlePayAdvance()}
+								clinicalAutonomy
+								title="Выплатить аванс"
+							>
+								Выплатить аванс
+							</DenteButton>
 						</div>
 					</div>
-					<div className="flex items-center gap-2">
-						<button type="button" onClick={handleExportExcel} className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium flex items-center gap-1.5 hover:bg-[var(--paper-soft)] cursor-pointer" title="Экспорт ведомости в Excel"><FileSpreadsheet className="w-3.5 h-3.5" /><span>В Excel</span></button>
-						<button type="button" onClick={() => printDoctorPayslip(calcCompat, doctor, clinicName)} className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium flex items-center gap-1.5 hover:bg-[var(--paper-soft)] cursor-pointer" title="Распечатать расчетный листок (А5)"><Printer className="w-3.5 h-3.5" /><span>Листок А5</span></button>
-						<button type="button" onClick={handleSendMessenger} className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium flex items-center gap-1.5 hover:bg-[var(--paper-soft)] cursor-pointer" title="Отправить расчет в мессенджер"><Send className="w-3.5 h-3.5" /><span>В мессенджер</span></button>
+					<div className="flex items-center gap-2 flex-wrap">
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={handleExportExcel}
+							clinicalAutonomy
+							title="Экспорт ведомости в Excel"
+							leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+						>
+							В Excel
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => printDoctorPayslip(calcCompat, doctor, clinicName)}
+							clinicalAutonomy
+							title="Распечатать расчетный листок (А5)"
+							leftIcon={<Printer className="w-3.5 h-3.5" />}
+						>
+							Листок А5
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={handleSendMessenger}
+							clinicalAutonomy
+							title="Отправить расчет в мессенджер"
+							leftIcon={<Send className="w-3.5 h-3.5" />}
+						>
+							В мессенджер
+						</DenteButton>
 					</div>
 				</div>
 			</div>
 
-			<div className="hidden sm:block payroll-studio-table-container">
-				<table className="payroll-studio-table">
-					<thead>
-						<tr><th>Наряд / Дата</th><th>Пациент</th><th>Услуга</th><th className="text-right">Кассовый чек</th><th className="text-right">Цена для ЗП</th><th className="text-right">ЗТЛ</th><th className="text-right">Материалы</th><th className="text-right">Чистая база</th><th className="text-right">Врачу</th></tr>
-					</thead>
-					<tbody>
-						{doctorOrders.length === 0 ? (
-							<tr><td colSpan={9} className="py-6 text-center text-[var(--muted)]">Нет закрытых нарядов за выбранный период</td></tr>
-						) : (
-							doctorOrders.map((ord) => {
-								const { netBase, fee } = calculateOrderNetAndFee(ord, doctor, customPercent, identSalaryModel, cashAdvancePolicy);
-								return (
-									<tr key={ord.id}>
-										<td className="font-mono font-medium"><div>{ord.orderNumber}</div><div className="text-[10px] text-[var(--muted)]">{ord.dateIso}</div></td>
-										<td className="font-medium"><div>{ord.patientName}</div><div className="text-[10px] text-[var(--muted)]">Карта: {ord.medicalCardNumber}</div></td>
-										<td><div className="truncate max-w-[200px]">{ord.serviceNameRu}</div><span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--paper-soft)] text-[var(--muted)]">{ord.categoryLabelRu}</span></td>
-										<td className="text-right font-semibold">{rub(ord.grossKopecks)}</td>
-										<td className="text-right font-mono text-[var(--ink-muted)]">{ord.salaryPriceKopecks !== undefined ? rub(ord.salaryPriceKopecks) : "—"}</td>
-										<td className="text-right text-[var(--danger)]">{ord.labCostKopecks > 0 ? `− ${rub(ord.labCostKopecks)}` : "—"}</td>
-										<td className="text-right text-[var(--warning)]">{ord.materialCostKopecks > 0 ? `− ${rub(ord.materialCostKopecks)}` : "—"}</td><td className="text-right font-medium">{rub(netBase)}</td>
-										<td className="text-right font-bold text-[var(--primary)]">{rub(fee)}</td>
-									</tr>
-								);
-							})
-						)}
-					</tbody>
-				</table>
-			</div>
-
-			<div className="sm:hidden flex flex-col gap-2">
-				{doctorOrders.length === 0 ? (
-					<div className="py-6 text-center text-xs text-[var(--muted)] bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">Нет закрытых нарядов за выбранный период</div>
-				) : (
-					doctorOrders.map((ord) => {
-						const { netBase, fee } = calculateOrderNetAndFee(ord, doctor, customPercent, identSalaryModel, cashAdvancePolicy);
-						return (
-							<div key={ord.id} className="payroll-studio-mobile-card">
-								<div className="payroll-studio-mobile-card-row"><div><div className="font-bold text-xs text-[var(--ink)]">{ord.patientName}</div><div className="text-[11px] text-[var(--muted)]">{ord.serviceNameRu}</div></div><span className="font-bold text-xs text-[var(--primary)]">{rub(fee)}</span></div>
-								<div className="flex items-center justify-between text-[11px] text-[var(--muted)] pt-1 border-t border-[var(--line)]"><span>Чек: {rub(ord.grossKopecks)}</span><span>{ord.labCostKopecks > 0 ? `ЗТЛ: −${rub(ord.labCostKopecks)}` : "Без ЗТЛ"}</span><span className="font-medium text-[var(--ink)]">База: {rub(netBase)}</span></div>
+			<DenteVirtualTable
+				rows={doctorOrders}
+				columns={columns}
+				getRowKey={(ord) => ord.id}
+				rowHeightPx={54}
+				containerHeightPx={360}
+				ariaLabel="Детализация нарядов врача"
+				emptyState={
+					<DenteEmptyState
+						icon={<FileSpreadsheet className="w-8 h-8" />}
+						title="Нет закрытых нарядов за выбранный период"
+					/>
+				}
+				renderMobileCard={(ord) => {
+					const { netBase, fee } = calculateOrderNetAndFee(
+						ord,
+						doctor,
+						customPercent,
+						identSalaryModel,
+						cashAdvancePolicy,
+					);
+					return (
+						<div className="space-y-1.5">
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<div className="font-bold text-xs text-[var(--ink)] truncate">{ord.patientName}</div>
+									<div className="text-[11px] text-[var(--ink-muted)] truncate">{ord.serviceNameRu}</div>
+								</div>
+								<DenteMoney
+									kopecks={fee}
+									size="xs"
+									emphasize="positive"
+									className="font-bold text-[var(--primary)]"
+								/>
 							</div>
-						);
-					})
-				)}
-			</div>
+							<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-1 border-t border-[var(--line)]">
+								<span className="inline-flex items-center gap-1">
+									Чек: <DenteMoney kopecks={ord.grossKopecks} size="xs" />
+								</span>
+								<span>{ord.labCostKopecks > 0 ? `ЗТЛ: −${rub(ord.labCostKopecks)}` : "Без ЗТЛ"}</span>
+								<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)]">
+									База: <DenteMoney kopecks={netBase} size="xs" />
+								</span>
+							</div>
+						</div>
+					);
+				}}
+			/>
 
-			{/* Выполненные приемы, ожидающие оплаты в кассе (54-ФЗ) */}
 			<PendingCashierOrdersSection pendingOrders={pendingPaymentOrders} rub={rub} />
 		</div>
 	);

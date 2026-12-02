@@ -1,6 +1,11 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { CalendarDays } from "lucide-react";
+import {
+	DenteEmptyState,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../../ui";
 import { RosterHeaderToolbar } from "./RosterHeaderToolbar";
-import { RosterT13Row } from "./RosterT13Row";
 import type { MonthNormInfo, T13RowData } from "./types";
 
 interface RosterT13TabViewProps {
@@ -13,6 +18,21 @@ interface RosterT13TabViewProps {
 	onClose: () => void;
 }
 
+function getCodeToneClass(code: string): string {
+	switch (code) {
+		case "Я":
+			return "bg-[var(--ok-bg)] text-[var(--ok-fg)]";
+		case "Н":
+			return "bg-[var(--paper-soft)] text-[var(--primary)]";
+		case "Б":
+			return "bg-[var(--bad-bg)] text-[var(--bad-fg)]";
+		case "ОТ":
+			return "bg-[var(--primary-soft)] text-[var(--ink-muted)]";
+		default:
+			return "text-[var(--ink-muted)]";
+	}
+}
+
 export const RosterT13TabView: React.FC<RosterT13TabViewProps> = ({
 	monthNormObj,
 	selectedYear,
@@ -22,11 +42,84 @@ export const RosterT13TabView: React.FC<RosterT13TabViewProps> = ({
 	onExportT13,
 	onClose,
 }) => {
-	const secondHalfCols = t13Matrix[0]?.days.length ? t13Matrix[0].days.length - 15 : 16;
-	const secondHalfEnd = t13Matrix[0]?.days.length || 31;
+	const dayTemplate = t13Matrix[0]?.days ?? [];
+
+	const columns = useMemo<readonly DenteVirtualColumn<T13RowData>[]>(
+		() => [
+			{
+				key: "tabNumber",
+				header: "Таб №",
+				widthClass: "w-[56px]",
+				render: (row) => <span className="font-bold tabular-nums">{row.tabNumber}</span>,
+			},
+			{
+				key: "staffName",
+				header: "ФИО сотрудника",
+				widthClass: "w-[180px]",
+				render: (row) => (
+					<div>
+						<div className="font-semibold text-[var(--ink)]">{row.staffName}</div>
+						<div className="text-[11px] text-[var(--ink-muted)]">{row.position}</div>
+					</div>
+				),
+			},
+			...dayTemplate.map<DenteVirtualColumn<T13RowData>>((d, idx) => ({
+				key: `day-${d.dayOfMonth}`,
+				header: String(d.dayOfMonth),
+				align: "center",
+				render: (row) => {
+					const dayCell = row.days[idx];
+					if (!dayCell) return <span className="text-[var(--ink-muted)]">—</span>;
+					return (
+						<div className="flex flex-col items-center leading-tight gap-0.5">
+							<span className={`px-1 rounded text-[11px] font-semibold ${getCodeToneClass(dayCell.code)}`}>
+								{dayCell.code}
+							</span>
+							<span className="text-[10px] text-[var(--ink-muted)] tabular-nums">
+								{dayCell.hours > 0 ? dayCell.hours.toFixed(1) : ""}
+							</span>
+						</div>
+					);
+				},
+			})),
+			{
+				key: "daysTotal",
+				header: "Дней",
+				align: "right",
+				render: (row) => <span className="font-bold tabular-nums">{row.totalMonthDays}</span>,
+			},
+			{
+				key: "hoursTotal",
+				header: "Часов",
+				align: "right",
+				render: (row) => (
+					<span className="font-bold text-[var(--primary)] tabular-nums">
+						{row.totalMonthHours.toFixed(1)}
+					</span>
+				),
+			},
+			{
+				key: "nightTotal",
+				header: "Ночных",
+				align: "right",
+				render: (row) => <span className="tabular-nums">{row.totalNightHours.toFixed(1)}</span>,
+			},
+			{
+				key: "overtimeTotal",
+				header: "Сверхуроч.",
+				align: "right",
+				render: (row) => (
+					<span className={row.overtimeHours > 0 ? "text-[var(--bad-fg)] font-semibold tabular-nums" : "tabular-nums"}>
+						{row.overtimeHours > 0 ? `+${row.overtimeHours.toFixed(1)}` : "—"}
+					</span>
+				),
+			},
+		],
+		[dayTemplate],
+	);
 
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+		<div className="flex flex-col gap-4">
 			<RosterHeaderToolbar
 				monthNormObj={monthNormObj}
 				selectedYear={selectedYear}
@@ -37,49 +130,54 @@ export const RosterT13TabView: React.FC<RosterT13TabViewProps> = ({
 			/>
 
 			<div className="t13-table-wrapper">
-				<table className="t13-table">
-					<thead>
-						<tr>
-							<th rowSpan={2} style={{ width: "3rem" }}>Таб №</th>
-							<th rowSpan={2} style={{ width: "12rem", textAlign: "left" }}>ФИО сотрудника</th>
-							<th rowSpan={2} style={{ width: "10rem", textAlign: "left" }}>Должность</th>
-							<th colSpan={15}>1-я половина месяца (1–15)</th>
-							<th colSpan={secondHalfCols}>2-я половина (16–{secondHalfEnd})</th>
-							<th colSpan={4}>Итого за месяц</th>
-						</tr>
-						<tr>
-							{t13Matrix[0]?.days.map((d) => (
-								<th key={d.dayOfMonth} style={{ minWidth: "1.75rem" }}>{d.dayOfMonth}</th>
-							))}
-							<th>Дней</th>
-							<th>Часов</th>
-							<th>Ночных</th>
-							<th>Сверхуроч.</th>
-						</tr>
-					</thead>
-					<tbody>
-						{t13Matrix.length === 0 ? (
-							<tr>
-								<td colSpan={36} style={{ textAlign: "center", padding: "3rem 1rem" }}>
-									<div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.75rem" }}>
-										<div style={{ color: "var(--muted, #64748b)", fontSize: "0.875rem" }}>
-											Нет данных для формирования табеля учёта времени (сотрудники не добавлены).
-										</div>
-										<a
-											href="/settings?tab=staff"
-											className="roster-btn roster-btn-secondary"
-											style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.5rem", minHeight: "36px" }}
-										>
-											+ Добавить врачей и ассистентов
-										</a>
+				<DenteVirtualTable
+					rows={t13Matrix}
+					columns={columns}
+					getRowKey={(row) => row.tabNumber}
+					rowHeightPx={56}
+					containerHeightPx={480}
+					ariaLabel="Табель учёта рабочего времени (форма Т-13)"
+					emptyState={
+						<DenteEmptyState
+							icon={<CalendarDays className="w-8 h-8" />}
+							title="Нет данных для формирования табеля учёта времени"
+							description="Добавьте врачей и ассистентов в разделе персонала"
+						>
+							<a
+								href="/settings?tab=staff"
+								className="roster-btn roster-btn-secondary inline-flex items-center gap-2 min-h-[36px] no-underline"
+							>
+								+ Добавить врачей и ассистентов
+							</a>
+						</DenteEmptyState>
+					}
+					renderMobileCard={(row) => (
+						<div className="space-y-2 text-xs">
+							<div className="flex items-start justify-between gap-2">
+								<div>
+									<div className="font-bold text-sm text-[var(--ink)]">{row.staffName}</div>
+									<div className="text-[var(--ink-muted)]">
+										Таб № {row.tabNumber} • {row.position}
 									</div>
-								</td>
-							</tr>
-						) : (
-							t13Matrix.map((row) => <RosterT13Row key={row.tabNumber} row={row} />)
-						)}
-					</tbody>
-				</table>
+								</div>
+								<span className="font-bold text-[var(--primary)] tabular-nums shrink-0">
+									{row.totalMonthHours.toFixed(1)} ч ({row.totalMonthDays} дн.)
+								</span>
+							</div>
+							<div className="grid grid-cols-7 gap-1 pt-1.5 border-t border-[var(--line)]">
+								{row.days.map((d) => (
+									<div
+										key={d.dayOfMonth}
+										className={`rounded p-1 text-center ${getCodeToneClass(d.code)}`}
+									>
+										<div className="text-[10px] opacity-75">{d.dayOfMonth}</div>
+										<div className="font-semibold text-[11px]">{d.code}</div>
+									</div>
+								))}
+							</div>
+						</div>
+					)}
+				/>
 			</div>
 		</div>
 	);

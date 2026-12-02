@@ -1,5 +1,6 @@
 import type React from "react";
 import { Scan } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface MdlpScannerInputProps {
 	readonly scannerInputId: string;
@@ -34,15 +35,17 @@ export const MdlpScannerInput: React.FC<MdlpScannerInputProps> = ({
 					autoComplete="off"
 					spellCheck="false"
 				/>
-				<button
+				<DenteButton
 					type="submit"
-					className="mdlp-action-btn"
+					variant="secondary"
+					size="md"
+					clinicalAutonomy
 					data-testid="mdlp-scan-submit-btn"
 					title={barcodeInput.trim() ? "Добавить отсканированный код" : "Поднесите 2D-сканер к коду DataMatrix на упаковке"}
+					leftIcon={<Scan className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Scan className="w-4 h-4" />
-					<span>Добавить</span>
-				</button>
+					Добавить
+				</DenteButton>
 			</form>
 		</div>
 	);

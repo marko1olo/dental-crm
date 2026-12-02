@@ -3,7 +3,9 @@
  */
 
 import React from "react";
-import { FileSpreadsheet, X } from "lucide-react";
+import { FileSpreadsheet } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteButton, DenteMoney, ResponsiveModalSurface } from "../../ui";
 import type { EarningsDataState } from "./types.js";
 
 export interface ReconciliationModalProps {
@@ -21,80 +23,71 @@ export const ReconciliationModal: React.FC<ReconciliationModalProps> = ({
 	onClose,
 	onConfirm,
 }) => {
-	if (!isOpen) return null;
-
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
-			role="dialog"
-			aria-modal="true"
-			data-testid="dpr-reconciliation-modal"
-		>
-			<div className="w-full max-w-md rounded-2xl bg-[var(--paper,#0f172a)] border border-[var(--line,#334155)] p-6 shadow-2xl text-[var(--ink,#f8fafc)]">
-				<div className="flex items-center justify-between pb-3 border-b border-[var(--line,#334155)]">
-					<div className="flex items-center gap-2 font-bold text-base">
-						<FileSpreadsheet className="text-[var(--teal)]" size={20} />
-						<span>Сверка сдельной оплаты</span>
-					</div>
-					<button
-						type="button"
-						onClick={onClose}
-						className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
-						aria-label="Закрыть"
-					>
-						<X size={18} />
-					</button>
-				</div>
-
-				<div className="py-4 text-sm leading-relaxed text-[var(--muted,#94a3b8)]">
-					Зафиксировать расчет за смену{" "}
-					<strong className="text-[var(--ink)]">{selectedDate}</strong>?
-					<div className="mt-3 p-3 rounded-xl bg-[var(--paper-soft,#1e293b)] border border-[var(--line,#334155)]">
-						<div className="flex justify-between py-1">
-							<span>Выручка:</span>
-							<strong className="text-[var(--ink)]">
-								{data?.summary.totalGrossRevenueRub.toLocaleString("ru-RU")} ₽
-							</strong>
-						</div>
-						<div className="flex justify-between py-1">
-							<span>Вычет ЗТЛ:</span>
-							<strong className="text-[var(--rose)]">
-								−{data?.summary.totalLabDeductionsRub.toLocaleString("ru-RU")} ₽
-							</strong>
-						</div>
-						<div className="flex justify-between py-1 text-base border-t border-[var(--line,#334155)] mt-1 pt-1">
-							<span className="font-bold text-[var(--ink)]">
-								К начислению:
-							</span>
-							<strong className="font-extrabold text-[var(--teal)]">
-								{data?.summary.totalDoctorEarnedRub.toLocaleString("ru-RU")} ₽
-							</strong>
-						</div>
-					</div>
-					<p className="mt-3 text-xs">
-						Контрольная сумма передается в реестр начислений расчетного отдела.
-						Никакие скрытые удержания без вашего ведома применены не будут.
-					</p>
-				</div>
-
-				<div className="flex items-center justify-end gap-3 pt-2">
-					<button
-						type="button"
-						onClick={onClose}
-						className="dpr-action-btn-secondary"
-					>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Сверка сдельной оплаты"
+			subtitle={`Смена ${selectedDate}`}
+			size="sm"
+			testId="dpr-reconciliation-modal"
+			footer={
+				<div className="flex items-center justify-end gap-3 w-full">
+					<DenteButton variant="secondary" size="md" onClick={onClose} clinicalAutonomy>
 						Отмена
-					</button>
-					<button
-						type="button"
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
 						onClick={onConfirm}
-						className="dpr-action-btn-primary"
+						clinicalAutonomy
 						data-testid="dpr-confirm-reconciliation-btn"
+						leftIcon={<FileSpreadsheet className="w-4 h-4" />}
 					>
 						Подтвердить сверку
-					</button>
+					</DenteButton>
 				</div>
+			}
+		>
+			<div className="text-sm leading-relaxed text-[var(--ink-muted)] space-y-3">
+				<div>
+					Зафиксировать расчет за смену{" "}
+					<strong className="text-[var(--ink)]">{selectedDate}</strong>?
+				</div>
+				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1.5">
+					<div className="flex justify-between py-0.5">
+						<span>Выручка:</span>
+						<DenteMoney
+							kopecks={rublesToKopecks(data?.summary.totalGrossRevenueRub ?? 0)}
+							size="sm"
+						/>
+					</div>
+					<div className="flex justify-between py-0.5">
+						<span>Вычет ЗТЛ:</span>
+						<span className="inline-flex items-center gap-0.5 text-[var(--danger)] font-semibold">
+							<span>−</span>
+							<DenteMoney
+								kopecks={rublesToKopecks(data?.summary.totalLabDeductionsRub ?? 0)}
+								size="sm"
+								emphasize="debt"
+							/>
+						</span>
+					</div>
+					<div className="flex justify-between items-center py-1 text-base border-t border-[var(--line)] mt-1 pt-2">
+						<span className="font-bold text-[var(--ink)]">К начислению:</span>
+						<DenteMoney
+							kopecks={rublesToKopecks(data?.summary.totalDoctorEarnedRub ?? 0)}
+							size="md"
+							emphasize="positive"
+							className="font-extrabold text-[var(--primary)]"
+						/>
+					</div>
+				</div>
+				<p className="text-xs">
+					Контрольная сумма передается в реестр начислений расчетного отдела.
+					Никакие скрытые удержания без вашего ведома применены не будут.
+				</p>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };

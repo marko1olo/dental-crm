@@ -1,119 +1,197 @@
 /**
- * Таблица когортного анализа возвращаемости (Recall 6/12 месяцев).
+ * Таблица когортного анализа возвращаемости (Recall 6/12 месяцев) на <DenteVirtualTable>.
  */
 
-import React from "react";
+import React, { useMemo } from "react";
+import { CalendarCheck2 } from "lucide-react";
+import {
+	DenteBadge,
+	DenteEmptyState,
+	DenteMoney,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../ui";
 import {
 	calculateRecallRates,
-	formatKopecksToRub,
 	type RecallCohortData,
 } from "./analyticsWidgetData.js";
-import "./styles/analyticsStudio.css";
 
 export interface LostPatientsRecallCohortsTableProps {
 	readonly recallCohorts: RecallCohortData[];
 }
 
+function getToneBadge(tone: "ok" | "warn" | "bad" | string): {
+	readonly tone: "success" | "warning" | "danger";
+	readonly label: string;
+} {
+	if (tone === "ok") return { tone: "success", label: "В норме" };
+	if (tone === "warn") return { tone: "warning", label: "Внимание" };
+	return { tone: "danger", label: "Отток" };
+}
+
 export const LostPatientsRecallCohortsTable: React.FC<
 	LostPatientsRecallCohortsTableProps
 > = ({ recallCohorts }) => {
-	if (recallCohorts.length === 0) {
-		return (
-			<div className="py-8 text-center text-xs text-[var(--muted)] bg-[var(--paper-soft)] rounded-lg border border-dashed border-[var(--line)]">
-				Когортных данных по санации и имплантации пока не накоплено.
-				Данные формируются автоматически по завершённым планам лечения.
-			</div>
-		);
-	}
+	const columns = useMemo<readonly DenteVirtualColumn<RecallCohortData>[]>(
+		() => [
+			{
+				key: "cohort",
+				header: "Когорта (Месяц)",
+				render: (cohort) => (
+					<span className="font-semibold text-[var(--ink)]">
+						{cohort.cohortMonth || cohort.cohortLabel || cohort.cohortKey}
+					</span>
+				),
+			},
+			{
+				key: "category",
+				header: "Профиль лечения",
+				render: (cohort) => (
+					<DenteBadge tone="neutral">
+						{cohort.category === "sanitation" ? "Санация полости рта" : "Имплантация"}
+					</DenteBadge>
+				),
+			},
+			{
+				key: "total",
+				header: "Пациентов",
+				align: "center",
+				render: (cohort) => (
+					<span className="font-semibold tabular-nums">{cohort.totalPatients}</span>
+				),
+			},
+			{
+				key: "rate6m",
+				header: "Возврат 6 мес",
+				align: "center",
+				render: (cohort) => {
+					const rates = calculateRecallRates(cohort);
+					return (
+						<span
+							className={
+								rates.rate6m >= 65
+									? "font-semibold text-[var(--ok-fg)] tabular-nums"
+									: rates.rate6m > 0
+										? "font-semibold text-[var(--warn-fg)] tabular-nums"
+										: "text-[var(--ink-muted)] tabular-nums"
+							}
+						>
+							{rates.rate6m}% ({cohort.returned6m})
+						</span>
+					);
+				},
+			},
+			{
+				key: "rate12m",
+				header: "Возврат 12 мес",
+				align: "center",
+				render: (cohort) => {
+					const rates = calculateRecallRates(cohort);
+					return (
+						<span
+							className={
+								rates.rate12m >= 60
+									? "font-semibold text-[var(--ok-fg)] tabular-nums"
+									: rates.rate12m > 0
+										? "font-semibold text-[var(--warn-fg)] tabular-nums"
+										: "text-[var(--ink-muted)] tabular-nums"
+							}
+						>
+							{rates.rate12m}% ({cohort.returned12m})
+						</span>
+					);
+				},
+			},
+			{
+				key: "revenue",
+				header: "Выручка возврата",
+				align: "right",
+				render: (cohort) => (
+					<DenteMoney
+						kopecks={cohort.recallRevenueKopecks}
+						size="sm"
+						emphasize="positive"
+					/>
+				),
+			},
+			{
+				key: "status",
+				header: "Состояние",
+				align: "center",
+				render: (cohort) => {
+					const rates = calculateRecallRates(cohort);
+					const badge = getToneBadge(rates.healthTone);
+					return (
+						<DenteBadge tone={badge.tone} dot>
+							{badge.label}
+						</DenteBadge>
+					);
+				},
+			},
+		],
+		[],
+	);
 
 	return (
-		<div className="overflow-x-auto rounded-lg border border-[var(--line)]">
-			<table className="w-full text-xs text-left">
-				<thead className="bg-[var(--paper-soft)] border-b border-[var(--line)] text-[var(--muted)] font-semibold">
-					<tr>
-						<th className="p-2.5">Когорта (Месяц)</th>
-						<th className="p-2.5">Профиль лечения</th>
-						<th className="p-2.5 text-center">Всего пациентов</th>
-						<th className="p-2.5 text-center">Возврат 6 мес (Гигиена)</th>
-						<th className="p-2.5 text-center">Возврат 12 мес (Контроль)</th>
-						<th className="p-2.5 text-right">Выручка возврата (₽)</th>
-						<th className="p-2.5 text-center">Состояние когорты</th>
-					</tr>
-				</thead>
-				<tbody className="divide-y divide-[var(--line)] bg-[var(--paper)] text-[var(--ink)]">
-					{recallCohorts.map((cohort) => {
-						const rates = calculateRecallRates(cohort);
-						return (
-							<tr
-								key={`${cohort.cohortMonth || cohort.cohortLabel || cohort.cohortKey}-${cohort.category}`}
-								className="hover:bg-[var(--paper-soft)]/50 transition-colors"
-							>
-								<td className="p-2.5 font-bold">
+		<DenteVirtualTable
+			rows={recallCohorts}
+			columns={columns}
+			getRowKey={(cohort) =>
+				`${cohort.cohortMonth || cohort.cohortLabel || cohort.cohortKey}-${cohort.category}`
+			}
+			rowHeightPx={52}
+			containerHeightPx={460}
+			ariaLabel="Когортный анализ возвращаемости"
+			emptyState={
+				<DenteEmptyState
+					icon={<CalendarCheck2 className="w-10 h-10" strokeWidth={1.5} />}
+					title="Когортных данных пока не накоплено"
+					description="Данные по возвращаемости формируются автоматически по завершённым планам лечения."
+				/>
+			}
+			renderMobileCard={(cohort) => {
+				const rates = calculateRecallRates(cohort);
+				const badge = getToneBadge(rates.healthTone);
+				return (
+					<div className="space-y-2 min-w-0">
+						<div className="flex items-center justify-between gap-2">
+							<div className="min-w-0 flex-1">
+								<div className="text-sm font-semibold text-[var(--ink)] truncate">
 									{cohort.cohortMonth || cohort.cohortLabel || cohort.cohortKey}
-								</td>
-								<td className="p-2.5">
-									<span className="px-2 py-0.5 rounded border text-xs bg-[var(--paper-soft)] border-[var(--line)]">
-										{cohort.category === "sanitation"
-											? "Санация полости рта"
-											: "Имплантация"}
-									</span>
-								</td>
-								<td className="p-2.5 text-center font-semibold">
-									{cohort.totalPatients}
-								</td>
-								<td className="p-2.5 text-center">
-									<span
-										className={`px-2 py-0.5 rounded font-bold ${
-											rates.rate6m >= 65
-												? "text-[var(--ok-fg)]"
-												: rates.rate6m > 0
-													? "text-[var(--warn-fg)]"
-													: "text-[var(--muted)]"
-										}`}
-									>
-										{rates.rate6m}% ({cohort.returned6m})
-									</span>
-								</td>
-								<td className="p-2.5 text-center">
-									<span
-										className={`px-2 py-0.5 rounded font-bold ${
-											rates.rate12m >= 60
-												? "text-[var(--ok-fg)]"
-												: rates.rate12m > 0
-													? "text-[var(--warn-fg)]"
-													: "text-[var(--muted)]"
-										}`}
-									>
-										{rates.rate12m}% ({cohort.returned12m})
-									</span>
-								</td>
-								<td className="p-2.5 text-right font-semibold text-[var(--ok-fg)]">
-									{formatKopecksToRub(
-										cohort.recallRevenueKopecks,
-									)}
-								</td>
-								<td className="p-2.5 text-center">
-									<span
-										className={`px-2 py-0.5 rounded text-xs font-bold ${
-											rates.healthTone === "ok"
-												? "studio-badge-norm-optimal"
-												: rates.healthTone === "warn"
-													? "studio-badge-norm-reserve"
-													: "studio-badge-norm-overload"
-										}`}
-									>
-										{rates.healthTone === "ok"
-											? "В норме"
-											: rates.healthTone === "warn"
-												? "Внимание"
-												: "Отток"}
-									</span>
-								</td>
-							</tr>
-						);
-					})}
-				</tbody>
-			</table>
-		</div>
+								</div>
+								<div className="text-xs text-[var(--ink-muted)]">
+									{cohort.category === "sanitation" ? "Санация полости рта" : "Имплантация"} · {cohort.totalPatients} пац.
+								</div>
+							</div>
+							<DenteBadge tone={badge.tone} dot>
+								{badge.label}
+							</DenteBadge>
+						</div>
+						<div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--line-subtle)] text-xs">
+							<div>
+								<span className="text-[11px] text-[var(--ink-muted)] block">6 мес</span>
+								<span className="font-semibold tabular-nums">
+									{rates.rate6m}% ({cohort.returned6m})
+								</span>
+							</div>
+							<div>
+								<span className="text-[11px] text-[var(--ink-muted)] block">12 мес</span>
+								<span className="font-semibold tabular-nums">
+									{rates.rate12m}% ({cohort.returned12m})
+								</span>
+							</div>
+							<div className="text-right">
+								<span className="text-[11px] text-[var(--ink-muted)] block">Выручка</span>
+								<DenteMoney
+									kopecks={cohort.recallRevenueKopecks}
+									size="xs"
+									emphasize="positive"
+								/>
+							</div>
+						</div>
+					</div>
+				);
+			}}
+		/>
 	);
 };

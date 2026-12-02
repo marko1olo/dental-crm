@@ -1,37 +1,55 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Download, RefreshCw, Users, Wallet } from "lucide-react";
 import { z } from "zod";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
+import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteMoney,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../ui";
 import {
 	generateManagerReportsCsv,
 	type ManagerReportsDataBundle,
 	triggerCsvDownload,
 } from "./analyticsCsvUtils";
 
-interface ReceivableRow {
-	readonly patientId?: string | undefined;
-	readonly patientName: string;
-	readonly debtRub: number;
-	readonly bucket: string;
-	readonly oldestChargeAt?: string | null;
-}
+const receivableRowSchema = z.object({
+	patientId: z.string().optional(),
+	patientName: z.string(),
+	debtRub: z.number(),
+	debtKopecks: z.number().optional(),
+	bucket: z.string(),
+	oldestChargeAt: z.string().nullable().optional(),
+});
 
-interface PrepaymentRow {
-	readonly patientId?: string | undefined;
-	readonly patientName: string;
-	readonly prepaidRub: number;
-}
+const prepaymentRowSchema = z.object({
+	patientId: z.string().optional(),
+	patientName: z.string(),
+	prepaidRub: z.number(),
+	prepaidKopecks: z.number().optional(),
+});
 
-interface ReceivablesResponseDto {
-	readonly rows?: readonly ReceivableRow[] | undefined;
-	readonly totalDebtRub?: number | undefined;
-	readonly byBucket?: Readonly<Record<string, number>> | undefined;
-	readonly prepayments?: readonly PrepaymentRow[] | undefined;
-	readonly totalPrepaidRub?: number | undefined;
-}
+const receivablesResponseSchema = z.object({
+	rows: z.array(receivableRowSchema).optional(),
+	totalDebtRub: z.number().optional(),
+	totalDebtKopecks: z.number().optional(),
+	byBucket: z.record(z.string(), z.number()).optional(),
+	prepayments: z.array(prepaymentRowSchema).optional(),
+	totalPrepaidRub: z.number().optional(),
+	totalPrepaidKopecks: z.number().optional(),
+});
+
+type ReceivableRow = z.infer<typeof receivableRowSchema>;
+type PrepaymentRow = z.infer<typeof prepaymentRowSchema>;
+type ReceivablesResponseDto = z.infer<typeof receivablesResponseSchema>;
 
 export interface ExecutiveReceivablesPanelProps {
 	readonly period?: string | undefined;
@@ -50,6 +68,7 @@ const BUCKET_LABELS_RU: Readonly<Record<string, string>> = {
 };
 
 const managerSummarySchema = z.object({
+	period: z.object({ from: z.string().optional(), to: z.string().optional() }).optional(),
 	revenue: z
 		.object({
 			totalRub: z.number().optional(),
@@ -107,10 +126,6 @@ const managerSummarySchema = z.object({
 		.optional(),
 });
 
-function formatRubMoney(rub: number | undefined): string {
-	return formatKopecksToRub(rublesToKopecks(Number(rub) || 0));
-}
-
 export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps> = ({
 	period = "month",
 }) => {
@@ -138,33 +153,25 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 				throw new Error(`Ошибка загрузки дебиторской задолженности (HTTP ${recRes.status})`);
 			}
 
-			const recJson = (await recRes.json()) as unknown;
-			const recPayload =
-				recJson && typeof recJson === "object" && "data" in recJson
-					? ((recJson as { data?: unknown }).data ?? recJson)
-					: recJson;
-			setReceivables((recPayload as ReceivablesResponseDto) ?? null);
+			const recData = await parseJsonEnvelope(
+				recRes,
+				receivablesResponseSchema,
+				"Некорректный формат дебиторской задолженности",
+			);
+			setReceivables(recData);
 
 			if (sumRes.ok) {
-				const sumJson = (await sumRes.json()) as unknown;
-				const sumPayload =
-					sumJson && typeof sumJson === "object" && "data" in sumJson
-						? ((sumJson as { data?: unknown }).data ?? sumJson)
-						: sumJson;
-				const parsedSummary = managerSummarySchema.safeParse(sumPayload);
-				if (parsedSummary.success) {
-					setSummary(parsedSummary.data as ManagerReportsDataBundle["summary"]);
-				} else {
-					clientLogger.warn("[ExecutiveReceivablesPanel] Invalid summary payload shape", parsedSummary.error.flatten(), {
-						module: "Analytics",
+				const sumData = await parseJsonEnvelope(
+					sumRes,
+					managerSummarySchema,
+					"Некорректный формат финансовой сводки",
+				);
+				setSummary(sumData as ManagerReportsDataBundle["summary"]);
+				if (sumData.period?.from && sumData.period?.to) {
+					setPeriodBounds({
+						from: sumData.period.from.slice(0, 10),
+						to: sumData.period.to.slice(0, 10),
 					});
-				}
-				const sumObj = (sumPayload && typeof sumPayload === "object" ? sumPayload : null) as Record<string, unknown> | null;
-				if (sumObj) {
-					const p = sumObj.period as { from?: string; to?: string } | undefined;
-					if (p?.from && p?.to) {
-						setPeriodBounds({ from: String(p.from).slice(0, 10), to: String(p.to).slice(0, 10) });
-					}
 				}
 			}
 		} catch (err: unknown) {
@@ -189,12 +196,12 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 					headers: denteClinicalReadHeaders(),
 				});
 				if (svcRes.ok) {
-					const svcJson = (await svcRes.json()) as unknown;
-					const unwrapped =
-						svcJson && typeof svcJson === "object" && "data" in svcJson
-							? ((svcJson as { data?: unknown }).data ?? svcJson)
-							: svcJson;
-					servicesPayload = (unwrapped as ManagerReportsDataBundle["services"]) ?? null;
+					const unwrapped = await parseJsonEnvelope(
+						svcRes,
+						(u): u is unknown => u !== undefined,
+						"Ошибка чтения услуг для CSV",
+					);
+					servicesPayload = (unwrapped ?? null) as ManagerReportsDataBundle["services"];
 				}
 			} catch (svcErr) {
 				clientLogger.warn("[ExecutiveReceivablesPanel] Optional services CSV fetch failed", svcErr, {
@@ -208,9 +215,17 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 				services: servicesPayload,
 				receivables: receivables
 					? {
-							rows: receivables.rows ?? [],
+							rows: (receivables.rows ?? []).map((r) => ({
+								patientName: r.patientName,
+								debtRub: r.debtRub,
+								bucket: r.bucket,
+								oldestChargeAt: r.oldestChargeAt ?? null,
+							})),
 							totalDebtRub: receivables.totalDebtRub ?? 0,
-							prepayments: receivables.prepayments ?? [],
+							prepayments: (receivables.prepayments ?? []).map((p) => ({
+								patientName: p.patientName,
+								prepaidRub: p.prepaidRub,
+							})),
 							totalPrepaidRub: receivables.totalPrepaidRub ?? 0,
 						}
 					: null,
@@ -227,15 +242,70 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 		}
 	}, [period, periodBounds, receivables, summary]);
 
-	const [showAllDebtors, setShowAllDebtors] = useState(false);
-	const [showAllPrepayments, setShowAllPrepayments] = useState(false);
 	const rows = receivables?.rows ?? [];
 	const prepayments = receivables?.prepayments ?? [];
-	const visibleDebtors = showAllDebtors ? rows : rows.slice(0, 35);
-	const visiblePrepayments = showAllPrepayments ? prepayments : prepayments.slice(0, 35);
-	const totalDebtRub = receivables?.totalDebtRub ?? 0;
-	const totalPrepaidRub = receivables?.totalPrepaidRub ?? 0;
-	const summaryRevenueRub = summary?.revenue?.totalRub ?? 0;
+	const totalDebtKopecks =
+		receivables?.totalDebtKopecks ?? rublesToKopecks(receivables?.totalDebtRub ?? 0);
+	const totalPrepaidKopecks =
+		receivables?.totalPrepaidKopecks ?? rublesToKopecks(receivables?.totalPrepaidRub ?? 0);
+	const summaryRevenueKopecks = rublesToKopecks(summary?.revenue?.totalRub ?? 0);
+
+	const debtorColumns = useMemo<readonly DenteVirtualColumn<ReceivableRow>[]>(
+		() => [
+			{
+				key: "patientName",
+				header: "Пациент",
+				render: (r) => (
+					<div>
+						<div className="text-sm font-medium text-[var(--ink)]">{r.patientName}</div>
+						<div className="text-xs text-[var(--ink-muted)]">
+							{BUCKET_LABELS_RU[r.bucket] ?? r.bucket}
+							{r.oldestChargeAt ? ` • с ${String(r.oldestChargeAt).slice(0, 10)}` : ""}
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "debt",
+				header: "Долг",
+				align: "right",
+				render: (r) => (
+					<DenteMoney
+						kopecks={r.debtKopecks ?? rublesToKopecks(r.debtRub)}
+						size="sm"
+						emphasize="debt"
+					/>
+				),
+			},
+		],
+		[],
+	);
+
+	const prepaymentColumns = useMemo<readonly DenteVirtualColumn<PrepaymentRow>[]>(
+		() => [
+			{
+				key: "patientName",
+				header: "Пациент",
+				render: (p) => (
+					<span className="text-sm font-medium text-[var(--ink)]">{p.patientName}</span>
+				),
+			},
+			{
+				key: "prepaid",
+				header: "Аванс",
+				align: "right",
+				render: (p) => (
+					<DenteMoney
+						kopecks={p.prepaidKopecks ?? rublesToKopecks(p.prepaidRub)}
+						size="sm"
+						emphasize="positive"
+						className="text-[var(--primary)]"
+					/>
+				),
+			},
+		],
+		[],
+	);
 
 	return (
 		<div className="space-y-4" data-testid="executive-receivables-panel">
@@ -249,23 +319,25 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 					</p>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => void loadData()}
-						className="h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-2 cursor-pointer"
+						clinicalAutonomy
+						leftIcon={<RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />}
 					>
-						<RefreshCw className={`w-4 h-4 shrink-0 ${loading ? "animate-spin" : ""}`} />
 						<span>Обновить</span>
-					</button>
-					<button
-						type="button"
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
 						onClick={() => void handleDownloadCsv()}
 						data-testid="btn-export-manager-csv"
-						className="h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center gap-2 cursor-pointer"
+						clinicalAutonomy
+						leftIcon={<Download className="w-4 h-4" />}
 					>
-						<Download className="w-4 h-4 shrink-0" />
 						<span>Выгрузить CSV</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -278,146 +350,148 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 						<AlertCircle className="w-4 h-4 shrink-0" />
 						<span>{error}</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => void loadData()}
-						className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] cursor-pointer shrink-0"
+						clinicalAutonomy
 					>
 						Повторить
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
 			<div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-				<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)]">
+				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Общий долг клинике</div>
-					<div className="mt-1 text-lg font-semibold font-mono tracking-tight tabular-nums text-[var(--danger)]">
-						{loading ? "..." : formatRubMoney(totalDebtRub)}
+					<div className="mt-1 text-lg font-semibold">
+						{loading ? "..." : <DenteMoney kopecks={totalDebtKopecks} size="md" emphasize="debt" align="left" />}
 					</div>
-				</div>
-				<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)]">
+				</DenteCard>
+				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Должников</div>
 					<div className="mt-1 text-lg font-semibold font-mono tracking-tight tabular-nums text-[var(--ink)]">
 						{loading ? "..." : rows.length}
 					</div>
-				</div>
-				<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)]">
+				</DenteCard>
+				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Авансы пациентов</div>
-					<div className="mt-1 text-lg font-semibold font-mono tracking-tight tabular-nums text-[var(--primary)]">
-						{loading ? "..." : formatRubMoney(totalPrepaidRub)}
+					<div className="mt-1 text-lg font-semibold">
+						{loading ? (
+							"..."
+						) : (
+							<DenteMoney
+								kopecks={totalPrepaidKopecks}
+								size="md"
+								emphasize="positive"
+								align="left"
+								className="text-[var(--primary)]"
+							/>
+						)}
 					</div>
-				</div>
-				<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)]">
+				</DenteCard>
+				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Выручка сводки за период</div>
-					<div className="mt-1 text-lg font-semibold font-mono tracking-tight tabular-nums text-[var(--ink)]">
-						{loading ? "..." : formatRubMoney(summaryRevenueRub)}
+					<div className="mt-1 text-lg font-semibold">
+						{loading ? "..." : <DenteMoney kopecks={summaryRevenueKopecks} size="md" align="left" />}
 					</div>
-				</div>
+				</DenteCard>
 			</div>
 
 			{!loading && rows.length === 0 && prepayments.length === 0 ? (
-				<div className="py-12 rounded-2xl border border-[var(--line)] bg-[var(--paper)] flex flex-col items-center text-center gap-2.5">
-					<Wallet className="w-10 h-10 text-[var(--ink-muted)]" />
-					<p className="text-sm font-medium text-[var(--ink)]">
-						Непогашенной дебиторской задолженности и авансов не найдено
-					</p>
-					<p className="text-xs text-[var(--ink-muted)]">
-						Все закрытые визиты и счета оплачены в полном объёме
-					</p>
-				</div>
+				<DenteCard padding="none">
+					<DenteEmptyState
+						icon={<Wallet className="w-10 h-10" />}
+						title="Непогашенной дебиторской задолженности и авансов не найдено"
+						description="Все закрытые визиты и счета оплачены в полном объёме"
+					/>
+				</DenteCard>
 			) : (
 				<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-					<div className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden">
+					<DenteCard padding="none" className="overflow-hidden">
 						<div className="h-12 px-4 border-b border-[var(--line)] flex items-center justify-between">
 							<span className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
 								<Users className="w-4 h-4 text-[var(--primary)]" />
 								Пациенты с задолженностью ({rows.length})
 							</span>
 						</div>
-						{rows.length === 0 ? (
-							<div className="p-6 text-center text-xs text-[var(--ink-muted)]">
-								Задолженности отсутствуют
-							</div>
-						) : (
-							<>
-								<div className="divide-y divide-[var(--line)]">
-									{visibleDebtors.map((r, idx) => (
-										<div
-											key={r.patientId || `${r.patientName}-${idx}`}
-											className="px-4 py-3 flex items-center justify-between gap-3"
-										>
-											<div className="min-w-0">
-												<div className="text-sm font-medium text-[var(--ink)] truncate">
-													{r.patientName}
-												</div>
-												<div className="text-xs text-[var(--ink-muted)]">
-													{BUCKET_LABELS_RU[r.bucket] ?? r.bucket}
-													{r.oldestChargeAt ? ` • с ${String(r.oldestChargeAt).slice(0, 10)}` : ""}
-												</div>
-											</div>
-											<span className="text-sm font-semibold font-mono tracking-tight text-right tabular-nums text-[var(--danger)] shrink-0">
-												{formatRubMoney(r.debtRub)}
-											</span>
+						<DenteVirtualTable
+							rows={rows}
+							columns={debtorColumns}
+							getRowKey={(r, idx) => r.patientId || `${r.patientName}-${idx}`}
+							rowHeightPx={56}
+							containerHeightPx={380}
+							ariaLabel="Пациенты с задолженностью"
+							className="border-0 rounded-none"
+							emptyState={
+								<DenteEmptyState
+									icon={<Users className="w-8 h-8" />}
+									title="Задолженности отсутствуют"
+									className="py-8"
+								/>
+							}
+							renderMobileCard={(r) => (
+								<div className="flex items-center justify-between gap-3">
+									<div className="min-w-0">
+										<div className="text-sm font-medium text-[var(--ink)] truncate">
+											{r.patientName}
 										</div>
-									))}
-								</div>
-								{!showAllDebtors && rows.length > 35 && (
-									<div className="p-3 border-t border-[var(--line)] flex justify-center">
-										<button
-											type="button"
-											onClick={() => setShowAllDebtors(true)}
-											className="h-8 px-3 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer"
-										>
-											Показать всех ({rows.length})
-										</button>
+										<div className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5 flex-wrap">
+											<DenteBadge tone="warning">
+												{BUCKET_LABELS_RU[r.bucket] ?? r.bucket}
+											</DenteBadge>
+											{r.oldestChargeAt ? (
+												<span>с {String(r.oldestChargeAt).slice(0, 10)}</span>
+											) : null}
+										</div>
 									</div>
-								)}
-							</>
-						)}
-					</div>
+									<DenteMoney
+										kopecks={r.debtKopecks ?? rublesToKopecks(r.debtRub)}
+										size="sm"
+										emphasize="debt"
+									/>
+								</div>
+							)}
+						/>
+					</DenteCard>
 
-					<div className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden">
+					<DenteCard padding="none" className="overflow-hidden">
 						<div className="h-12 px-4 border-b border-[var(--line)] flex items-center justify-between">
 							<span className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
 								<Wallet className="w-4 h-4 text-[var(--primary)]" />
 								Авансовые депозиты ({prepayments.length})
 							</span>
 						</div>
-						{prepayments.length === 0 ? (
-							<div className="p-6 text-center text-xs text-[var(--ink-muted)]">
-								Активных авансов нет
-							</div>
-						) : (
-							<>
-								<div className="divide-y divide-[var(--line)]">
-									{visiblePrepayments.map((p, idx) => (
-										<div
-											key={p.patientId || `${p.patientName}-${idx}`}
-											className="px-4 py-3 flex items-center justify-between gap-3"
-										>
-											<div className="text-sm font-medium text-[var(--ink)] truncate">
-												{p.patientName}
-											</div>
-											<span className="text-sm font-semibold font-mono tracking-tight text-right tabular-nums text-[var(--primary)] shrink-0">
-												{formatRubMoney(p.prepaidRub)}
-											</span>
-										</div>
-									))}
-								</div>
-								{!showAllPrepayments && prepayments.length > 35 && (
-									<div className="p-3 border-t border-[var(--line)] flex justify-center">
-										<button
-											type="button"
-											onClick={() => setShowAllPrepayments(true)}
-											className="h-8 px-3 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer"
-										>
-											Показать все ({prepayments.length})
-										</button>
+						<DenteVirtualTable
+							rows={prepayments}
+							columns={prepaymentColumns}
+							getRowKey={(p, idx) => p.patientId || `${p.patientName}-${idx}`}
+							rowHeightPx={48}
+							containerHeightPx={380}
+							ariaLabel="Авансовые депозиты пациентов"
+							className="border-0 rounded-none"
+							emptyState={
+								<DenteEmptyState
+									icon={<Wallet className="w-8 h-8" />}
+									title="Активных авансов нет"
+									className="py-8"
+								/>
+							}
+							renderMobileCard={(p) => (
+								<div className="flex items-center justify-between gap-3">
+									<div className="text-sm font-medium text-[var(--ink)] truncate">
+										{p.patientName}
 									</div>
-								)}
-							</>
-						)}
-					</div>
+									<DenteMoney
+										kopecks={p.prepaidKopecks ?? rublesToKopecks(p.prepaidRub)}
+										size="sm"
+										emphasize="positive"
+										className="text-[var(--primary)]"
+									/>
+								</div>
+							)}
+						/>
+					</DenteCard>
 				</div>
 			)}
 		</div>

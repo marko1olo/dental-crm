@@ -1,18 +1,16 @@
 /**
  * DoctorPayoutMobileWallet.tsx — Мобильный Apple Wallet кошелек сдельной оплаты врача.
- * Mandate 8e: Doctor Autonomy & Financial Sovereignty.
- * Mandate 8x: полное исключение канцелярита Т-51.
- * Mandate 8b: строго <= 120 строк на файл.
  */
 
 import React, { useId } from "react";
-import { Wallet, Calendar, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { Calendar, FileSpreadsheet, RefreshCw, Wallet } from "lucide-react";
 import "../../../styles/modules/mobile-doctor-payout.css";
+import { DenteButton } from "../../ui";
 import { formatMonthLabel } from "./dateUtils.js";
-import type { DoctorPayoutMobileWalletProps } from "./types.js";
-import { DoctorWalletBalanceHeader } from "./DoctorWalletBalanceHeader.js";
 import { DoctorEarningsBreakdownCard } from "./DoctorEarningsBreakdownCard.js";
 import { DoctorPayoutHistoryList } from "./DoctorPayoutHistoryList.js";
+import { DoctorWalletBalanceHeader } from "./DoctorWalletBalanceHeader.js";
+import type { DoctorPayoutMobileWalletProps } from "./types.js";
 import { useDoctorPayoutWallet } from "./useDoctorPayoutWallet.js";
 
 export function DoctorPayoutMobileWallet({
@@ -39,18 +37,34 @@ export function DoctorPayoutMobileWallet({
 					<label htmlFor={monthInputId} className="doctor-wallet-month-badge">
 						<Calendar size={16} />
 						<span>{monthLabel}</span>
-						<input id={monthInputId} type="month" className="doctor-wallet-month-input" value={month} onChange={(e) => onMonthChange(e.target.value)} />
+						<input
+							id={monthInputId}
+							type="month"
+							className="doctor-wallet-month-input"
+							value={month}
+							onChange={(e) => onMonthChange(e.target.value)}
+						/>
 					</label>
 				</header>
 
 				<div className="doctor-wallet-empty">
-					<div className="doctor-wallet-empty-icon"><Wallet size={24} /></div>
+					<div className="doctor-wallet-empty-icon">
+						<Wallet size={24} />
+					</div>
 					<h3 className="doctor-wallet-empty-title">Нет начислений за выбранный месяц</h3>
-					<p className="doctor-wallet-empty-sub">В периоде {monthLabel} отсутствуют закрытые приёмы или наряды лаборатории.</p>
-					<button type="button" data-testid="doctor-wallet-primary-cta" className="doctor-wallet-primary-cta" onClick={onRefresh}>
-						<RefreshCw size={16} className={isLoading ? "animate-spin" : ""} />
-						<span>{isLoading ? "Обновление..." : "Обновить данные"}</span>
-					</button>
+					<p className="doctor-wallet-empty-sub">
+						В периоде {monthLabel} отсутствуют закрытые приёмы или наряды лаборатории.
+					</p>
+					<DenteButton
+						variant="primary"
+						size="md"
+						data-testid="doctor-wallet-primary-cta"
+						onClick={onRefresh}
+						clinicalAutonomy
+						leftIcon={<RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />}
+					>
+						{isLoading ? "Обновление..." : "Обновить данные"}
+					</DenteButton>
 				</div>
 			</div>
 		);
@@ -80,25 +94,28 @@ export function DoctorPayoutMobileWallet({
 			/>
 
 			<div className="doctor-wallet-bottom-bar">
-				<button
-					type="button"
-					className="doctor-wallet-primary-cta"
+				<DenteButton
+					variant="primary"
+					size="lg"
 					onClick={() => wallet.currentDoctor && onOpenPayrollModal(wallet.currentDoctor)}
+					clinicalAutonomy
+					className="flex-1 whitespace-nowrap"
 					aria-label="Открыть расчётную ведомость"
+					leftIcon={<FileSpreadsheet className="w-4 h-4" />}
 				>
-					<FileSpreadsheet size={18} />
-					<span>Расчёт выплат врачу</span>
-				</button>
+					Расчёт выплат врачу
+				</DenteButton>
 
-				<button
-					type="button"
-					className="doctor-wallet-sec-cta"
+				<DenteButton
+					variant="secondary"
+					size="lg"
 					onClick={onRefresh}
+					clinicalAutonomy
+					className="w-11 px-0 shrink-0"
 					aria-label="Обновить расчёт выплат"
 					title="Обновить"
-				>
-					<RefreshCw size={18} className={isLoading ? "animate-spin" : ""} />
-				</button>
+					leftIcon={<RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />}
+				/>
 			</div>
 		</div>
 	);

@@ -40,13 +40,27 @@ export function useFreedSlotsReport() {
 				setError("Сервер клиники не ответил. Проверьте, что программа клиники запущена и есть сеть.");
 				return;
 			}
-			const payload = (await response.json().catch((err) => {
-				showToast(
-					actionFailureToast("Ошибка ответа сервера", (err as { status?: number })?.status ?? null),
-					"error",
+			let payload: (FreedSlotsReport & { message?: string }) | null = null;
+			try {
+				const parsed: unknown = await response.json();
+				if (parsed && typeof parsed === "object") {
+					payload = parsed as FreedSlotsReport & { message?: string };
+				}
+			} catch (err) {
+				showToast(actionFailureToast("Ошибка ответа сервера", response.status), "error");
+				if (isDemoShowcaseMode()) {
+					setReport(DEMO_SHOWCASE_FREED_REPORT);
+					setError(null);
+					return;
+				}
+				setReport(null);
+				setError(
+					err instanceof Error
+						? `Некорректный ответ сервера: ${err.message}`
+						: "Некорректный ответ сервера",
 				);
-				return null;
-			})) as (FreedSlotsReport & { message?: string }) | null;
+				return;
+			}
 
 			if (!response.ok) {
 				if (isDemoShowcaseMode()) {

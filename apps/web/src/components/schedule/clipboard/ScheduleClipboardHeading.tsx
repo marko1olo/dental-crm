@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import React from "react";
+import { DenteBadge, DenteButton } from "../../ui";
 
 interface ScheduleClipboardHeadingProps {
 	isCollapsed: boolean;
@@ -13,21 +14,11 @@ export const ScheduleClipboardHeading: React.FC<ScheduleClipboardHeadingProps> =
 	itemCount,
 }) => {
 	return (
-		<button
-			type="button"
-			className="panel-heading"
-			style={{
-				cursor: "pointer",
-				display: "flex",
-				justifyContent: "space-between",
-				alignItems: "center",
-				width: "100%",
-				background: "transparent",
-				border: "none",
-				padding: 0,
-				textAlign: "inherit",
-				font: "inherit",
-			}}
+		<DenteButton
+			variant="ghost"
+			size="md"
+			fullWidth
+			className="panel-heading justify-between px-0 hover:bg-transparent text-[var(--ink)]"
 			onClick={onToggleCollapse}
 			onKeyDown={(e) => {
 				if (e.key === "Enter" || e.key === " ") {
@@ -35,14 +26,12 @@ export const ScheduleClipboardHeading: React.FC<ScheduleClipboardHeadingProps> =
 					onToggleCollapse();
 				}
 			}}
+			rightIcon={isCollapsed ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
 		>
-			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-				<h2 style={{ margin: 0 }}>Буфер расписания</h2>
-				{itemCount > 0 ? (
-					<span className="status-pill status-arrived">{itemCount}</span>
-				) : null}
-			</div>
-			{isCollapsed ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-		</button>
+			<span className="inline-flex items-center gap-2">
+				<span className="font-semibold text-base text-[var(--ink)]">Буфер расписания</span>
+				{itemCount > 0 ? <DenteBadge tone="success">{itemCount}</DenteBadge> : null}
+			</span>
+		</DenteButton>
 	);
 };

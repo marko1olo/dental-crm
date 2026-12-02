@@ -14,9 +14,9 @@ import {
 	WalletKpiLedger,
 	SpecialtyBreakdownSection,
 	ManipulationsTableView,
-	MobileGroupedCardList,
 	ReconciliationModal,
 } from "./pieceRateWallet/index.js";
+import { DenteButton } from "../ui";
 import { useDoctorWalletLogic } from "./pieceRateWallet/useDoctorWalletLogic.js";
 import { DoctorWalletHeader } from "./pieceRateWallet/DoctorWalletHeader.js";
 import { DoctorWalletFooterActions } from "./pieceRateWallet/DoctorWalletFooterActions.js";
@@ -95,9 +95,15 @@ export const DoctorPieceRateWalletView: React.FC<DoctorPieceRateWalletViewProps>
 					<AlertCircle className="w-8 h-8 mx-auto mb-2" />
 					<div className="font-bold text-sm mb-1">Ошибка загрузки начислений</div>
 					<div className="text-xs opacity-80 mb-4">{logic.error}</div>
-					<button type="button" onClick={() => logic.fetchEarnings(logic.selectedDate)} className="dpr-action-btn-primary mx-auto">
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={() => void logic.fetchEarnings(logic.selectedDate)}
+						clinicalAutonomy
+						className="mx-auto"
+					>
 						Повторить попытку
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -106,7 +112,6 @@ export const DoctorPieceRateWalletView: React.FC<DoctorPieceRateWalletViewProps>
 					<WalletKpiLedger data={logic.data} isReconciledConfirmed={logic.isReconciledConfirmed} />
 					<SpecialtyBreakdownSection specialtyBreakdown={logic.data.specialtyBreakdown} />
 					<ManipulationsTableView appointments={logic.data.appointments} />
-					<MobileGroupedCardList appointments={logic.data.appointments} />
 					<DoctorWalletFooterActions
 						onReconcile={() => logic.setIsReconciliationModalOpen(true)}
 						onPrintSlip={logic.handlePrintSlip}

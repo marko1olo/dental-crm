@@ -2,6 +2,7 @@ import React from "react";
 import type { CuratorConversionMetrics, CuratorFunnelStage } from "@dental/shared";
 import { Layers } from "lucide-react";
 import { CuratorFunnelStageCard } from "./curatorModules/CuratorFunnelStageCard";
+import { DenteButton } from "../ui";
 
 export interface CuratorConversionFunnelProps {
 	readonly metrics: CuratorConversionMetrics;
@@ -33,14 +34,14 @@ export const CuratorConversionFunnel: React.FC<CuratorConversionFunnelProps> = (
 						</strong>
 					</span>
 					{selectedStage !== "all" && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => onSelectStage?.("all")}
-							className="curator-pill-btn active"
-							style={{ minHeight: "36px", padding: "4px 10px", fontSize: "12px" }}
+							clinicalAutonomy
 						>
 							Сбросить фильтр
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

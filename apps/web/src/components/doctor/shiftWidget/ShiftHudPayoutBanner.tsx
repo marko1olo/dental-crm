@@ -14,7 +14,7 @@ export const ShiftHudPayoutBanner: React.FC<ShiftHudPayoutBannerProps> = ({ summ
 	return (
 		<div className="doctor-shift-hud-payout-banner" data-testid="hud-payout-banner">
 			<div className="flex flex-col">
-				<span className="text-[10px] uppercase font-bold tracking-wider text-emerald-800 dark:text-emerald-300">
+				<span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
 					Начислено к выплате за смену
 				</span>
 				<span className="text-xl font-black font-mono text-emerald-900 dark:text-emerald-100">

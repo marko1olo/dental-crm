@@ -2,12 +2,12 @@
  * apps/web/src/components/billing/installments/InstallmentsReminderSubView.tsx
  *
  * Reminder preview and WhatsApp sender for PatientInstallmentsModal.
- * Strictly <= 120 lines per Mandate 8b.
  */
 
 import React from "react";
-import { MessageSquare, Copy, Send } from "lucide-react";
+import { Copy, MessageSquare, Send } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
+import { DenteButton } from "../../ui";
 
 interface InstallmentsReminderSubViewProps {
 	readonly reminderData: {
@@ -32,12 +32,12 @@ export const InstallmentsReminderSubView: React.FC<InstallmentsReminderSubViewPr
 		<div className="p-4 bg-[var(--paper-soft)] border-b border-[var(--line)]" data-testid="section-reminder-preview">
 			<div className="flex items-center justify-between mb-2">
 				<span className="font-bold text-xs tracking-normal text-[var(--ink)] flex items-center gap-1.5">
-					<MessageSquare className="w-3.5 h-3.5 text-teal-600" />
+					<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)]" />
 					<span>Автоматическое напоминание пациенту</span>
 				</span>
-				<button type="button" onClick={onCancel} className="text-xs text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
+				<DenteButton variant="ghost" size="sm" onClick={onCancel} clinicalAutonomy>
 					Скрыть
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)] font-mono text-xs text-[var(--ink)] whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto mb-3">
@@ -45,24 +45,25 @@ export const InstallmentsReminderSubView: React.FC<InstallmentsReminderSubViewPr
 			</div>
 
 			<div className="flex items-center justify-between flex-wrap gap-2">
-				<span className="text-[11px] text-[var(--muted)]">
+				<span className="text-[11px] text-[var(--ink-muted)]">
 					Срок платежа: <strong>{reminderData.dueDateRu}</strong> • К оплате: <strong>{reminderData.amountFormatted}</strong>
 				</span>
 				<div className="flex items-center gap-2">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleCopy}
-						className="h-7 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+						clinicalAutonomy
 						data-testid="btn-copy-reminder"
+						leftIcon={<Copy className="w-3.5 h-3.5" />}
 					>
-						<Copy className="w-3.5 h-3.5" />
-						<span>Скопировать</span>
-					</button>
+						Скопировать
+					</DenteButton>
 					<a
 						href={reminderData.whatsappUrl}
 						target="_blank"
 						rel="noreferrer"
-						className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer no-underline"
+						className="h-8 px-3 rounded-lg bg-[var(--ok-fg)] hover:opacity-90 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer no-underline"
 						data-testid="btn-open-whatsapp"
 					>
 						<Send className="w-3.5 h-3.5" />

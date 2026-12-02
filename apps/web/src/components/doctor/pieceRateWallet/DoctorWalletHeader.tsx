@@ -1,11 +1,11 @@
 /**
  * DoctorWalletHeader.tsx — Шапка и переключатели периодов сдельной оплаты врача.
- * Mandate 8b: строго <= 120 строк на файл.
  */
 
 import React from "react";
 import type { IdentSalaryModel } from "@dental/shared";
 import { Calendar, Clock, RefreshCw, Wallet, X } from "lucide-react";
+import { DenteButton, DenteSelect } from "../../ui";
 
 export interface DoctorWalletHeaderProps {
 	readonly doctorName: string;
@@ -21,6 +21,12 @@ export interface DoctorWalletHeaderProps {
 	readonly onDateChange: (date: string) => void;
 	readonly onRefresh: () => void;
 }
+
+const IDENT_MODEL_OPTIONS = [
+	{ value: "gross_before_discount", label: "От прайса (до скидки)" },
+	{ value: "net_proportional_discount", label: "Пропорционально скидке" },
+	{ value: "net_doctor_bears_discount", label: "Скидка за счёт врача" },
+] as const;
 
 export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 	doctorName,
@@ -53,38 +59,40 @@ export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 					</div>
 				</div>
 				{onClose && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="dpr-header-close-btn"
 						aria-label="Закрыть окно сдельной оплаты"
 						title="Закрыть"
 						data-testid="dpr-header-close-btn"
-					>
-						<X size={18} />
-					</button>
+						className="w-9 px-0 border border-[var(--line)]"
+						leftIcon={<X className="w-4 h-4" />}
+					/>
 				)}
 			</div>
 
-			<div className="dpr-controls-row">
-				<button
-					type="button"
-					className={`dpr-filter-chip ${activePeriodFilter === "today" ? "active" : ""}`}
+			<div className="dpr-controls-row flex-wrap">
+				<DenteButton
+					variant={activePeriodFilter === "today" ? "primary" : "secondary"}
+					size="sm"
 					onClick={onSelectToday}
+					clinicalAutonomy
 					data-testid="dpr-filter-today"
+					leftIcon={<Calendar className="w-3.5 h-3.5 hidden md:inline-block" />}
 				>
-					<Calendar size={15} className="hidden md:inline-block" />
-					<span>Сегодня</span>
-				</button>
-				<button
-					type="button"
-					className={`dpr-filter-chip ${activePeriodFilter === "yesterday" ? "active" : ""}`}
+					Сегодня
+				</DenteButton>
+				<DenteButton
+					variant={activePeriodFilter === "yesterday" ? "primary" : "secondary"}
+					size="sm"
 					onClick={onSelectYesterday}
+					clinicalAutonomy
 					data-testid="dpr-filter-yesterday"
+					leftIcon={<Clock className="w-3.5 h-3.5 hidden md:inline-block" />}
 				>
-					<Clock size={15} className="hidden md:inline-block" />
-					<span>Вчера</span>
-				</button>
+					Вчера
+				</DenteButton>
 				<input
 					type="date"
 					value={selectedDate}
@@ -95,27 +103,33 @@ export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 					data-testid="dpr-date-picker"
 					aria-label="Выбор даты смены"
 				/>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onRefresh}
-					className="dpr-filter-chip"
+					clinicalAutonomy
 					title="Обновить расчет"
 					aria-label="Обновить расчет"
-				>
-					<RefreshCw size={15} className={isLoading ? "animate-spin" : ""} />
-				</button>
+					className="w-9 px-0"
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />}
+				/>
 				{identSalaryModel && onIdentSalaryModelChange && (
-					<select
+					<DenteSelect
 						value={identSalaryModel}
-						onChange={(e) => onIdentSalaryModelChange(e.target.value as IdentSalaryModel)}
-						className="dpr-filter-chip"
-						aria-label="Модель расчёта скидок IDENT"
-						data-testid="dpr-ident-salary-model-select"
-					>
-						<option value="gross_before_discount">От прайса (до скидки)</option>
-						<option value="net_proportional_discount">Пропорционально скидке</option>
-						<option value="net_doctor_bears_discount">Скидка за счёт врача</option>
-					</select>
+						onChange={(val) => {
+							if (
+								val === "gross_before_discount" ||
+								val === "net_proportional_discount" ||
+								val === "net_doctor_bears_discount"
+							) {
+								onIdentSalaryModelChange(val);
+							}
+						}}
+						options={[...IDENT_MODEL_OPTIONS]}
+						ariaLabel="Модель расчёта скидок IDENT"
+						testId="dpr-ident-salary-model-select"
+						className="min-w-[200px]"
+					/>
 				)}
 			</div>
 		</div>

@@ -3,8 +3,9 @@
  * Unified SSOT Presentation Module (Mandates 8b, 8zi)
  */
 
-import { AlertTriangle, Check, CheckCheck, Percent, RotateCcw, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCheck, Search, Sparkles, X } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteSegmented } from "../../ui";
 import type {
 	PriceDiffStats,
 	PriceDiffSummaryBarProps,
@@ -17,6 +18,15 @@ export const PriceDiffFilterNav: React.FC<{
 	readonly filterTab: PriceMappingDiffFilterTab;
 	readonly onFilterTabChange: (tab: PriceMappingDiffFilterTab) => void;
 }> = ({ stats, filterTab, onFilterTabChange }) => {
+	const options: { value: PriceMappingDiffFilterTab; label: string; count: number }[] = [
+		{ value: "all", label: "Все", count: stats.total },
+		{ value: "new", label: "Новые", count: stats.newCount },
+		{ value: "update", label: "Обновление", count: stats.updateCount },
+		...(stats.attentionCount > 0
+			? [{ value: "attention" as const, label: "Проверить", count: stats.attentionCount }]
+			: []),
+	];
+
 	return (
 		<div className="pricelist-diff-toolbar-left">
 			<div
@@ -37,42 +47,13 @@ export const PriceDiffFilterNav: React.FC<{
 				</div>
 			)}
 
-			<nav
-				className="pricelist-diff-filters"
-				role="tablist"
-				aria-label="Фильтры сопоставления"
-			>
-				<button
-					type="button"
-					className={`pricelist-diff-filter-btn ${filterTab === "all" ? "active" : ""}`}
-					onClick={() => onFilterTabChange("all")}
-				>
-					{`Все (${stats.total})`}
-				</button>
-				<button
-					type="button"
-					className={`pricelist-diff-filter-btn ${filterTab === "new" ? "active" : ""}`}
-					onClick={() => onFilterTabChange("new")}
-				>
-					{`Новые (${stats.newCount})`}
-				</button>
-				<button
-					type="button"
-					className={`pricelist-diff-filter-btn ${filterTab === "update" ? "active" : ""}`}
-					onClick={() => onFilterTabChange("update")}
-				>
-					{`Обновление (${stats.updateCount})`}
-				</button>
-				{stats.attentionCount > 0 && (
-					<button
-						type="button"
-						className={`pricelist-diff-filter-btn ${filterTab === "attention" ? "active" : ""}`}
-						onClick={() => onFilterTabChange("attention")}
-					>
-						{`Проверить (${stats.attentionCount})`}
-					</button>
-				)}
-			</nav>
+			<DenteSegmented
+				size="sm"
+				ariaLabel="Фильтры сопоставления"
+				value={filterTab}
+				onChange={onFilterTabChange}
+				options={options}
+			/>
 		</div>
 	);
 };
@@ -91,51 +72,51 @@ export const PriceDiffBatchGroup: React.FC<{
 				>
 					Пакетное изменение цен:
 				</span>
-				<button
-					type="button"
-					className="pricelist-diff-batch-btn"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onBatchMarkup(5)}
 					title="Прибавить 5% к ценам"
 					data-testid="batch-markup-5"
 				>
 					+5%
-				</button>
-				<button
-					type="button"
-					className="pricelist-diff-batch-btn"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onBatchMarkup(10)}
 					title="Прибавить 10% к ценам"
 					data-testid="batch-markup-10"
 				>
 					+10%
-				</button>
-				<button
-					type="button"
-					className="pricelist-diff-batch-btn warranty"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onBatchSetZero}
 					title="Установить 0 ₽ (Гарантия) для выбранных услуг"
 					data-testid="batch-set-zero"
 				>
 					0 ₽ (Гарантия)
-				</button>
-				<button
-					type="button"
-					className="pricelist-diff-batch-btn"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onBatchRounding(100)}
 					title="Округлить цены до 100 ₽"
 					data-testid="batch-round-100"
 				>
 					До 100 ₽
-				</button>
-				<button
-					type="button"
-					className="pricelist-diff-batch-btn"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onBatchRounding(500)}
 					title="Округлить цены до 500 ₽"
 					data-testid="batch-round-500"
 				>
 					До 500 ₽
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);
@@ -173,38 +154,38 @@ export const PriceDiffSearchActions: React.FC<{
 					data-testid="pricelist-diff-search"
 				/>
 				{searchTerm && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						className="dente-search-clear pricelist-diff-search-clear"
 						onClick={() => onSearchTermChange("")}
 						aria-label="Очистить поиск"
-					>
-						<X size={12} />
-					</button>
+						leftIcon={<X className="w-3.5 h-3.5" />}
+					/>
 				)}
 			</div>
 
-			<button
-				type="button"
-				className="pricelist-diff-btn pricelist-diff-btn-success"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={onAcceptAll}
 				title="Принять все сопоставления прейскуранта"
 				data-testid="btn-select-all"
+				leftIcon={<CheckCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
-				<CheckCheck size={13} />
-				<span>{`Принять всё (${stats.total})`}</span>
-			</button>
+				{`Принять всё (${stats.total})`}
+			</DenteButton>
 
 			{stats.approvedCount > 0 && stats.approvedCount < stats.total && (
-				<button
-					type="button"
-					className="pricelist-diff-btn"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onDeselectAll}
 					title="Снять отметки выбора"
 					data-testid="btn-deselect-all"
 				>
-					<span>Снять выбор</span>
-				</button>
+					Снять выбор
+				</DenteButton>
 			)}
 		</div>
 	);
@@ -269,33 +250,35 @@ export const PriceDiffSummaryBar: React.FC<PriceDiffSummaryBarProps> = ({
 
 			<div className="pricelist-diff-footer-actions">
 				{onCancel && (
-					<button
-						type="button"
-						className="pricelist-diff-btn shrink-0 min-w-fit px-3 text-xs sm:text-sm"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onCancel}
 					>
 						Отмена
-					</button>
+					</DenteButton>
 				)}
 
-				<button
-					type="button"
-					className="pricelist-diff-btn pricelist-diff-btn-primary shrink-0 min-w-fit px-3 text-xs sm:text-sm"
+				<DenteButton
+					variant="primary"
+					size="md"
+					loading={isLoading}
+					clinicalAutonomy
 					onClick={onApply}
 					title="Загрузить все утверждённые услуги в каталог клиники"
+					leftIcon={<Check className="w-4 h-4" />}
 				>
-					<Check size={13} className="shrink-0" />
 					{isLoading ? (
-						<span>Загрузка...</span>
+						"Загрузка..."
 					) : (
-						<span>
+						<>
 							<span className="sm:hidden">{`Загрузить (${countToLoad})`}</span>
 							<span className="hidden sm:inline">
 								{`Загрузить в прейскурант (${countToLoad})`}
 							</span>
-						</span>
+						</>
 					)}
-				</button>
+				</DenteButton>
 			</div>
 		</footer>
 	);

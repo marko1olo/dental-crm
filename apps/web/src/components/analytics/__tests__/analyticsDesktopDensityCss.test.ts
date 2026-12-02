@@ -53,7 +53,7 @@ test("PnlActionFooter renders single primary CTA, secondary print/export buttons
 			periodLabel: "Январь 2026",
 		}),
 	);
-	assert.ok(loadedMarkup.includes("+ Внести расход"));
+	assert.ok(loadedMarkup.includes("Внести расход"));
 	assert.ok(loadedMarkup.includes("Экспорт CSV"));
 	assert.equal(loadedMarkup.includes('disabled=""'), false);
 });

@@ -17,6 +17,8 @@ import {
 	mapDashboardContextToQueue,
 } from "./curatorModules/curatorContextQueueMapper";
 import { useCuratorDashboardData } from "./curatorModules/useCuratorDashboardData";
+import { DenteButton, DenteEmptyState } from "../ui";
+import { Users } from "lucide-react";
 import "./curatorDashboard.css";
 
 export interface CuratorAssignmentTarget {
@@ -92,9 +94,11 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 
 				<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
 					{filteredQueue.length === 0 ? (
-						<div style={{ textAlign: "center", padding: "40px 20px", color: "var(--ink-muted, #64748b)" }}>
-							Пациентов по выбранным фильтрам не найдено
-						</div>
+						<DenteEmptyState
+							icon={<Users className="w-10 h-10" />}
+							title="Пациентов по выбранным фильтрам не найдено"
+							description="Измените фильтры суммы, этапа или строку поиска."
+						/>
 					) : (
 						<>
 							{filteredQueue.slice(0, visibleQueueCount).map((item) => (
@@ -115,13 +119,14 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 							))}
 							{filteredQueue.length > visibleQueueCount && (
 								<div className="flex justify-center pt-2">
-									<button
-										type="button"
+									<DenteButton
+										variant="secondary"
+										size="md"
 										onClick={() => setVisibleQueueCount((c) => c + 35)}
-										className="h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer"
+										clinicalAutonomy
 									>
 										Показать ещё ({filteredQueue.length - visibleQueueCount})
-									</button>
+									</DenteButton>
 								</div>
 							)}
 						</>

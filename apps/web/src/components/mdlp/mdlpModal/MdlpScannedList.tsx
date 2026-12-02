@@ -1,6 +1,7 @@
 import type React from "react";
 import { Check, Copy, Download, FileCode2 } from "lucide-react";
 import type { ChestnyZnakScannedItem } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { MdlpScannedItemsTable } from "../MdlpScannedItemsTable.js";
 
 export interface MdlpScannedListProps {
@@ -39,26 +40,30 @@ export const MdlpScannedList: React.FC<MdlpScannedListProps> = ({
 							</span>
 						</div>
 						<div className="flex items-center gap-2">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={onCopyXml}
-								className="mdlp-action-btn secondary text-xs"
-								style={{ height: 32 }}
 								data-testid="copy-mdlp-xml-btn"
+								leftIcon={
+									isCopied ? (
+										<Check className="w-3.5 h-3.5 text-emerald-400" />
+									) : (
+										<Copy className="w-3.5 h-3.5" />
+									)
+								}
 							>
-								{isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-								<span>{isCopied ? "Скопировано" : "Копировать XML"}</span>
-							</button>
-							<button
-								type="button"
+								{isCopied ? "Скопировано" : "Копировать XML"}
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={onDownloadXml}
-								className="mdlp-action-btn text-xs"
-								style={{ height: 32 }}
 								data-testid="download-mdlp-xml-btn"
+								leftIcon={<Download className="w-3.5 h-3.5" />}
 							>
-								<Download className="w-3.5 h-3.5" />
-								<span>Скачать .xml</span>
-							</button>
+								Скачать .xml
+							</DenteButton>
 						</div>
 					</div>
 					<pre className="mdlp-xml-code">{generatedXml}</pre>

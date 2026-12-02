@@ -2,6 +2,7 @@ import React from "react";
 import { Check, Copy, MessageSquare, Phone } from "lucide-react";
 import type { PersonalizedOfferResult } from "../analyticsWidgetData.js";
 import type { LostPatientRow } from "./lostPatientTypes";
+import { DenteButton } from "../../ui";
 
 interface OfferFooterProps {
 	readonly patient: LostPatientRow;
@@ -19,13 +20,13 @@ export function LostPatientOfferFooter({
 	onClose,
 }: OfferFooterProps) {
 	return (
-		<div className="flex items-center justify-between gap-2 flex-wrap pt-3 border-t border-[var(--line)]">
+		<div className="flex items-center justify-between gap-2 flex-wrap w-full">
 			<div className="flex items-center gap-2">
 				<a
 					href={`https://wa.me/${patient.phone?.replace(/\D/g, "")}?text=${encodeURIComponent(activeOffer.messageText)}`}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="dente-btn dente-btn-primary h-8 px-3 text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs"
+					className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs"
 				>
 					<MessageSquare className="w-3.5 h-3.5" />
 					<span>WhatsApp</span>
@@ -33,33 +34,32 @@ export function LostPatientOfferFooter({
 
 				<a
 					href={`tel:${patient.phone}`}
-					className="dente-btn dente-btn-secondary h-8 px-3 text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs"
+					className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] shadow-xs"
 				>
-					<Phone className="w-3.5 h-3.5 text-[var(--teal)]" />
+					<Phone className="w-3.5 h-3.5 text-[var(--primary)]" />
 					<span>Позвонить</span>
 				</a>
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onCopy}
-					className="dente-btn dente-btn-secondary h-8 px-3 text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+					clinicalAutonomy
+					leftIcon={
+						copiedText ? (
+							<Check className="w-3.5 h-3.5 text-[var(--primary)]" />
+						) : (
+							<Copy className="w-3.5 h-3.5" />
+						)
+					}
 				>
-					{copiedText ? (
-						<Check className="w-3.5 h-3.5 text-[var(--teal)]" />
-					) : (
-						<Copy className="w-3.5 h-3.5" />
-					)}
-					<span>{copiedText ? "Скопировано!" : "Скопировать текст"}</span>
-				</button>
-				<button
-					type="button"
-					onClick={onClose}
-					className="dente-btn dente-btn-ghost h-8 px-3.5 text-[13px] font-medium inline-flex items-center justify-center cursor-pointer"
-				>
+					{copiedText ? "Скопировано!" : "Скопировать текст"}
+				</DenteButton>
+				<DenteButton variant="ghost" size="sm" onClick={onClose} clinicalAutonomy>
 					Закрыть
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -1,7 +1,7 @@
 import React from "react";
-import { money } from "../../../AppHelpers";
 import { rublesToKopecks } from "@dental/shared";
 import { Calendar, Sparkles, User } from "lucide-react";
+import { DenteButton, DenteMoney } from "../../ui";
 import type { DoctorPayoutRow } from "./types.js";
 
 export interface DoctorWalletBalanceHeaderProps {
@@ -17,14 +17,20 @@ export interface DoctorWalletBalanceHeaderProps {
 }
 
 export function DoctorWalletBalanceHeader({
-	monthLabel, month, monthInputId, onMonthChange,
-	availableDoctors, currentDoctor, onSelectDoctor, totalWithheld, onRequestPayout,
+	monthLabel,
+	month,
+	monthInputId,
+	onMonthChange,
+	availableDoctors,
+	currentDoctor,
+	onSelectDoctor,
+	totalWithheld,
+	onRequestPayout,
 }: DoctorWalletBalanceHeaderProps) {
 	const payoutAmountRub = currentDoctor.payoutRub ?? currentDoctor.accruedRub ?? 0;
 
 	return (
 		<>
-			{/* Top Header */}
 			<header className="doctor-wallet-header">
 				<div className="doctor-wallet-title-wrap">
 					<h2 className="doctor-wallet-title">Выплаты врачам</h2>
@@ -34,31 +40,36 @@ export function DoctorWalletBalanceHeader({
 				<label htmlFor={monthInputId} className="doctor-wallet-month-badge" title="Сменить зарплатный месяц">
 					<Calendar size={16} />
 					<span>{monthLabel}</span>
-					<input id={monthInputId} type="month" className="doctor-wallet-month-input" value={month} onChange={(e) => onMonthChange(e.target.value)} />
+					<input
+						id={monthInputId}
+						type="month"
+						className="doctor-wallet-month-input"
+						value={month}
+						onChange={(e) => onMonthChange(e.target.value)}
+					/>
 				</label>
 			</header>
 
-			{/* Doctor Selector Chips Scroller (if multi-doctor) */}
 			{availableDoctors.length > 1 && (
 				<nav className="doctor-wallet-chips-scroller" aria-label="Выбор врача">
 					{availableDoctors.map((doc) => {
 						const isSelected = doc.doctorUserId === currentDoctor.doctorUserId;
 						return (
-							<button
+							<DenteButton
 								key={doc.doctorUserId}
-								type="button"
-								className={`doctor-wallet-chip ${isSelected ? "doctor-wallet-chip--active" : ""}`}
+								variant={isSelected ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => onSelectDoctor(doc.doctorUserId)}
+								clinicalAutonomy
+								leftIcon={<User className="w-3.5 h-3.5" />}
 							>
-								<User size={14} />
-								<span>{doc.doctorName}</span>
-							</button>
+								{doc.doctorName}
+							</DenteButton>
 						);
 					})}
 				</nav>
 			)}
 
-			{/* ── Apple Wallet Hero Card ── */}
 			<article className="doctor-wallet-card" aria-label="Карточка начислений врача">
 				<div className="doctor-wallet-card-top">
 					<span className="doctor-wallet-card-brand">Начисления врача</span>
@@ -73,18 +84,16 @@ export function DoctorWalletBalanceHeader({
 
 				<div className="doctor-wallet-card-center">
 					<div className="doctor-wallet-card-amount">
-						{money(payoutAmountRub)}
+						<DenteMoney kopecks={rublesToKopecks(payoutAmountRub)} size="hero" align="left" />
 					</div>
-					<div className="doctor-wallet-card-amount-sub">
-						Начислено за {monthLabel}
-					</div>
+					<div className="doctor-wallet-card-amount-sub">Начислено за {monthLabel}</div>
 				</div>
 
 				<div className="doctor-wallet-card-stats">
 					<div className="doctor-wallet-card-stat">
 						<span className="doctor-wallet-card-stat-label">Касса</span>
 						<span className="doctor-wallet-card-stat-val">
-							{money(currentDoctor.revenueRub)}
+							<DenteMoney kopecks={rublesToKopecks(currentDoctor.revenueRub)} size="sm" align="left" />
 						</span>
 					</div>
 
@@ -95,7 +104,14 @@ export function DoctorWalletBalanceHeader({
 								totalWithheld > 0 ? "doctor-wallet-card-stat-val--danger" : ""
 							}`}
 						>
-							{totalWithheld > 0 ? `−${money(totalWithheld)}` : money(0)}
+							{totalWithheld > 0 ? (
+								<span className="inline-flex items-center gap-0.5">
+									<span>−</span>
+									<DenteMoney kopecks={rublesToKopecks(totalWithheld)} size="sm" emphasize="debt" align="left" />
+								</span>
+							) : (
+								<DenteMoney kopecks={0} size="sm" align="left" />
+							)}
 						</span>
 					</div>
 
@@ -107,22 +123,23 @@ export function DoctorWalletBalanceHeader({
 					</div>
 				</div>
 
-				{/* Primary CTA: Request Payout (RKO) */}
-				<div className="doctor-wallet-card-action pt-3 mt-3 border-t border-[var(--line,#e2e8f0)] flex items-center justify-between">
-					<span className="text-xs text-[var(--muted,#64748b)]">К выдаче через РКО</span>
-					<button
-						type="button"
+				<div className="doctor-wallet-card-action pt-3 mt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+					<span className="text-xs text-[var(--ink-muted)] shrink-0">К выдаче через РКО</span>
+					<DenteButton
+						variant="primary"
+						size="md"
 						onClick={() => {
 							if (onRequestPayout) {
 								onRequestPayout(currentDoctor, rublesToKopecks(payoutAmountRub));
 							}
 						}}
+						clinicalAutonomy
 						data-testid="doctor-wallet-request-payout-btn"
-						className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary,#0d9488)] text-white font-medium hover:brightness-110 active:scale-95 transition-all text-sm flex items-center gap-2 cursor-pointer shadow-sm"
+						className="whitespace-nowrap shrink-0"
+						leftIcon={<Sparkles className="w-4 h-4" />}
 					>
-						<Sparkles size={16} />
-						<span>Запросить выплату</span>
-					</button>
+						Запросить выплату
+					</DenteButton>
 				</div>
 			</article>
 		</>

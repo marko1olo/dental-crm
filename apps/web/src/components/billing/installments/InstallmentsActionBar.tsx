@@ -2,12 +2,12 @@
  * apps/web/src/components/billing/installments/InstallmentsActionBar.tsx
  *
  * Action buttons footer for PatientInstallmentsModal.
- * Strictly <= 120 lines per Mandate 8b.
  */
 
 import React from "react";
-import { Plus, MessageSquare, QrCode, CreditCard } from "lucide-react";
+import { CreditCard, MessageSquare, Plus, QrCode } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
+import { DenteButton } from "../../ui";
 import type { InstallmentsSubView } from "./installmentsTypes.js";
 
 interface InstallmentsActionBarProps {
@@ -35,51 +35,55 @@ export const InstallmentsActionBar: React.FC<InstallmentsActionBarProps> = ({
 
 	return (
 		<div className="patient-installments-action-bar">
-			<div className="flex items-center gap-2">
-				<button
-					type="button"
+			<div className="flex items-center gap-2 flex-wrap">
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => setActiveSubView(activeSubView === "create_preset" ? "schedule" : "create_preset")}
-					className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-[var(--ink)]"
+					clinicalAutonomy
 					data-testid="btn-open-create-preset"
+					leftIcon={<Plus className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<Plus className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
-					<span>Новый договор</span>
-				</button>
+					Новый договор
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => setActiveSubView(activeSubView === "reminder" ? "schedule" : "reminder")}
-					className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-[var(--ink)]"
+					clinicalAutonomy
 					data-testid="btn-open-reminder"
+					leftIcon={<MessageSquare className="w-3.5 h-3.5" />}
 				>
-					<MessageSquare className="w-3.5 h-3.5 text-[var(--muted,#64748b)]" />
-					<span>Напомнить пациенту</span>
-				</button>
+					Напомнить пациенту
+				</DenteButton>
 
 				{onOpenBankInstallment && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onOpenBankInstallment}
-						className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-3 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+						clinicalAutonomy
 						data-testid="btn-open-bank-installment"
-						title="Оформить банковскую рассрочку (Сбер / Т-Банк)"
+						title="Оформить банковскую рассрочку"
+						leftIcon={<QrCode className="w-3.5 h-3.5" />}
 					>
-						<QrCode className="w-3.5 h-3.5 text-[var(--muted,#64748b)]" />
-						<span>Банковская рассрочка (QR)</span>
-					</button>
+						Банковская рассрочка (QR)
+					</DenteButton>
 				)}
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={handleQuickPayClick}
-					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-4 rounded-lg bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-strong,#0f766e)] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+					clinicalAutonomy
 					data-testid="btn-quick-pay-next"
+					leftIcon={<CreditCard className="w-4 h-4" />}
 				>
-					<CreditCard className="w-3.5 h-3.5" />
-					<span>Принять очередной взнос</span>
-				</button>
+					Принять очередной взнос
+				</DenteButton>
 			</div>
 		</div>
 	);

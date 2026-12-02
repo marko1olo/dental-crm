@@ -1,11 +1,10 @@
 /**
  * DoctorWalletFooterActions.tsx — Нижняя панель действий сдельной оплаты врача.
- * Mandate 8x: полное исключение канцелярита Т-51.
- * Mandate 8b: строго <= 120 строк на файл.
  */
 
 import React from "react";
 import { ArrowLeft, FileSpreadsheet, Printer } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorWalletFooterActionsProps {
 	readonly onReconcile: () => void;
@@ -20,44 +19,45 @@ export const DoctorWalletFooterActions: React.FC<DoctorWalletFooterActionsProps>
 }) => {
 	return (
 		<div className="dpr-footer-actions">
-			<div className="flex items-center gap-2">
-				<button
-					type="button"
+			<div className="flex items-center gap-2 flex-wrap">
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={onReconcile}
-					className="dpr-action-btn-primary whitespace-nowrap"
+					clinicalAutonomy
 					data-testid="dpr-reconcile-btn"
+					leftIcon={<FileSpreadsheet className="w-4 h-4" />}
 				>
-					<FileSpreadsheet size={15} />
 					<span className="hidden md:inline">Сверить с бухгалтерией</span>
 					<span className="md:hidden">Сверить</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onPrintSlip}
-					className="dpr-action-btn-secondary whitespace-nowrap"
+					clinicalAutonomy
 					data-testid="dpr-print-slip-btn"
 					title="Распечатать ведомость сдельного расчёта и начислений"
+					leftIcon={<Printer className="w-4 h-4" />}
 				>
-					<Printer size={15} />
-					<span className="hidden md:inline">
-						Сдельный расчёт и зарплата
-					</span>
+					<span className="hidden md:inline">Сдельный расчёт и зарплата</span>
 					<span className="md:hidden">Ведомость зарплаты</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{onClose && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onClose}
-					className="dpr-action-btn-secondary whitespace-nowrap"
+					clinicalAutonomy
 					data-testid="dpr-back-to-shift-btn"
+					leftIcon={<ArrowLeft className="w-4 h-4" />}
 				>
-					<ArrowLeft size={15} />
 					<span className="hidden md:inline">Вернуться к смене</span>
 					<span className="md:hidden">К смене</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

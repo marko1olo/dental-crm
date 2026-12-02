@@ -36,6 +36,7 @@ import {
 	CASH_DENOMINATIONS,
 } from "../../cashbox/cashRegisterCatalogData.js";
 import { CashRegisterStudioModal } from "../../cashbox/CashRegisterStudioModal.js";
+import { mergeServerInvoicesIntoLocal } from "../invoicesStorage.js";
 
 describe("Red Team Billing SSOT: Integer Kopeck Arithmetic & Zero Float Drift", () => {
 	it("converts rubles to integer kopecks safely without floating-point errors", () => {
@@ -213,18 +214,7 @@ describe("Red Team UI Mounting & Apple HIG Accessibility", () => {
 			},
 		];
 
-		// Симуляция алгоритма слияния из useInvoicesData.ts
-		type SimulatedInvoice = (typeof freshServer)[number] | (typeof staleLocal)[number];
-		const map = new Map<string, SimulatedInvoice>();
-		for (const inv of staleLocal) {
-			map.set(inv.id, inv);
-			if (inv.number) map.set(inv.number, inv);
-		}
-		for (const inv of freshServer) {
-			map.set(inv.id, inv);
-			if (inv.number) map.set(inv.number, inv);
-		}
-		const merged = Array.from(new Set(map.values()));
+		const merged = mergeServerInvoicesIntoLocal(staleLocal, freshServer);
 
 		assert.equal(merged.length, 1);
 		assert.equal(merged[0]?.totalAmountRub, 5500, "Server totalAmountRub must overwrite stale cache");

@@ -1,5 +1,6 @@
 import type React from "react";
 import type { DuplicateCandidate } from "../../../lib/patientDuplicatesApi";
+import { DenteButton } from "../../ui";
 import type { DuplicateConfirmState } from "./types";
 
 interface Props {
@@ -25,55 +26,56 @@ export const PatientDuplicateActions: React.FC<Props> = ({
 }) => {
 	if (pendingConfirm) {
 		return (
-			<>
-				<span className="ops-note">
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="ops-note basis-full">
 					Останется карточка «{pendingConfirm.keepLeft ? candidate.leftName : candidate.rightName}». Вторая станет архивной ссылкой, ничего не удалится.
 				</span>
-				<button
-					className="primary-button h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center gap-2 shrink-0"
-					type="button"
-					disabled={isBusy}
-					onClick={() => onMerge(candidate, pendingConfirm.keepLeft)}
-				>
-					{isBusy ? "Объединяю…" : "Подтвердить объединение"}
-				</button>
-				<button
-					className="secondary-button h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-2 shrink-0"
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onCancelConfirm}
 				>
 					Отмена
-				</button>
-			</>
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="sm"
+					loading={isBusy}
+					clinicalAutonomy
+					onClick={() => onMerge(candidate, pendingConfirm.keepLeft)}
+				>
+					{isBusy ? "Объединяю…" : "Подтвердить объединение"}
+				</DenteButton>
+			</div>
 		);
 	}
 
 	return (
-		<>
-			<button
-				className="secondary-button h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-2 shrink-0"
-				type="button"
+		<div className="flex flex-wrap items-center gap-1.5">
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				disabled={isBusy}
 				onClick={() => onStartConfirm(pairKey, true)}
 			>
 				Оставить первую
-			</button>
-			<button
-				className="secondary-button h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-2 shrink-0"
-				type="button"
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				disabled={isBusy}
 				onClick={() => onStartConfirm(pairKey, false)}
 			>
 				Оставить вторую
-			</button>
-			<button
-				className="secondary-button h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-2 shrink-0"
-				type="button"
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				disabled={isBusy}
 				onClick={() => onDismiss(candidate)}
 			>
 				Это разные люди
-			</button>
-		</>
+			</DenteButton>
+		</div>
 	);
 };

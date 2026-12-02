@@ -1,4 +1,11 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { CalendarClock } from "lucide-react";
+import {
+	DenteButton,
+	DenteEmptyState,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui";
 import type { ClipboardItem } from "./clipboardTypes";
 import { formatCopiedAt, formatDuration } from "./clipboardUtils";
 
@@ -15,60 +22,126 @@ export const ScheduleClipboardTable: React.FC<ScheduleClipboardTableProps> = ({
 	onPasteItem,
 	onClearItem,
 }) => {
+	const columns = useMemo<readonly DenteVirtualColumn<ClipboardItem>[]>(
+		() => [
+			{
+				key: "patient",
+				header: "Пациент",
+				render: (item) => (
+					<span className="font-semibold text-[var(--ink)]" data-testid={`clipboard-item-${item.id}`}>
+						{item.patientName}
+					</span>
+				),
+			},
+			{
+				key: "doctor",
+				header: "Врач",
+				render: (item) => <span>{item.doctorName}</span>,
+			},
+			{
+				key: "service",
+				header: "Повод",
+				render: (item) => <span>{item.serviceTitle}</span>,
+			},
+			{
+				key: "duration",
+				header: "Длительность",
+				render: (item) => <span className="tabular-nums">{formatDuration(item.durationMinutes)}</span>,
+			},
+			{
+				key: "copiedAt",
+				header: "Скопировано",
+				render: (item) => <span className="text-xs text-[var(--ink-muted)]">{formatCopiedAt(item.copiedAt)}</span>,
+			},
+			{
+				key: "actions",
+				header: "Действия",
+				render: (item) => {
+					const isBusy = busyId === item.id;
+					return (
+						<div className="flex flex-wrap gap-1.5">
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								loading={isBusy}
+								clinicalAutonomy
+								onClick={() => onPasteItem(item)}
+								aria-label={`Вставить приём: ${item.patientName}`}
+							>
+								{isBusy ? "…" : "Вставить"}
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								loading={isBusy}
+								clinicalAutonomy
+								onClick={() => onClearItem(item)}
+								aria-label={`Убрать из буфера: ${item.patientName}`}
+							>
+								Убрать
+							</DenteButton>
+						</div>
+					);
+				},
+			},
+		],
+		[busyId, onClearItem, onPasteItem],
+	);
+
 	return (
-		<div className="ops-table-wrap">
-			<table className="ops-table">
-				<caption className="sr-only">Скопированные приёмы для вставки</caption>
-				<thead>
-					<tr>
-						<th scope="col">Пациент</th>
-						<th scope="col">Врач</th>
-						<th scope="col">Повод</th>
-						<th scope="col">Длительность</th>
-						<th scope="col">Скопировано</th>
-						<th scope="col">Действия</th>
-					</tr>
-				</thead>
-				<tbody>
-					{items.map((item) => (
-						<tr key={item.id} data-testid={`clipboard-item-${item.id}`}>
-							<td className="ops-strong" data-label="Пациент">
-								{item.patientName}
-							</td>
-							<td data-label="Врач">{item.doctorName}</td>
-							<td data-label="Повод">{item.serviceTitle}</td>
-							<td data-label="Длительность">
+		<DenteVirtualTable
+			rows={items}
+			columns={columns}
+			getRowKey={(item) => item.id}
+			rowHeightPx={56}
+			containerHeightPx={360}
+			ariaLabel="Скопированные приёмы для вставки"
+			emptyState={
+				<DenteEmptyState
+					icon={<CalendarClock className="w-8 h-8" />}
+					title="Буфер пуст"
+				/>
+			}
+			renderMobileCard={(item) => {
+				const isBusy = busyId === item.id;
+				return (
+					<div className="space-y-2" data-testid={`clipboard-item-${item.id}`}>
+						<div className="flex items-start justify-between gap-2">
+							<div className="font-semibold text-sm text-[var(--ink)]">{item.patientName}</div>
+							<span className="text-xs text-[var(--ink-muted)] shrink-0">
 								{formatDuration(item.durationMinutes)}
-							</td>
-							<td data-label="Скопировано">
-								<span className="ops-note">{formatCopiedAt(item.copiedAt)}</span>
-							</td>
-							<td data-label="Действия">
-								<div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-									<button
-										className="secondary-button pointer-coarse:min-h-[44px]"
-										type="button"
-										aria-busy={busyId === item.id || undefined}
-										onClick={() => onPasteItem(item)}
-										aria-label={`Вставить приём: ${item.patientName}`}
-									>
-										{busyId === item.id ? "…" : "Вставить"}
-									</button>
-									<button
-										className="secondary-button pointer-coarse:min-h-[44px]"
-										type="button"
-										aria-busy={busyId === item.id || undefined}
-										onClick={() => onClearItem(item)}
-										aria-label={`Убрать из буфера: ${item.patientName}`}
-									>
-										Убрать
-									</button>
-								</div>
-							</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-		</div>
+							</span>
+						</div>
+						<div className="text-xs text-[var(--ink-muted)] space-y-0.5">
+							<div>Врач: {item.doctorName}</div>
+							<div>Повод: {item.serviceTitle}</div>
+							<div>Скопировано: {formatCopiedAt(item.copiedAt)}</div>
+						</div>
+						<div className="flex flex-wrap gap-2 pt-1.5 border-t border-[var(--line)]">
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								loading={isBusy}
+								clinicalAutonomy
+								onClick={() => onPasteItem(item)}
+								aria-label={`Вставить приём: ${item.patientName}`}
+							>
+								{isBusy ? "…" : "Вставить"}
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								loading={isBusy}
+								clinicalAutonomy
+								onClick={() => onClearItem(item)}
+								aria-label={`Убрать из буфера: ${item.patientName}`}
+							>
+								Убрать
+							</DenteButton>
+						</div>
+					</div>
+				);
+			}}
+		/>
 	);
 };

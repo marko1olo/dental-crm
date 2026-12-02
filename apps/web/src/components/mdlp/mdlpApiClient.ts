@@ -1,22 +1,50 @@
 import { type ChestnyZnakScannedItem, createChestnyZnakScannedItem, generateUuidV7 } from "@dental/shared";
-import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders.js";
+import { z } from "zod";
+import { isPlainRecord, parseJsonEnvelope } from "../../lib/apiResponseHandler.js";
+import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { logger } from "../../utils/logger.js";
 import { type MdlpOfflinePackage } from "./mdlpModal/types.js";
 
-interface MdlpItemRow {
-	rawBarcode?: string | null;
-	sgtin?: string | null;
-	costRub?: number | string | null;
-}
+const mdlpScanResponseSchema = z.object({
+	item: z.record(z.string(), z.unknown()).nullable().optional(),
+	parsed: z.unknown().optional(),
+	status: z.string().optional(),
+});
 
-interface MdlpQueueRow {
-	id?: string;
-	queuedAt?: string;
-	costRub?: number | string | null;
-	rawBarcode?: string | null;
-	patientId?: string | null;
-	visitId?: string | null;
-}
+const mdlpStatusResponseSchema = z.object({
+	status: z.enum(["online", "degraded", "offline"]).optional(),
+	mode: z.string().optional(),
+	isConnected: z.boolean().optional(),
+	message: z.string().optional(),
+	registeredItemsCount: z.number().optional(),
+	disposedItemsCount: z.number().optional(),
+	pendingQueueCount: z.number().optional(),
+	lastCheckAt: z.string().optional(),
+});
+
+const mdlpItemRowSchema = z.object({
+	rawBarcode: z.string().nullable().optional(),
+	sgtin: z.string().nullable().optional(),
+	costRub: z.union([z.number(), z.string()]).nullable().optional(),
+});
+
+const mdlpItemsListResponseSchema = z.object({
+	items: z.array(mdlpItemRowSchema).optional(),
+});
+
+const mdlpQueueRowSchema = z.object({
+	id: z.string().optional(),
+	queuedAt: z.string().optional(),
+	costRub: z.union([z.number(), z.string()]).nullable().optional(),
+	rawBarcode: z.string().nullable().optional(),
+	patientId: z.string().nullable().optional(),
+	visitId: z.string().nullable().optional(),
+});
+
+const mdlpQueueListResponseSchema = z.object({
+	items: z.array(mdlpQueueRowSchema).optional(),
+	queue: z.array(mdlpQueueRowSchema).optional(),
+});
 
 /** Отправка отсканированного 2D DataMatrix в API (/api/mdlp/scan) */
 export async function submitMdlpBarcodeScan(
@@ -31,24 +59,27 @@ export async function submitMdlpBarcodeScan(
 				"Content-Type": "application/json",
 				"Idempotency-Key": idempotencyKey,
 				"X-Idempotency-Key": idempotencyKey,
-				...denteAdminSecretRequestHeaders(),
+				...denteClinicalMutationHeaders(),
 			},
 			body: JSON.stringify({ rawBarcode, autoRegister }),
 		});
 		if (!res.ok) {
-			let err: { message?: string } | null = null;
+			let errorMessage: string | undefined;
 			try {
-				err = (await res.json()) as { message?: string } | null;
+				const errBody: unknown = await res.json();
+				if (isPlainRecord(errBody) && typeof errBody.message === "string") {
+					errorMessage = errBody.message;
+				}
 			} catch (parseErr) {
 				logger.warn("[mdlpApiClient] scan error JSON parse failed", {
 					status: res.status,
 					error: String(parseErr),
 				});
 			}
-			return { success: false, error: err?.message || `Ошибка сканирования маркировки (${res.status})` };
+			return { success: false, error: errorMessage || `Ошибка сканирования маркировки (${res.status})` };
 		}
-		const data = await res.json();
-		return { success: true, item: data?.item ?? null, parsed: data?.parsed ?? null, status: data?.status ?? "in_stock" };
+		const data = await parseJsonEnvelope(res, mdlpScanResponseSchema, "Некорректный ответ сканирования МДЛП");
+		return { success: true, item: data.item ?? null, parsed: data.parsed ?? null, status: data.status ?? "in_stock" };
 	} catch (err: unknown) {
 		return { success: false, error: err instanceof Error ? err.message : "Сетевой сбой при связи с сервером" };
 	}
@@ -67,19 +98,19 @@ export async function fetchMdlpStatus(): Promise<{
 }> {
 	try {
 		const res = await fetch("/api/mdlp/status", {
-			headers: { "Content-Type": "application/json", ...denteAdminSecretRequestHeaders() },
+			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
 		});
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		const data = await res.json();
+		const data = await parseJsonEnvelope(res, mdlpStatusResponseSchema, "Некорректный ответ статуса МДЛП");
 		return {
-			status: data?.status ?? "offline",
-			mode: data?.mode ?? "offline_autonomous",
-			isConnected: Boolean(data?.isConnected),
-			message: data?.message ?? "Автономный контур клиники",
-			registeredItemsCount: Number(data?.registeredItemsCount ?? 0),
-			disposedItemsCount: Number(data?.disposedItemsCount ?? 0),
-			pendingQueueCount: Number(data?.pendingQueueCount ?? 0),
-			lastCheckAt: data?.lastCheckAt ?? new Date().toISOString(),
+			status: data.status ?? "offline",
+			mode: data.mode ?? "offline_autonomous",
+			isConnected: Boolean(data.isConnected),
+			message: data.message ?? "Автономный контур клиники",
+			registeredItemsCount: Number(data.registeredItemsCount ?? 0),
+			disposedItemsCount: Number(data.disposedItemsCount ?? 0),
+			pendingQueueCount: Number(data.pendingQueueCount ?? 0),
+			lastCheckAt: data.lastCheckAt ?? new Date().toISOString(),
 		};
 	} catch (err: unknown) {
 		logger.warn("[MDLP ApiClient] fetchMdlpStatus failed:", err);
@@ -100,13 +131,13 @@ export async function fetchMdlpStatus(): Promise<{
 export async function fetchMdlpInStockItems(limit = 10): Promise<ChestnyZnakScannedItem[]> {
 	try {
 		const res = await fetch(`/api/mdlp/items?status=in_stock&limit=${limit}`, {
-			headers: { "Content-Type": "application/json", ...denteAdminSecretRequestHeaders() },
+			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
 		});
 		if (!res.ok) return [];
-		const data = await res.json();
-		if (!Array.isArray(data?.items)) return [];
+		const data = await parseJsonEnvelope(res, mdlpItemsListResponseSchema, "Некорректный список препаратов МДЛП");
+		if (!data.items) return [];
 
-		return data.items.map((row: MdlpItemRow) => {
+		return data.items.map((row) => {
 			const cost = row.costRub != null && !Number.isNaN(Number(row.costRub)) ? Number(row.costRub) : null;
 			return createChestnyZnakScannedItem(row.rawBarcode || row.sgtin || "", {
 				costRub: cost,
@@ -141,7 +172,7 @@ export async function syncMdlpQueueToBackend(
 					"Content-Type": "application/json",
 					"Idempotency-Key": idempotencyKey,
 					"X-Idempotency-Key": idempotencyKey,
-					...denteAdminSecretRequestHeaders(),
+					...denteClinicalMutationHeaders(),
 				},
 				body: JSON.stringify({
 					docNum: current.docNum,
@@ -172,17 +203,17 @@ export async function syncMdlpQueueToBackend(
 export async function fetchMdlpLiveQueue(): Promise<MdlpOfflinePackage[]> {
 	try {
 		const res = await fetch("/api/mdlp/queue", {
-			headers: { "Content-Type": "application/json", ...denteAdminSecretRequestHeaders() },
+			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
 		});
 		if (!res.ok) return [];
-		const data = await res.json();
-		const rawQueue = data?.items ?? data?.queue;
-		if (!Array.isArray(rawQueue)) return [];
+		const data = await parseJsonEnvelope(res, mdlpQueueListResponseSchema, "Некорректный ответ очереди МДЛП");
+		const rawQueue = data.items ?? data.queue;
+		if (!rawQueue) return [];
 
 		const todayStr = new Date().toISOString().slice(0, 10);
 		const dateCompact = todayStr.replace(/-/g, "");
 
-		return rawQueue.map((item: MdlpQueueRow, idx: number) => ({
+		return rawQueue.map((item, idx) => ({
 			id: item.id || `live-mdlp-q-${idx}`,
 			createdAt: item.queuedAt || new Date().toISOString(),
 			docNum: `АКТ-ВЫБЫТИЕ-${dateCompact}-${String(idx + 1).padStart(3, "0")}`,

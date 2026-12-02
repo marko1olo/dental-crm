@@ -1,16 +1,18 @@
 /**
  * apps/web/src/components/billing/invoices/QuickCreatePresets.tsx
  *
- * 1-click clinical presets for fast invoice creation.
- * Strictly <= 120 lines per Mandate 8b.
+ * Clinical presets for fast invoice creation.
  */
 
 import React from "react";
 import { Sparkles } from "lucide-react";
 import { TOOTH_804N_PRESETS } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 interface QuickCreatePresetsProps {
-	readonly catalogServices?: readonly { code804n?: string; name: string; priceRub: number }[] | undefined;
+	readonly catalogServices?:
+		| readonly { code804n?: string; name: string; priceRub: number }[]
+		| undefined;
 	readonly onSelectPreset: (serviceName: string, priceRub: number, isWarranty: boolean) => void;
 }
 
@@ -41,8 +43,8 @@ export const QuickCreatePresets: React.FC<QuickCreatePresetsProps> = ({
 
 	return (
 		<div className="space-y-1.5">
-			<div className="text-xs font-bold text-[var(--muted,#64748b)] flex items-center gap-1">
-				<Sparkles size={13} className="text-amber-500" />
+			<div className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-1">
+				<Sparkles size={13} className="text-[var(--warning)]" />
 				<span>Быстрые пресеты услуг:</span>
 			</div>
 			<div className="flex items-center gap-1.5 flex-wrap">
@@ -54,23 +56,25 @@ export const QuickCreatePresets: React.FC<QuickCreatePresetsProps> = ({
 					);
 					const priceRub = catalogMatch?.priceRub ?? preset.defaultPriceRub;
 					return (
-						<button
+						<DenteButton
 							key={preset.label}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onSelectPreset(preset.serviceName, priceRub, false)}
-							className="min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:border-teal-400 text-xs font-medium cursor-pointer"
+							clinicalAutonomy
 						>
 							{preset.label} ({priceRub.toLocaleString("ru-RU")} ₽)
-						</button>
+						</DenteButton>
 					);
 				})}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onSelectPreset("Гарантийная переделка реставрации", 0, true)}
-					className="min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-xs font-bold cursor-pointer"
+					clinicalAutonomy
 				>
 					Гарантия 100% (0 ₽)
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

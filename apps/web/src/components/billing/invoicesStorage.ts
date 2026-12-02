@@ -28,3 +28,19 @@ export function saveStoredInvoices(invoices: BillingInvoice[]): void {
 	}
 	safeLocalStorageSetJson(INVOICES_STORAGE_KEY, invoices);
 }
+
+export function mergeServerInvoicesIntoLocal(
+	localInvoices: readonly BillingInvoice[],
+	serverInvoices: readonly BillingInvoice[],
+): BillingInvoice[] {
+	const map = new Map<string, BillingInvoice>();
+	for (const inv of localInvoices) {
+		map.set(inv.id, inv);
+		if (inv.number) map.set(inv.number, inv);
+	}
+	for (const inv of serverInvoices) {
+		map.set(inv.id, inv);
+		if (inv.number) map.set(inv.number, inv);
+	}
+	return Array.from(new Set(map.values()));
+}

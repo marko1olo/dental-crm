@@ -36,7 +36,7 @@ describe("Executive SSOT Analytics Screens", () => {
 		assert.ok(html.includes("Банковские карты"), "Отображает карты");
 		assert.ok(html.includes("Оплата по QR (СБП)"), "Отображает СБП");
 		assert.ok(html.includes("Авансы и депозиты"), "Отображает списание авансов");
-		assert.ok(!html.includes("disabled"), "Кнопки никогда не disabled (Мандат 8e)");
+		assert.ok(!(/\sdisabled(?==|[\s>])/.test(html)), "Кнопки никогда не disabled (Мандат 8e)");
 		assert.ok(!html.includes("NaN"), "Не содержит утечек NaN");
 		assert.ok(!html.includes("undefined"), "Не содержит утечек undefined");
 	});
@@ -52,7 +52,7 @@ describe("Executive SSOT Analytics Screens", () => {
 		assert.ok(html.includes("Лаборатория (ЗТЛ)"), "Отображает расходы зуботехнической лаборатории ЗТЛ");
 		assert.ok(html.includes("Чистая выручка (Net)"), "Отображает Net Revenue");
 		assert.ok(html.includes("Итого к выплате (ФОТ)"), "Отображает итого к выплате");
-		assert.ok(!html.includes("disabled"), "Кнопки никогда не disabled (Мандат 8e)");
+		assert.ok(!(/\sdisabled(?==|[\s>])/.test(html)), "Кнопки никогда не disabled (Мандат 8e)");
 		assert.ok(!html.includes("NaN"), "Не содержит утечек NaN");
 		assert.ok(!html.includes("undefined"), "Не содержит утечек undefined");
 	});
@@ -68,7 +68,7 @@ describe("Executive SSOT Analytics Screens", () => {
 		assert.ok(html.includes("Отработано часов"), "Отображает отработанные часы");
 		assert.ok(html.includes("Свободные окна"), "Отображает свободные окна");
 		assert.ok(html.includes("65–85%"), "Отображает стоматологическую норму 65–85%");
-		assert.ok(!html.includes("disabled"), "Кнопки никогда не disabled (Мандат 8e)");
+		assert.ok(!(/\sdisabled(?==|[\s>])/.test(html)), "Кнопки никогда не disabled (Мандат 8e)");
 		assert.ok(!html.includes("NaN"), "Не содержит утечек NaN");
 		assert.ok(!html.includes("undefined"), "Не содержит утечек undefined");
 	});

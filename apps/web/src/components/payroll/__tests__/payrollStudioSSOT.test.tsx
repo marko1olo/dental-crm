@@ -151,7 +151,7 @@ describe("SSOT Suite: Canonical Doctor Payroll Studio & Net Revenue Invariants",
 				const html = renderToString(React.createElement(DoctorPayrollStudioModal, { isOpen: true, onClose: () => {} }));
 				assert.ok(html.includes('data-testid="payroll-studio-primary-cta"'));
 				assert.ok(html.includes("bg-[var(--primary)]"));
-				assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+				assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 				assert.ok(html.includes('data-testid="payroll-tab-summary"'));
 				assert.ok(html.includes('data-testid="payroll-tab-details"'));
 				assert.ok(html.includes('data-testid="payroll-tab-closed-periods"'));
@@ -204,9 +204,9 @@ describe("SSOT Suite: Canonical Doctor Payroll Studio & Net Revenue Invariants",
 				assert.equal(prodHtml.includes("Волков"), false);
 				assert.equal(prodHtml.includes("РКО-09/26-1"), false);
 				assert.ok(prodHtml.includes("Нет закрытых нарядов за выбранный период"));
-				assert.ok(prodHtml.includes("0 ₽"));
+				assert.ok(/0[\s\u00A0]₽/.test(prodHtml));
 				assert.ok(prodHtml.includes('data-testid="payroll-studio-primary-cta"'));
-				assert.equal(prodHtml.includes("disabled"), false);
+				assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(prodHtml), false);
 			} finally {
 				setRuntimeDemoMode(false);
 			}

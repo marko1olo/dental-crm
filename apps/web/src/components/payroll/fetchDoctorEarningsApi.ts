@@ -1,11 +1,12 @@
 /**
  * fetchDoctorEarningsApi.ts — Клиентский адаптер выборки начислений врача через SSOT /api/v1/payroll/calculations.
- * Mandate 8bf: Единый SSOT расчетного движка.
  */
 
-import type { DoctorCompletedServiceItem } from "./staffPayrollEngine";
-import type { SettlementStatementPayload } from "./closeSettlementPeriodApi";
+import { z } from "zod";
+import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import type { SettlementStatementPayload } from "./closeSettlementPeriodApi";
+import type { DoctorCompletedServiceItem } from "./staffPayrollEngine";
 
 export interface FetchDoctorEarningsParams {
 	readonly doctorId: string;
@@ -22,6 +23,53 @@ export interface FetchDoctorEarningsWithStatusResult {
 	readonly services: DoctorCompletedServiceItem[];
 	readonly isPeriodClosed: boolean;
 	readonly settlementStatement: SettlementStatementPayload | null;
+}
+
+const VALID_CATEGORIES = new Set<DoctorCompletedServiceItem["category"]>([
+	"therapy",
+	"orthopedics",
+	"surgery",
+	"orthodontics",
+	"hygiene",
+	"retail_hygiene",
+	"pediatric",
+]);
+
+const payrollOrderDtoSchema = z.object({
+	id: z.string(),
+	dateIso: z.string(),
+	patientName: z.string().optional(),
+	medicalCardNumber: z.string().optional(),
+	serviceNameRu: z.string().optional(),
+	category: z.string().optional(),
+	grossKopecks: z.number(),
+	labCostKopecks: z.number().optional().transform((v) => v ?? 0),
+	materialCostKopecks: z.number().optional().transform((v) => v ?? 0),
+	doctorId: z.string().optional(),
+	isPaid54Fz: z.boolean().optional().transform((v) => Boolean(v)),
+});
+
+const settlementSummarySchema = z.object({
+	id: z.string(),
+	period: z.string(),
+	isFinalized: z.boolean(),
+	paidAt: z.string().nullable().optional(),
+	grossRevenueRub: z.number(),
+	netPayoutRub: z.number(),
+	createdAt: z.string(),
+});
+
+const fetchCalculationsResponseSchema = z.object({
+	orders: z.array(payrollOrderDtoSchema).optional(),
+	closedPeriods: z.array(z.unknown()).optional(),
+	summary: settlementSummarySchema.nullable().optional(),
+});
+
+function resolveCategory(raw: string | undefined): DoctorCompletedServiceItem["category"] {
+	if (raw && VALID_CATEGORIES.has(raw as DoctorCompletedServiceItem["category"])) {
+		return raw as DoctorCompletedServiceItem["category"];
+	}
+	return "therapy";
 }
 
 export async function fetchDoctorEarningsWithStatusApi(
@@ -41,48 +89,36 @@ export async function fetchDoctorEarningsWithStatusApi(
 	}
 	const query = new URLSearchParams(queryObj);
 
-	const res = await fetch(`/api/v1/payroll/calculations?${query.toString()}`, { headers: getDenteAuthHeaders() });
-	if (!res.ok) throw new Error(`HTTP ${res.status}`);
-	const data = await res.json();
+	const res = await fetch(`/api/v1/payroll/calculations?${query.toString()}`, {
+		headers: getDenteAuthHeaders(),
+	});
+	const data = await parseJsonEnvelope(
+		res,
+		fetchCalculationsResponseSchema,
+		"Ошибка загрузки расчёта начислений врача",
+	);
 
-	const mapped: DoctorCompletedServiceItem[] = [];
-	if (data && Array.isArray(data.orders)) {
-		for (const ord of data.orders) {
-			const cat = [
-				"therapy",
-				"orthopedics",
-				"surgery",
-				"orthodontics",
-				"hygiene",
-				"retail_hygiene",
-				"pediatric",
-			].includes(ord.category)
-				? ord.category
-				: "therapy";
+	const mapped: DoctorCompletedServiceItem[] = (data.orders ?? []).map((ord) => ({
+		id: ord.id,
+		dateIso: ord.dateIso,
+		patientName: ord.patientName || "Пациент",
+		medicalCardNumber: ord.medicalCardNumber || "—",
+		serviceNameRu: ord.serviceNameRu || "Стоматологическая процедура",
+		category: resolveCategory(ord.category),
+		grossRevenueKop: ord.grossKopecks,
+		labCostKop: ord.labCostKopecks,
+		materialCostKop: ord.materialCostKopecks,
+		doctorId: ord.doctorId || params.doctorId,
+		performerId: ord.doctorId || params.doctorId,
+		isPaid: ord.isPaid54Fz,
+		paidAmountKop: ord.isPaid54Fz ? ord.grossKopecks : 0,
+	}));
 
-			mapped.push({
-				id: ord.id,
-				dateIso: ord.dateIso,
-				patientName: ord.patientName || "Пациент",
-				medicalCardNumber: ord.medicalCardNumber || "—",
-				serviceNameRu: ord.serviceNameRu || "Стоматологическая процедура",
-				category: cat as DoctorCompletedServiceItem["category"],
-				grossRevenueKop: ord.grossKopecks,
-				labCostKop: ord.labCostKopecks,
-				materialCostKop: ord.materialCostKopecks,
-				doctorId: ord.doctorId || params.doctorId,
-				performerId: ord.doctorId || params.doctorId,
-				isPaid: ord.isPaid54Fz,
-				paidAmountKop: ord.isPaid54Fz ? ord.grossKopecks : 0,
-			});
-		}
-	}
-
-	const isPeriodClosed = Array.isArray(data?.closedPeriods) && data.closedPeriods.length > 0;
+	const isPeriodClosed = Array.isArray(data.closedPeriods) && data.closedPeriods.length > 0;
 	return {
 		services: mapped,
 		isPeriodClosed,
-		settlementStatement: data?.summary ?? null,
+		settlementStatement: data.summary ?? null,
 	};
 }
 

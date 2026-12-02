@@ -20,14 +20,12 @@ import {
 	CANONICAL_CLINICAL_BUNDLES,
 	CANONICAL_CLINICAL_CATEGORIES,
 	type PricelistClinicalBundle,
-	type PricelistStudioItem,
-	formatKopecksToRubles,
 	kopecksToRublesExact,
 } from "./pricelistCatalogData";
 import { PriceItemEditModal } from "../settings/pricesTab/PriceItemEditModal";
+import { DenteButton, DenteMoney } from "../ui";
 import { PricelistStudioHeader } from "./pricelist/PricelistStudioHeader";
 import { PricelistStudioTableView } from "./pricelist/PricelistStudioTableView";
-import { PricelistStudioMobileView } from "./pricelist/PricelistStudioMobileView";
 import {
 	usePricelistStudioState,
 	type PricelistInputItem,
@@ -139,19 +137,20 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 					</div>
 					<div className="pricelist-quick-bundles-scroll">
 						{CANONICAL_CLINICAL_BUNDLES.map((bundle: PricelistClinicalBundle) => (
-							<button
+							<DenteButton
 								key={bundle.id}
-								type="button"
-								className="pricelist-quick-bundle-chip dente-btn-pill"
+								variant="secondary"
+								size="sm"
+								className="rounded-full"
 								onClick={() => handleApplyQuickBundle(bundle)}
 								title={`${bundle.description} · Нажмите для добавления`}
+								leftIcon={<Package className="w-3.5 h-3.5" />}
 							>
-								<Package size={13} className="text-current shrink-0" />
 								<span className="font-medium">{bundle.shortTitle}</span>
-								<span className="pricelist-quick-bundle-price">
-									{formatKopecksToRubles(bundle.priceKopecks)}
+								<span className="ml-1.5 text-[var(--primary)] font-semibold">
+									<DenteMoney kopecks={bundle.priceKopecks} size="xs" />
 								</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -168,14 +167,14 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 							onChange={(e) => setSearchQuery(e.target.value)}
 						/>
 						{searchQuery && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								className="pricelist-search-clear"
 								onClick={() => setSearchQuery("")}
 								aria-label="Очистить поиск"
-							>
-								<X size={14} />
-							</button>
+								leftIcon={<X className="w-3.5 h-3.5" />}
+							/>
 						)}
 					</div>
 					<div className="pricelist-toolbar-stats text-xs text-[var(--muted)]">
@@ -185,48 +184,58 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 
 				{/* Мобильная лента категорий */}
 				<div className="pricelist-mobile-chips-bar">
-					<button
-						type="button"
-						className={`pricelist-chip-btn ${selectedCategory === "all" ? "active" : ""}`}
+					<DenteButton
+						variant={selectedCategory === "all" ? "secondary" : "ghost"}
+						size="sm"
+						className={selectedCategory === "all" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 						onClick={() => setSelectedCategory("all")}
 					>
 						Все ({items.length})
-					</button>
+					</DenteButton>
 					{CANONICAL_CLINICAL_CATEGORIES.map((cat) => (
-						<button
+						<DenteButton
 							key={cat.key}
-							type="button"
-							className={`pricelist-chip-btn ${selectedCategory === cat.key ? "active" : ""}`}
+							variant={selectedCategory === cat.key ? "secondary" : "ghost"}
+							size="sm"
+							className={selectedCategory === cat.key ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 							onClick={() => setSelectedCategory(cat.key)}
 						>
 							{cat.shortTitle} ({items.filter((i) => i.category === cat.key).length})
-						</button>
+						</DenteButton>
 					))}
 				</div>
 
 				{/* Рабочая область: Сайдбар + Таблица */}
 				<div className="pricelist-studio-body">
 					<aside className="pricelist-categories-sidebar">
-						<button
-							type="button"
-							className={`pricelist-category-item ${selectedCategory === "all" ? "active" : ""}`}
+						<DenteButton
+							variant={selectedCategory === "all" ? "secondary" : "ghost"}
+							size="sm"
+							fullWidth
+							className={`justify-between ${selectedCategory === "all" ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
 							onClick={() => setSelectedCategory("all")}
 						>
-							<span>Все категории</span>
-							<span className="pricelist-category-count">{items.length}</span>
-						</button>
+							<span className="flex items-center justify-between w-full gap-2">
+								<span>Все категории</span>
+								<span className="pricelist-category-count">{items.length}</span>
+							</span>
+						</DenteButton>
 						{CANONICAL_CLINICAL_CATEGORIES.map((cat) => (
-							<button
+							<DenteButton
 								key={cat.key}
-								type="button"
-								className={`pricelist-category-item ${selectedCategory === cat.key ? "active" : ""}`}
+								variant={selectedCategory === cat.key ? "secondary" : "ghost"}
+								size="sm"
+								fullWidth
+								className={`justify-between ${selectedCategory === cat.key ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
 								onClick={() => setSelectedCategory(cat.key)}
 							>
-								<span>{cat.title}</span>
-								<span className="pricelist-category-count">
-									{items.filter((i) => i.category === cat.key).length}
+								<span className="flex items-center justify-between w-full gap-2">
+									<span className="truncate">{cat.title}</span>
+									<span className="pricelist-category-count">
+										{items.filter((i) => i.category === cat.key).length}
+									</span>
 								</span>
-							</button>
+							</DenteButton>
 						))}
 					</aside>
 
@@ -246,27 +255,21 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 							onOpenEdit={handleOpenEdit}
 							onToggleActive={handleToggleActive}
 						/>
-
-						<PricelistStudioMobileView
-							items={filteredItems}
-							searchQuery={searchQuery}
-							onOpenEdit={handleOpenEdit}
-							onToggleActive={handleToggleActive}
-						/>
 					</main>
 				</div>
 
 				{/* Плавающая нижняя панель на мобильном (Thumb Zone, Мандат Apple HIG) */}
 				<div className="pricelist-floating-bottom-bar sm:hidden">
-					<button
-						type="button"
-						className="pricelist-btn pricelist-btn-primary"
-						style={{ width: "100%", height: "48px", minHeight: "48px", fontSize: "0.9375rem" }}
+					<DenteButton
+						variant="primary"
+						size="lg"
+						fullWidth
+						clinicalAutonomy
 						onClick={handleOpenCreate}
+						leftIcon={<Plus className="w-4 h-4" />}
 					>
-						<Plus size={18} />
-						<span>Добавить услугу</span>
-					</button>
+						Добавить услугу
+					</DenteButton>
 				</div>
 
 				{toastText && (

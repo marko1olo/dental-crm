@@ -1,5 +1,6 @@
 import { FileText, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface SeniorNurseDisposalActHeaderProps {
 	readonly approverRole: string;
@@ -28,14 +29,13 @@ export const SeniorNurseDisposalActHeader: React.FC<SeniorNurseDisposalActHeader
 					</div>
 				</div>
 			</div>
-			<button
-				type="button"
-				className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
+			<DenteButton
+				variant="ghost"
+				size="md"
 				onClick={onClose}
 				aria-label="Закрыть окно"
-			>
-				<X size={20} />
-			</button>
+				leftIcon={<X className="w-5 h-5" />}
+			/>
 		</header>
 	);
 };

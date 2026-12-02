@@ -1,8 +1,13 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { Activity } from "lucide-react";
+import {
+	DenteEmptyState,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../../ui";
 import type { CabinetDefinition } from "../doctorShiftRosterPresets";
-import type { calculateChairUtilization, DoctorShift } from "../doctorShiftRosterEngine";
+import { calculateChairUtilization, type DoctorShift } from "../doctorShiftRosterEngine";
 import type { WeekDayItem } from "./types";
-import { RosterUtilizationChairRow } from "./RosterUtilizationChairRow";
 
 interface RosterUtilizationTabViewProps {
 	weekDays: WeekDayItem[];
@@ -12,6 +17,11 @@ interface RosterUtilizationTabViewProps {
 	sanitizedAppointments: Parameters<typeof calculateChairUtilization>[1];
 }
 
+interface UtilizationChairRow {
+	readonly cab: CabinetDefinition;
+	readonly chair: { id: string; name: string };
+}
+
 export const RosterUtilizationTabView: React.FC<RosterUtilizationTabViewProps> = ({
 	weekDays,
 	weekStartDateIso,
@@ -19,69 +29,120 @@ export const RosterUtilizationTabView: React.FC<RosterUtilizationTabViewProps> =
 	shifts,
 	sanitizedAppointments,
 }) => {
+	const chairRows = useMemo<readonly UtilizationChairRow[]>(
+		() => cabinets.flatMap((cab) => cab.chairs.map((chair) => ({ cab, chair }))),
+		[cabinets],
+	);
+
+	const columns = useMemo<readonly DenteVirtualColumn<UtilizationChairRow>[]>(
+		() => [
+			{
+				key: "chair",
+				header: "Кабинет / Кресло",
+				widthClass: "w-[240px]",
+				render: ({ cab, chair }) => (
+					<div className="roster-lane-header">
+						<div className="font-semibold text-[var(--ink)]">{cab.name}</div>
+						<div className="text-xs text-[var(--primary)]">{chair.name}</div>
+					</div>
+				),
+			},
+			...weekDays.map<DenteVirtualColumn<UtilizationChairRow>>((day) => ({
+				key: day.dateIso,
+				header: `${day.dayName}, ${day.dayNumber}.${weekStartDateIso.substring(5, 7)}`,
+				align: "center",
+				render: ({ chair }) => {
+					const metrics = calculateChairUtilization(
+						shifts,
+						sanitizedAppointments,
+						day.dateIso,
+						cabinets,
+					);
+					const chairMetric = metrics.find((m) => m.chairId === chair.id);
+					const rate = chairMetric ? chairMetric.utilizationRatePercent : 0;
+					const heat = chairMetric ? chairMetric.heatLevel : "empty";
+					return (
+						<div className="flex flex-col items-center">
+							<div className={`roster-heatmap-chip ${heat}`}>
+								<span>{rate.toFixed(0)}%</span>
+							</div>
+							<div className="text-[11px] text-[var(--ink-muted)] mt-0.5 tabular-nums">
+								{chairMetric?.bookedAppointmentMinutes || 0} /{" "}
+								{chairMetric?.totalShiftMinutes || 0} мин
+							</div>
+						</div>
+					);
+				},
+			})),
+		],
+		[cabinets, sanitizedAppointments, shifts, weekDays, weekStartDateIso],
+	);
+
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+		<div className="flex flex-col gap-4">
 			<div>
-				<h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
+				<h3 className="m-0 text-base font-bold text-[var(--ink)]">
 					Тепловая карта загрузки кресел (Chair Utilization Matrix)
 				</h3>
-				<span style={{ fontSize: "0.8125rem", color: "var(--muted, #64748b)" }}>
-					Формула: Занятые минуты приемов / Доступные минуты смен x 100%
+				<span className="text-[13px] text-[var(--ink-muted)]">
+					Формула: Занятые минуты приемов / Доступные минуты смен × 100%
 				</span>
 			</div>
 
-			<table className="roster-grid-table">
-				<thead>
-					<tr>
-						<th style={{ width: "15rem" }}>Кабинет / Кресло</th>
-						{weekDays.map((d) => (
-							<th key={d.dateIso} className={d.isWeekend ? "is-weekend" : ""}>
-								{d.dayName}, {d.dayNumber}.{weekStartDateIso.substring(5, 7)}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{cabinets.length === 0 ? (
-						<tr>
-							<td colSpan={weekDays.length + 1} style={{ textAlign: "center", padding: "3rem 1rem" }}>
-								<div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.75rem" }}>
-									<div style={{ color: "var(--muted, #64748b)", fontSize: "0.875rem" }}>
-										Для расчета загрузки кресел добавьте хотя бы одно рабочее место.
-									</div>
-									<a
-										href="/settings?tab=clinic"
-										className="roster-btn roster-btn-secondary"
-										style={{
-											textDecoration: "none",
-											display: "inline-flex",
-											alignItems: "center",
-											gap: "0.5rem",
-											minHeight: "36px",
-										}}
+			<DenteVirtualTable
+				rows={chairRows}
+				columns={columns}
+				getRowKey={({ chair }) => chair.id}
+				rowHeightPx={68}
+				containerHeightPx={480}
+				ariaLabel="Тепловая карта загрузки кресел"
+				emptyState={
+					<DenteEmptyState
+						icon={<Activity className="w-8 h-8" />}
+						title="Для расчета загрузки кресел добавьте хотя бы одно рабочее место"
+					>
+						<a
+							href="/settings?tab=clinic"
+							className="roster-btn roster-btn-secondary inline-flex items-center gap-2 min-h-[36px] no-underline"
+						>
+							+ Настроить кресла
+						</a>
+					</DenteEmptyState>
+				}
+				renderMobileCard={({ cab, chair }) => (
+					<div className="space-y-2 text-xs">
+						<div>
+							<div className="font-bold text-sm text-[var(--ink)]">{cab.name}</div>
+							<div className="text-[var(--primary)]">{chair.name}</div>
+						</div>
+						<div className="grid grid-cols-2 gap-1.5">
+							{weekDays.map((day) => {
+								const metrics = calculateChairUtilization(
+									shifts,
+									sanitizedAppointments,
+									day.dateIso,
+									cabinets,
+								);
+								const chairMetric = metrics.find((m) => m.chairId === chair.id);
+								const rate = chairMetric ? chairMetric.utilizationRatePercent : 0;
+								return (
+									<div
+										key={day.dateIso}
+										className="flex items-center justify-between rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1"
 									>
-										+ Настроить кресла
-									</a>
-								</div>
-							</td>
-						</tr>
-					) : (
-						cabinets.map((cab) =>
-							cab.chairs.map((chair) => (
-								<RosterUtilizationChairRow
-									key={chair.id}
-									cab={cab}
-									chair={chair}
-									weekDays={weekDays}
-									shifts={shifts}
-									sanitizedAppointments={sanitizedAppointments}
-									cabinets={cabinets}
-								/>
-							)),
-						)
-					)}
-				</tbody>
-			</table>
+										<span className="text-[var(--ink-muted)]">
+											{day.dayName} {day.dayNumber}.{weekStartDateIso.substring(5, 7)}
+										</span>
+										<span className="font-semibold text-[var(--ink)] tabular-nums">
+											{rate.toFixed(0)}%
+										</span>
+									</div>
+								);
+							})}
+						</div>
+					</div>
+				)}
+			/>
 		</div>
 	);
 };

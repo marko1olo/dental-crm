@@ -1,7 +1,8 @@
 import React from "react";
-import { User, Calendar, Download, Printer, Calculator } from "lucide-react";
-import type { PayrollDoctorOption } from "./types";
+import { Calculator, Calendar, Download, Printer, User } from "lucide-react";
+import { DenteButton, DenteSelect } from "../../../components/ui";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import type { PayrollDoctorOption } from "./types";
 
 export interface PayrollTabHeaderProps {
 	readonly doctorsList: readonly PayrollDoctorOption[];
@@ -28,36 +29,31 @@ export function PayrollTabHeader({
 	onExportCsv,
 	onPrintPayslip,
 }: PayrollTabHeaderProps): React.JSX.Element {
+	const doctorOptions =
+		doctorsList.length === 0
+			? [{ value: "", label: "Врачи не зарегистрированы" }]
+			: doctorsList.map((doc) => ({ value: doc.id, label: doc.name }));
+
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 sm:p-4 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xs">
 			<div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-wrap">
 				<div className="flex items-center gap-2 flex-wrap">
-					<div className="flex items-center gap-1.5">
-						<User className="w-4 h-4 text-[var(--teal,var(--brand-primary))] shrink-0" />
-						<select
+					<div className="flex items-center gap-1.5 min-w-[200px]">
+						<User className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<DenteSelect
 							value={selectedDoctorId}
-							onChange={(e) => onSelectDoctorId(e.target.value)}
-							className="h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold text-xs focus:outline-none focus:ring-1 focus:ring-[var(--teal,var(--brand-primary))]"
-							aria-label="Выбор врача"
-						>
-							{doctorsList.length === 0 ? (
-								<option value="">Врачи не зарегистрированы</option>
-							) : (
-								doctorsList.map((doc) => (
-									<option key={doc.id} value={doc.id}>
-										{doc.name}
-									</option>
-								))
-							)}
-						</select>
+							onChange={onSelectDoctorId}
+							options={doctorOptions}
+							ariaLabel="Выбор врача"
+						/>
 					</div>
 
-					<span className="text-[11px] sm:text-xs px-2.5 py-1 rounded-full bg-[var(--teal-subtle,rgba(13,148,136,0.1))] text-[var(--teal,#0d9488)] border border-[var(--teal-subtle,rgba(13,148,136,0.2))] font-medium">
+					<span className="text-[11px] sm:text-xs px-2.5 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 font-medium">
 						{specialtyTitle}
 					</span>
 				</div>
 
-				<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] flex-wrap">
+				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] flex-wrap">
 					<Calendar className="w-3.5 h-3.5 shrink-0" />
 					<input
 						type="date"
@@ -77,43 +73,49 @@ export function PayrollTabHeader({
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2 w-full sm:w-auto">
-				<button
-					type="button"
+			<div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onExportCsv}
-					className="secondary-button min-h-[44px] sm:min-h-0 sm:h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-[var(--paper-soft,#f8fafc)] active:scale-95 transition-all cursor-pointer shadow-xs flex-1 sm:flex-initial"
+					clinicalAutonomy
+					className="flex-1 sm:flex-initial"
 					title="Выгрузить расчетную ведомость в формате CSV (1C:Предприятие)"
 					data-testid="btn-export-doctor-payslip"
 					id="btn-export-doctor-payslip"
+					leftIcon={<Download className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<Download className="w-3.5 h-3.5 text-[var(--teal,var(--brand-primary))] shrink-0" />
 					<span className="hidden sm:inline">Экспорт ведомости (CSV)</span>
 					<span className="sm:hidden">Экспорт CSV</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onPrintPayslip}
-					className="secondary-button min-h-[44px] sm:min-h-0 sm:h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-[var(--paper-soft,#f8fafc)] active:scale-95 transition-all cursor-pointer shadow-xs flex-1 sm:flex-initial"
+					clinicalAutonomy
+					className="flex-1 sm:flex-initial"
 					title="Печать официального расчетного листка (A4)"
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<Printer className="w-3.5 h-3.5 text-[var(--teal,var(--brand-primary))] shrink-0" />
-					<span>Расчетный листок</span>
-				</button>
+					Расчетный листок
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					data-testid="btn-open-doctor-payroll-studio"
 					onClick={() => {
 						useModalOrchestratorStore.getState().openStudio({ kind: "doctor_payroll" });
 					}}
-					className="primary-button min-h-[44px] sm:min-h-0 sm:h-9 px-3 rounded-lg bg-[var(--primary)] text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-[var(--primary-hover)] active:scale-95 transition-all cursor-pointer shadow-xs flex-1 sm:flex-initial shrink-0"
+					clinicalAutonomy
+					className="flex-1 sm:flex-initial shrink-0"
 					title="Открыть Студию расчета зарплат и закрытия периода"
+					leftIcon={<Calculator className="w-3.5 h-3.5" />}
 				>
-					<Calculator className="w-3.5 h-3.5 shrink-0" />
 					<span className="hidden sm:inline">Студия зарплат</span>
 					<span className="sm:hidden">Ведомость</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

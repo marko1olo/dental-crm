@@ -1,118 +1,197 @@
 /**
  * apps/web/src/components/billing/installments/InstallmentsScheduleTable.tsx
  *
- * Installment schedule tranches table with 1-click pay action.
- * Strictly <= 120 lines per Mandate 8b.
+ * Installment schedule tranches table on DenteVirtualTable + mobile cards.
  */
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Check, CheckCircle2, Receipt } from "lucide-react";
-import { formatKopecksRu } from "@dental/shared";
-import type { InstallmentPlan } from "../installmentsEngine.js";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteEmptyState,
+	DenteMoney,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui";
+import type { InstallmentPlan, InternalInstallmentScheduleItem } from "../installmentsEngine.js";
 
 interface InstallmentsScheduleTableProps {
 	readonly plan: InstallmentPlan;
 	readonly onInitiateQuickPay: (itemId?: string) => void;
 }
 
+function getStatusMeta(item: InternalInstallmentScheduleItem) {
+	const isPaid = item.paidKopecks >= item.amountKopecks;
+	if (isPaid) {
+		return { isPaid: true, label: "Оплачен", tone: "success" as const };
+	}
+	if (item.status === "overdue") {
+		return { isPaid: false, label: "Просрочен", tone: "danger" as const };
+	}
+	if (item.status === "due") {
+		return { isPaid: false, label: "Ожидает оплаты", tone: "warning" as const };
+	}
+	return { isPaid: false, label: "По графику", tone: "info" as const };
+}
+
 export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps> = ({
 	plan,
 	onInitiateQuickPay,
 }) => {
-	return (
-		<div className="patient-installments-table-container">
-			<table className="patient-installments-table" data-testid="table-installments-schedule">
-				<thead>
-					<tr>
-						<th style={{ width: "220px" }}>Назначение платежа</th>
-						<th style={{ width: "110px" }}>Срок оплаты</th>
-						<th style={{ textAlign: "right", width: "110px" }}>Сумма</th>
-						<th style={{ textAlign: "right", width: "110px" }}>Оплачено</th>
-						<th style={{ width: "120px", textAlign: "center" }}>Статус</th>
-						<th>Чек / Оплата</th>
-						<th style={{ textAlign: "right", width: "110px" }}>Действие</th>
-					</tr>
-				</thead>
-				<tbody>
-					{plan.schedule.map((item) => {
-						const isPaid = item.paidKopecks >= item.amountKopecks;
-						const badgeCls = isPaid
-							? "patient-installments-badge-completed"
-							: item.status === "overdue"
-							? "patient-installments-badge-overdue"
-							: item.status === "due"
-							? "patient-installments-badge-due"
-							: "patient-installments-badge-on-schedule";
-
-						const labelRu = isPaid
-							? "Оплачен"
-							: item.status === "overdue"
-							? "Просрочен"
-							: item.status === "due"
-							? "Ожидает оплаты"
-							: "По графику";
-
+	const columns = useMemo<readonly DenteVirtualColumn<InternalInstallmentScheduleItem>[]>(
+		() => [
+			{
+				key: "title",
+				header: "Назначение платежа",
+				render: (item) => (
+					<div>
+						<div className="font-semibold text-[var(--ink)]">{item.title}</div>
+						{item.paymentNumber === 0 && (
+							<div className="text-[11px] text-[var(--ink-muted)]">
+								Обязательный взнос в день оформления
+							</div>
+						)}
+					</div>
+				),
+			},
+			{
+				key: "dueDate",
+				header: "Срок оплаты",
+				render: (item) => (
+					<span className="font-mono text-xs text-[var(--ink-muted)]">
+						{new Date(item.dueDateIso).toLocaleDateString("ru-RU")}
+					</span>
+				),
+			},
+			{
+				key: "amount",
+				header: "Сумма",
+				align: "right",
+				render: (item) => <DenteMoney kopecks={item.amountKopecks} size="xs" className="font-bold" />,
+			},
+			{
+				key: "paid",
+				header: "Оплачено",
+				align: "right",
+				render: (item) => (
+					<DenteMoney kopecks={item.paidKopecks} size="xs" emphasize="positive" className="font-bold" />
+				),
+			},
+			{
+				key: "status",
+				header: "Статус",
+				align: "center",
+				render: (item) => {
+					const meta = getStatusMeta(item);
+					return <DenteBadge tone={meta.tone}>{meta.label}</DenteBadge>;
+				},
+			},
+			{
+				key: "receipt",
+				header: "Чек и оплата",
+				render: (item) =>
+					item.fiscalReceiptNumber ? (
+						<div className="flex items-center gap-1 font-mono text-xs text-[var(--primary)]">
+							<Receipt className="w-3.5 h-3.5 shrink-0" />
+							<span>{item.fiscalReceiptNumber}</span>
+							{item.paidAtIso && (
+								<span className="text-[11px] text-[var(--ink-muted)]">
+									({new Date(item.paidAtIso).toLocaleDateString("ru-RU")})
+								</span>
+							)}
+						</div>
+					) : (
+						<span className="text-xs text-[var(--ink-muted)]">—</span>
+					),
+			},
+			{
+				key: "action",
+				header: "Действие",
+				align: "right",
+				render: (item) => {
+					const isPaid = item.paidKopecks >= item.amountKopecks;
+					if (isPaid) {
 						return (
-							<tr key={item.id} data-testid={`schedule-row-${item.paymentNumber}`}>
-								<td>
-									<div className="font-semibold text-[var(--ink)]">{item.title}</div>
-									{item.paymentNumber === 0 && (
-										<div className="text-[10px] text-[var(--muted)]">Обязательный взнос в день оформления</div>
-									)}
-								</td>
-								<td className="font-mono text-[11px] text-[var(--muted)]">
-									{new Date(item.dueDateIso).toLocaleDateString("ru-RU")}
-								</td>
-								<td className="font-mono font-bold text-right text-[var(--ink)]">
-									{formatKopecksRu(item.amountKopecks)}
-								</td>
-								<td className="font-mono font-bold text-right text-emerald-600 dark:text-emerald-400">
-									{formatKopecksRu(item.paidKopecks)}
-								</td>
-								<td style={{ textAlign: "center" }}>
-									<span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}`}>
-										{labelRu}
-									</span>
-								</td>
-								<td className="text-xs">
-									{item.fiscalReceiptNumber ? (
-										<div className="flex items-center gap-1 font-mono text-[11px] text-teal-700 dark:text-teal-400">
-											<Receipt className="w-3 h-3 shrink-0" />
-											<span>{item.fiscalReceiptNumber}</span>
-											{item.paidAtIso && (
-												<span className="text-[10px] text-[var(--muted)]">
-													({new Date(item.paidAtIso).toLocaleDateString("ru-RU")})
-												</span>
-											)}
-										</div>
-									) : (
-										<span className="text-[11px] text-[var(--muted)]">—</span>
-									)}
-								</td>
-								<td style={{ textAlign: "right" }}>
-									{!isPaid ? (
-										<button
-											type="button"
-											onClick={() => onInitiateQuickPay(item.id)}
-											className="h-7 px-2.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-											data-testid={`btn-pay-item-${item.paymentNumber}`}
-											title="Принять взнос и пробить чек"
-										>
-											<Check className="w-3 h-3" />
-											<span>Оплатить</span>
-										</button>
-									) : (
-										<span className="text-[11px] text-emerald-600 font-bold inline-flex items-center gap-1">
-											<CheckCircle2 className="w-3.5 h-3.5" />
-											<span>Закрыт</span>
-										</span>
-									)}
-								</td>
-							</tr>
+							<span className="text-xs text-[var(--ok-fg)] font-semibold inline-flex items-center gap-1">
+								<CheckCircle2 className="w-3.5 h-3.5" />
+								<span>Закрыт</span>
+							</span>
 						);
-					})}
-				</tbody>
-			</table>
+					}
+					return (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => onInitiateQuickPay(item.id)}
+							clinicalAutonomy
+							data-testid={`btn-pay-item-${item.paymentNumber}`}
+							title="Принять взнос и пробить чек"
+							leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						>
+							Оплатить
+						</DenteButton>
+					);
+				},
+			},
+		],
+		[onInitiateQuickPay],
+	);
+
+	return (
+		<div className="patient-installments-table-container" data-testid="table-installments-schedule">
+			<DenteVirtualTable
+				rows={plan.schedule}
+				columns={columns}
+				getRowKey={(item) => item.id}
+				rowHeightPx={56}
+				containerHeightPx={360}
+				ariaLabel="График платежей рассрочки"
+				emptyState={
+					<DenteEmptyState
+						icon={<Receipt className="w-8 h-8" />}
+						title="График платежей пуст"
+					/>
+				}
+				renderMobileCard={(item) => {
+					const meta = getStatusMeta(item);
+					return (
+						<div className="space-y-2" data-testid={`schedule-row-${item.paymentNumber}`}>
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<div className="font-semibold text-xs text-[var(--ink)] truncate">{item.title}</div>
+									<div className="text-[11px] font-mono text-[var(--ink-muted)]">
+										Срок: {new Date(item.dueDateIso).toLocaleDateString("ru-RU")}
+									</div>
+								</div>
+								<DenteBadge tone={meta.tone}>{meta.label}</DenteBadge>
+							</div>
+							<div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)]">
+								<div className="flex items-center gap-3 text-xs">
+									<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
+										Сумма: <DenteMoney kopecks={item.amountKopecks} size="xs" />
+									</span>
+									<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
+										Опл.: <DenteMoney kopecks={item.paidKopecks} size="xs" emphasize="positive" />
+									</span>
+								</div>
+								{!meta.isPaid && (
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										onClick={() => onInitiateQuickPay(item.id)}
+										clinicalAutonomy
+										data-testid={`btn-pay-item-${item.paymentNumber}`}
+										leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									>
+										Оплатить
+									</DenteButton>
+								)}
+							</div>
+						</div>
+					);
+				}}
+			/>
 		</div>
 	);
 };

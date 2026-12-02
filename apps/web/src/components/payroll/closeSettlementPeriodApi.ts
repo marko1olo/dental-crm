@@ -41,7 +41,7 @@ export interface SettlementStatementPayload {
 	readonly id: string;
 	readonly period: string;
 	readonly isFinalized: boolean;
-	readonly paidAt?: string | null;
+	readonly paidAt?: string | null | undefined;
 	readonly grossRevenueRub: number;
 	readonly netPayoutRub: number;
 	readonly createdAt: string;

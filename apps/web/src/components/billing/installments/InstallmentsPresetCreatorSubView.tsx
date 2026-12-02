@@ -2,19 +2,18 @@
  * apps/web/src/components/billing/installments/InstallmentsPresetCreatorSubView.tsx
  *
  * New 0% installment plan creation panel for PatientInstallmentsModal.
- * Strictly <= 120 lines per Mandate 8b.
  */
 
 import React from "react";
-import { Plus, Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import {
-	rublesToKopecks,
-	percentageOfKopecks,
-	splitKopecks,
-	formatKopecksRu,
 	basisPointsFromPercent,
+	percentageOfKopecks,
+	rublesToKopecks,
+	splitKopecks,
 	type Kopecks,
 } from "@dental/shared";
+import { DenteButton, DenteMoney, DenteSelect } from "../../ui";
 import { TREATMENT_INSTALLMENT_PRESETS, type TreatmentPresetType } from "../installmentsEngine.js";
 
 interface InstallmentsPresetCreatorSubViewProps {
@@ -34,10 +33,40 @@ function isTreatmentPresetType(val: string): val is TreatmentPresetType {
 	return val in TREATMENT_INSTALLMENT_PRESETS;
 }
 
+const PRESET_OPTIONS = [
+	{ value: "aligners", label: "Элайнеры Spark (360 000 ₽)" },
+	{ value: "all_on_4", label: "All-on-4 Straumann (450 000 ₽)" },
+	{ value: "braces", label: "Брекеты Damon Q (240 000 ₽)" },
+	{ value: "total_rehab", label: "Тотальный цирконий (600 000 ₽)" },
+] as const;
+
+const DOWN_PAYMENT_OPTIONS = [
+	{ value: "20", label: "20%" },
+	{ value: "30", label: "30% (Стандарт)" },
+	{ value: "40", label: "40%" },
+	{ value: "50", label: "50% (Половина)" },
+] as const;
+
+const MONTHS_OPTIONS = [
+	{ value: "3", label: "3 месяца" },
+	{ value: "6", label: "6 месяцев" },
+	{ value: "10", label: "10 месяцев" },
+	{ value: "12", label: "12 месяцев (1 год)" },
+	{ value: "18", label: "18 месяцев" },
+	{ value: "24", label: "24 месяца (2 года)" },
+] as const;
+
 export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreatorSubViewProps> = ({
-	selectedPreset, setSelectedPreset, newTotalRubles, setNewTotalRubles,
-	newDownPaymentPercent, setNewDownPaymentPercent, newMonthsCount, setNewMonthsCount,
-	onCancel, onCreatePlan,
+	selectedPreset,
+	setSelectedPreset,
+	newTotalRubles,
+	setNewTotalRubles,
+	newDownPaymentPercent,
+	setNewDownPaymentPercent,
+	newMonthsCount,
+	setNewMonthsCount,
+	onCancel,
+	onCreatePlan,
 }) => {
 	const totalKopecks = rublesToKopecks(newTotalRubles);
 	const downPaymentKopecks = percentageOfKopecks(totalKopecks, basisPointsFromPercent(newDownPaymentPercent));
@@ -51,84 +80,70 @@ export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreato
 					<Plus className="w-3.5 h-3.5 text-[var(--primary)]" />
 					<span>Оформление нового договора рассрочки (0%)</span>
 				</span>
-				<button type="button" onClick={onCancel} className="text-xs text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
+				<DenteButton variant="ghost" size="sm" onClick={onCancel} clinicalAutonomy>
 					Отмена
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-3">
-				<div>
-					<label className="text-[11px] font-semibold text-[var(--muted)] block mb-1">Тип лечения</label>
-					<select
-						value={selectedPreset}
-						onChange={(e) => {
-							const val = e.target.value;
-							if (isTreatmentPresetType(val)) {
-								setSelectedPreset(val);
-								const cfg = TREATMENT_INSTALLMENT_PRESETS[val];
-								setNewTotalRubles(cfg.totalRubles);
-								setNewDownPaymentPercent(cfg.downPaymentPercent);
-								setNewMonthsCount(cfg.months);
-							}
-						}}
-						className="w-full h-8 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-2 outline-none"
-					>
-						<option value="aligners">Элайнеры Spark (360 000 ₽)</option>
-						<option value="all_on_4">All-on-4 Straumann (450 000 ₽)</option>
-						<option value="braces">Брекеты Damon Q (240 000 ₽)</option>
-						<option value="total_rehab">Тотальный цирконий (600 000 ₽)</option>
-					</select>
-				</div>
+				<DenteSelect
+					label="Тип лечения"
+					value={selectedPreset}
+					onChange={(val) => {
+						if (isTreatmentPresetType(val)) {
+							setSelectedPreset(val);
+							const cfg = TREATMENT_INSTALLMENT_PRESETS[val];
+							setNewTotalRubles(cfg.totalRubles);
+							setNewDownPaymentPercent(cfg.downPaymentPercent);
+							setNewMonthsCount(cfg.months);
+						}
+					}}
+					options={[...PRESET_OPTIONS]}
+				/>
 
-				<div>
-					<label className="text-[11px] font-semibold text-[var(--muted)] block mb-1">Сумма договора (₽)</label>
+				<div className="flex flex-col gap-1.5">
+					<label className="text-xs font-medium leading-4 text-[var(--ink-2)]">Сумма договора (₽)</label>
 					<input
-						type="number" value={newTotalRubles} onChange={(e) => setNewTotalRubles(Number(e.target.value))}
-						className="w-full h-8 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-2 outline-none"
+						type="number"
+						value={newTotalRubles}
+						onChange={(e) => setNewTotalRubles(Number(e.target.value))}
+						className="w-full h-9 px-3 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] outline-none"
 					/>
 				</div>
 
-				<div>
-					<label className="text-[11px] font-semibold text-[var(--muted)] block mb-1">1-й взнос (%)</label>
-					<select
-						value={newDownPaymentPercent} onChange={(e) => setNewDownPaymentPercent(Number(e.target.value))}
-						className="w-full h-8 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-2 outline-none"
-					>
-						<option value={20}>20%</option>
-						<option value={30}>30% (Стандарт)</option>
-						<option value={40}>40%</option>
-						<option value={50}>50% (Половина)</option>
-					</select>
-				</div>
+				<DenteSelect
+					label="1-й взнос (%)"
+					value={String(newDownPaymentPercent)}
+					onChange={(val) => setNewDownPaymentPercent(Number(val))}
+					options={[...DOWN_PAYMENT_OPTIONS]}
+				/>
 
-				<div>
-					<label className="text-[11px] font-semibold text-[var(--muted)] block mb-1">Срок рассрочки (мес)</label>
-					<select
-						value={newMonthsCount} onChange={(e) => setNewMonthsCount(Number(e.target.value))}
-						className="w-full h-8 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-2 outline-none"
-					>
-						<option value={3}>3 месяца</option>
-						<option value={6}>6 месяцев</option>
-						<option value={10}>10 месяцев</option>
-						<option value={12}>12 месяцев (1 год)</option>
-						<option value={18}>18 месяцев</option>
-						<option value={24}>24 месяца (2 года)</option>
-					</select>
-				</div>
+				<DenteSelect
+					label="Срок рассрочки (мес)"
+					value={String(newMonthsCount)}
+					onChange={(val) => setNewMonthsCount(Number(val))}
+					options={[...MONTHS_OPTIONS]}
+				/>
 			</div>
 
-			<div className="flex items-center justify-between pt-2">
-				<span className="text-xs text-[var(--muted)]">
-					Ежемесячный платеж составит: <strong className="text-[var(--ink)] font-mono">{formatKopecksRu(monthlyKopecks)}/мес</strong>
+			<div className="flex items-center justify-between flex-wrap gap-2 pt-2">
+				<span className="text-xs text-[var(--ink-muted)] inline-flex items-center gap-1">
+					Ежемесячный платеж составит:{" "}
+					<strong className="text-[var(--ink)] inline-flex items-center">
+						<DenteMoney kopecks={monthlyKopecks} size="xs" />
+						<span>/мес</span>
+					</strong>
 				</span>
-				<button
-					type="button" onClick={onCreatePlan}
-					className="h-8 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
+				<DenteButton
+					variant="primary"
+					size="sm"
+					onClick={onCreatePlan}
+					clinicalAutonomy
 					data-testid="btn-confirm-create-plan"
+					leftIcon={<Check className="w-3.5 h-3.5" />}
 				>
-					<Check className="w-3.5 h-3.5" />
-					<span>Сформировать график платежей</span>
-				</button>
+					Сформировать график платежей
+				</DenteButton>
 			</div>
 		</div>
 	);

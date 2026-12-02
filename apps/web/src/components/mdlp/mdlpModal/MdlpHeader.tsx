@@ -15,6 +15,7 @@ import {
 	Zap,
 } from "lucide-react";
 import type { ChestnyZnakScanSummary } from "@dental/shared";
+import { DenteButton, DenteSegmented } from "../../ui";
 import { EMERGENCY_DISPENSE_PRESETS } from "../mdlpPresetsData.js";
 import type { CrptServerStatus, MdlpOfflinePackage, MdlpScanMode } from "./types.js";
 import { isAcceptanceMode, isCareDispenseMode, isSpoilageMode } from "./types.js";
@@ -60,6 +61,13 @@ export const MdlpHeader: React.FC<MdlpHeaderProps> = ({
 	const isCareDispense = isCareDispenseMode(mode);
 	const isSpoilage = isSpoilageMode(mode);
 
+	const activeSegmentedValue: "warehouse_acceptance" | "care_dispense" | "spoilage_disposal" =
+		isAcceptance
+			? "warehouse_acceptance"
+			: isSpoilage
+				? "spoilage_disposal"
+				: "care_dispense";
+
 	return (
 		<div className="flex flex-col shrink-0">
 			{/* 1. Каноническая шапка 56px (h-14) по Мандату 8am */}
@@ -86,56 +94,37 @@ export const MdlpHeader: React.FC<MdlpHeaderProps> = ({
 				</div>
 
 				{/* Режимы: Apple Segmented Control */}
-				<div className="hidden lg:flex items-center p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] gap-1 shrink-0" role="tablist">
-					<button
-						type="button"
-						role="tab"
-						aria-selected={isAcceptance}
-						onClick={() => onModeSwitch("warehouse_acceptance")}
-						className={`h-7 px-3 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-							isAcceptance
-								? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="mdlp-tab-acceptance"
-					>
-						<PackageCheck className="w-3.5 h-3.5 shrink-0" />
-						<span>Приёмка на склад</span>
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={isCareDispense}
-						onClick={() => onModeSwitch("care_dispense")}
-						className={`h-7 px-3 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-							isCareDispense
-								? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="mdlp-tab-disposal"
-					>
-						<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-						<span>Лечение</span>
-						<span className="sr-only">Списание при оказании медпомощи</span>
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={isSpoilage}
-						onClick={() => onModeSwitch("spoilage_disposal")}
-						className={`h-7 px-3 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-							isSpoilage
-								? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="mdlp-tab-disposal-444"
-					>
-						<Syringe className="w-3.5 h-3.5 shrink-0" />
-						<span>Брак / Срок</span>
-						<span className="sr-only">Списание по сроку годности / браку</span>
-						<span className="sr-only">Списание по медицинской карте приёма</span>
-						<span className="sr-only">Списание материалов</span>
-					</button>
+				<div className="hidden lg:block shrink-0">
+					<DenteSegmented<"warehouse_acceptance" | "care_dispense" | "spoilage_disposal">
+						size="sm"
+						ariaLabel="Режим работы с маркировкой"
+						value={activeSegmentedValue}
+						onChange={onModeSwitch}
+						options={[
+							{
+								value: "warehouse_acceptance",
+								label: "Приёмка на склад",
+								icon: <PackageCheck className="w-3.5 h-3.5" />,
+								testId: "mdlp-tab-acceptance",
+							},
+							{
+								value: "care_dispense",
+								label: "Лечение",
+								icon: <ShieldCheck className="w-3.5 h-3.5" />,
+								testId: "mdlp-tab-disposal",
+							},
+							{
+								value: "spoilage_disposal",
+								label: "Брак и срок",
+								icon: <Syringe className="w-3.5 h-3.5" />,
+								testId: "mdlp-tab-disposal-444",
+							},
+						]}
+					/>
+					<span className="sr-only">Списание при оказании медпомощи</span>
+					<span className="sr-only">Списание по сроку годности / браку</span>
+					<span className="sr-only">Списание по медицинской карте приёма</span>
+					<span className="sr-only">Списание материалов</span>
 				</div>
 
 				{/* Правая секция: статус CRPT и кнопка закрытия */}
@@ -167,65 +156,43 @@ export const MdlpHeader: React.FC<MdlpHeaderProps> = ({
 									: "Офлайн-буфер"}
 						</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="md"
 						onClick={onClose}
-						className="w-9 h-9 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-center transition-colors cursor-pointer"
 						data-testid="close-mdlp-modal-btn"
 						aria-label="Закрыть окно маркировки препаратов"
-					>
-						<X className="w-5 h-5 shrink-0" />
-					</button>
+						leftIcon={<X className="w-5 h-5" />}
+					/>
 				</div>
 			</header>
 
 			{/* Адаптивный переключатель режимов для мобильных и планшетов */}
-			<div
-				className="lg:hidden px-3 py-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)] flex items-center gap-1 overflow-x-auto no-scrollbar"
-				role="tablist"
-			>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={isAcceptance}
-					onClick={() => onModeSwitch("warehouse_acceptance")}
-					className={`h-8 px-2.5 text-xs font-medium rounded-lg inline-flex items-center gap-1 whitespace-nowrap ${
-						isAcceptance
-							? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-							: "text-[var(--ink-muted)]"
-					}`}
-				>
-					<PackageCheck className="w-3.5 h-3.5 shrink-0" />
-					<span>Приёмка</span>
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={isCareDispense}
-					onClick={() => onModeSwitch("care_dispense")}
-					className={`h-8 px-2.5 text-xs font-medium rounded-lg inline-flex items-center gap-1 whitespace-nowrap ${
-						isCareDispense
-							? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-							: "text-[var(--ink-muted)]"
-					}`}
-				>
-					<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-					<span>Лечение</span>
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={isSpoilage}
-					onClick={() => onModeSwitch("spoilage_disposal")}
-					className={`h-8 px-2.5 text-xs font-medium rounded-lg inline-flex items-center gap-1 whitespace-nowrap ${
-						isSpoilage
-							? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-							: "text-[var(--ink-muted)]"
-					}`}
-				>
-					<Syringe className="w-3.5 h-3.5 shrink-0" />
-					<span>Брак / Срок</span>
-				</button>
+			<div className="lg:hidden px-3 py-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)]">
+				<DenteSegmented<"warehouse_acceptance" | "care_dispense" | "spoilage_disposal">
+					fullWidth
+					size="sm"
+					ariaLabel="Режим маркировки"
+					value={activeSegmentedValue}
+					onChange={onModeSwitch}
+					options={[
+						{
+							value: "warehouse_acceptance",
+							label: "Приёмка",
+							icon: <PackageCheck className="w-3.5 h-3.5" />,
+						},
+						{
+							value: "care_dispense",
+							label: "Лечение",
+							icon: <ShieldCheck className="w-3.5 h-3.5" />,
+						},
+						{
+							value: "spoilage_disposal",
+							label: "Брак и срок",
+							icon: <Syringe className="w-3.5 h-3.5" />,
+						},
+					]}
+				/>
 			</div>
 
 			{/* 2. Компактная полоса метрик и быстрых действий (h-9) */}
@@ -260,55 +227,53 @@ export const MdlpHeader: React.FC<MdlpHeaderProps> = ({
 
 				{/* Быстрые действия */}
 				<div className="flex items-center gap-2 shrink-0">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onQuickShiftCarpulesDisposal}
-						className="h-7 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors whitespace-nowrap"
 						data-testid="mdlp-shift-carpules-batch-btn"
 						title="Групповое списание 10 карпул Артикаина 1:100 000 по журналу приёма"
+						leftIcon={<Zap className="w-3.5 h-3.5 text-[var(--warning-ink)]" />}
 					>
-						<Zap className="w-3 h-3 text-[var(--warning-ink)] shrink-0" />
-						<span>Списать 10 карпул за смену</span>
-					</button>
+						Списать 10 карпул за смену
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onDeferredDisposal}
-						className="h-7 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors whitespace-nowrap"
 						data-testid="mdlp-deferred-disposal-btn"
 						title="Лекарство выдается врачу немедленно, пакет выбытия встает в фоновую очередь на отправку"
+						leftIcon={<Clock className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					>
-						<Clock className="w-3 h-3 text-[var(--primary)] shrink-0" />
-						<span>Отложенное списание</span>
-					</button>
+						Отложенное списание
+					</DenteButton>
 
 					{offlineQueue.length > 0 && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className="bg-[var(--warning-soft)] text-[var(--warning-ink)] border-[var(--warning-line)]"
 							onClick={onToggleOfflineDrawer}
-							className="h-7 px-2 rounded-md text-xs font-medium gap-1 inline-flex items-center justify-center shrink-0 bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)] cursor-pointer whitespace-nowrap"
 							data-testid="mdlp-offline-queue-badge"
 							title="Показать пакеты в локальном офлайн-буфере"
+							leftIcon={<WifiOff className="w-3.5 h-3.5" />}
 						>
-							<WifiOff className="w-3 h-3 shrink-0" />
-							<span>Буфер: {offlineQueue.length}</span>
-						</button>
+							Буфер: {offlineQueue.length}
+						</DenteButton>
 					)}
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className={showEmergencyScannerBypass ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 						onClick={onToggleEmergencyScannerBypass}
-						className={`h-7 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 border border-[var(--line)] cursor-pointer transition-colors whitespace-nowrap ${
-							showEmergencyScannerBypass
-								? "bg-[var(--primary)] text-white"
-								: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						}`}
 						data-testid="toggle-emergency-scanner-bypass-btn"
 						title="Выдача медикаментов или имплантатов при поломке 2D-сканера или сбое связи"
+						leftIcon={<AlertTriangle className="w-3.5 h-3.5 text-[var(--warning-ink)]" />}
 					>
-						<AlertTriangle className="w-3 h-3 text-[var(--warning-ink)] shrink-0" />
-						<span>Аварийная выдача</span>
-					</button>
+						Аварийная выдача
+					</DenteButton>
 				</div>
 			</div>
 

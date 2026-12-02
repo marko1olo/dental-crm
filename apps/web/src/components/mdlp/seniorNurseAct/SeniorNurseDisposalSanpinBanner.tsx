@@ -1,5 +1,6 @@
 import { CheckCircle2, ShoppingCart } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface SeniorNurseDisposalSanpinBannerProps {
 	readonly paperJournalAcknowledged: boolean;
@@ -56,14 +57,14 @@ export const SeniorNurseDisposalSanpinBanner: React.FC<SeniorNurseDisposalSanpin
 				</label>
 
 				{hasPurchaseOrder && (
-					<button
-						type="button"
-						className="h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-1.5 shrink-0"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onOpenPoModal}
+						leftIcon={<ShoppingCart className="w-3.5 h-3.5" />}
 					>
-						<ShoppingCart className="w-3.5 h-3.5 shrink-0" />
 						Заказ поставщику
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

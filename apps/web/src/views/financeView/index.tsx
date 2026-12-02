@@ -8,6 +8,7 @@ import { FinanceTransactionsSection } from "./FinanceTransactionsSection";
 import { FinanceModalsHost } from "./modalModules/FinanceModalsHost";
 import { DoctorPayrollTab } from "./DoctorPayrollTab";
 import { FinanceTabsNavBar } from "./FinanceTabsNavBar";
+import { FinanceToolbarMenu } from "../../components/finance/toolbar/FinanceToolbarMenu";
 import { CashShiftJournalView } from "../../components/shift/CashShiftJournalView";
 import type { FinanceViewComponentProps } from "./types";
 import { useFinanceView } from "./useFinanceView";
@@ -69,7 +70,30 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 				onPrintXReport={s.handlePrintXReport}
 			/>
 
-			<FinanceTabsNavBar activeTab={effectiveActiveTab} onSelectTab={setActiveTab} />
+			<FinanceTabsNavBar
+				activeTab={effectiveActiveTab}
+				onSelectTab={setActiveTab}
+				mobileActionsSlot={
+					<FinanceToolbarMenu
+						isFinanceOptionsOpen={s.isFinanceOptionsOpen}
+						onToggleFinanceOptions={() => s.setIsFinanceOptionsOpen((prev) => !prev)}
+						onCloseFinanceOptions={() => s.setIsFinanceOptionsOpen(false)}
+						onOpenPnl={() => s.setIsPnlOpen(true)}
+						onGoToDocuments={s.onGoToDocuments}
+						onOpenCashbox={() => s.setIsCashboxOpen(true)}
+						onOpenBillingAct={() => s.setIsBillingActOpen(true)}
+						onOpenQuickExpense={() => s.setIsQuickExpenseOpen(true)}
+						onOpenTaxCertificate={() => s.setIsTaxModalOpen(true)}
+						onOpenT13Timesheet={() => setIsDoctorPayrollOpen(true)}
+						onOpenFamilyBilling={() => s.setIsFamilyBillingOpen(true)}
+						onOpenSplitPayment={() => s.setIsSplitPaymentOpen(true)}
+						onOpenAccountingExport={() => s.setIsAccountingExportOpen(true)}
+						onOpenInvoices={() => s.setIsInvoicesOpen(true)}
+						isCashShiftOpen={s.isCashShiftOpen}
+						onToggleCashShift={() => s.setIsCashShiftOpen((prev) => !prev)}
+					/>
+				}
+			/>
 
 			{effectiveActiveTab === "doctor_payroll" ? (
 				<DoctorPayrollTab clinicName={s.dashboard?.clinicSettings?.profile?.clinicName ?? s.dashboard?.clinicName} />

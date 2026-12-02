@@ -27,22 +27,26 @@ export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProp
 				treatmentStatusLabels={s.treatmentStatusLabels}
 			/>
 
-			<ServiceCatalogStrip
-				categoryLabels={s.serviceCategoryLabels}
-				money={s.money}
-				onGoToPrices={s.onGoToPrices}
-				services={s.dashboard?.serviceCatalog ?? []}
-			/>
-
-			<div className="mt-6">
-				<FamilyWalletModal
-					isOpen={Boolean(s.effectivePatient?.id || s.documentPatient?.id)}
-					onClose={() => {}}
-					inline={true}
-					patientId={s.effectivePatient?.id || s.documentPatient?.id || ""}
-					patientName={s.effectivePatient?.fullName || s.documentPatient?.fullName || ""}
-					onFamilyDataChanged={s.reloadAfterFamilyPayment}
+			<div className={`mt-4 grid gap-3 items-start ${(s.effectivePatient?.id || s.documentPatient?.id) ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
+				<ServiceCatalogStrip
+					categoryLabels={s.serviceCategoryLabels}
+					money={s.money}
+					onGoToPrices={s.onGoToPrices}
+					services={s.dashboard?.serviceCatalog ?? []}
 				/>
+
+				{(s.effectivePatient?.id || s.documentPatient?.id) && (
+					<div>
+						<FamilyWalletModal
+							isOpen={true}
+							onClose={() => {}}
+							inline={true}
+							patientId={s.effectivePatient?.id || s.documentPatient?.id || ""}
+							patientName={s.effectivePatient?.fullName || s.documentPatient?.fullName || ""}
+							onFamilyDataChanged={s.reloadAfterFamilyPayment}
+						/>
+					</div>
+				)}
 			</div>
 		</>
 	);

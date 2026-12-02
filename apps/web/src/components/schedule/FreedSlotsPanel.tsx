@@ -1,7 +1,15 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { CalendarPlus } from "lucide-react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import {
+	DenteBadge,
+	DenteEmptyState,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../ui";
 import { useFreedSlotsReport } from "./freedSlots/useFreedSlotsReport";
-import { FreedSlotRow } from "./freedSlots/FreedSlotRow";
+import { type FreedSlot, formatDuration, formatMoment } from "./freedSlots/types";
+import { FreedSlotCandidateDispatcher } from "./freedSlots/FreedSlotCandidateDispatcher";
 import { FreedSlotsEmptyState, FreedSlotsErrorNotice } from "./freedSlots/FreedSlotsEmptyOrError";
 
 export const FreedSlotsPanel: React.FC = () => {
@@ -14,7 +22,61 @@ export const FreedSlotsPanel: React.FC = () => {
 		setCalled((prev) => new Set(prev).add(key));
 	};
 
-	if (report !== null && (report?.slots ?? []).length === 0 && !error) {
+	const slots = report?.slots ?? [];
+
+	const columns = useMemo<readonly DenteVirtualColumn<FreedSlot>[]>(
+		() => [
+			{
+				key: "when",
+				header: "Когда",
+				render: (slot) => (
+					<div className="whitespace-nowrap">
+						<div className="font-semibold text-[var(--ink)]">{formatMoment(slot.startsAt)}</div>
+						<div className="text-xs text-[var(--ink-muted)]">
+							{formatDuration(slot.startsAt, slot.endsAt)}
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "doctor",
+				header: "Врач",
+				render: (slot) => (
+					<span className="truncate block max-w-[180px]" title={slot.doctorName ?? "врач не указан"}>
+						{slot.doctorName ?? "врач не указан"}
+					</span>
+				),
+			},
+			{
+				key: "reason",
+				header: "Почему освободилось",
+				render: (slot) => (
+					<DenteBadge tone={slot.status === "no_show" ? "danger" : "warning"}>
+						{slot.freedBecause}
+					</DenteBadge>
+				),
+			},
+			{
+				key: "dispatch",
+				header: "Кому предложить",
+				render: (slot) => (
+					<FreedSlotCandidateDispatcher
+						slot={slot}
+						isOpen={openSlot === slot.appointmentId}
+						onToggleOpen={() =>
+							setOpenSlot((curr) => (curr === slot.appointmentId ? null : slot.appointmentId))
+						}
+						called={called}
+						onMarkCalled={handleMarkCalled}
+						onSelectPatientId={appLogic?.setSelectedPatientId}
+					/>
+				),
+			},
+		],
+		[appLogic?.setSelectedPatientId, called, openSlot],
+	);
+
+	if (report !== null && slots.length === 0 && !error) {
 		return <FreedSlotsEmptyState />;
 	}
 
@@ -23,9 +85,9 @@ export const FreedSlotsPanel: React.FC = () => {
 			<div className="panel-heading">
 				<h2>Освободившиеся окна</h2>
 				{report ? (
-					<span className={`status-pill ${(report?.slots ?? []).length > 0 ? "status-arrived" : "status-planned"}`}>
-						{(report?.slots ?? []).length}
-					</span>
+					<DenteBadge tone={slots.length > 0 ? "success" : "info"}>
+						{slots.length}
+					</DenteBadge>
 				) : null}
 			</div>
 
@@ -40,32 +102,51 @@ export const FreedSlotsPanel: React.FC = () => {
 
 			{report ? (
 				<>
-					<div className="ops-table-wrap">
-						<table className="ops-table">
-							<caption className="sr-only">Окна, освободившиеся после отмены или неявки</caption>
-							<thead>
-								<tr>
-									<th scope="col">Когда</th>
-									<th scope="col">Врач</th>
-									<th scope="col">Почему освободилось</th>
-									<th scope="col">Кому предложить</th>
-								</tr>
-							</thead>
-							<tbody>
-								{(report?.slots ?? []).map((slot) => (
-									<FreedSlotRow
-										key={slot.appointmentId}
+					<DenteVirtualTable
+						rows={slots}
+						columns={columns}
+						getRowKey={(slot) => slot.appointmentId}
+						rowHeightPx={104}
+						containerHeightPx={460}
+						ariaLabel="Окна, освободившиеся после отмены или неявки"
+						emptyState={
+							<DenteEmptyState
+								icon={<CalendarPlus className="w-8 h-8" />}
+								title="Освободившихся окон нет"
+							/>
+						}
+						renderMobileCard={(slot) => (
+							<div className="space-y-2">
+								<div className="flex items-start justify-between gap-2">
+									<div className="min-w-0">
+										<div className="font-semibold text-sm text-[var(--ink)]">
+											{formatMoment(slot.startsAt)}
+										</div>
+										<div className="text-xs text-[var(--ink-muted)]">
+											{formatDuration(slot.startsAt, slot.endsAt)} · {slot.doctorName ?? "врач не указан"}
+										</div>
+									</div>
+									<DenteBadge tone={slot.status === "no_show" ? "danger" : "warning"}>
+										{slot.freedBecause}
+									</DenteBadge>
+								</div>
+								<div className="pt-1.5 border-t border-[var(--line)]">
+									<FreedSlotCandidateDispatcher
 										slot={slot}
 										isOpen={openSlot === slot.appointmentId}
-										onToggleOpen={() => setOpenSlot((curr) => (curr === slot.appointmentId ? null : slot.appointmentId))}
+										onToggleOpen={() =>
+											setOpenSlot((curr) =>
+												curr === slot.appointmentId ? null : slot.appointmentId,
+											)
+										}
 										called={called}
 										onMarkCalled={handleMarkCalled}
 										onSelectPatientId={appLogic?.setSelectedPatientId}
 									/>
-								))}
-							</tbody>
-						</table>
-					</div>
+								</div>
+							</div>
+						)}
+					/>
 					<p className="ops-hint">{report.note}</p>
 				</>
 			) : null}

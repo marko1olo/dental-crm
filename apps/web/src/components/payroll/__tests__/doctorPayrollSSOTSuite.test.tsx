@@ -219,7 +219,7 @@ describe("SSOT Suite: Doctor Payroll, Motivation Schemes & Chair Rental", () => 
 				const ctaTag = html.match(/<button[^>]*data-testid="payroll-studio-primary-cta"[^>]*>/);
 				assert.ok(ctaTag, "Primary CTA button must be rendered");
 				assert.ok(ctaTag[0].includes("bg-[var(--primary)]"), "Primary CTA must use var(--primary)");
-				assert.equal(/\bdisabled\b/.test(ctaTag[0]), false, "Primary CTA must never be disabled even with empty orders");
+				assert.equal(/\sdisabled(?==|[\s>])/.test(ctaTag[0]), false, "Primary CTA must never be disabled even with empty orders");
 			} finally {
 				(globalThis as { document?: unknown }).document = prevDoc;
 			}

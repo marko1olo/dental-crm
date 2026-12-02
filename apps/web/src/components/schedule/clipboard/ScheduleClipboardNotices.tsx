@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface ScheduleClipboardNoticesProps {
 	error: string | null;
@@ -22,16 +23,17 @@ export const ScheduleClipboardNotices: React.FC<ScheduleClipboardNoticesProps> =
 					Пока список не открылся, переносите записи кнопкой «Повторить» на
 					карточке или создайте приём формой выше.
 				</p>
-				<button
-					className="secondary-button pointer-coarse:min-h-[44px]"
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					loading={loading}
+					clinicalAutonomy
 					onClick={() => {
 						if (!loading) onRetry();
 					}}
-					aria-busy={loading || undefined}
 				>
 					{loading ? "Загружаю…" : "Попробовать снова"}
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}

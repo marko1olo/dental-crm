@@ -7,6 +7,7 @@ import React from "react";
 import { CuratorCardActionsMenu } from "./curatorModules/CuratorCardActionsMenu";
 import { CuratorCardAttentionBadges } from "./curatorModules/CuratorCardAttentionBadges";
 import { CuratorCardFinancials } from "./curatorModules/CuratorCardFinancials";
+import { DenteButton } from "../ui";
 
 export interface CuratorQueueCardProps {
 	readonly item: CuratorPatientQueueItem;
@@ -71,21 +72,36 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 			<div className="curator-patient-actions">
 				{stageDef?.nextStage ? (
 					<>
-						<button type="button" onClick={() => onAdvanceStage(item)} className="curator-action-btn curator-action-primary">
-							<CheckCircle2 className="w-4 h-4" />
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => onAdvanceStage(item)}
+							clinicalAutonomy
+							leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
+						>
 							{stageDef.targetActionLabel}
-						</button>
-						<button type="button" onClick={() => onOpenPatientPlan?.(item.patientId, item.treatmentPlanId)} className="curator-action-btn curator-action-secondary">
-							<Layers className="w-4 h-4" />
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => onOpenPatientPlan?.(item.patientId, item.treatmentPlanId)}
+							clinicalAutonomy
+							leftIcon={<Layers className="w-4 h-4" />}
+						>
 							Смета и 3 тарифа
-						</button>
+						</DenteButton>
 					</>
 				) : (
 					<>
-						<button type="button" onClick={() => onOpenPatientPlan?.(item.patientId, item.treatmentPlanId)} className="curator-action-btn curator-action-primary">
-							<Layers className="w-4 h-4" />
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => onOpenPatientPlan?.(item.patientId, item.treatmentPlanId)}
+							clinicalAutonomy
+							leftIcon={<Layers className="w-4 h-4" />}
+						>
 							Смета и 3 тарифа
-						</button>
+						</DenteButton>
 						{item.patientPhone && (
 							<a href={`tel:${item.patientPhone}`} className="curator-action-btn curator-action-secondary" style={{ textDecoration: "none" }}>
 								<Phone className="w-4 h-4" />

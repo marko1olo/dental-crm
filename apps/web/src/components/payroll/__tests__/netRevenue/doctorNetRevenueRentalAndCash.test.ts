@@ -92,6 +92,6 @@ describe("Doctor Net Revenue: Cashbox Discipline & Rental (Mandates 8e, 8n)", ()
 		);
 		assert.ok(openHtml.includes('data-testid="payroll-studio-primary-cta"'), "Primary CTA must be rendered");
 		assert.ok(openHtml.includes("Клиника Тест"), "Clinic name must be rendered inside modal");
-		assert.equal(openHtml.match(/<button[^>]*\bdisabled\b[^>]*>/gi), null, "Buttons inside payroll modal must never be disabled");
+		assert.equal(openHtml.match(/<button[^>]*\sdisabled(?==|[\s>])[^>]*>/gi), null, "Buttons inside payroll modal must never be disabled");
 	});
 });

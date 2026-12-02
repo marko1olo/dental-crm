@@ -1,5 +1,6 @@
 import React from "react";
 import { UserCheck } from "lucide-react";
+import { DenteSelect } from "../../ui";
 
 export interface CuratorOption {
 	readonly id: string;
@@ -18,6 +19,14 @@ export const CuratorHeader: React.FC<CuratorHeaderProps> = ({
 	selectedCuratorId,
 	onSelectCuratorId,
 }) => {
+	const options = [
+		{ value: "all", label: "Все кураторы клиники" },
+		...staffCurators.map((c) => ({
+			value: c.id,
+			label: c.fullName || c.name || "Без имени",
+		})),
+	];
+
 	return (
 		<div className="curator-dashboard-header">
 			<div className="curator-header-title-group">
@@ -33,25 +42,14 @@ export const CuratorHeader: React.FC<CuratorHeaderProps> = ({
 			</div>
 
 			<div className="curator-header-controls">
-				<label
-					htmlFor="curator-select"
-					className="text-[13px] font-semibold text-[var(--ink-muted)]"
-				>
-					Куратор:
-				</label>
-				<select
-					id="curator-select"
+				<span className="text-[13px] font-semibold text-[var(--ink-muted)]">Куратор:</span>
+				<DenteSelect
 					value={selectedCuratorId}
-					onChange={(e) => onSelectCuratorId(e.target.value)}
-					className="curator-select-input"
-				>
-					<option value="all">Все кураторы клиники</option>
-					{staffCurators.map((c) => (
-						<option key={c.id} value={c.id}>
-							{c.fullName || c.name}
-						</option>
-					))}
-				</select>
+					onChange={onSelectCuratorId}
+					options={options}
+					ariaLabel="Фильтр по куратору"
+					className="min-w-[200px]"
+				/>
 			</div>
 		</div>
 	);

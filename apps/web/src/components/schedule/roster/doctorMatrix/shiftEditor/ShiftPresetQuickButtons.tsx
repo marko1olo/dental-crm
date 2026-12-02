@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Building, Calendar as CalendarIcon, Moon, Sun, Trash2 } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 import type { DoctorChairRosterTemplateId } from "../../doctorShiftRosterPresets";
 import { SHIFT_PRESETS, WEEKLY_TEMPLATES } from "./shiftPresetsData";
 import type { ShiftPresetType } from "./shiftEditorTypes";
@@ -38,22 +39,23 @@ export const ShiftPresetQuickButtons: React.FC<ShiftPresetQuickButtonsProps> = (
 			<div className="shift-editor-section-title">Быстрые шаблоны смен</div>
 			<div className="shift-editor-presets-grid">
 				{SHIFT_PRESETS.map((preset) => (
-					<button
+					<DenteButton
 						key={preset.id}
-						type="button"
+						variant="secondary"
+						size="md"
 						data-testid={preset.testId}
-						className="roster-btn roster-btn-secondary shift-editor-preset-btn"
+						className="justify-start text-left h-auto py-2"
 						onClick={() => onApplyPreset(preset.id)}
 						style={{ minHeight: "44px" }}
+						leftIcon={renderIcon(preset.icon, preset.color)}
 					>
-						{renderIcon(preset.icon, preset.color)}
-						<div>
-							<div>{preset.title}</div>
-							<div className="text-[11px] font-normal text-[var(--muted,#64748b)]">
+						<span className="flex flex-col items-start text-left">
+							<span>{preset.title}</span>
+							<span className="text-[11px] font-normal text-[var(--ink-muted)]">
 								{preset.subtitle}
-							</div>
-						</div>
-					</button>
+							</span>
+						</span>
+					</DenteButton>
 				))}
 			</div>
 
@@ -62,22 +64,23 @@ export const ShiftPresetQuickButtons: React.FC<ShiftPresetQuickButtonsProps> = (
 			</div>
 			<div className="shift-editor-presets-grid">
 				{WEEKLY_TEMPLATES.map((tmpl) => (
-					<button
+					<DenteButton
 						key={tmpl.id}
-						type="button"
+						variant="secondary"
+						size="md"
 						data-testid={tmpl.testId}
-						className={`roster-btn roster-btn-secondary shift-editor-preset-btn ${tmpl.fullWidth ? "shift-editor-preset-btn-full" : ""}`}
+						className={`justify-start text-left h-auto py-2 ${tmpl.fullWidth ? "shift-editor-preset-btn-full" : ""}`}
 						onClick={() => onApplyWeeklyTemplate(tmpl.id)}
 						style={{ minHeight: "44px" }}
+						leftIcon={renderIcon(tmpl.icon, tmpl.color)}
 					>
-						{renderIcon(tmpl.icon, tmpl.color)}
-						<div>
-							<div>{tmpl.title}</div>
-							<div className="text-[11px] font-normal text-[var(--muted,#64748b)]">
+						<span className="flex flex-col items-start text-left">
+							<span>{tmpl.title}</span>
+							<span className="text-[11px] font-normal text-[var(--ink-muted)]">
 								{tmpl.subtitle}
-							</div>
-						</div>
-					</button>
+							</span>
+						</span>
+					</DenteButton>
 				))}
 			</div>
 		</div>

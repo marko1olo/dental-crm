@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { showToast } from "../../GlobalToast";
 import { WaitlistMatchesBlock } from "../waitlist/WaitlistMatchesBlock";
 import { type FreedSlot, calledKey } from "./types";
@@ -27,13 +28,13 @@ export const FreedSlotCandidateDispatcher: React.FC<Props> = ({
 					. Окно можно отдать под запись с улицы.
 				</span>
 				{(slot?.candidatesTotal ?? 0) > 0 ? (
-					<button
-						className="link-button h-8 inline-flex items-center text-xs font-semibold cursor-pointer pointer-coarse:min-h-[44px]"
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onToggleOpen}
 					>
 						{isOpen ? "Скрыть полный подбор" : "Полный подбор из очереди"}
-					</button>
+					</DenteButton>
 				) : null}
 				{isOpen ? (
 					<div style={{ marginTop: 8 }}>
@@ -58,10 +59,10 @@ export const FreedSlotCandidateDispatcher: React.FC<Props> = ({
 						<Check className="w-3.5 h-3.5 text-emerald-500 inline shrink-0" />
 					</span>
 				) : (
-					<button
-						className="secondary-button h-8 px-2.5 min-h-[32px] text-xs font-semibold inline-flex items-center cursor-pointer pointer-coarse:min-h-[44px]"
-						type="button"
-						disabled={false}
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						clinicalAutonomy
 						onClick={() => {
 							if (!best?.phone) {
 								showToast("У пациента не указан телефон. Открыть карточку для ввода?", "warning");
@@ -72,15 +73,15 @@ export const FreedSlotCandidateDispatcher: React.FC<Props> = ({
 						}}
 					>
 						Позвонил
-					</button>
+					</DenteButton>
 				)}
 			</div>
 			<span className="ops-note block text-xs">{best?.phone ?? "телефон не указан"}</span>
 			{best?.reason && <span className="ops-note block text-xs break-words">{best.reason}</span>}
 			<div className="pt-1">
-				<button
-					className="link-button h-8 inline-flex items-center text-xs font-semibold cursor-pointer pointer-coarse:min-h-[44px]"
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onToggleOpen}
 					data-testid={`freed-slot-expand-${slot.appointmentId}`}
 				>
@@ -91,7 +92,7 @@ export const FreedSlotCandidateDispatcher: React.FC<Props> = ({
 							: (slot?.topMatches ?? []).length > 1
 								? `Ещё ${(slot?.topMatches ?? []).length - 1} и полный подбор`
 								: "Полный подбор"}
-				</button>
+				</DenteButton>
 			</div>
 			{isOpen ? (
 				<div style={{ marginTop: 8 }} data-testid="freed-slot-full-matches">

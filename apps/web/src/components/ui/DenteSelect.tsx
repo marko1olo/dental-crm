@@ -20,6 +20,7 @@ export interface DenteSelectProps {
 	readonly error?: string | undefined;
 	readonly disabled?: boolean | undefined;
 	readonly id?: string | undefined;
+	readonly testId?: string | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
 }
@@ -45,6 +46,7 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 	error,
 	disabled = false,
 	id: externalId,
+	testId,
 	ariaLabel,
 	className = "",
 }) => {
@@ -263,6 +265,7 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 			<button
 				ref={triggerRef}
 				id={triggerId}
+				data-testid={testId}
 				type="button"
 				disabled={disabled}
 				aria-label={!label ? ariaLabel || placeholder : undefined}

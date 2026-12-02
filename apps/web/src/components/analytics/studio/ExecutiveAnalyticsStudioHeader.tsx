@@ -12,6 +12,7 @@ import {
 	ANALYTICS_PERIOD_OPTIONS,
 	type AnalyticsPeriod,
 } from "../analyticsCatalogData";
+import { DenteButton, DenteSegmented } from "../../ui";
 
 export interface ExecutiveAnalyticsStudioHeaderProps {
 	readonly titleId: string;
@@ -52,69 +53,42 @@ export const ExecutiveAnalyticsStudioHeader: React.FC<ExecutiveAnalyticsStudioHe
 				</div>
 
 				<div className="flex items-center gap-2 shrink-0">
-					{/* Переключатель периода для десктопа (sm+) */}
-					<div
-						className="hidden sm:inline-flex studio-period-pill-group"
-						role="tablist"
-						aria-label="Выбор периода аналитики"
-					>
-						{ANALYTICS_PERIOD_OPTIONS.map((opt) => {
-							const isActive = period === opt.key;
-							return (
-								<button
-									key={opt.key}
-									type="button"
-									role="tab"
-									aria-selected={isActive}
-									onClick={() => onPeriodChange(opt.key)}
-									className={`studio-period-pill ${isActive ? "is-active" : ""}`}
-								>
-									<span>{opt.label}</span>
-								</button>
-							);
-						})}
-					</div>
+					<DenteSegmented
+						options={ANALYTICS_PERIOD_OPTIONS.map((opt) => ({
+							value: opt.key,
+							label: opt.label,
+						}))}
+						value={period}
+						onChange={onPeriodChange}
+						size="sm"
+						ariaLabel="Выбор периода аналитики"
+						className="hidden sm:inline-flex"
+					/>
 
-					{/* Кнопка закрытия (сенсорный минимум >= 44x44px на мобильном по Apple HIG) */}
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-0 border border-[var(--line)] bg-[var(--paper)]"
 						aria-label="Закрыть аналитику"
 						data-testid="studio-modal-close-btn"
-					>
-						<X className="w-4 h-4" />
-					</button>
+						leftIcon={<X className="w-4 h-4" />}
+					/>
 				</div>
 			</header>
 
-			{/* Полоса периодов для мобильных устройств (sm:hidden) */}
 			<div className="sm:hidden px-3 pt-3">
-				<div
-					className="grid grid-cols-6 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-0.5"
-					role="tablist"
-					aria-label="Выбор периода аналитики"
-				>
-					{ANALYTICS_PERIOD_OPTIONS.map((opt) => {
-						const isActive = period === opt.key;
-						return (
-							<button
-								key={opt.key}
-								type="button"
-								role="tab"
-								aria-selected={isActive}
-								onClick={() => onPeriodChange(opt.key)}
-								className={`min-h-[44px] h-11 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center justify-center px-1 ${
-									isActive
-										? "bg-[var(--paper)] text-[var(--ink)] font-bold shadow-xs"
-										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								{opt.shortLabel}
-							</button>
-						);
-					})}
-				</div>
+				<DenteSegmented
+					options={ANALYTICS_PERIOD_OPTIONS.map((opt) => ({
+						value: opt.key,
+						label: opt.shortLabel,
+					}))}
+					value={period}
+					onChange={onPeriodChange}
+					size="sm"
+					fullWidth
+					ariaLabel="Выбор периода аналитики"
+				/>
 			</div>
 		</>
 	);

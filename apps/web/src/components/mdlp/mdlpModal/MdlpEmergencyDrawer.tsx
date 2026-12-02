@@ -1,5 +1,6 @@
 import type React from "react";
 import { ShieldCheck } from "lucide-react";
+import { DenteBadge, DenteButton } from "../../ui";
 import {
 	type EMERGENCY_DISPENSE_PRESETS,
 	getEmergencyDispensePresets,
@@ -25,17 +26,17 @@ export const MdlpEmergencyDrawer: React.FC<MdlpEmergencyDrawerProps> = ({
 			</div>
 			<div className="mdlp-emergency-pills-row">
 				{presets.map((preset) => (
-					<button
+					<DenteButton
 						key={preset.label}
-						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onEmergencyDispense(preset)}
-						className="mdlp-emergency-pill"
 						data-testid={`emergency-dispense-${preset.shortName.replace(/[^a-zA-Z0-9а-яА-Я]/g, "_")}`}
 						title={`Немедленно выдать врачу: ${preset.label}`}
 					>
-						<span className="mdlp-emergency-pill-tag">{preset.badge}</span>
-						<span>+ {preset.shortName}</span>
-					</button>
+						<DenteBadge tone="neutral">{preset.badge}</DenteBadge>
+						<span className="ml-1.5">+ {preset.shortName}</span>
+					</DenteButton>
 				))}
 			</div>
 		</div>

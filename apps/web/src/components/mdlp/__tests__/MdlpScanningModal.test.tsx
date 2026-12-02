@@ -58,7 +58,7 @@ describe("MDLP / Chestny Znak Scanning Modal (Mandate 8e & Demo Isolation Invari
 		assert.ok(html.includes("Вывести из оборота"));
 		assert.ok(html.includes("toggle-emergency-scanner-bypass-btn"));
 		assert.ok(html.includes("mdlp-deferred-disposal-btn"));
-		assert.strictEqual(html.includes("disabled"), false);
+		assert.strictEqual(/\sdisabled(?==|[\s>])/.test(html), false);
 		assert.ok(SAMPLE_BARCODES.length >= 5);
 	});
 

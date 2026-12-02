@@ -16,6 +16,26 @@ export interface UseFinanceTransactionsDataParams {
 	readonly clinicalRuleSummary: Dashboard["clinicalRuleSummary"];
 }
 
+function readOptionalString(record: object, key: string): string | undefined {
+	const value: unknown = Reflect.get(record, key);
+	return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+function readOptionalNumber(record: object, key: string): number | undefined {
+	const value: unknown = Reflect.get(record, key);
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function resolveTaxCode(
+	record: object,
+	serviceName: string,
+): "1" | "2" {
+	const explicit = readOptionalString(record, "taxDeductionCode") ?? readOptionalString(record, "taxCode");
+	if (explicit === "2") return "2";
+	if (explicit === "1") return "1";
+	return resolveTaxDeductionCategoryShared(serviceName) === "2" ? "2" : "1";
+}
+
 /**
  * useFinanceTransactionsData — Агрегация данных транзакций, планов лечения и налоговых вычетов.
  */
@@ -30,28 +50,30 @@ export function useFinanceTransactionsData(params: UseFinanceTransactionsDataPar
 
 	const taxDeductionPayments: TaxDeductionPayment[] = useMemo(() => {
 		return (activePayments ?? []).map((p) => {
-			const ext = p as Payment & {
-				fiscalFd?: string | undefined;
-				fiscalFpd?: string | undefined;
-				serviceName?: string | undefined;
-				description?: string | undefined;
-				amountKopecks?: number | undefined;
-				taxDeductionCode?: string | null | undefined;
-				taxCode?: string | null | undefined;
-			};
+			const fiscalFd = readOptionalString(p, "fiscalFd");
+			const fiscalFpd = readOptionalString(p, "fiscalFpd");
+			const fiscalReceipt = readOptionalString(p, "fiscalReceiptNumber");
+			const serviceName =
+				readOptionalString(p, "serviceName") ??
+				readOptionalString(p, "description") ??
+				"Медицинские стоматологические услуги";
+			const amountKopecks = readOptionalNumber(p, "amountKopecks");
+			const rawAmountRub = readOptionalNumber(p, "amountRub");
+			const amountRubRaw =
+				rawAmountRub !== undefined
+					? rawAmountRub
+					: amountKopecks !== undefined
+						? kopecksToRubles(amountKopecks)
+						: 0;
 			return {
-				id: ext.id,
-				receiptNumber: ext.fiscalReceiptNumber || (ext.id ? String(ext.id).slice(0, 8) : ""),
-				fiscalDocumentNumber: ext.fiscalFd || ext.fiscalReceiptNumber || "",
-				fiscalSign: ext.fiscalFpd || "",
-				serviceName: ext.serviceName || ext.description || "Медицинские стоматологические услуги",
-				dateIso: ext.paidAt || ext.createdAt || new Date().toISOString(),
-				amountRub: Number(ext.amountRub ?? (ext.amountKopecks ? kopecksToRubles(ext.amountKopecks) : 0)),
-				taxCode: (ext.taxDeductionCode === "2" || ext.taxCode === "2"
-					? "2"
-					: ext.taxDeductionCode === "1" || ext.taxCode === "1"
-						? "1"
-						: resolveTaxDeductionCategoryShared(ext.serviceName || ext.description || "")) as "1" | "2",
+				id: p.id,
+				receiptNumber: fiscalReceipt || (p.id ? String(p.id).slice(0, 8) : ""),
+				fiscalDocumentNumber: fiscalFd || fiscalReceipt || "",
+				fiscalSign: fiscalFpd || "",
+				serviceName,
+				dateIso: p.paidAt || p.createdAt || new Date().toISOString(),
+				amountRub: Number(amountRubRaw),
+				taxCode: resolveTaxCode(p, serviceName),
 			};
 		});
 	}, [activePayments]);

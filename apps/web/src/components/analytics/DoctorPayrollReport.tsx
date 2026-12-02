@@ -2,36 +2,23 @@
  * apps/web/src/components/analytics/DoctorPayrollReport.tsx
  *
  * Расчетная ведомость начисления заработной платы врачам и ассистентам (SSOT).
- * ФОРМУЛА NET REVENUE:
- * 1. Оказано услуг (руб.) — валовая выручка по приёмам врача
- * 2. Списано материалов техкарт (руб.) — себестоимость расходников
- * 3. Зуботехническая лаборатория ЗТЛ (руб.) — себестоимость ортопедических конструкций
- * 4. Чистая выручка (Net Revenue) = Оказано услуг - Списано материалов - ЗТЛ
- * 5. Процентная ставка врача (%) — индивидуальный процент комиссии
- * 6. Итого к выплате (руб.) = Чистая выручка * (Ставка / 100)
- *
- * ВСЕ РАСЧЁТЫ В ЦЕЛОЧИСЛЕННЫХ КОПЕЙКАХ БЕЗ FLOAT-ОШИБОК (МАНДАТ 8wy).
- * КНОПКИ НИКОГДА НЕ DISABLED (МАНДАТ 8e).
- * ДЕКОМПОЗИРОВАН В SWEET SPOT 200–260 СТРОК (МАНДАТ 8b).
+ * Целочисленные копейки без float-ошибок (Мандат 8wy), кнопки никогда не disabled (8e).
  */
 
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Calculator, Download, Printer, RefreshCw } from "lucide-react";
+import { z } from "zod";
 import {
-	Calculator,
-	Download,
-	Printer,
-	RefreshCw,
-} from "lucide-react";
-import {
-	formatKopecksToRub,
 	rublesToKopecks,
 	type CashAdvanceAllocationPolicy,
 	type IdentSalaryModel,
 } from "@dental/shared";
+import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import type { DoctorPayrollStudioModalProps } from "../payroll/DoctorPayrollStudioModal";
+import { DenteButton, DenteCard, DenteMoney, DenteSegmented } from "../ui";
 import { AssistantPayrollTable } from "./AssistantPayrollTable";
 import {
 	type AssistantPayrollItem,
@@ -39,18 +26,13 @@ import {
 	type DoctorPayrollTotals,
 	exportAssistantPayrollToCsv,
 	exportDoctorPayrollToCsv,
-	formatRub,
 	PERIOD_LABELS,
 	payoutMonthCalendarBounds,
 	requestDoctorPayouts,
 } from "./doctorPayrollExportUtils";
 import { DoctorPayrollTable } from "./DoctorPayrollTable";
 
-export type {
-	DoctorPayrollItem,
-	DoctorPayrollTotals,
-	AssistantPayrollItem,
-};
+export type { DoctorPayrollItem, DoctorPayrollTotals, AssistantPayrollItem };
 export { payoutMonthCalendarBounds, requestDoctorPayouts };
 
 const DoctorPayrollStudioModal = lazy<React.FC<DoctorPayrollStudioModalProps>>(() =>
@@ -59,10 +41,97 @@ const DoctorPayrollStudioModal = lazy<React.FC<DoctorPayrollStudioModalProps>>((
 	})),
 );
 
+const doctorPayrollItemSchema = z.object({
+	doctorId: z.string(),
+	doctorName: z.string(),
+	specialty: z.string(),
+	appointmentsCompleted: z.number(),
+	servicesRenderedRub: z.number(),
+	servicesRenderedKopecks: z.number().optional().transform((v, ctx) => v ?? 0),
+	materialsCostRub: z.number(),
+	materialsCostKopecks: z.number().optional().transform((v) => v ?? 0),
+	labCostRub: z.number().optional().transform((v) => v ?? 0),
+	labCostKopecks: z.number().optional().transform((v) => v ?? 0),
+	netRevenueRub: z.number(),
+	netRevenueKopecks: z.number().optional().transform((v) => v ?? 0),
+	commissionPercent: z.number(),
+	payoutModel: z.enum(["percentage", "chair_rental"]).optional(),
+	priorDebtCarryOverKop: z.number().optional(),
+	priorDebtDeductedKopecks: z.number().optional(),
+	negativeCarryOverKopecks: z.number().optional(),
+	payoutRub: z.number(),
+	payoutKopecks: z.number().optional().transform((v) => v ?? 0),
+});
+
+const assistantPayrollItemSchema = z.object({
+	assistantId: z.string(),
+	assistantName: z.string(),
+	role: z.string().optional().transform((v) => v ?? "Ассистент"),
+	appointmentsAssisted: z.number(),
+	shiftsCount: z.number(),
+	hoursWorked: z.number(),
+	radiographCount: z.number().optional().transform((v) => v ?? 0),
+	surgeryCount: z.number().optional().transform((v) => v ?? 0),
+	baseShiftPayoutRub: z.number().optional().transform((v) => v ?? 0),
+	baseShiftPayoutKopecks: z.number().optional().transform((v) => v ?? 0),
+	radiographPayoutRub: z.number().optional().transform((v) => v ?? 0),
+	radiographPayoutKopecks: z.number().optional().transform((v) => v ?? 0),
+	surgeryPayoutRub: z.number().optional().transform((v) => v ?? 0),
+	surgeryPayoutKopecks: z.number().optional().transform((v) => v ?? 0),
+	grossPayoutRub: z.number().optional().transform((v) => v ?? 0),
+	grossPayoutKopecks: z.number().optional().transform((v) => v ?? 0),
+	ndflTaxRub: z.number(),
+	ndflTaxKopecks: z.number().optional().transform((v) => v ?? 0),
+	payoutRub: z.number().optional().transform((v) => v ?? 0),
+	payoutKopecks: z.number().optional().transform((v) => v ?? 0),
+});
+
+const doctorPayrollTotalsSchema = z.object({
+	totalAppointmentsCompleted: z.number(),
+	totalServicesRenderedRub: z.number(),
+	totalServicesRenderedKopecks: z.number().optional().transform((v) => v ?? 0),
+	totalMaterialsCostRub: z.number(),
+	totalMaterialsCostKopecks: z.number().optional().transform((v) => v ?? 0),
+	totalLabCostRub: z.number(),
+	totalLabCostKopecks: z.number().optional().transform((v) => v ?? 0),
+	totalNetRevenueRub: z.number(),
+	totalNetRevenueKopecks: z.number().optional().transform((v) => v ?? 0),
+	totalPayoutRub: z.number(),
+	totalPayoutKopecks: z.number().optional().transform((v) => v ?? 0),
+	totalAssistantPayoutRub: z.number().optional(),
+	totalAssistantPayoutKopecks: z.number().optional(),
+	totalClinicPayrollRub: z.number().optional(),
+	totalClinicPayrollKopecks: z.number().optional(),
+});
+
+const docPayrollResponseSchema = z.object({
+	rows: z.array(doctorPayrollItemSchema).optional(),
+	assistantRows: z.array(assistantPayrollItemSchema).optional(),
+	totals: doctorPayrollTotalsSchema.nullable().optional(),
+});
+
+const asstPayrollResponseSchema = z.object({
+	rows: z.array(assistantPayrollItemSchema).optional(),
+});
+
+const PERIOD_KEYS = ["day", "week", "month", "quarter", "year"] as const;
+
+const IDENT_MODEL_OPTIONS: ReadonlyArray<{ value: IdentSalaryModel; label: string; testId: string }> = [
+	{ value: "gross_before_discount", label: "От прайса", testId: "payroll-report-ident-gross_before_discount" },
+	{ value: "net_proportional_discount", label: "Пропорционально скидке", testId: "payroll-report-ident-net_proportional_discount" },
+	{ value: "net_doctor_bears_discount", label: "Скидка с врача", testId: "payroll-report-ident-net_doctor_bears_discount" },
+];
+
+const ADVANCE_POLICY_OPTIONS: ReadonlyArray<{ value: CashAdvanceAllocationPolicy; label: string; testId: string }> = [
+	{ value: "clinic_first", label: "Сначала клиника", testId: "payroll-report-advance-clinic_first" },
+	{ value: "doctor_first", label: "Сначала врач", testId: "payroll-report-advance-doctor_first" },
+	{ value: "proportional", label: "Пропорционально", testId: "payroll-report-advance-proportional" },
+];
+
 export interface DoctorPayrollReportProps {
-	readonly period?: string;
-	readonly onPeriodChange?: (period: string) => void;
-	readonly onPrint?: () => void;
+	readonly period?: string | undefined;
+	readonly onPeriodChange?: ((period: string) => void) | undefined;
+	readonly onPrint?: (() => void) | undefined;
 }
 
 export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
@@ -89,415 +158,442 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 		[onPeriodChange],
 	);
 
-	const fetchPayroll = useCallback(async (
-		p: string,
-		salaryModel: IdentSalaryModel = identSalaryModel,
-		advancePolicy: CashAdvanceAllocationPolicy = cashAdvancePolicy,
-	) => {
-		fetchAbortRef.current?.abort();
-		const controller = new AbortController();
-		fetchAbortRef.current = controller;
-		setLoading(true);
-		try {
-			const docQuery = new URLSearchParams({
-				period: p,
-				identSalaryModel: salaryModel,
-				cashAdvancePolicy: advancePolicy,
-			});
-			const [docRes, asstRes] = await Promise.allSettled([
-				fetch(`/api/reports/doctor-payroll?${docQuery.toString()}`, {
-					headers: denteClinicalReadHeaders(),
-					signal: controller.signal,
-				}),
-				fetch(`/api/reports/assistant-payroll?period=${encodeURIComponent(p)}`, {
-					headers: denteClinicalReadHeaders(),
-					signal: controller.signal,
-				}),
-			]);
+	const fetchPayroll = useCallback(
+		async (
+			p: string,
+			salaryModel: IdentSalaryModel = identSalaryModel,
+			advancePolicy: CashAdvanceAllocationPolicy = cashAdvancePolicy,
+		) => {
+			fetchAbortRef.current?.abort();
+			const controller = new AbortController();
+			fetchAbortRef.current = controller;
+			setLoading(true);
+			try {
+				const docQuery = new URLSearchParams({
+					period: p,
+					identSalaryModel: salaryModel,
+					cashAdvancePolicy: advancePolicy,
+				});
+				const [docRes, asstRes] = await Promise.allSettled([
+					fetch(`/api/reports/doctor-payroll?${docQuery.toString()}`, {
+						headers: denteClinicalReadHeaders(),
+						signal: controller.signal,
+					}),
+					fetch(`/api/reports/assistant-payroll?period=${encodeURIComponent(p)}`, {
+						headers: denteClinicalReadHeaders(),
+						signal: controller.signal,
+					}),
+				]);
 
-			if (controller.signal.aborted) return;
+				if (controller.signal.aborted) return;
 
-			interface DocPayrollApiResponse {
-				rows?: DoctorPayrollItem[] | undefined;
-				assistantRows?: AssistantPayrollItem[] | undefined;
-				totals?: DoctorPayrollTotals | null | undefined;
-			}
-			interface AsstPayrollApiResponse {
-				rows?: AssistantPayrollItem[] | undefined;
-			}
-			let docData: DocPayrollApiResponse | null = null;
-			let asstData: AsstPayrollApiResponse | null = null;
-			let hasFetchError = false;
+				let docData: z.infer<typeof docPayrollResponseSchema> | null = null;
+				let asstData: z.infer<typeof asstPayrollResponseSchema> | null = null;
+				let hasFetchError = false;
 
-			if (docRes.status === "fulfilled" && docRes.value.ok) {
-				const rawDoc = await docRes.value.json();
-				docData = (rawDoc?.data ?? rawDoc) as DocPayrollApiResponse;
-			} else {
-				hasFetchError = true;
-				clientLogger.warn(
-					"Failed to fetch doctor payroll report",
-					docRes.status === "rejected" ? docRes.reason : { status: docRes.value.status },
-					{ module: "DoctorPayrollReport" },
-				);
-			}
-			if (asstRes.status === "fulfilled" && asstRes.value.ok) {
-				const rawAsst = await asstRes.value.json();
-				asstData = (rawAsst?.data ?? rawAsst) as AsstPayrollApiResponse;
-			} else {
-				hasFetchError = true;
-				clientLogger.warn(
-					"Failed to fetch assistant payroll report",
-					asstRes.status === "rejected" ? asstRes.reason : { status: asstRes.value.status },
-					{ module: "DoctorPayrollReport" },
-				);
-			}
+				if (docRes.status === "fulfilled" && docRes.value.ok) {
+					docData = await parseJsonEnvelope(
+						docRes.value,
+						docPayrollResponseSchema,
+						"Ошибка чтения ведомости врачей",
+					);
+				} else {
+					hasFetchError = true;
+					clientLogger.warn(
+						"Failed to fetch doctor payroll report",
+						docRes.status === "rejected" ? docRes.reason : { status: docRes.value.status },
+						{ module: "DoctorPayrollReport" },
+					);
+				}
 
-			if (hasFetchError) {
+				if (asstRes.status === "fulfilled" && asstRes.value.ok) {
+					asstData = await parseJsonEnvelope(
+						asstRes.value,
+						asstPayrollResponseSchema,
+						"Ошибка чтения ведомости ассистентов",
+					);
+				} else {
+					hasFetchError = true;
+					clientLogger.warn(
+						"Failed to fetch assistant payroll report",
+						asstRes.status === "rejected" ? asstRes.reason : { status: asstRes.value.status },
+						{ module: "DoctorPayrollReport" },
+					);
+				}
+
+				if (hasFetchError) {
+					showToast("Не удалось загрузить данные ведомости", "error");
+				}
+
+				if (docData || asstData) {
+					const nextDocRows: DoctorPayrollItem[] = (docData?.rows ?? []).map((item) => ({
+						...item,
+						servicesRenderedKopecks:
+							item.servicesRenderedKopecks || rublesToKopecks(item.servicesRenderedRub),
+						materialsCostKopecks:
+							item.materialsCostKopecks || rublesToKopecks(item.materialsCostRub),
+						labCostKopecks: item.labCostKopecks || rublesToKopecks(item.labCostRub),
+						netRevenueKopecks:
+							item.netRevenueKopecks || rublesToKopecks(item.netRevenueRub),
+						payoutKopecks: item.payoutKopecks || rublesToKopecks(item.payoutRub),
+					}));
+					const nextAsstRows: AssistantPayrollItem[] = (
+						asstData?.rows ??
+						docData?.assistantRows ??
+						[]
+					).map((item) => ({
+						...item,
+						baseShiftPayoutKopecks:
+							item.baseShiftPayoutKopecks || rublesToKopecks(item.baseShiftPayoutRub),
+						radiographPayoutKopecks:
+							item.radiographPayoutKopecks || rublesToKopecks(item.radiographPayoutRub),
+						surgeryPayoutKopecks:
+							item.surgeryPayoutKopecks || rublesToKopecks(item.surgeryPayoutRub),
+						grossPayoutKopecks:
+							item.grossPayoutKopecks || rublesToKopecks(item.grossPayoutRub),
+						ndflTaxKopecks: item.ndflTaxKopecks || rublesToKopecks(item.ndflTaxRub),
+						payoutKopecks: item.payoutKopecks || rublesToKopecks(item.payoutRub),
+					}));
+					setRows(nextDocRows);
+					setAssistantRows(nextAsstRows);
+					setTotals(
+						docData?.totals
+							? {
+									...docData.totals,
+									totalServicesRenderedKopecks:
+										docData.totals.totalServicesRenderedKopecks ||
+										rublesToKopecks(docData.totals.totalServicesRenderedRub),
+									totalMaterialsCostKopecks:
+										docData.totals.totalMaterialsCostKopecks ||
+										rublesToKopecks(docData.totals.totalMaterialsCostRub),
+									totalLabCostKopecks:
+										docData.totals.totalLabCostKopecks ||
+										rublesToKopecks(docData.totals.totalLabCostRub),
+									totalNetRevenueKopecks:
+										docData.totals.totalNetRevenueKopecks ||
+										rublesToKopecks(docData.totals.totalNetRevenueRub),
+									totalPayoutKopecks:
+										docData.totals.totalPayoutKopecks ||
+										rublesToKopecks(docData.totals.totalPayoutRub),
+								}
+							: null,
+					);
+				} else {
+					setRows([]);
+					setAssistantRows([]);
+					setTotals(null);
+				}
+			} catch (err: unknown) {
+				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+					return;
+				}
+				clientLogger.error("Failed to fetch payroll data", err, { module: "DoctorPayrollReport" });
 				showToast("Не удалось загрузить данные ведомости", "error");
-			}
-
-			if (docData || asstData) {
-				setRows(Array.isArray(docData?.rows) ? docData.rows : []);
-				setAssistantRows(
-					Array.isArray(asstData?.rows)
-						? asstData.rows
-						: (Array.isArray(docData?.assistantRows) ? docData.assistantRows : []),
-				);
-				setTotals(docData?.totals || null);
-			} else {
 				setRows([]);
 				setAssistantRows([]);
 				setTotals(null);
+			} finally {
+				if (!controller.signal.aborted) {
+					setLoading(false);
+				}
 			}
-		} catch (err: unknown) {
-			if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
-				return;
-			}
-			clientLogger.error("Failed to fetch payroll data", err, { module: "DoctorPayrollReport" });
-			showToast("Не удалось загрузить данные ведомости", "error");
-			setRows([]);
-			setAssistantRows([]);
-			setTotals(null);
-		} finally {
-			if (!controller.signal.aborted) {
-				setLoading(false);
-			}
-		}
-	}, [identSalaryModel, cashAdvancePolicy]);
+		},
+		[identSalaryModel, cashAdvancePolicy],
+	);
 
 	useEffect(() => {
 		void fetchPayroll(activePeriod, identSalaryModel, cashAdvancePolicy);
 		return () => {
 			fetchAbortRef.current?.abort();
 		};
-	}, [activePeriod, identSalaryModel, cashAdvancePolicy, fetchPayroll]);
+	}, [activePeriod, fetchPayroll, identSalaryModel, cashAdvancePolicy]);
+
+	const handleExport = () => {
+		const periodLabel = PERIOD_LABELS[activePeriod] ?? activePeriod;
+		if (roleTab === "doctors") {
+			exportDoctorPayrollToCsv(rows, totals, periodLabel);
+			return;
+		}
+		exportAssistantPayrollToCsv(assistantRows, periodLabel);
+	};
 
 	const totalAssistantShifts = assistantRows.reduce((acc, r) => acc + r.shiftsCount, 0);
 	const totalAssistantHours = assistantRows.reduce((acc, r) => acc + r.hoursWorked, 0);
 	const totalAssistantRadiographs = assistantRows.reduce((acc, r) => acc + r.radiographCount, 0);
 	const totalAssistantSurgeries = assistantRows.reduce((acc, r) => acc + r.surgeryCount, 0);
-	const totalAssistantPayout =
-		totals?.totalAssistantPayoutRub ?? assistantRows.reduce((acc, r) => acc + r.payoutRub, 0);
-
-	const handleExport = () => {
-		const periodLabel = PERIOD_LABELS[activePeriod] || activePeriod;
-		if (roleTab === "doctors") {
-			exportDoctorPayrollToCsv(rows, totals, periodLabel);
-		} else {
-			exportAssistantPayrollToCsv(assistantRows, periodLabel);
-		}
-	};
+	const totalAssistantNdflKopecks = assistantRows.reduce(
+		(acc, r) => acc + (r.ndflTaxKopecks || rublesToKopecks(r.ndflTaxRub)),
+		0,
+	);
+	const totalAssistantPayoutKopecks = assistantRows.reduce(
+		(acc, r) => acc + (r.payoutKopecks || rublesToKopecks(r.payoutRub)),
+		0,
+	);
 
 	return (
 		<div className="space-y-6" data-testid="doctor-payroll-report">
-			{/* Компактный тулбар (32-36px) с переключением периодов и ролей */}
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
-				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
-					{/* Apple Segmented Control: Врачи / Ассистенты */}
-					<div className="flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] shrink-0 w-full sm:w-auto">
-						<button
-							type="button"
-							data-testid="payroll-role-doctors"
-							onClick={() => setRoleTab("doctors")}
-							className={`flex-1 sm:flex-initial h-8 sm:h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-								roleTab === "doctors"
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
-									: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
-						>
-							Врачи ({rows.length})
-						</button>
-						<button
-							type="button"
-							data-testid="payroll-role-assistants"
-							onClick={() => setRoleTab("assistants")}
-							className={`flex-1 sm:flex-initial h-8 sm:h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-								roleTab === "assistants"
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
-									: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
-						>
-							Ассистенты ({assistantRows.length})
-						</button>
-					</div>
+				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 min-w-0">
+					<DenteSegmented
+						options={[
+							{ value: "doctors", label: `Врачи (${rows.length})`, testId: "payroll-role-doctors" },
+							{ value: "assistants", label: `Ассистенты (${assistantRows.length})`, testId: "payroll-role-assistants" },
+						]}
+						value={roleTab}
+						onChange={setRoleTab}
+						size="sm"
+						ariaLabel="Категория персонала"
+						className="w-full sm:w-auto"
+					/>
 
 					<div className="h-4 w-px bg-[var(--line)] shrink-0 hidden sm:block" />
 
-					{/* Периоды */}
-					<div className="flex items-center justify-between sm:justify-start gap-1 overflow-x-auto py-0.5 no-scrollbar flex-nowrap w-full sm:w-auto">
-						{(["day", "week", "month", "quarter", "year"] as const).map((p) => (
-							<button
-								key={p}
-								type="button"
-								data-testid={`payroll-period-${p}`}
-								onClick={() => handlePeriodSelect(p)}
-								className={`flex-1 sm:flex-initial h-8 sm:h-7 px-2.5 sm:px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 text-center ${
-									activePeriod === p
-										? "bg-[var(--primary)] text-white font-semibold shadow-xs"
-										: "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-								}`}
-							>
-								{PERIOD_LABELS[p]}
-							</button>
-						))}
-					</div>
+					<DenteSegmented
+						options={PERIOD_KEYS.map((p) => ({
+							value: p,
+							label: PERIOD_LABELS[p] ?? p,
+							testId: `payroll-period-${p}`,
+						}))}
+						value={activePeriod}
+						onChange={handlePeriodSelect}
+						size="sm"
+						ariaLabel="Период расчёта зарплаты"
+						className="w-full sm:w-auto"
+					/>
 				</div>
 
 				<div className="flex items-center justify-end gap-2 shrink-0">
-					<button
-						type="button"
-						onClick={() => fetchPayroll(activePeriod, identSalaryModel, cashAdvancePolicy)}
-						className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--primary)] transition-colors cursor-pointer"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => void fetchPayroll(activePeriod, identSalaryModel, cashAdvancePolicy)}
+						clinicalAutonomy
+						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
 						title="Обновить ведомость"
-					>
-						<RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-					</button>
+						aria-label="Обновить ведомость"
+					/>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleExport}
-						className="secondary-button min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium hover:border-[var(--primary)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+						clinicalAutonomy
+						leftIcon={<Download className="w-3.5 h-3.5" />}
 						title="Экспорт в CSV"
 					>
-						<Download size={14} aria-hidden="true" />
 						<span className="hidden sm:inline">Экспорт CSV</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
-						onClick={onPrint || (() => window.print())}
-						className="secondary-button min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium hover:border-[var(--primary)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onPrint ?? (() => window.print())}
+						clinicalAutonomy
+						leftIcon={<Printer className="w-3.5 h-3.5" />}
 					>
-						<Printer size={14} aria-hidden="true" />
 						<span className="hidden sm:inline">Печать</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="sm"
 						onClick={() => setIsStudioOpen(true)}
 						data-testid="payroll-open-studio-cta"
-						className="primary-button min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-hover)] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs shrink-0"
+						clinicalAutonomy
+						leftIcon={<Calculator className="w-3.5 h-3.5" />}
 					>
-						<Calculator size={14} aria-hidden="true" />
 						<span className="hidden sm:inline">Расчетная ведомость</span>
 						<span className="sm:hidden">Ведомость</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
-			{/* Компактный фильтр IDENT-модели расчёта и политики распределения авансов */}
 			{roleTab === "doctors" && (
 				<div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs">
 					<div className="flex flex-wrap items-center gap-1.5">
 						<span className="font-medium text-[var(--ink-muted)]">Модель базы:</span>
-						<div className="p-0.5 bg-[var(--paper-soft)] rounded-lg border border-[var(--line)] inline-flex items-center gap-0.5 flex-wrap">
-							{([
-								{ id: "gross_before_discount", label: "От прайса" },
-								{ id: "net_proportional_discount", label: "Пропорционально скидке" },
-								{ id: "net_doctor_bears_discount", label: "Скидка с врача" },
-							] as const).map((m) => (
-								<button
-									key={m.id}
-									type="button"
-									data-testid={`payroll-report-ident-${m.id}`}
-									onClick={() => setIdentSalaryModel(m.id)}
-									className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
-										identSalaryModel === m.id
-											? "bg-[var(--primary)] text-white shadow-xs"
-											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-									}`}
-								>
-									{m.label}
-								</button>
-							))}
-						</div>
+						<DenteSegmented
+							options={IDENT_MODEL_OPTIONS}
+							value={identSalaryModel}
+							onChange={setIdentSalaryModel}
+							size="sm"
+							ariaLabel="Модель расчёта базы"
+						/>
 					</div>
 					<div className="flex flex-wrap items-center gap-1.5">
 						<span className="font-medium text-[var(--ink-muted)]">Частичная оплата:</span>
-						<div className="p-0.5 bg-[var(--paper-soft)] rounded-lg border border-[var(--line)] inline-flex items-center gap-0.5 flex-wrap">
-							{([
-								{ id: "clinic_first", label: "Сначала клиника" },
-								{ id: "doctor_first", label: "Сначала врач" },
-								{ id: "proportional", label: "Пропорционально" },
-							] as const).map((p) => (
-								<button
-									key={p.id}
-									type="button"
-									data-testid={`payroll-report-advance-${p.id}`}
-									onClick={() => setCashAdvancePolicy(p.id)}
-									className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
-										cashAdvancePolicy === p.id
-											? "bg-[var(--primary)] text-white shadow-xs"
-											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-									}`}
-								>
-									{p.label}
-								</button>
-							))}
-						</div>
+						<DenteSegmented
+							options={ADVANCE_POLICY_OPTIONS}
+							value={cashAdvancePolicy}
+							onChange={setCashAdvancePolicy}
+							size="sm"
+							ariaLabel="Политика распределения частичной оплаты"
+						/>
 					</div>
 				</div>
 			)}
 
-			{/* Сводные плитки фонда оплаты труда (ФОТ) */}
 			{roleTab === "doctors" ? (
 				<div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Оказано услуг</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
-							{loading
-								? "..."
-								: formatKopecksToRub(
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney
+									kopecks={
 										totals?.totalServicesRenderedKopecks ??
-											rublesToKopecks(totals?.totalServicesRenderedRub || 0),
-									)}
+										rublesToKopecks(totals?.totalServicesRenderedRub || 0)
+									}
+									size="md"
+									align="left"
+								/>
+							)}
 						</div>
 						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
 							Приёмов: {totals?.totalAppointmentsCompleted || 0}
 						</div>
-					</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Списано техкарт</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
-							{loading
-								? "..."
-								: formatKopecksToRub(
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney
+									kopecks={
 										totals?.totalMaterialsCostKopecks ??
-											rublesToKopecks(totals?.totalMaterialsCostRub || 0),
-									)}
+										rublesToKopecks(totals?.totalMaterialsCostRub || 0)
+									}
+									size="md"
+									align="left"
+								/>
+							)}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							Расходные материалы
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">Расходные материалы</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Лаборатория (ЗТЛ)</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
-							{loading
-								? "..."
-								: formatKopecksToRub(
-										totals?.totalLabCostKopecks ??
-											rublesToKopecks(totals?.totalLabCostRub || 0),
-									)}
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney
+									kopecks={
+										totals?.totalLabCostKopecks ?? rublesToKopecks(totals?.totalLabCostRub || 0)
+									}
+									size="md"
+									align="left"
+								/>
+							)}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							Ортопедические наряды
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">Ортопедические наряды</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Чистая выручка (Net)</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
-							{loading
-								? "..."
-								: formatKopecksToRub(
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney
+									kopecks={
 										totals?.totalNetRevenueKopecks ??
-											rublesToKopecks(totals?.totalNetRevenueRub || 0),
-									)}
+										rublesToKopecks(totals?.totalNetRevenueRub || 0)
+									}
+									size="md"
+									align="left"
+								/>
+							)}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							База для комиссии врача
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">База для комиссии врача</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Итого к выплате (ФОТ)</div>
 						<div className="text-xl font-bold text-[var(--primary)]">
-							{loading
-								? "..."
-								: formatKopecksToRub(
-										totals?.totalPayoutKopecks ??
-											rublesToKopecks(totals?.totalPayoutRub || 0),
-									)}
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney
+									kopecks={
+										totals?.totalPayoutKopecks ?? rublesToKopecks(totals?.totalPayoutRub || 0)
+									}
+									size="md"
+									emphasize="positive"
+									align="left"
+									className="text-[var(--primary)]"
+								/>
+							)}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							Начислено врачам
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">Начислено врачам</div>
+					</DenteCard>
 				</div>
 			) : (
 				<div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Смен ассистентов</div>
-						<div className="text-xl font-bold text-[var(--ink)]">
+						<div className="text-xl font-bold text-[var(--ink)] font-mono tabular-nums">
 							{loading ? "..." : totalAssistantShifts}
 						</div>
 						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
 							Отработано часов: {totalAssistantHours} ч
 						</div>
-					</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Приёмов с врачами</div>
-						<div className="text-xl font-bold text-[var(--ink)]">
+						<div className="text-xl font-bold text-[var(--ink)] font-mono tabular-nums">
 							{loading
 								? "..."
 								: assistantRows.reduce((acc, r) => acc + r.appointmentsAssisted, 0)}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							Ассистирование у кресла
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">Ассистирование у кресла</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Снимки и хирургия</div>
-						<div className="text-xl font-bold text-[var(--ink)]">
+						<div className="text-xl font-bold text-[var(--ink)] font-mono tabular-nums">
 							{loading ? "..." : `${totalAssistantRadiographs} / ${totalAssistantSurgeries}`}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							RVG снимки / Операции
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">RVG снимки и операции</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">НДФЛ 13%</div>
 						<div className="text-xl font-bold text-[var(--ink-muted)]">
-							{loading
-								? "..."
-								: formatRub(
-										assistantRows.reduce((acc, r) => acc + r.ndflTaxRub, 0),
-									)}
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney kopecks={totalAssistantNdflKopecks} size="md" emphasize="muted" align="left" />
+							)}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							Удержание налога
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">Удержание налога</div>
+					</DenteCard>
 
-					<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">К выплате на руки</div>
 						<div className="text-xl font-bold text-[var(--primary)]">
-							{loading ? "..." : formatRub(totalAssistantPayout)}
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney
+									kopecks={totalAssistantPayoutKopecks}
+									size="md"
+									emphasize="positive"
+									align="left"
+									className="text-[var(--primary)]"
+								/>
+							)}
 						</div>
-						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-							Чистая зарплата ассистентов
-						</div>
-					</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">Чистая зарплата ассистентов</div>
+					</DenteCard>
 				</div>
 			)}
 
-			{/* Таблицы начислений врачей и ассистентов */}
 			{roleTab === "doctors" ? (
 				<DoctorPayrollTable
 					rows={rows}
@@ -505,10 +601,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 					onOpenStudio={() => setIsStudioOpen(true)}
 				/>
 			) : (
-				<AssistantPayrollTable
-					assistantRows={assistantRows}
-					loading={loading}
-				/>
+				<AssistantPayrollTable assistantRows={assistantRows} loading={loading} />
 			)}
 
 			{isStudioOpen && (

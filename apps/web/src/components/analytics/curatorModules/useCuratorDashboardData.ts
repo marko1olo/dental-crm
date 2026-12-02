@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { generateUuidV7, type CuratorFunnelStage, type CuratorPatientQueueItem } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { isPlainRecord, parseJsonEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { normalizeToCuratorFunnelStage } from "../../treatment-plans/curatorStageMapping";
@@ -16,11 +17,15 @@ export function useCuratorDashboardData(dashboardContextQueue: CuratorPatientQue
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
-				const json = await res.json();
-				const payload = json?.data ?? json;
-				if (Array.isArray(payload?.queue) && payload.queue.length > 0) {
+				const payload = await parseJsonEnvelope(
+					res,
+					isPlainRecord,
+					"Ошибка чтения очереди куратора",
+				);
+				if (Array.isArray(payload.queue) && payload.queue.length > 0) {
+					const items = payload.queue as readonly CuratorPatientQueueItem[];
 					setQueueItems(
-						(payload.queue as CuratorPatientQueueItem[]).map((item) => ({
+						items.map((item) => ({
 							...item,
 							funnelStage: normalizeToCuratorFunnelStage(item.funnelStage),
 						})),

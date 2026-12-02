@@ -2,12 +2,12 @@
  * apps/web/src/components/billing/installments/InstallmentsHeader.tsx
  *
  * Header and last receipt notice for PatientInstallmentsModal.
- * Strictly <= 120 lines per Mandate 8b.
  */
 
 import React from "react";
-import { Wallet, X, CheckCircle2, Clock, AlertTriangle, ShieldCheck, Receipt } from "lucide-react";
-import type { InstallmentPlan, FiscalReceipt54FzResult } from "../installmentsEngine.js";
+import { AlertTriangle, CheckCircle2, Clock, Receipt, ShieldCheck, Wallet, X } from "lucide-react";
+import { DenteBadge, DenteButton } from "../../ui";
+import type { FiscalReceipt54FzResult, InstallmentPlan } from "../installmentsEngine.js";
 
 interface InstallmentsHeaderProps {
 	readonly plan: InstallmentPlan;
@@ -25,10 +25,10 @@ export const InstallmentsHeader: React.FC<InstallmentsHeaderProps> = ({
 	onDismissReceipt,
 }) => {
 	const statusBadgeConfig = {
-		on_schedule: { label: "По графику", className: "patient-installments-badge-on-schedule", icon: CheckCircle2 },
-		due: { label: "Очередной платеж ожидает оплаты", className: "patient-installments-badge-due", icon: Clock },
-		overdue: { label: "Просрочен", className: "patient-installments-badge-overdue", icon: AlertTriangle },
-		completed: { label: "Полностью выплачен", className: "patient-installments-badge-completed", icon: ShieldCheck },
+		on_schedule: { label: "По графику", tone: "info" as const, icon: CheckCircle2 },
+		due: { label: "Очередной платеж ожидает оплаты", tone: "warning" as const, icon: Clock },
+		overdue: { label: "Просрочен", tone: "danger" as const, icon: AlertTriangle },
+		completed: { label: "Полностью выплачен", tone: "success" as const, icon: ShieldCheck },
 	}[plan.status];
 
 	const StatusIcon = statusBadgeConfig.icon;
@@ -39,52 +39,46 @@ export const InstallmentsHeader: React.FC<InstallmentsHeaderProps> = ({
 				<div className="flex flex-col gap-0.5 min-w-0">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="font-bold text-sm text-[var(--ink)] flex items-center gap-1.5" id="modal-title">
-							<Wallet className="w-4 h-4 text-teal-600 shrink-0" />
+							<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>Внутренняя рассрочка клиники (0%)</span>
 						</span>
-						<span className="text-xs text-[var(--muted)]">•</span>
-						<span className="text-xs font-semibold text-[var(--muted)] truncate max-w-[200px]">
+						<span className="text-xs text-[var(--ink-muted)]">•</span>
+						<span className="text-xs font-semibold text-[var(--ink-muted)] truncate max-w-[200px]">
 							{plan.contractNumber}
 						</span>
-						<span
-							className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${statusBadgeConfig.className}`}
-							data-testid="plan-status-badge"
-						>
-							<StatusIcon className="w-3 h-3 shrink-0" />
-							<span>{statusBadgeConfig.label}</span>
+						<span data-testid="plan-status-badge">
+							<DenteBadge tone={statusBadgeConfig.tone} icon={<StatusIcon className="w-3 h-3" />}>
+								{statusBadgeConfig.label}
+							</DenteBadge>
 						</span>
 					</div>
-					<div className="text-xs text-[var(--muted)] truncate">
+					<div className="text-xs text-[var(--ink-muted)] truncate">
 						Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> • {plan.treatmentTitle}
 					</div>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="w-8 h-8 rounded-lg border border-[var(--line)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors shrink-0"
+					className="w-8 px-0 border border-[var(--line)] shrink-0"
 					aria-label="Закрыть модальное окно рассрочки"
 					data-testid="btn-close-installments-modal"
-				>
-					<X className="w-4 h-4" />
-				</button>
+					leftIcon={<X className="w-4 h-4" />}
+				/>
 			</div>
 
 			{lastReceipt && (
-				<div className="mx-4 mt-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/40 flex items-center justify-between text-xs text-emerald-900 dark:text-emerald-100 animate-fadeIn">
+				<div className="mx-4 mt-3 p-2.5 rounded-xl bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 flex items-center justify-between text-xs text-[var(--ink)] animate-fadeIn">
 					<div className="flex items-center gap-2">
-						<Receipt className="w-4 h-4 text-emerald-600 shrink-0" />
+						<Receipt className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />
 						<span>
 							Чек: <strong>{lastReceipt.receiptNumber}</strong> на сумму <strong>{lastReceipt.formattedAmount}</strong> ({lastReceipt.paymentMethodRu}, {lastReceipt.calculationTypeNameRu}).
 						</span>
 					</div>
-					<button
-						type="button"
-						onClick={onDismissReceipt}
-						className="text-emerald-700 hover:text-emerald-950 text-[11px] underline cursor-pointer"
-					>
+					<DenteButton variant="ghost" size="sm" onClick={onDismissReceipt} clinicalAutonomy>
 						Скрыть
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</>

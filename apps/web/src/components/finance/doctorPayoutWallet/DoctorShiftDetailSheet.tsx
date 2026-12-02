@@ -1,12 +1,11 @@
 /**
  * DoctorShiftDetailSheet.tsx — iOS Bottom Sheet детализации смены и услуг врача.
- * Mandate 8b: строго <= 120 строк на файл.
  */
 
 import React from "react";
-import { money } from "../../../AppHelpers";
-import { rublesToKopecks, kopecksToRubles, percentageOfKopecks } from "@dental/shared";
-import { X, Package } from "lucide-react";
+import { kopecksToRubles, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
+import { Package, X } from "lucide-react";
+import { DenteButton, DenteMoney } from "../../ui";
 import type { DoctorPayoutRow, ShiftSummaryItem } from "./types.js";
 
 export interface DoctorShiftDetailSheetProps {
@@ -21,7 +20,13 @@ export function DoctorShiftDetailSheet({
 	onClose,
 }: DoctorShiftDetailSheetProps) {
 	return (
-		<div className="doctor-wallet-sheet-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={`Детализация смены ${activeShift.formattedDate}`}>
+		<div
+			className="doctor-wallet-sheet-backdrop"
+			onClick={onClose}
+			role="dialog"
+			aria-modal="true"
+			aria-label={`Детализация смены ${activeShift.formattedDate}`}
+		>
 			<div className="doctor-wallet-sheet-surface" onClick={(e) => e.stopPropagation()}>
 				<div className="doctor-wallet-sheet-handle-wrap">
 					<div className="doctor-wallet-sheet-handle" />
@@ -29,9 +34,14 @@ export function DoctorShiftDetailSheet({
 
 				<div className="doctor-wallet-sheet-header">
 					<h3 className="doctor-wallet-sheet-title">Смена {activeShift.formattedDate}</h3>
-					<button type="button" className="doctor-wallet-sheet-close" onClick={onClose} aria-label="Закрыть детализацию смены">
-						<X size={20} />
-					</button>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={onClose}
+						aria-label="Закрыть детализацию смены"
+						className="w-9 px-0"
+						leftIcon={<X className="w-5 h-5" />}
+					/>
 				</div>
 
 				<div className="doctor-wallet-sheet-summary-badge">
@@ -41,21 +51,37 @@ export function DoctorShiftDetailSheet({
 					</div>
 					<div className="doctor-wallet-sheet-summary-item">
 						<span className="doctor-wallet-sheet-summary-lbl">Касса смены</span>
-						<span className="doctor-wallet-sheet-summary-val">{money(activeShift.shiftRevenueRub)}</span>
+						<span className="doctor-wallet-sheet-summary-val">
+							<DenteMoney kopecks={rublesToKopecks(activeShift.shiftRevenueRub)} size="sm" align="left" />
+						</span>
 					</div>
 					<div className="doctor-wallet-sheet-summary-item">
 						<span className="doctor-wallet-sheet-summary-lbl">К начислению</span>
-						<span className="doctor-wallet-sheet-summary-val">{money(activeShift.shiftEarnedRub)}</span>
+						<span className="doctor-wallet-sheet-summary-val">
+							<DenteMoney kopecks={rublesToKopecks(activeShift.shiftEarnedRub)} size="sm" align="left" />
+						</span>
 					</div>
 				</div>
 
 				<div className="doctor-wallet-sheet-scroll">
 					{activeShift.visits.map((v) => {
 						const commBasisPoints = Math.round((currentDoctor.commissionPct ?? 0) * 100);
-						const visitMatRub = v.materialsCostRub ?? (Array.isArray(v.materials) ? v.materials.reduce((acc, m) => (!m.isOverheadConsumable && !m.coveredByClinic ? acc + (m.totalCostRub || 0) : acc), 0) : 0);
+						const visitMatRub =
+							v.materialsCostRub ??
+							(Array.isArray(v.materials)
+								? v.materials.reduce(
+										(acc, m) =>
+											!m.isOverheadConsumable && !m.coveredByClinic
+												? acc + (m.totalCostRub || 0)
+												: acc,
+										0,
+									)
+								: 0);
 						const visitLabRub = v.labCostRub ?? 0;
 						const netVisitRub = v.netRevenueRub ?? Math.max(0, v.revenueRub - visitMatRub - visitLabRub);
-						const visitEarned = v.earnedRub ?? kopecksToRubles(percentageOfKopecks(rublesToKopecks(netVisitRub), commBasisPoints));
+						const visitEarned =
+							v.earnedRub ??
+							kopecksToRubles(percentageOfKopecks(rublesToKopecks(netVisitRub), commBasisPoints));
 						return (
 							<div key={v.visitId} className="doctor-wallet-visit-item">
 								<div className="doctor-wallet-visit-top">
@@ -63,9 +89,19 @@ export function DoctorShiftDetailSheet({
 										<h5 className="doctor-wallet-visit-patient">{v.patientName}</h5>
 										<span className="doctor-wallet-visit-cardno">Карта № {v.medicalCardNumber}</span>
 									</div>
-									<div>
-										<div className="doctor-wallet-visit-revenue">{money(v.revenueRub)}</div>
-										<div className="doctor-wallet-visit-earned">+{money(visitEarned)}</div>
+									<div className="text-right">
+										<div className="doctor-wallet-visit-revenue">
+											<DenteMoney kopecks={rublesToKopecks(v.revenueRub)} size="xs" />
+										</div>
+										<div className="doctor-wallet-visit-earned inline-flex items-center gap-0.5">
+											<span>+</span>
+											<DenteMoney
+												kopecks={rublesToKopecks(visitEarned)}
+												size="xs"
+												emphasize="positive"
+												className="text-[var(--primary)]"
+											/>
+										</div>
 									</div>
 								</div>
 
@@ -73,10 +109,14 @@ export function DoctorShiftDetailSheet({
 									<div key={srv.id} className="doctor-wallet-service-row">
 										<div className="doctor-wallet-service-name">
 											{srv.toothCode && <span className="doctor-wallet-tooth-badge">{srv.toothCode}</span>}
-											{srv.order804nCode && <span className="doctor-wallet-service-code">{srv.order804nCode}</span>}
+											{srv.order804nCode && (
+												<span className="doctor-wallet-service-code">{srv.order804nCode}</span>
+											)}
 											<span>{srv.title}</span>
 										</div>
-										<span className="doctor-wallet-service-price">{money(srv.priceRub * srv.quantity)}</span>
+										<span className="doctor-wallet-service-price">
+											<DenteMoney kopecks={rublesToKopecks(srv.priceRub * srv.quantity)} size="xs" />
+										</span>
 									</div>
 								))}
 
@@ -86,8 +126,20 @@ export function DoctorShiftDetailSheet({
 											<Package size={12} />
 											<span>Материалы ({v.materials.length})</span>
 										</div>
-										<span className="doctor-wallet-service-price">
-											−{money(v.materials.reduce((acc, m) => (!m.isOverheadConsumable && !m.coveredByClinic ? acc + (m.totalCostRub || 0) : acc), 0))}
+										<span className="doctor-wallet-service-price inline-flex items-center gap-0.5">
+											<span>−</span>
+											<DenteMoney
+												kopecks={rublesToKopecks(
+													v.materials.reduce(
+														(acc, m) =>
+															!m.isOverheadConsumable && !m.coveredByClinic
+																? acc + (m.totalCostRub || 0)
+																: acc,
+														0,
+													),
+												)}
+												size="xs"
+											/>
 										</span>
 									</div>
 								)}
@@ -97,8 +149,9 @@ export function DoctorShiftDetailSheet({
 										<div className="doctor-wallet-service-name">
 											<span>ЗТЛ лаборатория</span>
 										</div>
-										<span className="doctor-wallet-service-price">
-											−{money(visitLabRub)}
+										<span className="doctor-wallet-service-price inline-flex items-center gap-0.5">
+											<span>−</span>
+											<DenteMoney kopecks={rublesToKopecks(visitLabRub)} size="xs" />
 										</span>
 									</div>
 								)}
@@ -108,9 +161,9 @@ export function DoctorShiftDetailSheet({
 				</div>
 
 				<div className="doctor-wallet-sheet-footer">
-					<button type="button" className="doctor-wallet-primary-cta" onClick={onClose}>
-						<span>Закрыть детализацию</span>
-					</button>
+					<DenteButton variant="primary" size="lg" fullWidth onClick={onClose} clinicalAutonomy>
+						Закрыть детализацию
+					</DenteButton>
 				</div>
 			</div>
 		</div>

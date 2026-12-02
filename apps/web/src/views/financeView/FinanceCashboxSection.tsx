@@ -7,6 +7,12 @@ import { showToast } from "../../components/GlobalToast";
 import { CashboxQuickCard } from "./CashboxQuickCard";
 import type { FinanceViewState } from "./useFinanceView";
 
+function readNumericProp(target: object | null, key: string): number {
+	if (!target) return 0;
+	const value: unknown = Reflect.get(target, key);
+	return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
 export interface FinanceCashboxSectionProps {
 	readonly s: FinanceViewState;
 }
@@ -16,10 +22,9 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 	const [isLoyaltyModalOpen, setIsLoyaltyModalOpen] = useState(false);
 
 	const patient = s.effectivePatient ?? s.documentPatient ?? s.activePatient ?? null;
-	const patientRecord = patient as Record<string, unknown> | null;
-	const patientDepositRub = typeof patientRecord?.depositRub === "number" ? patientRecord.depositRub : 0;
-	const patientFamilyBalanceRub = typeof patientRecord?.familyBalanceRub === "number" ? patientRecord.familyBalanceRub : 0;
-	const patientLoyaltyPoints = typeof patientRecord?.loyaltyPointsBalance === "number" ? patientRecord.loyaltyPointsBalance : 0;
+	const patientDepositRub = readNumericProp(patient, "depositRub");
+	const patientFamilyBalanceRub = readNumericProp(patient, "familyBalanceRub");
+	const patientLoyaltyPoints = readNumericProp(patient, "loyaltyPointsBalance");
 	const summaryAmount = Number(s.paymentAmount) > 0 ? Number(s.paymentAmount) : (s.effectiveBillingSummary?.totalDueRub ?? 0);
 	const patientName: string | null = patient?.fullName ?? null;
 

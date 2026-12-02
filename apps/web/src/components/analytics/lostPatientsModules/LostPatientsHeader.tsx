@@ -1,6 +1,7 @@
 import React from "react";
 import { HeartHandshake, RefreshCw } from "lucide-react";
 import type { TabMode } from "./lostPatientTypes";
+import { DenteBadge, DenteButton, DenteSegmented } from "../../ui";
 
 interface LostPatientsHeaderProps {
 	readonly totalPatientsCount: number;
@@ -22,57 +23,43 @@ export function LostPatientsHeader({
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-[var(--line)]">
 			<div className="flex items-center gap-3">
-				<div className="p-2 rounded-lg bg-[var(--paper-soft)] text-[var(--teal)] border border-[var(--line)]">
+				<div className="p-2 rounded-lg bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)]">
 					<HeartHandshake className="w-5 h-5" />
 				</div>
 				<div>
-					<h3 style={{ color: "var(--ink)" }} className="font-bold text-base leading-tight flex items-center gap-2">
-						<span style={{ color: "var(--ink)" }}>Удержание пациентов и профилактика оттока</span>
-						<span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)]">
-							{totalPatientsCount}
-						</span>
+					<h3 className="font-bold text-base leading-tight flex items-center gap-2 text-[var(--ink)]">
+						<span>Удержание пациентов и профилактика оттока</span>
+						<DenteBadge tone="neutral">{totalPatientsCount}</DenteBadge>
 					</h3>
-					<p className="text-xs text-[var(--muted)]">
+					<p className="text-xs text-[var(--ink-muted)]">
 						Когортный анализ возвращаемости (Recall 6/12м), выявление зоны риска и реактивация пациентов
 					</p>
 				</div>
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
-				<div className="dente-segmented-bar" role="tablist">
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "risk_list"}
-						onClick={() => onTabChange("risk_list")}
-						className={`dente-segmented-item ${activeTab === "risk_list" ? "active" : ""}`}
-						data-active={activeTab === "risk_list"}
-					>
-						Зона риска ({filteredPatientsCount})
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "recall_cohorts"}
-						onClick={() => onTabChange("recall_cohorts")}
-						className={`dente-segmented-item ${activeTab === "recall_cohorts" ? "active" : ""}`}
-						data-active={activeTab === "recall_cohorts"}
-					>
-						Когорты Recall 6/12м
-					</button>
-				</div>
+				<DenteSegmented
+					options={[
+						{ value: "risk_list", label: `Зона риска (${filteredPatientsCount})` },
+						{ value: "recall_cohorts", label: "Когорты Recall 6/12м" },
+					]}
+					value={activeTab}
+					onChange={onTabChange}
+					size="sm"
+					ariaLabel="Разделы удержания пациентов"
+				/>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onRefresh}
-					disabled={loading}
-					className="secondary-button h-8 w-8 min-h-[32px] min-w-[32px] p-0 rounded-lg inline-flex items-center justify-center cursor-pointer shadow-xs"
+					clinicalAutonomy
+					className="w-8 px-0"
 					title="Обновить аналитику"
 					aria-label="Обновить аналитику"
 					data-testid="lost-patients-refresh-btn"
-				>
-					<RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[var(--teal)]" : ""}`} />
-				</button>
+					leftIcon={<RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[var(--primary)]" : ""}`} />}
+				/>
 			</div>
 		</div>
 	);

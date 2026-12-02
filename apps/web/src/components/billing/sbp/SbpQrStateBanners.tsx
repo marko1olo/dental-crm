@@ -2,13 +2,12 @@
  * apps/web/src/components/billing/sbp/SbpQrStateBanners.tsx
  *
  * Success, expired and failure state displays for SbpDynamicQrCard.
- * Machine identifiers are never shown: the cashier thinks in roubles and
- * patient names, not in operation hashes.
- * Strictly <= 120 lines per Mandate 8b.
  */
 
 import React from "react";
-import { CheckCircle2, Clock, RefreshCw, WifiOff, Loader2 } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, RefreshCw, WifiOff } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteBadge, DenteButton, DenteMoney } from "../../ui";
 
 interface SbpQrPaidBannerProps {
 	readonly sumRub: number;
@@ -16,23 +15,22 @@ interface SbpQrPaidBannerProps {
 
 export const SbpQrPaidBanner: React.FC<SbpQrPaidBannerProps> = ({ sumRub }) => {
 	return (
-		<div className="p-4 rounded-xl border border-[var(--success,#22c55e)]/40 bg-[var(--ok-bg,rgba(74,222,128,0.15))] flex items-center justify-between gap-3 animate-in zoom-in-95 duration-150">
+		<div className="p-4 rounded-xl border border-[var(--ok-fg)]/40 bg-[var(--ok-bg)] flex items-center justify-between gap-3 animate-in zoom-in-95 duration-150">
 			<div className="flex items-center gap-2.5">
-				<div className="w-9 h-9 rounded-full bg-[var(--ok-fg,#16a34a)] text-white flex items-center justify-center shrink-0">
+				<div className="w-9 h-9 rounded-full bg-[var(--ok-fg)] text-white flex items-center justify-center shrink-0">
 					<CheckCircle2 size={20} />
 				</div>
 				<div>
-					<div className="text-sm font-bold text-[var(--ink,#0f172a)]">
-						Оплата по СБП принята
-					</div>
-					<div className="text-xs text-[var(--ink-muted,#475569)] font-mono">
-						Сумма: {sumRub.toLocaleString("ru-RU")} ₽
+					<div className="text-sm font-bold text-[var(--ink)]">Оплата по СБП принята</div>
+					<div className="text-xs text-[var(--ink-muted)] font-mono flex items-center gap-1">
+						<span>Сумма:</span>
+						<DenteMoney kopecks={rublesToKopecks(sumRub)} size="xs" />
 					</div>
 				</div>
 			</div>
-			<div className="text-xs font-bold text-[var(--success,#15803d)] px-2.5 py-1 rounded-full bg-[var(--paper-strong,#ffffff)] border border-[var(--success,#22c55e)]/30" data-testid="btn-sbp-paid-badge">
-				Оплачено
-			</div>
+			<span data-testid="btn-sbp-paid-badge">
+				<DenteBadge tone="success">Оплачено</DenteBadge>
+			</span>
 		</div>
 	);
 };
@@ -43,27 +41,24 @@ interface SbpQrExpiredBannerProps {
 
 export const SbpQrExpiredBanner: React.FC<SbpQrExpiredBannerProps> = ({ onRefresh }) => {
 	return (
-		<div className="p-4 rounded-xl border border-[var(--warning,#d97706)]/30 bg-[var(--warn-bg,#fef3c7)] flex flex-col items-center justify-center gap-3 text-center">
-			<div className="w-10 h-10 rounded-full bg-[var(--warn-bg,#fef3c7)] text-[var(--warning,#b45309)] flex items-center justify-center">
+		<div className="p-4 rounded-xl border border-[var(--warning)]/30 bg-[var(--warn-bg)] flex flex-col items-center justify-center gap-3 text-center">
+			<div className="w-10 h-10 rounded-full bg-[var(--warn-bg)] text-[var(--warn-fg)] flex items-center justify-center">
 				<Clock size={20} />
 			</div>
 			<div>
-				<div className="text-sm font-bold text-[var(--ink,#0f172a)]">
-					Время действия QR-кода истекло
-				</div>
-				<span className="text-xs text-[var(--ink-muted,#475569)]">
-					Сформируйте новый код для пациента
-				</span>
+				<div className="text-sm font-bold text-[var(--ink)]">Время действия QR-кода истекло</div>
+				<span className="text-xs text-[var(--ink-muted)]">Сформируйте новый код для пациента</span>
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="md"
 				onClick={onRefresh}
-				className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all"
+				clinicalAutonomy
 				data-testid="btn-sbp-refresh"
+				leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
 			>
-				<RefreshCw size={14} />
-				<span>Сформировать новый QR</span>
-			</button>
+				Сформировать новый QR
+			</DenteButton>
 		</div>
 	);
 };
@@ -73,27 +68,29 @@ interface SbpQrUnavailableBannerProps {
 	readonly onRefresh: () => void;
 }
 
-export const SbpQrUnavailableBanner: React.FC<SbpQrUnavailableBannerProps> = ({ messageRu, onRefresh }) => {
+export const SbpQrUnavailableBanner: React.FC<SbpQrUnavailableBannerProps> = ({
+	messageRu,
+	onRefresh,
+}) => {
 	return (
-		<div className="p-4 rounded-xl border border-[var(--danger,#ef4444)]/30 bg-[var(--bad-bg,#fee2e2)] flex flex-col items-center justify-center gap-3 text-center">
-			<div className="w-10 h-10 rounded-full bg-[var(--bad-bg,#fee2e2)] text-[var(--danger,#b91c1c)] flex items-center justify-center">
+		<div className="p-4 rounded-xl border border-[var(--danger)]/30 bg-[var(--bad-bg)] flex flex-col items-center justify-center gap-3 text-center">
+			<div className="w-10 h-10 rounded-full bg-[var(--bad-bg)] text-[var(--bad-fg)] flex items-center justify-center">
 				<WifiOff size={20} />
 			</div>
 			<div>
-				<div className="text-sm font-bold text-[var(--ink,#0f172a)]">
-					QR-код сейчас не сформирован
-				</div>
-				<span className="text-xs text-[var(--ink-muted,#475569)]">{messageRu}</span>
+				<div className="text-sm font-bold text-[var(--ink)]">QR-код сейчас не сформирован</div>
+				<span className="text-xs text-[var(--ink-muted)]">{messageRu}</span>
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="md"
 				onClick={onRefresh}
-				className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-4 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+				clinicalAutonomy
 				data-testid="btn-sbp-retry"
+				leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
 			>
-				<RefreshCw size={14} />
-				<span>Повторить попытку</span>
-			</button>
+				Повторить попытку
+			</DenteButton>
 		</div>
 	);
 };
@@ -105,17 +102,21 @@ interface SbpQrLoadingStateProps {
 export const SbpQrLoadingState: React.FC<SbpQrLoadingStateProps> = ({ sumRub }) => {
 	return (
 		<div className="flex flex-col sm:flex-row items-center gap-4" data-testid="sbp-qr-loading">
-			<div className="shrink-0 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] flex items-center justify-center" style={{ width: "176px", height: "176px" }}>
-				<Loader2 size={28} className="animate-spin text-[var(--muted,#64748b)]" />
+			<div
+				className="shrink-0 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-center"
+				style={{ width: "176px", height: "176px" }}
+			>
+				<Loader2 size={28} className="animate-spin text-[var(--ink-muted)]" />
 			</div>
 			<div className="flex-1 space-y-1 min-w-0 text-center sm:text-left">
-				<div className="text-[11px] font-bold text-[var(--muted,#64748b)]">Сумма к оплате</div>
-				<div className="text-3xl font-extrabold font-mono text-[var(--ink,#0f172a)] tracking-tight" data-testid="sbp-display-amount">
-					{sumRub.toLocaleString("ru-RU")} ₽
+				<div className="text-[11px] font-bold text-[var(--ink-muted)]">Сумма к оплате</div>
+				<div
+					className="text-3xl font-extrabold font-mono text-[var(--ink)] tracking-tight"
+					data-testid="sbp-display-amount"
+				>
+					<DenteMoney kopecks={rublesToKopecks(sumRub)} size="hero" align="left" />
 				</div>
-				<div className="text-xs text-[var(--muted,#64748b)]">
-					Запрашиваем платёжный код у банка-эквайера...
-				</div>
+				<div className="text-xs text-[var(--ink-muted)]">Запрашиваем платёжный код у банка-эквайера...</div>
 			</div>
 		</div>
 	);

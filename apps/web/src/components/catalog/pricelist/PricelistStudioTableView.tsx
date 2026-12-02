@@ -6,15 +6,21 @@
  * Цвета строго var(--primary) (Мандат 8am).
  */
 
-import React from "react";
-import { Check, Edit2, Package } from "lucide-react";
+import React, { useMemo } from "react";
+import { Check, Edit2, Layers, Package } from "lucide-react";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteEmptyState,
+	DenteMoney,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui";
 import type { PricelistStudioItem } from "./pricelistCatalogTypes";
 import {
 	calculateMarginPercent,
-	formatKopecksToRubles,
 	getCategoryDisplayLabel,
 	getMatchedTag,
-	kopecksToRublesExact,
 } from "../pricelistCatalogData";
 
 export interface PricelistStudioTableViewProps {
@@ -66,59 +72,204 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 	onOpenEdit,
 	onToggleActive,
 }) => {
-	return (
-		<table className="pricelist-table-view">
-			<thead>
-				<tr>
-					<th style={{ width: "95px" }}>Код</th>
-					<th>Наименование процедуры</th>
-					<th style={{ width: "130px" }}>Категория</th>
-					<th style={{ width: "90px", textAlign: "right" }}>Время</th>
-					<th style={{ width: "140px", textAlign: "right" }}>Цена</th>
-					<th style={{ width: "90px", textAlign: "right" }}>Маржа</th>
-					<th style={{ width: "110px", textAlign: "center" }}>Действия</th>
-				</tr>
-			</thead>
-			<tbody>
-				{items.map((item) => {
-					const isEditingPrice = editingPriceId === item.id;
-					const margin = calculateMarginPercent(item.priceKopecks, item.costKopecks);
+	const columns = useMemo<readonly DenteVirtualColumn<PricelistStudioItem>[]>(
+		() => [
+			{
+				key: "code",
+				header: "Код",
+				widthClass: "w-[96px]",
+				render: (item) => (
+					<span title="Код позиции в каталоге клиники">
+						<DenteBadge tone="neutral">
+							<HighlightMatch text={item.code} query={searchQuery} />
+						</DenteBadge>
+					</span>
+				),
+			},
+			{
+				key: "title",
+				header: "Наименование процедуры",
+				render: (item) => {
 					const matchedTag = searchQuery.trim() ? getMatchedTag(item, searchQuery) : null;
 					return (
-						<tr
-							key={item.id}
-							className="pricelist-table-row"
-							style={{ opacity: item.isActive ? 1 : 0.55 }}
+						<div className="pricelist-item-title flex items-center gap-1.5 flex-wrap" style={{ opacity: item.isActive ? 1 : 0.55 }}>
+							{item.isBundle && (
+								<Package className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							)}
+							<span>
+								<HighlightMatch text={item.title} query={searchQuery} />
+							</span>
+							{matchedTag && (
+								<span className="pricelist-tag-match-chip" title={`Найдено по тегу / синониму: ${matchedTag}`}>
+									#{matchedTag}
+								</span>
+							)}
+						</div>
+					);
+				},
+			},
+			{
+				key: "category",
+				header: "Категория",
+				widthClass: "w-[130px]",
+				render: (item) => (
+					<span className="text-xs text-[var(--ink-muted)]">
+						{getCategoryDisplayLabel(item.category)}
+					</span>
+				),
+			},
+			{
+				key: "duration",
+				header: "Время",
+				align: "right",
+				widthClass: "w-[88px]",
+				render: (item) => (
+					<span className="text-xs text-[var(--ink-muted)] tabular-nums">
+						{item.durationMin} мин
+					</span>
+				),
+			},
+			{
+				key: "price",
+				header: "Цена",
+				align: "right",
+				widthClass: "w-[144px]",
+				render: (item) => {
+					const isEditingPrice = editingPriceId === item.id;
+					if (isEditingPrice) {
+						return (
+							<input
+								type="text"
+								autoFocus
+								className="pricelist-price-input"
+								value={inlinePriceInput}
+								onChange={(e) => onInlinePriceInputChange(e.target.value)}
+								onBlur={() => onInlinePriceSave(item.id)}
+								onKeyDown={(e) => {
+									if (e.key === "Enter") onInlinePriceSave(item.id);
+									if (e.key === "Escape") onCancelEditPrice();
+								}}
+							/>
+						);
+					}
+					return (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => onStartEditPrice(item)}
+							title="Нажмите для изменения цены"
+							rightIcon={<Edit2 className="w-3 h-3 text-[var(--ink-muted)]" />}
 						>
-							<td>
-								<span className="pricelist-item-code-badge" title="Код позиции в каталоге клиники">
-									<HighlightMatch text={item.code} query={searchQuery} />
-								</span>
-							</td>
-							<td>
-								<div className="pricelist-item-title flex items-center gap-1.5 flex-wrap">
-									{item.isBundle && (
-										<Package size={14} className="text-[var(--primary)] shrink-0" />
-									)}
-									<span>
-										<HighlightMatch text={item.title} query={searchQuery} />
-									</span>
-									{matchedTag && (
-										<span className="pricelist-tag-match-chip" title={`Найдено по тегу / синониму: ${matchedTag}`}>
-											#{matchedTag}
-										</span>
-									)}
-								</div>
-							</td>
-							<td>
-								<span className="text-xs text-[var(--muted)]">
-									{getCategoryDisplayLabel(item.category)}
-								</span>
-							</td>
-							<td style={{ textAlign: "right" }} className="text-xs text-[var(--muted)]">
-								{item.durationMin} мин
-							</td>
-							<td style={{ textAlign: "right" }}>
+							<DenteMoney kopecks={item.priceKopecks} size="xs" />
+						</DenteButton>
+					);
+				},
+			},
+			{
+				key: "margin",
+				header: "Маржа",
+				align: "right",
+				widthClass: "w-[88px]",
+				render: (item) => {
+					const margin = calculateMarginPercent(item.priceKopecks, item.costKopecks);
+					return (
+						<span
+							className={`text-xs font-semibold tabular-nums ${
+								margin >= 70 ? "text-[var(--primary)]" : "text-[var(--ink)]"
+							}`}
+						>
+							{margin}%
+						</span>
+					);
+				},
+			},
+			{
+				key: "actions",
+				header: "Действия",
+				align: "center",
+				widthClass: "w-[104px]",
+				render: (item) => (
+					<div className="flex items-center justify-center gap-1">
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => onOpenEdit(item)}
+							title="Редактировать услугу"
+							aria-label="Редактировать услугу"
+							leftIcon={<Edit2 className="w-3.5 h-3.5" />}
+						/>
+						<DenteButton
+							variant={item.isActive ? "secondary" : "ghost"}
+							size="sm"
+							onClick={() => onToggleActive(item.id)}
+							title={item.isActive ? "Выключить" : "Включить"}
+							aria-label={item.isActive ? "Выключить услугу" : "Включить услугу"}
+							leftIcon={
+								<Check
+									className={`w-3.5 h-3.5 ${
+										item.isActive ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
+									}`}
+								/>
+							}
+						/>
+					</div>
+				),
+			},
+		],
+		[
+			editingPriceId,
+			inlinePriceInput,
+			onCancelEditPrice,
+			onInlinePriceInputChange,
+			onInlinePriceSave,
+			onOpenEdit,
+			onStartEditPrice,
+			onToggleActive,
+			searchQuery,
+		],
+	);
+
+	return (
+		<DenteVirtualTable
+			rows={items}
+			columns={columns}
+			getRowKey={(item) => item.id}
+			rowHeightPx={52}
+			containerHeightPx={840}
+			ariaLabel="Прейскурант услуг клиники"
+			emptyState={
+				<DenteEmptyState
+					icon={<Layers className="w-8 h-8" />}
+					title="Услуги не найдены"
+					description="Попробуйте изменить категорию или поисковый запрос"
+				/>
+			}
+			renderMobileCard={(item) => {
+				const margin = calculateMarginPercent(item.priceKopecks, item.costKopecks);
+				const isEditingPrice = editingPriceId === item.id;
+				return (
+					<div
+						className="space-y-2.5"
+						style={{ opacity: item.isActive ? 1 : 0.6 }}
+					>
+						<div className="flex items-center justify-between gap-2">
+							<DenteBadge tone="neutral">
+								<HighlightMatch text={item.code} query={searchQuery} />
+							</DenteBadge>
+							<span className="text-xs text-[var(--ink-muted)]">
+								{getCategoryDisplayLabel(item.category)} · {item.durationMin} мин
+							</span>
+						</div>
+
+						<div className="font-semibold text-sm text-[var(--ink)] flex items-center gap-1.5">
+							{item.isBundle && (
+								<Package className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							)}
+							<HighlightMatch text={item.title} query={searchQuery} />
+						</div>
+
+						<div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
+							<div className="flex items-center gap-2">
 								{isEditingPrice ? (
 									<input
 										type="text"
@@ -133,54 +284,47 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 										}}
 									/>
 								) : (
-									<div
-										className="pricelist-price-cell"
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										onClick={() => onStartEditPrice(item)}
 										title="Нажмите для изменения цены"
 									>
-										<span>{formatKopecksToRubles(item.priceKopecks)}</span>
-										<Edit2 size={12} className="text-[var(--muted)]" />
-									</div>
+										<DenteMoney kopecks={item.priceKopecks} size="sm" className="font-bold" />
+									</DenteButton>
 								)}
-							</td>
-							<td style={{ textAlign: "right" }}>
-								<span
-									className="text-xs font-semibold"
-									style={{ color: margin >= 70 ? "var(--primary)" : "inherit" }}
+								<DenteBadge tone={margin >= 70 ? "success" : "neutral"}>
+									Маржа {margin}%
+								</DenteBadge>
+							</div>
+
+							<div className="flex items-center gap-1.5">
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => onOpenEdit(item)}
+									leftIcon={<Edit2 className="w-3.5 h-3.5" />}
 								>
-									{margin}%
-								</span>
-							</td>
-							<td style={{ textAlign: "center" }}>
-								<div className="flex items-center justify-center gap-1">
-									<button
-										type="button"
-										className="pricelist-btn pricelist-btn-icon"
-										style={{ width: "32px", height: "32px" }}
-										onClick={() => onOpenEdit(item)}
-										title="Редактировать услугу"
-									>
-										<Edit2 size={14} />
-									</button>
-									<button
-										type="button"
-										className="pricelist-btn pricelist-btn-icon"
-										style={{
-											width: "32px",
-											height: "32px",
-											color: item.isActive ? "var(--primary)" : "var(--muted)",
-										}}
-										onClick={() => onToggleActive(item.id)}
-										title={item.isActive ? "Выключить" : "Включить"}
-									>
-										<Check size={14} />
-									</button>
-								</div>
-							</td>
-						</tr>
-					);
-				})}
-			</tbody>
-		</table>
+									Изменить
+								</DenteButton>
+								<DenteButton
+									variant={item.isActive ? "secondary" : "ghost"}
+									size="sm"
+									onClick={() => onToggleActive(item.id)}
+									aria-label={item.isActive ? "Выключить услугу" : "Включить услугу"}
+									leftIcon={
+										<Check
+											className={`w-3.5 h-3.5 ${
+												item.isActive ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
+											}`}
+										/>
+									}
+								/>
+							</div>
+						</div>
+					</div>
+				);
+			}}
+		/>
 	);
 };

@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Check, Clock, Trash2 } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 
 export interface ShiftEditorActionButtonsProps {
 	onSaveShift: () => void;
@@ -22,51 +23,51 @@ export const ShiftEditorActionButtons: React.FC<ShiftEditorActionButtonsProps> =
 	return (
 		<div className="shift-editor-footer">
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					data-testid="popover-full-edit-btn"
-					className="roster-btn roster-btn-secondary"
 					onClick={onFullEdit}
 					style={{ minHeight: "44px" }}
+					leftIcon={<Clock className="w-4 h-4" />}
 				>
-					<Clock size={16} />
-					<span>Подробно</span>
-				</button>
-				<button
-					type="button"
+					Подробно
+				</DenteButton>
+				<DenteButton
+					variant="destructive-ghost"
+					size="md"
 					data-testid="shift-editor-delete-btn"
-					className="roster-btn roster-btn-danger text-rose-600"
 					onClick={onClearShift}
 					style={{ minHeight: "44px" }}
 					title="Очистить смену"
+					leftIcon={<Trash2 className="w-4 h-4" />}
 				>
-					<Trash2 size={16} />
-					<span>Очистить</span>
-				</button>
+					Очистить
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					data-testid="shift-editor-cancel-btn"
-					className="roster-btn roster-btn-secondary"
 					onClick={onClose}
 					style={{ minHeight: "44px" }}
 				>
 					Отмена
-				</button>
+				</DenteButton>
 				{/* Mandate 8e & 8am: Exactly 1 Primary CTA, NEVER disabled */}
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
+					clinicalAutonomy
 					data-testid="shift-editor-save-btn"
-					className="roster-btn roster-btn-primary shift-editor-action-btn-primary"
 					onClick={onSaveShift}
-					disabled={false}
 					style={{ minHeight: "44px" }}
+					leftIcon={<Check className="w-4 h-4" />}
 				>
-					<Check size={16} />
-					<span>Сохранить смену</span>
-				</button>
+					Сохранить смену
+				</DenteButton>
 			</div>
 		</div>
 	);

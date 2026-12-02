@@ -1,9 +1,9 @@
 import React from "react";
-import type { DoctorPayrollTabProps } from "./payrollTabModules/types";
-import { PayrollTabHeader } from "./payrollTabModules/PayrollTabHeader";
-import { PayrollStatCards } from "./payrollTabModules/PayrollStatCards";
+import { DenteButton } from "../../components/ui";
 import { PayrollChecksTable } from "./payrollTabModules/PayrollChecksTable";
-import { PayrollChecksMobileCards } from "./payrollTabModules/PayrollChecksMobileCards";
+import { PayrollStatCards } from "./payrollTabModules/PayrollStatCards";
+import { PayrollTabHeader } from "./payrollTabModules/PayrollTabHeader";
+import type { DoctorPayrollTabProps } from "./payrollTabModules/types";
 import { useDoctorPayrollTabData } from "./payrollTabModules/useDoctorPayrollTabData";
 
 export function DoctorPayrollTab({
@@ -29,7 +29,7 @@ export function DoctorPayrollTab({
 	} = useDoctorPayrollTabData({ clinicName, doctorsList, services });
 
 	const paidServicesCount = effectiveServices.filter(
-		(s) => s.isPaid !== false && !s.isDebt && s.invoiceStatus !== "unpaid"
+		(s) => s.isPaid !== false && !s.isDebt && s.invoiceStatus !== "unpaid",
 	).length;
 
 	return (
@@ -48,18 +48,14 @@ export function DoctorPayrollTab({
 			/>
 
 			{fetchError && (
-				<div className="p-3.5 rounded-xl border border-[var(--danger,#ef4444)]/30 bg-[var(--danger-soft,rgba(239,68,68,0.08))] text-[var(--ink)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm">
+				<div className="p-3.5 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--ink)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm">
 					<div className="flex items-center gap-2">
-						<span className="text-[var(--danger,#ef4444)] font-bold">⚠️</span>
+						<span className="text-[var(--danger)] font-bold">⚠️</span>
 						<span>{fetchError}</span>
 					</div>
-					<button
-						type="button"
-						onClick={retryFetch}
-						className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] shrink-0 transition-colors"
-					>
+					<DenteButton variant="secondary" size="sm" onClick={retryFetch} clinicalAutonomy>
 						Повторить загрузку начислений
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -69,18 +65,20 @@ export function DoctorPayrollTab({
 				<h3 className="text-sm font-bold text-[var(--ink)] m-0 flex items-center gap-2">
 					<span>Реестр закрытых чеков врача</span>
 					{isLoading && (
-						<span className="text-[11px] text-[var(--muted)] font-normal italic animate-pulse">
+						<span className="text-[11px] text-[var(--ink-muted)] font-normal italic animate-pulse">
 							(загрузка данных из базы...)
 						</span>
 					)}
 				</h3>
-				<span className="text-xs text-[var(--muted)] font-mono">
+				<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
 					{paidServicesCount} чеков
 				</span>
 			</div>
 
-			<PayrollChecksTable services={effectiveServices} commissionPercent={calculationResult.baseCommissionPercent} />
-			<PayrollChecksMobileCards services={effectiveServices} commissionPercent={calculationResult.baseCommissionPercent} />
+			<PayrollChecksTable
+				services={effectiveServices}
+				commissionPercent={calculationResult.baseCommissionPercent}
+			/>
 		</div>
 	);
 }

@@ -1,5 +1,6 @@
 import { Check, Copy, Printer, ShoppingCart, X } from "lucide-react";
 import React, { useState } from "react";
+import { DenteButton } from "../../ui";
 import { formatSupplierPurchaseOrderTextRu, type SupplierPurchaseOrderView } from "../../inventory/inventoryMath.js";
 import { SeniorNursePoTable } from "./SeniorNursePoTable.js";
 
@@ -55,14 +56,13 @@ export const SeniorNursePurchaseOrderModal: React.FC<SeniorNursePurchaseOrderMod
 							</div>
 						</div>
 					</div>
-					<button
-						type="button"
-						className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
+					<DenteButton
+						variant="ghost"
+						size="md"
 						onClick={onClose}
 						aria-label="Назад к акту списания"
-					>
-						<X size={18} />
-					</button>
+						leftIcon={<X className="w-4 h-4" />}
+					/>
 				</header>
 
 				<div className="p-6 overflow-y-auto max-h-[70vh]">
@@ -71,29 +71,31 @@ export const SeniorNursePurchaseOrderModal: React.FC<SeniorNursePurchaseOrderMod
 
 				<footer className="h-16 px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between gap-3 shrink-0">
 					<div className="flex gap-2">
-						<button
-							type="button"
-							className="h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-2"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={handleCopyPoText}
+							leftIcon={copiedPo ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
 						>
-							{copiedPo ? <Check size={16} /> : <Copy size={16} />}
 							{copiedPo ? "Скопировано" : "Копировать"}
-						</button>
-						<button
-							type="button"
-							className="h-9 px-3.5 rounded-lg text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-2"
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={handlePrintPo}
+							leftIcon={<Printer className="w-4 h-4" />}
 						>
-							<Printer size={16} /> Печать
-						</button>
+							Печать
+						</DenteButton>
 					</div>
-					<button
-						type="button"
-						className="h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center shrink-0"
+					<DenteButton
+						variant="primary"
+						size="md"
+						clinicalAutonomy
 						onClick={onClose}
 					>
 						Готово
-					</button>
+					</DenteButton>
 				</footer>
 			</div>
 		</div>

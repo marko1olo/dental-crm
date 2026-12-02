@@ -1,5 +1,6 @@
 import { Copy, Download } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { showToast } from "../../GlobalToast.js";
 
 export interface SeniorNurseDisposalActMoreMenuProps {
@@ -25,22 +26,26 @@ export const SeniorNurseDisposalActMoreMenu: React.FC<SeniorNurseDisposalActMore
 			className="absolute bottom-full right-0 mb-2 w-48 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl p-1.5 z-50 flex flex-col gap-1"
 			onClick={onCloseMenu}
 		>
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-start text-[var(--ink)]"
 				onClick={onDownloadHtml}
-				className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+				leftIcon={<Download className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
-				<Download size={14} className="text-[var(--primary)]" />
-				<span>Скачать HTML</span>
-			</button>
-			<button
-				type="button"
+				Скачать HTML
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-start text-[var(--ink)]"
 				onClick={handleCopy}
-				className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer transition-colors"
+				leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
-				<Copy size={14} className="text-[var(--primary)]" />
-				<span>Копировать № акта</span>
-			</button>
+				Копировать № акта
+			</DenteButton>
 		</div>
 	);
 };

@@ -101,7 +101,7 @@ export const DoctorShiftEarningsWidget: React.FC<DoctorShiftEarningsWidgetProps>
 					<ShiftHudMetricsGrid summary={summary} />
 
 					<div className="mx-3.5 mb-2 px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[10px] font-mono text-[var(--muted)] text-center">
-						<div className="text-[9px] uppercase font-bold text-[var(--ink)] mb-0.5">Формула начисления</div>
+						<div className="text-[11px] font-semibold text-[var(--ink)] mb-0.5">Формула начисления</div>
 						{summary.formulaExplanationRu}
 					</div>
 

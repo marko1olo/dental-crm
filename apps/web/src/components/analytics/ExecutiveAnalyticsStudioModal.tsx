@@ -26,6 +26,7 @@ import {
 	ExecutiveAnalyticsStudioFooter,
 	ExecutiveAnalyticsStudioHeader,
 } from "./studio/index";
+import { DenteButton } from "../ui";
 import "./styles/analyticsStudio.css";
 
 export interface ExecutiveAnalyticsStudioModalProps {
@@ -152,13 +153,14 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 							role="alert"
 						>
 							<span>Не удалось загрузить данные аналитики с сервера. Проверьте соединение.</span>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={refreshData}
-								className="secondary-button h-8 px-2.5 rounded-md border border-[var(--danger-line,var(--danger-soft))] bg-[var(--paper)] text-xs font-medium cursor-pointer"
+								clinicalAutonomy
 							>
 								Повторить
-							</button>
+							</DenteButton>
 						</div>
 					)}
 
