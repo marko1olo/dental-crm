@@ -6,6 +6,7 @@
 import React from "react";
 import { Printer, X } from "lucide-react";
 import { DentalImplant } from "../../icons/DentalIcons";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SurgeryHubHeaderProps {
 	readonly titleId: string;
@@ -48,25 +49,27 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 					</div>
 				</div>
 				<div className="surgery-hub-header-actions">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onPrint}
-						className="secondary-button min-h-[44px] h-11 px-3.5 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer flex items-center gap-1.5"
+						leftIcon={<Printer size={15} className="text-[var(--primary)] shrink-0" />}
+						className="secondary-button min-h-[44px] h-11 px-3.5 text-xs font-semibold rounded-xl"
 						data-testid="btn-print-surgery-hub"
 						title="Распечатать медицинскую документацию"
 					>
-						<Printer size={15} className="text-[var(--primary)] shrink-0" />
 						<span className="hidden sm:inline">Печать</span>
-					</button>
-					<button
-						type="button"
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onClose}
-						className="min-h-[44px] h-11 w-11 rounded-xl flex items-center justify-center border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+						className="min-h-[44px] h-11 w-11 px-0 rounded-xl"
 						aria-label="Закрыть хирургический хаб"
 						data-testid="btn-close-surgery-hub"
 					>
 						<X size={18} />
-					</button>
+					</DenteButton>
 				</div>
 			</header>
 		</>

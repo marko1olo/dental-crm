@@ -6,6 +6,7 @@
 
 import React from "react";
 import type { TunerParams, TunerProjectionMode } from "../cbctTunerTypes";
+import { DenteButton } from "../../../ui";
 
 export interface CbctSlidersPanelProps {
 	readonly params: TunerParams;
@@ -195,14 +196,14 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 					<span className="text-[11px] text-zinc-400 font-semibold">Режим проекции пласта:</span>
 					<div className="grid grid-cols-2 gap-1.5">
 						{(["native", "average", "mip", "ray_sum"] as TunerProjectionMode[]).map((mode) => (
-							<button
+							<DenteButton
 								key={mode}
-								type="button"
+								variant={params.projectionMode === mode ? "primary" : "secondary"}
 								onClick={() => onSetParams((p) => ({ ...p, projectionMode: mode }))}
-								className={`py-2 px-2 rounded-md text-[11px] font-semibold border cursor-pointer min-h-[44px] flex items-center justify-center ${
+								className={`py-2 px-2 h-auto min-h-[44px] rounded-md text-[11px] font-semibold ${
 									params.projectionMode === mode
-										? "bg-purple-950/70 text-purple-200 border-purple-400 font-bold shadow-[0_0_8px_rgba(168,85,247,0.3)]"
-										: "bg-zinc-800/80 text-zinc-400 border-zinc-750 hover:text-zinc-200"
+										? "bg-purple-950/70 text-purple-200 border-purple-400 font-bold shadow-[0_0_8px_rgba(168,85,247,0.3)] hover:bg-purple-950"
+										: "bg-zinc-800/80 text-zinc-400 border-zinc-750 hover:text-zinc-200 hover:bg-zinc-800"
 								}`}
 								data-testid={`cbct-tuner-mode-${mode}`}
 							>
@@ -210,7 +211,7 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 								{mode === "average" && "Среднее (Avg)"}
 								{mode === "mip" && "MIP (Максимум)"}
 								{mode === "ray_sum" && "Ray-Sum (Сумма)"}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -219,18 +220,18 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 			{/* 7. Invert Colors (X-ray Negative) */}
 			<div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
 				<span className="text-xs text-zinc-300 font-semibold">Инверсия цвета (Рентген):</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
 					onClick={() => onSetParams((p) => ({ ...p, invert: !p.invert }))}
-					className={`px-3 py-2 rounded-md text-xs font-bold border transition-colors cursor-pointer min-h-[44px] ${
+					className={`px-3 py-2 h-auto min-h-[44px] rounded-md text-xs font-bold ${
 						params.invert
-							? "bg-amber-950/70 text-amber-300 border-amber-500/80 shadow-[0_0_8px_rgba(245,158,11,0.3)]"
-							: "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200"
+							? "bg-amber-950/70 text-amber-300 border-amber-500/80 shadow-[0_0_8px_rgba(245,158,11,0.3)] hover:bg-amber-950"
+							: "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200 hover:bg-zinc-700"
 					}`}
 					data-testid="cbct-tuner-invert-btn"
 				>
-					{params.invert ? "НЕГАТИВ (ПЛЕНКА)" : "ПОЗИТИВ (МОНИТОР)"}
-				</button>
+					{params.invert ? "Негатив (пленка)" : "Позитив (монитор)"}
+				</DenteButton>
 			</div>
 		</div>
 	);

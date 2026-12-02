@@ -1,5 +1,6 @@
 import React from "react";
 import { Award, Coins, FileText, Printer } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PediatricServiceItem } from "./types";
 
 export interface PediatricProtocolDesktopActionBarProps {
@@ -27,50 +28,54 @@ export const PediatricProtocolDesktopActionBar: React.FC<PediatricProtocolDeskto
 		<div className="hidden md:flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[var(--line)] min-w-0">
 			<div className="flex flex-wrap items-center gap-2">
 				{/* Ровно ОДНА Primary CTA кнопка (Мандат 8am): h-9 rounded-lg Desktop Standard, bg-[var(--primary)] */}
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={handleApply}
-					className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 text-sm font-medium text-white shadow-sm transition active:scale-95 cursor-pointer select-none"
+					leftIcon={<FileText className="h-4 w-4 shrink-0 text-white" />}
+					className="select-none"
 					data-testid="pediatric-btn-apply-clinical-note"
 					title="Внести протокол в медицинскую карту приёма"
 					aria-label="Внести в дневник визита"
 				>
-					<FileText className="h-4 w-4 shrink-0 text-white" />
-					<span>Внести в карту</span>
-				</button>
+					Внести в карту
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onAddServicesToInvoice}
-					className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] px-3 text-sm font-medium text-[var(--ink)] transition active:scale-95 cursor-pointer select-none"
+					leftIcon={<Coins className="h-4 w-4 text-[var(--primary)] shrink-0" />}
+					className="select-none"
 					data-testid="pediatric-btn-add-invoice"
 					title="Добавить услуги протокола в смету"
 				>
-					<Coins className="h-4 w-4 text-[var(--primary)] shrink-0" />
-					<span>В смету ({servicesCount})</span>
-				</button>
+					В смету ({servicesCount})
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onOpenMemoModal}
-					className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] px-3.5 text-sm font-medium text-[var(--ink)] transition active:scale-95 cursor-pointer select-none"
+					leftIcon={<Printer className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />}
+					className="select-none"
 					data-testid="pediatric-btn-open-memo"
 					title="Печать памятки родителям по уходу"
 				>
-					<Printer className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
-					<span>Памятка родителям</span>
-				</button>
+					Памятка родителям
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onOpenDiplomaModal}
-					className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] px-3.5 text-sm font-medium text-[var(--ink)] transition active:scale-95 cursor-pointer select-none"
+					leftIcon={<Award className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />}
+					className="select-none"
 					data-testid="pediatric-btn-open-diploma"
 					title="Печать диплома за храбрость маленькому пациенту"
 				>
-					<Award className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
-					<span>Диплом за храбрость</span>
-				</button>
+					Диплом за храбрость
+				</DenteButton>
 			</div>
 
 			<div className="text-right min-w-0">

@@ -5,6 +5,7 @@
 
 import React, { useState } from "react";
 import { Check, Search, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type {
 	MischBoneDensity,
 	SurgeryCapType,
@@ -159,13 +160,14 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 							Пациент и оперирующий врач
 						</span>
 						{isPatientBound && isDoctorBound && (
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => setIsPickerExpanded(false)}
-								className="h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+								className="rounded-md"
 							>
 								Свернуть
-							</button>
+							</DenteButton>
 						)}
 					</div>
 
@@ -195,18 +197,19 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 									</span>
 								) : (
 									livePatients.slice(0, 6).map((pat) => (
-										<button
+										<DenteButton
 											key={pat.id}
-											type="button"
+											variant="secondary"
+											size="sm"
 											onClick={() => {
 												onSelectPatient(pat);
 												if (isDoctorBound) setIsPickerExpanded(false);
 											}}
-											className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] hover:border-[var(--primary)] cursor-pointer"
+											className="px-2.5 py-1 hover:border-[var(--primary)]"
 											data-testid={`surgery-select-patient-${pat.id}`}
 										>
 											{pat.fullName}
-										</button>
+										</DenteButton>
 									))
 								)}
 							</div>
@@ -226,18 +229,19 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 									</span>
 								) : (
 									liveDoctors.slice(0, 6).map((doc) => (
-										<button
+										<DenteButton
 											key={doc.id}
-											type="button"
+											variant="secondary"
+											size="sm"
 											onClick={() => {
 												onSelectDoctor(doc);
 												if (isPatientBound) setIsPickerExpanded(false);
 											}}
-											className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] hover:border-[var(--primary)] cursor-pointer"
+											className="px-2.5 py-1 hover:border-[var(--primary)]"
 											data-testid={`surgery-select-doctor-${doc.id}`}
 										>
 											{doc.fullName}
-										</button>
+										</DenteButton>
 									))
 								)}
 							</div>
@@ -258,27 +262,29 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 				</div>
 				<div className="flex flex-wrap items-center gap-2 shrink-0">
 					{!showSelector && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={() => setIsPickerExpanded(true)}
-							className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 text-xs font-semibold rounded-lg border border-[var(--line-strong,var(--line))] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+							className="border-[var(--line-strong,var(--line))] text-xs font-semibold shrink-0"
 							data-testid="btn-change-surgery-context"
 						>
 							Сменить пациента
-						</button>
+						</DenteButton>
 					)}
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onApplyPhysiologicalNorm}
-						className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 text-xs font-semibold rounded-lg border border-[var(--line-strong,var(--line))] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5 transition-colors"
+						leftIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+						className="border-[var(--line-strong,var(--line))] text-xs font-semibold shrink-0"
 						data-testid="btn-standard-implant-protocol"
 						id="btn-apply-physio-norm"
 						title="Применить стандартный протокол операции без осложнений"
 					>
-						<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span className="hidden sm:inline">Стандартная операция без осложнений</span>
 						<span className="sm:hidden">Физиологическая норма</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -380,19 +386,20 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 					{FREQUENT_SURGERY_TEETH.map((t) => {
 						const isSelected = selectedTeeth.includes(t);
 						return (
-							<button
+							<DenteButton
 								key={t}
-								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onSelectTooth(t)}
-								className={`min-h-[44px] min-w-[44px] px-2 text-xs font-mono font-bold rounded-xl border transition-all cursor-pointer flex items-center justify-center ${
+								className={`min-h-[44px] min-w-[44px] px-2 text-xs font-mono font-bold rounded-xl ${
 									isSelected
-										? "bg-[var(--primary-soft,rgba(var(--primary-rgb),0.12))] text-[var(--primary)] border-[var(--primary)] shadow-xs"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft,rgba(var(--primary-rgb),0.12))] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										: ""
 								}`}
 								data-testid={`tooth-fdi-${t}`}
 							>
 								{t}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

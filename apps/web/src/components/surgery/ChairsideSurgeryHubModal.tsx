@@ -7,6 +7,7 @@
 import React, { useId } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { SurgeryScenarioType } from "./surgeryCatalogData";
 import { SurgeryPostOpMemoSection } from "./SurgeryPostOpMemoSection";
 import { ImplantPassportCard } from "../implants/ImplantPassportCard";
@@ -144,13 +145,14 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 								<strong className="text-[var(--amber,#f59e0b)]">Мягкий овердрафт склада: </strong>
 								<span>Задержка накладной не блокирует операцию. Списание расходников зафиксировано.</span>
 							</div>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={state.dismissOverdraftNotice}
-								className="h-8 px-2.5 text-xs font-medium rounded-md bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] cursor-pointer shrink-0 hover:bg-[var(--paper-soft)]"
+								className="shrink-0"
 							>
 								Закрыть
-							</button>
+							</DenteButton>
 						</div>
 					)}
 

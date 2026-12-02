@@ -363,7 +363,7 @@ describe("Red Team Inquisition: Pediatric Dentistry & Frankl Behavior Protocols"
 				"Must render 1-click signing button to prevent deadlocks",
 			);
 			// Zero disabled buttons
-			assert.ok(!html.includes("disabled"), "Must NOT contain disabled buttons");
+			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Must NOT contain disabled buttons");
 		});
 
 		it("renders non-blocking 323-FZ alert banner in VisitPediatricProtocolWidget for invasive protocols when consent unsigned", () => {
@@ -402,7 +402,7 @@ describe("Red Team Inquisition: Pediatric Dentistry & Frankl Behavior Protocols"
 			for (const comp of components) {
 				const html = renderToString(comp);
 				assert.ok(
-					!html.includes("disabled"),
+					!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html),
 					`Component ${comp.type} must NOT have disabled buttons (Mandate 8e: Doctor Autonomy)`,
 				);
 			}

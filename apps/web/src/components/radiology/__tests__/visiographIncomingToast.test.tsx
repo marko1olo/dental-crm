@@ -69,10 +69,10 @@ describe("VisiographIncomingToast HUD Component", () => {
 		assert.ok(html.includes('data-testid="btn-open-in-viewer"'));
 		assert.ok(html.includes("Во вьюере"));
 
-		// Verify design tokens & invariants
+		// Verify design tokens & UI Kit invariants (DenteButton size="sm" + Primary var(--primary))
 		assert.ok(html.includes("var(--paper-strong)"));
-		assert.ok(html.includes("var(--teal)"));
-		assert.ok(html.includes("height:32px"));
+		assert.ok(html.includes("bg-[var(--primary)]"));
+		assert.ok(html.includes("h-8"));
 	});
 
 	it("renders queue badge (+N новых) when multiple scans are pending", () => {

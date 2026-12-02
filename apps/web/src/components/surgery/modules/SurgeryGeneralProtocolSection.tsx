@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Check, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type {
 	MischBoneDensity,
 	SurgeryCapType,
@@ -116,18 +117,19 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 						{scenarioConfig.subtitleRu}
 					</div>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onApplyPhysiologicalNorm}
-					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 text-xs font-semibold rounded-lg border border-[var(--line-strong,var(--line))] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5 transition-colors"
+					leftIcon={<Check size={15} className="shrink-0" />}
+					className="border-[var(--line-strong,var(--line))] text-xs font-semibold shrink-0"
 					data-testid="btn-standard-implant-protocol"
 					id="btn-apply-physio-norm"
 					title="Применить стандартный протокол операции без осложнений"
 				>
-					<Check size={15} className="shrink-0" />
 					<span className="hidden sm:inline">Стандартная операция без осложнений</span>
 					<span className="sm:hidden">Физиологическая норма</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{activeScenario === "implant" && (
@@ -222,19 +224,20 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 					{FREQUENT_SURGERY_TEETH.map((t) => {
 						const isSelected = selectedTeeth.includes(t);
 						return (
-							<button
+							<DenteButton
 								key={t}
-								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onSelectTooth(t)}
-								className={`min-h-[44px] min-w-[44px] px-2 text-xs font-mono font-bold rounded-xl border transition-all cursor-pointer flex items-center justify-center ${
+								className={`min-h-[44px] min-w-[44px] px-2 text-xs font-mono font-bold rounded-xl ${
 									isSelected
-										? "bg-[var(--primary-soft,rgba(var(--primary-rgb),0.12))] text-[var(--primary)] border-[var(--primary)] shadow-xs"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft,rgba(var(--primary-rgb),0.12))] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										: ""
 								}`}
 								data-testid={`tooth-fdi-${t}`}
 							>
 								{t}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

@@ -23,6 +23,8 @@ import {
 	getAngleSummary,
 	getRulerSummary,
 } from "./rulerMeasurementMath";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { DenteButton } from "../../ui";
 
 export interface CbctViewportRulerToolbarProps {
 	readonly viewportType: CbctViewportType;
@@ -85,7 +87,8 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 		if (sharpenAmount !== undefined) return sharpenAmount;
 		try {
 			return getSharedCbctGlContext().getSharpenAmount();
-		} catch {
+		} catch (err) {
+			clientLogger.debug("[CbctViewportRulerToolbar] GL context not initialized", err);
 			return 0.0;
 		}
 	});
@@ -105,8 +108,8 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 			setLocalSharpen(next);
 			try {
 				getSharedCbctGlContext().setSharpenAmount(next);
-			} catch {
-				/* safe in non-gl environment */
+			} catch (err) {
+				clientLogger.debug("[CbctViewportRulerToolbar] Failed to set GL sharpen amount", err);
 			}
 			onChangeSharpenAmount?.(next);
 		},
@@ -152,12 +155,14 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 			className={`flex flex-col items-end gap-1 pointer-events-auto select-none ${className}`}
 			data-testid={`cbct-ruler-toolbar-${viewportType}`}
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={handleToggleRuler}
-				className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md transition-all cursor-pointer backdrop-blur-sm flex items-center justify-center shadow-xs ${
+				className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md backdrop-blur-sm shadow-xs ${
 					isRulerActive
-						? "bg-cyan-500/20 text-cyan-300 border border-cyan-400 ring-1 ring-cyan-400/60 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
+						? "bg-cyan-500/20 text-cyan-300 border border-cyan-400 ring-1 ring-cyan-400/60 shadow-[0_0_10px_rgba(6,182,212,0.4)] hover:bg-cyan-500/25"
 						: "bg-zinc-900/90 text-zinc-400 hover:text-cyan-300 hover:bg-zinc-800 border border-zinc-700/80 hover:border-cyan-500/50"
 				}`}
 				title="Линейка [M]: измерение расстояния на срезе (клик и протяжка)"
@@ -166,14 +171,16 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 				data-testid={`cbct-viewport-ruler-btn-${viewportType}`}
 			>
 				<Ruler className={`w-3.5 h-3.5 shrink-0 transition-colors ${isRulerActive ? "text-cyan-300 drop-shadow-[0_0_4px_rgba(6,182,212,0.6)]" : "text-zinc-400"}`} />
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={handleToggleAngle}
-				className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md transition-all cursor-pointer backdrop-blur-sm flex items-center justify-center shadow-xs ${
+				className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md backdrop-blur-sm shadow-xs ${
 					isAngleActive
-						? "bg-cyan-500/20 text-cyan-300 border border-cyan-400 ring-1 ring-cyan-400/60 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
+						? "bg-cyan-500/20 text-cyan-300 border border-cyan-400 ring-1 ring-cyan-400/60 shadow-[0_0_10px_rgba(6,182,212,0.4)] hover:bg-cyan-500/25"
 						: "bg-zinc-900/90 text-zinc-400 hover:text-cyan-300 hover:bg-zinc-800 border border-zinc-700/80 hover:border-cyan-500/50"
 				}`}
 				title="Угломер [A]: измерение угла по 3 точкам"
@@ -182,11 +189,13 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 				data-testid={`cbct-viewport-angle-btn-${viewportType}`}
 			>
 				<Compass className={`w-3.5 h-3.5 shrink-0 transition-colors ${isAngleActive ? "text-cyan-300 drop-shadow-[0_0_4px_rgba(6,182,212,0.6)]" : "text-zinc-400"}`} />
-			</button>
+			</DenteButton>
 
 			{showEndoCanalControl && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						if (onToggleEndoCanal) {
@@ -195,9 +204,9 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 							(onSelectTool as (t: string) => void)(isEndoActive ? "crosshair" : "endo_canal");
 						}
 					}}
-					className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md transition-all cursor-pointer backdrop-blur-sm flex items-center justify-center shadow-xs ${
+					className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md backdrop-blur-sm shadow-xs ${
 						isEndoActive
-							? "bg-teal-500/20 text-teal-300 border border-teal-400 ring-1 ring-teal-400/60 shadow-[0_0_10px_rgba(20,184,166,0.4)]"
+							? "bg-teal-500/20 text-teal-300 border border-teal-400 ring-1 ring-teal-400/60 shadow-[0_0_10px_rgba(20,184,166,0.4)] hover:bg-teal-500/25"
 							: "bg-zinc-900/90 text-zinc-400 hover:text-teal-300 hover:bg-zinc-800 border border-zinc-700/80 hover:border-teal-400/60"
 					}`}
 					title="Эндо-калипер [E]: замер длины и кривизны корневого канала (по Шнайдеру)"
@@ -206,7 +215,7 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 					data-testid={`cbct-viewport-endo-canal-btn-${viewportType}`}
 				>
 					<Spline className={`w-3.5 h-3.5 shrink-0 transition-colors ${isEndoActive ? "text-teal-300 drop-shadow-[0_0_4px_rgba(20,184,166,0.6)]" : "text-zinc-400"}`} />
-				</button>
+				</DenteButton>
 			)}
 
 			{endoCanalCount !== undefined && endoCanalCount > 0 && (
@@ -223,28 +232,32 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 			)}
 
 			{endoCanalCount !== undefined && endoCanalCount > 0 && onClearEndoCanals && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onClearEndoCanals(viewportType);
 					}}
-					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-200 border border-zinc-700/80 hover:border-rose-500/60 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-200 border border-zinc-700/80 hover:border-rose-500/60 backdrop-blur-sm shadow-xs"
 					title="Очистить замеры каналов на этом срезе"
 					aria-label="Очистить замеры каналов"
 					data-testid={`cbct-clear-endo-btn-${viewportType}`}
 				>
 					<Trash2 className="w-3.5 h-3.5 text-zinc-400 hover:text-rose-400" />
-				</button>
+				</DenteButton>
 			)}
 
 			{showSharpenControl && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={handleToggleSharpen}
-					className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md transition-all cursor-pointer backdrop-blur-sm flex items-center justify-center shadow-xs ${
+					className={`w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md backdrop-blur-sm shadow-xs ${
 						activeSharpen > 0
-							? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/80 shadow-[0_0_10px_rgba(16,185,129,0.4)] ring-1 ring-emerald-400/50"
+							? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/80 shadow-[0_0_10px_rgba(16,185,129,0.4)] ring-1 ring-emerald-400/50 hover:bg-emerald-500/30"
 							: "bg-zinc-900/90 text-zinc-400 hover:text-emerald-300 hover:bg-zinc-800 border border-zinc-700/80 hover:border-emerald-400/60"
 					}`}
 					title={`Резкость балочек кости (Лапласиан): ${activeSharpen <= 0.05 ? "0%" : activeSharpen <= 0.55 ? "50%" : "100%"}`}
@@ -255,7 +268,7 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 					<span className="sr-only">
 						Резкость {activeSharpen <= 0.05 ? "0%" : activeSharpen <= 0.55 ? "50%" : "100%"}
 					</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{summary.count > 0 && (
@@ -277,16 +290,18 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 			)}
 
 			{summary.count > 0 && onClearRulers && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={handleClear}
-					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-200 border border-zinc-700/80 hover:border-rose-500/60 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-200 border border-zinc-700/80 hover:border-rose-500/60 backdrop-blur-sm shadow-xs"
 					title="Очистить все замеры линейки на этом срезе"
 					aria-label="Очистить замеры"
 					data-testid={`cbct-clear-rulers-btn-${viewportType}`}
 				>
 					<Trash2 className="w-3.5 h-3.5 text-zinc-400 hover:text-rose-400" />
-				</button>
+				</DenteButton>
 			)}
 
 			{angleSummary.count > 0 && (
@@ -308,16 +323,18 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 			)}
 
 			{angleSummary.count > 0 && onClearAngles && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={handleClearAngles}
-					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-200 border border-zinc-700/80 hover:border-rose-500/60 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-200 border border-zinc-700/80 hover:border-rose-500/60 backdrop-blur-sm shadow-xs"
 					title="Очистить все замеры углов на этом срезе"
 					aria-label="Очистить углы"
 					data-testid={`cbct-clear-angles-btn-${viewportType}`}
 				>
 					<Trash2 className="w-3.5 h-3.5 text-zinc-400 hover:text-rose-400" />
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

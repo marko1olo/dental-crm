@@ -12,6 +12,8 @@ import {
 	type CbctColorMapMode,
 	getSharedCbctGlContext,
 } from "./webgl/CbctVolumeGlContext";
+import { DenteButton } from "../../ui";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export { CBCT_COLORMAP_MODES, type CbctColorMapMode };
 
@@ -150,9 +152,11 @@ export const CbctQuickWlBar: React.FC<CbctQuickWlBarProps> = ({
 					Math.abs(windowLevel - preset.windowLevel) <= 25;
 
 				return (
-					<button
+					<DenteButton
 						key={preset.id}
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onSelectPreset?.({
@@ -160,17 +164,17 @@ export const CbctQuickWlBar: React.FC<CbctQuickWlBarProps> = ({
 								windowLevel: preset.windowLevel,
 							});
 						}}
-						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold gap-1 shadow-none ${
 							isCurrent
-								? "bg-cyan-950/70 text-cyan-200 font-medium border border-cyan-500/50 shadow-xs"
-								: "bg-zinc-900/80 border border-zinc-700/70 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800"
+								? "bg-cyan-950/70 text-cyan-200 font-medium border-cyan-500/50 shadow-xs hover:bg-cyan-950/80"
+								: "bg-zinc-900/80 border-zinc-700/70 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800"
 						}`}
 						title={preset.descriptionRu}
 						data-testid={preset.testId}
 					>
 						{isCurrent && <Check className="w-3 h-3 text-cyan-200 shrink-0" />}
 						<span className="truncate">{preset.shortLabel}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>
@@ -210,7 +214,8 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 			const gl = getSharedCbctGlContext();
 			const code = gl.getColorMap();
 			return code === 1 ? "bone_density" : code === 2 ? "endo" : code === 3 ? "inverted" : "grayscale";
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.debug("CbctQuickWlPresets: failed to read initial colorMap", err);
 			return "grayscale";
 		}
 	});
@@ -219,7 +224,8 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 		if (sharpenAmount !== undefined) return sharpenAmount;
 		try {
 			return getSharedCbctGlContext().getSharpenAmount();
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.debug("CbctQuickWlPresets: failed to read initial sharpenAmount", err);
 			return 0.0;
 		}
 	});
@@ -255,8 +261,8 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 			setLocalColorMap(mode);
 			try {
 				getSharedCbctGlContext().setColorMap(mode);
-			} catch {
-				/* safe */
+			} catch (err: unknown) {
+				clientLogger.debug("CbctQuickWlPresets: setColorMap failed", err);
 			}
 			onSelectColorMap?.(mode);
 		},
@@ -268,8 +274,8 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 		setLocalSharpen(next);
 		try {
 			getSharedCbctGlContext().setSharpenAmount(next);
-		} catch {
-			/* safe */
+		} catch (err: unknown) {
+			clientLogger.debug("CbctQuickWlPresets: setSharpenAmount failed", err);
 		}
 		onChangeSharpenAmount?.(next);
 	}, [currentSharpen, onChangeSharpenAmount]);
@@ -286,49 +292,51 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 			{CBCT_QUICK_COLORMAP_PRESETS.map((preset) => {
 				const isCurrent = activeColorMap === preset.id;
 				return (
-					<button
+					<DenteButton
 						key={preset.id}
-						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							handleSelectColormap(preset.id);
 						}}
-						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold gap-1 ${
 							isCurrent
-								? "bg-purple-950/70 text-purple-200 font-medium border border-purple-500/50 shadow-xs"
+								? "bg-purple-950/70 text-purple-200 font-medium border border-purple-500/50 shadow-xs hover:bg-purple-950/80"
 								: "bg-zinc-900/80 border border-zinc-700/70 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800"
 						}`}
 						title={preset.descriptionRu}
 						data-testid={preset.testId}
 					>
 						{isCurrent && <Check className="w-3 h-3 text-purple-200 shrink-0" />}
-						<span className="truncate">{preset.shortLabel}</span>
-					</button>
+						<span>{preset.shortLabel}</span>
+					</DenteButton>
 				);
 			})}
 
 			<div className="w-px h-4 bg-zinc-700/80 mx-0.5 shrink-0" role="separator" />
 
-			{/* 1-Click Trabecular Bone Sharpening Toggle */}
-			<button
-				type="button"
+			{/* Trabecular Bone Sharpening Toggle */}
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={(e) => {
 					e.stopPropagation();
 					handleToggleSharpen();
 				}}
-				className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+				className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold gap-1 ${
 					currentSharpen > 0
-						? "bg-emerald-950/70 text-emerald-200 font-medium border border-emerald-500/50 shadow-xs ring-1 ring-emerald-400/30"
+						? "bg-emerald-950/70 text-emerald-200 font-medium border border-emerald-500/50 shadow-xs ring-1 ring-emerald-400/30 hover:bg-emerald-950/80"
 						: "bg-zinc-900/80 border border-zinc-700/70 text-zinc-300 hover:text-white hover:bg-zinc-800"
 				}`}
 				title={`Резкость балочек кости (Лапласиан): ${currentSharpen <= 0.05 ? "Выкл" : currentSharpen <= 0.55 ? "50%" : "100%"}`}
 				data-testid="cbct-quick-sharpen-toggle"
 			>
 				<Sparkles className={`w-3 h-3 shrink-0 ${currentSharpen > 0 ? "text-emerald-200" : "text-zinc-400"}`} />
-				<span className="truncate">
+				<span>
 					Резкость: {currentSharpen <= 0.05 ? "Выкл" : currentSharpen <= 0.55 ? "50%" : "100%"}
 				</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

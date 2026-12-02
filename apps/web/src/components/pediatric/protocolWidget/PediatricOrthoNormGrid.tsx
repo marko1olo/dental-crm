@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface PediatricOrthoNormGridProps {
 	readonly orthoFrenulumNormal: boolean;
@@ -31,10 +32,11 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 				</span>
 			</div>
 			<div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="pediatric-ortho-norm-grid">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="lg"
 					onClick={() => setOrthoFrenulumNormal((prev) => !prev)}
-					className={`flex min-h-[48px] items-center justify-between rounded-xl border px-3 py-2 text-left transition active:scale-[0.98] cursor-pointer touch-manipulation select-none ${
+					className={`!h-auto min-h-[48px] justify-between rounded-xl px-3 py-2 text-left select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 						orthoFrenulumNormal
 							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-1 ring-[var(--primary)]/20"
 							: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] ring-1 ring-[var(--warning-line)]"
@@ -42,17 +44,18 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 					title="Анатомическое прикрепление уздечек губ и языка"
 					data-testid="pediatric-ortho-frenulum-toggle"
 				>
-					<div className="min-w-0 pr-1">
-						<div className="text-xs font-semibold truncate">Уздечки губ и языка</div>
-						<div className="text-[11px] opacity-80 truncate">{orthoFrenulumNormal ? "Норма прикрепления" : "Патология / укорочение"}</div>
-					</div>
+					<span className="min-w-0 pr-1">
+						<span className="block text-xs font-semibold truncate">Уздечки губ и языка</span>
+						<span className="block text-[11px] opacity-80 truncate">{orthoFrenulumNormal ? "Норма прикрепления" : "Патология / укорочение"}</span>
+					</span>
 					{orthoFrenulumNormal ? <Check className="h-4 w-4 shrink-0 text-[var(--primary)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Аномалия</span>}
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="lg"
 					onClick={() => setOrthoNasalBreathing((prev) => !prev)}
-					className={`flex min-h-[48px] items-center justify-between rounded-xl border px-3 py-2 text-left transition active:scale-[0.98] cursor-pointer touch-manipulation select-none ${
+					className={`!h-auto min-h-[48px] justify-between rounded-xl px-3 py-2 text-left select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 						orthoNasalBreathing
 							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-1 ring-[var(--primary)]/20"
 							: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] ring-1 ring-[var(--warning-line)]"
@@ -60,17 +63,18 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 					title="Тип дыхания ребенка (носовое / ротовое)"
 					data-testid="pediatric-ortho-breathing-toggle"
 				>
-					<div className="min-w-0 pr-1">
-						<div className="text-xs font-semibold truncate">Носовое дыхание</div>
-						<div className="text-[11px] opacity-80 truncate">{orthoNasalBreathing ? "Свободное через нос" : "Ротовое дыхание"}</div>
-					</div>
+					<span className="min-w-0 pr-1">
+						<span className="block text-xs font-semibold truncate">Носовое дыхание</span>
+						<span className="block text-[11px] opacity-80 truncate">{orthoNasalBreathing ? "Свободное через нос" : "Ротовое дыхание"}</span>
+					</span>
 					{orthoNasalBreathing ? <Check className="h-4 w-4 shrink-0 text-[var(--primary)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Нарушено</span>}
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="lg"
 					onClick={() => setOrthoNoHarmfulHabits((prev) => !prev)}
-					className={`flex min-h-[48px] items-center justify-between rounded-xl border px-3 py-2 text-left transition active:scale-[0.98] cursor-pointer touch-manipulation select-none ${
+					className={`!h-auto min-h-[48px] justify-between rounded-xl px-3 py-2 text-left select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 						orthoNoHarmfulHabits
 							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-1 ring-[var(--primary)]/20"
 							: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] ring-1 ring-[var(--warning-line)]"
@@ -78,12 +82,12 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 					title="Вредные привычки: сосание пальца, соски, посторонних предметов"
 					data-testid="pediatric-ortho-habits-toggle"
 				>
-					<div className="min-w-0 pr-1">
-						<div className="text-xs font-semibold truncate">Вредные привычки</div>
-						<div className="text-[11px] opacity-80 truncate">{orthoNoHarmfulHabits ? "Отсутствуют (норма)" : "Выявлены (палец/соска)"}</div>
-					</div>
+					<span className="min-w-0 pr-1">
+						<span className="block text-xs font-semibold truncate">Вредные привычки</span>
+						<span className="block text-[11px] opacity-80 truncate">{orthoNoHarmfulHabits ? "Отсутствуют (норма)" : "Выявлены (палец/соска)"}</span>
+					</span>
 					{orthoNoHarmfulHabits ? <Check className="h-4 w-4 shrink-0 text-[var(--primary)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Выявлены</span>}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

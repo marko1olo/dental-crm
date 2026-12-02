@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Copy, MessageSquare, Printer, Send, Share2 } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface SurgeryPostOpMemoSectionProps {
 	readonly memoText: string;
@@ -36,43 +37,51 @@ export const SurgeryPostOpMemoSection: React.FC<SurgeryPostOpMemoSectionProps> =
 				</div>
 				<div className="surgery-postop-memo-actions">
 					{onPrint && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onPrint}
+							leftIcon={<Printer size={14} className="shrink-0" />}
 							className="surgery-memo-action-btn"
 							data-testid="btn-print-memo"
 							title="Распечатать памятку пациенту"
 						>
-							<Printer size={14} className="shrink-0" /><span>Печать памятки</span>
-						</button>
+							Печать памятки
+						</DenteButton>
 					)}
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onShareWhatsApp}
+						leftIcon={<Share2 size={14} />}
 						className="surgery-memo-action-btn whatsapp"
 						data-testid="btn-share-whatsapp-memo"
 						title="Отправить памятку в WhatsApp"
 					>
-						<Share2 size={14} /><span>WhatsApp</span>
-					</button>
-					<button
-						type="button"
+						WhatsApp
+					</DenteButton>
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onShareTelegram}
+						leftIcon={<Send size={14} />}
 						className="surgery-memo-action-btn telegram"
 						data-testid="btn-share-telegram-memo"
 						title="Отправить памятку в Telegram"
 					>
-						<Send size={14} /><span>Telegram</span>
-					</button>
-					<button
-						type="button"
+						Telegram
+					</DenteButton>
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onCopy}
+						leftIcon={<Copy size={14} />}
 						className="surgery-memo-action-btn"
 						data-testid="btn-copy-memo"
 						title="Скопировать текст памятки"
 					>
-						<Copy size={14} /><span>Скопировать</span>
-					</button>
+						Скопировать
+					</DenteButton>
 				</div>
 			</div>
 			<textarea

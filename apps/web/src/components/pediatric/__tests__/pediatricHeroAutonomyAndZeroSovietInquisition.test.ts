@@ -69,7 +69,7 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 				}),
 			);
 
-			assert.ok(!html.includes("disabled"), "Selector must NOT have disabled buttons (Mandate 8e)");
+			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Selector must NOT have disabled buttons (Mandate 8e)");
 			assert.ok(html.includes("btn-apply-anesthesia-protocol"), "Apply button must be present and clickable");
 			assert.ok(html.includes("btn-reduce-to-safe-dose"), "Quick step-down button must be available");
 		});
@@ -168,7 +168,7 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 			assert.ok(html.includes("София Лебедева"), "Must display patient name");
 			assert.ok(html.includes("data-testid=\"btn-modal-print-diploma\""), "Must have print button");
 			assert.ok(html.includes("data-testid=\"btn-copy-diploma-text\""), "Must have copy text button");
-			assert.ok(!html.includes("disabled"), "Modal must NOT contain disabled buttons (Mandate 8e)");
+			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Modal must NOT contain disabled buttons (Mandate 8e)");
 		});
 	});
 

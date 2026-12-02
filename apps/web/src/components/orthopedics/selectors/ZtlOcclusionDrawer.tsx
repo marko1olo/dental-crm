@@ -1,5 +1,6 @@
 import React from "react";
 import { Sliders, Activity, Compass } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export type ArticulatorType = "bio_art" | "kavo_protar" | "average_anatomical";
 export type GuidanceType = "canine_guidance" | "group_function" | "mutually_protected" | "balanced_articulation";
@@ -120,19 +121,20 @@ export function ZtlOcclusionDrawer({
 					].map((art) => {
 						const isSelected = currentArticulator === art.id;
 						return (
-							<button
+							<DenteButton
 								key={art.id}
-								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => handleArticulatorClick(art.id)}
-								className={`min-h-[44px] sm:h-9 px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer border transition-all ${
+								className={`font-semibold ${
 									isSelected
-										? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-2xs font-bold"
-										: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:bg-[var(--paper-subtle)]"
+										? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] font-bold"
+										: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`articulator-chip-${art.id}`}
 							>
 								{art.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -159,20 +161,21 @@ export function ZtlOcclusionDrawer({
 					{GUIDANCE_OPTIONS.map((opt) => {
 						const active = currentGuidance === opt.id;
 						return (
-							<button
+							<DenteButton
 								key={opt.id}
-								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => handleGuidanceClick(opt.id)}
-								className={`p-2 rounded-lg text-left border transition-all flex flex-col justify-between ${
+								className={`!h-auto p-2 text-left flex-col items-stretch justify-between whitespace-normal ${
 									active
-										? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] shadow-2xs"
-										: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:bg-[var(--paper-subtle)]"
+										? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)]"
+										: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`guidance-chip-${opt.id}`}
 							>
-								<span className="text-xs font-bold leading-tight truncate">{opt.label}</span>
-								<span className="text-[10px] text-[var(--ink-muted)] mt-0.5 line-clamp-1">{opt.desc}</span>
-							</button>
+								<span className="block text-xs font-bold leading-tight truncate">{opt.label}</span>
+								<span className="block text-[10px] text-[var(--ink-muted)] mt-0.5 line-clamp-1">{opt.desc}</span>
+							</DenteButton>
 						);
 					})}
 				</div>

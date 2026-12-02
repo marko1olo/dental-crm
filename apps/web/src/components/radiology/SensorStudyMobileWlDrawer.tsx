@@ -6,6 +6,7 @@
 import React, { useEffect } from "react";
 import { Contrast, RotateCcw, Sliders, Sparkles, X } from "lucide-react";
 import type { RadiologyQuickFilterState } from "./RadiologyQuickFiltersPanel.js";
+import { DenteButton } from "../ui";
 
 export interface SensorStudyMobileWlDrawerProps {
 	readonly isOpen: boolean;
@@ -75,14 +76,15 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 							Яркость и контрастность (W/L)
 						</h3>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+						className="w-9 h-9 min-h-[36px] min-w-[36px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)]"
 						aria-label="Закрыть шторку"
 					>
-						<X size={16} />
-					</button>
+						<X size={16} className="shrink-0" />
+					</DenteButton>
 				</div>
 
 				{/* Sliders Area */}
@@ -107,14 +109,15 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 								data-testid="mobile-slider-brightness"
 								aria-label="Яркость"
 							/>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => onBrightnessChange(0)}
-								className="px-2 py-1 text-[11px] rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+								className="h-7 min-h-0 px-2 py-1 rounded text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								title="Сбросить яркость на 0"
 							>
 								0%
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 
@@ -138,14 +141,15 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 								data-testid="mobile-slider-contrast"
 								aria-label="Контрастность"
 							/>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => onContrastChange(0)}
-								className="px-2 py-1 text-[11px] rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+								className="h-7 min-h-0 px-2 py-1 rounded text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								title="Сбросить контраст на 0"
 							>
 								0%
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 
@@ -155,75 +159,80 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 							Клинические пресеты:
 						</span>
 						<div className="grid grid-cols-2 gap-2">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="lg"
 								onClick={() => {
 									onFilterChange({ sharpness: true, maxSharpness: false, invert: false, pseudoRelief: false });
 									onBrightnessChange(0);
 									onContrastChange(20);
 								}}
-								className="h-11 px-3 rounded-xl text-xs font-bold bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-sharp-contours"
 							>
-								<Sparkles size={13} className="text-[var(--primary)]" />
+								<Sparkles size={13} className="text-[var(--primary)] shrink-0" />
 								<span>Резкие контуры</span>
-							</button>
+							</DenteButton>
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="lg"
 								onClick={() => {
 									onFilterChange({ sharpness: true, maxSharpness: false, invert: true, pseudoRelief: false });
 									onBrightnessChange(-5);
 									onContrastChange(30);
 								}}
-								className="h-11 px-3 rounded-xl text-xs font-bold bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-endo-canal"
 							>
-								<Contrast size={13} className="text-amber-500" />
+								<Contrast size={13} className="text-amber-500 shrink-0" />
 								<span>Эндо-канал (верхушки)</span>
-							</button>
+							</DenteButton>
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="lg"
 								onClick={() => {
 									onFilterChange({ sharpness: false, maxSharpness: true, invert: false, pseudoRelief: false });
 									onBrightnessChange(10);
 									onContrastChange(35);
 								}}
-								className="h-11 px-3 rounded-xl text-xs font-bold bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-bone-tissue"
 							>
-								<Sliders size={13} className="text-cyan-500" />
+								<Sliders size={13} className="text-cyan-500 shrink-0" />
 								<span>Костная ткань</span>
-							</button>
+							</DenteButton>
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="lg"
 								onClick={() => {
 									onFilterChange({ sharpness: false, maxSharpness: false, invert: false, pseudoRelief: true });
 									onBrightnessChange(0);
 									onContrastChange(15);
 								}}
-								className="h-11 px-3 rounded-xl text-xs font-bold bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-pseudo-relief"
 							>
-								<Sparkles size={13} className="text-emerald-500" />
+								<Sparkles size={13} className="text-emerald-500 shrink-0" />
 								<span>Псевдо-рельеф 3D</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 
 					{/* Reset */}
 					<div className="pt-2 border-t border-[var(--line)]">
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="lg"
 							onClick={onReset}
-							className="w-full h-11 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+							className="w-full text-xs font-bold gap-2"
 							data-testid="mobile-btn-reset-filters"
 						>
-							<RotateCcw size={14} />
+							<RotateCcw size={14} className="shrink-0" />
 							<span>Сбросить все настройки на норму</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>

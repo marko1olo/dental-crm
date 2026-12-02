@@ -40,7 +40,7 @@ describe("Pediatric Doctor Autonomy (Mandate 8e: Zero Disabled Buttons)", () => 
 			onApplyAnesthesia: () => {},
 		}));
 
-		assert.ok(!html.includes("disabled"), "Selector must NOT have disabled buttons (Mandate 8e)");
+		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Selector must NOT have disabled buttons (Mandate 8e)");
 		assert.ok(html.includes("btn-apply-anesthesia-protocol"));
 		assert.ok(html.includes("btn-reduce-to-safe-dose"));
 	});

@@ -8,6 +8,7 @@ import { CheckCircle2, Layers, Scan, UploadCloud, X } from "lucide-react";
 import { formatHumanStudyDate } from "./dentalViewerMath.js";
 import type { RadiologyFilmstripItem } from "./RadiologyFilmstripDock.js";
 import type { RadiologyStudy } from "./types.js";
+import { DenteButton } from "../ui";
 
 export interface SensorStudyMobileStudiesDrawerProps {
 	readonly isOpen: boolean;
@@ -90,14 +91,15 @@ export const SensorStudyMobileStudiesDrawer: React.FC<SensorStudyMobileStudiesDr
 							Снимки пациента ({studies.length})
 						</h3>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] cursor-pointer"
+						className="w-9 h-9 min-h-[36px] min-w-[36px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)]"
 						aria-label="Закрыть шторку"
 					>
-						<X size={16} />
-					</button>
+						<X size={16} className="shrink-0" />
+					</DenteButton>
 				</div>
 
 				{/* List of studies (Grouped Cards) */}
@@ -179,15 +181,16 @@ export const SensorStudyMobileStudiesDrawer: React.FC<SensorStudyMobileStudiesDr
 
 				{/* Quick Upload CTA Button */}
 				<div className="pt-2 border-t border-slate-700/60">
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="lg"
 						onClick={() => fileInputRef.current?.click()}
-						className="w-full min-h-[44px] h-11 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-md transition-all"
+						className="w-full text-sm font-semibold gap-2 shadow-md"
 						data-testid="mobile-btn-upload-dicom"
 					>
-						<UploadCloud size={17} />
-						<span>+ Загрузить снимок / DICOM</span>
-					</button>
+						<UploadCloud size={17} className="shrink-0" />
+						<span>+ Загрузить снимок или DICOM</span>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

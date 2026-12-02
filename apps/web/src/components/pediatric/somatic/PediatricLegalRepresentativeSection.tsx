@@ -1,5 +1,6 @@
 import React from "react";
 import { UserCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { LegalRepresentativeData, LegalRepresentativeRole } from "./pediatricSomaticTypes";
 
 interface PediatricLegalRepresentativeSectionProps {
@@ -41,19 +42,20 @@ export const PediatricLegalRepresentativeSection: React.FC<PediatricLegalReprese
 					const isSelected = representative.role === r;
 					const label = r === "Мать" ? "Мама" : r === "Отец" ? "Папа" : r;
 					return (
-						<button
+						<DenteButton
 							key={r}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setRepresentative((prev) => ({ ...prev, role: r }))}
-							className={`min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg text-xs font-medium transition cursor-pointer active:scale-95 ${
+							className={`${
 								isSelected
-									? "bg-[var(--primary)] text-white shadow-xs"
-									: "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-strong)]"
+									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25"
+									: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 							}`}
 							data-testid={`chip-rep-role-${r.toLowerCase()}`}
 						>
 							{label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -105,14 +107,15 @@ export const PediatricLegalRepresentativeSection: React.FC<PediatricLegalReprese
 							? "Пациент старше 15 лет вправе подписать согласие на лечение лично"
 							: "Требуется согласие родителя на медицинское вмешательство"}
 					</span>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => setRepresentative((prev) => ({ ...prev, consentSigned: true }))}
-						className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-3 bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] rounded-lg font-medium text-xs shrink-0 cursor-pointer active:scale-95 transition"
+						className="px-3 shrink-0"
 						data-testid="btn-one-click-sign-consent"
 					>
 						Подтвердить согласие
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</div>

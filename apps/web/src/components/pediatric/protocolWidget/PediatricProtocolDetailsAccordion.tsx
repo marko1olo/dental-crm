@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import {
 	PEDIATRIC_TEETH_NAMES,
 	QUICK_PEDIATRIC_TEETH,
@@ -33,20 +34,21 @@ export const PediatricProtocolDetailsAccordion: React.FC<
 					{QUICK_PEDIATRIC_TEETH.map((t) => {
 						const isSelected = currentTooth === t;
 						return (
-							<button
+							<DenteButton
 								key={t}
-								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => onSelectTooth(t)}
-								className={`min-h-[48px] min-w-[48px] px-2.5 rounded-xl font-mono text-xs font-bold border transition cursor-pointer select-none flex items-center justify-center ${
+								className={`!min-w-[48px] !px-2.5 font-mono text-xs font-bold select-none ${
 									isSelected
-										? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs scale-105"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/30 scale-105"
+										: ""
 								}`}
 								data-testid={`pediatric-tooth-chip-${t}`}
 								title={`Зуб #${t} (${PEDIATRIC_TEETH_NAMES[t] ?? t})`}
 							>
 								{t}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

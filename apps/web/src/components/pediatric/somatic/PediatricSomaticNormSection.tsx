@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck, Heart } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PediatricSomaticStatus } from "./pediatricSomaticTypes";
 import { DEFAULT_PEDIATRIC_SOMATIC_NORM } from "./pediatricSomaticTypes";
 
@@ -25,19 +26,20 @@ export const PediatricSomaticNormSection: React.FC<PediatricSomaticNormSectionPr
 						Соматический статус ребенка:
 					</span>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleSetNorm}
-					className={`min-h-[44px] sm:min-h-[32px] sm:h-8 px-3 rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
+					leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-[var(--success-ink)]" />}
+					className={`${
 						somaticStatus.isNormal
-							? "bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] shadow-xs"
-							: "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-strong)]"
+							? "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
+							: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 					}`}
 					data-testid="btn-pediatric-somatic-norm-1click"
 				>
-					<ShieldCheck className="h-3.5 w-3.5 text-[var(--success-ink)]" />
-					<span>Соматически здоров (Норма)</span>
-				</button>
+					Соматически здоров (Норма)
+				</DenteButton>
 			</div>
 
 			<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] font-normal mb-2">

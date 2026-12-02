@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
 import { Scale } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface PediatricWeightQuickChipsProps {
 	readonly weightKg: number;
@@ -50,19 +51,20 @@ export const PediatricWeightQuickChips: React.FC<PediatricWeightQuickChipsProps>
 				{PEDIATRIC_WEIGHT_PRESETS.map((preset) => {
 					const isActive = Math.abs(weightKg - preset.weight) <= 2;
 					return (
-						<button
+						<DenteButton
 							key={preset.label}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onWeightChange(preset.weight)}
-							className={`min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-95 ${
+							className={`${
 								isActive
 									? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold"
-									: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper-strong)]"
+									: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 							}`}
 							data-testid={`btn-weight-preset-${preset.weight}`}
 						>
 							{preset.label}
-						</button>
+						</DenteButton>
 					);
 				})}
 				<div className="flex items-center gap-1 ml-1">

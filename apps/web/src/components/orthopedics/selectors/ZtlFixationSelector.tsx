@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Sliders } from "lucide-react";
 import { FIXATION_TYPE_PRESETS } from "../orthopedicCatalogData.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export interface CementBrandPreset {
 	readonly id: string;
@@ -79,26 +80,27 @@ export function ZtlFixationSelector({
 				{FIXATION_TYPE_PRESETS.map((fix) => {
 					const isSelected = fixationType === fix.id;
 					return (
-						<button
+						<DenteButton
 							key={fix.id}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => onSelectFixationType(fix.id)}
-							className={`min-h-[48px] p-2 rounded-lg text-left transition-all cursor-pointer border flex flex-col justify-between min-w-0 ${
+							className={`!h-auto min-h-[48px] p-2 text-left flex-col items-stretch justify-between min-w-0 whitespace-normal ${
 								isSelected
-									? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
+									? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)]"
+									: "hover:bg-[var(--paper-soft)]"
 							}`}
 							data-testid={`fixation-type-${fix.id}`}
 							title={fix.description}
 						>
-							<div className="flex items-center justify-between gap-1 min-w-0 w-full mb-0.5">
+							<span className="flex items-center justify-between gap-1 min-w-0 w-full mb-0.5">
 								<span className="text-xs font-bold text-[var(--ink)] truncate">{fix.titleRu}</span>
-								<span className="text-[10px] font-mono px-1 py-0.2 rounded bg-[var(--paper-subtle)] text-[var(--ink-muted)] shrink-0 font-semibold">
+								<span className="text-[10px] font-mono px-1 py-0.2 rounded bg-[var(--paper-soft)] text-[var(--ink-muted)] shrink-0 font-semibold">
 									{fix.shortBadge}
 								</span>
-							</div>
-							<span className="text-[11px] text-[var(--ink-muted)] leading-tight truncate">{fix.sublabelRu}</span>
-						</button>
+							</span>
+							<span className="block text-[11px] text-[var(--ink-muted)] leading-tight truncate">{fix.sublabelRu}</span>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -124,22 +126,23 @@ export function ZtlFixationSelector({
 								(cement.id === "rmgic_cement" && activeCementBrand === "fuji_plus") ||
 								(cement.id === "mdp_adhesive_resin" && activeCementBrand === "panavia_v5");
 							return (
-								<button
+								<DenteButton
 									key={cement.id}
-									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => handleCementSelect(cement.id)}
 									data-testid={`cement-brand-chip-${cement.id}`}
 									data-active={isSelected ? "true" : "false"}
 									title={`${cement.name} (${cement.manufacturer}) — ${cement.clinicalIndication}`}
-									className={`dente-btn-pill min-h-[44px] sm:min-h-[32px] px-2.5 py-1 text-xs transition-all cursor-pointer inline-flex items-center gap-1.5 rounded-full border ${
+									className={`dente-btn-pill min-h-[44px] sm:min-h-[32px] rounded-full font-normal ${
 										isSelected
-											? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)] font-semibold shadow-2xs"
-											: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+											? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)] font-semibold"
+											: ""
 									}`}
 								>
-									<span>{cement.name}</span>
+									<span>{cement.name}</span>{" "}
 									<span className="text-[10px] opacity-75 font-normal">({cement.manufacturer})</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

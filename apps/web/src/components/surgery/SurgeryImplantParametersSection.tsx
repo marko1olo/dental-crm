@@ -6,6 +6,7 @@
 
 import React from "react";
 import { Compass, Wrench } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	SURGERY_IMPLANT_SYSTEMS,
 	findImplantSystemById,
@@ -114,39 +115,41 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 						const isActive = (activeToothFdi ?? selectedTeeth[0]) === t;
 						const sizeBadge = spec ? `Ø${spec.diameterMm}×${spec.lengthMm}` : `Ø${diameterMm}×${lengthMm}`;
 						return (
-							<button
+							<DenteButton
 								key={t}
-								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onSelectActiveTooth(t)}
-								className={`min-h-[36px] h-9 px-2.5 text-xs font-medium rounded-lg border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+								className={`px-2.5 text-xs gap-1.5 ${
 									isActive
-										? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25"
+										: ""
 								}`}
 								data-testid={`implant-tooth-tab-${t}`}
 							>
-								<span className="font-mono font-bold">#{t}</span>
+								<span className="font-mono font-bold">#{t}</span>{" "}
 								<span className="text-[11px] opacity-90">{sizeBadge}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 			)}
 			<div className="flex items-center gap-1.5 flex-wrap">
 				{SURGERY_IMPLANT_SYSTEMS.map((sys) => (
-					<button
+					<DenteButton
 						key={sys.id}
-						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onSelectBrand(sys.brandName)}
-						className={`min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 text-xs font-bold rounded-xl border transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
+						className={`px-3 text-xs font-bold rounded-xl ${
 							selectedBrand === sys.brandName
-								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper)]/80"
+								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+								: ""
 						}`}
 						data-testid={`brand-${sys.id}`}
 					>
 						{sys.brandName}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 
@@ -155,19 +158,20 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 					<span className="text-[11px] font-semibold text-[var(--muted)]">Диаметр (мм):</span>
 					<div className="flex items-center gap-1 flex-wrap sm:flex-nowrap">
 						{availableDiameters.map((d) => (
-							<button
+							<DenteButton
 								key={d}
-								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onSelectDiameter(d)}
-								className={`flex-1 min-h-[44px] sm:min-h-[36px] sm:h-9 px-1 text-xs font-bold rounded-xl border whitespace-nowrap overflow-hidden transition-all flex items-center justify-center cursor-pointer ${
+								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
 									diameterMm === d
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-										: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										: ""
 								}`}
 								data-testid={`diameter-${d}`}
 							>
 								Ø {d}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -175,19 +179,20 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 					<span className="text-[11px] font-semibold text-[var(--muted)]">Длина (мм):</span>
 					<div className="flex items-center gap-1 flex-wrap sm:flex-nowrap">
 						{availableLengths.map((l) => (
-							<button
+							<DenteButton
 								key={l}
-								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onSelectLength(l)}
-								className={`flex-1 min-h-[44px] sm:min-h-[36px] sm:h-9 px-1 text-xs font-bold rounded-xl border whitespace-nowrap overflow-hidden transition-all flex items-center justify-center cursor-pointer ${
+								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
 									lengthMm === l
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-										: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										: ""
 								}`}
 								data-testid={`length-${l}`}
 							>
 								{l}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -195,19 +200,20 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 					<span className="text-[11px] font-semibold text-[var(--muted)]">Торк стабильности:</span>
 					<div className="flex items-center gap-1">
 						{[25, 35, 45].map((t) => (
-							<button
+							<DenteButton
 								key={t}
-								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onSelectTorque(t)}
-								className={`flex-1 min-h-[44px] sm:min-h-[36px] sm:h-9 px-1 text-xs font-bold rounded-xl border whitespace-nowrap overflow-hidden transition-all flex items-center justify-center cursor-pointer ${
+								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
 									torqueNcm === t
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-										: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										: ""
 								}`}
 								data-testid={`torque-${t}`}
 							>
 								{`${t} Н·см`}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -218,20 +224,21 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 					</div>
 					<div className="flex items-center gap-1">
 						{[60, 68, 74, 78].map((val) => (
-							<button
+							<DenteButton
 								key={val}
-								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onSelectIsq?.(val)}
-								className={`flex-1 min-h-[44px] sm:min-h-[36px] sm:h-9 px-1 text-xs font-bold rounded-xl border whitespace-nowrap overflow-hidden transition-all flex items-center justify-center cursor-pointer ${
+								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
 									isqValue === val
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-										: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										: ""
 								}`}
 								data-testid={`isq-preset-${val}`}
 								title={`ISQ ${val}`}
 							>
 								{val}
-							</button>
+							</DenteButton>
 						))}
 						<input
 							type="number"
@@ -255,30 +262,32 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 
 			<div className="flex items-center gap-2 pt-1 border-t border-[var(--line)]">
 				<span className="text-[11px] font-semibold text-[var(--muted)] shrink-0">Заглушка/ФДМ:</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={() => onSelectCapType("fdm")}
-					className={`flex-1 min-h-[44px] sm:min-h-[36px] sm:h-9 px-2 text-xs font-bold rounded-xl border whitespace-nowrap flex items-center justify-center cursor-pointer transition-all ${
+					className={`flex-1 px-2 text-xs font-bold rounded-xl ${
 						capType === "fdm"
-							? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-							: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+							? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+							: ""
 					}`}
 					data-testid="cap-fdm"
 				>
 					Формирователь десны (ФДМ)
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={() => onSelectCapType("plug")}
-					className={`flex-1 min-h-[44px] sm:min-h-[36px] sm:h-9 px-2 text-xs font-bold rounded-xl border whitespace-nowrap flex items-center justify-center cursor-pointer transition-all ${
+					className={`flex-1 px-2 text-xs font-bold rounded-xl ${
 						capType === "plug"
-							? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-							: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+							? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+							: ""
 					}`}
 					data-testid="cap-plug"
 				>
 					Винт-заглушка (наглухо)
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex flex-col gap-2 pt-2 border-t border-[var(--line)]" data-testid="guided-surgery-controls">
@@ -304,19 +313,20 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 							<span className="text-[11px] font-semibold text-[var(--muted)]">Ø Втулки шаблона (мм):</span>
 							<div className="flex items-center gap-1">
 								{[4.0, 5.0, 5.5].map((s) => (
-									<button
+									<DenteButton
 										key={s}
-										type="button"
+										variant="secondary"
+										size="md"
 										onClick={() => onSelectGuidedSleeveDiameter?.(s)}
-										className={`flex-1 min-h-[36px] h-9 px-1 text-xs font-bold rounded-xl border whitespace-nowrap transition-all flex items-center justify-center cursor-pointer ${
+										className={`flex-1 px-1 text-xs font-bold rounded-xl ${
 											guidedSleeveDiameterMm === s
-												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-												: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+												: ""
 										}`}
 										data-testid={`sleeve-diameter-${s}`}
 									>
 										Ø {s}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -324,19 +334,20 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 							<span className="text-[11px] font-semibold text-[var(--muted)]">Оффсет втулки (мм):</span>
 							<div className="flex items-center gap-1">
 								{[1.0, 2.0, 3.5].map((o) => (
-									<button
+									<DenteButton
 										key={o}
-										type="button"
+										variant="secondary"
+										size="md"
 										onClick={() => onSelectGuidedSleeveOffset?.(o)}
-										className={`flex-1 min-h-[36px] h-9 px-1 text-xs font-bold rounded-xl border whitespace-nowrap transition-all flex items-center justify-center cursor-pointer ${
+										className={`flex-1 px-1 text-xs font-bold rounded-xl ${
 											guidedSleeveOffsetMm === o
-												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-												: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+												: ""
 										}`}
 										data-testid={`sleeve-offset-${o}`}
 									>
 										+{o} мм
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>

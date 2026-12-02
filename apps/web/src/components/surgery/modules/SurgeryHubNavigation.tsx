@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Award, FileText, MessageSquare, Stethoscope } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import {
 	SURGERY_SCENARIOS,
 	type SurgeryScenarioType,
@@ -33,77 +34,82 @@ export const SurgeryHubNavigation: React.FC<SurgeryHubNavigationProps> = ({
 				{scenarioKeys.map((scenKey) => {
 					const sc = SURGERY_SCENARIOS[scenKey];
 					return (
-						<button
+						<DenteButton
 							key={scenKey}
-							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onSelectScenario(scenKey)}
 							className={`surgery-scenario-chip ${activeScenario === scenKey ? "active" : ""}`}
 							data-testid={`scenario-chip-${scenKey}`}
 						>
-							<span className="text-xs font-bold leading-tight w-full">{sc.titleRu}</span>
-							<span className="text-[10px] text-[var(--muted)] leading-tight w-full">
+							<span className="block text-xs font-bold leading-tight w-full">{sc.titleRu}</span>
+							<span className="block text-[10px] text-[var(--muted)] leading-tight w-full">
 								{sc.defaultPriceRub.toLocaleString("ru-RU")} ₽
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</nav>
 
 			<nav className="surgery-hub-tabs-nav" role="tablist">
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={activeTab === "protocol"}
 					onClick={() => onSelectTab("protocol")}
+					leftIcon={<Stethoscope size={14} className="shrink-0" />}
 					className={`surgery-hub-tab-btn ${activeTab === "protocol" ? "active" : ""}`}
 					data-testid="tab-surgery-protocol"
 				>
-					<Stethoscope size={14} className="shrink-0" />
 					<span className="hidden sm:inline">1. Протокол и параметры</span>
 					<span className="sm:hidden">1. Протокол</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={activeTab === "diary"}
 					onClick={() => onSelectTab("diary")}
+					leftIcon={<FileText size={14} className="shrink-0" />}
 					className={`surgery-hub-tab-btn ${activeTab === "diary" ? "active" : ""}`}
 					data-testid="tab-surgery-diary"
 				>
-					<FileText size={14} className="shrink-0" />
 					<span className="hidden sm:inline">2. Медицинская карта приёма</span>
 					<span className="sm:hidden">2. Карта</span>
-				</button>
+				</DenteButton>
 				{activeScenario === "implant" && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={activeTab === "passport"}
 						onClick={() => onSelectTab("passport")}
+						leftIcon={<Award size={14} className="shrink-0" />}
 						className={`surgery-hub-tab-btn ${activeTab === "passport" ? "active" : ""}`}
 						data-testid="tab-surgery-passport"
 					>
-						<Award size={14} className="shrink-0" />
 						<span className="hidden sm:inline">3. Паспорт имплантата (А5)</span>
 						<span className="sm:hidden">3. Паспорт</span>
-					</button>
+					</DenteButton>
 				)}
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={activeTab === "memo"}
 					onClick={() => onSelectTab("memo")}
+					leftIcon={<MessageSquare size={14} className="shrink-0" />}
 					className={`surgery-hub-tab-btn ${activeTab === "memo" ? "active" : ""}`}
 					data-testid="tab-surgery-memo"
 				>
-					<MessageSquare size={14} className="shrink-0" />
 					<span className="hidden sm:inline">
 						{activeScenario === "implant" ? "4. Памятка пациенту" : "3. Памятка пациенту"}
 					</span>
 					<span className="sm:hidden">
 						{activeScenario === "implant" ? "4. Памятка" : "3. Памятка"}
 					</span>
-				</button>
+				</DenteButton>
 			</nav>
 		</>
 	);

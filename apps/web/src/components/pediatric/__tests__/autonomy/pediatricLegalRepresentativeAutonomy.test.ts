@@ -18,7 +18,7 @@ describe("Legal Representative Verification (Clean Russian & Doctor Autonomy)", 
 		assert.ok(html.includes('data-testid="rep-consent-warning-banner"'));
 		assert.ok(html.includes("Требуется согласие родителя на медицинское вмешательство"));
 		assert.ok(html.includes('data-testid="btn-one-click-sign-consent"'));
-		assert.ok(!html.includes("disabled"));
+		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html));
 	});
 
 	it("renders non-blocking alert banner in VisitPediatricProtocolWidget when consent unsigned", () => {

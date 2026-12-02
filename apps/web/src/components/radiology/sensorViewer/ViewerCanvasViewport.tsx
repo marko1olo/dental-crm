@@ -4,6 +4,7 @@ import { RadiologyClinicalHud } from "../RadiologyClinicalHud.js";
 import { RadiologyCalibratedScaleRuler } from "../RadiologyCalibratedScaleRuler.js";
 import { showToast } from "../../GlobalToast.js";
 import type { SensorViewerState, SensorStudyViewerProps } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export interface ViewerCanvasViewportProps {
 	readonly state: SensorViewerState;
@@ -114,26 +115,26 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 						</p>
 					</div>
 					<div className="flex flex-wrap items-center justify-center gap-2">
-						<button
-							type="button"
+						<DenteButton
+							variant="primary"
 							onClick={() => uploadInputRef.current?.click()}
-							className="h-9 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-medium inline-flex items-center gap-2 cursor-pointer shadow-sm transition-transform active:scale-95"
+							className="px-3.5 text-xs font-medium gap-2 shadow-sm"
 							data-testid="btn-empty-upload-image"
 						>
-							<UploadCloud size={14} />
-							<span>+ Загрузить снимок / DICOM</span>
-						</button>
-						<button
-							type="button"
+							<UploadCloud size={14} className="shrink-0" />
+							<span>+ Загрузить снимок или DICOM</span>
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
 							onClick={() => {
 								showToast("Датчик RVG EzSensor подключен и откалиброван. Готов к экспозиции.", "info");
 							}}
-							className="h-9 px-3.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-medium inline-flex items-center gap-2 cursor-pointer transition-colors"
+							className="px-3.5 text-xs font-medium gap-2"
 							data-testid="btn-empty-connect-rvg"
 						>
 							<span className="w-2 h-2 rounded-full bg-[var(--success,#10b981)] animate-pulse" />
 							<span>Подключить визиограф RVG</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import type {
 	ToothClinicalFinding,
 	ToothSurfaceCode,
@@ -43,19 +44,20 @@ export const PediatricActiveToothToolbar: React.FC<PediatricActiveToothToolbarPr
 				{onToothFindingChange && (
 					<div className="flex flex-wrap items-center gap-1.5" data-testid="active-tooth-findings-group">
 						{FINDINGS.map((st) => (
-							<button
+							<DenteButton
 								key={st.id}
-								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onToothFindingChange(activeTooth, st.id)}
-								className={`min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg text-xs font-medium transition cursor-pointer select-none touch-manipulation active:scale-95 flex items-center justify-center shrink-0 ${
+								className={`select-none ${
 									currentFinding === st.id
-										? "bg-[var(--primary)] text-white shadow-xs"
-										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25"
+										: ""
 								}`}
 								data-testid={`active-tooth-finding-${st.id}`}
 							>
 								{st.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}
@@ -72,17 +74,18 @@ export const PediatricActiveToothToolbar: React.FC<PediatricActiveToothToolbarPr
 							{(["O", "V", "L", "M", "D"] as const).map((sf) => {
 								const isSelected = (toothSurfaces?.[activeTooth] || []).includes(sf);
 								return (
-									<button
+									<DenteButton
 										key={sf}
-										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => onSurfaceToggle(activeTooth, sf)}
-										className={`min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 px-2 rounded-lg text-xs font-mono font-medium border cursor-pointer inline-flex items-center justify-center active:scale-95 transition-colors ${
-											isSelected ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:bg-[var(--paper-strong)]"
+										className={`min-w-[44px] sm:min-w-[32px] px-2 font-mono ${
+											isSelected ? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:bg-[var(--paper-strong)]"
 										}`}
 										data-testid={`active-tooth-surface-${sf}`}
 									>
 										{sf}
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -95,17 +98,18 @@ export const PediatricActiveToothToolbar: React.FC<PediatricActiveToothToolbarPr
 						{([0, 25, 50, 75, 100] as const).map((r) => {
 							const isCurrent = (resorptionStages?.[activeTooth] ?? 0) === r;
 							return (
-								<button
+								<DenteButton
 									key={r}
-									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => onResorptionChange(activeTooth, r)}
-									className={`min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 px-2 rounded-lg text-xs font-mono font-medium border cursor-pointer inline-flex items-center justify-center active:scale-95 transition-colors ${
-										isCurrent ? "bg-[var(--danger)] text-white border-[var(--danger)] shadow-xs" : "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
+									className={`min-w-[44px] sm:min-w-[32px] px-2 font-mono ${
+										isCurrent ? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--danger)] font-semibold" : ""
 									}`}
 									data-testid={`active-tooth-resorption-${r}`}
 								>
 									{r}%
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

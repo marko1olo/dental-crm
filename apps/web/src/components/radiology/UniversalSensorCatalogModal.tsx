@@ -17,6 +17,7 @@ import {
 } from "./sensorGateway/index";
 import { testSensorConnection } from "./sensorGateway/hardwareDetection";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 
 export interface UniversalSensorCatalogModalProps {
 	readonly isOpen: boolean;
@@ -126,15 +127,16 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 						</div>
 					</div>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] bg-transparent hover:bg-[var(--paper-soft)] border border-[var(--line)] cursor-pointer shrink-0 transition-colors"
+						className="w-8 px-0 text-[var(--muted)] hover:text-[var(--ink)] border border-[var(--line)] shrink-0"
 						aria-label="Закрыть окно"
 						data-testid="btn-close-sensor-catalog"
 					>
-						<X size={16} />
-					</button>
+						<X size={16} className="shrink-0" />
+					</DenteButton>
 				</header>
 
 				{/* Панель поиска и фильтрации */}
@@ -154,19 +156,20 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 					{/* Бренд-чипы */}
 					<div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
 						{BRAND_FILTERS.map((brand) => (
-							<button
+							<DenteButton
 								key={brand.id}
-								type="button"
+								variant={activeBrand === brand.id ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => setActiveBrand(brand.id)}
-								className={`min-h-[28px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors border cursor-pointer ${
+								className={`h-7 min-h-[28px] px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
 									activeBrand === brand.id
-										? "bg-[var(--teal,#0d9488)] text-white border-teal-500"
+										? ""
 										: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`brand-filter-${brand.id}`}
 							>
 								{brand.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -202,7 +205,7 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 											<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--paper)] border border-[var(--line)] text-teal-400">
 												{sensor.brandName}
 											</span>
-											<span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+											<span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]">
 												{sensor.sensorSize}
 											</span>
 											{isSelected && (
@@ -230,42 +233,43 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 									</div>
 
 									<div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-										<button
-											type="button"
+										<DenteButton
+											variant="secondary"
+											size="sm"
 											onClick={(e) => {
+												e.stopPropagation();
 												if (isTesting) return;
 												handleTestConnection(sensor, e);
 											}}
-											className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+											className="px-2.5 text-xs font-semibold gap-1.5"
 											title="Проверить отклик сенсора"
 											data-testid={`btn-test-sensor-${sensor.id}`}
 										>
-											<Activity size={13} className={isTesting ? "animate-spin text-teal-400" : "text-emerald-400"} />
+											<Activity size={13} className={`shrink-0 ${isTesting ? "animate-spin text-teal-400" : "text-emerald-400"}`} />
 											<span>{isTesting ? "Проверка..." : "Тест"}</span>
-										</button>
+										</DenteButton>
 
-										<button
-											type="button"
+										<DenteButton
+											variant={isSelected ? "primary" : "secondary"}
+											size="sm"
 											onClick={(e) => {
 												e.stopPropagation();
 												onSelectSensor(sensor);
 											}}
-											className={`min-h-[32px] px-3.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer border-0 ${
-												isSelected
-													? "bg-teal-500 text-white shadow-xs"
-													: "border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)]"
+											className={`px-3.5 text-xs font-bold gap-1.5 ${
+												isSelected ? "shadow-xs" : ""
 											}`}
 											data-testid={`btn-select-sensor-${sensor.id}`}
 										>
 											{isSelected ? (
 												<>
-													<Check size={13} strokeWidth={2.5} />
+													<Check size={13} strokeWidth={2.5} className="shrink-0" />
 													<span>Выбран</span>
 												</>
 											) : (
 												<span>Выбрать</span>
 											)}
-										</button>
+										</DenteButton>
 									</div>
 								</div>
 							);
@@ -279,14 +283,15 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 						<ShieldCheck size={14} className="text-teal-400 shrink-0" />
 						<span className="truncate">Бесконфликтный захват: совместим с внешними программами и Hot Folder</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onClose}
-						className="secondary-button min-h-[32px] px-3.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer"
+						className="secondary-button px-3.5 text-xs font-semibold shrink-0"
 						data-testid="btn-close-sensor-catalog-footer"
 					>
 						Готово
-					</button>
+					</DenteButton>
 				</footer>
 			</div>
 		</div>

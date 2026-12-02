@@ -1,6 +1,7 @@
 import React from "react";
 import { Award, ChevronDown, ChevronUp, Sparkles, Zap } from "lucide-react";
 import { ToothDeciduous } from "../../icons/DentalIcons";
+import { DenteButton } from "../../ui/DenteButton";
 import type { FranklExpressItem } from "./types";
 
 export * from "./PediatricProtocolDesktopActionBar";
@@ -51,63 +52,67 @@ export const PediatricProtocolTopBar: React.FC<PediatricProtocolTopBarProps> = (
 			</div>
 
 			<div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0 overflow-x-auto no-scrollbar max-w-full py-0.5 snap-x snap-mandatory pr-3">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onApplyPhysiologicalNorm}
-					className="min-h-[48px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)] hover:opacity-90 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 shrink-0 snap-start touch-manipulation"
+					leftIcon={<Zap className="h-3.5 w-3.5 text-[var(--success-ink)] shrink-0" />}
+					className="min-h-[48px] sm:min-h-[32px] sm:h-8 border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)] hover:opacity-90 snap-start"
 					title="Временный прикус интактен / физиологическая стираемость / тремы и диастемы"
 					data-testid="pediatric-one-click-norm-btn"
 				>
-					<Zap className="h-3.5 w-3.5 text-[var(--success-ink)] shrink-0" />
 					<span className="hidden sm:inline">Норма прикуса</span>
 					<span className="sm:hidden">Норма</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onApplyAdaptationVisit}
-					className="min-h-[48px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 shrink-0 touch-manipulation"
+					leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />}
+					className="min-h-[48px] sm:min-h-[32px] sm:h-8 bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 					title="Адаптационный визит без сверления (Tell-Show-Do, игра, подарок)"
 					data-testid="pediatric-one-click-adaptation-btn"
 				>
-					<Sparkles className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-					<span className="hidden sm:inline">Адаптация</span>
-					<span className="sm:hidden">Адаптация</span>
-				</button>
+					Адаптация
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onOpenDiplomaModal}
-					className="min-h-[48px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] hover:opacity-90 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 shrink-0 touch-manipulation"
+					leftIcon={<Award className="h-3.5 w-3.5 text-[var(--warning-ink)] shrink-0" />}
+					className="min-h-[48px] sm:min-h-[32px] sm:h-8 border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] hover:opacity-90"
 					title="Диплом за храбрость маленькому пациенту (печать грамоты)"
 					data-testid="pediatric-toolbar-diploma-btn"
 				>
-					<Award className="h-3.5 w-3.5 text-[var(--warning-ink)] shrink-0" />
 					<span className="hidden sm:inline">Диплом за храбрость</span>
 					<span className="sm:hidden">Диплом</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onCycleFrankl}
-					className={`inline-flex min-h-[48px] sm:min-h-0 sm:h-8 items-center gap-1 rounded-lg border px-2 text-xs font-bold ${activeFrankl.badgeClass} shrink-0 cursor-pointer transition active:scale-95`}
+					leftIcon={<activeFrankl.icon className="h-3.5 w-3.5 shrink-0" />}
+					className={`min-h-[48px] sm:min-h-[32px] sm:h-8 font-bold ${activeFrankl.badgeClass}`}
 					title={`Шкала Франкла: ${activeFrankl.titleRu}. Нажмите для быстрой смены`}
 					data-testid="frankl-status-indicator"
 				>
-					<activeFrankl.icon className="h-3.5 w-3.5 shrink-0" />
 					<span className="font-mono">Франкл {activeFrankl.symbol}</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onToggleDetailsAccordion}
-					className="min-h-[48px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] text-xs font-semibold transition flex items-center gap-1 cursor-pointer shrink-0 touch-manipulation"
+					rightIcon={showDetailsAccordion ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+					className="min-h-[48px] sm:min-h-[32px] sm:h-8 bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold"
 					title="Показать / скрыть подробности протокола"
 					data-testid="pediatric-details-accordion-btn"
 				>
 					<span className="hidden md:inline">Параметры</span>
-					{showDetailsAccordion ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

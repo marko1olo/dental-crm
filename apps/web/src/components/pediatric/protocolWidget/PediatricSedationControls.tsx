@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, Check, HeartPulse, Timer } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PediatricSedationState } from "./types";
 
 interface PediatricSedationControlsProps {
@@ -32,18 +33,19 @@ export const PediatricSedationControls: React.FC<PediatricSedationControlsProps>
 					</div>
 					<div className="flex gap-1.5">
 						{[30, 40, 50].map((presetN2O) => (
-							<button
+							<DenteButton
 								key={presetN2O}
-								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => handleN2OChange(presetN2O)}
-								className={`min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg text-xs font-bold font-mono border transition cursor-pointer touch-manipulation flex-1 ${
+								className={`font-bold font-mono flex-1 ${
 									sedation.gasRatioN2O === presetN2O
-										? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-strong)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/30"
+										: ""
 								}`}
 							>
 								{presetN2O}% N2O
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

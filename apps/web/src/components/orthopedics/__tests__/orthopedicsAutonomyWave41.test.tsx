@@ -10,6 +10,7 @@ import {
 } from "../orthopedicProtocols.js";
 import { DicomAiFindingsFooter } from "../../imaging/aiFindings/DicomAiFindingsFooter.js";
 import { AppLogicProvider } from "../../../contexts/AppLogicContext.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 
 const mockAppLogic = {
 	auth: {
@@ -43,7 +44,7 @@ describe("Wave 41: Doctor Autonomy & Eradication of Locked Disabled States (Mand
 				const match = html.match(regex);
 				assert.ok(match, `Тег кнопки ${testId} должен быть найден`);
 				assert.ok(
-					!match[0].includes("disabled"),
+					!/\sdisabled(?:=""|=|\s|>)/i.test(match[0]),
 					`Кнопка ${testId} НЕ должна иметь атрибут disabled при isLocked=true (Мандат 8e)`,
 				);
 			}
@@ -71,14 +72,15 @@ describe("Wave 41: Doctor Autonomy & Eradication of Locked Disabled States (Mand
 
 			const dispatchedEvents: Array<{ type: string; detail: unknown }> = [];
 			const originalWindow = globalThis.window;
+			const unsubs: Array<() => void> = [];
 
 			try {
-				(globalThis as unknown as { window: unknown }).window = {
-					dispatchEvent: (event: { type: string; detail: unknown }) => {
-						dispatchedEvents.push({ type: event.type, detail: event.detail });
-						return true;
-					},
-				};
+				(globalThis as unknown as { window: unknown }).window = {};
+				unsubs.push(
+					onClinicEvent("soap:apply-protocol", (detail) => dispatchedEvents.push({ type: "dente-apply-soap-protocol", detail })),
+					onClinicEvent("billing:add-services-to-invoice", (detail) => dispatchedEvents.push({ type: "dente-add-services-to-invoice", detail })),
+					onClinicEvent("estimate:stage-add", (detail) => dispatchedEvents.push({ type: "dente-estimate-stage-add", detail })),
+				);
 
 				let addedServices: unknown = null;
 				const result = applyOrthopedicProtocolToVisit({
@@ -113,6 +115,7 @@ describe("Wave 41: Doctor Autonomy & Eradication of Locked Disabled States (Mand
 					"Событие добавления в Этап 3 плана лечения должно быть отправлено",
 				);
 			} finally {
+				for (const unsub of unsubs) unsub();
 				globalThis.window = originalWindow;
 			}
 		});

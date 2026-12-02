@@ -188,7 +188,7 @@ describe("Orthodontic Studio Sweet Spot & Mandatory Mandates Inquisition", () =>
 		);
 		assert.ok(html.includes('data-testid="save-ortho-protocol-button"'), "Must render canonical save button");
 		assert.ok(html.includes("ortho-primary-cta"), "Primary CTA must use ortho-primary-cta");
-		assert.equal(html.includes("disabled"), false, "Doctor autonomy: zero disabled buttons");
+		assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "Doctor autonomy: zero disabled buttons");
 		assert.ok(
 			html.includes("Зафиксировать активацию") || html.includes("Зафиксировать ортодонтический приём"),
 			"Must render canonical clinical save text",

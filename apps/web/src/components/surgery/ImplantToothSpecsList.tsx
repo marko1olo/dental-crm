@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import type { SurgeryCapType } from "./surgeryCatalogData";
 import { SurgeryImplantParametersSection, type ToothImplantSpec } from "./SurgeryImplantParametersSection";
 
@@ -89,29 +90,30 @@ export const ImplantToothSpecsList: React.FC<ImplantToothSpecsListProps> = ({
 							const spec = getToothSpec(tooth);
 							const isEditing = tooth === activeEditingTooth;
 							return (
-								<button
+								<DenteButton
 									key={tooth}
-									type="button"
+									variant="secondary"
+									size="md"
 									onClick={() => onSelectActiveTooth(tooth)}
-									className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+									className={`!h-auto min-h-[44px] px-3 py-2 rounded-xl text-left justify-between gap-2 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 										isEditing
 											? "border-[var(--primary)] bg-[var(--primary-soft,rgba(var(--primary-rgb),0.1))]"
-											: "border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
+											: "bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 									}`}
 									data-testid={`implant-spec-card-${tooth}`}
 								>
-									<div className="flex items-center gap-2 min-w-0">
+									<span className="flex items-center gap-2 min-w-0">
 										<span className="h-6 px-2 rounded-full text-xs font-mono font-semibold bg-[var(--primary)] text-white inline-flex items-center shrink-0">
 											#{tooth}
 										</span>
 										<span className="text-xs font-medium text-[var(--ink)] font-mono tabular-nums truncate">
 											Ø{spec.diameterMm}×{spec.lengthMm} мм · {spec.torqueNcm} Н·см
 										</span>
-									</div>
+									</span>
 									<span className="text-xs text-[var(--ink-muted)] font-mono shrink-0">
 										{spec.capType === "fdm" ? "ФДМ" : "Загл."}
 									</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

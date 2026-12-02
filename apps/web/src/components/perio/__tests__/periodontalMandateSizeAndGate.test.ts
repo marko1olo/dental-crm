@@ -8,6 +8,7 @@ import { PerioDetailedProbeSection } from "../PerioDetailedProbeSection.js";
 import { PerioStudioModal } from "../PerioStudioModal.js";
 import { normalizePerioDentition } from "../perioCatalogData.js";
 import { usePerioStudioState, type UsePerioStudioStateProps } from "../usePerioStudioState.js";
+import { flushPendingStorageWrites } from "../../../lib/safeLocalStorage.js";
 
 function installMockLocalStorage(): Map<string, string> {
 	const store = new Map<string, string>();
@@ -79,8 +80,9 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 	});
 
 	it("2. Keeps modal open and preserves local draft when server POST fails (500)", async () => {
-		const store = installMockLocalStorage();
 		const { doc } = setupMockDom();
+		const store = installMockLocalStorage();
+		(doc.defaultView as unknown as Record<string, unknown>).localStorage = (globalThis as unknown as Record<string, unknown>).localStorage;
 		globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
 			if (init?.method === "POST") {
 				return new Response(JSON.stringify({ error: "ServerError" }), { status: 500 });
@@ -112,6 +114,7 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 		assert.equal(closeCount, 0, "Modal must stay open on 500 save failure");
 		assert.equal(saveCount, 0, "onSave callback must not fire on 500 save failure");
 		assert.equal(latestState!.syncStatus, "idle");
+		flushPendingStorageWrites();
 		const preservedDraft = store.get("dente_perio_draft_v2_pat-err") ?? "";
 		assert.ok(preservedDraft.includes('"probingDepthMm":6'), "Draft must remain in localStorage after failed save");
 		await act(async () => { root.unmount(); });

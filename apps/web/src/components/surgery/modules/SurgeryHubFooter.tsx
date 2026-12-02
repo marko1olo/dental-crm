@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Printer } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { SurgeryScenarioConfig } from "../surgeryCatalogData";
 
 export interface SurgeryHubFooterProps {
@@ -38,26 +39,28 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 				<span className="text-[var(--primary)] font-medium">Протокол готов к записи</span>
 			</div>
 			<div className="surgery-hub-footer-buttons flex items-center gap-2.5 w-full sm:w-auto justify-end">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onPrint}
-					className="secondary-btn min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer flex items-center gap-1.5"
+					leftIcon={<Printer size={15} className="shrink-0" />}
+					className="secondary-btn rounded-xl text-xs font-semibold"
 					data-testid="btn-print-surgery-hub-footer"
 				>
-					<Printer size={15} className="shrink-0" />
 					<span className="hidden sm:inline">Печать документа</span>
 					<span className="sm:hidden">Печать</span>
-				</button>
+				</DenteButton>
 				{/* СТРОГО ЕДИНСТВЕННАЯ PRIMARY CTA КНОПКА var(--primary) (Мандат 8d/8al/8am) */}
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={onSave}
 					className="surgery-primary-cta"
 					data-testid="btn-save-chairside-surgery"
 				>
 					<span className="hidden sm:inline">✓ Зафиксировать операцию и внести в карту приёма</span>
 					<span className="sm:hidden">✓ Зафиксировать операцию</span>
-				</button>
+				</DenteButton>
 			</div>
 		</footer>
 	);

@@ -130,7 +130,7 @@ describe("Pediatric Safety Invariants & Clinical Red Team Verification", () => {
 				"Must render apply anesthesia button",
 			);
 			assert.ok(
-				!html.includes('disabled=""') && !html.includes("disabled"),
+				!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html),
 				"Apply anesthesia button must NEVER be disabled (Mandate 8e Doctor Autonomy)",
 			);
 		});

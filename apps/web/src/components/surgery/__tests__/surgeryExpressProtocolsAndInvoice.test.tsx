@@ -75,6 +75,6 @@ describe("Surgery Chairside 1-Click Express Protocols & Invoice Dispatch (Mandat
 		assert.ok(html.includes("btn-copy-post-op-memo"), "Must render copy patient memo");
 
 		// Mandate 8e: Doctor Autonomy (ZERO buttons disabled)
-		assert.equal(html.includes("disabled"), false, "Buttons must NEVER be disabled in chairside bar");
+		assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "Buttons must NEVER be disabled in chairside bar");
 	});
 });

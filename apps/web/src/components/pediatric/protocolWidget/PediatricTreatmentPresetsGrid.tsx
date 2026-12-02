@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertCircle } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { PEDIATRIC_PROTOCOL_PRESETS } from "./constants";
 import type { PediatricProtocolDefinition, PediatricProtocolId } from "./types";
 
@@ -31,14 +32,15 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 							Выбрано инвазивное вмешательство. Требуется подтверждение согласия законного представителя.
 						</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onConfirmConsent}
-						className="min-h-[44px] sm:min-h-0 sm:h-7 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs shrink-0 cursor-pointer transition active:scale-95"
+						className="border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold shrink-0"
 						data-testid="pediatric-btn-sign-consent"
 					>
-						<span>Согласие оформлено</span>
-					</button>
+						Согласие оформлено
+					</DenteButton>
 				</div>
 			)}
 
@@ -51,26 +53,27 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 						const isCurrent = activePresetId === preset.id;
 						const PresetIcon = preset.icon;
 						return (
-							<button
+							<DenteButton
 								key={preset.id}
-								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => onSelectPreset(preset)}
-								className={`flex min-h-[52px] flex-col justify-center rounded-xl border p-2.5 text-left transition active:scale-[0.98] cursor-pointer touch-manipulation select-none ${
+								className={`!h-auto min-h-[52px] flex-col items-stretch justify-center rounded-xl p-2.5 text-left select-none [&>span]:w-full ${
 									isCurrent
-										? `${preset.colorTheme} shadow-sm ring-2 ring-teal-500/20`
-										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+										? `${preset.colorTheme} shadow-sm ring-2 ring-[var(--primary)]/20`
+										: "hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`pediatric-preset-btn-${preset.id}`}
 								title={`${preset.titleRu} • ${preset.serviceCode}`}
 							>
-								<div className="flex items-center gap-1.5 font-bold text-xs">
+								<span className="flex items-center gap-1.5 font-bold text-xs">
 									<PresetIcon className="h-4 w-4 shrink-0" />
 									<span className="truncate">{preset.shortLabelRu}</span>
-								</div>
-								<div className="mt-0.5 text-[11px] text-[var(--muted,#64748b)] truncate">
+								</span>
+								<span className="block mt-0.5 text-[11px] text-[var(--muted,#64748b)] truncate">
 									{preset.subtitleRu}
-								</div>
-							</button>
+								</span>
+							</DenteButton>
 						);
 					})}
 				</div>

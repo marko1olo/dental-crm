@@ -1,6 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import type { FranklRating } from "@dental/shared";
+import { DenteButton } from "../../ui/DenteButton";
 import { FRANKL_EXPRESS_ITEMS } from "./constants";
 import type { FranklExpressItem } from "./types";
 
@@ -33,27 +34,28 @@ export const PediatricBehaviorCard: React.FC<PediatricBehaviorCardProps> = ({
 					const isCurrent = franklRating === item.rating;
 					const ItemIcon = item.icon;
 					return (
-						<button
+						<DenteButton
 							key={item.rating}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => onSelectFrankl(item.rating)}
-							className={`flex min-h-[52px] sm:min-h-[36px] sm:h-9 max-h-none sm:max-h-9 items-center justify-between rounded-xl border px-2.5 py-1 text-left transition active:scale-[0.98] cursor-pointer touch-manipulation select-none ${
+							className={`!min-h-[52px] sm:!min-h-[36px] sm:!h-9 max-h-none sm:max-h-9 justify-between rounded-xl px-2.5 py-1 text-left select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 								isCurrent
 									? item.activeClass
-									: "border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)]"
+									: "hover:bg-[var(--paper-soft,#f8fafc)]"
 							}`}
 							title={`${item.titleRu}: ${item.descriptionRu}`}
 							data-testid={`frankl-express-btn-${item.rating}`}
 						>
-							<div className="flex items-center gap-2 min-w-0">
-								<div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] shrink-0">
+							<span className="flex items-center gap-2 min-w-0">
+								<span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] shrink-0">
 									<ItemIcon className="h-3.5 w-3.5" />
-								</div>
-								<div className="min-w-0 flex-1">
-									<div className="text-xs font-extrabold font-mono whitespace-nowrap">
+								</span>
+								<span className="min-w-0 flex-1">
+									<span className="block text-xs font-extrabold font-mono whitespace-nowrap">
 										Рейтинг {item.symbol}
-									</div>
-									<div className="text-[10px] text-[var(--ink-muted,#64748b)] truncate hidden sm:block">
+									</span>
+									<span className="text-[10px] text-[var(--ink-muted,#64748b)] truncate hidden sm:block">
 										{item.rating === 1
 											? "Негативное (--)"
 											: item.rating === 2
@@ -61,13 +63,13 @@ export const PediatricBehaviorCard: React.FC<PediatricBehaviorCardProps> = ({
 												: item.rating === 3
 													? "Позитивное (+)"
 													: "Партнерство (++)"}
-									</div>
-								</div>
-							</div>
+									</span>
+								</span>
+							</span>
 							{isCurrent && (
 								<Check className="h-4 w-4 shrink-0 text-[var(--success)] ml-1" />
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Wind } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PediatricSedationState } from "./types";
 import { PediatricSedationControls } from "./PediatricSedationControls";
 
@@ -28,25 +29,20 @@ export const PediatricSedationProtocol: React.FC<PediatricSedationProtocolProps>
 						Протокол седации ЗАКС (N2O / O2):
 					</span>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleToggleEnabled}
-					className={`flex min-h-[36px] sm:min-h-0 sm:h-7 items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium transition cursor-pointer active:scale-95 touch-manipulation ${
+					leftIcon={sedation.enabled ? <Check className="h-3.5 w-3.5" /> : undefined}
+					className={`${
 						sedation.enabled
-							? "bg-[var(--primary)] text-white shadow-xs"
-							: "border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
 					data-testid="pediatric-sedation-toggle-btn"
 				>
-					{sedation.enabled ? (
-						<>
-							<Check className="h-3.5 w-3.5" />
-							<span>Седация активна</span>
-						</>
-					) : (
-						<span>Без седации (включить ЗАКС)</span>
-					)}
-				</button>
+					{sedation.enabled ? "Седация активна" : "Без седации (включить ЗАКС)"}
+				</DenteButton>
 			</div>
 
 			{sedation.enabled && (

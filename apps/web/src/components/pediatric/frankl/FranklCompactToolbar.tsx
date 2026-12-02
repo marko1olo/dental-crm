@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import {
 	type FranklRating,
 	FRANKL_RATINGS,
@@ -37,19 +38,20 @@ export const FranklCompactToolbar: React.FC<FranklCompactToolbarProps> = ({
 				const isSelected = rating === r;
 				const RatingIcon = getFranklVectorIcon(r);
 				return (
-					<button
+					<DenteButton
 						key={r}
-						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							if (!readOnly) {
 								onChange?.(r);
 								onQuickSelect?.(r);
 							}
 						}}
-						className={`min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 px-2.5 sm:px-2 rounded-lg text-xs font-bold font-mono inline-flex items-center justify-center gap-1 transition-all cursor-pointer select-none active:scale-95 border ${
+						className={`px-2.5 sm:px-2 font-bold font-mono select-none ${
 							isSelected
 								? "shadow-xs ring-1 ring-black/10 dark:ring-white/10"
-								: "opacity-75 hover:opacity-100 bg-transparent border-transparent text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
+								: "opacity-75 hover:opacity-100 border-transparent"
 						}`}
 						style={{
 							backgroundColor: isSelected ? def.badgeBg : undefined,
@@ -64,7 +66,7 @@ export const FranklCompactToolbar: React.FC<FranklCompactToolbarProps> = ({
 							<span>{def.symbol}</span>
 							{isSelected && <Check className="w-3 h-3 shrink-0 ml-0.5" />}
 						</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

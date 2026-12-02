@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck, RotateCcw, Send, ExternalLink, FileText } from "lucide-react";
 import type { OrthopedicsChairsideFooterBarProps } from "./orthopedicsBannerTypes.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export function OrthopedicsChairsideFooterBar({
 	overrideActive,
@@ -20,18 +21,20 @@ export function OrthopedicsChairsideFooterBar({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)]">
 			<div className="flex items-center gap-2 flex-wrap flex-1 min-w-[260px]">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onToggleOverride}
-					className={`min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-						overrideActive ? "dente-btn-secondary text-[var(--primary)] border-[var(--primary)]/50 bg-[var(--primary)]/10 shadow-xs" : "dente-btn-secondary"
+					leftIcon={<ShieldCheck size={15} />}
+					className={`min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-bold ${
+						overrideActive ? "text-[var(--primary)] border-[var(--primary)]/50 bg-[var(--primary)]/10 shadow-xs" : ""
 					}`}
 					data-testid="doctor-clinical-override-toggle"
 					title="Клинический оверрайд врача при авансе < 50% без задержек и согласований"
 				>
-					<ShieldCheck size={15} />
-					<span>{overrideActive ? "Оверрайд врача: АКТИВЕН" : "Клинический оверрайд (Аванс < 50%)"}</span>
-				</button>
+					{overrideActive ? "Оверрайд врача: АКТИВЕН" : "Клинический оверрайд (Аванс < 50%)"}
+				</DenteButton>
 				{overrideActive && (
 					<input
 						type="text"
@@ -45,26 +48,28 @@ export function OrthopedicsChairsideFooterBar({
 			</div>
 
 			<div className="flex items-center gap-1.5 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onToggleWarrantyRework}
-					className={`min-h-[44px] sm:h-9 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer border focus:outline-none ${
+					leftIcon={<RotateCcw size={14} className={isWarrantyRework ? "text-[var(--danger)]" : "text-[var(--ink-muted)]"} />}
+					className={`min-h-[44px] sm:h-9 px-2.5 rounded-lg text-xs font-bold ${
 						isWarrantyRework ? "bg-[var(--danger)]/10 border-[var(--danger)] text-[var(--danger)] ring-1 ring-[var(--danger)] shadow-2xs" : "secondary-button"
 					}`}
 					data-testid="chairside-warranty-rework-toggle"
 					title="Повторное изготовление по гарантии: пациент 0 ₽"
 				>
-					<RotateCcw size={14} className={isWarrantyRework ? "text-[var(--danger)]" : "text-[var(--ink-muted)]"} />
-					<span>{isWarrantyRework ? "Гарантия: 0 ₽ с пациента" : "Гарантийная замена (0 ₽)"}</span>
-				</button>
+					{isWarrantyRework ? "Гарантия: 0 ₽ с пациента" : "Гарантийная замена (0 ₽)"}
+				</DenteButton>
 				{isWarrantyRework && (
 					<div className="flex items-center rounded-lg border border-[var(--danger)]/30 overflow-hidden text-xs">
-						<button type="button" onClick={() => onSelectWarrantyLiability("clinic_warranty")} className={`min-h-[44px] sm:h-9 px-2 font-bold cursor-pointer transition-colors focus:outline-none ${warrantyLiabilityType === "clinic_warranty" ? "dente-btn-secondary border-[var(--danger)]/50 bg-[var(--danger)]/10 text-[var(--danger)]" : "dente-btn-secondary"}`} data-testid="chairside-liability-clinic">
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => onSelectWarrantyLiability("clinic_warranty")} className={`min-h-[44px] sm:h-9 px-2 rounded-none font-bold border-0 ${warrantyLiabilityType === "clinic_warranty" ? "bg-[var(--danger)]/10 text-[var(--danger)]" : ""}`} data-testid="chairside-liability-clinic">
 							Гарантия клиники
-						</button>
-						<button type="button" onClick={() => onSelectWarrantyLiability("lab_defect")} className={`min-h-[44px] sm:h-9 px-2 font-bold cursor-pointer transition-colors border-l border-[var(--danger)]/30 focus:outline-none ${warrantyLiabilityType === "lab_defect" ? "dente-btn-secondary border-[var(--danger)]/50 bg-[var(--danger)]/10 text-[var(--danger)]" : "dente-btn-secondary"}`} data-testid="chairside-liability-lab">
+						</DenteButton>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => onSelectWarrantyLiability("lab_defect")} className={`min-h-[44px] sm:h-9 px-2 rounded-none font-bold border-0 border-l border-[var(--danger)]/30 ${warrantyLiabilityType === "lab_defect" ? "bg-[var(--danger)]/10 text-[var(--danger)]" : ""}`} data-testid="chairside-liability-lab">
 							Брак ЗТЛ (0 ₽)
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>
@@ -77,38 +82,43 @@ export function OrthopedicsChairsideFooterBar({
 					</span>
 				)}
 				{onOpenPassportA4 && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onOpenPassportA4}
-						className="secondary-button min-h-[44px] sm:h-9 px-3 text-xs font-bold flex items-center gap-1.5 focus:outline-none"
+						leftIcon={<FileText size={14} className="text-[var(--primary)] shrink-0" />}
+						className="secondary-button min-h-[44px] sm:h-9 px-3 text-xs font-bold"
 						data-testid="open-orthopedic-passport-btn"
 						title="Сформировать Паспорт ортопедической конструкции и Гарантийный талон (А4)"
 					>
-						<FileText size={14} className="text-[var(--primary)] shrink-0" />
-						<span>Паспорт (А4)</span>
-					</button>
+						Паспорт (А4)
+					</DenteButton>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					onClick={onImmediateSendToLab}
-					className="primary-button min-h-[44px] sm:h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer focus:outline-none"
+					leftIcon={<Send size={14} />}
+					className="primary-button min-h-[44px] sm:h-9 px-4 rounded-lg text-xs font-extrabold shadow-xs"
 					data-testid="direct-send-lab-order-btn"
 					title="Отправить заказ-наряд в зуботехническую лабораторию"
 				>
-					<Send size={14} />
-					<span>{isLabOrderSending ? "Отправка в ЗТЛ..." : "Отправить в лабораторию"}</span>
-				</button>
+					{isLabOrderSending ? "Отправка в ЗТЛ..." : "Отправить в лабораторию"}
+				</DenteButton>
 				{onOpenLabOrder && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onOpenLabOrder}
-						className="secondary-button min-h-[44px] sm:h-9 px-3 text-xs font-bold text-[var(--primary)] flex items-center gap-1.5 focus:outline-none"
+						rightIcon={<ExternalLink size={14} />}
+						className="secondary-button px-3 text-xs font-bold text-[var(--primary)]"
 						data-testid="open-lab-order-constructor-btn"
 						title="Открыть конструктор заказ-нарядов"
 					>
-						<span>Наряд ЗТЛ</span>
-						<ExternalLink size={14} />
-					</button>
+						Наряд ЗТЛ
+					</DenteButton>
 				)}
 			</div>
 		</div>

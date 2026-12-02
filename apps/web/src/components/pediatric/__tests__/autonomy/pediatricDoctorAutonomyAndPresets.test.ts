@@ -21,7 +21,7 @@ describe("Doctor Autonomy & Chairside Ergonomics (Mandate 8e: Zero Disabled Butt
 		];
 		for (const comp of components) {
 			const html = renderToString(comp);
-			assert.ok(!html.includes("disabled"), `Component ${comp.type} must NOT have disabled buttons`);
+			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), `Component ${comp.type} must NOT have disabled buttons`);
 		}
 	});
 

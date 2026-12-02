@@ -38,7 +38,7 @@ describe("Physiological Weight Interpolation & Anesthesia Overdose Protection", 
 			initialWeightKg: 10, patientAgeYears: 2,
 		}));
 		assert.ok(html.includes('data-testid="btn-apply-anesthesia-protocol"'));
-		assert.ok(!html.includes('disabled=""') && !html.includes("disabled"));
+		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html));
 	});
 });
 

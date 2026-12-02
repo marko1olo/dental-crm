@@ -165,7 +165,7 @@ describe("3. 1-Click Printable Documents (Hero Diploma)", () => {
 
 		assert.ok(html.includes("Диплом за храбрость") || html.includes("ДИПЛОМ ЗА ХРАБРОСТЬ"));
 		assert.ok(html.includes("Полина Васильева"));
-		assert.ok(!html.includes("disabled"));
+		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html));
 	});
 });
 
@@ -194,7 +194,7 @@ describe("4. Canonical Pediatric Dentition Modal Ergonomics & Autonomy (Mandates
 		);
 
 		// Must never have disabled buttons
-		assert.ok(!html.includes("disabled"), "All action buttons must remain accessible without blocking");
+		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "All action buttons must remain accessible without blocking");
 	});
 
 	it("renders tabs for Cariogram, Resorption, Timeline, and Frankl", () => {

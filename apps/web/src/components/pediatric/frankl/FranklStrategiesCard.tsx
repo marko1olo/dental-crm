@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Heart, Info, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import {
 	type FranklRating,
 	type FranklRatingDefinition,
@@ -62,16 +63,18 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 			</div>
 
 			{!readOnly && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="lg"
+					fullWidth
 					onClick={() => {
 						onChange?.(4);
 						onQuickSelect?.(4, "Пресет: Поведение позитивное (Frankl 4/4), адаптация успешна, лечение без удержания");
 					}}
-					className={`w-full min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl border flex items-center justify-between gap-2 font-bold text-xs sm:text-sm cursor-pointer transition-all active:scale-[0.99] select-none ${
+					className={`!h-auto min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl justify-between gap-2 font-bold text-xs sm:text-sm select-none whitespace-normal [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 						rating === 4
 							? "bg-[var(--success-soft)] border-[var(--success-line,var(--success))] text-[var(--success-ink,var(--success))] shadow-xs ring-2 ring-[var(--success)]/20"
-							: "bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft)] border-[var(--line,#e2e8f0)] text-[var(--ink,#0f172a)] hover:border-[var(--primary)]"
+							: "hover:border-[var(--primary)]"
 					}`}
 					title="Пресет: Поведение позитивное (Frankl 4/4), адаптация успешна, лечение без удержания"
 					data-testid="frankl-one-click-btn"
@@ -90,7 +93,7 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 					) : (
 						<span className="text-xs text-[var(--ink-muted,#64748b)] font-medium shrink-0">Выбрать</span>
 					)}
-				</button>
+				</DenteButton>
 			)}
 
 			{!readOnly && <FranklRatingButtonsGrid rating={rating} onChange={onChange} />}

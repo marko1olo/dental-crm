@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import type {
 	PediatricToothItem,
 	ToothClinicalFinding,
@@ -72,22 +73,23 @@ export const PediatricTeethMobileQuadrant: React.FC<PediatricTeethMobileQuadrant
 				{meta.map((q) => {
 					const isQActive = activeQuadrant === q.key;
 					return (
-						<button
+						<DenteButton
 							key={q.key}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => {
 								setActiveQuadrant(q.key);
 								const first = q.teeth[0]?.toothNumber;
 								if (first && onSelectTooth) onSelectTooth(first);
 							}}
-							className={`min-h-[44px] h-[44px] px-2 rounded-xl border text-[11px] font-medium transition flex items-center justify-between cursor-pointer touch-manipulation select-none active:scale-[0.98] ${
-								isQActive ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs" : "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)]"
+							className={`px-2 text-[11px] justify-between select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
+								isQActive ? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25" : ""
 							}`}
 							data-testid={`pediatric-quadrant-btn-${q.key}`}
 						>
 							<span className="font-semibold truncate">{q.short}</span>
 							<span className="text-[10px] font-mono shrink-0 ml-1 opacity-90">{q.teeth.length} з.</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -101,14 +103,15 @@ export const PediatricTeethMobileQuadrant: React.FC<PediatricTeethMobileQuadrant
 						const finding = toothFindings[t.toothNumber] ?? "Healthy";
 						const res = t.isPrimary && resorptionStages ? resorptionStages[t.toothNumber] : undefined;
 						return (
-							<button
+							<DenteButton
 								key={`mob-${t.toothNumber}`}
-								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => onSelectTooth?.(t.toothNumber)}
-								className={`relative flex flex-col items-center justify-center rounded-xl border transition-all select-none cursor-pointer touch-manipulation active:scale-95 min-w-[50px] min-h-[56px] py-1.5 px-1 ${
+								className={`relative !h-auto flex-col items-center justify-center select-none min-w-[50px] min-h-[56px] py-1.5 px-1 [&>span]:overflow-visible [&>span]:flex [&>span]:flex-col [&>span]:items-center ${
 									isSelected
 										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-2 ring-[var(--primary)]/30 font-semibold"
-										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
+										: "hover:border-[var(--primary)]"
 								}`}
 								data-testid={`pediatric-tooth-btn-${t.toothNumber}`}
 							>
@@ -126,7 +129,7 @@ export const PediatricTeethMobileQuadrant: React.FC<PediatricTeethMobileQuadrant
 								{t.isPrimary && typeof res === "number" && res > 0 && (
 									<span className="text-[8px] font-mono text-[var(--danger)] font-medium" data-testid={`tooth-resorption-badge-${t.toothNumber}`}>{`R${res}%`}</span>
 								)}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Award, Coins, FileText, Printer } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PediatricProtocolDefinition } from "./types";
 
 export interface PediatricMobileBottomBarProps {
@@ -43,52 +44,57 @@ export const PediatricMobileBottomBar: React.FC<
 			</div>
 
 			{/* Главная кнопка действия (Primary CTA): ровно ОДНА Primary CTA кнопка (высота >= 52px, Мандат 8am/8ze) */}
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="lg"
+				fullWidth
 				onClick={handleApply}
-				className="flex h-[52px] min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold shadow-md transition active:scale-[0.98] cursor-pointer touch-manipulation select-none bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"
+				leftIcon={<FileText className="h-5 w-5 shrink-0 text-white" />}
+				className="rounded-2xl font-extrabold shadow-md select-none"
 				data-testid="pediatric-mobile-btn-apply"
 				title="Внести протокол в медицинскую карту"
 				aria-label="Внести в карту"
 			>
-				<FileText className="h-5 w-5 shrink-0 text-white" />
-				<span className="text-white">Внести протокол в карту</span>
-			</button>
+				Внести протокол в карту
+			</DenteButton>
 
 			{/* Быстрые вторичные действия в зоне большого пальца: плитки >= 44x44px */}
 			<div className="grid grid-cols-3 gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onAddServicesToInvoice}
-					className="flex min-h-[44px] h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-2 text-xs font-bold transition active:scale-95 cursor-pointer touch-manipulation select-none"
+					leftIcon={<Coins className="h-4 w-4 shrink-0 text-[var(--primary)]" />}
+					className="rounded-xl px-2 text-xs font-bold select-none"
 					data-testid="pediatric-mobile-btn-invoice"
 					title="Добавить услуги в смету"
 				>
-					<Coins className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-					<span className="truncate">В смету ({servicesCount})</span>
-				</button>
+					В смету ({servicesCount})
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onOpenMemoModal}
-					className="flex min-h-[44px] h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-2 text-xs font-bold transition active:scale-95 cursor-pointer touch-manipulation select-none"
+					leftIcon={<Printer className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />}
+					className="rounded-xl px-2 text-xs font-bold select-none"
 					data-testid="pediatric-mobile-btn-memo"
 					title="Печать памятки родителям"
 				>
-					<Printer className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
-					<span className="truncate">Памятка</span>
-				</button>
+					Памятка
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onOpenDiplomaModal}
-					className="flex min-h-[44px] h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-2 text-xs font-bold transition active:scale-95 cursor-pointer touch-manipulation select-none"
+					leftIcon={<Award className="h-4 w-4 shrink-0 text-[var(--warning)]" />}
+					className="rounded-xl px-2 text-xs font-bold select-none"
 					data-testid="pediatric-mobile-btn-diploma"
 					title="Печать диплома за храбрость"
 				>
-					<Award className="h-4 w-4 shrink-0 text-[var(--warning)]" />
-					<span className="truncate">Диплом</span>
-				</button>
+					Диплом
+				</DenteButton>
 			</div>
 		</div>
 	);

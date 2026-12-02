@@ -13,6 +13,7 @@ import React, { useState } from "react";
 import { Check, Eye, HardDrive, X, Zap, CreditCard } from "lucide-react";
 import { useVisiographHotFolder } from "../../hooks/useVisiographHotFolder";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { DenteButton } from "../ui";
 
 export interface VisiographHotFolderToastProps {
 	readonly className?: string;
@@ -113,16 +114,17 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 					</span>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={dismissToast}
 					title="Отклонить снимок (Esc)"
 					aria-label="Закрыть уведомление"
-					className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors"
+					className="h-7 min-h-0 w-7 px-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					data-testid="btn-dismiss-toast"
 				>
-					<X className="h-4 w-4" />
-				</button>
+					<X className="h-4 w-4 shrink-0" />
+				</DenteButton>
 			</div>
 
 			{/* Контентная область: Миниатюра + Метаданные файла */}
@@ -172,17 +174,14 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 			{/* Панель действий: Вторичные кнопки 32px + Ровно 1 Primary CTA (#0d9488) */}
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 pt-1">
 				{/* Единственная Primary CTA кнопка (#0d9488): Привязать к приёму */}
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="sm"
 					onClick={handleConfirmLink}
 					data-testid="btn-link-to-tooth"
-					className="flex flex-1 items-center justify-center gap-1 rounded-lg font-semibold text-[11px] sm:text-[12px] px-2 sm:px-3 whitespace-nowrap bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white active:scale-95 transition-all shadow-xs"
-					style={{
-						height: "32px",
-						minHeight: "32px",
-					}}
+					className="flex-1 gap-1 text-[11px] sm:text-[12px] px-2 sm:px-3 whitespace-nowrap shadow-xs"
 				>
-					<Check className="h-3.5 w-3.5 stroke-[2.5]" />
+					<Check className="h-3.5 w-3.5 stroke-[2.5] shrink-0" />
 					<span>Привязать к зубу {targetTooth}</span>
 					<kbd
 						className="ml-1 hidden sm:inline rounded px-1 py-0.5 text-[10px] font-mono opacity-80"
@@ -190,34 +189,34 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 					>
 						↵
 					</kbd>
-				</button>
+				</DenteButton>
 
 				<div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
 					{/* Вторичное действие: Открыть вьювер */}
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleOpenViewer}
 						data-testid="btn-open-in-viewer"
-						className="flex flex-1 sm:flex-initial items-center justify-center gap-1 rounded-lg text-[11px] sm:text-[12px] font-medium px-2 sm:px-2.5 transition-colors border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap"
-						style={{ height: "32px", minHeight: "32px" }}
+						className="flex-1 sm:flex-initial gap-1 text-[11px] sm:text-[12px] font-medium px-2 sm:px-2.5 whitespace-nowrap"
 						title="Открыть снимок во вьюере для детальной обработки"
 					>
-						<Eye className="h-3.5 w-3.5 text-[var(--muted)]" />
+						<Eye className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />
 						<span>Во вьюере</span>
-					</button>
+					</DenteButton>
 
 					{/* Вторичное действие: Добавить в чек кассы (Мандат 8e: 0 блокировок) */}
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleAddToInvoice}
 						data-testid="btn-toast-add-bill"
-						className="flex flex-1 sm:flex-initial items-center justify-center gap-1 rounded-lg text-[11px] sm:text-[12px] font-medium px-2 transition-colors border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap active:scale-95"
-						style={{ height: "32px", minHeight: "32px" }}
+						className="flex-1 sm:flex-initial gap-1 text-[11px] sm:text-[12px] font-medium px-2 whitespace-nowrap"
 						title="Добавить услугу снимка в кассовый чек"
 					>
-						<CreditCard className="h-3.5 w-3.5 text-[var(--muted)]" />
+						<CreditCard className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />
 						<span>{isBilled ? "✓ В чеке" : "+ Чек"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</aside>

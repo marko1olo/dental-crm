@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import {
 	type FranklRating,
 	FRANKL_RATINGS,
@@ -23,12 +24,13 @@ export const FranklRatingButtonsGrid: React.FC<FranklRatingButtonsGridProps> = (
 				const isSelected = rating === r;
 				const RatingIcon = getFranklVectorIcon(r);
 				return (
-					<button
+					<DenteButton
 						key={r}
-						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={() => onChange?.(r)}
-						className={`min-h-[52px] p-3 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all cursor-pointer select-none active:scale-[0.98] ${
-							isSelected ? "ring-2 shadow-md scale-[1.02]" : "opacity-80 hover:opacity-100 hover:scale-[1.01] bg-[var(--paper,#ffffff)]"
+						className={`!h-auto min-h-[52px] p-3 rounded-2xl border-2 flex-col justify-center text-center select-none whitespace-normal [&>span]:w-full ${
+							isSelected ? "ring-2 shadow-md scale-[1.02]" : "opacity-80 hover:opacity-100 hover:scale-[1.01]"
 						}`}
 						style={{
 							backgroundColor: isSelected ? def.badgeBg : undefined,
@@ -38,13 +40,13 @@ export const FranklRatingButtonsGrid: React.FC<FranklRatingButtonsGridProps> = (
 						title={def.descriptionRu}
 						data-testid={`frankl-btn-${r}`}
 					>
-						<div className="flex items-center gap-1.5">
+						<span className="flex items-center justify-center gap-1.5">
 							<RatingIcon className="w-4 h-4 shrink-0" />
 							<span className="font-mono font-black text-sm sm:text-base">{def.symbol}</span>
 							{isSelected && <Check className="w-4 h-4 shrink-0" />}
-						</div>
-						<div className="text-xs font-bold mt-1 line-clamp-1">{def.labelRu}</div>
-					</button>
+						</span>
+						<span className="block text-xs font-bold mt-1 line-clamp-1">{def.labelRu}</span>
+					</DenteButton>
 				);
 			})}
 		</div>

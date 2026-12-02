@@ -1,5 +1,6 @@
 import React from "react";
 import { type FranklRating, FRANKL_SCALE_DEFINITIONS } from "@dental/shared";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface PediatricParentMemoFranklSelectProps {
 	readonly frankl: FranklRating;
@@ -20,20 +21,21 @@ export const PediatricParentMemoFranklSelect: React.FC<PediatricParentMemoFrankl
 					const def = FRANKL_SCALE_DEFINITIONS[r];
 					const isSelected = frankl === r;
 					return (
-						<button
+						<DenteButton
 							key={r}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => setFrankl(r)}
-							className={`min-h-[44px] sm:min-h-[36px] sm:h-9 px-2 py-1.5 rounded-lg text-xs font-medium border transition flex items-center justify-center gap-1 cursor-pointer touch-manipulation select-none active:scale-95 ${
+							className={`px-2 text-xs select-none ${
 								isSelected
-									? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs ring-2 ring-[var(--primary)]/20"
-									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-strong)]"
+									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold"
+									: ""
 							}`}
 							data-testid={`memo-frankl-btn-${r}`}
 						>
-							<span>{def.symbol}</span>
+							<span>{def.symbol}</span>{" "}
 							<span className="truncate">{def.labelRu}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

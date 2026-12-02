@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import {
 	ORTHOPEDIC_CANONICAL_PROTOCOLS,
 	formatOrthopedicProtocolStatement,
@@ -84,14 +85,15 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		let callbackServices: unknown = null;
 
 		const originalWindow = globalThis.window;
+		const unsubs: Array<() => void> = [];
 		try {
-			// Mock window.dispatchEvent
-			(globalThis as unknown as { window: unknown }).window = {
-				dispatchEvent: (event: { type: string; detail: unknown }) => {
-					eventsDispatched.push({ type: event.type, detail: event.detail });
-					return true;
-				},
-			};
+			(globalThis as unknown as { window: unknown }).window = {};
+			unsubs.push(
+				onClinicEvent("soap:apply-protocol", (detail) => eventsDispatched.push({ type: "dente-apply-soap-protocol", detail })),
+				onClinicEvent("odontogram:update", (detail) => eventsDispatched.push({ type: "dente-odontogram-update", detail })),
+				onClinicEvent("estimate:stage-add", (detail) => eventsDispatched.push({ type: "dente-estimate-stage-add", detail })),
+				onClinicEvent("billing:add-services-to-invoice", (detail) => eventsDispatched.push({ type: "dente-add-services-to-invoice", detail })),
+			);
 
 			const result = applyOrthopedicProtocolToVisit({
 				protocol: cementProto,
@@ -155,6 +157,7 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 			assert.ok(Array.isArray(callbackServices), "onAddToInvoice должен быть вызван с массивом услуг");
 			assert.equal((callbackServices as Array<unknown>).length, 3);
 		} finally {
+			for (const unsub of unsubs) unsub();
 			(globalThis as unknown as { window: unknown }).window = originalWindow;
 		}
 	});
@@ -164,13 +167,12 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		const eventsDispatched: Array<{ type: string; detail: unknown }> = [];
 
 		const originalWindow = globalThis.window;
+		const unsubs: Array<() => void> = [];
 		try {
-			(globalThis as unknown as { window: unknown }).window = {
-				dispatchEvent: (event: { type: string; detail: unknown }) => {
-					eventsDispatched.push({ type: event.type, detail: event.detail });
-					return true;
-				},
-			};
+			(globalThis as unknown as { window: unknown }).window = {};
+			unsubs.push(
+				onClinicEvent("billing:add-services-to-invoice", (detail) => eventsDispatched.push({ type: "dente-add-services-to-invoice", detail })),
+			);
 
 			const result = applyOrthopedicProtocolToVisit({
 				protocol: cementProto,

@@ -26,6 +26,7 @@ import { CephalometricCanvas, type PointCoord } from "./CephalometricCanvas";
 import { calculateCephalometrics } from "./cephalometricMath";
 import { OrthodonticTimeline } from "./OrthodonticTimeline";
 import type { CephalometricSavedStudy } from "./cephalometricPersistence";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface OrthodonticsTabsContentProps {
 	readonly activeTab: "brackets" | "aligners" | "photo_trg" | "biometrics" | "diary";
@@ -124,23 +125,25 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<span className="text-sm font-semibold text-[var(--ink)]">{title}</span>
 					</div>
 					{isUpper && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={handleSyncUpperToLower}
-							className="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--primary)] hover:border-[var(--primary)] flex items-center gap-1 whitespace-nowrap shrink-0 min-h-[36px] transition-colors cursor-pointer"
+							className="px-2.5 rounded-lg text-[11px] font-semibold text-[var(--primary)] hover:border-[var(--primary)] min-h-[36px]"
 						>
 							<span>Копировать на НЧ</span>
 							<ArrowRight className="w-3 h-3 shrink-0" />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 				<div className="flex flex-col gap-1.5">
 					<span className="text-[11px] font-medium text-[var(--ink-muted)]">Сплав дуги:</span>
 					<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
 						{ARCHWIRE_ALLOYS_SSOT.map((alloy) => (
-							<button key={alloy.key} type="button" onClick={() => setAlloy(alloy.key)} className={`ortho-touch-button ${currentAlloy === alloy.key ? "selected" : ""}`}>
+							<DenteButton key={alloy.key} type="button" variant="ghost" size="sm" onClick={() => setAlloy(alloy.key)} className={`ortho-touch-button h-auto ${currentAlloy === alloy.key ? "selected" : ""}`}>
 								{alloy.shortRu}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -148,9 +151,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					<span className="text-[11px] font-medium text-[var(--ink-muted)]">Сечение дуги:</span>
 					<div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
 						{ARCHWIRE_SECTIONS_SSOT.map((sec) => (
-							<button key={sec.section} type="button" onClick={() => setSection(sec.section)} className={`ortho-touch-button ${currentSection === sec.section ? "selected" : ""}`}>
+							<DenteButton key={sec.section} type="button" variant="ghost" size="sm" onClick={() => setSection(sec.section)} className={`ortho-touch-button h-auto ${currentSection === sec.section ? "selected" : ""}`}>
 								{sec.dimensionRu}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -168,21 +171,21 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="flex items-center justify-between">
 							<span className="text-sm font-semibold text-[var(--ink)]">Межчелюстные эластики</span>
 							{protocol.selectedElasticId && (
-								<button type="button" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: null }))} className="text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]">Снять тяги</button>
+								<DenteButton type="button" variant="ghost" size="sm" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: null }))} className="h-auto min-h-0 px-1 py-0.5 text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]">Снять тяги</DenteButton>
 							)}
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							{ELASTICS_CATALOG.map((elastic) => {
 								const isSelected = protocol.selectedElasticId === elastic.id;
 								return (
-									<button key={elastic.id} type="button" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: isSelected ? null : elastic.id }))} className={`min-h-[44px] p-2.5 rounded-lg border text-left transition-all flex flex-col gap-1 ${isSelected ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
-										<div className="flex items-center justify-between">
+									<DenteButton key={elastic.id} type="button" variant="ghost" size="md" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: isSelected ? null : elastic.id }))} className={`min-h-[44px] h-auto p-2.5 rounded-lg border text-left flex flex-col items-stretch justify-start gap-1 whitespace-normal ${isSelected ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
+										<div className="flex items-center justify-between w-full">
 											<span className="text-xs font-bold">{elastic.classNameRu}</span>
 											<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)]">{elastic.animalName}</span>
 										</div>
-										<div className="text-[11px] text-[var(--ink-muted)]">{elastic.forceOz} ({elastic.sizeInch})</div>
+										<div className="text-[11px] text-[var(--ink-muted)] font-normal">{elastic.forceOz} ({elastic.sizeInch})</div>
 										<div className="text-[10px] text-[var(--primary)] font-medium">{elastic.hookSchemeRu}</div>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -207,12 +210,12 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							{CHAIRSIDE_ACTIONS_CATALOG.map((action) => {
 								const isChecked = protocol.selectedActionIds.includes(action.id);
 								return (
-									<button key={action.id} type="button" onClick={() => handleToggleAction(action.id)} className={`min-h-[44px] px-3 py-2 text-xs font-medium rounded-lg border transition-all flex items-center gap-2 ${isChecked ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
+									<DenteButton key={action.id} type="button" variant="ghost" size="md" onClick={() => handleToggleAction(action.id)} className={`min-h-[44px] h-auto px-3 py-2 text-xs font-medium rounded-lg border flex items-center gap-2 ${isChecked ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
 										<div className={`w-4 h-4 rounded flex items-center justify-center border ${isChecked ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "border-[var(--line)] bg-[var(--paper)]"}`}>
 											{isChecked && <Check className="w-3 h-3" />}
 										</div>
 										<span>{action.label}</span>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -264,22 +267,24 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								<p className="text-[11px] text-[var(--ink-muted)]">Связка со специализированными модулями фотопротокола и цефалометрии</p>
 							</div>
 							<div className="flex items-center gap-2 flex-wrap">
-								<button
-									type="button"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={onOpenPhotoModal}
-									className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition-all flex items-center gap-1.5 min-h-[36px] max-sm:min-h-[44px]"
+									leftIcon={<Camera className="w-3.5 h-3.5" />}
+									className="border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white max-sm:min-h-[44px]"
 								>
-									<Camera className="w-3.5 h-3.5" />
-									<span>Фотопротокол (8 проекций)</span>
-								</button>
-								<button
-									type="button"
+									Фотопротокол (8 проекций)
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={onOpenCephModal}
-									className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-all flex items-center gap-1.5 min-h-[36px] max-sm:min-h-[44px]"
+									leftIcon={<Activity className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									className="max-sm:min-h-[44px]"
 								>
-									<Activity className="w-3.5 h-3.5 text-[var(--primary)]" />
-									<span>Анализ ТРГ</span>
-								</button>
+									Анализ ТРГ
+								</DenteButton>
 							</div>
 						</div>
 						<div className="ortho-photo-grid pt-2">
@@ -290,11 +295,12 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										([key, val]) => Boolean(val) && isSlotMatching(key, slot.id),
 									);
 								return (
-									<button
+									<DenteButton
 										key={slot.id}
-										type="button"
+										variant="ghost"
+										size="md"
 										onClick={() => handleTogglePhotoSlot(slot.id)}
-										className={`ortho-photo-card cursor-pointer text-left w-full ${isVerified ? "verified" : ""}`}
+										className={`ortho-photo-card !h-auto text-left w-full flex-col items-stretch justify-start whitespace-normal [&>span]:w-full ${isVerified ? "verified" : ""}`}
 									>
 										<span className="flex items-center justify-between w-full">
 											<span className="text-xs font-bold text-[var(--ink)]">{slot.titleRu}</span>
@@ -302,8 +308,8 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 												{isVerified ? "Зафиксировано" : "Ожидает"}
 											</span>
 										</span>
-										<span className="block text-[11px] text-[var(--ink-muted)] leading-tight">{slot.descriptionRu}</span>
-									</button>
+										<span className="block text-[11px] text-[var(--ink-muted)] leading-tight whitespace-normal">{slot.descriptionRu}</span>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -337,14 +343,15 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								<h4 className="text-sm font-semibold text-[var(--ink)]">Интерактивная трассировка ТРГ</h4>
 								<p className="text-[11px] text-[var(--ink-muted)]">16 краниофациальных ориентиров, анатомические плоскости и фильтры кости</p>
 							</div>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => setShowTracingPreview((v) => !v)}
-								className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--primary)] hover:border-[var(--primary)] flex items-center gap-1.5 transition-colors cursor-pointer min-h-[36px]"
+								leftIcon={<Activity className="w-3.5 h-3.5" />}
+								className="text-[var(--primary)] font-semibold"
 							>
-								<Activity className="w-3.5 h-3.5" />
-								<span>{showTracingPreview ? "Скрыть холст" : "Развернуть трассировку"}</span>
-							</button>
+								{showTracingPreview ? "Скрыть холст" : "Развернуть трассировку"}
+							</DenteButton>
 						</div>
 						{showTracingPreview && (
 							cephStudy?.imageUrl ? (
@@ -398,14 +405,14 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 											Для интерактивной трассировки и расчета углов требуется боковая телерентгенограмма пациента.
 										</p>
 									</div>
-									<button
-										type="button"
+									<DenteButton
+										variant="primary"
+										size="sm"
 										onClick={onOpenCephModal}
-										className="px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs min-h-[36px]"
+										leftIcon={<UploadCloud className="w-4 h-4" />}
 									>
-										<UploadCloud className="w-4 h-4" />
-										<span>Загрузить снимок ТРГ</span>
-									</button>
+										Загрузить снимок ТРГ
+									</DenteButton>
 								</div>
 							)
 						)}
@@ -421,14 +428,15 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								</p>
 							</div>
 						</div>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => handleCopyText(formattedBiometricsSoap, "Биометрический анализ скопирован")}
-							className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--primary)] hover:border-[var(--primary)] flex items-center gap-1 transition-colors cursor-pointer min-h-[32px] shrink-0"
+							leftIcon={<Copy className="w-3 h-3" />}
+							className="text-[var(--primary)] font-semibold"
 						>
-							<Copy className="w-3 h-3" />
-							<span>В дневник</span>
-						</button>
+							В дневник
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -448,19 +456,21 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								</div>
 							</div>
 							<div className="flex items-center gap-2 flex-wrap">
-								<button
-									type="button"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => setIsDeciduous((v) => !v)}
-									className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer min-h-[36px] ${
+									className={`font-semibold ${
 										isDeciduous
-											? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]"
-											: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
+											? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+											: ""
 									}`}
 								>
 									{isDeciduous ? "Сменный прикус (Тонн 1.30)" : "Постоянный прикус (Тонн 1.33)"}
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => {
 										setIsDeciduous(false);
 										setSumUpper4(31.0);
@@ -474,19 +484,20 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										setMeasuredPremolars(38.8);
 										setMeasuredMolars(48.4);
 									}}
-									className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink-muted)] hover:text-[var(--ink)] flex items-center gap-1 transition-colors cursor-pointer min-h-[36px]"
+									leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+									className="text-[var(--ink-muted)] hover:text-[var(--ink)] font-semibold"
 								>
-									<RotateCcw className="w-3.5 h-3.5" />
-									<span>Физиологическая норма</span>
-								</button>
-								<button
-									type="button"
+									Физиологическая норма
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => handleCopyText(formattedBiometricsSoap, "Биометрический анализ скопирован")}
-									className="secondary-button px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 transition-colors cursor-pointer min-h-[36px] shadow-xs"
+									leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									className="font-semibold"
 								>
-									<Copy className="w-3.5 h-3.5 text-[var(--primary)]" />
-									<span>Скопировать в дневник</span>
-								</button>
+									Скопировать в дневник
+								</DenteButton>
 							</div>
 						</div>
 					</div>
@@ -767,10 +778,16 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 						<div className="ortho-card">
 							<div className="flex items-center justify-between">
-								<span className="text-sm font-semibold text-[var(--ink)]">Дневник приёма (SOAP)</span>
-								<button type="button" onClick={() => handleCopyText(soapSummary, "Дневник скопирован в буфер")} className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--primary)] hover:border-[var(--primary)] flex items-center gap-1 whitespace-nowrap min-h-[36px] transition-colors cursor-pointer">
-									<Copy className="w-3.5 h-3.5" /> В медкарту
-								</button>
+								<span className="text-sm font-semibold text-[var(--ink)]">Дневник приёма</span>
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => handleCopyText(soapSummary, "Дневник скопирован в буфер")}
+									leftIcon={<Copy className="w-3.5 h-3.5" />}
+									className="text-[var(--primary)] font-semibold"
+								>
+									В медкарту
+								</DenteButton>
 							</div>
 							<pre className="p-3 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] text-xs font-mono text-[var(--ink)] whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">{soapSummary}</pre>
 						</div>
@@ -778,9 +795,15 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="ortho-card">
 							<div className="flex items-center justify-between">
 								<span className="text-sm font-semibold text-[var(--ink)]">Памятка пациенту</span>
-								<button type="button" onClick={() => handleCopyText(memoText, "Памятка скопирована")} className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--primary)] hover:border-[var(--primary)] flex items-center gap-1 whitespace-nowrap min-h-[36px] transition-colors cursor-pointer">
-									<BookOpen className="w-3.5 h-3.5" /> Копировать памятку
-								</button>
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => handleCopyText(memoText, "Памятка скопирована")}
+									leftIcon={<BookOpen className="w-3.5 h-3.5" />}
+									className="text-[var(--primary)] font-semibold"
+								>
+									Копировать памятку
+								</DenteButton>
 							</div>
 							<pre className="p-3 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] text-xs font-mono text-[var(--ink)] whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">{memoText}</pre>
 						</div>

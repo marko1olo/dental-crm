@@ -15,6 +15,7 @@ import {
 	X,
 } from "lucide-react";
 import { TUNER_PATIENTS } from "../useCbctTunerData";
+import { DenteButton } from "../../../ui";
 
 export interface CbctTunerHeaderProps {
 	readonly selectedPatientId: string;
@@ -51,7 +52,7 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					3D КЛКТ
 				</span>
 				<span className="hidden xl:inline text-cyan-400 font-bold text-xs tracking-wide shrink-0">
-					ТЮНЕР КОНТРАСТА
+					Тюнер контраста
 				</span>
 
 				<select
@@ -74,58 +75,58 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 				className="flex lg:hidden items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 gap-0.5 shrink-0"
 				data-testid="cbct-tuner-mobile-section-switch"
 			>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
 					onClick={() => onSetMobileSection("slices")}
-					className={`px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer min-h-[36px] min-w-[44px] flex items-center gap-1 ${
+					className={`px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold min-h-[36px] min-w-[44px] gap-1 ${
 						mobileSection === "slices"
-							? "bg-cyan-950 text-cyan-300 border border-cyan-400 font-bold shadow-xs"
-							: "text-zinc-400 hover:text-zinc-200"
+							? "bg-cyan-950 text-cyan-300 border border-cyan-400 font-bold shadow-xs hover:bg-cyan-950"
+							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					data-testid="cbct-tuner-tab-slices"
 				>
-					<Eye className="w-3.5 h-3.5 text-cyan-400" />
+					<Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 					<span>Срезы</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
 					onClick={() => onSetMobileSection("controls")}
-					className={`px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer min-h-[36px] min-w-[44px] flex items-center gap-1 ${
+					className={`px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold min-h-[36px] min-w-[44px] gap-1 ${
 						mobileSection === "controls"
-							? "bg-cyan-950 text-cyan-300 border border-cyan-400 font-bold shadow-xs"
-							: "text-zinc-400 hover:text-zinc-200"
+							? "bg-cyan-950 text-cyan-300 border border-cyan-400 font-bold shadow-xs hover:bg-cyan-950"
+							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					data-testid="cbct-tuner-tab-controls"
 				>
-					<Sliders className="w-3.5 h-3.5 text-cyan-400" />
+					<Sliders className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 					<span>Настройки</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Right: Actions (Mandate 8am — Exactly ONE Primary CTA) */}
 			<div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
 				{/* Layout Toggle: Desktop only */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
 					onClick={onToggleViewLayout}
-					className="hidden md:flex px-2 py-1.5 rounded-md text-xs font-semibold items-center gap-1.5 transition-all bg-zinc-900 border border-zinc-700 text-zinc-300 hover:text-zinc-200 hover:border-cyan-400 cursor-pointer min-h-[36px]"
+					className="hidden md:flex px-2 py-1.5 rounded-md text-xs font-semibold gap-1.5 bg-zinc-900 border-zinc-700 text-zinc-300 hover:text-zinc-200 hover:border-cyan-400 hover:bg-zinc-800"
 					data-testid="cbct-tuner-layout-toggle"
-					title="Переключить компоновку: ОПТГ снизу во всю ширину / две колонки рядом"
+					title="Переключить компоновку: ОПТГ снизу во всю ширину или две колонки рядом"
 				>
 					<Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 					<span className="hidden lg:inline">
 						{viewLayout === "stacked" ? "⊟ ОПТГ снизу" : "⊞ Две колонки"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* Copy calibration text (Secondary Ghost / Outline) */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
 					onClick={onCopyParams}
-					className={`p-1.5 sm:px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer border min-h-[36px] min-w-[36px] ${
+					className={`p-1.5 sm:px-2.5 py-1.5 rounded-md text-xs font-semibold gap-1.5 min-w-[36px] ${
 						copiedFeedback
-							? "bg-emerald-950/70 text-emerald-200 border-emerald-500/50 shadow-xs"
-							: "bg-zinc-900 text-zinc-300 border-zinc-700 hover:text-zinc-100 hover:border-zinc-500"
+							? "bg-emerald-950/70 text-emerald-200 border-emerald-500/50 shadow-xs hover:bg-emerald-950"
+							: "bg-zinc-900 text-zinc-300 border-zinc-700 hover:text-zinc-100 hover:border-zinc-500 hover:bg-zinc-800"
 					}`}
 					data-testid="cbct-tuner-copy-params-btn"
 					title="Скопировать параметры калибровки"
@@ -138,16 +139,16 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					<span className="hidden sm:inline">
 						{copiedFeedback ? "Скопировано!" : "Калибровка"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* EXACTLY ONE PRIMARY CTA BUTTON: Attach slice to visit / clinical card (Mandate 8e, 8am) */}
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
 					onClick={onAttachToVisit}
-					className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[36px] min-w-[44px] shadow-sm ${
+					className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-bold gap-1.5 min-w-[44px] shadow-sm ${
 						attachFeedback
-							? "bg-emerald-600 text-emerald-50 border border-emerald-400"
-							: "bg-teal-600 hover:bg-teal-500 text-teal-50 border border-teal-500 active:scale-[0.98]"
+							? "bg-emerald-600 text-emerald-50 border-emerald-400 hover:bg-emerald-600"
+							: ""
 					}`}
 					data-testid="cbct-tuner-attach-visit-btn"
 					title="Прикрепить текущий срез и параметры к визиту пациента"
@@ -160,19 +161,20 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					<span className="hidden sm:inline">
 						{attachFeedback ? "Срез прикреплен!" : "Прикрепить к визиту"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* Close Modal Button */}
 				{onClose && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
 						onClick={onClose}
-						className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+						className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 min-w-[36px]"
 						data-testid="cbct-tuner-close-btn"
 						title="Закрыть окно просмотра"
+						aria-label="Закрыть окно просмотра"
 					>
-						<X className="w-4 h-4" />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				)}
 			</div>
 		</header>

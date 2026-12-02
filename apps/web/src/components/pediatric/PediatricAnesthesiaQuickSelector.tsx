@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, Check, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { PediatricAnestheticDrugId, PediatricAnestheticSpec, PediatricAnesthesiaCalculationResult } from "./pediatricAnesthesiaEngine";
 import { PEDIATRIC_ANESTHETIC_SPECS } from "./pediatricAnesthesiaEngine";
 
@@ -30,24 +31,27 @@ export const PediatricAnesthesiaQuickSelector: React.FC<PediatricAnesthesiaQuick
 					const isContra = id === "articaine_4" ? isArticaineContraindicated : isMepivacaineContraindicated;
 					const isSelected = selectedDrugId === id;
 					return (
-						<button
-							key={id} type="button" onClick={() => onSelectDrugId(id)}
-							className={`min-h-[44px] flex items-center justify-between p-2.5 rounded-xl border text-left transition cursor-pointer active:scale-[0.98] ${
+						<DenteButton
+							key={id}
+							variant="secondary"
+							size="md"
+							onClick={() => onSelectDrugId(id)}
+							className={`!h-auto min-h-[44px] justify-between p-2.5 rounded-xl text-left whitespace-normal [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 								isSelected ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-1 ring-[var(--primary)]/40"
-									: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper-strong)]"
+									: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 							}`}
 							data-testid={`pediatric-drug-${id === "articaine_4" ? "articaine" : "mepivacaine"}`}
 						>
-							<div className="min-w-0 pr-2">
-								<div className="text-xs font-semibold truncate">{item.shortLabelRu}</div>
-								<div className="text-[10px] text-[var(--ink-muted)] truncate">{item.tradeNamesRu}</div>
-							</div>
+							<span className="min-w-0 pr-2">
+								<span className="block text-xs font-semibold truncate">{item.shortLabelRu}</span>
+								<span className="block text-[10px] text-[var(--ink-muted)] truncate">{item.tradeNamesRu}</span>
+							</span>
 							{isContra ? (
 								<span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--danger-soft)] text-[var(--danger-ink)] border border-[var(--danger-line)] shrink-0 flex items-center gap-1">
 									<AlertTriangle className="h-3 w-3" /><span>Аллергия</span>
 								</span>
 							) : isSelected ? <Check className="h-4 w-4 text-[var(--primary)] shrink-0" /> : null}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -56,16 +60,19 @@ export const PediatricAnesthesiaQuickSelector: React.FC<PediatricAnesthesiaQuick
 				<div className="flex items-center gap-1.5">
 					<span className="text-xs font-medium text-[var(--ink-muted)] mr-1">Доза:</span>
 					{CARPULE_PRESETS.map((d) => (
-						<button
-							key={d} type="button" onClick={() => onSelectCarpules(d)}
-							className={`min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-95 ${
-								carpules === d ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold shadow-2xs"
-									: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper-strong)]"
+						<DenteButton
+							key={d}
+							variant="secondary"
+							size="sm"
+							onClick={() => onSelectCarpules(d)}
+							className={`${
+								carpules === d ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold"
+									: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 							}`}
 							data-testid={`btn-pediatric-carpules-${d}`}
 						>
 							{d} карп. ({Math.round(d * currentDrug.mgPerCarpule)} мг)
-						</button>
+						</DenteButton>
 					))}
 				</div>
 				<div className="text-xs font-normal text-[var(--ink-muted)]">
@@ -91,23 +98,28 @@ export const PediatricAnesthesiaQuickSelector: React.FC<PediatricAnesthesiaQuick
 						</div>
 					)}
 					{calculation.isOverdose && (
-						<button
-							type="button" onClick={onSetMaxSafeDose}
-							className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium transition flex items-center gap-1 cursor-pointer active:scale-95"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={onSetMaxSafeDose}
+							leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" />}
 							data-testid="btn-reduce-to-safe-dose"
 						>
-							<Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" /><span>Снизить до нормы</span>
-						</button>
+							Снизить до нормы
+						</DenteButton>
 					)}
 				</div>
 
-				<button
-					type="button" onClick={onApplyAnesthesia}
-					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					onClick={onApplyAnesthesia}
+					leftIcon={<Check className="h-3.5 w-3.5 text-[var(--primary)]" />}
+					className="rounded-xl border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 					data-testid="btn-apply-anesthesia-protocol"
 				>
-					<Check className="h-3.5 w-3.5" /><span>Внести анестезию в протокол</span>
-				</button>
+					Внести анестезию в протокол
+				</DenteButton>
 			</div>
 		</div>
 	);

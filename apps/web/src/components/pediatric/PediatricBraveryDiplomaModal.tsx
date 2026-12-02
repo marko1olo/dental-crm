@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Award, Copy, Printer, Send, MessageCircle, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -166,14 +167,15 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 						<Award className="h-5 w-5 text-[var(--primary)] shrink-0" />
 						<h3 className="text-base sm:text-lg font-semibold text-[var(--ink)]">Диплом за храбрость</h3>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-8 w-8 rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition cursor-pointer"
+						className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-8 w-8 rounded-full p-0"
 						aria-label="Закрыть"
 					>
 						<X className="h-5 w-5" />
-					</button>
+					</DenteButton>
 				</div>
 
 				<PediatricBraveryDiplomaPreview
@@ -200,47 +202,51 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 					</div>
 
 					<div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={handleWhatsApp}
-							className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium hover:bg-[var(--paper-soft)] transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+							leftIcon={<MessageCircle className="w-4 h-4 shrink-0" />}
+							className="text-xs"
 							data-testid="btn-whatsapp-diploma"
 							title="Отправить родителям в WhatsApp"
 						>
-							<MessageCircle className="w-4 h-4 shrink-0" />
-							<span>WhatsApp</span>
-						</button>
+							WhatsApp
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={handleTelegram}
-							className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium hover:bg-[var(--paper-soft)] transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+							leftIcon={<Send className="w-4 h-4 shrink-0" />}
+							className="text-xs"
 							data-testid="btn-telegram-diploma"
 							title="Отправить в Telegram"
 						>
-							<Send className="w-4 h-4 shrink-0" />
-							<span>Telegram</span>
-						</button>
+							Telegram
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={handleCopyDiplomaText}
-							className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+							leftIcon={<Copy className="w-4 h-4 shrink-0" />}
+							className="text-xs"
 							data-testid="btn-copy-diploma-text"
 						>
-							<Copy className="w-4 h-4 shrink-0" />
-							<span>Копировать</span>
-						</button>
+							Копировать
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="primary"
+							size="md"
 							onClick={handlePrint}
-							className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] sm:h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs flex items-center justify-center gap-2 shadow-xs transition cursor-pointer select-none active:scale-95"
+							leftIcon={<Printer className="h-4 w-4 shrink-0" />}
+							className="w-full sm:w-auto px-4 text-xs select-none"
 							data-testid="btn-modal-print-diploma"
 						>
-							<Printer className="h-4 w-4 shrink-0" />
-							<span>Распечатать диплом (Enter)</span>
-						</button>
+							Распечатать диплом (Enter)
+						</DenteButton>
 					</div>
 				</div>
 			</div>

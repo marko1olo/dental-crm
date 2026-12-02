@@ -40,7 +40,7 @@ describe("1-Click Hero Diploma Generation (A5 Landscape)", () => {
 		assert.ok(html.includes("София Лебедева"));
 		assert.ok(html.includes('data-testid="btn-modal-print-diploma"'));
 		assert.ok(html.includes('data-testid="btn-copy-diploma-text"'));
-		assert.ok(!html.includes("disabled"));
+		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html));
 	});
 });
 

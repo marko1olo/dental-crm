@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PediatricProtocolDefinition } from "./types";
 
 interface PediatricMaterialsCardProps {
@@ -27,14 +28,15 @@ export const PediatricMaterialsCard: React.FC<PediatricMaterialsCardProps> = ({
 				{activePreset.materials.map((mat) => {
 					const isSelected = selectedMaterial === mat;
 					return (
-						<button
+						<DenteButton
 							key={mat}
-							type="button"
+							variant="secondary"
+							size="lg"
 							onClick={() => onSelectMaterial(mat)}
-							className={`min-h-[48px] px-3 py-2 rounded-xl text-xs font-medium border text-left transition truncate cursor-pointer flex items-center justify-between gap-2 ${
+							className={`!h-auto min-h-[48px] px-3 py-2 rounded-xl text-xs text-left justify-between gap-2 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 								isSelected
 									? "border-[var(--primary)] bg-[var(--primary)]/10 font-bold text-[var(--ink,#0f172a)] ring-1 ring-[var(--primary)]/20"
-									: "border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)]"
+									: "hover:bg-[var(--paper-soft,#f8fafc)]"
 							}`}
 							data-testid={`pediatric-material-btn-${mat.replace(/\s+/g, "_")}`}
 						>
@@ -42,7 +44,7 @@ export const PediatricMaterialsCard: React.FC<PediatricMaterialsCardProps> = ({
 							{isSelected && (
 								<Check className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
