@@ -17,11 +17,11 @@
 | Сущность / Контракт | Каноническое имя и место (SSOT) | Волна-владелец | Как стыкуются остальные планы |
 |---|---|---|---|
 | **Мастер первого запуска клиники** | **`ClinicLaunchWizard.tsx`** (`features/settings-onboarding/onboarding/`) | `S2-B` | В `F4` ссылаться строго на `ClinicLaunchWizard.tsx` (запрещён клон `RapidLaunchWizard`). Сносит `OnboardingWizardModal.tsx` (8 шагов). |
-| **Реестр настроек и секций UI** | `packages/shared/src/settings/` (`145` ключей, `SETTINGS_SECTIONS`) | `S1-A` (`✅ DONE`) | `Omnibar` (`F4`/`S3`), `routeUtils` и `SettingsWorkspaceShell` (`S3-A`) читают единый `SETTINGS_REGISTRY` / `SETTINGS_SECTIONS`. |
-| **Сейф секретов и `KeyRing` (`v1:<kid>:`)** | `apps/api/src/security/keyRing.ts` + `services/settings/clinicSecretVaultService.ts` | **`S1-B` (Tier 1!)** | Перенесён вперёд из `B7`, чтобы `S1-B` и `B2/B3` (эквайринг-секреты) не ждали `B7`; `B7` добавляет плановую ротацию/UI-аудит поверх готового `KeyRing`. |
+| **Реестр настроек и секций UI** | `packages/shared/src/settings/` (`143` ключа, `SETTINGS_SECTIONS`) | `S1-A` (`✅ DONE 098fabbc6c`) | `Omnibar` (`F4`/`S3`), `routeUtils` и `SettingsWorkspaceShell` (`S3-A`) читают единый `SETTINGS_REGISTRY` / `SETTINGS_SECTIONS`. |
+| **Сейф секретов и `KeyRing` (`v1:<kid>:`)** | `apps/api/src/security/keyRing.ts` + `services/settings/clinicSecretVaultService.ts` | **`S1-B` (Tier 1! `Scout ✅`)** | Перенесён вперёд из `B7`, чтобы `S1-B` и `B2/B3` (эквайринг-секреты) не ждали `B7`; `B7` добавляет плановую ротацию/UI-аудит поверх готового `KeyRing`. |
 | **Визард импорта из других CRM** | `MigrationWizard.tsx` (`components/settings/migrationModules/` -> далее `features/settings-onboarding/sections/data/`) | `M5` | `S4-B` встраивает точку входа Omni-Migrator 2.0 без создания второго импортера и сносит legacy `SettingsImportsTab.tsx` / `smartImports*`. |
-| **UI Примитивы (15 шт.) и Графики** | `apps/web/src/components/ui/` + `ui/charts/` | `F2-B` (`✅ DONE`), `F9-A` (`✅ DONE`) | Все новые экраны `F4–F11`, `S2–S6`, `M5` строятся **только** поверх `components/ui/` (никаких новых сырых `<button>` / `<table>`). |
-| **6-слойный CSS DAG** | `apps/web/src/styles/index.css` + `styles/layers/01-tokens.css` | `F2-A` (`✅ DONE`) | Строится **ДО** массового переноса экранов `F2-C`, чтобы legacy CSS не ломал компоненты UI Kit. |
+| **UI Примитивы (15 шт.) и Графики** | `apps/web/src/components/ui/` + `ui/charts/` | `F2-B` (`✅ DONE 098fabbc6c`), `F9-A` (`✅ DONE 098fabbc6c`) | Все новые экраны `F4–F11`, `S2–S6`, `M5` строятся **только** поверх `components/ui/` (никаких новых сырых `<button>` / `<table>`). |
+| **6-слойный CSS DAG** | `apps/web/src/styles/index.css` + `styles/layers/01-tokens.css` | `F2-A` (`✅ DONE 022b36e102`) | Строится **ДО** массового переноса экранов `F2-C`, чтобы legacy CSS не ломал компоненты UI Kit. |
 | **Серверные API-контракты для `F1/F3/F9/F10/F11`** | `GET /api/bootstrap`, keyset `/api/patients` & `/invoices`, `409 Conflict { serverEntity, serverUpdatedAt }`, `GET /api/catalogs/*` (`ETag`), `timeseries[]`, `my-earnings?range=30d`, `/api/settings/branding`, `POST /api/pricelist/bulk-adjust` | `B2` / `B3` / `B4` / `S4` | Поддержаны на бэкенде в соответствующих волнах `B2–B4` до запуска зависимых фронтовых пакетов (`F1-C`, `F3`, `F9-B`, `F10-B`, `F11-B`). |
 
 ---
@@ -30,9 +30,9 @@
 
 > **Жёсткое правило против DDL Deadlock:** Финальный сквош миграций **`ROT-014` (`0000_canonical_baseline.sql` в `B7`) НЕ блокирует Tier 1–2 разработку**, а выполняется **строго ПОСЛЕ закрытия всех структурных DDL (`0309..0314`)**! Вся команда добавляет миграции строго в отведённой последовательности:
 
-1. **`0309_*` (`B3-B`)**: `accounting_periods`, триггер append-only `cash_operations`, FK (`payments.{parent_payment_id,invoice_id,installment_contract_id}`, `installment_contracts.invoice_id`), `fiscal_receipt_queue.client_mutation_id`, **ROT-015 Эшелон 2** (`36 *_rub -> *_kopecks BIGINT` + `DROP COLUMN *_rub`).
-2. **`0310_*` (`S1-DDL`, блок `S1-A` остаток + `S1-B`)**: `clinic_settings_v2`, `clinic_encrypted_secrets`, `workstation_profiles`, `settings_audit_log`, `user_onboarding_progress` (все с `FORCE RLS`), `workstation_id` на `clinic_hardware_devices`, `is_training_sandbox`.
-3. **`0311_*` (`M1-DDL`, остаток `M1`)**: `migration_bundles`, `migration_bundle_sources`, `migration_delta_watermarks`, `migration_runs.source_money_total_kopecks BIGINT`.
+1. **`0309_*` (`B3-B 🔒 IN PROGRESS`)**: `accounting_periods`, триггер append-only `cash_operations`, FK (`payments.{parent_payment_id,invoice_id,installment_contract_id}`, `installment_contracts.invoice_id`), `fiscal_receipt_queue.client_mutation_id`, **ROT-015 Эшелон 2** (`36 *_rub -> *_kopecks BIGINT` + `DROP COLUMN *_rub`).
+2. **`0310_*` (`S1-DDL + S1-B` — `Scout ✅`, запуск сразу после `0309`)**: `clinic_settings_v2`, `clinic_encrypted_secrets` (с `'user'` в `scope_type` для `profile.calendar.yandex_ical_token`!), `workstation_profiles`, `settings_audit_log` (не `APPEND_ONLY` из-за rollback-полей), `user_onboarding_progress` (все с `FORCE RLS`), `workstation_id` на `clinic_hardware_devices`, `is_training_sandbox`, плюс RBAC-права `system.it_admin`/`system.secrets.*`.
+3. **`0311_*` (`M1-DDL 🔒 Scout M1DDL`)**: `migration_bundles`, `migration_bundle_sources`, `migration_delta_watermarks`, `migration_runs.source_money_total_kopecks BIGINT`.
 4. **`0312_*` (`B4`)**: `sync_change_log (seq_id BIGSERIAL)`, `updated_at` индексы на `appointments`/`patient_invoices`.
 5. **`0313_*` (`B5`)**: `ai_usage_ledger`, `proactive_clinical_alerts`, индекс `idempotency_key` в `system_background_jobs`.
 6. **`0314_*` (`B7`)**: `pg_trgm` индексы на `patients`, партиционирование + хэш-цепочка `audit_events`, обрезка лишних индексов.
@@ -57,18 +57,18 @@ flowchart TD
 ```
 
 ### ЭШЕЛОН 0 — Закрыть начатое прямо сейчас (0 брошенных полумер)
-- Завершить стартовый Эшелон 0: ✅ `M1-A`, ✅ `F9-A`, ✅ `B3-A`, ✅ `B2-A`, ✅ `Inquisitor-Backend` (`check:backend-rot`), ✅ `Inquisitor-Frontend` (`45/45 PASS`, `TOTAL DEBT 8241`, 0 `typeof`/`phantom`/`wave224`/`odontogramWave43`); в работе — `B2-B Batch 1/2/3`, `Fixer-Backend-29RotFindings`, `F2-A`.
-- Починить битый путь `FinanceView.tsx` в `scripts/smoke-workspace-shell-source.mjs`.
-- **Visual Audit Round 2 (`001..008`) & Расширение на ALL 70 `SCREEN_TARGETS`:** поднять API+Web, прогнать `capture_full_audit.mjs --round 2 --ids "001..008"`, `verify_round_diff.mjs --prev 1 --curr 2`, лично осмотреть PNG, затем прогнать `check-ui-xray --all` по всем 70 целям `SCREEN_TARGETS` (не останавливаясь на 5/8 экранах!) и занести оставшиеся дефекты не в вакуум, а в следующие пакеты `F2-C`.
+- Завершить стартовый Эшелон 0: ✅ `M1-A` (`66b6b9ca18`), ✅ `B1 DR` (`66b6b9ca18`), ✅ `F9-A` & `F1-A` & `F2-B` & `S1-A` (`098fabbc6c`), ✅ `F2-A` (`022b36e102`), ✅ `B3-A`, ✅ `B2-A` & `B2-B Batch 1-4` non-cashbox (`99ffcaf783`), ✅ `Sapper-PreCommit` `check:backend-rot = 0/19` (`626b19533f`), ✅ `Sapper-Tests-6G-BatchE` (`626b19533f`), ✅ `Cleaner + Batch2` (`843a3ed4de`, `e34eb4378c`, `88931b3047`, `df636eaafb`, `test-phantom-no-sut: 299 -> 49`); в работе — `Sapper-List4 (ApiAndShared + WebTailAndCombat)` до `0` List 4.
+- ✅ Починен битый путь `FinanceView.tsx` в `scripts/smoke-workspace-shell-source.mjs`.
+- **Visual Audit Round 2 (`001..008`) & Расширение на ALL 70 `SCREEN_TARGETS` (`🔒 IN PROGRESS`):** `001_shift_ShiftView` уже отснят в 4 состояниях; идёт съёмка `002..008`, `verify_round_diff --prev 1 --curr 2` и полный прогон `check-ui-xray` по всем ~70 целям `SCREEN_TARGETS` с фиксацией дефектов в `DEFECT_LEDGER.json`.
 
 ### ЭШЕЛОН 1 — Несущий каркас (Tier 1, до фичевых волн и до DDL-сквоша)
 1. **Бэкенд:**
-   - Добить **100% `B2 Phase 2`** (остаток `raw`, `651` `"public"` stream, `234` `withTenantCtx` по доменам -> выключить глобальный `onRoute`, `check:route-factories --strict = 0`) + добавить API-эндпоинты для `F1/F3` (`/api/bootstrap`, keyset `/patients` & `/invoices`, `ETag /api/catalogs/*`, `409 Conflict`).
-   - Добить **`B3-B`** (`DDL 0309`, `ROT-015` Эшелон 2 до `0 *_rub` в БД, `accounting_periods`, append-only `cash_operations`, `LedgerIntegrityReconciler`, вынос `BigInt.prototype.toJSON`, `timeseries[]` & `my-earnings?range=30d` для `F9-B`).
-   - Добить **`S1-DDL + S1-B`** (`DDL 0310`, `KeyRing v1:<kid>:...`, `ClinicSecretVaultService`, 4-скоуповый каскад и Undo) + **`M1-DDL + M1-Routes`** (`DDL 0311`).
+   - Добить **100% `B2 Phase 2`** (остаток `16 raw` / `15 tenantTxSelfManaged` в 4 стоп-файлах `B3-B`, `permission:"public"` / `withTenantCtx` по доменам -> выключить глобальный `onRoute`, `check:route-factories --strict = 0`) + добавить API-эндпоинты для `F1/F3` (`/api/bootstrap`, keyset `/patients` & `/invoices`, `ETag /api/catalogs/*`, `409 Conflict`).
+   - Добить **`B3-B` (`🔒 IN PROGRESS`)** (`DDL 0309`, `ROT-015` Эшелон 2 до `0 *_rub` в БД, вкл. читатели `commerceMl/*`, `accounting_periods`, append-only `cash_operations`, `LedgerIntegrityReconciler`, вынос `BigInt.prototype.toJSON`, `timeseries[]` & `my-earnings?range=30d` для `F9-B`).
+   - Добить **`S1-DDL + S1-B` (`Scout ✅ DONE`, ждёт `0309`)** (`DDL 0310` с `'user'` скоупом секретов, `KeyRing v1:<kid>:...`, `ClinicSecretVaultService`, `permissionMatrix.ts` +4 ролей/прав, 4-скоуповый каскад и Undo) + **`M1-DDL + M1-Routes` (`🔒 Scout M1DDL`)** (`DDL 0311`).
 2. **Фронтенд (строгий порядок без CSS-конфликтов):**
-   - ✅ **`F2-A`** (6-слойный `styles/index.css`, 1 `01-tokens.css`, снос 30 CSS-импортов и `tokens.css`/`aliases.css`/`theme.css`/`dente-preview.css`) + **`F1-B`** (1 `ModalOrchestrator` + снос 5 хостов + 79 селекторов Zustand) + ✅ **`F1-C`** (1 Outbox v5 + `ConflictResolutionSheet`).
-   - **`F2-C` (Срез 1 → Срез 2 → Срез 3):** перевод `6 227` сырых `<button>` и `99` `<table>` по **всем ~70 экранам** на `DenteButton`, `DenteMoney`, `DenteVirtualTable`, `ResponsiveModalSurface`, `DenteEmptyState` с обязательной затяжкой `--ratchet` до `0` и **4-State PNG + `check:ui-xray` на каждом шаге**!
+   - ✅ **`F2-A` (`022b36e102`)** (6-слойный `styles/index.css`, 1 `01-tokens.css`, снос 30 CSS-импортов и 8 клонов стилей) + **`F1-B` (`🔒 IN PROGRESS`)** (1 `ModalOrchestrator` + снос 5 хостов + 79 селекторов Zustand + `83` `dente:*` -> `clinicEventBus`) + ✅ **`F1-C` (`6efc5d7477`)** (1 Outbox v5 + `ConflictResolutionSheet` + 8 PNG 4-State Proof).
+   - **`F2-C` (`Scout Срез 1 ✅ DONE`, запуск Фиксера сразу после `F1-B`):** перевод `6 201` сырых `<button>` и `99` `<table>` (в Срезе 1 доказано `926` кнопок и `28` таблиц: `Inventory 175+6`, `SanPin 190+11` + `5` утечек `denteAdminSecretRequestHeaders`, `Documents 202+9`, `Lab 158+1`, `Shell+Copilot 201+1` + снос мёртвого `styles/modules/sidebar.css` 604L) по **всем ~70 экранам** на `DenteButton`, `DenteMoney`, `DenteVirtualTable`, `ResponsiveModalSurface`, `DenteEmptyState` с обязательной затяжкой `--ratchet` до `0` и **4-State PNG + `check:ui-xray` на каждом шаге**!
 
 ### ЭШЕЛОН 2 — Продуктовая система, Комплаенс 152-ФЗ, Настройки и Мигратор (Tier 2)
 - Параллельно поверх закрытого Эшелона 1:
