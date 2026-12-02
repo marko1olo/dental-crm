@@ -56,7 +56,13 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 
 	getLocalServerStatus: async () => await ipcRenderer.invoke("dente:get-local-server-status"),
 	getLoopbackUrl: async () => await ipcRenderer.invoke("dente:get-loopback-url"),
+	getStartupProgress: async () => await ipcRenderer.invoke("dente:get-startup-progress"),
+	onStartupProgress: (callback) => subscribeChannel("dente:startup-progress", callback),
 	switchLocalDatabaseMode: async (mode) => await ipcRenderer.invoke("dente:switch-local-database-mode", mode),
+
+	getVaultStatus: async () => await ipcRenderer.invoke("dente:get-vault-status"),
+	exportRecoveryKey: async (options) => await ipcRenderer.invoke("dente:export-recovery-key", options),
+	restoreRecoveryKey: async (recoveryInput) => await ipcRenderer.invoke("dente:restore-recovery-key", recoveryInput),
 
 	discoverLanServers: async (options) => await ipcRenderer.invoke("dente:discover-lan-servers", options),
 	probeLanServer: async (baseUrl) => await ipcRenderer.invoke("dente:probe-lan-server", baseUrl),
@@ -65,7 +71,9 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 
 	checkForUpdates: async () => await ipcRenderer.invoke("dente:check-for-updates"),
 	installUpdate: async () => await ipcRenderer.invoke("dente:install-update"),
+	getUpdateRecoveryStatus: async () => await ipcRenderer.invoke("dente:get-update-recovery-status"),
 	onUpdateAvailable: (callback) => subscribeChannel("dente:update-available", callback),
+	onUpdateStatus: (callback) => subscribeChannel("dente:update-status", callback),
 
 	onDesktopSoftRefresh: (callback) => subscribeSignal("dente:desktop-soft-refresh", callback),
 	onDesktopPrintRequest: (callback) => subscribeSignal("dente:desktop-print-request", callback),

@@ -1,22 +1,164 @@
 /**
- * DENTE Dental CRM — Window State, Fullscreen/Kiosk & Auto-Updater Helpers
+ * DENTE Dental CRM — Window State, GPU Crash-Loop Fallback & Safe Atomic Updater (Wave B6)
  */
 
+const fs = require("node:fs");
+const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { createPreUpdateBackupSnapshot } = require("./autoBackupVaultRunner.cjs");
+const {
+	ensureEmbeddedBackendStarted,
+	probeApiHealth,
+	stopManagedServices,
+} = require("./embeddedServerSupervisor.cjs");
 
 const logger = createDesktopLogger("WindowLifecycleUpdater");
 
-async function checkForDesktopUpdates(app) {
+const GPU_STATE_FILE_NAME = "gpu-crash-state.json";
+const UPDATE_FLAG_FILE_NAME = "update-in-progress.flag";
+const UPDATE_RECOVERY_REPORT_FILE_NAME = "update-recovery-report.json";
+const POST_UPDATE_HEALTH_TIMEOUT_MS = 60_000;
+
+function writeJsonAtomically(filePath, data) {
+	fs.mkdirSync(path.dirname(filePath), { recursive: true });
+	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
+	fs.writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+	fs.renameSync(tmpPath, filePath);
+}
+
+function readJsonSafely(filePath) {
+	if (!filePath || !fs.existsSync(filePath)) return null;
+	try {
+		const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+		return parsed && typeof parsed === "object" ? parsed : null;
+	} catch (err) {
+		logger.warn("Failed to parse state JSON file", {
+			filePath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+}
+
+function resolveGpuStatePath(userDataDir) {
+	if (!userDataDir || typeof userDataDir !== "string") return null;
+	return path.join(path.resolve(userDataDir), GPU_STATE_FILE_NAME);
+}
+
+function evaluateGpuCrashPolicy(userDataDir) {
+	const statePath = resolveGpuStatePath(userDataDir);
+	const state = readJsonSafely(statePath) || {
+		consecutiveCrashes: 0,
+		pendingBoot: false,
+		gpuDisabled: false,
+		lastBootAttemptAt: null,
+		lastCrashAt: null,
+		lastCrashReason: null,
+	};
+	const disableGpu = Boolean(
+		state.gpuDisabled || (state.pendingBoot && Number(state.consecutiveCrashes || 0) >= 2),
+	);
+	return { disableGpu, state, statePath };
+}
+
+function markGpuBootStarted(userDataDir) {
+	const { statePath, state } = evaluateGpuCrashPolicy(userDataDir);
+	if (!statePath) return { disableGpu: false, state };
+
+	const nextCrashes = state.pendingBoot ? Number(state.consecutiveCrashes || 0) + 1 : 1;
+	const gpuDisabled = Boolean(state.gpuDisabled || nextCrashes >= 2);
+	const nextState = {
+		...state,
+		consecutiveCrashes: nextCrashes,
+		pendingBoot: true,
+		gpuDisabled,
+		disabledReason: gpuDisabled ? state.disabledReason || "crash_loop_detected" : null,
+		lastBootAttemptAt: new Date().toISOString(),
+	};
+	writeJsonAtomically(statePath, nextState);
+	return { disableGpu: gpuDisabled, state: nextState };
+}
+
+function recordGpuCrashEvent(userDataDir, reason = "gpu_process_gone") {
+	const { statePath, state } = evaluateGpuCrashPolicy(userDataDir);
+	if (!statePath) return null;
+
+	const nextCrashes = Number(state.consecutiveCrashes || 0) + 1;
+	const gpuDisabled = Boolean(state.gpuDisabled || nextCrashes >= 2);
+	const nextState = {
+		...state,
+		consecutiveCrashes: nextCrashes,
+		pendingBoot: true,
+		gpuDisabled,
+		disabledReason: gpuDisabled ? String(reason) : null,
+		lastCrashAt: new Date().toISOString(),
+		lastCrashReason: String(reason),
+	};
+	writeJsonAtomically(statePath, nextState);
+	logger.warn("Recorded GPU/renderer crash marker", {
+		consecutiveCrashes: nextCrashes,
+		gpuDisabled,
+		reason,
+	});
+	return nextState;
+}
+
+function markGpuBootHealthy(userDataDir) {
+	const { statePath, state } = evaluateGpuCrashPolicy(userDataDir);
+	if (!statePath) return null;
+	const nextState = {
+		...state,
+		pendingBoot: false,
+		consecutiveCrashes: 0,
+		lastHealthyAt: new Date().toISOString(),
+	};
+	writeJsonAtomically(statePath, nextState);
+	return nextState;
+}
+
+function applyGpuCommandLineSwitches(app, userDataDir) {
+	if (!app || !app.commandLine) {
+		return { disableGpu: false, skipped: true };
+	}
+
+	const prePolicy = evaluateGpuCrashPolicy(userDataDir);
+	const bootState = userDataDir ? markGpuBootStarted(userDataDir) : { disableGpu: false };
+	const disableGpu = Boolean(prePolicy.disableGpu || bootState.disableGpu);
+
+	if (disableGpu) {
+		if (typeof app.disableHardwareAcceleration === "function") {
+			app.disableHardwareAcceleration();
+		}
+		app.commandLine.appendSwitch("disable-gpu");
+		logger.warn("GPU crash-loop fallback activated (--disable-gpu)");
+	} else {
+		app.commandLine.appendSwitch("enable-gpu-rasterization");
+		app.commandLine.appendSwitch("enable-zero-copy");
+		app.commandLine.appendSwitch("ignore-gpu-blocklist");
+	}
+	app.commandLine.appendSwitch("disk-cache-size", "268435456");
+	app.commandLine.appendSwitch("media-cache-size", "134217728");
+
+	return { disableGpu, skipped: false };
+}
+
+function resolveAutoUpdater(explicitUpdater) {
+	if (explicitUpdater !== undefined) return explicitUpdater;
+	try {
+		return require("electron-updater").autoUpdater;
+	} catch (reqErr) {
+		logger.debug("electron-updater not bundled in current environment", {
+			error: reqErr instanceof Error ? reqErr.message : String(reqErr),
+		});
+		return null;
+	}
+}
+
+async function checkForDesktopUpdates(app, options = {}) {
 	const currentVersion = app?.getVersion ? app.getVersion() : "0.1.0";
 	try {
-		let autoUpdater = null;
-		try {
-			autoUpdater = require("electron-updater").autoUpdater;
-		} catch (reqErr) {
-			logger.debug("electron-updater not bundled in current environment", {
-				error: reqErr instanceof Error ? reqErr.message : String(reqErr),
-			});
-		}
+		const autoUpdater = resolveAutoUpdater(options.autoUpdater);
 		if (autoUpdater) {
 			autoUpdater.autoDownload = true;
 			const updateCheck = await autoUpdater.checkForUpdates();
@@ -45,24 +187,237 @@ async function checkForDesktopUpdates(app) {
 	}
 }
 
-async function installDesktopUpdate() {
+function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion) {
+	if (!pgDataDir || !fs.existsSync(path.join(pgDataDir, "PG_VERSION"))) {
+		return null;
+	}
+	const safeVer = String(targetVersion || "next").replace(/[^a-zA-Z0-9._-]/g, "-");
+	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+	const baseDir = userDataDir
+		? path.join(path.resolve(userDataDir), "backups", "pre-update")
+		: path.dirname(path.resolve(pgDataDir));
+	const snapshotDir = path.join(baseDir, `pgdata-before-v${safeVer}-${stamp}`);
+	fs.mkdirSync(path.dirname(snapshotDir), { recursive: true });
+	fs.cpSync(pgDataDir, snapshotDir, { recursive: true, force: true });
+	return snapshotDir;
+}
+
+function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir) {
+	if (!pgDataSnapshotDir || !fs.existsSync(path.join(pgDataSnapshotDir, "PG_VERSION"))) {
+		return { restored: false, reason: "snapshot_missing" };
+	}
+	if (!pgDataDir) {
+		return { restored: false, reason: "pgDataDir_missing" };
+	}
+
+	let brokenBackupDir = null;
+	if (fs.existsSync(pgDataDir)) {
+		const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+		brokenBackupDir = `${pgDataDir}.failed-update-${stamp}`;
+		fs.renameSync(pgDataDir, brokenBackupDir);
+	}
+	fs.mkdirSync(path.dirname(pgDataDir), { recursive: true });
+	fs.cpSync(pgDataSnapshotDir, pgDataDir, { recursive: true, force: true });
+	return { restored: true, pgDataDir, brokenBackupDir };
+}
+
+async function installDesktopUpdate(options = {}) {
+	const userDataDir = options.userDataDir || null;
+	const currentVersion = options.currentVersion || options.app?.getVersion?.() || "0.1.0";
+	const targetVersion = options.targetVersion || "next";
+	const pgDataDir = options.pgDataDir || (userDataDir ? path.join(userDataDir, "pgdata") : null);
+
 	try {
-		let autoUpdater = null;
-		try {
-			autoUpdater = require("electron-updater").autoUpdater;
-		} catch (reqErr) {
-			logger.debug("electron-updater unavailable for install", {
-				error: reqErr instanceof Error ? reqErr.message : String(reqErr),
+		const backupFn =
+			typeof options.runPreUpdateBackup === "function"
+				? options.runPreUpdateBackup
+				: createPreUpdateBackupSnapshot;
+
+		const backupResult = await backupFn({
+			userDataDir,
+			apiBaseUrl: options.apiBaseUrl,
+			authToken: options.authToken,
+			encryptionKey: options.encryptionKey,
+			pgPassword: options.pgPassword,
+			pgHost: options.pgHost,
+			pgPort: options.pgPort,
+			pgUser: options.pgUser,
+			pgDatabase: options.pgDatabase,
+			pgDumpPath: options.pgDumpPath,
+			targetVersion,
+		});
+
+		if (!backupResult?.success) {
+			return {
+				success: false,
+				stage: "pre_update_backup",
+				error:
+					backupResult?.error ||
+					"Обновление остановлено: не удалось создать обязательную резервную копию перед обновлением.",
+			};
+		}
+
+		const stopFn =
+			typeof options.stopManagedServices === "function"
+				? options.stopManagedServices
+				: stopManagedServices;
+		await stopFn();
+
+		let pgDataSnapshotDir = null;
+		if (pgDataDir && fs.existsSync(path.join(pgDataDir, "PG_VERSION"))) {
+			pgDataSnapshotDir = createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion);
+		}
+
+		let flagPath = null;
+		if (userDataDir) {
+			flagPath = path.join(path.resolve(userDataDir), UPDATE_FLAG_FILE_NAME);
+			writeJsonAtomically(flagPath, {
+				fromVersion: currentVersion,
+				targetVersion,
+				startedAt: new Date().toISOString(),
+				backupMode: backupResult.mode || "unknown",
+				backupFilePath: backupResult.filePath || null,
+				pgDataSnapshotDir,
+				pgDataDir,
 			});
 		}
+
+		const autoUpdater = resolveAutoUpdater(options.autoUpdater);
 		if (autoUpdater?.quitAndInstall) {
-			autoUpdater.quitAndInstall();
-			return { success: true, message: "Перезапуск и установка обновления..." };
+			autoUpdater.quitAndInstall(false, true);
+			return {
+				success: true,
+				flagPath,
+				backupFilePath: backupResult.filePath || null,
+				pgDataSnapshotDir,
+				message: "Резервная копия создана, службы остановлены. Запуск установки обновления...",
+			};
 		}
-		return { success: true, message: "Обновление готово к установке при следующем перезапуске." };
+
+		return {
+			success: true,
+			flagPath,
+			backupFilePath: backupResult.filePath || null,
+			pgDataSnapshotDir,
+			message: "Пред-обновительный снимок создан. Обновление готово к установке при следующем перезапуске.",
+		};
 	} catch (err) {
-		return { success: false, error: err instanceof Error ? err.message : "Ошибка установки обновления" };
+		return {
+			success: false,
+			stage: "install_prepare",
+			error: err instanceof Error ? err.message : "Ошибка подготовки установки обновления",
+		};
 	}
+}
+
+async function waitForHealthWithinTimeout(apiBaseUrl, timeoutMs, probeFn, pollIntervalMs = 500) {
+	const deadline = Date.now() + Math.max(0, timeoutMs);
+	let lastProbe = { reachable: false, error: "not_probed" };
+
+	while (Date.now() <= deadline) {
+		lastProbe = await probeFn(apiBaseUrl, 500);
+		if (lastProbe.reachable) {
+			return { healthy: true, probe: lastProbe };
+		}
+		if (Date.now() >= deadline) break;
+		await delay(pollIntervalMs, undefined, { ref: false });
+	}
+	return { healthy: false, probe: lastProbe };
+}
+
+async function verifyPostUpdateHealthOrRecover(options = {}) {
+	const userDataDir = options.userDataDir;
+	if (!userDataDir) {
+		return { status: "no_user_data_dir", recovered: false };
+	}
+	const resolvedUserData = path.resolve(userDataDir);
+	const flagPath = path.join(resolvedUserData, UPDATE_FLAG_FILE_NAME);
+	const flagData = readJsonSafely(flagPath);
+	if (!flagData) {
+		return { status: "no_pending_update", recovered: false };
+	}
+
+	const probeFn = typeof options.probeApiHealth === "function" ? options.probeApiHealth : probeApiHealth;
+	const stopFn = typeof options.stopManagedServices === "function" ? options.stopManagedServices : stopManagedServices;
+	const startFn =
+		typeof options.startManagedBackend === "function"
+			? options.startManagedBackend
+			: () => ensureEmbeddedBackendStarted({ userDataDir: resolvedUserData });
+	const timeoutMs = Number.isFinite(options.healthTimeoutMs)
+		? Math.max(0, options.healthTimeoutMs)
+		: POST_UPDATE_HEALTH_TIMEOUT_MS;
+	const pollIntervalMs = Number.isFinite(options.pollIntervalMs) ? Math.max(10, options.pollIntervalMs) : 500;
+
+	const healthCheck = await waitForHealthWithinTimeout(options.apiBaseUrl, timeoutMs, probeFn, pollIntervalMs);
+	if (healthCheck.healthy) {
+		try {
+			if (fs.existsSync(flagPath)) fs.unlinkSync(flagPath);
+		} catch (unlinkErr) {
+			logger.warn("Failed to remove update-in-progress.flag after healthy boot", unlinkErr);
+		}
+		return {
+			status: "verified_ok",
+			recovered: false,
+			fromVersion: flagData.fromVersion,
+			targetVersion: flagData.targetVersion,
+		};
+	}
+
+	logger.error("Post-update /api/health verification failed; initiating automatic snapshot recovery", {
+		apiBaseUrl: options.apiBaseUrl,
+		reason: healthCheck.probe?.error || `HTTP ${healthCheck.probe?.statusCode || "unreachable"}`,
+	});
+
+	await stopFn();
+
+	let snapshotRestore = { restored: false, reason: "not_attempted" };
+	if (typeof options.restoreSnapshot === "function") {
+		snapshotRestore = await options.restoreSnapshot(flagData);
+	} else {
+		snapshotRestore = restoreColdPgDataSnapshot(flagData.pgDataSnapshotDir, flagData.pgDataDir);
+	}
+
+	let restartResult = null;
+	let healthyAfterRollback = false;
+	if (snapshotRestore?.restored) {
+		restartResult = await startFn();
+		const recheck = await waitForHealthWithinTimeout(
+			options.apiBaseUrl,
+			Math.min(timeoutMs, 15_000),
+			probeFn,
+			pollIntervalMs,
+		);
+		healthyAfterRollback = recheck.healthy;
+	}
+
+	const reportPath = path.join(resolvedUserData, UPDATE_RECOVERY_REPORT_FILE_NAME);
+	const report = {
+		status: "rolled_back",
+		recovered: Boolean(snapshotRestore?.restored),
+		healthyAfterRollback,
+		fromVersion: flagData.fromVersion,
+		targetVersion: flagData.targetVersion,
+		failureReason: healthCheck.probe?.error || `status=${healthCheck.probe?.statusCode || "timeout"}`,
+		backupFilePath: flagData.backupFilePath || null,
+		pgDataSnapshotDir: flagData.pgDataSnapshotDir || null,
+		brokenPgDataBackupDir: snapshotRestore?.brokenBackupDir || null,
+		restartResult,
+		recoveredAt: new Date().toISOString(),
+	};
+	writeJsonAtomically(reportPath, report);
+
+	try {
+		if (fs.existsSync(flagPath)) fs.unlinkSync(flagPath);
+	} catch (unlinkErr) {
+		logger.warn("Failed to remove update-in-progress.flag after rollback", unlinkErr);
+	}
+
+	return report;
+}
+
+function getLastUpdateRecoveryReport(userDataDir) {
+	if (!userDataDir) return null;
+	return readJsonSafely(path.join(path.resolve(userDataDir), UPDATE_RECOVERY_REPORT_FILE_NAME));
 }
 
 function toggleFullScreen(mainWindow, flag) {
@@ -121,8 +476,21 @@ function bindWindowHotkeys(mainWindow, onToggleFullScreen) {
 }
 
 module.exports = {
+	GPU_STATE_FILE_NAME,
+	UPDATE_FLAG_FILE_NAME,
+	UPDATE_RECOVERY_REPORT_FILE_NAME,
+	POST_UPDATE_HEALTH_TIMEOUT_MS,
+	evaluateGpuCrashPolicy,
+	markGpuBootStarted,
+	recordGpuCrashEvent,
+	markGpuBootHealthy,
+	applyGpuCommandLineSwitches,
 	checkForDesktopUpdates,
+	createColdPgDataSnapshot,
+	restoreColdPgDataSnapshot,
 	installDesktopUpdate,
+	verifyPostUpdateHealthOrRecover,
+	getLastUpdateRecoveryReport,
 	toggleFullScreen,
 	toggleKioskMode,
 	getWindowState,

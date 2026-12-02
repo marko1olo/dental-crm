@@ -1,5 +1,5 @@
 /**
- * DENTE Dental CRM — Embedded Loopback HTTP Server, PG18 Supervisor & Runtime Config
+ * DENTE Dental CRM — Embedded Loopback HTTP Server, PG18 Supervisor & Runtime Config (Wave B6)
  */
 
 const fs = require("node:fs");
@@ -9,12 +9,21 @@ const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { getCachedDesktopSecrets, loadOrCreateDesktopSecrets } = require("./desktopSecretVault.cjs");
 const { resolveConfiguredClinicServerUrl } = require("./lanBeaconDesktopBridge.cjs");
 const { createLoopbackServer } = require("./loopbackHttpServer.cjs");
+const {
+	ensureTargetDatabaseExists,
+	initializePg18Cluster,
+	resolvePg18BinPaths,
+	startPg18Cluster,
+	stopPg18Cluster,
+} = require("./pg18ProcessManager.cjs");
 
 const logger = createDesktopLogger("EmbeddedServerSupervisor");
 
 const VALID_LOCAL_DB_MODES = new Set(["embedded-postgres", "postgres_native", "lan_client"]);
+const DEFAULT_API_STARTUP_TIMEOUT_MS = 45_000;
 let activeLocalDbMode = "embedded-postgres";
 
 const supervisorState = {
@@ -24,28 +33,93 @@ const supervisorState = {
 	apiBaseUrl: null,
 	webDistDir: null,
 	runtimeConfigPath: null,
-	pgInstance: null,
+	managedPg: null,
 	apiChildProcess: null,
 	pgDataDir: null,
 	embeddedStatus: null,
+	lastStartupProgress: {
+		stage: "idle",
+		progress: 0,
+		message: "Ожидание запуска локального сервера...",
+		updatedAt: null,
+	},
+	progressListener: null,
 };
 
+function setStartupProgressListener(listener) {
+	supervisorState.progressListener = typeof listener === "function" ? listener : null;
+}
+
+function getStartupProgress() {
+	return { ...supervisorState.lastStartupProgress };
+}
+
+function emitStartupProgress(stage, progress, message, options = {}) {
+	const payload = {
+		stage,
+		progress: Math.max(0, Math.min(100, Math.round(Number(progress) || 0))),
+		message: String(message || ""),
+		updatedAt: new Date().toISOString(),
+	};
+	supervisorState.lastStartupProgress = payload;
+	if (typeof options.onProgress === "function") {
+		try {
+			options.onProgress(payload);
+		} catch (err) {
+			logger.warn("Startup progress callback threw", err);
+		}
+	}
+	if (typeof supervisorState.progressListener === "function") {
+		try {
+			supervisorState.progressListener(payload);
+		} catch (err) {
+			logger.warn("Startup progress listener threw", err);
+		}
+	}
+	return payload;
+}
+
 function resolveDefaultWebDistDir() {
-	const packagedDist = process.resourcesPath ? path.join(process.resourcesPath, "web", "dist") : null;
-	if (packagedDist && fs.existsSync(path.join(packagedDist, "index.html"))) {
-		return packagedDist;
+	const electronDir = path.resolve(__dirname, "..");
+	const candidates = [
+		process.resourcesPath ? path.join(process.resourcesPath, "web", "dist") : null,
+		path.join(electronDir, "resources", "web", "dist"),
+		path.resolve(__dirname, "../../apps/web/dist"),
+	].filter(Boolean);
+	for (const candidate of candidates) {
+		if (fs.existsSync(path.join(candidate, "index.html"))) {
+			return candidate;
+		}
 	}
 	return path.resolve(__dirname, "../../apps/web/dist");
 }
 
 function resolveDefaultApiEntryPath() {
-	const packagedApi = process.resourcesPath ? path.join(process.resourcesPath, "api", "dist", "server.js") : null;
-	if (packagedApi && fs.existsSync(packagedApi)) {
-		return packagedApi;
+	const electronDir = path.resolve(__dirname, "..");
+	const candidates = [
+		process.resourcesPath ? path.join(process.resourcesPath, "api", "dist", "server.js") : null,
+		path.join(electronDir, "resources", "api", "dist", "server.js"),
+		path.resolve(__dirname, "../../apps/api/dist/server.js"),
+	].filter(Boolean);
+	for (const candidate of candidates) {
+		if (fs.existsSync(candidate)) {
+			return candidate;
+		}
 	}
-	const devApi = path.resolve(__dirname, "../../apps/api/dist/server.js");
-	if (fs.existsSync(devApi)) {
-		return devApi;
+	return null;
+}
+
+function resolveDefaultMigrationsDir() {
+	const electronDir = path.resolve(__dirname, "..");
+	const candidates = [
+		process.resourcesPath ? path.join(process.resourcesPath, "api", "drizzle") : null,
+		path.join(electronDir, "resources", "api", "drizzle"),
+		path.resolve(__dirname, "../../apps/api/drizzle"),
+	].filter(Boolean);
+	for (const candidate of candidates) {
+		if (fs.existsSync(candidate)) {
+			return candidate;
+		}
 	}
 	return null;
 }
@@ -264,34 +338,100 @@ async function inspectPgDataDirectory(pgDataDir) {
 	return { exists: true, pgVersion };
 }
 
+function buildDatabaseUrl({ pgHost, pgPort, pgUser, pgPassword, pgDatabase }) {
+	const encodedUser = encodeURIComponent(pgUser);
+	const encodedPass = encodeURIComponent(pgPassword);
+	const encodedDb = encodeURIComponent(pgDatabase);
+	return `postgres://${encodedUser}:${encodedPass}@${pgHost}:${pgPort}/${encodedDb}`;
+}
+
 async function ensureManagedPostgresStarted(options = {}) {
 	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
 	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
+	const pgUser = options.pgUser || process.env.DENTE_PG_USER || "postgres";
+	const pgDatabase = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
+
 	const existingProbe = await probePostgresTcpSocket(pgHost, pgPort, 250);
-	if (existingProbe.connected) return { started: true, external: true, port: pgPort };
+	if (existingProbe.connected) {
+		return { started: true, external: true, port: pgPort, host: pgHost };
+	}
 
 	const pgDataDir = options.pgDataDir || (options.userDataDir ? path.join(options.userDataDir, "pgdata") : null);
 	if (!pgDataDir) return { started: false, reason: "PGDATA path not specified" };
 
+	const pgBins = options.pgBins || resolvePg18BinPaths(options);
+	if (!pgBins.found) {
+		return {
+			started: false,
+			error: `PostgreSQL 18 binaries (pg_ctl.exe/initdb.exe/postgres.exe) not found. Checked: ${pgBins.checked.join("; ")}`,
+		};
+	}
+
+	const cachedSecrets = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	const pgPassword = options.pgPassword || cachedSecrets?.pgPassword || process.env.DENTE_PG_PASSWORD || "";
+	if (!pgPassword) {
+		return {
+			started: false,
+			error: "PG18 password unavailable from DesktopSecretVault (refusing hardcoded default password).",
+		};
+	}
+
 	try {
-		const EmbeddedPostgresMod = require("embedded-postgres");
-		const EmbeddedPostgres = EmbeddedPostgresMod.default || EmbeddedPostgresMod;
-		const pg = new EmbeddedPostgres({
-			databaseDir: pgDataDir,
-			user: process.env.DENTE_PG_USER || "postgres",
-			password: process.env.DENTE_PG_PASSWORD || "postgres",
-			database: process.env.DENTE_PG_DATABASE || "dental_crm",
-			port: pgPort,
-			initdbFlags: ["--encoding=UTF8", "--locale=C"],
+		const isFreshCluster = !fs.existsSync(path.join(pgDataDir, "PG_VERSION"));
+		if (isFreshCluster) {
+			emitStartupProgress("pg_init", 25, "Инициализация локального кластера PostgreSQL 18...", options);
+			await initializePg18Cluster({
+				pgDataDir,
+				pgUser,
+				pgPassword,
+				initDbPath: pgBins.initDbPath,
+				execFn: options.execFn,
+			});
+		}
+
+		emitStartupProgress("pg_start", 45, "Запуск PostgreSQL 18 (профиль HDD / 4 ГБ ОЗУ)...", options);
+		await startPg18Cluster({
+			pgDataDir,
+			pgPort,
+			pgHost,
+			pgCtlPath: pgBins.pgCtlPath,
+			logFilePath: options.pgLogFilePath,
+			execFn: options.execFn,
 		});
-		if (!fs.existsSync(path.join(pgDataDir, "PG_VERSION"))) await pg.initialise();
-		await pg.start();
-		supervisorState.pgInstance = pg;
+
+		if (!options.skipEnsureDatabase) {
+			await ensureTargetDatabaseExists({
+				pgHost,
+				pgPort,
+				pgUser,
+				pgPassword,
+				pgDatabase,
+				psqlPath: pgBins.psqlPath,
+				execFn: options.execFn,
+			});
+		}
+
+		supervisorState.managedPg = {
+			pgDataDir,
+			pgCtlPath: pgBins.pgCtlPath,
+			pgHost,
+			pgPort,
+			pgUser,
+			pgDatabase,
+			execFn: options.execFn,
+		};
 		supervisorState.pgDataDir = pgDataDir;
 		activeLocalDbMode = "embedded-postgres";
-		return { started: true, external: false, port: pgPort, pgDataDir };
+		return {
+			started: true,
+			external: false,
+			port: pgPort,
+			host: pgHost,
+			pgDataDir,
+			pgBinDir: pgBins.binDir,
+		};
 	} catch (err) {
-		logger.warn("Managed embedded-postgres start skipped or failed", {
+		logger.warn("Managed PostgreSQL 18 start failed", {
 			error: err instanceof Error ? err.message : String(err),
 		});
 		return { started: false, error: err instanceof Error ? err.message : String(err) };
@@ -327,16 +467,47 @@ async function ensureManagedApiStarted(options = {}) {
 	}
 
 	const apiPort = parsedUrl.port || "4100";
-	const spawnFn = typeof options.spawnFn === "function" ? options.spawnFn : spawn;
+	const vaultSecrets = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
+	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
+	const pgUser = options.pgUser || process.env.DENTE_PG_USER || "postgres";
+	const pgDatabase = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
+	const pgPassword = options.pgPassword || vaultSecrets?.pgPassword || process.env.DENTE_PG_PASSWORD || "";
+	const migrationsDir = options.migrationsDir || resolveDefaultMigrationsDir();
+	const webOrigin =
+		options.webOrigin ||
+		supervisorState.loopbackUrl ||
+		(runtimeConfig.loopbackUrl ? String(runtimeConfig.loopbackUrl) : "http://127.0.0.1:5173");
+
 	const childEnv = {
 		...process.env,
 		ELECTRON_RUN_AS_NODE: "1",
+		API_HOST: "127.0.0.1",
 		API_PORT: String(apiPort),
-		...(options.pgPort ? { DENTE_PG_PORT: String(options.pgPort) } : {}),
+		DENTE_PG_PORT: String(pgPort),
+		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
+		WEB_ORIGIN: webOrigin,
+		...(migrationsDir ? { DENTE_MIGRATIONS_DIR: migrationsDir } : {}),
+		...(pgPassword ? { DATABASE_URL: buildDatabaseUrl({ pgHost, pgPort, pgUser, pgPassword, pgDatabase }) } : {}),
+		...(vaultSecrets
+			? {
+					AUTH_TOKEN_SECRET: vaultSecrets.authTokenSecret,
+					CLINIC_ENCRYPTION_KEY: vaultSecrets.clinicEncryptionKey,
+					DENTE_VAULT_SERVICE_TOKEN: vaultSecrets.vaultServiceToken,
+					DENTE_SETTINGS_ADMIN_SECRET: vaultSecrets.settingsAdminSecret,
+					DENTE_SCHEDULE_ADMIN_SECRET: vaultSecrets.scheduleAdminSecret,
+					DENTE_CLINICAL_ADMIN_SECRET: vaultSecrets.clinicalAdminSecret,
+					DENTE_COMMUNICATION_RECEIPT_SECRET: vaultSecrets.communicationReceiptSecret,
+					DENTE_WEBHOOK_SECRET: vaultSecrets.webhookSecret,
+				}
+			: {}),
 		...(options.env || {}),
 	};
 
+	const spawnFn = typeof options.spawnFn === "function" ? options.spawnFn : spawn;
 	let earlyExitInfo = null;
+	emitStartupProgress("api_start", 70, "Запуск локального сервера и проверка схемы БД...", options);
+
 	try {
 		const child = spawnFn(
 			options.nodeExecPath || process.execPath,
@@ -370,18 +541,21 @@ async function ensureManagedApiStarted(options = {}) {
 			});
 		}
 
-		const timeoutMs = Number.isFinite(options.startupTimeoutMs) ? Math.max(0, options.startupTimeoutMs) : 3000;
+		const timeoutMs = Number.isFinite(options.startupTimeoutMs)
+			? Math.max(0, options.startupTimeoutMs)
+			: DEFAULT_API_STARTUP_TIMEOUT_MS;
 		const deadline = Date.now() + timeoutMs;
 		while (Date.now() <= deadline) {
 			if (earlyExitInfo) {
 				return { started: false, external: false, pid: null, apiBaseUrl, reason: earlyExitInfo };
 			}
-			const health = await probeApiHealth(apiBaseUrl, 250);
+			const health = await probeApiHealth(apiBaseUrl, 300);
 			if (health.reachable) {
+				emitStartupProgress("ready", 100, "Локальный сервер DENTE готов к работе", options);
 				return { started: true, external: false, pid: child.pid ?? null, apiBaseUrl };
 			}
 			if (Date.now() >= deadline) break;
-			await delay(150, undefined, { ref: false });
+			await delay(200, undefined, { ref: false });
 		}
 
 		return {
@@ -389,7 +563,7 @@ async function ensureManagedApiStarted(options = {}) {
 			external: false,
 			pid: child.pid ?? null,
 			apiBaseUrl,
-			reason: earlyExitInfo || "API startup health timeout",
+			reason: earlyExitInfo || `API startup health timeout (${timeoutMs}ms)`,
 		};
 	} catch (err) {
 		return {
@@ -422,11 +596,44 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 		return skippedStatus;
 	}
 
+	let vaultSecrets = options.vaultSecrets || null;
+	if (!vaultSecrets && options.userDataDir && !options.skipVault) {
+		emitStartupProgress("vault", 10, "Расшифровка защищённого хранилища секретов...", options);
+		try {
+			const loadedVault = loadOrCreateDesktopSecrets({
+				userDataDir: options.userDataDir,
+				safeStorage: options.safeStorage,
+				cryptoBackend: options.cryptoBackend,
+			});
+			vaultSecrets = loadedVault.secrets;
+		} catch (vaultErr) {
+			const errMsg = vaultErr instanceof Error ? vaultErr.message : String(vaultErr);
+			emitStartupProgress("error", 100, `Ошибка защищённого хранилища: ${errMsg}`, options);
+			const failStatus = {
+				mode: "standalone",
+				reason: "vault_unavailable",
+				pg: { started: false, error: errMsg },
+				api: { started: false, skipped: true, reason: "vault_unavailable" },
+			};
+			supervisorState.embeddedStatus = failStatus;
+			return failStatus;
+		}
+	}
+
 	const pgResult = await ensureManagedPostgresStarted({
 		userDataDir: options.userDataDir,
 		pgDataDir: options.pgDataDir,
 		pgHost: options.pgHost,
 		pgPort: options.pgPort,
+		pgUser: options.pgUser,
+		pgPassword: options.pgPassword,
+		pgDatabase: options.pgDatabase,
+		pgBins: options.pgBins,
+		pgBinDir: options.pgBinDir,
+		execFn: options.execFn,
+		skipEnsureDatabase: options.skipEnsureDatabase,
+		vaultSecrets,
+		onProgress: options.onProgress,
 	});
 
 	const apiBaseUrl = options.apiBaseUrl || supervisorState.apiBaseUrl || resolveApiBaseUrl(options, runtimeConfig);
@@ -436,12 +643,27 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 			...options,
 			runtimeConfig,
 			apiBaseUrl,
+			vaultSecrets,
 		});
 	} else {
 		const health = await probeApiHealth(apiBaseUrl, 300);
 		apiResult = health.reachable
 			? { started: true, external: true, apiBaseUrl }
-			: { started: false, skipped: true, apiBaseUrl, reason: pgResult.error || pgResult.reason || "postgres_unavailable" };
+			: {
+					started: false,
+					skipped: true,
+					apiBaseUrl,
+					reason: pgResult.error || pgResult.reason || "postgres_unavailable",
+				};
+	}
+
+	if (!apiResult.started) {
+		emitStartupProgress(
+			"error",
+			100,
+			apiResult.reason || pgResult.error || "Ошибка запуска локального сервера",
+			options,
+		);
 	}
 
 	const status = {
@@ -462,7 +684,7 @@ async function stopManagedServices() {
 		if (child.exitCode === null && !child.killed) {
 			try {
 				child.kill("SIGTERM");
-				await once(child, "exit", { signal: AbortSignal.timeout(1000) });
+				await once(child, "exit", { signal: AbortSignal.timeout(5000) });
 			} catch (err) {
 				logger.debug("Managed API child did not exit cleanly on SIGTERM, escalating", {
 					error: err instanceof Error ? err.message : String(err),
@@ -477,13 +699,18 @@ async function stopManagedServices() {
 			}
 		}
 	}
-	if (supervisorState.pgInstance) {
+	if (supervisorState.managedPg) {
+		const managedPg = supervisorState.managedPg;
+		supervisorState.managedPg = null;
 		try {
-			await supervisorState.pgInstance.stop();
+			await stopPg18Cluster({
+				pgDataDir: managedPg.pgDataDir,
+				pgCtlPath: managedPg.pgCtlPath,
+				execFn: managedPg.execFn,
+			});
 		} catch (err) {
-			logger.warn("Failed to stop embedded-postgres cleanly", err);
+			logger.warn("Failed to stop managed PostgreSQL 18 cleanly", err);
 		}
-		supervisorState.pgInstance = null;
 	}
 	supervisorState.embeddedStatus = null;
 }
@@ -525,9 +752,10 @@ async function getLocalServerStatus(options = {}) {
 		apiBaseUrl,
 		pgDataDir: options.pgDataDir || supervisorState.pgDataDir,
 		pgVersion: pgDirInfo.pgVersion,
-		managedPgRunning: Boolean(supervisorState.pgInstance),
+		managedPgRunning: Boolean(supervisorState.managedPg),
 		managedApiPid: supervisorState.apiChildProcess?.pid ?? null,
 		embeddedBackend: supervisorState.embeddedStatus,
+		startupProgress: getStartupProgress(),
 	};
 }
 
@@ -553,10 +781,12 @@ async function switchLocalDatabaseMode(mode, options = {}) {
 
 module.exports = {
 	VALID_LOCAL_DB_MODES,
+	DEFAULT_API_STARTUP_TIMEOUT_MS,
 	readRuntimeConfig,
 	writeRuntimeConfig,
 	resolveDefaultWebDistDir,
 	resolveDefaultApiEntryPath,
+	resolveDefaultMigrationsDir,
 	shouldRunEmbeddedBackend,
 	startLoopbackHttpServer,
 	stopLoopbackHttpServer,
@@ -569,5 +799,8 @@ module.exports = {
 	stopManagedServices,
 	getLocalServerStatus,
 	switchLocalDatabaseMode,
+	setStartupProgressListener,
+	getStartupProgress,
+	emitStartupProgress,
 	spawnApiServerProcess: spawn,
 };

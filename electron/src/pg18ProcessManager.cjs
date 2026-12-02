@@ -1,0 +1,341 @@
+/**
+ * DENTE Dental CRM — Direct PostgreSQL 18 Process Manager & HDD Tuning (Wave B6)
+ *
+ * Replaces `embedded-postgres` npm wrapper with direct `initdb.exe` / `pg_ctl.exe`
+ * execution from staged `resources/pg18/bin/` and applies a 4 GB RAM / 5400 RPM HDD
+ * `postgresql.conf` profile (`dente-hdd.conf`).
+ */
+
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFile } = require("node:child_process");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
+
+const logger = createDesktopLogger("Pg18ProcessManager");
+
+const HDD_CONF_FILE_NAME = "dente-hdd.conf";
+const HDD_CONF_INCLUDE_LINE = "include_if_exists = 'dente-hdd.conf'";
+
+function isExecutablePresent(filePath) {
+	return Boolean(filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile());
+}
+
+function normalizeCandidateBinDir(rawPath) {
+	if (!rawPath || typeof rawPath !== "string") return null;
+	const resolved = path.resolve(rawPath);
+	if (!fs.existsSync(resolved)) return null;
+	if (path.basename(resolved).toLowerCase() === "bin") {
+		return resolved;
+	}
+	const nestedBin = path.join(resolved, "bin");
+	return fs.existsSync(nestedBin) ? nestedBin : resolved;
+}
+
+function resolvePg18BinPaths(options = {}) {
+	const exeSuffix = process.platform === "win32" ? ".exe" : "";
+	const electronDir = path.resolve(__dirname, "..");
+	const repoRoot = path.resolve(electronDir, "..");
+
+	const candidates = [
+		options.pgBinDir,
+		process.env.DENTE_PG18_BIN_DIR,
+		process.env.DENTE_PG18_DIR,
+		process.resourcesPath ? path.join(process.resourcesPath, "pg18", "bin") : null,
+		path.join(electronDir, "resources", "pg18", "bin"),
+		"C:\\Program Files\\PostgreSQL\\18\\bin",
+		"C:\\PostgreSQL\\18\\bin",
+		path.join(repoRoot, "node_modules", "@embedded-postgres", "windows-x64", "native", "bin"),
+	].filter(Boolean);
+
+	const checked = [];
+	for (const rawCandidate of candidates) {
+		const binDir = normalizeCandidateBinDir(rawCandidate);
+		if (!binDir) {
+			checked.push(String(rawCandidate));
+			continue;
+		}
+		checked.push(binDir);
+		const pgCtlPath = path.join(binDir, `pg_ctl${exeSuffix}`);
+		const initDbPath = path.join(binDir, `initdb${exeSuffix}`);
+		const postgresPath = path.join(binDir, `postgres${exeSuffix}`);
+		if (isExecutablePresent(pgCtlPath) && isExecutablePresent(initDbPath) && isExecutablePresent(postgresPath)) {
+			const pgDumpCandidate = path.join(binDir, `pg_dump${exeSuffix}`);
+			const pgRestoreCandidate = path.join(binDir, `pg_restore${exeSuffix}`);
+			const psqlCandidate = path.join(binDir, `psql${exeSuffix}`);
+			return {
+				found: true,
+				binDir,
+				rootDir: path.dirname(binDir),
+				pgCtlPath,
+				initDbPath,
+				postgresPath,
+				pgDumpPath: isExecutablePresent(pgDumpCandidate) ? pgDumpCandidate : null,
+				pgRestorePath: isExecutablePresent(pgRestoreCandidate) ? pgRestoreCandidate : null,
+				psqlPath: isExecutablePresent(psqlCandidate) ? psqlCandidate : null,
+				checked,
+			};
+		}
+	}
+
+	return {
+		found: false,
+		binDir: null,
+		rootDir: null,
+		pgCtlPath: null,
+		initDbPath: null,
+		postgresPath: null,
+		pgDumpPath: null,
+		pgRestorePath: null,
+		psqlPath: null,
+		checked,
+	};
+}
+
+function buildHddPostgresConfigText({ port = 5432, host = "127.0.0.1" } = {}) {
+	const safePort = Number.parseInt(String(port), 10) || 5432;
+	const safeHost = String(host || "127.0.0.1").replace(/'/g, "");
+	return [
+		"# DENTE CRM — PostgreSQL 18 4GB RAM / 5400 RPM HDD Profile (Wave B6)",
+		`listen_addresses = '${safeHost}'`,
+		`port = ${safePort}`,
+		"max_connections = 25",
+		"shared_buffers = 256MB",
+		"work_mem = 4MB",
+		"maintenance_work_mem = 64MB",
+		"effective_cache_size = 1GB",
+		"synchronous_commit = on",
+		"checkpoint_completion_target = 0.9",
+		"wal_buffers = 8MB",
+		"random_page_cost = 4.0",
+		"logging_collector = off",
+		"",
+	].join("\n");
+}
+
+function applyHddPostgresConfig(pgDataDir, { port = 5432, host = "127.0.0.1" } = {}) {
+	if (!pgDataDir) throw new Error("pgDataDir is required to apply PostgreSQL config");
+	fs.mkdirSync(pgDataDir, { recursive: true });
+	const hddConfPath = path.join(pgDataDir, HDD_CONF_FILE_NAME);
+	fs.writeFileSync(hddConfPath, buildHddPostgresConfigText({ port, host }), "utf8");
+
+	const mainConfPath = path.join(pgDataDir, "postgresql.conf");
+	if (fs.existsSync(mainConfPath)) {
+		const existing = fs.readFileSync(mainConfPath, "utf8");
+		if (!existing.includes(HDD_CONF_FILE_NAME)) {
+			const separator = existing.endsWith("\n") ? "" : "\n";
+			fs.writeFileSync(mainConfPath, `${existing}${separator}${HDD_CONF_INCLUDE_LINE}\n`, "utf8");
+		}
+	}
+	return hddConfPath;
+}
+
+function defaultExecFile(filePath, args, opts = {}) {
+	return new Promise((resolve, reject) => {
+		execFile(
+			filePath,
+			args,
+			{
+				windowsHide: true,
+				timeout: opts.timeoutMs || 45_000,
+				maxBuffer: 4 * 1024 * 1024,
+				env: opts.env || process.env,
+				cwd: opts.cwd || path.dirname(filePath),
+			},
+			(err, stdout, stderr) => {
+				if (err) {
+					const detail = (stderr || stdout || err.message || "").trim();
+					reject(new Error(`${path.basename(filePath)} failed: ${detail}`));
+					return;
+				}
+				resolve({ stdout: String(stdout || ""), stderr: String(stderr || "") });
+			},
+		);
+	});
+}
+
+async function initializePg18Cluster({
+	pgDataDir,
+	pgUser,
+	pgPassword,
+	initDbPath,
+	execFn = defaultExecFile,
+}) {
+	if (!pgPassword || typeof pgPassword !== "string") {
+		throw new Error("pgPassword is required for initdb");
+	}
+	fs.mkdirSync(pgDataDir, { recursive: true });
+	const pwFile = path.join(
+		path.dirname(pgDataDir),
+		`.pginit-${process.pid}-${crypto.randomBytes(6).toString("hex")}.tmp`,
+	);
+	fs.writeFileSync(pwFile, `${pgPassword}\n`, { encoding: "utf8", mode: 0o600 });
+
+	try {
+		await execFn(
+			initDbPath,
+			[
+				`--pgdata=${pgDataDir}`,
+				`--username=${pgUser}`,
+				`--pwfile=${pwFile}`,
+				"--encoding=UTF8",
+				"--locale=C",
+				"--auth=scram-sha-256",
+			],
+			{ timeoutMs: 45_000, env: { ...process.env, LC_MESSAGES: "C" } },
+		);
+	} finally {
+		try {
+			if (fs.existsSync(pwFile)) fs.unlinkSync(pwFile);
+		} catch (unlinkErr) {
+			logger.warn("Failed to remove temporary initdb password file", {
+				pwFile,
+				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+			});
+		}
+	}
+}
+
+async function startPg18Cluster({
+	pgDataDir,
+	pgPort = 5432,
+	pgHost = "127.0.0.1",
+	pgCtlPath,
+	logFilePath,
+	execFn = defaultExecFile,
+}) {
+	const logPath = logFilePath || path.join(path.dirname(pgDataDir), "logs", "pg18.log");
+	fs.mkdirSync(path.dirname(logPath), { recursive: true });
+	applyHddPostgresConfig(pgDataDir, { port: pgPort, host: pgHost });
+
+	await execFn(
+		pgCtlPath,
+		[
+			"start",
+			"-D",
+			pgDataDir,
+			"-l",
+			logPath,
+			"-w",
+			"-t",
+			"30",
+			"-o",
+			`-p ${pgPort} -h ${pgHost}`,
+		],
+		{ timeoutMs: 40_000, env: { ...process.env, LC_MESSAGES: "C" } },
+	);
+	return { logPath };
+}
+
+async function stopPg18Cluster({
+	pgDataDir,
+	pgCtlPath,
+	execFn = defaultExecFile,
+}) {
+	if (!pgDataDir || !fs.existsSync(path.join(pgDataDir, "PG_VERSION"))) {
+		return { stopped: false, reason: "pgdata_not_found" };
+	}
+	await execFn(
+		pgCtlPath,
+		["stop", "-D", pgDataDir, "-m", "fast", "-w", "-t", "15"],
+		{ timeoutMs: 20_000, env: { ...process.env, LC_MESSAGES: "C" } },
+	);
+	return { stopped: true };
+}
+
+function tryLoadPgModule() {
+	const electronDir = path.resolve(__dirname, "..");
+	const repoRoot = path.resolve(electronDir, "..");
+	const searchCandidates = [
+		process.resourcesPath ? path.join(process.resourcesPath, "api", "node_modules", "pg") : null,
+		path.join(electronDir, "resources", "api", "node_modules", "pg"),
+		path.join(repoRoot, "apps", "api", "node_modules", "pg"),
+		path.join(repoRoot, "node_modules", "pg"),
+		"pg",
+	].filter(Boolean);
+
+	for (const candidate of searchCandidates) {
+		try {
+			return require(candidate);
+		} catch (err) {
+			logger.debug("pg module probe skipped candidate", {
+				candidate,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	return null;
+}
+
+async function ensureTargetDatabaseExists({
+	pgHost = "127.0.0.1",
+	pgPort = 5432,
+	pgUser = "postgres",
+	pgPassword,
+	pgDatabase = "dental_crm",
+	psqlPath = null,
+	execFn = defaultExecFile,
+}) {
+	if (!pgDatabase || pgDatabase === "postgres") {
+		return { ensured: true, database: "postgres", method: "default" };
+	}
+	const safeDbName = pgDatabase.replace(/[^a-zA-Z0-9_]/g, "");
+	if (!safeDbName || safeDbName !== pgDatabase) {
+		throw new Error(`Invalid PostgreSQL database identifier: '${pgDatabase}'`);
+	}
+
+	const pgMod = tryLoadPgModule();
+	if (pgMod && pgMod.Client) {
+		const client = new pgMod.Client({
+			host: pgHost,
+			port: pgPort,
+			user: pgUser,
+			password: pgPassword,
+			database: "postgres",
+			connectionTimeoutMillis: 5000,
+		});
+		await client.connect();
+		try {
+			const check = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [safeDbName]);
+			if (check.rowCount === 0) {
+				await client.query(`CREATE DATABASE "${safeDbName}"`);
+				return { ensured: true, created: true, database: safeDbName, method: "node_pg" };
+			}
+			return { ensured: true, created: false, database: safeDbName, method: "node_pg" };
+		} finally {
+			await client.end();
+		}
+	}
+
+	if (psqlPath && isExecutablePresent(psqlPath)) {
+		const env = { ...process.env, PGPASSWORD: pgPassword || "" };
+		const check = await execFn(
+			psqlPath,
+			["-h", pgHost, "-p", String(pgPort), "-U", pgUser, "-d", "postgres", "-tAc", `SELECT 1 FROM pg_database WHERE datname='${safeDbName}'`],
+			{ env, timeoutMs: 10_000 },
+		);
+		if (check.stdout.trim() !== "1") {
+			await execFn(
+				psqlPath,
+				["-h", pgHost, "-p", String(pgPort), "-U", pgUser, "-d", "postgres", "-c", `CREATE DATABASE "${safeDbName}"`],
+				{ env, timeoutMs: 10_000 },
+			);
+			return { ensured: true, created: true, database: safeDbName, method: "psql" };
+		}
+		return { ensured: true, created: false, database: safeDbName, method: "psql" };
+	}
+
+	throw new Error("Neither node 'pg' driver nor psql.exe is available to ensure target database exists");
+}
+
+module.exports = {
+	HDD_CONF_FILE_NAME,
+	HDD_CONF_INCLUDE_LINE,
+	resolvePg18BinPaths,
+	buildHddPostgresConfigText,
+	applyHddPostgresConfig,
+	initializePg18Cluster,
+	startPg18Cluster,
+	stopPg18Cluster,
+	ensureTargetDatabaseExists,
+};

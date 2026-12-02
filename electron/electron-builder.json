@@ -17,11 +17,15 @@
   ],
   "extraResources": [
     {
-      "from": "../apps/api/dist",
-      "to": "api/dist"
+      "from": "resources/pg18",
+      "to": "pg18"
     },
     {
-      "from": "../apps/web/dist",
+      "from": "resources/api",
+      "to": "api"
+    },
+    {
+      "from": "resources/web/dist",
       "to": "web/dist"
     },
     {

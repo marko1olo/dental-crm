@@ -1,8 +1,8 @@
 /**
- * DENTE Dental CRM — Automated Local PG18 Backup Vault Runner
+ * DENTE Dental CRM — Automated Local PG18 Backup Vault Runner (Wave B6)
  *
- * Triggers encrypted tenant backups via the local API or streams pg_dump
- * into `userData/backups/` with bounded retention and non-blocking timers.
+ * Triggers encrypted tenant backups via the local API or streams staged `pg_dump.exe`
+ * into `userData/backups/` with DPAPI vault secrets, bounded retention, and pre-update snapshots.
  */
 
 const fs = require("node:fs");
@@ -13,6 +13,8 @@ const { spawn } = require("node:child_process");
 const { Writable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
+const { resolvePg18BinPaths } = require("./pg18ProcessManager.cjs");
 
 const logger = createDesktopLogger("AutoBackupVault");
 
@@ -21,16 +23,32 @@ const VAULT_GCM_IV_BYTES = 12;
 const VAULT_GCM_TAG_BYTES = 16;
 const PUBLIC_SAMPLE_KEY = "DUMMY_SAMPLE_KEY_NOT_A_REAL_SECRET";
 
+function resolveOptionStringOrFn(value) {
+	if (typeof value === "function") return String(value() || "").trim();
+	return String(value || "").trim();
+}
+
 function resolveVaultDirectory(options = {}) {
 	if (options.vaultDir) return path.resolve(options.vaultDir);
 	if (options.userDataDir) return path.join(options.userDataDir, "backups");
 	return path.resolve(process.cwd(), ".dente-desktop-backups");
 }
 
+function resolvePgDumpBinary(options = {}) {
+	if (options.pgDumpPath) return options.pgDumpPath;
+	if (process.env.DENTE_PG_DUMP_BIN) return process.env.DENTE_PG_DUMP_BIN;
+	const pg18 = resolvePg18BinPaths(options);
+	if (pg18.pgDumpPath) return pg18.pgDumpPath;
+	return "pg_dump";
+}
+
 function resolveVaultEncryptionKey(options = {}) {
-	const raw = String(
-		options.encryptionKey || process.env.CLINIC_ENCRYPTION_KEY || "",
-	).trim();
+	const cachedVault = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	const raw =
+		resolveOptionStringOrFn(options.encryptionKey) ||
+		String(cachedVault?.clinicEncryptionKey || "").trim() ||
+		String(process.env.CLINIC_ENCRYPTION_KEY || "").trim();
+
 	if (!raw || raw === PUBLIC_SAMPLE_KEY) {
 		return {
 			error:
@@ -48,6 +66,15 @@ function resolveVaultEncryptionKey(options = {}) {
 			? keyBytes
 			: crypto.createHash("sha256").update(keyBytes).digest();
 	return { key };
+}
+
+function resolveVaultPgPassword(options = {}) {
+	const cachedVault = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	return (
+		resolveOptionStringOrFn(options.pgPassword) ||
+		String(cachedVault?.pgPassword || "").trim() ||
+		String(process.env.DENTE_PG_PASSWORD || process.env.PGPASSWORD || "").trim()
+	);
 }
 
 async function listVaultBackups(options = {}) {
@@ -133,16 +160,16 @@ async function runPgDumpStreamBackup(options = {}) {
 	const vaultDir = resolveVaultDirectory(options);
 	await fs.promises.mkdir(vaultDir, { recursive: true });
 
-	const pgDumpBin = options.pgDumpPath || process.env.DENTE_PG_DUMP_BIN || "pg_dump";
+	const pgDumpBin = resolvePgDumpBinary(options);
 	const host = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
 	const port = String(options.pgPort || process.env.DENTE_PG_PORT || "5432");
 	const database = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
-	const user = options.pgUser || process.env.DENTE_PG_USER || "dental";
-	const password =
-		options.pgPassword || process.env.DENTE_PG_PASSWORD || process.env.PGPASSWORD || "";
+	const user = options.pgUser || process.env.DENTE_PG_USER || "postgres";
+	const password = resolveVaultPgPassword(options);
 
 	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-	const fileName = `dente-pg18-${stamp}.sql.gz.enc`;
+	const prefix = options.filePrefix ? String(options.filePrefix).replace(/[^a-zA-Z0-9._-]/g, "-") : "dente-pg18";
+	const fileName = `${prefix}-${stamp}.sql.gz.enc`;
 	const outPath = path.join(vaultDir, fileName);
 
 	const iv = crypto.randomBytes(VAULT_GCM_IV_BYTES);
@@ -234,7 +261,9 @@ async function runPgDumpStreamBackup(options = {}) {
 			}
 
 			const stat = await fs.promises.stat(outPath);
-			const pruned = await pruneVaultBackups(vaultDir, options.maxBackups || 14);
+			const pruned = options.skipPrune
+				? []
+				: await pruneVaultBackups(vaultDir, options.maxBackups || 14);
 			resolve({
 				success: true,
 				mode: "pg_dump",
@@ -279,10 +308,14 @@ async function runVaultBackupCycle(options = {}) {
 		typeof options.apiBaseUrl === "function"
 			? options.apiBaseUrl()
 			: options.apiBaseUrl;
+	const cachedVault = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
 	const resolvedToken =
-		typeof options.authToken === "function"
+		(typeof options.authToken === "function"
 			? options.authToken()
-			: options.authToken;
+			: options.authToken) ||
+		cachedVault?.vaultServiceToken ||
+		"";
+
 	if (resolvedBaseUrl && resolvedToken) {
 		const apiRes = await triggerApiBackup(resolvedBaseUrl, resolvedToken);
 		if (apiRes.ok) {
@@ -292,16 +325,32 @@ async function runVaultBackupCycle(options = {}) {
 	return await runPgDumpStreamBackup(options);
 }
 
+async function createPreUpdateBackupSnapshot(options = {}) {
+	const preUpdateDir = options.userDataDir
+		? path.join(path.resolve(options.userDataDir), "backups", "pre-update")
+		: resolveVaultDirectory(options);
+	const targetVersion = String(options.targetVersion || "next").replace(/[^a-zA-Z0-9._-]/g, "-");
+	return await runVaultBackupCycle({
+		...options,
+		vaultDir: preUpdateDir,
+		filePrefix: `pre-update-v${targetVersion}`,
+		skipPrune: true,
+	});
+}
+
 module.exports = {
 	VAULT_MAGIC,
 	VAULT_GCM_IV_BYTES,
 	VAULT_GCM_TAG_BYTES,
 	resolveVaultDirectory,
+	resolvePgDumpBinary,
 	resolveVaultEncryptionKey,
+	resolveVaultPgPassword,
 	listVaultBackups,
 	pruneVaultBackups,
 	triggerApiBackup,
 	runPgDumpStreamBackup,
 	runVaultBackupCycle,
+	createPreUpdateBackupSnapshot,
 	createAutoBackupScheduler,
 };

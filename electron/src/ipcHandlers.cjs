@@ -47,8 +47,15 @@ const {
 const {
 	getLocalServerStatus,
 	getLoopbackBaseUrl,
+	getStartupProgress,
 	switchLocalDatabaseMode,
 } = require("./embeddedServerSupervisor.cjs");
+const {
+	exportOneTimeRecoveryKey,
+	getVaultStatus,
+	restoreClinicEncryptionKeyFromRecovery,
+} = require("./desktopSecretVault.cjs");
+const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs");
 const {
 	getLocalPhysicalLanAddresses,
 	probeClinicDiscoveryEndpoint,
@@ -111,7 +118,21 @@ function registerIpcHandlers({
 
 	ipcMain.handle("dente:get-local-server-status", async () => await getLocalServerStatus());
 	ipcMain.handle("dente:get-loopback-url", async () => ({ loopbackUrl: getLoopbackBaseUrl() }));
+	ipcMain.handle("dente:get-startup-progress", async () => getStartupProgress());
 	ipcMain.handle("dente:switch-local-database-mode", async (_event, mode) => await switchLocalDatabaseMode(mode));
+
+	ipcMain.handle("dente:get-vault-status", async () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return getVaultStatus({ userDataDir });
+	});
+	ipcMain.handle("dente:export-recovery-key", async (_event, options) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return exportOneTimeRecoveryKey({ ...(options || {}), userDataDir });
+	});
+	ipcMain.handle("dente:restore-recovery-key", async (_event, recoveryInput) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return restoreClinicEncryptionKeyFromRecovery(recoveryInput, { userDataDir });
+	});
 
 	ipcMain.handle("dente:discover-lan-servers", async (_event, options) => {
 		const servers = await probeLanServersViaUdp(options || {});
@@ -131,6 +152,10 @@ function registerIpcHandlers({
 
 	ipcMain.handle("dente:check-for-updates", async () => await checkForDesktopUpdates());
 	ipcMain.handle("dente:install-update", async () => await installDesktopUpdate());
+	ipcMain.handle("dente:get-update-recovery-status", async () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return getLastUpdateRecoveryReport(userDataDir);
+	});
 
 	ipcMain.handle("dente:detect-installed-ct-viewers", async () => await detectInstalledCtViewers());
 	ipcMain.handle("dente:launch-external-ct-viewer", async (_event, params) => {

@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { validateStagingInputs } from "./stage-desktop-resources.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,9 +17,12 @@ const mainPath = path.join(electronDir, "main.cjs");
 const preloadPath = path.join(electronDir, "preload.cjs");
 const builderConfigPath = path.join(electronDir, "electron-builder.json");
 const packageJsonPath = path.join(electronDir, "package.json");
+const stagerPath = path.join(electronDir, "scripts", "stage-desktop-resources.mjs");
 
 const requiredModules = [
 	"src/desktopLogger.cjs",
+	"src/desktopSecretVault.cjs",
+	"src/pg18ProcessManager.cjs",
 	"src/loopbackHttpServer.cjs",
 	"src/embeddedServerSupervisor.cjs",
 	"src/kktProtocolFramingCjs.cjs",
@@ -36,7 +40,7 @@ const requiredModules = [
 	"src/ipcHandlers.cjs",
 ];
 
-for (const filePath of [mainPath, preloadPath, builderConfigPath, packageJsonPath]) {
+for (const filePath of [mainPath, preloadPath, builderConfigPath, packageJsonPath, stagerPath]) {
 	if (!fs.existsSync(filePath)) {
 		throw new Error(`Missing required Electron file: ${filePath}`);
 	}
@@ -60,12 +64,25 @@ if (!builderConfig.appId || !builderConfig.win) {
 if ((builderConfig.files || []).some((pattern) => String(pattern).includes("apps/web/dist"))) {
 	throw new Error("electron-builder.json files[] must NOT duplicate ../apps/web/dist (served via extraResources)");
 }
-const hasWebDistResource = (builderConfig.extraResources || []).some(
-	(entry) => entry && entry.from === "../apps/web/dist" && entry.to === "web/dist",
+const extraRes = builderConfig.extraResources || [];
+const hasWebDistResource = extraRes.some(
+	(entry) => entry && (entry.from === "resources/web/dist" || entry.from === "../apps/web/dist") && entry.to === "web/dist",
 );
-if (!hasWebDistResource) {
-	throw new Error("electron-builder.json extraResources must map ../apps/web/dist -> web/dist");
+const hasApiResource = extraRes.some(
+	(entry) => entry && entry.from === "resources/api" && entry.to === "api",
+);
+const hasPg18Resource = extraRes.some(
+	(entry) => entry && entry.from === "resources/pg18" && entry.to === "pg18",
+);
+if (!hasWebDistResource || !hasApiResource || !hasPg18Resource) {
+	throw new Error("electron-builder.json extraResources must map resources/pg18 -> pg18, resources/api -> api, and resources/web/dist -> web/dist");
 }
+
+const stagingCheck = validateStagingInputs({ electronDir });
+console.log(
+	`[Desktop Packaging] Staging dry-run OK: PG18(${stagingCheck.pg18.source}), ` +
+		`API(${stagingCheck.dependencyCount + 1} prod deps, ${stagingCheck.sqlCount} SQL)`,
+);
 const winIconRel = String(builderConfig.win.icon || "");
 if (!winIconRel || winIconRel.toLowerCase().endsWith(".svg")) {
 	throw new Error(`Invalid win.icon in electron-builder.json (Windows requires .ico or .png): ${winIconRel}`);

@@ -1,16 +1,23 @@
 /**
- * DENTE Dental CRM — Electron Main Process Entrypoint
+ * DENTE Dental CRM — Electron Main Process Entrypoint (Wave B6)
  *
- * Lifecycle, single-instance lock, HTTP loopback origin loading (never `file://`),
- * keyboard shortcut interception, graceful shutdown, and modular hardware exports.
+ * Lifecycle, GPU crash-loop fallback, single-instance lock, DPAPI secret vault,
+ * PG18 + API supervision with startup progress, atomic update verification, and IPC exports.
  */
 
 const path = require("node:path");
 const { configureDesktopLogFile, createDesktopLogger } = require("./src/desktopLogger.cjs");
 const {
+	exportOneTimeRecoveryKey,
+	getCachedDesktopSecrets,
+	getVaultStatus,
+	loadOrCreateDesktopSecrets,
+	restoreClinicEncryptionKeyFromRecovery,
+} = require("./src/desktopSecretVault.cjs");
+const {
 	startLoopbackHttpServer, stopLoopbackHttpServer, getLoopbackBaseUrl,
 	probePostgresTcpSocket, getLocalServerStatus, switchLocalDatabaseMode, stopManagedServices,
-	ensureEmbeddedBackendStarted,
+	ensureEmbeddedBackendStarted, setStartupProgressListener, getStartupProgress,
 } = require("./src/embeddedServerSupervisor.cjs");
 const {
 	checkKktStatusTcpSocket, printFiscalReceiptTcpSocket, printAtol10FiscalReceipt, printShtrihMFiscalReceipt,
@@ -64,6 +71,7 @@ const app = electron?.app;
 const BrowserWindow = electron?.BrowserWindow;
 const ipcMain = electron?.ipcMain;
 const session = electron?.session;
+const dialog = electron?.dialog;
 
 let mainWindow = null;
 let backupScheduler = null;
@@ -73,6 +81,9 @@ function getMainWindow() {
 }
 
 function getUserDataDir() {
+	if (process.env.DENTE_USER_DATA_DIR && process.env.DENTE_USER_DATA_DIR.trim()) {
+		return path.resolve(process.env.DENTE_USER_DATA_DIR.trim());
+	}
 	try {
 		return app?.getPath ? app.getPath("userData") : null;
 	} catch (err) {
@@ -81,8 +92,26 @@ function getUserDataDir() {
 	}
 }
 
+function broadcastToRenderer(channel, payload) {
+	if (mainWindow && !mainWindow.isDestroyed?.() && mainWindow.webContents) {
+		mainWindow.webContents.send(channel, payload);
+	}
+}
+
 const checkForDesktopUpdates = () => lifecycle.checkForDesktopUpdates(app);
-const installDesktopUpdate = () => lifecycle.installDesktopUpdate();
+const installDesktopUpdate = () => {
+	const userDataDir = getUserDataDir();
+	const secrets = getCachedDesktopSecrets(userDataDir);
+	const localStatus = getLoopbackBaseUrl();
+	return lifecycle.installDesktopUpdate({
+		app,
+		userDataDir,
+		apiBaseUrl: process.env.DENTE_API_URL || (localStatus ? `${localStatus}` : undefined),
+		authToken: process.env.DENTE_VAULT_AUTH_TOKEN || process.env.DENTE_STAFF_TOKEN || secrets?.vaultServiceToken || "",
+		encryptionKey: secrets?.clinicEncryptionKey || process.env.CLINIC_ENCRYPTION_KEY,
+		pgPassword: secrets?.pgPassword || process.env.DENTE_PG_PASSWORD,
+	});
+};
 const toggleFullScreen = (flag) => lifecycle.toggleFullScreen(mainWindow, flag);
 const toggleKioskMode = (flag) => lifecycle.toggleKioskMode(mainWindow, flag);
 const getWindowState = () => lifecycle.getWindowState(mainWindow);
@@ -109,10 +138,18 @@ async function createWindow() {
 	if (!BrowserWindow) return;
 	const userDataDir = getUserDataDir();
 	const runtimeConfigPath = userDataDir ? path.join(userDataDir, "runtime.json") : null;
+
+	setStartupProgressListener((progressPayload) => {
+		broadcastToRenderer("dente:startup-progress", progressPayload);
+	});
+
 	const embeddedStatus = await ensureEmbeddedBackendStarted({
 		userDataDir,
 		runtimeConfigPath,
 		argv: process.argv,
+		onProgress: (progressPayload) => {
+			broadcastToRenderer("dente:startup-progress", progressPayload);
+		},
 	});
 	if (embeddedStatus?.mode === "standalone" && (!embeddedStatus.pg?.started || !embeddedStatus.api?.started)) {
 		logger.warn("Standalone embedded backend started in degraded state", embeddedStatus);
@@ -141,17 +178,42 @@ async function createWindow() {
 		: baseWebUrl;
 	await mainWindow.loadURL(targetUrl);
 
+	mainWindow.webContents.once("did-finish-load", () => {
+		lifecycle.markGpuBootHealthy(userDataDir);
+		broadcastToRenderer("dente:startup-progress", getStartupProgress());
+	});
+	mainWindow.webContents.on("render-process-gone", (_event, details) => {
+		lifecycle.recordGpuCrashEvent(userDataDir, `render_process_gone:${details?.reason || "unknown"}`);
+	});
 	mainWindow.on("closed", () => {
 		mainWindow = null;
 	});
 	lifecycle.bindWindowHotkeys(mainWindow, toggleFullScreen);
 
+	const postUpdateStatus = await lifecycle.verifyPostUpdateHealthOrRecover({
+		userDataDir,
+		apiBaseUrl: loopback.apiBaseUrl,
+		startManagedBackend: () => ensureEmbeddedBackendStarted({ userDataDir, runtimeConfigPath, argv: process.argv }),
+	});
+	if (postUpdateStatus.status === "verified_ok" || postUpdateStatus.status === "rolled_back") {
+		broadcastToRenderer("dente:update-status", postUpdateStatus);
+		if (postUpdateStatus.status === "rolled_back" && dialog?.showMessageBox) {
+			void dialog.showMessageBox(mainWindow, {
+				type: postUpdateStatus.healthyAfterRollback ? "warning" : "error",
+				title: "DENTE Dental CRM — Восстановление после обновления",
+				message: postUpdateStatus.healthyAfterRollback
+					? "Новая версия не прошла проверку запуска; база данных автоматически восстановлена из пред-обновительного снимка."
+					: "Не удалось запустить новую версию после обновления; выполнен откат снимка БД. Обратитесь в поддержку.",
+			});
+		}
+	}
+
 	const updateTimer = setTimeout(async () => {
 		if (mainWindow && !mainWindow.isDestroyed?.()) {
 			try {
 				const updateInfo = await checkForDesktopUpdates();
-				if (updateInfo.updateAvailable && mainWindow.webContents) {
-					mainWindow.webContents.send("dente:update-available", updateInfo);
+				if (updateInfo.updateAvailable) {
+					broadcastToRenderer("dente:update-available", updateInfo);
 				}
 			} catch (err) {
 				logger.warn("Silent background update check failed", err);
@@ -162,11 +224,7 @@ async function createWindow() {
 }
 
 if (app && app.commandLine) {
-	app.commandLine.appendSwitch("enable-gpu-rasterization");
-	app.commandLine.appendSwitch("enable-zero-copy");
-	app.commandLine.appendSwitch("ignore-gpu-blocklist");
-	app.commandLine.appendSwitch("disk-cache-size", "268435456");
-	app.commandLine.appendSwitch("media-cache-size", "134217728");
+	lifecycle.applyGpuCommandLineSwitches(app, getUserDataDir());
 }
 
 if (app && app.whenReady) {
@@ -174,8 +232,15 @@ if (app && app.whenReady) {
 	if (!gotLock) {
 		app.quit();
 	} else {
+		app.on("child-process-gone", (_event, details) => {
+			if (details?.type === "GPU") {
+				lifecycle.recordGpuCrashEvent(getUserDataDir(), `gpu_child_gone:${details.reason || "crashed"}`);
+			}
+		});
+
 		app.whenReady().then(async () => {
-			configureDesktopLogFile(getUserDataDir());
+			const userDataDir = getUserDataDir();
+			configureDesktopLogFile(userDataDir);
 			if (session?.defaultSession) {
 				session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
 					const responseHeaders = { ...details.responseHeaders };
@@ -220,11 +285,21 @@ if (app && app.whenReady) {
 
 			await createWindow();
 			backupScheduler = createAutoBackupScheduler({
-				userDataDir: getUserDataDir(),
+				userDataDir,
 				apiBaseUrl: () => getLoopbackBaseUrl(),
 				authToken: () =>
-					process.env.DENTE_VAULT_AUTH_TOKEN || process.env.DENTE_STAFF_TOKEN || "",
-				encryptionKey: process.env.CLINIC_ENCRYPTION_KEY,
+					process.env.DENTE_VAULT_AUTH_TOKEN ||
+					process.env.DENTE_STAFF_TOKEN ||
+					getCachedDesktopSecrets(userDataDir)?.vaultServiceToken ||
+					"",
+				encryptionKey: () =>
+					getCachedDesktopSecrets(userDataDir)?.clinicEncryptionKey ||
+					process.env.CLINIC_ENCRYPTION_KEY ||
+					"",
+				pgPassword: () =>
+					getCachedDesktopSecrets(userDataDir)?.pgPassword ||
+					process.env.DENTE_PG_PASSWORD ||
+					"",
 			});
 			backupScheduler.start();
 
@@ -312,4 +387,8 @@ module.exports = {
 	runPgDumpStreamBackup,
 	runVaultBackupCycle,
 	createAutoBackupScheduler,
+	loadOrCreateDesktopSecrets,
+	getVaultStatus,
+	exportOneTimeRecoveryKey,
+	restoreClinicEncryptionKeyFromRecovery,
 };

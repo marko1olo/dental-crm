@@ -433,9 +433,21 @@ test("Wave6 Desktop Runtime: Honest KKT Framing, Loopback HTTP & TWAIN/WIA/HotFo
 		);
 		assert.ok(
 			(builderConfig.extraResources || []).some(
-				(res) => res && res.from === "../apps/web/dist" && res.to === "web/dist",
+				(res) => res && (res.from === "resources/web/dist" || res.from === "../apps/web/dist") && res.to === "web/dist",
 			),
-			"extraResources must include ../apps/web/dist -> web/dist",
+			"extraResources must map resources/web/dist -> web/dist",
+		);
+		assert.ok(
+			(builderConfig.extraResources || []).some(
+				(res) => res && res.from === "resources/api" && res.to === "api",
+			),
+			"extraResources must map resources/api -> api",
+		);
+		assert.ok(
+			(builderConfig.extraResources || []).some(
+				(res) => res && res.from === "resources/pg18" && res.to === "pg18",
+			),
+			"extraResources must map resources/pg18 -> pg18",
 		);
 		const iconPath = path.resolve(electronDir, builderConfig.win.icon);
 		assert.equal(iconPath.toLowerCase().endsWith(".svg"), false);

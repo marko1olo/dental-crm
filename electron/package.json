@@ -6,9 +6,11 @@
   "main": "main.cjs",
   "type": "commonjs",
   "scripts": {
+    "stage": "node scripts/stage-desktop-resources.mjs",
+    "stage:dry-run": "node scripts/stage-desktop-resources.mjs --dry-run",
     "build": "node scripts/package-desktop.mjs",
-    "pack": "electron-builder --config electron-builder.json --dir",
-    "dist": "electron-builder --config electron-builder.json --win",
+    "pack": "node scripts/stage-desktop-resources.mjs && electron-builder --config electron-builder.json --dir",
+    "dist": "node scripts/stage-desktop-resources.mjs && electron-builder --config electron-builder.json --win",
     "check": "node --check main.cjs && node --check preload.cjs",
     "test": "node --test test/*.test.mjs __tests__/*.test.mjs"
   },

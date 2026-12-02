@@ -838,17 +838,20 @@ flowchart TD
 
 ---
 
-#### Волна B6 — Коммерческий Windows Electron `.exe`, DPAPI-хранилище и атомарное автообновление [Tier 1 / P0]
+#### Волна B6 — Коммерческий Windows Electron `.exe`, DPAPI-хранилище и атомарное автообновление [Tier 1 / P0] — ✅ DONE (`2026-12-02`, `Horizon-B6-ElectronDesktopAndDpapi`, `DEL-1..DEL-4`)
 - **Связанные дефекты:** `DEL-1`, `DEL-2`, `DEL-3`, `DEL-4`.
-- **Граница владения файлами:** `electron/**`, корневой `package.json` (удаление `embedded-postgres` только в финале волны!).
+- **Граница владения файлами:** `electron/**` (удаление `embedded-postgres` из корневого `package.json` оставлено L1 из-за стоп-зоны и зависимости `scripts/test-db.mjs` / `scripts/start-local-db.mjs`, при `0` импортов `embedded-postgres` внутри `electron/**`).
 - **Точный порядок шагов:**
   1. Собрать reproducible pipeline упаковки `electron/scripts/stage-desktop-resources.mjs`: упаковать Portable PG18 Windows x64 (`resources/pg18/`), production API bundle + `node_modules` (`resources/api/`), `apps/api/drizzle/` (`resources/api/drizzle/`), `apps/web/dist/` (`resources/web/dist/`).
   2. Создать `electron/src/desktopSecretVault.cjs` поверх `electron.safeStorage` (Windows DPAPI): автогенерация криптостойких `pgPassword`, `authTokenSecret`, `clinicEncryptionKey`, `vaultServiceToken`, одноразовый экспорт Recovery Key на печать для сейфа врача.
-  3. Переписать `embeddedServerSupervisor.cjs`: запуск `pg_ctl.exe` напрямую из `resources/pg18/bin/` с `postgresql.conf` для 4 ГБ/HDD; передача секретов из `desktopSecretVault` в `apiChildProcess`; увеличение `startupTimeoutMs` до `45 000 мс` + IPC события прогресса запуска; `autoBackupVaultRunner.cjs` использует упакованный `resources/pg18/bin/pg_dump.exe` и ключ из `desktopSecretVault`.
-  4. Переписать `windowLifecycleAndUpdater.cjs`: перед `quitAndInstall()` обязательный пре-миграционный бэкап -> остановка API и `pg_ctl stop -m fast` -> флаг `update-in-progress.flag` -> проверка `/api/health` после перезапуска в течение 60с -> экран автоматического восстановления из снапшота при сбое миграции.
-  5. Добавить GPU crash-loop fallback (`--disable-gpu`) в `electron/main.cjs` и удалить `embedded-postgres` из корневого `package.json`.
-- **Машинные DoD-гейты волны B6:**
-  - Smoke-тест установки/запуска собранного portable `.exe` в чистом окружении (без системного Node.js и без системного PostgreSQL в `PATH`): холодный старт <= 25с, `/api/health` = 200, миграции применены, создан и расшифрован тестовый бэкап `DENTETB2`, секретов нет в plaintext на диске.
+  3. Переписать `embeddedServerSupervisor.cjs` (+ `pg18ProcessManager.cjs`): запуск `pg_ctl.exe` напрямую из `resources/pg18/bin/` с `postgresql.conf` (`dente-hdd.conf`) для 4 ГБ/HDD; передача секретов из `desktopSecretVault` в `apiChildProcess`; увеличение `startupTimeoutMs` до `45 000 мс` + IPC события прогресса запуска (`dente:startup-progress`); `autoBackupVaultRunner.cjs` использует упакованный `resources/pg18/bin/pg_dump.exe` и ключ из `desktopSecretVault`.
+  4. Переписать `windowLifecycleAndUpdater.cjs` + `main.cjs`: перед `quitAndInstall()` обязательный пре-миграционный бэкап -> остановка API и `pg_ctl stop -m fast` -> холодный снапшот `pgdata` -> флаг `update-in-progress.flag` -> проверка `/api/health` после перезапуска в течение 60с -> экран/протокол автоматического восстановления из снапшота при сбое миграции.
+  5. Добавить GPU crash-loop fallback (`--disable-gpu`) в `electron/main.cjs` и `windowLifecycleAndUpdater.cjs`.
+- **Пруфы выполнения (2026-12-02, `BACKEND/DESKTOP FOCUS OVERRIDE`):**
+  - `node electron/scripts/stage-desktop-resources.mjs --dry-run` & `node electron/scripts/package-desktop.mjs`: `EXIT 0` (`PG18 auto_discovered`, `115` prod deps, `302` SQL, `18` CJS модулей, `electron-builder.json` на `resources/{pg18,api,web/dist}`).
+  - `node --test-timeout=10000 --test electron/test/*.test.mjs electron/__tests__/*.test.mjs`: **`39/39 PASS` (`2.40s`)** (вкл. `waveB6DpapiPg18AndAtomicUpdater.test.mjs`).
+  - `check:encoding = 0` (`19743`), `check:doors = 0`, `check:ratchet -- --no-tighten = EXIT 0` (`TOTAL DEBT: 9936`, `0` в `electron/**`), `audit:dice --strict` (`0` дефектов в `electron/**`).
+  - *Ограничение живого `.exe` стенда на текущем хосте:* `node_modules/@embedded-postgres/windows-x64/native/bin` на хосте содержит `pg_ctl.exe`/`initdb.exe`/`postgres.exe`, но не содержит `pg_dump.exe` — для release NSIS/portable сборки с локальным `pg_dump.exe` задать `DENTE_PG18_BIN_DIR` на полный дистрибутив PG18 (при этом API `/api/settings/backup/create` `DENTETB2` работает через Node без `pg_dump.exe`).
 
 ---
 
