@@ -1,5 +1,6 @@
 import { FileText, Pill, ShieldCheck, Sparkles, Syringe } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export type DoctorClinicalSubTabKey =
 	| "materials"
@@ -28,20 +29,20 @@ export function DoctorClinicalSubTabNav({ activeTab, onTabChange }: DoctorClinic
 				const Icon = tab.icon;
 				const isActive = activeTab === tab.key;
 				return (
-					<button
+					<DenteButton
 						key={tab.key}
 						type="button"
+						size="sm"
+						variant={isActive ? "primary" : "secondary"}
 						onClick={() => onTabChange(tab.key)}
-						className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 shrink-0 ${
-							isActive
-								? "bg-[var(--teal)] text-[var(--on-teal)] border-[var(--teal)] shadow-2xs"
-								: "bg-[var(--paper-card)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]"
+						className={`shrink-0 font-bold ${
+							isActive ? "" : "bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)]"
 						}`}
 						{...("testId" in tab ? { "data-testid": tab.testId } : {})}
 					>
 						<Icon size={14} />
 						<span>{tab.label}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

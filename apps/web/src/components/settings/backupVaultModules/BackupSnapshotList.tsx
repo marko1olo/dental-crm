@@ -12,6 +12,7 @@ import {
 import React, { useState } from "react";
 import type { LocalVaultSnapshotMeta } from "../../../services/offline/offlineBackupService";
 import { getLocalVaultSnapshotContent } from "../../../services/offline/offlineBackupService";
+import { DenteButton } from "../../ui";
 
 export interface BackupSnapshotListProps {
 	readonly vaultSnapshots: LocalVaultSnapshotMeta[];
@@ -146,31 +147,20 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 						В хранилище: {vaultSnapshots.length} слепков
 					</span>
 					{handleCreateSnapshot && (
-						<button
-							type="button"
+						<DenteButton
+							variant="primary"
+							size="sm"
+							clinicalAutonomy={false}
 							onClick={handleCreateSnapshot}
 							disabled={isCreatingSnapshot}
 							data-testid="btn-create-backup-snapshot"
-							style={{
-								minHeight: "34px",
-								padding: "0 12px",
-								borderRadius: "8px",
-								background: "var(--teal)",
-								color: "var(--on-teal, #ffffff)",
-								border: "none",
-								fontWeight: 600,
-								fontSize: "12px",
-								cursor: isCreatingSnapshot ? "not-allowed" : "pointer",
-								display: "inline-flex",
-								alignItems: "center",
-								gap: "6px",
-							}}
+							className="min-h-[34px] px-3 text-xs font-semibold gap-1.5"
 						>
-							<Download size={14} />
+							<Download size={14} className="shrink-0" />
 							<span>
 								{isCreatingSnapshot ? "Создание..." : "Создать резервную копию"}
 							</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -331,104 +321,57 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 								</div>
 
 								{/* RIGHT: BUTTONS */}
-								<div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+								<div className="flex gap-1.5 items-center">
 									{/* VERIFY INTEGRITY */}
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleVerifyIntegrity(snap)}
-										style={{
-											minHeight: "32px",
-											padding: "0 10px",
-											borderRadius: "6px",
-											border: "1px solid var(--line)",
-											background: "var(--paper)",
-											color: "var(--ink)",
-											fontSize: "12px",
-											fontWeight: 500,
-											cursor: "pointer",
-											display: "inline-flex",
-											alignItems: "center",
-											gap: "5px",
-										}}
 										className="touch-manipulation"
 										title="Проверить SHA-256 контрольную сумму"
 									>
-										<ShieldCheck size={14} color="var(--teal)" />
+										<ShieldCheck size={14} className="text-[var(--teal)]" />
 										<span>Проверить</span>
-									</button>
+									</DenteButton>
 
 									{/* DOWNLOAD .dentalbackup */}
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleDownload(snap)}
-										style={{
-											minHeight: "32px",
-											padding: "0 10px",
-											borderRadius: "6px",
-											border: "1px solid var(--line)",
-											background: "var(--paper)",
-											color: "var(--ink)",
-											fontSize: "12px",
-											fontWeight: 500,
-											cursor: "pointer",
-											display: "inline-flex",
-											alignItems: "center",
-											gap: "5px",
-										}}
 										className="touch-manipulation"
 										title="Скачать защищенный файл .dentalbackup"
 									>
-										<Download size={14} color="var(--teal)" />
+										<Download size={14} className="text-[var(--teal)]" />
 										<span>Скачать</span>
-									</button>
+									</DenteButton>
 
 									{/* RESTORE */}
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleRestoreSnapshot(snap.id)}
-										style={{
-											minHeight: "32px",
-											padding: "0 10px",
-											borderRadius: "6px",
-											border: "1px solid var(--teal)",
-											background: "var(--teal-surface, rgba(13,148,136,0.1))",
-											color: "var(--teal)",
-											fontSize: "12px",
-											fontWeight: 600,
-											cursor: "pointer",
-											display: "inline-flex",
-											alignItems: "center",
-											gap: "5px",
-										}}
-										className="touch-manipulation"
+										className="touch-manipulation border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
 									>
 										<RotateCcw size={14} />
 										<span>Восстановить</span>
-									</button>
+									</DenteButton>
 
 									{/* DELETE */}
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => handleDeleteSnapshot(snap.id)}
-										style={{
-											minHeight: "32px",
-											minWidth: "32px",
-											padding: "0 8px",
-											borderRadius: "6px",
-											border: "1px solid var(--line)",
-											background: "var(--paper)",
-											color: "var(--bad-fg, #ef4444)",
-											fontSize: "12px",
-											cursor: "pointer",
-											display: "inline-flex",
-											alignItems: "center",
-											justifyContent: "center",
-										}}
-										className="touch-manipulation"
+										className="touch-manipulation border border-[var(--line)] text-[var(--bad-fg,#ef4444)] px-2"
 										title="Удалить резервную копию"
+										aria-label="Удалить резервную копию"
 									>
 										<Trash2 size={14} />
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 						);

@@ -7,6 +7,7 @@
 import { AlertTriangle, Copy, FileText, ShieldCheck } from "lucide-react";
 import type React from "react";
 import type { FavoriteMedicationOption } from "../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../ui";
 
 export interface DoctorPrescriptions107CardProps {
 	readonly currentMed: FavoriteMedicationOption;
@@ -26,15 +27,17 @@ export const DoctorPrescriptions107Card: React.FC<
 					</span>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onCopyLatin}
-					className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--line-strong)] flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+					className="self-start sm:self-auto"
 					title="Скопировать латинскую пропись"
 				>
 					<Copy size={12} className="text-[var(--teal)]" />
 					<span>Копировать Rp.:</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="p-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] font-mono text-xs leading-relaxed text-[var(--ink)] select-all whitespace-pre-line">

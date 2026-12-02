@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import type { RestoreBackupResult } from "../../../services/offline/offlineBackupService";
+import { DenteButton } from "../../ui";
 
 export interface RollbackSafetyNoticeProps {
 	readonly importPassphrase: string;
@@ -114,100 +115,49 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 						}}
 						data-testid="restore-passphrase-input"
 					/>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => setShowImportPassphrase(!showImportPassphrase)}
-						style={{
-							position: "absolute",
-							right: "2px",
-							top: "50%",
-							transform: "translateY(-50%)",
-							minHeight: "36px",
-							minWidth: "36px",
-							padding: "6px",
-							borderRadius: "6px",
-							border: "none",
-							background: "transparent",
-							color: "var(--muted)",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							cursor: "pointer",
-						}}
+						className="absolute right-0.5 top-1/2 -translate-y-1/2 h-9 min-h-0 w-9 px-0 text-[var(--muted)]"
 						aria-label={
 							showImportPassphrase
 								? "Скрыть пароль защиты"
 								: "Показать пароль защиты"
 						}
 					>
-						{showImportPassphrase ? <EyeOff size={18} /> : <Eye size={18} />}
-					</button>
+						{showImportPassphrase ? <EyeOff size={18} className="shrink-0" /> : <Eye size={18} className="shrink-0" />}
+					</DenteButton>
 				</div>
 			</div>
 
 			{/* ACTION BUTTONS */}
-			<div
-				style={{
-					display: "flex",
-					gap: "12px",
-					flexWrap: "wrap",
-					alignItems: "center",
-					marginTop: "4px",
-				}}
-			>
-				<button
-					type="button"
+			<div className="flex gap-3 flex-wrap items-center mt-1">
+				<DenteButton
+					variant="secondary"
 					onClick={() => executeDryRun(importRawText, importPassphrase)}
 					disabled={isExecutingDryRun}
-					style={{
-						minHeight: "40px",
-						padding: "0 16px",
-						borderRadius: "8px",
-						background: "var(--paper-soft, #f1f5f9)",
-						color: "var(--ink, #334155)",
-						border: "1px solid var(--line, #cbd5e1)",
-						fontWeight: "500",
-						fontSize: "13px",
-						cursor: isExecutingDryRun ? "not-allowed" : "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "6px",
-					}}
-					className="touch-manipulation"
+					className="min-h-[40px] px-4 text-xs font-medium gap-1.5 touch-manipulation"
 				>
-					<ShieldCheck size={16} />
-					{isExecutingDryRun ? "Проверка..." : "Повторить проверку"}
-				</button>
+					<ShieldCheck size={16} className="shrink-0" />
+					<span>{isExecutingDryRun ? "Проверка..." : "Повторить проверку"}</span>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					clinicalAutonomy={false}
 					onClick={handleRestore}
 					disabled={isImporting || !canRestore}
-					style={{
-						minHeight: "40px",
-						padding: "0 20px",
-						borderRadius: "8px",
-						background: canRestore ? "var(--teal)" : "var(--muted, #94a3b8)",
-						color: "var(--on-teal, #ffffff)",
-						border: "none",
-						fontWeight: "600",
-						fontSize: "13px",
-						cursor: isImporting || !canRestore ? "not-allowed" : "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "8px",
-						boxShadow: canRestore
-							? "0 2px 4px rgba(13,148,136,0.2)"
-							: "none",
-					}}
-					className="touch-manipulation"
+					className="min-h-[40px] px-5 text-xs font-semibold gap-2 touch-manipulation"
 					data-testid="execute-restore-btn"
 				>
-					<UploadCloud size={18} />
-					{isImporting
-						? "Восстановление..."
-						: "Расшифровать и восстановить данные"}
-				</button>
+					<UploadCloud size={18} className="shrink-0" />
+					<span>
+						{isImporting
+							? "Восстановление..."
+							: "Расшифровать и восстановить данные"}
+					</span>
+				</DenteButton>
 			</div>
 
 			{/* RESTORE ERROR */}

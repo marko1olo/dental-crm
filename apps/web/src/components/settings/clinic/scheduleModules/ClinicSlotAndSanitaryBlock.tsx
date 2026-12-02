@@ -1,5 +1,6 @@
 import { Timer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 interface ClinicSlotAndSanitaryBlockProps {
 	currentDuration: number;
@@ -10,7 +11,7 @@ interface ClinicSlotAndSanitaryBlockProps {
 
 const DURATION_PRESETS = [15, 30, 45, 60] as const;
 const BUFFER_PRESETS = [
-	{ val: 0, label: "Без буфера (0м)" },
+	{ val: 0, label: "Без буфера (0 мин)" },
 	{ val: 10, label: "10 мин" },
 	{ val: 15, label: "15 мин" },
 ] as const;
@@ -35,18 +36,15 @@ export function ClinicSlotAndSanitaryBlock({
 				</div>
 				<div className="flex items-center gap-1.5">
 					{DURATION_PRESETS.map((mins) => (
-						<button
+						<DenteButton
 							key={mins}
 							type="button"
+							variant={currentDuration === mins ? "primary" : "secondary"}
 							onClick={() => onApplyDuration(mins)}
-							className={`flex-1 h-9 min-h-[36px] rounded-xl text-xs font-semibold border transition-all cursor-pointer inline-flex items-center justify-center ${
-								currentDuration === mins
-									? "bg-[var(--primary)] text-white border-[var(--primary)]"
-									: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"
-							}`}
+							className="flex-1 text-xs font-semibold"
 						>
 							{mins} мин
-						</button>
+						</DenteButton>
 					))}
 				</div>
 				<p className="text-[11px] text-[var(--ink-muted)] m-0">
@@ -66,18 +64,15 @@ export function ClinicSlotAndSanitaryBlock({
 				</div>
 				<div className="flex items-center gap-1.5">
 					{BUFFER_PRESETS.map((item) => (
-						<button
+						<DenteButton
 							key={item.val}
 							type="button"
+							variant={currentBuffer === item.val ? "primary" : "secondary"}
 							onClick={() => onApplyBuffer(item.val)}
-							className={`flex-1 h-9 min-h-[36px] rounded-xl text-xs font-semibold border transition-all cursor-pointer inline-flex items-center justify-center ${
-								currentBuffer === item.val
-									? "bg-[var(--primary)] text-white border-[var(--primary)]"
-									: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"
-							}`}
+							className="flex-1 text-xs font-semibold"
 						>
 							{item.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 				<p className="text-[11px] text-[var(--ink-muted)] m-0">

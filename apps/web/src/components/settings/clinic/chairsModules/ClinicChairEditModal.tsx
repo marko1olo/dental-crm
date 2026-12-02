@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
 import type { DentalSpecialty } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 import type { ChairUpdatePatch, ClinicChairEditModalProps } from "./clinicChairsTypes";
 import { ClinicChairEditModalHeader } from "./ClinicChairEditModalHeader";
 import { ClinicChairEditFormFields, CHAIR_PALETTE } from "./ClinicChairEditFormFields";
@@ -87,21 +88,22 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 					/>
 
 					<div className="pt-3 border-t border-[var(--line)] flex items-center justify-end gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onClose}
-							className="h-9 px-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer"
 						>
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="submit"
+							variant="primary"
+							clinicalAutonomy={false}
 							disabled={isSaving}
-							className="h-9 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
 						>
 							<ShieldCheck size={14} />
 							<span>{isSaving ? "Сохраняю..." : "Сохранить"}</span>
-						</button>
+						</DenteButton>
 					</div>
 				</form>
 			</div>

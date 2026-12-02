@@ -2,6 +2,7 @@ import type { HardwareTier } from "@dental/shared";
 import { BatteryLow, Cpu, RotateCw, Sparkles, Zap } from "lucide-react";
 import React from "react";
 import type { HardwareAdaptiveSettings, HardwareProfile } from "../../../lib/hardwareCapabilities";
+import { DenteButton } from "../../ui";
 
 interface DoctorCbctHardwareBarProps {
 	hwProfile: HardwareProfile;
@@ -70,27 +71,32 @@ export function DoctorCbctHardwareBar({
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
-					type="button" onClick={onReevaluate} disabled={isReevaluating}
-					className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[11px] font-semibold text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onReevaluate}
+					disabled={isReevaluating}
 					data-testid="button-reevaluate-hardware"
 				>
 					<RotateCw size={12} className={isReevaluating ? "animate-spin" : ""} />
 					<span>Переоценить</span>
-				</button>
-				<div className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--paper)] p-0.5 text-[11px] gap-0.5">
+				</DenteButton>
+				<div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-1 text-[11px] gap-0.5">
 					{TIER_OPTIONS.map((item) => {
 						const isSelected = item.key === null ? overrideTier === null : overrideTier === item.key;
 						return (
-							<button
-								key={item.label} type="button" onClick={() => onSelectTier(item.key)}
-								className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
-									isSelected ? "bg-[var(--teal)] text-white shadow-2xs" : "text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
+							<DenteButton
+								key={item.label}
+								type="button"
+								size="sm"
+								variant={isSelected ? "secondary" : "ghost"}
+								onClick={() => onSelectTier(item.key)}
+								className={isSelected ? "bg-[var(--paper)] shadow-xs text-[var(--ink)] font-semibold" : "text-[var(--ink-muted)]"}
 								data-testid={`cbct-tier-btn-${item.label.toLowerCase()}`}
 							>
 								{item.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

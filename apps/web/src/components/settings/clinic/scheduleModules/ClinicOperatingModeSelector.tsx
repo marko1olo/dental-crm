@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 interface ClinicOperatingModeSelectorProps {
 	mode?: string | undefined;
@@ -31,11 +32,12 @@ export function ClinicOperatingModeSelector({
 				{MODES.map((opt) => {
 					const isSelected = mode === opt.value;
 					return (
-						<button
+						<DenteButton
 							key={opt.value}
 							type="button"
+							variant="secondary"
 							onClick={() => onSelectMode(opt.value)}
-							className={`rounded-xl border text-left transition-all cursor-pointer overflow-hidden flex flex-col ${
+							className={`h-auto p-0 rounded-xl text-left overflow-hidden flex-col items-stretch justify-start whitespace-normal ${
 								isSelected
 									? "bg-[var(--paper)] border-2 border-[var(--primary)] text-[var(--ink)] shadow-xs"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
@@ -49,10 +51,10 @@ export function ClinicOperatingModeSelector({
 									</span>
 								)}
 							</div>
-							<div className="px-3.5 py-2.5 text-xs text-[var(--ink-muted)] leading-relaxed w-full">
+							<div className="px-3.5 py-2.5 text-xs text-[var(--ink-muted)] leading-relaxed w-full font-normal">
 								{opt.desc}
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import React, { useState } from "react";
 import type { AutoBackupScheduleStatus } from "../../../services/offline/offlineBackupService";
+import { DenteButton } from "../../ui";
 
 export interface BackupScheduleConfigProps {
 	readonly schedulerStatus: AutoBackupScheduleStatus;
@@ -95,33 +96,15 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 				</div>
 
 				{/* RUN/STOP BUTTON */}
-				<button
-					type="button"
+				<DenteButton
+					variant={isRunning ? "destructive" : "primary"}
 					onClick={handleToggleScheduler}
-					style={{
-						minHeight: "38px",
-						padding: "0 16px",
-						borderRadius: "8px",
-						border: "none",
-						background: isRunning ? "var(--bad-fg, #ef4444)" : "var(--teal)",
-						color: "#ffffff",
-						fontWeight: 600,
-						fontSize: "13px",
-						cursor: "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "8px",
-						boxShadow: isRunning
-							? "0 2px 4px rgba(239, 68, 68, 0.2)"
-							: "0 2px 4px rgba(13, 148, 136, 0.2)",
-						transition: "all 0.15s ease",
-					}}
-					className="touch-manipulation"
+					className="min-h-[38px] px-4 font-semibold text-xs gap-2 touch-manipulation"
 					data-testid="toggle-auto-backup-btn"
 				>
-					{isRunning ? <Square size={15} /> : <Play size={15} />}
+					{isRunning ? <Square size={15} className="shrink-0" /> : <Play size={15} className="shrink-0" />}
 					<span>{isRunning ? "Остановить расписание" : "Запустить расписание"}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* CONFIG TILES GRID */}
@@ -157,42 +140,32 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						<span>Режим расписания</span>
 					</div>
 					<div style={{ display: "flex", gap: "6px", marginBottom: "8px" }}>
-						<button
-							type="button"
+						<DenteButton
+							variant={scheduleMode === "nightly" ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => setScheduleMode("nightly")}
 							disabled={isRunning}
-							style={{
-								flex: 1,
-								padding: "5px 8px",
-								fontSize: "12px",
-								borderRadius: "6px",
-								border: scheduleMode === "nightly" ? "1px solid var(--teal)" : "1px solid var(--line)",
-								background: scheduleMode === "nightly" ? "var(--teal-surface, rgba(13,148,136,0.1))" : "var(--paper)",
-								color: scheduleMode === "nightly" ? "var(--teal)" : "var(--muted)",
-								fontWeight: scheduleMode === "nightly" ? 600 : 500,
-								cursor: isRunning ? "not-allowed" : "pointer",
-							}}
+							className={`flex-1 h-7 min-h-0 px-2 py-1 text-xs ${
+								scheduleMode === "nightly"
+									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
+									: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)]"
+							}`}
 						>
 							Ночной (03:00)
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant={scheduleMode === "interval" ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => setScheduleMode("interval")}
 							disabled={isRunning}
-							style={{
-								flex: 1,
-								padding: "5px 8px",
-								fontSize: "12px",
-								borderRadius: "6px",
-								border: scheduleMode === "interval" ? "1px solid var(--teal)" : "1px solid var(--line)",
-								background: scheduleMode === "interval" ? "var(--teal-surface, rgba(13,148,136,0.1))" : "var(--paper)",
-								color: scheduleMode === "interval" ? "var(--teal)" : "var(--muted)",
-								fontWeight: scheduleMode === "interval" ? 600 : 500,
-								cursor: isRunning ? "not-allowed" : "pointer",
-							}}
+							className={`flex-1 h-7 min-h-0 px-2 py-1 text-xs ${
+								scheduleMode === "interval"
+									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
+									: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)]"
+							}`}
 						>
 							Интервальный
-						</button>
+						</DenteButton>
 					</div>
 					{scheduleMode === "nightly" ? (
 						<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -312,43 +285,35 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						<Zap size={14} color="var(--teal)" />
 						<span>Алгоритм сжатия архива</span>
 					</div>
-					<div style={{ display: "flex", gap: "6px", marginBottom: "6px" }}>
-						<button
+					<div className="flex gap-1.5 mb-1.5">
+						<DenteButton
 							type="button"
+							size="sm"
+							variant={compressionAlgorithm === "zstd" ? "secondary" : "ghost"}
 							onClick={() => setCompressionAlgorithm("zstd")}
 							disabled={isRunning}
-							style={{
-								flex: 1,
-								padding: "5px 8px",
-								fontSize: "12px",
-								borderRadius: "6px",
-								border: compressionAlgorithm === "zstd" ? "1px solid var(--teal)" : "1px solid var(--line)",
-								background: compressionAlgorithm === "zstd" ? "var(--teal-surface, rgba(13,148,136,0.1))" : "var(--paper)",
-								color: compressionAlgorithm === "zstd" ? "var(--teal)" : "var(--muted)",
-								fontWeight: compressionAlgorithm === "zstd" ? 600 : 500,
-								cursor: isRunning ? "not-allowed" : "pointer",
-							}}
+							className={`flex-1 ${
+								compressionAlgorithm === "zstd"
+									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
+									: "border border-[var(--line)] text-[var(--muted)]"
+							}`}
 						>
 							ZSTD (до 85%)
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							size="sm"
+							variant={compressionAlgorithm === "gzip" ? "secondary" : "ghost"}
 							onClick={() => setCompressionAlgorithm("gzip")}
 							disabled={isRunning}
-							style={{
-								flex: 1,
-								padding: "5px 8px",
-								fontSize: "12px",
-								borderRadius: "6px",
-								border: compressionAlgorithm === "gzip" ? "1px solid var(--teal)" : "1px solid var(--line)",
-								background: compressionAlgorithm === "gzip" ? "var(--teal-surface, rgba(13,148,136,0.1))" : "var(--paper)",
-								color: compressionAlgorithm === "gzip" ? "var(--teal)" : "var(--muted)",
-								fontWeight: compressionAlgorithm === "gzip" ? 600 : 500,
-								cursor: isRunning ? "not-allowed" : "pointer",
-							}}
+							className={`flex-1 ${
+								compressionAlgorithm === "gzip"
+									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
+									: "border border-[var(--line)] text-[var(--muted)]"
+							}`}
 						>
 							GZIP (стандарт)
-						</button>
+						</DenteButton>
 					</div>
 					<div style={{ fontSize: "11.5px", color: "var(--muted)" }}>
 						Сжатие без потерь перед AES-GCM-256 шифрованием.

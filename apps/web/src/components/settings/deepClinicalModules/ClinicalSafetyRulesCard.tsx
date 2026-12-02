@@ -7,6 +7,7 @@
 
 import React from "react";
 import { AlertCircle, Package, Radio, ShieldAlert, ShieldCheck, Volume2 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	calculateMaxArticaineCarpules,
 	DEFAULT_SOMATIC_SAFETY_RULES,
@@ -75,26 +76,31 @@ export function ClinicalSafetyRulesCard({
 											<span className="text-[var(--muted)]">
 												{item.quantity} {item.unit}
 											</span>
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												onClick={() => onRemovePackageItem(item.id)}
-												className="text-red-500 hover:text-red-600 p-0.5 text-xs font-bold cursor-pointer"
+												className="text-red-500 hover:text-red-600 px-1.5 h-6 min-h-0 text-xs font-bold"
 												title="Удалить позицию"
+												aria-label={`Удалить ${item.name}`}
 											>
 												✕
-											</button>
+											</DenteButton>
 										</div>
 									</div>
 								))}
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onAddPackageItem}
-								className="mt-2 py-1.5 px-3 text-xs font-semibold rounded-xl border border-[var(--line)] hover:bg-[var(--line)] text-teal-600 dark:text-teal-400 cursor-pointer transition-colors"
+								className="mt-2 text-teal-600 dark:text-teal-400"
 							>
 								+ Добавить препарат в техкарту
-							</button>
+							</DenteButton>
 						</div>
 					)}
 				</div>
@@ -232,7 +238,7 @@ export function ClinicalSafetyRulesCard({
 										>
 											<span className="font-medium text-[var(--ink)]">{preset}</span>
 											<span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300">
-												1 тап
+												Готовый вызов
 											</span>
 										</div>
 									))}
@@ -246,13 +252,14 @@ export function ClinicalSafetyRulesCard({
 										Громкость звукового сигнала: {settings.soundVolume}%
 									</span>
 								</div>
-								<button
+								<DenteButton
 									type="button"
+									variant="primary"
+									size="sm"
 									onClick={onTestIntercom}
-									className="py-1 px-3 text-xs font-bold rounded-lg bg-teal-600 text-white hover:bg-teal-700 cursor-pointer transition-colors shadow-sm"
 								>
 									Проверить сигнал вызова
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					)}

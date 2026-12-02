@@ -19,6 +19,7 @@ import {
 	UserCheck,
 } from "lucide-react";
 import { ACTION_LABELS, type StaffAuditRow } from "./AuditLogFilterBar";
+import { DenteButton } from "../../ui";
 
 export interface AuditLogEventsTableProps {
 	rows: StaffAuditRow[];
@@ -176,28 +177,21 @@ export function AuditLogEventsTable({
 											{formatDateTimeRu(row.timestamp)}
 										</span>
 										{(row.oldState || row.newState || row.reason) && (
-											<button
-												type="button"
+											<DenteButton
+												variant="ghost"
+												size="sm"
 												onClick={() => onToggleExpand(row.id)}
-												style={{
-													background: "none",
-													border: "none",
-													cursor: "pointer",
-													display: "inline-flex",
-													alignItems: "center",
-													padding: "4px",
-													color: "var(--muted, #64748b)",
-												}}
+												className="h-7 min-h-0 w-7 px-0 text-[var(--muted,#64748b)]"
 												aria-label={
 													isExpanded ? "Свернуть детали" : "Развернуть детали"
 												}
 											>
 												{isExpanded ? (
-													<ChevronDown size={16} />
+													<ChevronDown size={16} className="shrink-0" />
 												) : (
-													<ChevronRight size={16} />
+													<ChevronRight size={16} className="shrink-0" />
 												)}
-											</button>
+											</DenteButton>
 										)}
 									</div>
 								</div>
@@ -295,17 +289,16 @@ export function SecurityAudit152FzPanel({
 						Криптографический реестр обращений: входы сотрудников, открытие медицинских карт, выгрузка данных и отзыв сессий.
 					</p>
 				</div>
-				<div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-					<button
-						className="secondary-button"
-						type="button"
+				<div className="flex items-center gap-2">
+					<DenteButton
+						variant="secondary"
+						className="secondary-button gap-1.5"
 						onClick={onOpenAuditTrailModal}
-						style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem" }}
 						data-testid="open-152fz-audit-modal-btn"
 					>
-						<FileText size={16} aria-hidden="true" />
+						<FileText size={16} className="shrink-0" aria-hidden="true" />
 						<span>Журнал безопасности данных</span>
-					</button>
+					</DenteButton>
 					<ShieldCheck aria-hidden="true" />
 				</div>
 			</div>

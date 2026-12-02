@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import React from "react";
 import type { ClinicalMaterialOption } from "../../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../../ui";
 
 interface DoctorMaterialsGridProps {
 	materials: readonly ClinicalMaterialOption[];
@@ -18,11 +19,12 @@ export function DoctorMaterialsGrid({
 			{materials.map((mat) => {
 				const selected = isSelected(mat.id);
 				return (
-					<button
+					<DenteButton
 						key={mat.id}
 						type="button"
+						variant="secondary"
 						onClick={() => onSelect(mat)}
-						className={`p-3 rounded-xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-1.5 min-h-[96px] ${
+						className={`h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between gap-1.5 min-h-[96px] whitespace-normal ${
 							selected
 								? "bg-[var(--paper)] border-teal-600 shadow-xs ring-2 ring-teal-500/40"
 								: "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
@@ -39,7 +41,7 @@ export function DoctorMaterialsGrid({
 										{mat.name}
 									</span>
 								</div>
-								<span className="text-[10px] text-[var(--muted)] block mt-0.5">
+								<span className="text-[10px] text-[var(--muted)] font-normal block mt-0.5">
 									{mat.manufacturer}
 								</span>
 							</div>
@@ -58,11 +60,11 @@ export function DoctorMaterialsGrid({
 							)}
 						</div>
 
-						<p className="text-[11px] text-[var(--muted)] m-0 line-clamp-2 leading-relaxed">
+						<p className="text-[11px] text-[var(--muted)] font-normal m-0 line-clamp-2 leading-relaxed w-full">
 							{mat.description}
 						</p>
 
-						<div className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-[var(--line)]/50">
+						<div className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-[var(--line)]/50 w-full">
 							<span className="text-[10px] font-medium text-teal-700 dark:text-teal-300">
 								{mat.category || mat.generation || mat.badge || "Стандарт"}
 							</span>
@@ -72,7 +74,7 @@ export function DoctorMaterialsGrid({
 								</span>
 							)}
 						</div>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

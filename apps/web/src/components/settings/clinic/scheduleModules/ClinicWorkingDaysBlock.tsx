@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 type WeekdayOption = { value: number; label: string };
 
@@ -23,27 +24,27 @@ export function ClinicWorkingDaysBlock({
 				</span>
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<span className="text-[11px] text-[var(--ink-muted)]">Пресеты:</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => onApplyPreset([1, 2, 3, 4, 5], "Пн–Пт")}
-						className="px-3 h-9 min-h-[36px] rounded-xl text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer inline-flex items-center"
 					>
 						Пн–Пт
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => onApplyPreset([1, 2, 3, 4, 5, 6], "Пн–Сб")}
-						className="px-3 h-9 min-h-[36px] rounded-xl text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer inline-flex items-center"
 					>
 						Пн–Сб
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => onApplyPreset([1, 2, 3, 4, 5, 6, 7], "Без выходных")}
-						className="px-3 h-9 min-h-[36px] rounded-xl text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer inline-flex items-center"
 					>
 						Все 7 дней
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -51,19 +52,16 @@ export function ClinicWorkingDaysBlock({
 				{typedWeekdayOptions.map((day) => {
 					const isActive = currentDays.includes(day.value);
 					return (
-						<button
+						<DenteButton
 							key={day.value}
 							type="button"
+							variant={isActive ? "primary" : "secondary"}
 							onClick={() => onToggleDay(day.value)}
 							aria-pressed={isActive}
-							className={`h-9 min-h-[36px] px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border inline-flex items-center justify-center ${
-								isActive
-									? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-									: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:border-[var(--line-strong)]"
-							}`}
+							className="px-3 text-xs font-bold"
 						>
 							{day.label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

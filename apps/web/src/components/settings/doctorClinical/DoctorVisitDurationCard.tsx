@@ -2,6 +2,7 @@ import { Check, Clock } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
 import { DURATION_PRESETS, useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../ui";
 
 export function DoctorVisitDurationCard() {
 	const defaultVisitDuration = useDoctorPreferencesStore((s) => s.preferences.defaultVisitDuration);
@@ -27,19 +28,18 @@ export function DoctorVisitDurationCard() {
 				{DURATION_PRESETS.map((mins) => {
 					const isSelected = defaultVisitDuration === mins;
 					return (
-						<button
+						<DenteButton
 							key={mins}
 							type="button"
+							variant={isSelected ? "primary" : "secondary"}
 							onClick={() => handleDurationSelect(mins)}
-							className={`min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer border ${
-								isSelected
-									? "bg-[var(--teal)] text-[var(--on-teal)] border-[var(--teal)] shadow-xs"
-									: "bg-[var(--paper-card)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
+							className={`min-h-[44px] sm:min-h-[34px] text-xs font-bold ${
+								isSelected ? "" : "bg-[var(--paper-card)]"
 							}`}
 						>
 							<span>{mins} мин</span>
 							{isSelected && <Check size={13} className="stroke-[3]" />}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

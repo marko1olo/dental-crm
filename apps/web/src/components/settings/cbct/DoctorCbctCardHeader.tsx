@@ -1,5 +1,6 @@
 import { RotateCcw, Scan, Sliders } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface DoctorCbctCardHeaderProps {
 	isCanonical: boolean;
@@ -41,26 +42,26 @@ export function DoctorCbctCardHeader({
 
 			<div className="flex items-center gap-2 w-full sm:w-auto">
 				{!isCanonical && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
 						onClick={onReset}
-						className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+						className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3 rounded-xl text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap"
 						title="Сбросить все параметры на канон"
 					>
 						<RotateCcw size={13} className="shrink-0" />
 						<span>Сброс на канон</span>
-					</button>
+					</DenteButton>
 				)}
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
 					onClick={onOpenTuner}
-					className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3.5 rounded-xl bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white text-xs font-bold transition-all shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+					className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3.5 rounded-xl text-xs font-bold shadow-xs gap-1.5 shrink-0 whitespace-nowrap"
 					data-testid="button-open-cbct-tuner"
 				>
 					<Sliders size={14} className="shrink-0" />
 					<span>Калибровать КЛКТ</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

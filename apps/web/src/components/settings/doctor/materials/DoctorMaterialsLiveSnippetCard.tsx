@@ -1,5 +1,6 @@
 import { Copy, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 interface DoctorMaterialsLiveSnippetCardProps {
 	liveSoapSnippet: string;
@@ -17,15 +18,17 @@ export function DoctorMaterialsLiveSnippetCard({
 					<Sparkles size={14} className="text-teal-600" />
 					<span>Автоматический фрагмент протокола для медкарты с вашими материалами</span>
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onCopy}
-					className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
+					className="text-teal-700 dark:text-teal-300 hover:underline h-auto min-h-0 p-0"
 					title="Скопировать готовый текст для медкарты"
 				>
 					<Copy size={12} />
 					<span>Копировать</span>
-				</button>
+				</DenteButton>
 			</div>
 			<p className="text-xs text-[var(--muted)] m-0 leading-relaxed font-mono p-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] select-all">
 				{liveSoapSnippet}

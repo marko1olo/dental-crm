@@ -1,5 +1,6 @@
 import React from "react";
 import { X } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 interface ClinicChairEditModalHeaderProps {
 	color: string;
@@ -21,14 +22,16 @@ export const ClinicChairEditModalHeader: React.FC<ClinicChairEditModalHeaderProp
 					Параметры кресла
 				</h3>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
-				className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer"
+				className="p-1.5 text-[var(--muted)] hover:text-[var(--ink)]"
 				aria-label="Закрыть"
 			>
 				<X size={18} />
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

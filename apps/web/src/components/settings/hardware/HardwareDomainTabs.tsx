@@ -1,5 +1,6 @@
 import React from "react";
 import { Barcode, Mic, Printer, Scan, Tag } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export type HardwareDomainTab = "imaging" | "kkt" | "scanners" | "labels" | "audio";
 
@@ -24,9 +25,11 @@ export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDoma
 			aria-label="Разделы аппаратного обеспечения"
 		>
 			{tabs.map((tab) => (
-				<button
+				<DenteButton
 					key={tab.id}
 					type="button"
+					variant={activeDomain === tab.id ? "primary" : "secondary"}
+					size="sm"
 					role="tab"
 					aria-selected={activeDomain === tab.id}
 					className={`hw-studio-category-tab ${activeDomain === tab.id ? "active" : ""}`}
@@ -35,7 +38,7 @@ export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDoma
 				>
 					{tab.icon}
 					<span>{tab.label}</span>
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

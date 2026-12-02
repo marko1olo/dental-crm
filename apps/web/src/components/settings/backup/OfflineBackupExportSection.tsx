@@ -8,6 +8,7 @@ import {
 	HardDrive,
 } from "lucide-react";
 import type { ExportBackupResult } from "../../../services/offline/offlineBackupService";
+import { DenteButton } from "../../ui";
 
 export interface OfflineBackupExportSectionProps {
 	readonly exportPassphrase: string;
@@ -129,26 +130,12 @@ export const OfflineBackupExportSection: React.FC<
 								boxSizing: "border-box",
 							}}
 						/>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setShowExportPassphrase(!showExportPassphrase)}
-							style={{
-								position: "absolute",
-								right: "2px",
-								top: "50%",
-								transform: "translateY(-50%)",
-								minHeight: "34px",
-								minWidth: "34px",
-								padding: "6px",
-								borderRadius: "6px",
-								border: "none",
-								background: "transparent",
-								color: "var(--muted)",
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								cursor: "pointer",
-							}}
+							className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] px-1.5 text-[var(--muted)]"
 							aria-label={
 								showExportPassphrase
 									? "Скрыть пароль защиты"
@@ -156,7 +143,7 @@ export const OfflineBackupExportSection: React.FC<
 							}
 						>
 							{showExportPassphrase ? <EyeOff size={16} /> : <Eye size={16} />}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -167,7 +154,7 @@ export const OfflineBackupExportSection: React.FC<
 							fontSize: "12px",
 							fontWeight: "600",
 							marginBottom: "4px",
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 						}}
 					>
 						Заметка / метка смены архива
@@ -199,62 +186,31 @@ export const OfflineBackupExportSection: React.FC<
 						alignItems: "center",
 					}}
 				>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						clinicalAutonomy={false}
 						onClick={() => handleExport(false)}
 						disabled={isExporting}
 						data-testid="btn-create-backup"
-						style={{
-							minHeight: "38px",
-							padding: "0 16px",
-							borderRadius: "8px",
-							background: "var(--teal)",
-							color: "var(--on-teal, #ffffff)",
-							border: "none",
-							fontWeight: "600",
-							fontSize: "12.5px",
-							cursor: isExporting ? "not-allowed" : "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: "6px",
-							boxSizing: "border-box",
-							whiteSpace: "nowrap",
-						}}
-						className="touch-manipulation"
+						className="touch-manipulation whitespace-nowrap"
 					>
 						<Download size={15} />
 						<span>
 							{isExporting ? "Создание архива..." : "Создать резервную копию"}
 						</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => handleExport(true)}
 						disabled={isExporting}
-						style={{
-							minHeight: "38px",
-							padding: "0 14px",
-							borderRadius: "8px",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							border: "1px solid var(--line)",
-							fontWeight: "600",
-							fontSize: "12.5px",
-							cursor: isExporting ? "not-allowed" : "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: "6px",
-							boxSizing: "border-box",
-							whiteSpace: "nowrap",
-						}}
-						className="secondary-button touch-manipulation"
+						className="touch-manipulation whitespace-nowrap"
 					>
 						<HardDrive size={14} />
 						<span>Сохранить на диск / USB (.dente)</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

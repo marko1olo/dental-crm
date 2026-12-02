@@ -7,6 +7,7 @@
 
 import { CheckCircle2, Info, Scale } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../../ui";
 import {
 	type CanonicalTaxationSystem,
 	TAXATION_SYSTEMS,
@@ -42,29 +43,20 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 				{TAXATION_SYSTEMS.map((system) => {
 					const isSelected = activeTaxation === system.id;
 					return (
-						<button
+						<DenteButton
 							key={system.id}
 							type="button"
-							style={{
-								padding: "12px 14px",
-								borderRadius: "10px",
-								border: isSelected
-									? "1.5px solid var(--teal)"
-									: "1px solid var(--line)",
-								background: isSelected
-									? "rgba(13, 148, 136, 0.08)"
-									: "var(--paper-strong)",
-							}}
+							variant="secondary"
 							data-testid={`btn-taxation-${system.id}`}
 							aria-pressed={isSelected}
 							onClick={() => onSelectTaxation(system.id)}
-							className={`text-left transition-all cursor-pointer flex flex-col justify-between min-h-[88px] ${
+							className={`h-auto py-3 px-3.5 rounded-[10px] text-left flex-col items-stretch justify-between min-h-[88px] whitespace-normal ${
 								isSelected
-									? "ring-1 ring-[var(--teal)] text-[var(--ink)]"
-									: "hover:border-[var(--ink)]/30 text-[var(--muted)]"
+									? "border-[var(--teal)] bg-[rgba(13,148,136,0.08)] ring-1 ring-[var(--teal)] text-[var(--ink)]"
+									: "bg-[var(--paper-strong)] hover:border-[var(--ink)]/30 text-[var(--muted)]"
 							}`}
 						>
-							<div>
+							<div className="w-full">
 								<div className="flex items-center justify-between gap-1.5">
 									<span className="font-bold text-xs text-[var(--ink)]">
 										{system.shortName}
@@ -78,16 +70,16 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 										<span className="w-3.5 h-3.5 rounded-full border border-[var(--line)] shrink-0" />
 									)}
 								</div>
-								<span className="text-[11px] text-[var(--muted)] block mt-1 leading-snug">
+								<span className="text-[11px] text-[var(--muted)] block mt-1 leading-snug font-normal">
 									{system.rateDescription}
 								</span>
 							</div>
-							<div className="mt-2 pt-1.5 border-t border-[var(--line)]">
+							<div className="mt-2 pt-1.5 border-t border-[var(--line)] w-full">
 								<span className="text-[11px] font-medium text-[var(--ink)] block">
 									{system.vatRule}
 								</span>
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

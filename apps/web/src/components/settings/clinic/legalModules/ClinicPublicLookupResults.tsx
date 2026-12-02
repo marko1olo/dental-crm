@@ -1,5 +1,6 @@
 import React from "react";
 import type { ClinicPublicLookupResponse, ClinicPublicLookupSuggestion } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 import type { ClinicLegalProfile } from "./clinicLegalTypes";
 
 interface ClinicPublicLookupResultsProps {
@@ -40,13 +41,14 @@ export const ClinicPublicLookupResults: React.FC<ClinicPublicLookupResultsProps>
 									.map(([k, v]) => `${clinicPublicLookupFieldLabels[k] ?? k}: ${String(v).trim()}`)
 									.join(" · ")}
 							</p>
-							<button
-								className="secondary-button button-sm text-xs h-7 px-2.5 rounded-lg"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								type="button"
 								onClick={() => applyClinicLookupSuggestion(suggestion.fields)}
 							>
 								Подставить в профиль
-							</button>
+							</DenteButton>
 						</article>
 					))}
 				</div>

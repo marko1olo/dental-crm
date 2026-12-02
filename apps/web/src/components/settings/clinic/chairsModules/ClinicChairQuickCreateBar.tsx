@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { TextInputChangeEvent } from "./clinicChairsTypes";
 
 interface ClinicChairQuickCreateBarProps {
@@ -44,69 +45,75 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 					onChange={(e: TextInputChangeEvent) => setNewChairName?.(e.target.value)}
 					className="flex-1 h-9 min-h-[36px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
 				/>
-				<button
+				<DenteButton
 					aria-label="Добавить кресло или кабинет"
-					className="icon-button h-9 min-h-[36px] w-9 min-w-[36px] flex items-center justify-center rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-strong)] shadow-xs transition-colors cursor-pointer shrink-0"
-					style={{ minHeight: "44px", minWidth: "44px" }}
+					variant="primary"
+					className="icon-button w-9 min-w-[36px] px-0 shrink-0"
 					type="button"
 					onClick={() => handleAddChair()}
 				>
 					<Plus aria-hidden="true" size={18} />
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-1.5 flex-wrap">
 				<span className="text-[11px] text-[var(--ink-muted)] font-semibold">Быстрое добавление:</span>
-				<button
+				<DenteButton
 					type="button"
-					className="compact-button secondary-button h-9 min-h-[36px] px-3.5 rounded-xl border border-[var(--primary)] bg-[var(--teal-surface)] text-xs font-bold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition-all cursor-pointer inline-flex items-center gap-1.5"
+					variant="secondary"
+					className="compact-button secondary-button border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
 					onClick={() => handleAddChair(`Кресло / Кабинет ${typedChairsCount + 1}`)}
 				>
 					<Plus size={14} />
-					<span>+ Кресло / Кабинет {typedChairsCount + 1}</span>
-				</button>
-				<button
+					<span>Кресло / Кабинет {typedChairsCount + 1}</span>
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="compact-button secondary-button h-9 min-h-[36px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer inline-flex items-center"
+					variant="secondary"
+					className="compact-button secondary-button"
 					onClick={() => setPreset(`Кабинет №${typedChairsCount + 1} (Хирургия)`, true, true, true)}
 				>
-					+ Хирургия (RVG + Микроскоп)
-				</button>
-				<button
+					+ Хирургия (RVG и Микроскоп)
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="compact-button secondary-button h-9 min-h-[36px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer inline-flex items-center"
+					variant="secondary"
+					className="compact-button secondary-button"
 					onClick={() => setPreset("Кабинет гигиены и профосмотра", false, false, false)}
 				>
 					+ Гигиена
-				</button>
+				</DenteButton>
 			</div>
 
 			<div role="toolbar" className="role-picker equipment-picker flex items-center gap-1.5" aria-label="Оборудование кресла">
 				<span className="text-[11px] text-[var(--ink-muted)] font-semibold mr-1">Оснащение:</span>
-				<button
-					className={`h-9 min-h-[36px] px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all inline-flex items-center ${newChairHasXraySensor ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"}`}
+				<DenteButton
+					variant={newChairHasXraySensor ? "primary" : "secondary"}
+					className="px-3 text-xs font-semibold"
 					type="button"
 					aria-pressed={newChairHasXraySensor}
 					onClick={() => setNewChairHasXraySensor((v: boolean) => !v)}
 				>
 					RVG визиограф
-				</button>
-				<button
-					className={`h-9 min-h-[36px] px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all inline-flex items-center ${newChairHasMicroscope ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"}`}
+				</DenteButton>
+				<DenteButton
+					variant={newChairHasMicroscope ? "primary" : "secondary"}
+					className="px-3 text-xs font-semibold"
 					type="button"
 					aria-pressed={newChairHasMicroscope}
 					onClick={() => setNewChairHasMicroscope((v: boolean) => !v)}
 				>
 					Микроскоп
-				</button>
-				<button
-					className={`h-9 min-h-[36px] px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all inline-flex items-center ${newChairHasSurgeryKit ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"}`}
+				</DenteButton>
+				<DenteButton
+					variant={newChairHasSurgeryKit ? "primary" : "secondary"}
+					className="px-3 text-xs font-semibold"
 					type="button"
 					aria-pressed={newChairHasSurgeryKit}
 					onClick={() => setNewChairHasSurgeryKit((v: boolean) => !v)}
 				>
 					Хирургия
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

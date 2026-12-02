@@ -1,5 +1,6 @@
 import { Volume2, VolumeX } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface DoctorSoundAlertsCardProps {
 	soundNotificationsMuted?: boolean | undefined;
@@ -36,11 +37,13 @@ export function DoctorSoundAlertsCard({
 						</span>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onToggleSoundMuted?.(!soundNotificationsMuted)}
-					className={`w-9 h-5 rounded-full transition-colors relative shrink-0 cursor-pointer ${
-						!soundNotificationsMuted ? "bg-[var(--teal)]" : "bg-[var(--line-strong)]"
+					className={`w-9 h-5 min-h-0 p-0 rounded-full relative shrink-0 ${
+						!soundNotificationsMuted ? "bg-[var(--teal)] hover:bg-[var(--teal)]" : "bg-[var(--line-strong)] hover:bg-[var(--line-strong)]"
 					}`}
 					aria-pressed={!soundNotificationsMuted}
 					aria-label="Переключить звуковые оповещения"
@@ -50,28 +53,30 @@ export function DoctorSoundAlertsCard({
 							!soundNotificationsMuted ? "translate-x-4" : "translate-x-0"
 						}`}
 					/>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex gap-2 flex-wrap pt-1">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onTestOnlineBookingSound}
 					disabled={soundNotificationsMuted}
-					className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-card)] hover:border-[var(--line-strong)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
 				>
 					<Volume2 size={13} />
-					<span>Проверить: Онлайн-запись (440→660 Гц)</span>
-				</button>
-				<button
+					<span>Проверить: Онлайн-запись (440–660 Гц)</span>
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onTestSlotEndSound}
 					disabled={soundNotificationsMuted}
-					className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-card)] hover:border-[var(--line-strong)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
 				>
 					<Volume2 size={13} />
-					<span>Проверить: 5 мин до конца приёма (880→660 Гц)</span>
-				</button>
+					<span>Проверить: 5 мин до конца приёма (880–660 Гц)</span>
+				</DenteButton>
 			</div>
 		</div>
 	);

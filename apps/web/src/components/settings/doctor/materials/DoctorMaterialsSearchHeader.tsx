@@ -1,5 +1,6 @@
 import { Activity, Search, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 interface DoctorMaterialsSearchHeaderProps {
 	searchQuery: string;
@@ -31,15 +32,17 @@ export function DoctorMaterialsSearchHeader({
 					className="dente-search-input"
 				/>
 				{searchQuery && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSearchChange("")}
-						className="dente-search-clear"
+						className="dente-search-clear px-1.5 h-7 min-h-0"
 						title="Очистить поиск"
 						aria-label="Очистить поиск"
 					>
 						<X size={13} />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

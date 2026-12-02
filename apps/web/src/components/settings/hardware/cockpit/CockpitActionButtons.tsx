@@ -1,5 +1,6 @@
 import React from "react";
 import { HardDrive, PhoneCall, Printer, QrCode, RefreshCw } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 interface Props {
 	kktLoading: boolean;
@@ -27,8 +28,10 @@ export const CockpitActionButtons: React.FC<Props> = ({
 }) => {
 	return (
 		<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				className="hw-btn-compact"
 				onClick={onTestKkt}
 				title="Проверить связь с кассовым аппаратом по локальной сети"
@@ -37,10 +40,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				<RefreshCw size={13} className={kktLoading ? "animate-spin" : ""} />
 				<Printer size={13} />
 				<span>Тест связи с ККТ</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				className="hw-btn-compact"
 				onClick={onTestHotFolder}
 				title="Тестовый опрос папки снимков: Проверить доступность папки автозахвата"
@@ -49,10 +54,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				<RefreshCw size={13} className={hotFolderLoading ? "animate-spin" : ""} />
 				<HardDrive size={13} />
 				<span>Тест папки автозахвата</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				className="hw-btn-compact"
 				onClick={onTestTelephony}
 				title="Проверить сетевой пинг и регистрацию SIP-транка АТС"
@@ -61,10 +68,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				<RefreshCw size={13} className={telephonyLoading ? "animate-spin" : ""} />
 				<PhoneCall size={13} />
 				<span>Проверка пинга АТС</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				className="hw-btn-compact"
 				onClick={onTestPrint}
 				title="Отправить тестовую страницу на принтер (TCP 9100 / ESC/POS)"
@@ -73,10 +82,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				<RefreshCw size={13} className={testPrintLoading ? "animate-spin" : ""} />
 				<Printer size={13} />
 				<span>Тест печати (9100)</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				className="hw-btn-compact"
 				onClick={onOpenLanQr}
 				title="Подключить планшет врача или медсестры по локальной сети через PIN-код или QR"
@@ -84,7 +95,7 @@ export const CockpitActionButtons: React.FC<Props> = ({
 			>
 				<QrCode size={13} />
 				<span>LAN планшет (PIN/QR)</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

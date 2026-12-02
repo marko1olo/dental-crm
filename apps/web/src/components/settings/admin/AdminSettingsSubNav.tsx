@@ -1,5 +1,6 @@
 import type React from "react";
 import { ADMIN_TABS, type AdminSubTab } from "./AdminSettingsTypes";
+import { DenteButton } from "../../ui";
 
 interface AdminSettingsSubNavProps {
 	readonly activeSubTab: AdminSubTab;
@@ -20,19 +21,20 @@ export const AdminSettingsSubNav: React.FC<AdminSettingsSubNavProps> = ({
 				const Icon = tab.icon;
 				const isSelected = activeSubTab === tab.id;
 				return (
-					<button
+					<DenteButton
 						key={tab.id}
-						type="button"
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={isSelected}
 						onClick={() => onTabChange(tab.id)}
 						title={tab.description}
-						className={`settings-subnav-btn ${isSelected ? "active" : ""}`}
+						className={`settings-subnav-btn h-auto min-h-0 ${isSelected ? "active" : ""}`}
 						data-testid={`admin-tab-${tab.id}`}
 					>
 						<Icon size={14} className="shrink-0" />
 						<span className="whitespace-nowrap">{tab.label}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

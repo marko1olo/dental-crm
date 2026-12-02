@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, ExternalLink } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { CLINICAL_LICENSE_ACTIVITIES } from "./clinicLegalTypes";
 
 interface ClinicLicenseActivitiesGridProps {
@@ -31,17 +32,16 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 				{CLINICAL_LICENSE_ACTIVITIES.map((act) => {
 					const isChecked = activeActivities.includes(act.id);
 					return (
-						<button
+						<DenteButton
 							key={act.id}
 							type="button"
+							variant="secondary"
 							onClick={() => toggleActivity(act.id)}
-							style={{
-								border: isChecked ? "1px solid var(--teal)" : "1px solid var(--line)",
-								background: isChecked ? "rgba(13, 148, 136, 0.08)" : "var(--paper-soft)",
-								padding: "8px 12px",
-								borderRadius: "8px",
-							}}
-							className="text-left text-xs font-medium flex items-center justify-between transition-colors cursor-pointer text-[var(--ink)]"
+							className={`h-auto py-2 px-3 text-left text-xs font-medium justify-between w-full ${
+								isChecked
+									? "border-[var(--teal)] bg-[rgba(13,148,136,0.08)] text-[var(--ink)]"
+									: "bg-[var(--paper-soft)] text-[var(--ink)]"
+							}`}
 						>
 							<span>{act.label}</span>
 							{isChecked && (
@@ -51,7 +51,7 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 									aria-hidden="true"
 								/>
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

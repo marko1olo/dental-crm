@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { DOCTOR_TABS, type DoctorSubTab } from "../doctorSettingsTabs";
 
 interface DoctorSettingsSubNavProps {
@@ -20,9 +21,11 @@ export const DoctorSettingsSubNav: React.FC<DoctorSettingsSubNavProps> = ({
 				const Icon = tab.icon;
 				const isSelected = activeSubTab === tab.id;
 				return (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant={isSelected ? "secondary" : "ghost"}
+						size="sm"
 						role="tab"
 						aria-selected={isSelected}
 						onClick={() => onTabChange(tab.id)}
@@ -32,7 +35,7 @@ export const DoctorSettingsSubNav: React.FC<DoctorSettingsSubNavProps> = ({
 					>
 						<Icon size={14} className="shrink-0" />
 						<span className="whitespace-nowrap">{tab.label}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

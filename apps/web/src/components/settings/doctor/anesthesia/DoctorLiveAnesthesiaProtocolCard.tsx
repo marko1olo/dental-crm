@@ -1,5 +1,6 @@
 import { Copy, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 interface DoctorLiveAnesthesiaProtocolCardProps {
 	liveAnesthesiaNote: string;
@@ -19,15 +20,17 @@ export function DoctorLiveAnesthesiaProtocolCard({
 						Фрагмент протокола анестезии для медицинской карты (готовый текст)
 					</span>
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onCopy}
-					className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:underline inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+					className="text-teal-700 dark:text-teal-300 hover:underline p-0 h-auto min-h-0"
 					title="Скопировать готовый текст для медицинской карты"
 				>
 					<Copy size={13} />
 					<span>Копировать в карту</span>
-				</button>
+				</DenteButton>
 			</div>
 			<p className="text-xs text-[var(--ink)] m-0 leading-relaxed font-mono p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] select-all">
 				{liveAnesthesiaNote}

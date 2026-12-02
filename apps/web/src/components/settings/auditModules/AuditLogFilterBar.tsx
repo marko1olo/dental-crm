@@ -9,6 +9,7 @@
 
 import React from "react";
 import { Search, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface StaffAuditRow {
 	id: string;
@@ -289,14 +290,15 @@ export function AuditLogFilterBar({
 					className="dente-search-input"
 				/>
 				{searchQuery && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onSearchQueryChange("")}
-						className="dente-search-clear"
+						className="dente-search-clear h-auto min-h-0 px-1"
 						aria-label="Очистить поиск"
 					>
-						<X size={13} />
-					</button>
+						<X size={13} className="shrink-0" />
+					</DenteButton>
 				)}
 			</div>
 
@@ -333,15 +335,16 @@ export function AuditLogFilterBar({
 
 			<div className="dente-filter-chips">
 				{AUDIT_CATEGORY_FILTERS.map((cat) => (
-					<button
+					<DenteButton
 						key={cat.key}
-						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onActionCategoryChange(cat.key)}
-						className={`dente-filter-chip min-h-[32px] ${actionCategory === cat.key ? "active" : ""}`}
+						className={`dente-filter-chip min-h-[32px] h-auto ${actionCategory === cat.key ? "active" : ""}`}
 						data-active={actionCategory === cat.key}
 					>
 						{cat.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

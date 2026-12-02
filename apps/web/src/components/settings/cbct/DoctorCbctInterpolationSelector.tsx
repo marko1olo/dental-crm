@@ -4,6 +4,7 @@ import {
 	CBCT_INTERPOLATION_METHODS,
 	type CbctInterpolationMethod,
 } from "../../radiology/cbctLutMath";
+import { DenteButton } from "../../ui";
 
 interface DoctorCbctInterpolationSelectorProps {
 	activeInterpolation: CbctInterpolationMethod;
@@ -47,13 +48,13 @@ export function DoctorCbctInterpolationSelector({
 				{CBCT_INTERPOLATION_METHODS.map((method) => {
 					const isSelected = activeInterpolation === method.id;
 					return (
-						<button
+						<DenteButton
 							key={method.id}
-							type="button"
+							variant={isSelected ? "primary" : "ghost"}
 							onClick={() => onSelect(method.id)}
-							className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-0.5 ${
+							className={`h-auto min-h-0 px-3 py-2 rounded-lg text-xs font-semibold flex-col items-center justify-center text-center gap-0.5 ${
 								isSelected
-									? "bg-[var(--teal)] text-white shadow-xs"
+									? "shadow-xs"
 									: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 							}`}
 							data-testid={`cbct-interp-btn-${method.id}`}
@@ -73,7 +74,7 @@ export function DoctorCbctInterpolationSelector({
 										? "Шумоподавление • Импланты"
 										: "Базовый • 120+ FPS"}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

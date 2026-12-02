@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { ClinicProfileDraft, UpdateClinicProfileDraftFn } from "./clinicLegalTypes";
 
 interface ClinicInnSearchBlockProps {
@@ -37,18 +38,22 @@ export const ClinicInnSearchBlock: React.FC<ClinicInnSearchBlockProps> = ({
 						data-testid="input-quick-search-inn"
 					/>
 					{clinicProfileDraft.inn && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => updateClinicProfileDraft("inn", "")}
-							className="dente-search-clear"
+							className="dente-search-clear px-1.5"
 							aria-label="Очистить ИНН"
 						>
 							<X size={13} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 				<div className="dente-segmented-bar shrink-0">
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className="dente-segmented-item active"
 						type="button"
 						onClick={() => void lookupClinicPublicProfile()}
@@ -56,8 +61,8 @@ export const ClinicInnSearchBlock: React.FC<ClinicInnSearchBlockProps> = ({
 						data-testid="btn-lookup-clinic-profile"
 					>
 						<Search aria-hidden="true" size={14} />
-						<span>{isClinicPublicLookupLoading ? "Ищу в ЕГРЮЛ..." : "Найти в ЕГРЮЛ / DaData"}</span>
-					</button>
+						<span>{isClinicPublicLookupLoading ? "Ищу в ЕГРЮЛ..." : "Найти в ЕГРЮЛ"}</span>
+					</DenteButton>
 				</div>
 			</div>
 

@@ -1,6 +1,7 @@
 import React from "react";
 import type { AuditEvent } from "@dental/shared";
 import { Eye, FileText, LogOut, ShieldCheck, Upload, UserCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface SecurityAuditDataPanelProps {
 	auditEvents: AuditEvent[];
@@ -22,17 +23,16 @@ export function SecurityAuditDataPanel({
 						Криптографический реестр обращений: входы сотрудников, открытие медицинских карт, выгрузка данных и отзыв сессий.
 					</p>
 				</div>
-				<div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-					<button
-						className="secondary-button"
-						type="button"
+				<div className="flex items-center gap-2">
+					<DenteButton
+						variant="secondary"
+						className="secondary-button gap-1.5"
 						onClick={onOpenAuditTrailModal}
-						style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem" }}
 						data-testid="open-152fz-audit-modal-btn"
 					>
-						<FileText size={16} aria-hidden="true" />
+						<FileText size={16} className="shrink-0" aria-hidden="true" />
 						<span>Журнал безопасности данных</span>
-					</button>
+					</DenteButton>
 					<ShieldCheck aria-hidden="true" />
 				</div>
 			</div>

@@ -7,6 +7,7 @@ import {
 	UploadCloud,
 } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 
 export interface WizardVerifyStageProps {
 	readonly step: 2 | 3;
@@ -81,48 +82,23 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 				</div>
 
 				<div style={{ display: "flex", justifyContent: "space-between" }}>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onBack}
-						style={{
-							minHeight: "36px",
-							padding: "0 14px",
-							borderRadius: "8px",
-							background: "var(--paper-soft)",
-							border: "1px solid var(--line)",
-							color: "var(--ink)",
-							fontSize: "12.5px",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "6px",
-						}}
 					>
 						<ArrowLeft size={14} />
 						<span>Назад</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={onNext}
-						style={{
-							minHeight: "36px",
-							padding: "0 18px",
-							borderRadius: "8px",
-							background: "var(--teal)",
-							color: "#ffffff",
-							border: "none",
-							fontWeight: 600,
-							fontSize: "13px",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "6px",
-						}}
 					>
 						<span>Далее: Защита транзакций</span>
 						<ArrowRight size={15} />
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		);
@@ -192,51 +168,27 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 			</div>
 
 			<div style={{ display: "flex", justifyContent: "space-between" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onBack}
 					disabled={isExecuting}
-					style={{
-						minHeight: "36px",
-						padding: "0 14px",
-						borderRadius: "8px",
-						background: "var(--paper-soft)",
-						border: "1px solid var(--line)",
-						color: "var(--ink)",
-						fontSize: "12.5px",
-						cursor: "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "6px",
-					}}
 				>
 					<ArrowLeft size={14} />
 					<span>Назад</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					clinicalAutonomy={false}
 					onClick={onExecuteRestore}
 					disabled={isExecuting}
-					style={{
-						minHeight: "38px",
-						padding: "0 20px",
-						borderRadius: "8px",
-						background: "var(--teal)",
-						color: "#ffffff",
-						border: "none",
-						fontWeight: 600,
-						fontSize: "13px",
-						cursor: isExecuting ? "not-allowed" : "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "8px",
-					}}
 					data-testid="confirm-execute-restore-btn"
 				>
 					<UploadCloud size={16} />
 					<span>{isExecuting ? "Применение архива..." : "Применить восстановление"}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

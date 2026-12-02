@@ -5,6 +5,7 @@ import {
 	type DentalNeedleOption,
 	type DentalNeedleType,
 } from "../../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../../ui";
 
 interface DoctorNeedleSelectorProps {
 	selectedNeedleKey: DentalNeedleType;
@@ -31,11 +32,12 @@ export function DoctorNeedleSelector({
 				{DENTAL_NEEDLE_OPTIONS.map((needle: DentalNeedleOption) => {
 					const isSelected = selectedNeedleKey === needle.key;
 					return (
-						<button
+						<DenteButton
 							key={needle.key}
 							type="button"
+							variant="secondary"
 							onClick={() => onSelectNeedle(needle.key)}
-							className={`p-3 rounded-xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[96px] ${
+							className={`h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between gap-2 min-h-[96px] whitespace-normal ${
 								isSelected
 									? "bg-[var(--paper)] border-teal-600 shadow-xs ring-2 ring-teal-500/40"
 									: "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
@@ -47,7 +49,7 @@ export function DoctorNeedleSelector({
 									<span className="text-xs font-bold text-[var(--ink)] leading-snug block">
 										{needle.title}
 									</span>
-									<span className="text-[10px] text-[var(--muted)] block mt-0.5">
+									<span className="text-[10px] text-[var(--muted)] font-normal block mt-0.5">
 										{needle.manufacturer}
 									</span>
 								</div>
@@ -59,16 +61,16 @@ export function DoctorNeedleSelector({
 									<span className="w-5 h-5 rounded-full border border-[var(--line)] shrink-0" />
 								)}
 							</div>
-							<p className="text-[11px] text-[var(--muted)] m-0 line-clamp-2 leading-relaxed">
+							<p className="text-[11px] text-[var(--muted)] font-normal m-0 line-clamp-2 leading-relaxed w-full">
 								{needle.description}
 							</p>
-							<div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[var(--line)]/50 text-[10px]">
+							<div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[var(--line)]/50 text-[10px] w-full">
 								<span className="font-mono font-bold text-teal-700 dark:text-teal-300">
 									{needle.gauge} • {needle.length}
 								</span>
 								<span className="font-medium text-[var(--muted)]">{needle.badge}</span>
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

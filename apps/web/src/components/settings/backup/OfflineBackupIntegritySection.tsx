@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import type { OfflineCacheIntegrityReport } from "../../../services/offline/offlineIntegrityService";
+import { DenteButton } from "../../ui";
 
 export interface OfflineBackupIntegritySectionProps {
 	readonly runIntegrityCheck: (
@@ -77,53 +78,27 @@ export const OfflineBackupIntegritySection: React.FC<
 					</div>
 				</div>
 
-				<div style={{ display: "flex", gap: "10px" }}>
-					<button
-						type="button"
+				<div className="flex gap-2.5">
+					<DenteButton
+						variant="secondary"
 						onClick={() => runIntegrityCheck(false)}
 						disabled={isCheckingIntegrity}
-						style={{
-							minHeight: "40px",
-							padding: "0 16px",
-							borderRadius: "8px",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							border: "1px solid var(--line)",
-							fontWeight: "500",
-							fontSize: "13px",
-							cursor: isCheckingIntegrity ? "not-allowed" : "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: "6px",
-						}}
+						className="min-h-[40px] px-4 text-xs font-medium gap-1.5"
 					>
-						<RefreshCw size={16} />
-						{isCheckingIntegrity ? "Проверка..." : "Проверить целостность"}
-					</button>
+						<RefreshCw size={16} className="shrink-0" />
+						<span>{isCheckingIntegrity ? "Проверка..." : "Проверить целостность"}</span>
+					</DenteButton>
 
 					{integrityReport && !integrityReport.healthy && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
 							onClick={() => runIntegrityCheck(true)}
 							disabled={isCheckingIntegrity}
-							style={{
-								minHeight: "40px",
-								padding: "0 16px",
-								borderRadius: "8px",
-								background: "var(--warn-fg)",
-								color: "var(--on-teal, #ffffff)",
-								border: "none",
-								fontWeight: "600",
-								fontSize: "13px",
-								cursor: isCheckingIntegrity ? "not-allowed" : "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "6px",
-							}}
+							className="min-h-[40px] px-4 text-xs font-semibold bg-[var(--warn-fg)] text-white border-transparent gap-1.5"
 						>
-							<ShieldAlert size={16} />
-							Автовосстановление базы
-						</button>
+							<ShieldAlert size={16} className="shrink-0" />
+							<span>Автовосстановление базы</span>
+						</DenteButton>
 					)}
 				</div>
 			</div>

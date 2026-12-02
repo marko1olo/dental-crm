@@ -8,8 +8,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StaffActionAuditEntry } from "@dental/shared";
 import { History, RefreshCw } from "lucide-react";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import clientLogger from "../../../services/logging/clientLogger";
+import { DenteButton } from "../../ui";
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -68,7 +69,7 @@ export function StaffActionJournalSection(): React.JSX.Element {
 		abortControllerRef.current = controller;
 		setIsLoading(true);
 		try {
-			const headers = denteAdminSecretRequestHeaders({ "Content-Type": "application/json" });
+			const headers = denteClinicalReadHeaders({ "Content-Type": "application/json" });
 			const response = await fetch("/api/audit/logs?limit=100", {
 				headers,
 				signal: controller.signal,
@@ -203,29 +204,21 @@ export function StaffActionJournalSection(): React.JSX.Element {
 					</p>
 				</div>
 
-				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<button
-						type="button"
+				<div className="flex items-center gap-2">
+					<DenteButton
+						variant="secondary"
 						onClick={() => void loadJournal()}
 						disabled={isLoading}
-						className="secondary-button"
-						style={{
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "6px",
-							fontSize: "12px",
-							padding: "6px 12px",
-							minHeight: "44px",
-						}}
+						className="secondary-button gap-1.5 text-xs min-h-[44px] sm:min-h-0"
 						aria-label="Обновить журнал действий"
 					>
 						<RefreshCw
 							size={14}
-							className={isLoading ? "animate-spin" : ""}
+							className={`shrink-0 ${isLoading ? "animate-spin" : ""}`}
 							aria-hidden="true"
 						/>
 						<span>{isLoading ? "Загрузка…" : "Обновить"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

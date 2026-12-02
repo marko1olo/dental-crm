@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 interface ClinicWorkingHoursBlockProps {
 	start: string;
@@ -23,27 +24,27 @@ export function ClinicWorkingHoursBlock({
 				</span>
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<span className="text-[11px] text-[var(--ink-muted)]">Быстрый выбор:</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => onApplyPreset("08:00", "20:00", "08:00–20:00")}
-						className="px-3 h-9 min-h-[36px] rounded-xl text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer inline-flex items-center"
 					>
 						08:00–20:00
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => onApplyPreset("08:00", "21:00", "08:00–21:00")}
-						className="px-3 h-9 min-h-[36px] rounded-xl text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer inline-flex items-center"
 					>
 						08:00–21:00
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => onApplyPreset("09:00", "21:00", "09:00–21:00")}
-						className="px-3 h-9 min-h-[36px] rounded-xl text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer inline-flex items-center"
 					>
 						09:00–21:00
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

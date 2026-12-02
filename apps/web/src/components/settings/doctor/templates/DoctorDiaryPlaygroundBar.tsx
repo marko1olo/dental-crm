@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 import { STATUTORY_DIARY_TEMPLATES } from "../diaryTemplateTags";
 
 interface DoctorDiaryPlaygroundBarProps {
@@ -28,18 +29,16 @@ export function DoctorDiaryPlaygroundBar({
 				</label>
 				<div className="flex items-center gap-1.5">
 					{PRESET_TEETH.map((t) => (
-						<button
+						<DenteButton
 							key={t}
 							type="button"
+							size="sm"
+							variant={testTooth === t ? "primary" : "secondary"}
 							onClick={() => onToothChange(t)}
-							className={`flex-1 py-1 rounded text-xs font-bold border transition-all cursor-pointer ${
-								testTooth === t
-									? "bg-teal-600 text-white border-teal-600 shadow-2xs"
-									: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]"
-							}`}
+							className="flex-1 font-bold"
 						>
 							{t}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

@@ -4,6 +4,7 @@ import { PanelLoadFailure } from "../PanelLoadFailure";
 import { AI_RECOGNITION_JOBS_SUBJECT } from "./ai/aiRecognitionJobsConstants";
 import { AiRecognitionJobsTable } from "./ai/AiRecognitionJobsTable";
 import { useAiRecognitionJobs } from "./ai/useAiRecognitionJobs";
+import { DenteButton } from "../ui";
 
 export const AiRecognitionJobsPanel: React.FC = () => {
 	const {
@@ -23,17 +24,17 @@ export const AiRecognitionJobsPanel: React.FC = () => {
 					<h3>История AI-задач</h3>
 					<p>Все задания распознавания этой клиники. Нажмите строку, чтобы вернуть результат в лабораторию.</p>
 				</div>
-				<button
-					type="button"
-					className="secondary-button btn--sm"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="secondary-button btn--sm ml-auto gap-1.5 min-h-[44px] sm:min-h-0"
 					data-testid="ai-recognition-jobs-refresh"
 					onClick={() => void fetchJobs()}
 					disabled={loadState.phase === "loading"}
-					style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: "6px", minHeight: 44, minWidth: 44 }}
 				>
-					{loadState.phase === "loading" ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
-					Обновить
-				</button>
+					{loadState.phase === "loading" ? <Loader2 size={14} className="animate-spin shrink-0" aria-hidden="true" /> : <RefreshCw size={14} className="shrink-0" aria-hidden="true" />}
+					<span>Обновить</span>
+				</DenteButton>
 			</div>
 
 			{loadState.phase === "loading" && jobs.length === 0 && (

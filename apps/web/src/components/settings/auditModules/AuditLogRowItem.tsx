@@ -3,6 +3,7 @@ import { formatKopecksRu } from "@dental/shared";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { ACTION_LABELS, type StaffAuditRow } from "./AuditLogFilterBar";
 import { AuditLogRowDiffDetail } from "./AuditLogRowDiffDetail";
+import { DenteButton } from "../../ui";
 
 export interface AuditLogRowItemProps {
 	row: StaffAuditRow;
@@ -76,14 +77,15 @@ export const AuditLogRowItem: React.FC<AuditLogRowItemProps> = ({
 						{formatDateTimeRu(row.timestamp)}
 					</span>
 					{(row.oldState || row.newState || row.reason) && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => onToggleExpand(row.id)}
-							style={{ background: "none", border: "none", cursor: "pointer", display: "inline-flex", padding: "4px", color: "var(--muted, #64748b)" }}
+							className="h-7 min-h-0 w-7 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							aria-label={isExpanded ? "Свернуть детали" : "Развернуть детали"}
 						>
-							{isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-						</button>
+							{isExpanded ? <ChevronDown size={16} className="shrink-0" /> : <ChevronRight size={16} className="shrink-0" />}
+						</DenteButton>
 					)}
 				</div>
 			</div>

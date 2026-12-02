@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type { InputChangeEvent } from "./clinicChairsTypes";
 
 interface ClinicChairShiftBarProps {
@@ -25,27 +26,30 @@ export const ClinicChairShiftBar: React.FC<ClinicChairShiftBarProps> = ({
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 			<div className="flex items-center gap-1.5 flex-wrap">
 				<span className="text-[11px] text-[var(--muted)] font-semibold">Смена:</span>
-				<button
+				<DenteButton
 					type="button"
-					className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] border border-[var(--line)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer inline-flex items-center"
+					variant="secondary"
+					size="sm"
 					onClick={() => applyChairShift("08:00", "14:00", "1-я смена")}
 				>
 					08:00–14:00 (1-я)
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] border border-[var(--line)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer inline-flex items-center"
+					variant="secondary"
+					size="sm"
 					onClick={() => applyChairShift("14:00", "20:00", "2-я смена")}
 				>
 					14:00–20:00 (2-я)
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] border border-[var(--line)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer inline-flex items-center"
+					variant="secondary"
+					size="sm"
 					onClick={() => applyChairShift("08:00", "21:00", "Весь день")}
 				>
 					08:00–21:00 (День)
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2 text-xs">

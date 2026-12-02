@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, ExternalLink, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type {
 	ClinicProfileDraft,
 	UpdateClinicProfileDraftFn,
@@ -70,8 +71,9 @@ export const ClinicBrandingAndSaveBar: React.FC<ClinicBrandingAndSaveBarProps> =
 							? "Проверьте корректность реквизитов"
 							: "Изменения вступают в силу в договорах и чеках после сохранения"}
 				</span>
-				<button
-					className="h-9 min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white shadow-xs inline-flex items-center gap-2 text-[13px] font-semibold cursor-pointer transition-all"
+				<DenteButton
+					variant="primary"
+					clinicalAutonomy={false}
 					type="button"
 					data-testid="btn-save-clinic-profile"
 					onClick={() => void saveClinicProfileFromDraft()}
@@ -79,7 +81,7 @@ export const ClinicBrandingAndSaveBar: React.FC<ClinicBrandingAndSaveBarProps> =
 				>
 					<ShieldCheck aria-hidden="true" size={16} className="w-4 h-4 shrink-0" />
 					<span>{clinicProfileSaveState === "saving" ? "Сохраняю…" : "Сохранить реквизиты"}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</>
 	);

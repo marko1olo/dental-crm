@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Loader2, Receipt } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 interface TaxationCardHeaderProps {
 	ffdVersion: string;
@@ -48,12 +49,14 @@ export const TaxationCardHeader: React.FC<TaxationCardHeaderProps> = ({
 				</div>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				clinicalAutonomy={false}
 				onClick={() => void onSave()}
 				disabled={isSaving}
 				data-testid="btn-save-fiscal-settings"
-				className="h-9 min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white shadow-xs text-[13px] inline-flex items-center gap-1.5 font-semibold shrink-0 self-start sm:self-auto cursor-pointer transition-all"
+				className="shrink-0 self-start sm:self-auto"
 			>
 				{isSaving ? (
 					<Loader2 size={16} className="w-4 h-4 animate-spin shrink-0" />
@@ -61,7 +64,7 @@ export const TaxationCardHeader: React.FC<TaxationCardHeaderProps> = ({
 					<CheckCircle2 size={16} className="w-4 h-4 shrink-0" />
 				)}
 				<span>{isSaving ? "Сохранение..." : "Применить СНО и ККТ"}</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

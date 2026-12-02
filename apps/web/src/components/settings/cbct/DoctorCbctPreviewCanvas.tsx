@@ -2,6 +2,7 @@ import { Activity, Layers, Scan } from "lucide-react";
 import React from "react";
 import type { CbctVoxelVolume } from "../../radiology/cbctMprMath";
 import { CBCT_QUICK_TISSUE_PRESETS } from "./cbctPreferencesTypes";
+import { DenteButton } from "../../ui";
 
 interface DoctorCbctPreviewCanvasProps {
 	previewTab: "axial" | "pano";
@@ -27,23 +28,25 @@ export function DoctorCbctPreviewCanvas({
 	return (
 		<div className="lg:col-span-5 flex flex-col space-y-3">
 			<div className="flex items-center justify-between bg-slate-900/80 p-1 rounded-xl border border-slate-800">
-				<div className="flex items-center gap-1">
-					<button
-						type="button" onClick={() => onSelectTab("axial")}
-						className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-							previewTab === "axial" ? "bg-teal-600 text-white shadow-xs" : "text-slate-400 hover:text-slate-200"
-						}`}
+				<div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
+					<DenteButton
+						type="button"
+						size="sm"
+						variant={previewTab === "axial" ? "secondary" : "ghost"}
+						onClick={() => onSelectTab("axial")}
+						className={previewTab === "axial" ? "bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "text-[var(--ink-muted)]"}
 					>
 						<Scan size={13} /> <span>Аксиальный срез</span>
-					</button>
-					<button
-						type="button" onClick={() => onSelectTab("pano")}
-						className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-							previewTab === "pano" ? "bg-teal-600 text-white shadow-xs" : "text-slate-400 hover:text-slate-200"
-						}`}
+					</DenteButton>
+					<DenteButton
+						type="button"
+						size="sm"
+						variant={previewTab === "pano" ? "secondary" : "ghost"}
+						onClick={() => onSelectTab("pano")}
+						className={previewTab === "pano" ? "bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "text-[var(--ink-muted)]"}
 					>
 						<Layers size={13} /> <span>Панорама (ОПТГ)</span>
-					</button>
+					</DenteButton>
 				</div>
 				<span className="text-[10px] text-slate-400 font-mono px-2">
 					{volume ? `${volume.dimensions.width}×${volume.dimensions.height}` : "Demo"}
@@ -72,10 +75,10 @@ export function DoctorCbctPreviewCanvas({
 			</div>
 
 			{previewTab === "axial" && volume && (
-				<div className="space-y-1 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
-					<div className="flex items-center justify-between text-[11px] text-slate-400">
+				<div className="space-y-1 bg-[var(--paper-soft)] p-2.5 rounded-xl border border-[var(--line)]">
+					<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
 						<span>Уровень среза (Z-ось):</span>
-						<span className="font-mono text-cyan-300 font-bold">#{sliceZIndex + 1} / {volume.dimensions.depth}</span>
+						<span className="font-mono text-[var(--primary)] font-bold">#{sliceZIndex + 1} / {volume.dimensions.depth}</span>
 					</div>
 					<input
 						type="range" aria-label="Уровень среза Z" min={0} max={volume.dimensions.depth - 1} step={1}
@@ -85,16 +88,20 @@ export function DoctorCbctPreviewCanvas({
 			)}
 
 			<div className="space-y-1.5 pt-1">
-				<span className="text-[11px] font-semibold text-slate-400 block">Быстрые пресеты тканей:</span>
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">Быстрые пресеты тканей:</span>
 				<div className="grid grid-cols-2 gap-1.5">
 					{CBCT_QUICK_TISSUE_PRESETS.map((p) => (
-						<button
-							key={p.title} type="button" onClick={() => onApplyPreset(p.ww, p.wl, p.gamma, p.air)}
-							className="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300 hover:text-white transition-colors cursor-pointer text-left"
+						<DenteButton
+							key={p.title}
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => onApplyPreset(p.ww, p.wl, p.gamma, p.air)}
+							className="h-auto py-1.5 px-2 flex-col items-start text-left"
 						>
 							<span className={`font-bold block ${p.colorClass}`}>{p.title}</span>
-							<span className="text-[9px] text-slate-500">{p.subtitle}</span>
-						</button>
+							<span className="text-[9px] text-[var(--ink-muted)] font-normal">{p.subtitle}</span>
+						</DenteButton>
 					))}
 				</div>
 			</div>

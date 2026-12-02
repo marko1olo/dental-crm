@@ -1,6 +1,7 @@
 import { Edit3 } from "lucide-react";
 import React from "react";
 import type { Chair } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 interface ClinicChairCardHeaderProps {
 	chair: Chair;
@@ -35,15 +36,17 @@ export function ClinicChairCardHeader({
 					<div className="flex items-center gap-2">
 						<strong className="text-sm font-bold text-[var(--ink)] block">{chair.name}</strong>
 						{onEditChair && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onEditChair(chair)}
-								className="text-[var(--muted)] hover:text-teal-600 cursor-pointer p-0.5 rounded transition-colors"
+								className="h-7 w-7 px-0 text-[var(--muted)] hover:text-teal-600"
 								title="Редактировать параметры кресла"
 								aria-label={`Редактировать ${chair.name}`}
 							>
 								<Edit3 size={13} />
-							</button>
+							</DenteButton>
 						)}
 					</div>
 					<p className="text-xs text-[var(--muted)] m-0">
@@ -72,7 +75,7 @@ export function ClinicChairCardHeader({
 						</span>
 					)}
 					{!chair.hasXraySensor && !chair.hasMicroscope && !chair.hasSurgeryKit && (
-						<span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-[var(--muted)]">
+						<span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--paper-soft)] text-[var(--ink-muted)]">
 							Базовое
 						</span>
 					)}

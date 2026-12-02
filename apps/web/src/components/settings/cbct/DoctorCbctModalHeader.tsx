@@ -1,5 +1,6 @@
 import { Scan, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface DoctorCbctModalHeaderProps {
 	titleId: string;
@@ -37,14 +38,15 @@ export function DoctorCbctModalHeader({
 				</div>
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
-				className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+				className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				aria-label="Закрыть окно тюнера"
 			>
-				<X size={18} />
-			</button>
+				<X size={18} className="shrink-0" />
+			</DenteButton>
 		</div>
 	);
 }

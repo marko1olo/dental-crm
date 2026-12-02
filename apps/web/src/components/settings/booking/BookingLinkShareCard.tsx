@@ -1,6 +1,7 @@
 import { Code, Copy, ExternalLink, Globe } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 interface Props {
 	bookingUrl: string;
@@ -30,14 +31,15 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 					<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">Ссылка на онлайн-запись</h4>
 				</div>
 				<div className="flex items-center gap-1.5">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleCopy}
-						className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+						className="px-3 text-xs font-medium gap-1"
 					>
-						<Copy size={13} />
+						<Copy size={13} className="shrink-0" />
 						<span>Копировать</span>
-					</button>
+					</DenteButton>
 					<a
 						href={bookingUrl}
 						target="_blank"
@@ -58,14 +60,15 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 			/>
 
 			<div className="pt-2 border-t border-[var(--line-subtle)]">
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => setShowEmbedCode(!showEmbedCode)}
-					className="text-xs text-[var(--teal)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+					className="h-auto min-h-0 px-1 py-0.5 text-xs text-[var(--teal)] hover:underline gap-1"
 				>
-					<Code size={13} />
-					<span>{showEmbedCode ? "Скрыть код для сайта" : "Получить код для сайта / Яндекс.Карт"}</span>
-				</button>
+					<Code size={13} className="shrink-0" />
+					<span>{showEmbedCode ? "Скрыть код для сайта" : "Получить код для сайта и Яндекс.Карт"}</span>
+				</DenteButton>
 				{showEmbedCode && (
 					<div className="mt-2 space-y-2">
 						<textarea
@@ -74,14 +77,15 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 							value={iframeCode}
 							className="w-full p-2.5 text-[11px] rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] font-mono resize-none select-all"
 						/>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={handleCopyEmbed}
-							className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+							className="px-3 text-xs font-medium gap-1"
 						>
-							<Copy size={13} />
+							<Copy size={13} className="shrink-0" />
 							<span>Скопировать код</span>
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>

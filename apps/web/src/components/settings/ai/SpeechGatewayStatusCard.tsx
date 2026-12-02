@@ -1,6 +1,7 @@
 import React from "react";
 import type { SpeechGatewayHealthReport, SpeechGatewayStatus } from "@dental/shared";
 import { Activity, Bot } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface SpeechGatewayStatusCardProps {
 	speechGatewayHealthReport: SpeechGatewayHealthReport | null;
@@ -22,14 +23,14 @@ export const SpeechGatewayStatusCard: React.FC<SpeechGatewayStatusCardProps> = (
 				</div>
 			</div>
 			<div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto shrink-0">
-				<button
-					className="dente-btn dente-btn-secondary secondary-button h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg inline-flex items-center justify-center gap-2 text-sm font-medium shrink-0"
-					type="button"
+				<DenteButton
+					variant="secondary"
+					className="secondary-button h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg gap-2 text-sm font-medium shrink-0"
 					onClick={() => void refreshSpeechRuntime({ silent: false })}
 				>
 					<Activity className="w-4 h-4 shrink-0" />
 					<span>Проверить шлюз</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

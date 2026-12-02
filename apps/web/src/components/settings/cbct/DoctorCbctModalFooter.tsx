@@ -1,5 +1,6 @@
 import { Check, RotateCcw } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface DoctorCbctModalFooterProps {
 	onResetCanonical: () => void;
@@ -15,34 +16,34 @@ export function DoctorCbctModalFooter({
 	return (
 		<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--line)] bg-[var(--paper)]">
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
 					onClick={onResetCanonical}
-					className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+					className="px-3 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-xs font-semibold gap-1.5"
 					title="Сбросить все параметры на канон (4025 HU / 525 HU)"
 				>
-					<RotateCcw size={14} />
+					<RotateCcw size={14} className="shrink-0" />
 					<span>Сбросить на канон (4025/525)</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2.5">
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
 					onClick={onClose}
-					className="px-4 py-2 rounded-xl border border-[var(--line)] bg-transparent hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs font-semibold transition-colors cursor-pointer"
+					className="px-4 rounded-xl border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs font-semibold"
 				>
 					Отмена
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
 					onClick={onSaveDefaults}
-					className="px-5 py-2 rounded-xl bg-[var(--primary)] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
+					className="px-5 rounded-xl text-xs font-bold gap-1.5 shadow-sm"
 				>
-					<Check size={14} className="stroke-[3]" />
+					<Check size={14} className="stroke-[3] shrink-0" />
 					<span>Сохранить как мой дефолт</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

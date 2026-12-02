@@ -29,6 +29,7 @@ import { ClinicalProtocolDefaultsCard } from "./deepClinicalModules/ClinicalProt
 import { ClinicalSafetyRulesCard } from "./deepClinicalModules/ClinicalSafetyRulesCard";
 import type { DeepClinicalSubTab } from "./deepClinicalModules/deepClinicalTypes";
 import { useShallow } from "zustand/react/shallow";
+import { DenteButton } from "../ui";
 
 export function DeepClinicalSettingsSection() {
 	const { settings, isSaving, updateSettings, applyPreset, saveToServer, resetToDefaults } =
@@ -73,9 +74,9 @@ export function DeepClinicalSettingsSection() {
 	return (
 		<div className="deep-clinical-settings-shell space-y-6" data-testid="deep-clinical-settings">
 			{/* Top Super-Header */}
-			<div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-teal-500/10 via-sky-500/10 to-transparent border border-teal-500/25 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+			<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
 				<div className="flex items-center gap-3">
-					<div className="w-12 h-12 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-md">
+					<div className="w-12 h-12 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0 shadow-xs">
 						<Sliders size={22} aria-hidden="true" />
 					</div>
 					<div>
@@ -93,97 +94,88 @@ export function DeepClinicalSettingsSection() {
 					</div>
 				</div>
 
-				{/* 1-Click Preset Switcher Buttons */}
+				{/* Quick Preset Switcher Buttons */}
 				<div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							applyPreset("solo");
 							showToast("Применены расширенные параметры: Соло-врач", "success");
 						}}
-						className="px-2.5 py-1 text-xs font-semibold rounded-lg hover:bg-[var(--line)] text-[var(--ink)] transition-colors cursor-pointer"
 						title="Пресет соло-врача (максимальная автономия)"
 						data-testid="deep-preset-solo"
 					>
 						Соло-врач
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							applyPreset("standard");
 							showToast("Применены расширенные параметры: Стандартная клиника", "success");
 						}}
-						className="px-2.5 py-1 text-xs font-semibold rounded-lg hover:bg-[var(--line)] text-[var(--ink)] transition-colors cursor-pointer"
 						title="Пресет стандартной клиники (2–4 кресла)"
 						data-testid="deep-preset-standard"
 					>
 						Стандарт
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => {
 							applyPreset("network");
 							showToast("Применены расширенные параметры: Сеть / Enterprise", "success");
 						}}
-						className="px-2.5 py-1 text-xs font-semibold rounded-lg hover:bg-[var(--line)] text-[var(--ink)] transition-colors cursor-pointer"
 						title="Пресет сетевого медицинского центра"
 						data-testid="deep-preset-network"
 					>
 						Сеть
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
 			{/* Sub-Navigation Tabs */}
 			<div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[var(--line)]">
-				<button
+				<DenteButton
 					type="button"
+					variant={activeSubTab === "protocols" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setActiveSubTab("protocols")}
-					className={`py-2 px-3.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
-						activeSubTab === "protocols"
-							? "bg-teal-600 text-white shadow-sm"
-							: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
-					}`}
 				>
 					<FileText size={15} aria-hidden="true" />
 					<span>Протоколы ЭМК и ИДС</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activeSubTab === "warehouse" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setActiveSubTab("warehouse")}
-					className={`py-2 px-3.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
-						activeSubTab === "warehouse"
-							? "bg-teal-600 text-white shadow-sm"
-							: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
-					}`}
 				>
 					<Package size={15} aria-hidden="true" />
 					<span>Склад и техкарты</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activeSubTab === "intercom" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setActiveSubTab("intercom")}
-					className={`py-2 px-3.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
-						activeSubTab === "intercom"
-							? "bg-teal-600 text-white shadow-sm"
-							: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
-					}`}
 				>
 					<Radio size={15} aria-hidden="true" />
 					<span>Интерком и ассистенты</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activeSubTab === "fiscal" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setActiveSubTab("fiscal")}
-					className={`py-2 px-3.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
-						activeSubTab === "fiscal"
-							? "bg-teal-600 text-white shadow-sm"
-							: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
-					}`}
 				>
 					<ShieldCheck size={15} aria-hidden="true" />
 					<span>Касса и автономия</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{activeSubTab === "protocols" ? (
@@ -206,19 +198,22 @@ export function DeepClinicalSettingsSection() {
 
 			{/* Bottom Action Footer */}
 			<div className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--paper)] flex flex-col sm:flex-row items-center justify-between gap-3">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={resetToDefaults}
-					className="text-xs text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+					className="text-[var(--muted)] hover:text-[var(--ink)]"
 				>
 					Сбросить к заводским стандартам
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					clinicalAutonomy={false}
 					onClick={() => void saveToServer()}
 					disabled={isSaving}
-					className="py-2.5 px-5 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50"
 					data-testid="deep-settings-save-btn"
 				>
 					{isSaving ? (
@@ -232,7 +227,7 @@ export function DeepClinicalSettingsSection() {
 							<span>Сохранить расширенные настройки</span>
 						</>
 					)}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

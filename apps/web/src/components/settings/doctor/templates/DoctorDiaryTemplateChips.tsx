@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type { DiaryTemplateDefinition } from "../diaryTemplateTags";
 
 interface DoctorDiaryTemplateChipsProps {
@@ -17,15 +18,13 @@ export function DoctorDiaryTemplateChips({
 			{templates.map((tpl) => {
 				const isSelected = selectedTemplateId === tpl.id;
 				return (
-					<button
+					<DenteButton
 						key={tpl.id}
 						type="button"
+						size="sm"
+						variant={isSelected ? "primary" : "secondary"}
 						onClick={() => onSelectTemplate(tpl.id)}
-						className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
-							isSelected
-								? "bg-teal-600 text-white border-teal-600 shadow-2xs font-bold"
-								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-teal-500"
-						}`}
+						className={isSelected ? "font-bold" : ""}
 					>
 						<span>{tpl.title}</span>
 						<span
@@ -35,7 +34,7 @@ export function DoctorDiaryTemplateChips({
 						>
 							{tpl.defaultIcd10}
 						</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

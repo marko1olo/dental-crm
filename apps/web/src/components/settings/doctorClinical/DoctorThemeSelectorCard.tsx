@@ -1,6 +1,7 @@
 import { Check, Palette } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { useThemeStore } from "../../../store/themeStore";
 import { THEME_OPTIONS } from "../doctorClinicalPreferencesConstants";
 
@@ -23,14 +24,15 @@ export function DoctorThemeSelectorCard() {
 				{THEME_OPTIONS.map((theme) => {
 					const isCurrent = themeMode === theme.mode;
 					return (
-						<button
+						<DenteButton
 							key={theme.mode}
 							type="button"
+							variant="secondary"
 							onClick={() => {
 								setThemeMode(theme.mode);
 								showToast(`Тема «${theme.title}» активирована`, "success");
 							}}
-							className={`p-3 rounded-xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-1.5 min-h-[44px] ${
+							className={`h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between gap-1.5 min-h-[44px] whitespace-normal ${
 								isCurrent
 									? "bg-[var(--paper-card)] border-[var(--teal)] shadow-xs"
 									: "bg-[var(--paper-card)] border-[var(--line)] hover:border-[var(--line-strong)]"
@@ -44,7 +46,7 @@ export function DoctorThemeSelectorCard() {
 									</span>
 								)}
 							</div>
-							<div className="flex items-center gap-1 my-0.5">
+							<div className="flex items-center gap-1 my-0.5 w-full">
 								<div
 									className="w-4 h-4 rounded-full border border-[var(--line)] shrink-0"
 									style={{ backgroundColor: theme.previewColors[0] }}
@@ -64,8 +66,8 @@ export function DoctorThemeSelectorCard() {
 									{theme.badge}
 								</span>
 							</div>
-							<p className="text-[10px] text-[var(--muted)] m-0 line-clamp-1">{theme.desc}</p>
-						</button>
+							<p className="text-[10px] text-[var(--muted)] font-normal m-0 line-clamp-1 w-full">{theme.desc}</p>
+						</DenteButton>
 					);
 				})}
 			</div>

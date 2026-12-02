@@ -19,6 +19,7 @@ import {
 import React from "react";
 import { OfflineBackupVaultPanel } from "../OfflineBackupVaultPanel";
 import { humanizeMigrationText } from "../SettingsViewHelpers";
+import { DenteButton } from "../../ui";
 
 export type BrowserContinuityCheck = { label: string; value: string; detail: string };
 export type PersistenceBackupCheck = {
@@ -133,18 +134,18 @@ export function AuditPersistencePanel({
 				<div className="panel-heading">
 					<h2>Сохранность данных</h2>
 					<div className="persistence-actions">
-						<button
+						<DenteButton
+							variant="secondary"
 							className="secondary-button"
-							type="button"
 							onClick={() => {
 								void loadPersistenceHealth({ silent: false });
 							}}
 						>
 							Проверить
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
 							className="secondary-button"
-							type="button"
 							onClick={downloadPersistenceExport}
 							disabled={isPersistenceExporting}
 							aria-busy={isPersistenceExporting || undefined}
@@ -152,7 +153,7 @@ export function AuditPersistencePanel({
 							{isPersistenceExporting
 								? "Готовлю"
 								: "Скачать резервную копию"}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 				<div className="ops-list">
@@ -187,18 +188,18 @@ export function AuditPersistencePanel({
 						))}
 					</section>
 					<div className="persistence-actions persistence-inline-actions">
-						<button
+						<DenteButton
+							variant="secondary"
 							className="secondary-button"
-							type="button"
 							onClick={() =>
 								void refreshBrowserContinuity({ silent: false })
 							}
 						>
 							Проверить устройство
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
 							className="secondary-button"
-							type="button"
 							onClick={() => void requestBrowserStoragePersistence()}
 							disabled={
 								!browserCanRequestPersistentStorage ||
@@ -206,7 +207,7 @@ export function AuditPersistencePanel({
 							}
 						>
 							Постоянное хранилище
-						</button>
+						</DenteButton>
 					</div>
 					<article
 						className={`ops-row local-bridge-summary safety-${localBridgeStatusState}`}
@@ -271,15 +272,15 @@ export function AuditPersistencePanel({
 						) : null}
 					</section>
 					<div className="persistence-actions persistence-inline-actions">
-						<button
+						<DenteButton
+							variant="secondary"
 							className="secondary-button"
-							type="button"
 							onClick={() =>
 								void loadLocalBridgeUsePlans({ silent: false })
 							}
 						>
 							Проверить модули
-						</button>
+						</DenteButton>
 					</div>
 					{localBridgeUsePlans ? (
 						<section

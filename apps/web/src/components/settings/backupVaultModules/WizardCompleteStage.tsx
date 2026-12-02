@@ -1,6 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
 import type React from "react";
 import type { RestoreBackupResult } from "../../../services/offline/offlineBackupService";
+import { DenteButton } from "../../ui";
 
 export interface WizardCompleteStageProps {
 	readonly restoreResult: RestoreBackupResult;
@@ -51,24 +52,14 @@ export const WizardCompleteStage: React.FC<WizardCompleteStageProps> = ({
 				</p>
 			</div>
 
-			<div style={{ display: "flex", justifyContent: "flex-end" }}>
-				<button
-					type="button"
+			<div className="flex justify-end">
+				<DenteButton
+					variant="primary"
 					onClick={onComplete}
-					style={{
-						minHeight: "36px",
-						padding: "0 18px",
-						borderRadius: "8px",
-						background: "var(--teal)",
-						color: "#ffffff",
-						border: "none",
-						fontWeight: 600,
-						fontSize: "13px",
-						cursor: "pointer",
-					}}
+					className="px-4.5 font-semibold text-xs"
 				>
 					Завершить работу визарда
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -8,7 +8,9 @@ import {
 	Trash2,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { OfflineCacheIntegrityReport } from "../../../services/offline/offlineIntegrityService";
+import { DenteButton } from "../../ui";
 
 export interface LocalVaultStorageIndicatorProps {
 	readonly integrityReport: OfflineCacheIntegrityReport | null;
@@ -40,8 +42,8 @@ export const LocalVaultStorageIndicator: React.FC<
 					usedBytes: est.usage || integrityReport?.storageEstimate.usageBytes || 2450000,
 					totalBytes: est.quota || 52428800000,
 				});
-			}).catch(() => {
-				// Fallback to integrity report estimate
+			}).catch((err: unknown) => {
+				clientLogger.debug("LocalVaultStorageIndicator: navigator.storage.estimate failed, using integrity report", err);
 			});
 		}
 	}, [integrityReport]);
@@ -118,24 +120,12 @@ export const LocalVaultStorageIndicator: React.FC<
 					</div>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onRefreshIntegrity}
 					disabled={isCheckingIntegrity}
-					style={{
-						minHeight: "36px",
-						padding: "0 12px",
-						borderRadius: "8px",
-						border: "1px solid var(--line)",
-						background: "var(--paper-soft)",
-						color: "var(--ink)",
-						fontSize: "12px",
-						fontWeight: 500,
-						cursor: isCheckingIntegrity ? "not-allowed" : "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "6px",
-					}}
 					className="touch-manipulation"
 					data-testid="refresh-storage-quota-btn"
 				>
@@ -144,7 +134,7 @@ export const LocalVaultStorageIndicator: React.FC<
 						className={isCheckingIntegrity ? "spin-animation" : ""}
 					/>
 					<span>{isCheckingIntegrity ? "Сверка..." : "Сверить квоту"}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* PROGRESS BAR & STATS */}

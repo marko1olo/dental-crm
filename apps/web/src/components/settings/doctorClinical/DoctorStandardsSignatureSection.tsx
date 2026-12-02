@@ -1,6 +1,7 @@
 import { Check, ShieldCheck } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
 
 const SIGNATURE_MODES = [
@@ -54,26 +55,27 @@ export function DoctorStandardsSignatureSection() {
 					{SIGNATURE_MODES.map((item) => {
 						const isCurrent = (preferences.digitalSignatureMode || "simple") === item.mode;
 						return (
-							<button
+							<DenteButton
 								key={item.mode}
 								type="button"
+								variant="secondary"
 								onClick={() => {
 									updatePreferences({ digitalSignatureMode: item.mode });
 									showToast(`Режим подписи изменён: ${item.title}`, "success");
 								}}
-								className={`p-3.5 rounded-xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+								className={`h-auto p-3.5 rounded-xl text-left flex-col items-stretch justify-between gap-1.5 whitespace-normal ${
 									isCurrent
 										? "bg-[var(--paper-card)] border-[var(--teal)] shadow-xs"
 										: "bg-[var(--paper-card)] border-[var(--line)] hover:border-[var(--line-strong)]"
 								}`}
 								data-testid={`signature-mode-${item.mode}`}
 							>
-								<div className="flex items-center justify-between">
+								<div className="flex items-center justify-between w-full">
 									<span className="text-xs font-bold text-[var(--ink)]">{item.title}</span>
 									{isCurrent && <Check size={14} className="text-[var(--teal)] stroke-[3]" />}
 								</div>
-								<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">{item.desc}</p>
-							</button>
+								<p className="text-[11px] text-[var(--muted)] font-normal m-0 leading-normal w-full">{item.desc}</p>
+							</DenteButton>
 						);
 					})}
 				</div>

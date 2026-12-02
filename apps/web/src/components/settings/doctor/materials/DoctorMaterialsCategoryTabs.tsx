@@ -6,6 +6,7 @@ import {
 	ETCHANT_OPTIONS,
 	ISOLATION_OPTIONS,
 } from "../../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../../ui";
 
 export type MaterialCategoryTab =
 	| "composites"
@@ -36,16 +37,18 @@ export function DoctorMaterialsCategoryTabs({
 			{TABS.map((tab) => {
 				const isActive = activeTab === tab.id;
 				return (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant={isActive ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => onTabChange(tab.id)}
 						className={`dente-filter-chip ${isActive ? "active" : ""}`}
 						data-active={isActive ? "true" : undefined}
 						data-testid={`material-tab-${tab.id}`}
 					>
 						{tab.label}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

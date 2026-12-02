@@ -10,6 +10,7 @@ import { Copy, FileText } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import {
 	buildContextFromDoctorPreferences,
 	extractTemplateTags,
@@ -92,15 +93,16 @@ export function DoctorForm043TemplatesSection() {
 						</p>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleCopyFullDiary}
-					className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] flex items-center gap-1.5 cursor-pointer min-h-[36px]"
 					title="Скопировать готовый дневник с подставленными значениями"
 				>
 					<Copy size={13} className="text-teal-600" />
 					<span>Копировать весь дневник</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<DoctorDiaryPlaygroundBar testTooth={testTooth} onToothChange={setTestTooth} testDiagnosis={testDiagnosis} onDiagnosisChange={setTestDiagnosis} activeSpecialtyFilter={activeSpecialtyFilter} onSpecialtyFilterChange={setActiveSpecialtyFilter} />

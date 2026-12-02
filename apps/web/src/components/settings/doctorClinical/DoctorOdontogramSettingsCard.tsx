@@ -1,6 +1,7 @@
 import { Check, Sparkles } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import {
 	ODONTOGRAM_NOTATIONS,
 	useDoctorPreferencesStore,
@@ -37,14 +38,15 @@ export function DoctorOdontogramSettingsCard() {
 						{ODONTOGRAM_NOTATIONS.map((n) => {
 							const isSelected = preferences.odontogramNotation === n.key;
 							return (
-								<button
+								<DenteButton
 									key={n.key}
 									type="button"
+									variant="secondary"
 									onClick={() => {
 										updatePreferences({ odontogramNotation: n.key });
 										showToast(`Нумерация: ${n.title}`, "info");
 									}}
-									className={`w-full p-2.5 rounded-xl text-left border text-xs transition-all flex items-center justify-between min-h-[44px] sm:min-h-[34px] cursor-pointer ${
+									className={`h-auto w-full p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
 										isSelected
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
@@ -55,7 +57,7 @@ export function DoctorOdontogramSettingsCard() {
 										<span className="text-[10px] text-[var(--muted)] font-mono">({n.sample})</span>
 									</div>
 									{isSelected && <Check size={14} className="text-[var(--teal)] stroke-[3]" />}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -69,14 +71,15 @@ export function DoctorOdontogramSettingsCard() {
 						{DENTITION_OPTIONS.map((d) => {
 							const isSelected = preferences.defaultDentition === d.key;
 							return (
-								<button
+								<DenteButton
 									key={d.key}
 									type="button"
+									variant="secondary"
 									onClick={() => {
 										updatePreferences({ defaultDentition: d.key as DefaultDentition });
 										showToast(`Прикус: ${d.title}`, "info");
 									}}
-									className={`w-full p-2.5 rounded-xl text-left border text-xs transition-all flex items-center justify-between min-h-[44px] sm:min-h-[34px] cursor-pointer ${
+									className={`h-auto w-full p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
 										isSelected
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
@@ -84,7 +87,7 @@ export function DoctorOdontogramSettingsCard() {
 								>
 									<span>{d.title}</span>
 									{isSelected && <Check size={14} className="text-[var(--teal)] stroke-[3]" />}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

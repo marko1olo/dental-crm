@@ -6,6 +6,7 @@ import {
 	inviteRoleTitle,
 } from "../settingsInviteRoles";
 import { useInviteStaffForm } from "./useInviteStaffForm";
+import { DenteButton } from "../../ui";
 
 export const InviteStaffCard: React.FC = () => {
 	const {
@@ -21,12 +22,12 @@ export const InviteStaffCard: React.FC = () => {
 	} = useInviteStaffForm();
 
 	return (
-		<article className="p-4 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 shadow-sm">
+		<article className="p-4 sm:p-6 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] shadow-sm">
 			<div className="mb-4">
-				<h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 m-0">
-					<Mail size={18} className="text-[var(--teal)]" /> Пригласить сотрудника
+				<h3 className="text-base font-semibold text-[var(--ink)] flex items-center gap-2 m-0">
+					<Mail size={18} className="text-[var(--primary)]" /> Пригласить сотрудника
 				</h3>
-				<p className="text-xs text-slate-600 dark:text-slate-400 mt-1 m-0">
+				<p className="text-xs text-[var(--ink-muted)] mt-1 m-0">
 					Сгенерируйте ссылку для регистрации нового врача, ассистента или администратора.
 				</p>
 			</div>
@@ -49,12 +50,13 @@ export const InviteStaffCard: React.FC = () => {
 						<option key={role} value={role}>{inviteRoleTitle(role)}</option>
 					))}
 				</select>
-				<button
+				<DenteButton
 					type="submit"
-					className="w-full sm:w-auto px-4 py-2 min-h-[44px] rounded-lg bg-[var(--teal)] hover:bg-[#0f766e] text-white font-semibold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 touch-manipulation shadow-xs"
+					variant="primary"
+					className="w-full sm:w-auto px-4 min-h-[44px] sm:min-h-0 font-semibold gap-1.5 touch-manipulation shadow-xs"
 				>
 					{loading ? "Создание..." : "Сгенерировать"}
-				</button>
+				</DenteButton>
 			</form>
 
 			{inviteLink && (
@@ -69,22 +71,21 @@ export const InviteStaffCard: React.FC = () => {
 					<span className="font-mono text-xs break-all" style={{ color: "var(--teal-dark, var(--teal))" }}>
 						{inviteLink}
 					</span>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
 						onClick={handleCopy}
-						className="secondary-button ml-3 shrink-0 flex items-center gap-1"
-						style={{ minHeight: "36px", fontSize: "12px" }}
+						className="secondary-button ml-3 shrink-0 gap-1 text-xs"
 					>
 						{copied ? (
 							<span className="flex items-center gap-1">
-								<Check size={14} className="text-emerald-500" /> Скопировано
+								<Check size={14} className="text-emerald-500 shrink-0" /> Скопировано
 							</span>
 						) : (
 							<span className="flex items-center gap-1">
-								<LinkIcon size={14} /> Копировать
+								<LinkIcon size={14} className="shrink-0" /> Копировать
 							</span>
 						)}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</article>

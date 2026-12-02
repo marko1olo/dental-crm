@@ -7,6 +7,7 @@ import type {
 import { CheckCircle2, Cpu, ShieldAlert, Sparkles, UploadCloud } from "lucide-react";
 import type { RecognitionPreset } from "../../../settingsStaticData";
 import { aiRecognitionWarningText } from "../SettingsViewHelpers";
+import { DenteButton } from "../../ui";
 
 export interface AiRecognitionWorkbenchProps {
 	presets: RecognitionPreset[];
@@ -52,17 +53,17 @@ export const AiRecognitionWorkbench: React.FC<AiRecognitionWorkbenchProps> = ({
 				{presets.map((preset) => {
 					const selected = recognitionKind === preset.kind && recognitionTarget === preset.target;
 					return (
-						<button
+						<DenteButton
 							aria-pressed={selected}
-							className={`ai-target-card ${selected ? "active" : ""}`}
+							variant={selected ? "primary" : "secondary"}
+							className={`ai-target-card h-auto flex-col items-start text-left ${selected ? "active" : ""}`}
 							key={preset.key}
 							tabIndex={selected ? 0 : -1}
-							type="button"
 							onClick={() => onChoosePreset(preset)}
 						>
 							<strong>{preset.title}</strong>
 							<span>{preset.detail}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -80,10 +81,10 @@ export const AiRecognitionWorkbench: React.FC<AiRecognitionWorkbenchProps> = ({
 					<span style={{ fontSize: "13px", color: "var(--muted)" }}>
 						Цель: <strong>{recognitionTargetLabels[recognitionTarget]}</strong>
 					</span>
-					<button className="primary-button" type="button" onClick={onRunJob} disabled={isLoading || !inputReady}>
-						<Sparkles size={16} style={{ marginRight: "8px" }} />
-						{isLoading ? "Генерация ответа..." : "Распознать текст"}
-					</button>
+					<DenteButton variant="primary" className="primary-button gap-2" onClick={onRunJob} disabled={isLoading || !inputReady}>
+						<Sparkles size={16} className="shrink-0" />
+						<span>{isLoading ? "Генерация ответа..." : "Распознать текст"}</span>
+					</DenteButton>
 				</div>
 			</div>
 			{recognitionJob && (
@@ -105,9 +106,10 @@ export const AiRecognitionWorkbench: React.FC<AiRecognitionWorkbenchProps> = ({
 						</div>
 					)}
 					{(recognitionJob.target === "patient_import" || recognitionJob.target === "visit_note") && (
-						<button className="secondary-button" style={{ alignSelf: "flex-start", marginTop: "8px" }} type="button" onClick={onSendToImport}>
-							<UploadCloud size={16} style={{ marginRight: "8px" }} /> Передать в карту
-						</button>
+						<DenteButton variant="secondary" className="secondary-button self-start mt-2 gap-2" onClick={onSendToImport}>
+							<UploadCloud size={16} className="shrink-0" />
+							<span>Передать в карту</span>
+						</DenteButton>
 					)}
 				</div>
 			)}

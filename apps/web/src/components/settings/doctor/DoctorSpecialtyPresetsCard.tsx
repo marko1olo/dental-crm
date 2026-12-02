@@ -18,6 +18,7 @@ import {
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { SPECIALTY_PRESET_ITEMS } from "../doctorClinicalPreferencesConstants";
 
 export interface DoctorSpecialtyPresetsCardProps {
@@ -64,14 +65,15 @@ export function DoctorSpecialtyPresetsCard({
 					const isSelected = specialty === spec.key;
 					const displayText = spec.shortLabel || spec.label;
 					return (
-						<button
+						<DenteButton
 							key={spec.key}
 							type="button"
+							variant={isSelected ? "primary" : "secondary"}
 							onClick={() => handleSelectPreset(spec.key, spec.label)}
-							className={`h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-2 sm:px-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer border select-none whitespace-nowrap min-w-0 ${
+							className={`h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-2 sm:px-2.5 text-xs font-semibold whitespace-nowrap min-w-0 ${
 								isSelected
-									? "bg-[var(--teal)] text-[var(--on-teal)] border-[var(--teal)] shadow-xs font-bold"
-									: "bg-[var(--paper-card)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft)]"
+									? "font-bold"
+									: "bg-[var(--paper-card)]"
 							}`}
 							title={spec.title || spec.label}
 							data-testid={`doctor-specialty-preset-${spec.key}`}
@@ -80,7 +82,7 @@ export function DoctorSpecialtyPresetsCard({
 							{isSelected && (
 								<Check size={13} className="stroke-[3] shrink-0" />
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -7,6 +7,7 @@
 
 import React from "react";
 import { CheckCircle2, FileText, HardDrive, ShieldAlert } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	DEFAULT_ICD10_PROTOCOL_TEMPLATES,
 	INFORMED_CONSENT_TEMPLATES,
@@ -76,7 +77,7 @@ export function ClinicalProtocolDefaultsCard({
 								Автозаполнение «✓ Соматически здоров / Норма»
 							</strong>
 							<span className="block text-[11px] text-[var(--muted)]">
-								Мгновенный 1-тап пресет нормы для всех полей осмотра
+								Мгновенный пресет нормы для всех полей осмотра
 							</span>
 						</div>
 						<input
@@ -126,15 +127,16 @@ export function ClinicalProtocolDefaultsCard({
 					{INFORMED_CONSENT_TEMPLATES.map((t) => {
 						const isSelected = settings.informedConsentTemplate === t.key;
 						return (
-							<button
+							<DenteButton
 								key={t.key}
 								type="button"
+								variant="secondary"
 								onClick={() =>
 									onUpdateSettings({
 										informedConsentTemplate: t.key,
 									})
 								}
-								className={`text-left rounded-xl border transition-all cursor-pointer overflow-hidden flex flex-col ${
+								className={`h-auto p-0 text-left rounded-xl overflow-hidden flex-col items-stretch justify-start whitespace-normal ${
 									isSelected
 										? "bg-[var(--paper)] border-2 border-teal-600 text-[var(--ink)] shadow-xs"
 										: "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:border-teal-500/40"
@@ -150,10 +152,10 @@ export function ClinicalProtocolDefaultsCard({
 										</span>
 									)}
 								</div>
-								<span className="px-3 py-2 block text-[11px] leading-snug text-[var(--muted)] w-full">
+								<span className="px-3 py-2 block text-[11px] font-normal leading-snug text-[var(--muted)] w-full">
 									{t.desc}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

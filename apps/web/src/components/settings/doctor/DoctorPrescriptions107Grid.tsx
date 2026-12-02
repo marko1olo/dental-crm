@@ -7,6 +7,7 @@
 import { Check } from "lucide-react";
 import type React from "react";
 import type { FavoriteMedicationOption } from "../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../ui";
 
 export interface DoctorPrescriptions107GridProps {
 	readonly medications: readonly FavoriteMedicationOption[];
@@ -49,21 +50,24 @@ export const DoctorPrescriptions107Grid: React.FC<
 									{med.mnn}
 								</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant={isFav ? "primary" : "ghost"}
+								size="sm"
 								onClick={(e) => {
 									e.stopPropagation();
 									onToggleFavorite(med.id);
 								}}
-								className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border transition-colors cursor-pointer ${
+								className={`w-6 h-6 min-h-0 p-0 rounded-lg shrink-0 ${
 									isFav
-										? "bg-[var(--teal)] border-[var(--teal)] text-[var(--on-teal)]"
-										: "border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+										? "border-[var(--teal)]"
+										: "border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								title={isFav ? "Удалить из избранных" : "Добавить в избранные"}
+								aria-label={isFav ? "Удалить из избранных" : "Добавить в избранные"}
 							>
 								<Check size={12} className={isFav ? "stroke-[3]" : ""} />
-							</button>
+							</DenteButton>
 						</div>
 
 						<div className="flex items-center justify-between text-[10px] text-[var(--muted)] border-t border-[var(--line-subtle)] pt-1.5 mt-0.5">

@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { HardwarePreset } from "../../../services/hardware/hardwarePresets.js";
 
 interface Props {
@@ -19,32 +20,35 @@ export const HardwarePresetsGrid: React.FC<Props> = ({
 		<div className="hw-presets-strip" data-testid="hardware-presets-picker">
 			<div className="hw-presets-strip-header">
 				<span>Каталог оборудования РФ / СНГ: выберите модель для быстрой настройки</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					className="hw-btn-compact"
 					onClick={() => onAddDevice(selectedPresetId)}
 				>
 					<Plus size={13} /> Добавить выбранный
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="hw-presets-grid">
 				{presets.map((preset) => (
-					<button
+					<DenteButton
 						key={preset.id}
 						type="button"
-						className={`hw-preset-card ${selectedPresetId === preset.id ? "border-[var(--primary)] bg-[var(--paper-soft)]" : ""}`}
+						variant="secondary"
+						className={`h-auto hw-preset-card flex-col items-stretch text-left whitespace-normal ${selectedPresetId === preset.id ? "border-[var(--primary)] bg-[var(--paper-soft)]" : ""}`}
 						onClick={() => {
 							onSelectPreset(preset.id);
 							onAddDevice(preset.id);
 						}}
 					>
-						<div className="hw-preset-card-top">
+						<div className="hw-preset-card-top w-full">
 							<span className="hw-preset-title">{preset.name}</span>
 							<span className="hw-preset-badge">{preset.badgeText}</span>
 						</div>
-						<span className="hw-preset-desc">{preset.description}</span>
-					</button>
+						<span className="hw-preset-desc font-normal w-full">{preset.description}</span>
+					</DenteButton>
 				))}
 			</div>
 		</div>

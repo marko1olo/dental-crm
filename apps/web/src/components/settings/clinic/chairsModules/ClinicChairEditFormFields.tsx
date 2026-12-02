@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export const CHAIR_PALETTE = [
 	{ name: "Лаванда", value: "#AEA7D3" },
@@ -80,16 +81,19 @@ export const ClinicChairEditFormFields: React.FC<ClinicChairEditFormFieldsProps>
 				<span className="block text-xs font-semibold text-[var(--ink)] mb-1.5">Цвет маркера в расписании</span>
 				<div className="flex items-center gap-2 flex-wrap">
 					{CHAIR_PALETTE.map((c) => (
-						<button
+						<DenteButton
 							key={c.value}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setColor(c.value)}
-							className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${color === c.value ? "ring-2 ring-offset-2 ring-teal-500 scale-110" : "opacity-80 hover:opacity-100"}`}
+							className={`w-7 h-7 p-0 rounded-full ${color === c.value ? "ring-2 ring-offset-2 ring-teal-500 scale-110" : "opacity-80 hover:opacity-100"}`}
 							style={{ backgroundColor: c.value }}
 							title={c.name}
+							aria-label={c.name}
 						>
 							{color === c.value && <Check size={14} className="text-white" />}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

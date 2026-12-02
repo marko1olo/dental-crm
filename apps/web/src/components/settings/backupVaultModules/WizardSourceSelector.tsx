@@ -1,6 +1,7 @@
 import { ArrowRight, FileArchive } from "lucide-react";
 import type React from "react";
 import type { LocalVaultSnapshotMeta } from "../../../services/offline/offlineBackupService";
+import { DenteButton } from "../../ui";
 
 export interface WizardSourceSelectorProps {
 	readonly vaultSnapshots: LocalVaultSnapshotMeta[];
@@ -147,28 +148,15 @@ export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
 
 			{/* ACTIONS */}
 			<div style={{ display: "flex", justifyContent: "flex-end" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={onProceed}
-					style={{
-						minHeight: "38px",
-						padding: "0 18px",
-						borderRadius: "8px",
-						background: "var(--teal)",
-						color: "#ffffff",
-						border: "none",
-						fontWeight: 600,
-						fontSize: "13px",
-						cursor: "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "6px",
-					}}
 					className="touch-manipulation"
 				>
 					<span>Далее: Сверка SHA-256</span>
 					<ArrowRight size={15} />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

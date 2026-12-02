@@ -7,6 +7,8 @@
 
 import React from "react";
 import { ChevronRight, Users } from "lucide-react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { DenteButton } from "../../ui";
 import { SettingsClinicChairsSection } from "../clinic/SettingsClinicChairsSection";
 import { DoctorCbctPreferencesCard } from "../DoctorCbctPreferencesCard";
 import type { ClinicChairsAndCabinetsSectionProps } from "./clinicChairsAndCabinetsTypes";
@@ -41,12 +43,28 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 	chairScheduleDirtyIds = new Set<string>(),
 	chairScheduleSavingId = null,
 	staffScheduleDraftFromWorkingHours = (h: unknown) => {
-		const obj = typeof h === "object" && h !== null ? (h as Record<string, unknown>) : null;
+		const obj = isPlainRecord(h) ? h : null;
+		const workingDays =
+			obj && Array.isArray(obj.workingDays)
+				? obj.workingDays.filter((d): d is number => typeof d === "number")
+				: [1, 2, 3, 4, 5, 6];
+		const perDay: Record<number, { start?: string; end?: string }> = {};
+		if (obj && isPlainRecord(obj.perDay)) {
+			for (const [k, v] of Object.entries(obj.perDay)) {
+				const dayNum = Number(k);
+				if (!Number.isNaN(dayNum) && isPlainRecord(v)) {
+					perDay[dayNum] = {
+						...(typeof v.start === "string" ? { start: v.start } : {}),
+						...(typeof v.end === "string" ? { end: v.end } : {}),
+					};
+				}
+			}
+		}
 		return {
-			start: typeof obj?.start === "string" ? obj.start : "08:00",
-			end: typeof obj?.end === "string" ? obj.end : "20:00",
-			workingDays: Array.isArray(obj?.workingDays) ? (obj.workingDays as number[]) : [1, 2, 3, 4, 5, 6],
-			perDay: (typeof obj?.perDay === "object" && obj.perDay !== null ? obj.perDay : {}) as Record<number, { start?: string; end?: string }>,
+			start: obj && typeof obj.start === "string" ? obj.start : "08:00",
+			end: obj && typeof obj.end === "string" ? obj.end : "20:00",
+			workingDays,
+			perDay,
 		};
 	},
 	updateChairScheduleDraft = () => {},
@@ -88,15 +106,16 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 					Каноническое управление персоналом, графиками смен, ставками и полномочиями вынесено на специализированную вкладку «Сотрудники».
 				</p>
 				<div className="pt-3 border-t border-[var(--line)] flex items-center justify-end">
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button compact-button inline-flex items-center gap-1.5 px-3.5 h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer whitespace-nowrap"
+						variant="secondary"
+						className="secondary-button compact-button whitespace-nowrap"
 						onClick={onNavigateToStaffTab}
 						aria-label="Добавить сотрудника"
 					>
 						<span>Вкладка «Сотрудники»</span>
 						<ChevronRight size={14} aria-hidden="true" />
-					</button>
+					</DenteButton>
 				</div>
 			</article>
 
