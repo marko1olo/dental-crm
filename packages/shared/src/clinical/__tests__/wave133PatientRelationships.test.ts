@@ -65,17 +65,52 @@ const UNRELATED_PATIENT_ID = "88888888-9999-4000-8000-000000000008";
 
 describe("Wave 133: Patient Relationships & Family Guarantor Engine", () => {
 	it("re-exports all Wave 133 functions cleanly from clinical/index.ts and root index.ts", () => {
-		assert.equal(typeof buildBidirectionalFromClinical, "function");
-		assert.equal(typeof evaluatePaymentFromClinical, "function");
-		assert.equal(typeof formatConsentFromClinical, "function");
-		assert.equal(typeof getInverseTypeFromClinical, "function");
-		assert.equal(typeof validatePairFromClinical, "function");
+		assert.equal(getInverseTypeFromClinical("guardian"), "ward");
+		assert.equal(getInverseTypeFromRoot("guardian"), "ward");
 
-		assert.equal(typeof buildBidirectionalFromRoot, "function");
-		assert.equal(typeof evaluatePaymentFromRoot, "function");
-		assert.equal(typeof formatConsentFromRoot, "function");
-		assert.equal(typeof getInverseTypeFromRoot, "function");
-		assert.equal(typeof validatePairFromRoot, "function");
+		const link: PatientRelationshipRecord = {
+			id: "f0000000-0000-4000-8000-000000000001",
+			clinicId: CLINIC_ID,
+			patientId: CHILD_PATIENT_ID,
+			relatedPatientId: MOTHER_PATIENT_ID,
+			relationshipType: "parent",
+			isLegalGuardian: true,
+			isFinancialGuarantor: true,
+			permissions: ["sign_consents", "shared_balance_payment"],
+		};
+
+		const directPairCheck = validateRelationshipPair(CHILD_PATIENT_ID, MOTHER_PATIENT_ID, [link]);
+		assert.deepEqual(validatePairFromClinical(CHILD_PATIENT_ID, MOTHER_PATIENT_ID, [link]), directPairCheck);
+		assert.deepEqual(validatePairFromRoot(CHILD_PATIENT_ID, MOTHER_PATIENT_ID, [link]), directPairCheck);
+
+		const directList = buildBidirectionalRelationshipList(MOTHER_PATIENT_ID, [link]);
+		assert.deepEqual(buildBidirectionalFromClinical(MOTHER_PATIENT_ID, [link]), directList);
+		assert.deepEqual(buildBidirectionalFromRoot(MOTHER_PATIENT_ID, [link]), directList);
+
+		const directAuth = evaluateFamilyPaymentAuthorization(MOTHER_PATIENT_ID, CHILD_PATIENT_ID, [link]);
+		assert.deepEqual(evaluatePaymentFromClinical(MOTHER_PATIENT_ID, CHILD_PATIENT_ID, [link]), directAuth);
+		assert.deepEqual(evaluatePaymentFromRoot(MOTHER_PATIENT_ID, CHILD_PATIENT_ID, [link]), directAuth);
+
+		const consentInput: LegalGuardianConsentA4Params = {
+			clinicName: "ООО «Денте»",
+			clinicAddress: "г. Москва",
+			clinicLicense: "ЛО-77",
+			patientFullName: "Пациент А.",
+			patientBirthDate: "01.01.2019",
+			patientCardNumber: "1",
+			guardianFullName: "Мама А.",
+			guardianBirthDate: "01.01.1990",
+			guardianPassport: "4500 123456",
+			guardianPhone: "+79000000000",
+			relationshipType: "parent",
+			documentGrounds: "Свидетельство",
+			scopeOfTreatment: "Осмотр",
+			doctorFullName: "Врач Б.",
+			consentDateIso: "2026-09-12T10:00:00.000Z",
+		};
+		const directConsent = formatLegalGuardianConsentA4Protocol(consentInput);
+		assert.equal(formatConsentFromClinical(consentInput), directConsent);
+		assert.equal(formatConsentFromRoot(consentInput), directConsent);
 	});
 
 	describe("1. Inverse Relationship Type Table", () => {
@@ -450,9 +485,26 @@ describe("Wave 133: Patient Relationships & Family Guarantor Engine", () => {
 		});
 
 		it("has Russian labels for all 4 permissions", () => {
+			assert.deepEqual(Object.keys(FAMILY_GUARANTOR_PERMISSION_LABELS_RU).sort(), [...FAMILY_GUARANTOR_PERMISSIONS].sort());
+			assert.equal(
+				FAMILY_GUARANTOR_PERMISSION_LABELS_RU.view_medical_records,
+				"Просмотр медицинской карты и снимков",
+			);
+			assert.equal(
+				FAMILY_GUARANTOR_PERMISSION_LABELS_RU.sign_consents,
+				"Подписание ИДС и юридических согласий (ст. 20 № 323-ФЗ)",
+			);
+			assert.equal(
+				FAMILY_GUARANTOR_PERMISSION_LABELS_RU.shared_balance_payment,
+				"Оплата с семейного счёта / депозита (54-ФЗ)",
+			);
+			assert.equal(
+				FAMILY_GUARANTOR_PERMISSION_LABELS_RU.appointment_management,
+				"Управление записями и расписанием приёмов",
+			);
 			for (const perm of FAMILY_GUARANTOR_PERMISSIONS) {
-				assert.ok(FAMILY_GUARANTOR_PERMISSION_LABELS_RU[perm]);
-				assert.ok(FAMILY_GUARANTOR_PERMISSION_LABELS_RU[perm].length > 0);
+				assert.equal(familyGuarantorPermissionSchema.parse(perm), perm);
+				assert.match(FAMILY_GUARANTOR_PERMISSION_LABELS_RU[perm], /[а-яА-ЯёЁ]/);
 			}
 		});
 

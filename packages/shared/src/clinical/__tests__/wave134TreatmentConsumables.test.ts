@@ -479,17 +479,51 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 		});
 
 		it("provides full functional parity when imported from packages/shared/src/clinical/index.js", () => {
-			assert.equal(typeof calcFromClinicalIndex, "function");
-			assert.equal(typeof execFromClinicalIndex, "function");
-			assert.equal(typeof formatFromClinicalIndex, "function");
-			assert.equal(typeof engineFromClinicalIndex.executeBatchConsumablesDeduction, "function");
+			const services: RenderedServiceItem[] = [
+				{ serviceCode: "A16.07.002.001", quantity: 1, toothNumber: 16 },
+			];
+			const request: ConsumableDeductionRequest = {
+				visitId: "vis-parity-1",
+				patientId: "pat-parity-1",
+				doctorId: "doc-parity-1",
+				renderedServices: services,
+				currentStockMap: { "inv-anesth-articaine": 5, "inv-dam-sanctuary": 5, "inv-comp-estelite": 2 },
+				allowOverdraft: true,
+			};
+
+			const directPlanned = calculateServiceConsumables(services, sampleLinks);
+			assert.deepEqual(calcFromClinicalIndex(services, sampleLinks), directPlanned);
+
+			const directExec = executeBatchConsumablesDeduction(request, sampleLinks);
+			assert.deepEqual(execFromClinicalIndex(request, sampleLinks), directExec);
+			assert.deepEqual(engineFromClinicalIndex.executeBatchConsumablesDeduction(request, sampleLinks), directExec);
+
+			const directReport = formatConsumablesWriteOffA4Report(directExec, { clinicName: "ООО «Денте»" });
+			assert.equal(formatFromClinicalIndex(directExec, { clinicName: "ООО «Денте»" }), directReport);
 		});
 
 		it("provides full functional parity when imported from packages/shared/src/index.js root", () => {
-			assert.equal(typeof calcFromSharedRoot, "function");
-			assert.equal(typeof execFromSharedRoot, "function");
-			assert.equal(typeof formatFromSharedRoot, "function");
-			assert.equal(typeof engineFromSharedRoot.executeBatchConsumablesDeduction, "function");
+			const services: RenderedServiceItem[] = [
+				{ serviceCode: "A16.07.002.001", quantity: 1, toothNumber: 26 },
+			];
+			const request: ConsumableDeductionRequest = {
+				visitId: "vis-parity-2",
+				patientId: "pat-parity-2",
+				doctorId: "doc-parity-2",
+				renderedServices: services,
+				currentStockMap: { "inv-anesth-articaine": 5, "inv-dam-sanctuary": 5, "inv-comp-estelite": 2 },
+				allowOverdraft: true,
+			};
+
+			const directPlanned = calculateServiceConsumables(services, sampleLinks);
+			assert.deepEqual(calcFromSharedRoot(services, sampleLinks), directPlanned);
+
+			const directExec = executeBatchConsumablesDeduction(request, sampleLinks);
+			assert.deepEqual(execFromSharedRoot(request, sampleLinks), directExec);
+			assert.deepEqual(engineFromSharedRoot.executeBatchConsumablesDeduction(request, sampleLinks), directExec);
+
+			const directReport = formatConsumablesWriteOffA4Report(directExec, { clinicName: "ООО «Денте»" });
+			assert.equal(formatFromSharedRoot(directExec, { clinicName: "ООО «Денте»" }), directReport);
 		});
 	});
 });

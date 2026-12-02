@@ -98,7 +98,13 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 			}
 
 			const sanitized = sanitizePayload(deepArray, 8);
-			assert.ok(Array.isArray(sanitized));
+			assert.equal(Array.isArray(sanitized), true);
+			let cursor: unknown = sanitized;
+			for (let i = 0; i < 8; i++) {
+				assert.equal(Array.isArray(cursor), true);
+				cursor = (cursor as unknown[])[0];
+			}
+			assert.equal(cursor, "[MAX_DEPTH_REACHED]");
 			assert.doesNotThrow(() => JSON.stringify(sanitized));
 		});
 	});

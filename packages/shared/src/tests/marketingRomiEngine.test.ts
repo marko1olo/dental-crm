@@ -251,13 +251,13 @@ describe("Dental Marketing ROMI & Performance Engine", () => {
 		});
 
 		assert.equal(channels.length, 10);
-		const gisChannel = channels.find((c) => c.channelKey === "gis2")!;
+		const gisChannel = channels.find((c) => c.channelKey === "gis2");
 		assert.ok(gisChannel);
 		assert.equal(gisChannel.primaryPatientsCount, 2);
 		assert.equal(gisChannel.repeatVisitsCount, 1);
 		assert.ok(gisChannel.revenueKopecks > 0);
 
-		const yandexChannel = channels.find((c) => c.channelKey === "yandex_maps")!;
+		const yandexChannel = channels.find((c) => c.channelKey === "yandex_maps");
 		assert.ok(yandexChannel);
 		assert.equal(yandexChannel.primaryPatientsCount, 1);
 		assert.equal(yandexChannel.repeatVisitsCount, 0);
@@ -297,6 +297,21 @@ describe("Dental Marketing ROMI & Performance Engine", () => {
 		assert.equal(metric.romiFormatted, "+50.0%");
 		assert.equal(metric.cacFormatted, formatKopecksRu(1200000));
 		assert.equal(metric.averageCheckFormatted, formatKopecksRu(1800000));
+	});
+
+	it("12. calculateChannelRomi safely normalizes NaN, Infinity, and negative inputs", () => {
+		const nanRes = calculateChannelRomi(Number.NaN, Number.POSITIVE_INFINITY, -1000);
+		assert.equal(nanRes.profitKopecks, 0);
+		assert.equal(nanRes.romiPercent, null);
+		assert.equal(nanRes.cacKopecks, null);
+		assert.equal(nanRes.averageCheckKopecks, null);
+		assert.equal(nanRes.romiStatus, "break_even");
+
+		const negSpendRes = calculateChannelRomi(-5000, 2, 100000);
+		assert.equal(negSpendRes.profitKopecks, 100000);
+		assert.equal(negSpendRes.cacKopecks, 0);
+		assert.equal(negSpendRes.averageCheckKopecks, 50000);
+		assert.equal(negSpendRes.romiStatus, "organic");
 	});
 });
 

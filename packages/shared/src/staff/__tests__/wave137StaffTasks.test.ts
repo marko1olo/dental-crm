@@ -80,17 +80,49 @@ describe("Wave 137: Staff Tasks & Clinical Assignment Engine", () => {
 		});
 
 		it("provides complete Russian localization dictionaries for all enum states", () => {
+			assert.deepStrictEqual(STAFF_TASK_STATUS_LABELS_RU, {
+				open: "Открыта",
+				claimed: "Взята в работу",
+				in_progress: "В процессе",
+				done: "Выполнена",
+				cancelled: "Отменена",
+			});
+			assert.deepStrictEqual(STAFF_TASK_PRIORITY_LABELS_RU, {
+				low: "Низкий",
+				normal: "Обычный",
+				high: "Высокий",
+				urgent: "Экстренный",
+			});
+			assert.deepStrictEqual(STAFF_TASK_CATEGORY_LABELS_RU, {
+				clinical: "Клиническая помощь",
+				reception: "Регистратура и сервис",
+				sterilization: "Стерилизация и ЦСО",
+				lab: "Зуботехническая лаборатория",
+				inventory: "Склад и медикаменты",
+				equipment: "Оборудование и ТО",
+			});
+			assert.deepStrictEqual(STAFF_TASK_ROLE_LABELS_RU, {
+				doctor: "Врач-стоматолог",
+				assistant: "Ассистент врача",
+				nurse: "Медицинская сестра",
+				admin: "Администратор",
+				all: "Любой сотрудник",
+			});
 			for (const status of ["open", "claimed", "in_progress", "done", "cancelled"] as const) {
-				assert.ok(STAFF_TASK_STATUS_LABELS_RU[status], `Missing RU label for status ${status}`);
+				assert.equal(staffTaskStatusSchema.parse(status), status);
+				assert.match(STAFF_TASK_STATUS_LABELS_RU[status], /[а-яА-ЯёЁ]/);
 			}
 			for (const priority of ["low", "normal", "high", "urgent"] as const) {
-				assert.ok(STAFF_TASK_PRIORITY_LABELS_RU[priority], `Missing RU label for priority ${priority}`);
+				assert.equal(staffTaskPrioritySchema.parse(priority), priority);
+				assert.match(STAFF_TASK_PRIORITY_LABELS_RU[priority], /[а-яА-ЯёЁ]/);
 			}
 			for (const cat of ["clinical", "reception", "sterilization", "lab", "inventory", "equipment"] as const) {
-				assert.ok(STAFF_TASK_CATEGORY_LABELS_RU[cat], `Missing RU label for category ${cat}`);
+				assert.equal(staffTaskCategorySchema.parse(cat), cat);
+				assert.match(STAFF_TASK_CATEGORY_LABELS_RU[cat], /[а-яА-ЯёЁ]/);
 			}
 			for (const role of ["doctor", "assistant", "nurse", "admin", "all"] as const) {
-				assert.ok(STAFF_TASK_ROLE_LABELS_RU[role], `Missing RU label for role ${role}`);
+				assert.equal(staffTaskRoleSchema.parse(role), role);
+				assert.match(STAFF_TASK_ROLE_LABELS_RU[role], /[а-яА-ЯёЁ]/);
 			}
 		});
 	});

@@ -80,18 +80,131 @@ import {
 
 describe("Wave 129: Treatment Budget & Commercial Estimate Engine", () => {
 	describe("1. Architectural Integrity & Re-exports", () => {
+		const sampleStageInput = {
+			stages: [
+				{
+					stageNumber: 1,
+					category: "therapeutic" as const,
+					title: "Терапия",
+					items: [
+						{
+							name: "Пломба",
+							code804n: "A16.07.002.001",
+							quantity: 1,
+							unitPriceKopecks: 500000,
+							discountPercent: 10,
+						},
+					],
+				},
+			],
+			globalDiscountType: "none" as const,
+		};
+		const sampleItem: BudgetItem = {
+			id: "a1111111-2222-3333-4444-555555555555",
+			name: "Пломба",
+			quantity: 1,
+			unitPriceKopecks: 500000,
+			discountPercent: 0,
+			discountKopecks: 0,
+			totalPriceKopecks: 500000,
+		};
+
 		it("re-exports all core budget engine symbols through finance/index.ts", () => {
-			assert.equal(typeof applyDiscountFromFinanceIndex, "function");
-			assert.equal(typeof calcBudgetFromFinanceIndex, "function");
-			assert.equal(typeof calcInstallmentFromFinanceIndex, "function");
+			const directCalc = calculateBudgetKopecks(sampleStageInput);
+			assert.equal(calcBudgetFromFinanceIndex(sampleStageInput).grandTotalKopecks, directCalc.grandTotalKopecks);
+
+			const directDiscount = applyDoctorDiscount({ item: sampleItem, discountPercent: 20, reason: "clinical_courtesy" });
+			assert.deepEqual(
+				applyDiscountFromFinanceIndex({ item: sampleItem, discountPercent: 20, reason: "clinical_courtesy" }),
+				directDiscount,
+			);
+
+			const directSchedule = calculateInstallmentSchedule({
+				grandTotalKopecks: 300000,
+				installmentsCount: 3,
+				startDateIso: "2026-09-12",
+				frequency: "monthly",
+			});
+			assert.deepEqual(
+				calcInstallmentFromFinanceIndex({
+					grandTotalKopecks: 300000,
+					installmentsCount: 3,
+					startDateIso: "2026-09-12",
+					frequency: "monthly",
+				}),
+				directSchedule,
+			);
 			assert.equal(typeof generateA4FromFinanceIndex, "function");
+			const minBudget: TreatmentBudgetRecord = {
+				id: "b1111111-2222-3333-4444-555555555555",
+				clinicId: "c1111111-2222-3333-4444-555555555555",
+				patientId: "d1111111-2222-3333-4444-555555555555",
+				budgetNumber: "EST-1",
+				version: 1,
+				parentBudgetId: null,
+				title: "План",
+				status: "proposed",
+				clinic: { name: "Денте", inn: "7701234567", ogrn: "1157746123456", address: "Москва", phone: "+7", licenseInfo: "ЛО" },
+				patient: { fullName: "Иванов И.И.", birthDate: "1990-01-01" },
+				attendingDoctor: { fullName: "Петров П.П.", specialty: "Терапевт" },
+				stages: [],
+				paymentType: "postpay",
+				globalDiscountType: "none",
+				globalDiscountValue: 0,
+				subtotalKopecks: 0,
+				totalDiscountKopecks: 0,
+				grandTotalKopecks: 0,
+			};
+			assert.equal(generateA4FromFinanceIndex(minBudget), generateStatutoryEstimateA4Html(minBudget));
 		});
 
 		it("re-exports all core budget engine symbols through packages/shared/src/index.ts", () => {
-			assert.equal(typeof applyDiscountFromSharedIndex, "function");
-			assert.equal(typeof calcBudgetFromSharedIndex, "function");
-			assert.equal(typeof calcInstallmentFromSharedIndex, "function");
-			assert.equal(typeof generateA4FromSharedIndex, "function");
+			const directCalc = calculateBudgetKopecks(sampleStageInput);
+			assert.equal(calcBudgetFromSharedIndex(sampleStageInput).grandTotalKopecks, directCalc.grandTotalKopecks);
+
+			const directDiscount = applyDoctorDiscount({ item: sampleItem, discountPercent: 10, reason: "promotional" });
+			assert.deepEqual(
+				applyDiscountFromSharedIndex({ item: sampleItem, discountPercent: 10, reason: "promotional" }),
+				directDiscount,
+			);
+
+			const directSchedule = calculateInstallmentSchedule({
+				grandTotalKopecks: 200000,
+				installmentsCount: 2,
+				startDateIso: "2026-09-12",
+				frequency: "monthly",
+			});
+			assert.deepEqual(
+				calcInstallmentFromSharedIndex({
+					grandTotalKopecks: 200000,
+					installmentsCount: 2,
+					startDateIso: "2026-09-12",
+					frequency: "monthly",
+				}),
+				directSchedule,
+			);
+
+			const minBudget: TreatmentBudgetRecord = {
+				id: "b1111111-2222-3333-4444-555555555555",
+				clinicId: "c1111111-2222-3333-4444-555555555555",
+				patientId: "d1111111-2222-3333-4444-555555555555",
+				budgetNumber: "EST-2",
+				version: 1,
+				parentBudgetId: null,
+				title: "План 2",
+				status: "proposed",
+				clinic: { name: "Денте", inn: "7701234567", ogrn: "1157746123456", address: "Москва", phone: "+7", licenseInfo: "ЛО" },
+				patient: { fullName: "Иванов И.И.", birthDate: "1990-01-01" },
+				attendingDoctor: { fullName: "Петров П.П.", specialty: "Терапевт" },
+				stages: [],
+				paymentType: "postpay",
+				globalDiscountType: "none",
+				globalDiscountValue: 0,
+				subtotalKopecks: 0,
+				totalDiscountKopecks: 0,
+				grandTotalKopecks: 0,
+			};
+			assert.equal(generateA4FromSharedIndex(minBudget), generateStatutoryEstimateA4Html(minBudget));
 		});
 	});
 

@@ -140,9 +140,29 @@ function createSampleEventCollection(): PatientTimelineEvent[] {
 describe("Wave 123: Patient Timeline Engine (DentalPin Adaptation)", () => {
 	// ── 1. Barrel Index Verification ──────────────────────────────────────────
 	it("re-exports all core engine functions from packages/shared/src/clinical/index.ts", () => {
-		assert.strictEqual(typeof createTimelineEventFromIndex, "function");
-		assert.strictEqual(typeof filterAndPaginateTimelineFromIndex, "function");
-		assert.strictEqual(typeof formatTimelineA4SummaryFromIndex, "function");
+		const input = {
+			id: "evt-barrel-1",
+			patientId: "pat-barrel-1",
+			category: "clinical" as const,
+			eventType: PATIENT_TIMELINE_EVENT_TYPES.TREATMENT_PERFORMED,
+			title: "Профгигиена",
+			occurredAt: "2026-09-10T10:00:00.000Z",
+			sourceTable: "visits",
+			sourceId: "vis-1",
+		};
+		const fromBarrel = createTimelineEventFromIndex(input);
+		const fromDirect = createTimelineEvent(input);
+		assert.deepStrictEqual(fromBarrel, fromDirect);
+
+		const filteredBarrel = filterAndPaginateTimelineFromIndex([fromBarrel], { categories: ["clinical"] });
+		const filteredDirect = filterAndPaginateTimeline([fromDirect], { categories: ["clinical"] });
+		assert.deepStrictEqual(filteredBarrel, filteredDirect);
+		assert.strictEqual(filteredBarrel.total, 1);
+
+		const summaryBarrel = formatTimelineA4SummaryFromIndex([fromBarrel], "Тестовый Пациент", "01.01.1990");
+		const summaryDirect = formatTimelineA4Summary([fromDirect], "Тестовый Пациент", "01.01.1990");
+		assert.strictEqual(summaryBarrel, summaryDirect);
+		assert.match(summaryBarrel, /Тестовый Пациент/);
 	});
 
 	// ── 2. Event Creation & Mandate 8e Defaults ──────────────────────────────
@@ -345,8 +365,11 @@ describe("Wave 123: Patient Timeline Engine (DentalPin Adaptation)", () => {
 			assert.strictEqual(result.total, 7);
 
 			for (let i = 0; i < result.entries.length - 1; i++) {
-				const current = new Date(result.entries[i]!.occurredAt).getTime();
-				const next = new Date(result.entries[i + 1]!.occurredAt).getTime();
+				const currentEntry = result.entries[i];
+				const nextEntry = result.entries[i + 1];
+				assert.ok(currentEntry && nextEntry);
+				const current = new Date(currentEntry.occurredAt).getTime();
+				const next = new Date(nextEntry.occurredAt).getTime();
 				assert.ok(current >= next, `Event ${i} must be newer than event ${i + 1}`);
 			}
 			assert.strictEqual(result.entries[0]?.id, "evt-007"); // Sep 10

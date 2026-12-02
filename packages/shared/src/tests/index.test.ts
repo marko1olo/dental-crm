@@ -4,6 +4,7 @@ import type { DocumentKind } from "../index.js";
 import {
 	buildRuleBasedVisitDraftFromTranscript,
 	documentAmountSource,
+	documentKindMetadata,
 	documentKindSchema,
 	documentPayloadActualKeys,
 	documentPayloadAllowedKeys,
@@ -91,18 +92,21 @@ describe("documentRequiresPaidRecord", () => {
 	test("handles all valid document kinds without throwing", () => {
 		for (const kind of documentKindSchema.options) {
 			const result = documentRequiresPaidRecord(kind);
-			assert.strictEqual(typeof result, "boolean");
+			assert.strictEqual(result, documentKindMetadata[kind].requiresPaidRecord);
+			if (documentAmountSource(kind) === "paid") {
+				assert.strictEqual(result, true);
+			}
 		}
 	});
 
 	test("edge cases: handles invalid or missing document kinds gracefully", () => {
-		assert.strictEqual(documentRequiresPaidRecord("" as any), false);
+		assert.strictEqual(Reflect.apply(documentRequiresPaidRecord, undefined, [""]), false);
 		assert.strictEqual(
-			documentRequiresPaidRecord("invalid_kind" as any),
+			Reflect.apply(documentRequiresPaidRecord, undefined, ["invalid_kind"]),
 			false,
 		);
-		assert.strictEqual(documentRequiresPaidRecord(undefined as any), false);
-		assert.strictEqual(documentRequiresPaidRecord(null as any), false);
+		assert.strictEqual(Reflect.apply(documentRequiresPaidRecord, undefined, [undefined]), false);
+		assert.strictEqual(Reflect.apply(documentRequiresPaidRecord, undefined, [null]), false);
 	});
 });
 
@@ -183,7 +187,15 @@ describe("documentPayloadAllowedKeys", () => {
 	test("handles all valid document kinds without throwing and returns an array", () => {
 		for (const kind of documentKindSchema.options) {
 			const result = documentPayloadAllowedKeys(kind);
-			assert.ok(Array.isArray(result), `Expected array for kind ${kind}`);
+			assert.strictEqual(Array.isArray(result), true, `Expected array for kind ${kind}`);
+			for (const key of result) {
+				assert.strictEqual(typeof key, "string");
+				assert.ok(key.length > 0);
+				assert.deepStrictEqual(
+					Reflect.apply(documentPayloadDisallowedKeys, undefined, [kind, { [key]: {} }]),
+					[],
+				);
+			}
 		}
 	});
 });

@@ -72,19 +72,38 @@ const MOCK_PATIENT_SIBLING_ID = "00000000-0000-4000-8000-000000000005";
 
 describe("Wave 124: Patient Relationships & Kinship Graph Engine", () => {
 	it("re-exports all core engine symbols cleanly from clinical/index.ts and root index.ts", () => {
-		assert.equal(typeof createRelationshipPairFromClinicalIndex, "function");
-		assert.equal(typeof formatKinshipSummaryA4FromClinicalIndex, "function");
-		assert.equal(typeof getInverseRelationshipFromClinicalIndex, "function");
-		assert.equal(typeof getRelationshipLabelRuFromClinicalIndex, "function");
-		assert.equal(typeof resolveAuthorizedSignersFromClinicalIndex, "function");
-		assert.equal(typeof resolveFamilyPayersFromClinicalIndex, "function");
+		assert.equal(getInverseRelationshipFromClinicalIndex("parent"), "child");
+		assert.equal(getInverseRelationshipFromRoot("parent"), "child");
+		assert.equal(getRelationshipLabelRuFromClinicalIndex("guardian"), "Опекун (законный представитель)");
+		assert.equal(getRelationshipLabelRuFromRoot("guardian"), "Опекун (законный представитель)");
 
-		assert.equal(typeof createRelationshipPairFromRoot, "function");
-		assert.equal(typeof formatKinshipSummaryA4FromRoot, "function");
-		assert.equal(typeof getInverseRelationshipFromRoot, "function");
-		assert.equal(typeof getRelationshipLabelRuFromRoot, "function");
-		assert.equal(typeof resolveAuthorizedSignersFromRoot, "function");
-		assert.equal(typeof resolveFamilyPayersFromRoot, "function");
+		const pairInput = {
+			id: "40000000-0000-4000-8000-000000000001",
+			inverseId: "40000000-0000-4000-8000-000000000002",
+			createdAt: "2026-09-10T10:00:00.000Z",
+			patientId: MOCK_PATIENT_CHILD_ID,
+			patientName: "Иванов Ваня",
+			relatedPatientId: MOCK_PATIENT_PARENT_ID,
+			relatedPatientName: "Иванова Мария",
+			relationshipType: "parent" as const,
+		};
+		const directPair = createRelationshipPair(pairInput);
+		const clinicalPair = createRelationshipPairFromClinicalIndex(pairInput);
+		const rootPair = createRelationshipPairFromRoot(pairInput);
+		assert.deepEqual(clinicalPair, directPair);
+		assert.deepEqual(rootPair, directPair);
+
+		const signersDirect = resolveAuthorizedSigners(7, [directPair.direct]);
+		assert.deepEqual(resolveAuthorizedSignersFromClinicalIndex(7, [clinicalPair.direct]), signersDirect);
+		assert.deepEqual(resolveAuthorizedSignersFromRoot(7, [rootPair.direct]), signersDirect);
+
+		const payersDirect = resolveFamilyPayers([directPair.direct]);
+		assert.deepEqual(resolveFamilyPayersFromClinicalIndex([clinicalPair.direct]), payersDirect);
+		assert.deepEqual(resolveFamilyPayersFromRoot([rootPair.direct]), payersDirect);
+
+		const a4Direct = formatKinshipSummaryA4([directPair.direct], "Иванов Ваня");
+		assert.equal(formatKinshipSummaryA4FromClinicalIndex([clinicalPair.direct], "Иванов Ваня"), a4Direct);
+		assert.equal(formatKinshipSummaryA4FromRoot([rootPair.direct], "Иванов Ваня"), a4Direct);
 	});
 
 	describe("1. Relationship Types & Inversion Matrix", () => {

@@ -122,11 +122,21 @@ describe("Patient Relationships Schema & Legal Engine", () => {
 		});
 
 		it("covers all 8 kinds in PATIENT_RELATIONSHIP_KIND_LABELS_RU", () => {
+			assert.deepStrictEqual(
+				Object.keys(PATIENT_RELATIONSHIP_KIND_LABELS_RU).sort(),
+				[...PATIENT_RELATIONSHIP_KINDS].sort(),
+			);
+			assert.strictEqual(getRelationshipKindLabelRu("spouse", "direct"), "Супруг / Супруга");
+			assert.strictEqual(getRelationshipKindLabelRu("sibling", "direct"), "Брат / Сестра");
+			assert.strictEqual(getRelationshipKindLabelRu("ward", "direct"), "Подопечный");
+			assert.strictEqual(getRelationshipKindLabelRu("other", "direct"), "Другой родственник / Представитель");
+			assert.strictEqual(getRelationshipKindLabelRu("other", "inverse"), "Связанный пациент");
 			for (const kind of PATIENT_RELATIONSHIP_KINDS) {
 				const labelObj = PATIENT_RELATIONSHIP_KIND_LABELS_RU[kind];
-				assert.ok(labelObj, `Missing Russian labels for ${kind}`);
-				assert.ok(labelObj.direct.length > 0);
-				assert.ok(labelObj.inverse.length > 0);
+				assert.strictEqual(getRelationshipKindLabelRu(kind, "direct"), labelObj.direct);
+				assert.strictEqual(getRelationshipKindLabelRu(kind, "inverse"), labelObj.inverse);
+				assert.match(labelObj.direct, /[а-яА-ЯёЁ]/);
+				assert.match(labelObj.inverse, /[а-яА-ЯёЁ]/);
 			}
 		});
 	});

@@ -86,7 +86,15 @@ describe("Wave 21 Domain 2: Doctor Shift Engine & Mobile PWA Operations", () => 
 
 		it("1.4 validates full doctorShiftAppointmentSchema structure", () => {
 			const apt = SAMPLE_DOCTOR_SHIFT_APPOINTMENTS[0];
-			assert.doesNotThrow(() => doctorShiftAppointmentSchema.parse(apt));
+			assert.ok(apt);
+			const parsed = doctorShiftAppointmentSchema.parse(apt);
+			assert.equal(parsed.id, apt.id);
+			assert.equal(parsed.doctorId, apt.doctorId);
+			assert.equal(parsed.patientFullName, apt.patientFullName);
+			assert.equal(parsed.services.length, apt.services.length);
+			assert.throws(() =>
+				doctorShiftAppointmentSchema.parse({ ...apt, status: "invalid_status" }),
+			);
 		});
 	});
 
@@ -491,7 +499,22 @@ describe("Wave 21 Domain 2: Doctor Shift Engine & Mobile PWA Operations", () => 
 				],
 			};
 
-			assert.doesNotThrow(() => doctorShiftRecordSchema.parse(record));
+			const parsedShift = doctorShiftRecordSchema.parse(record);
+			assert.equal(parsedShift.id, "shift-001");
+			assert.equal(parsedShift.shiftNumber, "СМ-20260829-01");
+			assert.equal(parsedShift.status, "in_progress");
+			assert.equal(parsedShift.breaks.length, 1);
+
+			const parsedBreak = doctorShiftBreakIntervalSchema.parse(record.breaks[0]);
+			assert.equal(parsedBreak.id, "brk-01");
+			assert.equal(parsedBreak.durationMinutes, 30);
+
+			assert.throws(() =>
+				doctorShiftBreakIntervalSchema.parse({ ...record.breaks[0], durationMinutes: -5 }),
+			);
+			assert.throws(() =>
+				doctorShiftRecordSchema.parse({ ...record, status: "unknown_status" }),
+			);
 		});
 	});
 });

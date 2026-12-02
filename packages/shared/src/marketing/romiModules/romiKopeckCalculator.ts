@@ -9,7 +9,7 @@ export interface ChannelRomiResult {
 }
 
 export function safeKopecks(value: number): number {
-	return Math.max(0, Math.round(value));
+	return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
 }
 
 export function calculateChannelProfitKopecks(revenueKopecks: number, spentKopecks: number): number {
@@ -43,10 +43,12 @@ export function calculateChannelRomi(
 	const rawRomi = (profitKopecks / safeSpent) * 100;
 	const romiPercent = Number.isFinite(rawRomi) ? Number(rawRomi.toFixed(1)) : null;
 
-	let romiStatus: RomiPerformanceStatus = "profitable";
-	if (romiPercent !== null && romiPercent >= 300) {
+	let romiStatus: RomiPerformanceStatus = "break_even";
+	if (romiPercent === null) {
+		romiStatus = "break_even";
+	} else if (romiPercent >= 300) {
 		romiStatus = "super_profitable";
-	} else if (romiPercent !== null && romiPercent > 0) {
+	} else if (romiPercent > 0) {
 		romiStatus = "profitable";
 	} else if (romiPercent === 0) {
 		romiStatus = "break_even";

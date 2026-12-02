@@ -44,16 +44,56 @@ describe("Wave 136 — Procurement & Purchase Orders Engine (DentalPin Adapter)"
 	// ─── 1. ARCHITECTURAL INTEGRITY & RE-EXPORTS ──────────────────────────────
 	describe("1. Architectural Integrity & Re-exports", () => {
 		it("re-exports all core schemas and functions from inventory/index.ts", () => {
-			assert.ok(inventoryExports.purchaseOrderStatusSchema, "purchaseOrderStatusSchema must be exported");
-			assert.ok(inventoryExports.procurementOrderStatusSchema, "procurementOrderStatusSchema must be exported");
-			assert.ok(inventoryExports.receiptQualityVerdictSchema, "receiptQualityVerdictSchema must be exported");
-			assert.ok(inventoryExports.purchaseOrderLineSchema, "purchaseOrderLineSchema must be exported");
-			assert.ok(inventoryExports.purchaseReceiptSchema, "purchaseReceiptSchema must be exported");
-			assert.ok(inventoryExports.purchaseOrderRecordSchema, "purchaseOrderRecordSchema must be exported");
-			assert.ok(inventoryExports.createPurchaseOrderRecord, "createPurchaseOrderRecord must be exported");
-			assert.ok(inventoryExports.receiveDeliveryBatch, "receiveDeliveryBatch must be exported");
-			assert.ok(inventoryExports.validateThreeWayMatching, "validateThreeWayMatching must be exported");
-			assert.ok(inventoryExports.formatMaterialReceiptStatementA4, "formatMaterialReceiptStatementA4 must be exported");
+			assert.strictEqual(inventoryExports.purchaseOrderStatusSchema.parse("CONFIRMED"), "CONFIRMED");
+			assert.strictEqual(inventoryExports.procurementOrderStatusSchema.parse("confirmed"), "confirmed");
+			assert.strictEqual(inventoryExports.receiptQualityVerdictSchema.parse("good"), "good");
+
+			const created = inventoryExports.createPurchaseOrderRecord({
+				id: "PO-BARREL-1",
+				clinicId: "clinic-barrel",
+				supplierId: "supp-barrel",
+				supplierName: "ООО «МедСнаб»",
+				lines: [
+					{
+						id: "line-b1",
+						inventoryItemId: "item-b1",
+						itemName: "Перчатки",
+						quantityOrdered: 2,
+						unitPriceKopecks: 150000,
+					},
+				],
+			});
+			const parsedOrder = inventoryExports.purchaseOrderRecordSchema.parse(created);
+			assert.strictEqual(parsedOrder.totalAmountKopecks, 300000);
+			const parsedLine = inventoryExports.purchaseOrderLineSchema.parse(parsedOrder.lines[0]);
+			assert.strictEqual(parsedLine.status, "unfulfilled");
+
+			const confirmed = inventoryExports.transitionPurchaseOrderStatus(
+				inventoryExports.transitionPurchaseOrderStatus(parsedOrder, "sent"),
+				"confirmed",
+			);
+			const received = inventoryExports.receiveDeliveryBatch(confirmed, {
+				lines: [{ purchaseOrderLineId: "line-b1", quantityReceived: 2, quality: "good" }],
+			});
+			assert.strictEqual(received.fullyReceived, true);
+			assert.strictEqual(received.updatedOrder.receipts.length, 1);
+			const parsedReceipt = inventoryExports.purchaseReceiptSchema.parse(received.updatedOrder.receipts[0]);
+			assert.strictEqual(parsedReceipt.lines.length, 1);
+
+			const matching = inventoryExports.validateThreeWayMatching(received.updatedOrder, {
+				invoiceNumber: "INV-B1",
+				invoiceDate: "2026-09-12",
+				supplierId: "supp-barrel",
+				totalAmountKopecks: 300000,
+				lines: [{ inventoryItemId: "item-b1", quantityInvoiced: 2, unitPriceKopecks: 150000 }],
+			});
+			assert.strictEqual(matching.isMatched, true);
+
+			const doc = inventoryExports.formatMaterialReceiptStatementA4(received.updatedOrder, {
+				clinicName: "ООО «Денте»",
+			});
+			assert.ok(doc.includes("ООО «Денте»"));
+			assert.ok(doc.includes("Перчатки"));
 		});
 
 		it("validates Zod schemas against compliant payloads", () => {

@@ -51,34 +51,54 @@ describe("Canonical Somatic & Allergen SSOT Catalog (somaticCatalog)", () => {
 			];
 
 			for (const id of expectedAllergenIds) {
+				const allergen = DENTAL_ALLERGEN_MAP[id];
 				assert.ok(
-					DENTAL_ALLERGEN_MAP[id],
+					allergen,
 					`Allergen with id '${id}' must be present in DENTAL_ALLERGEN_MAP`,
+				);
+				assert.strictEqual(allergen.id, id);
+				assert.ok(allergen.name.length > 0);
+				assert.ok(allergen.icd10Codes.length > 0);
+				assert.strictEqual(
+					isNegativeAllergyOrSomaticStatement(`Аллергия на ${allergen.name}`),
+					false,
 				);
 			}
 		});
 
 		it("should correctly mark critical vs warning allergens", () => {
+			const articaine = DENTAL_ALLERGEN_MAP.articaine;
+			const lidocaine = DENTAL_ALLERGEN_MAP.lidocaine;
+			const penicillin = DENTAL_ALLERGEN_MAP.penicillin;
+			const nsaid = DENTAL_ALLERGEN_MAP.nsaid;
+			const sulfites = DENTAL_ALLERGEN_MAP.sulfites;
+			const mepivacaine = DENTAL_ALLERGEN_MAP.mepivacaine;
+			const latex = DENTAL_ALLERGEN_MAP.latex;
+			const iodine = DENTAL_ALLERGEN_MAP.iodine;
+
+			assert.ok(articaine && lidocaine && penicillin && nsaid && sulfites);
+			assert.ok(mepivacaine && latex && iodine);
+
 			// Critical: Articaine, Lidocaine, Penicillins, NSAIDs, Sulfites
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.articaine!.isCritical, true);
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.articaine!.riskLevel, "critical");
+			assert.strictEqual(articaine.isCritical, true);
+			assert.strictEqual(articaine.riskLevel, "critical");
 
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.lidocaine!.isCritical, true);
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.lidocaine!.riskLevel, "critical");
+			assert.strictEqual(lidocaine.isCritical, true);
+			assert.strictEqual(lidocaine.riskLevel, "critical");
 
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.penicillin!.isCritical, true);
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.penicillin!.riskLevel, "critical");
+			assert.strictEqual(penicillin.isCritical, true);
+			assert.strictEqual(penicillin.riskLevel, "critical");
 
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.nsaid!.isCritical, true);
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.nsaid!.riskLevel, "critical");
+			assert.strictEqual(nsaid.isCritical, true);
+			assert.strictEqual(nsaid.riskLevel, "critical");
 
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.sulfites!.isCritical, true);
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.sulfites!.riskLevel, "critical");
+			assert.strictEqual(sulfites.isCritical, true);
+			assert.strictEqual(sulfites.riskLevel, "critical");
 
 			// Warning / Non-critical: Mepivacaine, Latex, Metals, Iodine
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.mepivacaine!.isCritical, false);
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.latex!.isCritical, false);
-			assert.strictEqual(DENTAL_ALLERGEN_MAP.iodine!.isCritical, false);
+			assert.strictEqual(mepivacaine.isCritical, false);
+			assert.strictEqual(latex.isCritical, false);
+			assert.strictEqual(iodine.isCritical, false);
 		});
 
 		it("should specify clear clinical alternatives and prohibitions for every allergen", () => {
@@ -97,18 +117,22 @@ describe("Canonical Somatic & Allergen SSOT Catalog (somaticCatalog)", () => {
 				);
 			}
 
+			const penicillin = DENTAL_ALLERGEN_MAP.penicillin;
+			const sulfites = DENTAL_ALLERGEN_MAP.sulfites;
+			assert.ok(penicillin && sulfites);
+
 			// Penicillin must offer clindamycin / macrolide alternative
 			assert.ok(
-				DENTAL_ALLERGEN_MAP.penicillin!.alternatives.includes("Клиндамицин") ||
-					DENTAL_ALLERGEN_MAP.penicillin!.alternatives.includes("Азитромицин"),
+				penicillin.alternatives.includes("Клиндамицин") ||
+					penicillin.alternatives.includes("Азитромицин"),
 			);
 			assert.ok(
-				DENTAL_ALLERGEN_MAP.penicillin!.antibioticAlternative?.includes("Клиндамицин"),
+				penicillin.antibioticAlternative?.includes("Клиндамицин"),
 			);
 
 			// Sulfite allergy must strictly ban adrenaline solutions
 			assert.ok(
-				DENTAL_ALLERGEN_MAP.sulfites!.prohibitions[0]!.includes("вазоконстриктором"),
+				sulfites.prohibitions[0]?.includes("вазоконстриктором"),
 			);
 		});
 	});
@@ -135,11 +159,17 @@ describe("Canonical Somatic & Allergen SSOT Catalog (somaticCatalog)", () => {
 			];
 
 			for (const id of expectedStopIds) {
+				const stop = DENTAL_SOMATIC_STOP_FACTOR_MAP[id];
 				assert.ok(
-					DENTAL_SOMATIC_STOP_FACTOR_MAP[id],
+					stop,
 					`Stop-factor '${id}' must be present in DENTAL_SOMATIC_STOP_FACTOR_MAP`,
 				);
+				assert.strictEqual(stop.id, id);
+				assert.ok(stop.anesthesiaGuidance.length > 0);
+				assert.ok(stop.icd10Codes.length > 0);
 			}
+			assert.strictEqual(isSomaticTextPhysiologicalNorm("Соматически здоров. Кардиостимулятор ЭКС"), false);
+			assert.strictEqual(isNegativeAllergyOrSomaticStatement("Инфаркт миокарда в анамнезе"), false);
 		});
 
 		it("should contain explicit local anesthesia and surgery guidance for all stop factors", () => {
@@ -158,23 +188,28 @@ describe("Canonical Somatic & Allergen SSOT Catalog (somaticCatalog)", () => {
 				);
 			}
 
+			const pacemaker = DENTAL_SOMATIC_STOP_FACTOR_MAP.pacemaker_exs;
+			const bisphosphonates = DENTAL_SOMATIC_STOP_FACTOR_MAP.bisphosphonates;
+			const anticoagulants = DENTAL_SOMATIC_STOP_FACTOR_MAP.anticoagulants;
+			assert.ok(pacemaker && bisphosphonates && anticoagulants);
+
 			// Pacemaker must ban ultrasonic scalers
 			assert.ok(
-				DENTAL_SOMATIC_STOP_FACTOR_MAP.pacemaker_exs!.prohibitions.some((p) =>
+				pacemaker.prohibitions.some((p) =>
 					p.toLowerCase().includes("ультразвук"),
 				),
 			);
 
 			// Bisphosphonates must warn of MRONJ osteonecrosis and ban elective extractions
 			assert.ok(
-				DENTAL_SOMATIC_STOP_FACTOR_MAP.bisphosphonates!.prohibitions.some((p) =>
+				bisphosphonates.prohibitions.some((p) =>
 					p.toLowerCase().includes("остеонекроз") || p.toLowerCase().includes("удаление"),
 				),
 			);
 
 			// Anticoagulants must provide local hemostasis guidance
 			assert.ok(
-				DENTAL_SOMATIC_STOP_FACTOR_MAP.anticoagulants!.recommendations.some((r) =>
+				anticoagulants.recommendations.some((r) =>
 					r.toLowerCase().includes("гемостаз") || r.toLowerCase().includes("губка"),
 				),
 			);
