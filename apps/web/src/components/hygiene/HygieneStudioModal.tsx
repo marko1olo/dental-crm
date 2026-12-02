@@ -25,6 +25,7 @@ import { HygieneStudioOhisSection } from "./HygieneStudioOhisSection";
 import { HygieneStudioProtocolSection } from "./HygieneStudioProtocolSection";
 import { HygieneStudioHomeCareSection } from "./HygieneStudioHomeCareSection";
 import { HygieneStudioFooter } from "./HygieneStudioFooter";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface HygieneStudioModalProps {
 	readonly isOpen: boolean;
@@ -243,14 +244,16 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 						</p>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg bg-transparent border-none text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+						className="w-8 h-8 sm:w-9 sm:h-9 min-h-0 px-0 shrink-0 rounded-lg border-none text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						aria-label="Закрыть студию гигиены"
 					>
 						✕
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Dynamics Banner */}
@@ -270,28 +273,32 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 
 				{/* Sub-navigation tabs */}
 				<div className="flex border-b border-[var(--line)] px-4 sm:px-6 bg-[var(--paper)] gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						onClick={() => setActiveSection("protocol")}
-						className={`py-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 bg-transparent transition-colors ${
+						className={`py-2.5 px-3 h-auto min-h-0 rounded-none text-xs sm:text-sm font-semibold border-0 border-b-2 bg-transparent hover:bg-transparent ${
 							activeSection === "protocol"
 								? "border-[var(--primary)] text-[var(--primary)]"
 								: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						}`}
 					>
 						Протокол чистки у кресла
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						onClick={() => setActiveSection("homecare")}
-						className={`py-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 bg-transparent transition-colors ${
+						className={`py-2.5 px-3 h-auto min-h-0 rounded-none text-xs sm:text-sm font-semibold border-0 border-b-2 bg-transparent hover:bg-transparent ${
 							activeSection === "homecare"
 								? "border-[var(--primary)] text-[var(--primary)]"
 								: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						}`}
 					>
 						Памятка домашнего ухода
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Scrollable Content */}

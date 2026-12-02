@@ -9,6 +9,7 @@ import {
 	DATE_FILTER_TABS,
 	type TactileDatePreset,
 } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyStudiesGridProps {
 	readonly datePreset: TactileDatePreset;
@@ -48,18 +49,17 @@ export const RadiologyStudiesGrid: React.FC<RadiologyStudiesGridProps> = ({
 				{DATE_FILTER_TABS.map((tab) => {
 					const isSelected = datePreset === tab.id;
 					return (
-						<button
+						<DenteButton
 							key={tab.id}
-							type="button"
+							variant="ghost"
 							role="radio"
 							aria-checked={isSelected}
 							onClick={() => onSelectDatePreset(tab.id)}
-							className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-lg transition-all cursor-pointer select-none border text-center ${
+							className={`h-auto min-h-[54px] flex-col items-center justify-center py-2.5 px-2 rounded-lg border text-center gap-0 ${
 								isSelected
-									? "bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/40 shadow-xs font-semibold"
+									? "bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/40 shadow-xs font-semibold hover:bg-[var(--paper)]"
 									: "bg-transparent text-[var(--ink)] border-transparent hover:bg-[var(--paper)]/60 font-medium"
 							}`}
-							style={{ minHeight: "54px" }}
 							data-testid={`tactile-date-${tab.id}`}
 						>
 							<span className="text-xs font-bold leading-normal">{tab.label}</span>
@@ -72,7 +72,7 @@ export const RadiologyStudiesGrid: React.FC<RadiologyStudiesGridProps> = ({
 							>
 								{tab.subtitle}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -80,30 +80,33 @@ export const RadiologyStudiesGrid: React.FC<RadiologyStudiesGridProps> = ({
 			{/* Дополнительные быстрые чипы для совместимости */}
 			<div className="dente-filter-chips pt-1">
 				<span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1">Быстро:</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectDatePreset("yesterday")}
-					className={`dente-filter-chip ${datePreset === "yesterday" ? "active" : ""}`}
+					className={`dente-filter-chip h-auto min-h-0 ${datePreset === "yesterday" ? "active" : ""}`}
 					data-testid="tactile-date-yesterday"
 				>
 					Вчера
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectDatePreset("3days")}
-					className={`dente-filter-chip ${datePreset === "3days" ? "active" : ""}`}
+					className={`dente-filter-chip h-auto min-h-0 ${datePreset === "3days" ? "active" : ""}`}
 					data-testid="tactile-date-3days"
 				>
 					3 дня
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onSelectDatePreset("last_week")}
-					className={`dente-filter-chip ${datePreset === "last_week" ? "active" : ""}`}
+					className={`dente-filter-chip h-auto min-h-0 ${datePreset === "last_week" ? "active" : ""}`}
 					data-testid="tactile-date-last_week"
 				>
 					7 дней
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Календарный диапазон «С ... По ...» без перегруза */}

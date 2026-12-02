@@ -9,6 +9,7 @@ import React, { useState } from "react";
 import { MessageSquare, Plus, CheckCircle2, X } from "lucide-react";
 import type { ConsultationNoteItem } from "./types.js";
 import { CONSULTATION_ROLE_COLORS, CONSULTATION_ROLE_LABELS } from "./consultationConstants.js";
+import { DenteButton } from "../../ui";
 
 export interface ConsultationNotesSidePanelProps {
 	readonly isOpen: boolean;
@@ -52,14 +53,16 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 						</span>
 					)}
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 transition-colors"
+					className="h-7 min-h-0 w-7 px-0 text-slate-400 hover:text-slate-100 hover:bg-slate-800/80"
 					title="Закрыть панель"
+					aria-label="Закрыть панель"
 				>
-					<X className="w-3.5 h-3.5" />
-				</button>
+					<X className="w-3.5 h-3.5 shrink-0" />
+				</DenteButton>
 			</div>
 
 			{/* Notes list */}
@@ -114,13 +117,15 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 					className="w-full h-16 p-2 rounded-md bg-slate-950 border border-slate-800 text-slate-200 placeholder-slate-500 text-xs resize-none focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
 				/>
 				<div className="mt-1.5 flex items-center justify-end">
-					<button
+					<DenteButton
 						type="submit"
-						className="px-3 py-1 rounded text-xs font-medium bg-teal-600 hover:bg-teal-500 text-white flex items-center gap-1.5 transition-colors shadow-sm"
+						variant="primary"
+						size="sm"
+						className="h-7 min-h-0 px-3 text-xs font-medium gap-1.5 shadow-sm"
 					>
-						<Plus className="w-3 h-3" />
+						<Plus className="w-3 h-3 shrink-0" />
 						<span>Добавить</span>
-					</button>
+					</DenteButton>
 				</div>
 			</form>
 		</aside>

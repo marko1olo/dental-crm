@@ -1,6 +1,7 @@
 import React from "react";
 import { RotateCcw, Sliders } from "lucide-react";
 import type { RadiologyQuickFilterState } from "./quickFilterTypes.js";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyQuickFiltersVerticalProps {
 	filterState: RadiologyQuickFilterState;
@@ -26,46 +27,49 @@ export function RadiologyQuickFiltersVertical({
 			className={`radiology-quick-filters-vertical flex flex-col gap-2 p-2.5 bg-[#0b1320] border border-[#1e293b] rounded-lg text-xs select-none w-56 ${className}`}
 		>
 			<div className="flex items-center justify-between pb-1.5 border-b border-[#1e293b]">
-				<span className="font-bold text-slate-200 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+				<span className="font-bold text-slate-200 text-[11px] flex items-center gap-1.5">
 					<Sliders size={13} className="text-[#00C853]" />
-					УПРАВЛЕНИЕ ОКНАМИ
+					Управление окнами
 				</span>
 				{isAnyActive && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onReset}
 						disabled={disabled}
-						className="text-[10px] text-[#00C853] hover:underline cursor-pointer flex items-center gap-0.5"
+						className="h-auto min-h-0 px-1 py-0 text-[10px] text-[#00C853] hover:underline gap-0.5"
 						data-testid="quick-filter-reset-top"
 					>
-						<RotateCcw size={10} />
-						Сброс
-					</button>
+						<RotateCcw size={10} className="shrink-0" />
+						<span>Сброс</span>
+					</DenteButton>
 				)}
 			</div>
 
 			<div className="grid grid-cols-2 gap-1.5 my-0.5">
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onAdjustBrightness?.(10)}
-					className="px-2 py-1 rounded bg-[#0369a1]/25 border border-[#0284c7]/40 text-[#38bdf8] text-[11px] font-bold flex items-center justify-between cursor-pointer hover:bg-[#0369a1]/40"
+					className="h-7 min-h-0 px-2 py-1 rounded bg-[#0369a1]/25 border border-[#0284c7]/40 text-[#38bdf8] text-[11px] font-bold justify-between hover:bg-[#0369a1]/40"
 					title="Регулировка яркости"
 					data-testid="quick-filter-brightness-pill"
 				>
-					<span className="text-[10px]">ЯРКОСТЬ:</span>
+					<span className="text-[10px]">Яркость:</span>
 					<span>{brightnessPct > 0 ? `+${brightnessPct}%` : `${brightnessPct}%`}</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onAdjustContrast?.(10)}
-					className="px-2 py-1 rounded bg-[#7c3aed]/25 border border-[#8b5cf6]/40 text-[#c084fc] text-[11px] font-bold flex items-center justify-between cursor-pointer hover:bg-[#7c3aed]/40"
+					className="h-7 min-h-0 px-2 py-1 rounded bg-[#7c3aed]/25 border border-[#8b5cf6]/40 text-[#c084fc] text-[11px] font-bold justify-between hover:bg-[#7c3aed]/40"
 					title="Регулировка контраста"
 					data-testid="quick-filter-contrast-pill"
 				>
-					<span className="text-[10px]">КОНТРАСТ:</span>
+					<span className="text-[10px]">Контраст:</span>
 					<span>{contrastPct > 0 ? `+${contrastPct}%` : `${contrastPct}%`}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex flex-col gap-1 mt-1">
@@ -90,18 +94,19 @@ export function RadiologyQuickFiltersVertical({
 				</label>
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={onReset}
 				disabled={disabled || !isAnyActive}
-				className={`mt-2 w-full h-8 rounded font-semibold text-xs border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-					isAnyActive ? "bg-[#1e293b] hover:bg-[#334155] border-[#475569] text-slate-200" : "bg-[#0f172a] border-[#1e293b] text-slate-500 cursor-not-allowed"
+				className={`mt-2 w-full font-semibold text-xs border gap-1.5 ${
+					isAnyActive ? "bg-[#1e293b] hover:bg-[#334155] border-[#475569] text-slate-200" : "bg-[#0f172a] border-[#1e293b] text-slate-500"
 				}`}
 				data-testid="quick-filter-reset"
 			>
-				<RotateCcw size={12} />
+				<RotateCcw size={12} className="shrink-0" />
 				<span>Сбросить</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

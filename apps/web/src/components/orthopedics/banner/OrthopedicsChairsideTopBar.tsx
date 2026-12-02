@@ -2,6 +2,7 @@ import React from "react";
 import { Camera, X, Box } from "lucide-react";
 import { DentalCrown } from "../../icons/DentalIcons.js";
 import type { OrthopedicsChairsideTopBarProps } from "./orthopedicsBannerTypes.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export function OrthopedicsChairsideTopBar({
 	selectId,
@@ -57,14 +58,16 @@ export function OrthopedicsChairsideTopBar({
 							<span className="text-[var(--primary)] font-bold truncate max-w-[110px]" title="Снимок визита прикреплен к наряду ЗТЛ">
 								Снимок привязан
 							</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onDetachXray}
-								className="text-xs text-[var(--ink-muted)] hover:text-[var(--danger)] cursor-pointer font-bold px-0.5 inline-flex items-center"
+								className="h-auto min-h-0 px-0.5 text-xs text-[var(--ink-muted)] hover:text-[var(--danger)] font-bold"
 								title="Открепить снимок"
 							>
 								<X className="w-3 h-3" />
-							</button>
+							</DenteButton>
 						</div>
 					) : (
 						<span className="text-[var(--ink-muted)] font-medium">Без снимка</span>
@@ -85,39 +88,43 @@ export function OrthopedicsChairsideTopBar({
 						};
 						const isSelected = jawScope === scope;
 						return (
-							<button
+							<DenteButton
 								key={scope}
 								type="button"
+								variant={isSelected ? "primary" : "ghost"}
+								size="sm"
 								onClick={() => onChangeJawScope(isSelected ? "none" : scope)}
-								className={`min-h-[44px] sm:min-h-[30px] px-2.5 text-xs font-bold rounded-md transition-all cursor-pointer whitespace-nowrap ${
+								className={`min-h-[44px] sm:min-h-[30px] h-auto px-2.5 text-xs font-bold rounded-md ${
 									isSelected
-										? "bg-[var(--primary)] text-white shadow-xs"
+										? "shadow-xs"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 								title={labels[scope].full}
 								data-testid={`jaw-scope-${scope}-btn`}
 							>
 								{labels[scope].short}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 
 				{onToggle3dViewer && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onToggle3dViewer}
-						className={`min-h-[44px] sm:h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+						leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						className={`min-h-[44px] sm:h-9 px-2.5 rounded-lg text-xs font-semibold ${
 							is3dViewerOpen
 								? "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
-								: "bg-[var(--paper-subtle)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
+								: "bg-[var(--paper-subtle)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="3D Интраоральный просмотрщик челюстей и прикуса"
 						data-testid="toggle-ortho-3d-viewer-btn"
 					>
-						<Box className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-						<span>3D-скан</span>
-					</button>
+						3D-скан
+					</DenteButton>
 				)}
 
 				<select

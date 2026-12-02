@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Headphones, PhoneCall, PhoneIncoming, PhoneOff } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
 import { formatDurationTimer, useTelephonyStore, type IncomingCallPayload } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 import { TelephonySoftphonePopover } from "./TelephonySoftphonePopover";
 
 export interface TelephonyHeaderCapsuleProps {
@@ -22,8 +23,16 @@ export function TelephonyHeaderCapsule({
 	const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
 	const capsuleRef = useRef<HTMLDivElement | null>(null);
 
-	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
-	const currentView = useAppStore((s) => s.currentView);
+	const selectedWorkspaceRoleHook = useAppStore((s) => s.selectedWorkspaceRole);
+	const selectedWorkspaceRole =
+		typeof window === "undefined"
+			? useAppStore.getState().selectedWorkspaceRole
+			: selectedWorkspaceRoleHook;
+	const currentViewHook = useAppStore((s) => s.currentView);
+	const currentView =
+		typeof window === "undefined"
+			? useAppStore.getState().currentView
+			: currentViewHook;
 
 	const storeActiveCall = useTelephonyStore((s) => s.activeCall);
 	const activeCall = propActiveCall !== undefined ? propActiveCall : storeActiveCall;
@@ -103,15 +112,17 @@ export function TelephonyHeaderCapsule({
 				id={id}
 				data-testid="topbar-chairside-telephony-btn"
 				data-telephony-header-capsule="true"
-				className={`compact-top-button h-8 min-h-[32px] px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs transition-all border select-none ${buttonStyle} ${className || ""}`}
-				title={activeCall ? `Телефония: ${activeCall.patientName || activeCall.phone}` : `Телефония: АТС · Л${activeLineId}`}
+				className={`compact-top-button h-8 min-h-[32px] ${shouldShowActionButtons || isAnswered ? "pr-1.5" : "pr-0"} pl-0 rounded-full inline-flex items-center gap-1.5 text-xs transition-all border select-none ${buttonStyle} ${className || ""}`}
+				title={activeCall ? `Телефония: ${activeCall.patientName || activeCall.phone}` : `Телефония: АТС · Линия ${activeLineId}`}
 			>
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
 					onClick={() => setIsOpen((prev) => !prev)}
 					aria-expanded={isOpen}
 					aria-haspopup="dialog"
-					className="inline-flex items-center gap-1.5 cursor-pointer bg-transparent border-none p-0 text-inherit font-inherit outline-hidden"
+					className="h-8 min-h-[32px] px-2.5 rounded-full bg-transparent border-none text-inherit font-inherit outline-hidden"
 				>
 					<span className="relative flex h-2 w-2 shrink-0">
 						{isRinging && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />}
@@ -122,10 +133,10 @@ export function TelephonyHeaderCapsule({
 						isRinging ? (
 							<PhoneIncoming className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse shrink-0" aria-hidden="true" />
 						) : (
-							<PhoneCall className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+							<PhoneCall className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
 						)
 					) : (
-						<Headphones className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" aria-hidden="true" />
+						<Headphones className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 					)}
 
 					<span
@@ -139,56 +150,62 @@ export function TelephonyHeaderCapsule({
 							? isAnswered
 								? `${activeCall.patientName ? `${activeCall.patientName} (${formatDurationTimer(durationSeconds)})` : formatDurationTimer(durationSeconds)}`
 								: activeCall.patientName || activeCall.phone || "Входящий..."
-							: agentState === "online" ? `Л${activeLineId}` : agentState === "dnd" ? "Занят" : "Пауза"}
+							: agentState === "online" ? `Линия ${activeLineId}` : agentState === "dnd" ? "Занят" : "Пауза"}
 					</span>
-				</button>
+				</DenteButton>
 
 				{/* 1-Click Fast Actions for Receptionist within the Top Ambient Event Capsule (hidden when full IncomingCallPopup is expanded on screen) */}
 				{shouldShowActionButtons && (
 					<div className="inline-flex items-center gap-1 pl-1 ml-0.5 border-l border-[var(--line)]">
-						<button
+						<DenteButton
+							variant="primary"
+							size="sm"
 							type="button"
 							onClick={(e) => {
 								e.stopPropagation();
 								answerCall();
 							}}
 							data-testid="header-capsule-answer-btn"
-							className="px-2 py-0.5 rounded-md bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] text-[11px] font-semibold cursor-pointer transition-colors shadow-xs"
+							className="h-6 min-h-0 px-2 py-0.5 rounded-md text-[11px] font-semibold"
 							title="Ответить на звонок"
 						>
 							Ответить
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={(e) => {
 								e.stopPropagation();
 								rejectCall();
 							}}
 							data-testid="header-capsule-reject-btn"
-							className="p-1 rounded-md text-rose-500 hover:bg-rose-500/10 cursor-pointer transition-colors"
+							className="h-6 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
 							title="Сбросить вызов"
 							aria-label="Сбросить вызов"
 						>
 							<PhoneOff className="w-3.5 h-3.5" />
-						</button>
+						</DenteButton>
 					</div>
 				)}
 
 				{isAnswered && (
 					<div className="inline-flex items-center pl-1 ml-0.5 border-l border-[var(--line)]">
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={(e) => {
 								e.stopPropagation();
 								endCall();
 							}}
 							data-testid="header-capsule-end-btn"
-							className="p-1 rounded-md text-rose-500 hover:bg-rose-500/10 cursor-pointer transition-colors"
+							className="h-6 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
 							title="Завершить вызов"
 							aria-label="Завершить вызов"
 						>
 							<PhoneOff className="w-3.5 h-3.5" />
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>

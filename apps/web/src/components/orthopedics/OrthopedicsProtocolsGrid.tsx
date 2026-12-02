@@ -12,6 +12,7 @@ import {
 	ORTHOPEDIC_CANONICAL_PROTOCOLS,
 	type OrthopedicProtocolPreset,
 } from "./orthopedicProtocols.js";
+import { DenteButton } from "../ui/DenteButton.js";
 
 export interface OrthopedicsProtocolsGridProps {
 	readonly appliedProtocolId: string | null;
@@ -87,13 +88,15 @@ export function OrthopedicsProtocolsGrid({
 								Каталог процедур: <span className="font-mono text-[var(--ink)]">{proto.order804nServices.map((s) => s.code).join(", ")}</span>
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => onApplyProtocol(proto)}
-								className={`min-h-[44px] sm:h-9 px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+								className={`min-h-[44px] sm:h-9 px-3.5 py-1.5 rounded-lg text-xs font-bold ${
 									isApplied
-										? "dente-btn-secondary text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary)]/10"
-										: "dente-btn-secondary border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
+										? "text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary)]/10"
+										: "text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
 								}`}
 								data-testid={`apply-ortho-protocol-${proto.id}`}
 								title={`Внести протокол «${proto.shortLabel}» в дневник приёма, смету визита и Этап 3 (Ортопедия)`}
@@ -110,7 +113,7 @@ export function OrthopedicsProtocolsGrid({
 										<ArrowRight size={14} />
 									</>
 								)}
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				);

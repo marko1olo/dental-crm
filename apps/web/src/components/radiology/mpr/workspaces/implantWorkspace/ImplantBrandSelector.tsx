@@ -4,6 +4,7 @@
 
 import React from "react";
 import type { ImplantBrandKey } from "../../../implantSafetyEngine";
+import { DenteButton } from "../../../../ui";
 
 const IMPLANT_BRANDS: readonly { key: ImplantBrandKey; label: string }[] = [
 	{ key: "osstem", label: "Osstem" },
@@ -37,18 +38,19 @@ export const ImplantBrandSelector: React.FC<ImplantBrandSelectorProps> = ({
 		<div className="flex items-center gap-2 flex-wrap">
 			<div className="flex items-center gap-1 bg-[var(--paper)] p-0.5 rounded-lg border border-[var(--line)]">
 				{IMPLANT_BRANDS.map((b) => (
-					<button
+					<DenteButton
 						key={b.key}
-						type="button"
+						variant={selectedBrand === b.key ? "primary" : "ghost"}
+						size="sm"
 						onClick={() => onSelectBrand?.(b.key)}
-						className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
+						className={`h-6 min-h-0 px-2 py-0.5 rounded text-[11px] font-medium ${
 							selectedBrand === b.key
-								? "bg-[var(--primary)] text-white"
+								? ""
 								: "text-[var(--text-muted)] hover:text-[var(--text)]"
 						}`}
 					>
 						{b.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 

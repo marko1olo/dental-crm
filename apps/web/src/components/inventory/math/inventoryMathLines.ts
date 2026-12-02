@@ -1,4 +1,5 @@
 import { parseKopecks } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { ALL_PROCEDURE_TECH_MAPS } from "../inventoryTechMaps.js";
 import type {
@@ -64,7 +65,11 @@ export function createDeductionLinesFromTechMaps(
 				if (matched.unitCostRub !== undefined && matched.unitCostRub !== "") {
 					try {
 						unitCostKopecks = parseKopecks(matched.unitCostRub);
-					} catch {
+					} catch (err) {
+						clientLogger.warn("Не удалось разобрать стоимость материала со склада, применён тариф техкарты", err, {
+							module: "inventoryMathLines",
+							materialName: specItem.materialName,
+						});
 						unitCostKopecks = specItem.defaultUnitCostKopecks;
 					}
 				}

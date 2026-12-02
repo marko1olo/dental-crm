@@ -1,4 +1,13 @@
-import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders.js";
+import { generateUuidV7 } from "@dental/shared";
+import {
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../../../../lib/apiResponseHandler.js";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import type { AutoclaveCycleRecord } from "./types.js";
 
@@ -25,25 +34,30 @@ export async function saveQuickAutoclaveCycleToApi(
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
-				"Idempotency-Key": typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `sanpin-autoclave-${Date.now()}`,
-				...denteAdminSecretRequestHeaders(),
+				"Idempotency-Key": generateUuidV7(),
+				...denteClinicalMutationHeaders(),
 			},
 			body: JSON.stringify(payload),
 		});
 
 		if (!res.ok) {
-			let errBody: { message?: string } | null = null;
-			try {
-				errBody = (await res.json()) as { message?: string } | null;
-			} catch (parseErr) {
-				clientLogger.warn("[autoclaveApiActions] Failed to parse error JSON:", parseErr);
-			}
-			return { ok: false, error: errBody?.message || `Ошибка сохранения цикла автоклава (${res.status})` };
+			const errorMsg = await readApiErrorMessage(
+				res,
+				"Ошибка сохранения цикла автоклава",
+			);
+			return { ok: false, error: errorMsg };
 		}
 
-		const data = await res.json();
-		return { ok: true, id: data?.id };
+		const raw: unknown = await res.json();
+		const unwrapped = unwrapApiEnvelope(raw);
+		const id = isPlainRecord(unwrapped) && typeof unwrapped.id === "string"
+			? unwrapped.id
+			: undefined;
+		return id !== undefined ? { ok: true, id } : { ok: true };
 	} catch (err: unknown) {
+		clientLogger.warn("Сетевой сбой при сохранении цикла автоклава", err, {
+			module: "autoclaveApiActions",
+		});
 		const msg = err instanceof Error ? err.message : "Сетевой сбой при сохранении цикла";
 		return { ok: false, error: msg };
 	}
@@ -54,14 +68,19 @@ export async function fetchSterilizationLogsFromApi(): Promise<Record<string, un
 		const res = await fetch("/api/sanpin/sterilization", {
 			headers: {
 				"Content-Type": "application/json",
-				...denteAdminSecretRequestHeaders(),
+				...denteClinicalReadHeaders(),
 			},
 		});
-		if (!res.ok) return [];
-		const data = await res.json();
-		return Array.isArray(data) ? data : [];
+		if (!res.ok) {
+			const errMsg = await readApiErrorMessage(res, "Ошибка загрузки журнала стерилизации");
+			throw new Error(errMsg);
+		}
+		const raw: unknown = await res.json();
+		const unwrapped = unwrapApiEnvelope(raw);
+		if (!Array.isArray(unwrapped)) return [];
+		return unwrapped.filter((item): item is Record<string, unknown> => isPlainRecord(item));
 	} catch (err) {
 		clientLogger.warn("[autoclaveApiActions] Failed to fetch sterilization logs:", err);
-		return [];
+		throw err;
 	}
 }

@@ -6,6 +6,7 @@
 import React from "react";
 import { Layers, User } from "lucide-react";
 import type { ClinicalVisiographyVisit } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyPatientResultsListProps {
 	readonly filteredVisits: readonly ClinicalVisiographyVisit[];
@@ -39,13 +40,14 @@ export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListPr
 					<p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
 						Попробуйте выбрать «Все снимки» или изменить строку поиска
 					</p>
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="sm"
 						onClick={onShowAll}
-						className="mt-3 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+						className="mt-3 px-3 font-bold"
 					>
 						Показать все снимки пациента
-					</button>
+					</DenteButton>
 				</div>
 			) : (
 				<div className="flex flex-col gap-2" data-testid="radiology-visits-list">
@@ -111,13 +113,13 @@ export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListPr
 									<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-teal-500/15 text-teal-800 dark:text-teal-300 border border-teal-500/30">
 										{visit.shotCount} {visit.shotCount === 1 ? "RVG снимок" : "RVG снимка"}
 									</span>
-									<button
-										type="button"
-										className="px-3 py-1 text-[11px] font-bold rounded-lg text-white transition-all cursor-pointer shadow-2xs hover:opacity-90 active:scale-95"
-										style={{ backgroundColor: "#059669", color: "#ffffff", border: "none" }}
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										className="h-7 min-h-0 px-3 text-[11px] font-bold"
 									>
 										Выбрать
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 						);

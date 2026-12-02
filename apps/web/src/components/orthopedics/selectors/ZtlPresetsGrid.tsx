@@ -1,6 +1,7 @@
 import React from "react";
 import { Zap, ShieldCheck } from "lucide-react";
 import { type StandardZtlPreset, STANDARD_ZTL_ORDER_PRESETS } from "../orthopedicCatalogData.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export interface ZtlPresetsGridProps {
 	readonly activeZtlPresetId: string;
@@ -25,11 +26,13 @@ export function ZtlPresetsGrid({ activeZtlPresetId, onSelectZtlPreset }: ZtlPres
 				{STANDARD_ZTL_ORDER_PRESETS.map((preset) => {
 					const isSelected = activeZtlPresetId === preset.id;
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => onSelectZtlPreset(preset)}
-							className={`min-h-[54px] p-2 rounded-lg text-xs font-bold text-left transition-all cursor-pointer border flex flex-col justify-between min-w-0 ${
+							className={`min-h-[54px] h-auto p-2 rounded-lg text-xs font-bold text-left border flex flex-col items-stretch justify-between min-w-0 whitespace-normal ${
 								isSelected
 									? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
@@ -38,21 +41,21 @@ export function ZtlPresetsGrid({ activeZtlPresetId, onSelectZtlPreset }: ZtlPres
 							title={`${preset.description} · Гарантия: ${preset.warrantyLabelRu}`}
 						>
 							<div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-1 min-w-0 w-full mb-0.5">
-								<span className="text-xs font-bold text-[var(--ink)] leading-snug break-words">
+								<span className="text-xs font-bold text-[var(--ink)] leading-snug break-words text-left">
 									{preset.name}
 								</span>
 								<span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--paper-subtle)] text-[var(--ink-muted)] shrink-0 font-semibold">
 									{preset.badge}
 								</span>
 							</div>
-							<span className="text-[11px] text-[var(--ink-muted)] leading-tight min-w-0 w-full mb-1 break-words">
+							<span className="text-[11px] text-[var(--ink-muted)] leading-tight min-w-0 w-full mb-1 break-words font-normal text-left">
 								{preset.material}
 							</span>
 							<div className="flex items-center gap-1 text-[11px] text-[var(--primary)] font-medium min-w-0 w-full mt-auto">
 								<ShieldCheck size={12} className="shrink-0" />
 								<span className="truncate">{preset.warrantyLabelRu}</span>
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

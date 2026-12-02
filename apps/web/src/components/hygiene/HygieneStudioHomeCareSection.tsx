@@ -7,6 +7,7 @@
 
 import React from "react";
 import { HOME_CARE_PLANS, type HomeCarePlan } from "./hygieneCatalogData";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface HygieneStudioHomeCareSectionProps {
 	readonly selectedCarePlan: HomeCarePlan;
@@ -31,12 +32,14 @@ export const HygieneStudioHomeCareSection: React.FC<HygieneStudioHomeCareSection
 					{HOME_CARE_PLANS.map((plan) => {
 						const isSelected = selectedCarePlan.id === plan.id;
 						return (
-							<button
+							<DenteButton
 								key={plan.id}
 								type="button"
+								variant="ghost"
+								size="md"
 								data-testid={`hygiene-homecare-tab-${plan.id}`}
 								onClick={() => setSelectedCarePlan(plan)}
-								className={`p-3 text-left rounded-xl border transition-all ${
+								className={`h-auto p-3 text-left rounded-xl border flex-col items-stretch justify-start whitespace-normal ${
 									isSelected
 										? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary-soft)]"
 										: "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--line-strong)]"
@@ -45,10 +48,10 @@ export const HygieneStudioHomeCareSection: React.FC<HygieneStudioHomeCareSection
 								<div className="font-bold text-xs sm:text-sm text-[var(--ink)]">
 									{plan.label}
 								</div>
-								<p className="text-[11px] text-[var(--ink-muted)] mt-1">
+								<p className="text-[11px] text-[var(--ink-muted)] mt-1 font-normal">
 									{plan.description}
 								</p>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

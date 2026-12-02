@@ -10,6 +10,8 @@ import {
 	formatEndoCanalHudText,
 	formatEndoCanalProtocolEntry,
 } from "../cbctCaliperNerveMath";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { DenteButton } from "../../ui";
 
 export interface CbctEndoCanalHudProps {
 	readonly canal: EndoCanalMeasurement;
@@ -47,10 +49,12 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 			e.stopPropagation();
 			try {
 				if (typeof navigator !== "undefined" && navigator.clipboard) {
-					navigator.clipboard.writeText(protocolText).catch(() => {});
+					navigator.clipboard.writeText(protocolText).catch((err) => {
+						clientLogger.warn("[CbctEndoCanalHud] Clipboard write failed", err);
+					});
 				}
-			} catch {
-				/* safe in non-browser/test env */
+			} catch (err) {
+				clientLogger.warn("[CbctEndoCanalHud] Clipboard API unavailable", err);
 			}
 			onCopyToProtocol?.(protocolText);
 			setCopied(true);
@@ -88,13 +92,15 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 				{canal.curvatureGradeRu}
 			</span>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={handleCopyToProtocol}
-				className={`h-6 min-h-[24px] max-h-[24px] px-2 rounded text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+				className={`h-6 min-h-[24px] max-h-[24px] px-2 rounded text-[11px] font-semibold gap-1 shadow-xs ${
 					copied
-						? "bg-emerald-950/70 text-emerald-200 font-medium border border-emerald-500/50 shadow-xs"
-						: "bg-teal-950/60 hover:bg-teal-900/80 text-teal-300 hover:text-teal-200 border border-teal-500/50 shadow-xs"
+						? "bg-emerald-950/70 text-emerald-200 font-medium border-emerald-500/50 hover:bg-emerald-950/80"
+						: "bg-teal-950/60 hover:bg-teal-900/80 text-teal-300 hover:text-teal-200 border-teal-500/50"
 				}`}
 				title="Скопировать замер в протокол эндодонтии"
 				aria-label="В дневник"
@@ -111,22 +117,24 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 						<span>В дневник</span>
 					</>
 				)}
-			</button>
+			</DenteButton>
 
 			{onClear && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onClear();
 					}}
-					className="h-6 w-6 min-w-[24px] max-w-[24px] rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+					className="h-6 min-h-[24px] max-h-[24px] w-6 min-w-[24px] max-w-[24px] px-0 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200"
 					title="Очистить замер канала"
 					aria-label="Очистить замер"
 					data-testid="cbct-endo-clear-btn"
 				>
 					<Trash2 className="w-3 h-3 text-zinc-400 hover:text-rose-400" />
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

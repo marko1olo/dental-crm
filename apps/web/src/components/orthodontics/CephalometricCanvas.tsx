@@ -12,7 +12,9 @@
 
 import React, { useState, useRef, useCallback } from "react";
 import { UploadCloud, ZoomIn, ZoomOut, RotateCcw, Ruler, Hand } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import { resolveOcclusalPlane } from "./cephalometric/cephalometricEngine";
+import { logger } from "../../utils/logger";
 
 export type XrayFilterMode = "normal" | "invert" | "contrast" | "bone_enhance";
 export const SAMPLE_TRG_CEPHALOGRAM_URL = "/radiology/sample_trg_cephalogram.jpg";
@@ -254,24 +256,24 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 		if (draggingCalib) {
 			try {
 				(e.target as Element).releasePointerCapture(e.pointerId);
-			} catch {
-				/* ignore */
+			} catch (err: unknown) {
+				logger.debug("[CephalometricCanvas] Calibration releasePointerCapture skipped:", err);
 			}
 			setDraggingCalib(null);
 		}
 		if (draggingKey) {
 			try {
 				(e.target as Element).releasePointerCapture(e.pointerId);
-			} catch {
-				/* ignore */
+			} catch (err: unknown) {
+				logger.debug("[CephalometricCanvas] Landmark releasePointerCapture skipped:", err);
 			}
 			setDraggingKey(null);
 		}
 		if (isPanning) {
 			try {
 				(e.currentTarget as Element).releasePointerCapture(e.pointerId);
-			} catch {
-				/* ignore */
+			} catch (err: unknown) {
+				logger.debug("[CephalometricCanvas] Pan releasePointerCapture skipped:", err);
 			}
 			setIsPanning(false);
 		}
@@ -688,47 +690,55 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 						<span>Калибровка масштаба:</span>
 					</div>
 					<div className="flex items-center p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setCalibDistanceMm(10)}
-							className={`h-7 px-2.5 rounded-lg font-medium cursor-pointer transition-colors ${
+							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 10
 									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>
 							10 мм
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setCalibDistanceMm(50)}
-							className={`h-7 px-2.5 rounded-lg font-medium cursor-pointer transition-colors ${
+							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 50
 									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>
 							50 мм
-						</button>
+						</DenteButton>
 					</div>
 					<div className="font-mono text-[var(--ink-muted)] tabular-nums px-1">
 						{calibPixelDist.toFixed(1)} px → <strong className="text-[var(--primary)]">{calculatedScale.toFixed(4)} мм/px</strong>
 					</div>
 					<div className="flex items-center gap-1.5 ml-auto">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={handleApplyCalibration}
-							className="h-8 px-3 rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-medium cursor-pointer transition-colors"
+							className="h-8 min-h-0 px-3 rounded-lg font-medium"
 						>
 							Применить
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setIsCalibrating(false)}
-							className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+							className="h-8 min-h-0 px-2.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						>
 							Отмена
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -736,65 +746,75 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 			{/* Тулбар управления масштабом ТРГ (Apple HIG тач-таргеты >= 44x44px) */}
 			{imageUrl && (
 				<div className="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--paper-strong)]/90 border border-[var(--line)] backdrop-blur-md shadow-lg">
-					<button
+					<DenteButton
 						type="button"
+						variant={isHandToolActive ? "primary" : "ghost"}
+						size="md"
 						data-testid="ceph-hand-pan-toggle"
 						onClick={() => setIsHandToolActive((prev) => !prev)}
-						className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+						className={`min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg ${
 							isHandToolActive
-								? "bg-[var(--primary)] text-white shadow-xs"
+								? "shadow-xs"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="Режим панорамирования (Рука / Space / Колесико)"
 						aria-label="Режим панорамирования"
 					>
 						<Hand size={18} />
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						onClick={() => setZoom((z) => Math.min(3, z + 0.2))}
-						className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+						className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						title="Увеличить снимок"
 						aria-label="Увеличить снимок"
 					>
 						<ZoomIn size={18} />
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						onClick={() => setZoom((z) => Math.max(0.5, z - 0.2))}
-						className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+						className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						title="Уменьшить снимок"
 						aria-label="Уменьшить снимок"
 					>
 						<ZoomOut size={18} />
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						onClick={() => {
 							setZoom(1);
 							setPan({ x: 0, y: 0 });
 						}}
-						className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+						className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						title="Сбросить зум и панорамирование"
 						aria-label="Сбросить зум и панорамирование"
 					>
 						<RotateCcw size={18} />
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant={isCalibrating ? "primary" : "ghost"}
+						size="md"
 						data-testid="ceph-calibration-toggle"
 						onClick={() => setIsCalibrating((prev) => !prev)}
-						className={`min-h-[44px] px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+						leftIcon={<Ruler size={16} />}
+						className={`min-h-[44px] h-11 px-3 rounded-lg text-xs font-medium ${
 							isCalibrating
-								? "bg-[var(--primary)] text-white shadow-xs"
+								? "shadow-xs"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="Интерактивная двухточечная калибровка линейки (10/50 мм)"
 						aria-label="Калибровка линейки"
 					>
-						<Ruler size={16} />
 						<span className="hidden sm:inline">Линейка {scaleMmPerPixel ? `(${scaleMmPerPixel.toFixed(3)} мм/px)` : ""}</span>
-					</button>
+					</DenteButton>
 					<span className="text-xs font-mono text-[var(--primary)] px-2 font-bold tabular-nums">
 						{Math.round(zoom * 100)}%
 					</span>

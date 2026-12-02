@@ -15,6 +15,7 @@ import React, { useMemo, useState } from "react";
 import { Smile, CheckCircle2, AlertCircle, Clock, CreditCard, Sparkles, Layers, ShieldCheck, Scissors, ChevronDown, ChevronUp } from "lucide-react";
 import { formatKopecksToRub } from "@dental/shared";
 import type { AlignerTrackingState, IprContactItem } from "./orthodonticsCatalogData";
+import { DenteButton } from "../ui/DenteButton";
 
 export type AlignerCaseStage =
 	| "setup_pending"
@@ -167,37 +168,43 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 				{/* Primary / Secondary действия по каппам */}
 				<div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
 					{caseStage === "setup_pending" && onApproveSetup && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							data-testid="approve-setup-btn"
 							onClick={onApproveSetup}
-							className="ortho-touch-button selected whitespace-nowrap"
+							leftIcon={<Sparkles className="w-3.5 h-3.5" />}
+							className="ortho-touch-button selected"
 						>
-							<Sparkles className="w-3.5 h-3.5 mr-1 inline" />
 							Утвердить план сетапа
-						</button>
+						</DenteButton>
 					)}
 
 					{onAddAligner && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							data-testid="add-aligner-btn"
 							onClick={onAddAligner}
-							className="ortho-touch-button whitespace-nowrap"
+							className="ortho-touch-button"
 						>
 							+ Добавить каппу
-						</button>
+						</DenteButton>
 					)}
 
 					{onAdvanceStep && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							data-testid="advance-aligner-step-btn"
 							onClick={onAdvanceStep}
-							className="ortho-touch-button selected whitespace-nowrap"
+							className="ortho-touch-button selected"
 						>
 							✓ Выдать следующий шаг
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -212,22 +219,24 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						{CASE_STAGES.map((st) => {
 							const isCurrent = caseStage === st.key;
 							return (
-								<button
+								<DenteButton
 									key={st.key}
 									type="button"
+									variant="ghost"
+									size="md"
 									data-testid={`stage-${st.key}`}
 									onClick={() => onCaseStageChange(st.key)}
-									className={`min-h-[44px] p-2 rounded-lg border text-left transition-all flex flex-col justify-between cursor-pointer ${
+									className={`min-h-[44px] h-auto p-2 rounded-lg border text-left flex flex-col items-stretch justify-between whitespace-normal ${
 										isCurrent
 											? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shadow-xs"
 											: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"
 									}`}
 								>
 									<span className="text-xs font-bold leading-tight">{st.labelRu}</span>
-									<span className="text-[9px] text-[var(--ink-muted)] leading-none line-clamp-1">
+									<span className="text-[9px] text-[var(--ink-muted)] leading-none line-clamp-1 font-normal">
 										{st.descriptionRu}
 									</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -283,8 +292,10 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 				</div>
 
 				<div className="flex flex-col gap-1">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						data-testid="toggle-ipr-btn"
 						onClick={() => {
 							onChange((prev) => {
@@ -298,7 +309,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 								};
 							});
 						}}
-						className={`p-2.5 rounded-xl border text-left flex flex-col justify-between min-h-[56px] transition-all cursor-pointer ${
+						className={`p-2.5 h-auto rounded-xl border text-left flex flex-col items-stretch justify-between min-h-[56px] whitespace-normal ${
 							tracking.iprCompleted
 								? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)]"
 								: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -309,24 +320,28 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 							<span>{tracking.iprCompleted ? "Выполнена ✓" : "Не требуется"}</span>
 							<span className="text-[10px] px-1 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] font-normal border border-[var(--line)]">изменить</span>
 						</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						data-testid="toggle-ipr-table-btn"
 						onClick={() => setIsIprTableOpen((v) => !v)}
-						className="text-[10px] text-[var(--primary)] hover:underline flex items-center justify-center gap-0.5 py-0.5"
+						className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-[var(--primary)] hover:underline hover:bg-transparent border-0 gap-0.5"
 					>
 						<Scissors className="w-3 h-3" />
 						<span>{isIprTableOpen ? "Скрыть карту IPR" : "Карта контактов IPR"}</span>
 						{isIprTableOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-					</button>
+					</DenteButton>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="md"
 					data-testid="toggle-attachments-btn"
 					onClick={() => onChange((prev) => ({ ...prev, attachmentsVerified: !prev.attachmentsVerified }))}
-					className={`p-2.5 rounded-xl border text-left flex flex-col justify-between min-h-[56px] transition-all cursor-pointer ${
+					className={`p-2.5 h-auto rounded-xl border text-left flex flex-col items-stretch justify-between min-h-[56px] whitespace-normal ${
 						tracking.attachmentsVerified
 							? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)]"
 							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -337,7 +352,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						<span>{tracking.attachmentsVerified ? "В норме ✓" : "Требуется осмотр"}</span>
 						<span className="text-[10px] px-1 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] font-normal border border-[var(--line)]">изменить</span>
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* 4.1 Клиническая таблица межзубной сепарации эмали (IPR / A16.07.025.001) */}
@@ -350,28 +365,32 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 							<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]">до 0.5 мм</span>
 						</div>
 						<div className="flex items-center gap-1.5">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => {
 									const curContacts = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 									const nextContacts = curContacts.map((c) => ({ ...c, completed: true }));
 									onChange((prev) => ({ ...prev, iprCompleted: true, iprContacts: nextContacts }));
 								}}
-								className="px-2 py-1 text-[10px] font-semibold rounded bg-[var(--primary)]/10 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition-colors cursor-pointer"
+								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded bg-[var(--primary)]/10 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white border-0"
 							>
 								✓ Выполнить все
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => {
 									const curContacts = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 									const nextContacts = curContacts.map((c) => ({ ...c, completed: false }));
 									onChange((prev) => ({ ...prev, iprCompleted: false, iprContacts: nextContacts }));
 								}}
-								className="px-2 py-1 text-[10px] font-semibold rounded bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer"
+								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							>
 								Сбросить
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 
@@ -390,21 +409,23 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 										}`}
 									>
 										<div className="flex items-center justify-between">
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												onClick={() => {
 													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 													const next = cur.map((c) => (c.contact === item.contact ? { ...c, completed: !c.completed } : c));
 													const anyComp = next.some((c) => c.completed);
 													onChange((prev) => ({ ...prev, iprContacts: next, iprCompleted: anyComp }));
 												}}
-												className="font-bold flex items-center gap-1 hover:underline cursor-pointer"
+												className="h-auto min-h-0 px-0 py-0 font-bold gap-1 hover:underline bg-transparent hover:bg-transparent border-0"
 											>
 												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
 													{item.completed && "✓"}
 												</span>
 												<span>{item.contact}</span>
-											</button>
+											</DenteButton>
 											<span className="text-[9px] font-mono text-[var(--ink-muted)]">A16.07.025.001</span>
 										</div>
 										<div className="flex items-center gap-1 pt-0.5">
@@ -448,21 +469,23 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 										}`}
 									>
 										<div className="flex items-center justify-between">
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												onClick={() => {
 													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 													const next = cur.map((c) => (c.contact === item.contact ? { ...c, completed: !c.completed } : c));
 													const anyComp = next.some((c) => c.completed);
 													onChange((prev) => ({ ...prev, iprContacts: next, iprCompleted: anyComp }));
 												}}
-												className="font-bold flex items-center gap-1 hover:underline cursor-pointer"
+												className="h-auto min-h-0 px-0 py-0 font-bold gap-1 hover:underline bg-transparent hover:bg-transparent border-0"
 											>
 												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
 													{item.completed && "✓"}
 												</span>
 												<span>{item.contact}</span>
-											</button>
+											</DenteButton>
 											<span className="text-[9px] font-mono text-[var(--ink-muted)]">A16.07.025.001</span>
 										</div>
 										<div className="flex items-center gap-1 pt-0.5">

@@ -8,6 +8,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export const FEDOROV_TEETH = [43, 42, 41, 31, 32, 33] as const;
 export const PMA_INDEX_TEETH = [16, 11, 26, 36, 31, 46] as const;
@@ -39,14 +40,16 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 						{fedorovResult.ratingText}
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="hygiene-btn-ideal-fedorov"
 					onClick={onSetIdealFedorov}
-					className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)] hover:opacity-90 cursor-pointer"
+					className="h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)] hover:opacity-90"
 				>
 					✓ Окрашивания нет (1.0)
-				</button>
+				</DenteButton>
 			</div>
 
 			<p className="text-xs text-[var(--ink-muted)]">
@@ -64,20 +67,20 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 							<div className="text-xs font-bold text-[var(--ink)]">Зуб {t} (губная)</div>
 							<div className="grid grid-cols-5 gap-1 sm:gap-0.5">
 								{[1, 2, 3, 4, 5].map((val) => (
-									<button
+									<DenteButton
 										key={val}
 										type="button"
+										variant={current === val ? "primary" : "secondary"}
+										size="sm"
 										onClick={() => onUpdateTooth(t, val)}
-										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] text-xs sm:text-[10px] font-bold rounded cursor-pointer transition-colors ${
-											current === val
-												? "bg-[var(--primary)] text-white shadow-xs"
-												: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)]"
+										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+											current === val ? "shadow-xs" : "hover:bg-[var(--paper-soft)]"
 										}`}
 										title={`${val} балл: ${val === 1 ? "нет" : val === 2 ? "1/4" : val === 3 ? "1/2" : val === 4 ? "3/4" : "вся"}`}
 										aria-label={`Зуб ${t} балл ${val}`}
 									>
 										{val}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -124,14 +127,16 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 						{pmaResult.ratingText}
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="hygiene-btn-ideal-pma"
 					onClick={onSetIdealPma}
-					className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)] hover:opacity-90 cursor-pointer"
+					className="h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)] hover:opacity-90"
 				>
 					✓ Десна здорова (0%)
-				</button>
+				</DenteButton>
 			</div>
 
 			<p className="text-xs text-[var(--ink-muted)]">
@@ -149,19 +154,21 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 							<div className="text-xs font-bold text-[var(--ink)]">Зуб {t}</div>
 							<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
 								{[0, 1, 2, 3].map((val) => (
-									<button
+									<DenteButton
 										key={val}
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => onUpdateTooth(t, val)}
-										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] text-xs sm:text-[10px] font-bold rounded cursor-pointer transition-colors ${
+										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 											current === val
-												? "bg-[var(--danger)] text-white shadow-xs"
-												: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--danger)] hover:bg-[var(--danger)] text-white border-[var(--danger)] shadow-xs"
+												: "hover:bg-[var(--paper-soft)]"
 										}`}
 										aria-label={`Зуб ${t} воспаление ${val}`}
 									>
 										{val}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>

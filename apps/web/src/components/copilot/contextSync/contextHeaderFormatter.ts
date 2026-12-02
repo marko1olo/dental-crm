@@ -1,3 +1,4 @@
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
 	type Clinical043Snapshot,
 	type CopilotUiContext,
@@ -49,7 +50,10 @@ function parseJsonField<T>(raw?: string): T | undefined {
 	if (!raw) return undefined;
 	try {
 		return JSON.parse(raw.replace(/\\'/g, "'"));
-	} catch {
+	} catch (err) {
+		clientLogger.warn("Некорректный JSON в заголовке контекста Copilot", err, {
+			module: "contextHeaderFormatter",
+		});
 		return undefined;
 	}
 }

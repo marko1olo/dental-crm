@@ -13,6 +13,7 @@
 import React from "react";
 import type { OlearyPcrSummary, OhiSResult, PmaResult, PerioChartSummary } from "@dental/shared";
 import { Info, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface PerioIndicesPanelProps {
 	readonly isOpen: boolean;
@@ -53,14 +54,16 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						Клинические индексы гигиены и пародонта
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] px-2 text-xs text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer"
+					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] w-11 h-11 sm:w-8 sm:h-8 px-0 text-xs text-[var(--muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть панель индексов"
 				>
 					<X className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -163,15 +166,17 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						</span>
 					</div>
 					{onInsertDiagnosisToVisit && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="perio-insert-icd-btn"
 							onClick={() => onInsertDiagnosisToVisit(icd10Code || "K05.1", suggestedDiagnosisRu)}
-							className="mt-1 h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--primary)] hover:text-white border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+							className="mt-1 h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--primary)] hover:text-white"
 							title={`Внести ${icd10Code || "K05"} в приём`}
 						>
 							+ Внести диагноз в приём
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

@@ -3,6 +3,7 @@ import {
 	STANDARD_CLINICAL_DIAMETERS,
 	STANDARD_CLINICAL_LENGTHS,
 } from "../../implant/implantCatalog";
+import { DenteButton } from "../../../../../ui";
 
 export interface ImplantDimensionsSelectorProps {
 	readonly selectedDiameterMm: number;
@@ -25,19 +26,20 @@ export const ImplantDimensionsSelector: React.FC<ImplantDimensionsSelectorProps>
 				</div>
 				<div className="grid grid-cols-4 gap-1">
 					{STANDARD_CLINICAL_DIAMETERS.map((d) => (
-						<button
+						<DenteButton
 							key={d}
-							type="button"
+							variant={Math.abs(selectedDiameterMm - d) < 0.1 ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onSelectDiameterMm?.(d)}
-							className={`min-h-[44px] py-1 px-1 rounded-lg text-xs font-mono text-center border transition-colors cursor-pointer touch-manipulation ${
+							className={`min-h-[44px] sm:min-h-0 py-1 px-1 text-xs font-mono ${
 								Math.abs(selectedDiameterMm - d) < 0.1
-									? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold shadow-xs"
-									: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] border-[var(--line)]"
+									? "font-bold shadow-xs"
+									: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
 							}`}
 							data-testid={`cbct-implant-diam-${d}`}
 						>
 							Ø{d.toFixed(1)}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -47,19 +49,20 @@ export const ImplantDimensionsSelector: React.FC<ImplantDimensionsSelectorProps>
 				<span className="text-xs font-semibold text-[var(--ink-muted)]">Длина (L мм):</span>
 				<div className="grid grid-cols-4 gap-1">
 					{STANDARD_CLINICAL_LENGTHS.map((l) => (
-						<button
+						<DenteButton
 							key={l}
-							type="button"
+							variant={Math.abs(selectedLengthMm - l) < 0.1 ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => onSelectLengthMm?.(l)}
-							className={`min-h-[44px] py-1 px-1 rounded-lg text-xs font-mono text-center border transition-colors cursor-pointer touch-manipulation ${
+							className={`min-h-[44px] sm:min-h-0 py-1 px-1 text-xs font-mono ${
 								Math.abs(selectedLengthMm - l) < 0.1
-									? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold shadow-xs"
-									: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] border-[var(--line)]"
+									? "font-bold shadow-xs"
+									: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
 							}`}
 							data-testid={`cbct-implant-len-${l}`}
 						>
 							{l.toFixed(1)}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

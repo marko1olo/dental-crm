@@ -9,6 +9,7 @@
 import React, { useId } from "react";
 import { Check } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 import { useVisitStore } from "../../store/visitStore";
 import { PerioPresetActions } from "./PerioPresetActions";
 import { PerioStudioHeader } from "./PerioStudioHeader";
@@ -173,16 +174,18 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 
 			{/* Мобильная плавающая нижняя плашка Primary CTA (Natural Thumb Zone, DEF-PERIO-04) */}
 			<div className="perio-mobile-floating-bar fixed bottom-0 left-0 right-0 p-3 pb-safe bg-[var(--paper-strong)] border-t border-[var(--line)] z-[110] flex sm:hidden">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
 					onClick={handleSave}
 					aria-busy={syncStatus === "saving"}
 					data-testid="perio-save-mobile-btn"
-					className="min-h-[52px] w-full rounded-xl text-base font-semibold shadow-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all perio-primary-cta-btn"
+					leftIcon={<Check className="w-4 h-4" />}
+					className="min-h-[52px] w-full rounded-xl text-base font-semibold shadow-md active:scale-[0.99] perio-primary-cta-btn"
 				>
-					<Check className="w-4 h-4" />
 					{syncStatus === "saving" ? "Сохранение..." : "Сохранить пародонтограмму"}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -11,6 +11,7 @@
 import React from "react";
 import { Scissors } from "lucide-react";
 import type { Volume3DClippingBox } from "./cbctVolume3DMath";
+import { DenteButton } from "../../ui";
 
 export interface CbctVolume3DClippingPanelProps {
 	readonly clipping: Volume3DClippingBox;
@@ -41,45 +42,51 @@ export const CbctVolume3DClippingPanel: React.FC<CbctVolume3DClippingPanelProps>
 					<Scissors className="w-3 h-3 text-cyan-400" />
 					Отсечение 3D черепа
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onResetClipping}
 					title="Сбросить все срезы черепа"
-					className="text-[10px] text-zinc-400 hover:text-cyan-300 underline cursor-pointer"
+					className="h-auto px-1 py-0 text-[10px] text-zinc-400 hover:text-cyan-300 underline"
 					data-testid="cbct-btn-reset-clipping"
 				>
 					Сброс срезов
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Quick Preset Buttons */}
 			<div className="flex items-center gap-1.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onQuickClipSpine}
 					title="Срез позвонков: срез шейного отдела позвоночника (Z-min = 28%)"
-					className={`flex-1 px-1.5 py-1 rounded text-[10px] font-medium transition-colors cursor-pointer border text-center ${
+					className={`flex-1 h-auto px-1.5 py-1 rounded text-[10px] font-medium border text-center ${
 						clipping.clipMin[2] >= 0.2
-							? "bg-cyan-500/20 text-cyan-300 border-cyan-500/50 font-bold"
+							? "bg-cyan-500/20 text-cyan-300 border-cyan-500/50 font-bold hover:bg-cyan-500/25"
 							: "bg-zinc-900 text-zinc-300 border-zinc-800 hover:bg-zinc-800 hover:text-zinc-200"
 					}`}
 					data-testid="cbct-btn-clip-spine"
 				>
 					Срез позвонков
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onQuickClipOcciput}
 					title="Срез затылка: отсечение затылочной кости (Y-max = 72%)"
-					className={`flex-1 px-1.5 py-1 rounded text-[10px] font-medium transition-colors cursor-pointer border text-center ${
+					className={`flex-1 h-auto px-1.5 py-1 rounded text-[10px] font-medium border text-center ${
 						clipping.clipMax[1] <= 0.8
-							? "bg-cyan-500/20 text-cyan-300 border-cyan-500/50 font-bold"
+							? "bg-cyan-500/20 text-cyan-300 border-cyan-500/50 font-bold hover:bg-cyan-500/25"
 							: "bg-zinc-900 text-zinc-300 border-zinc-800 hover:bg-zinc-800 hover:text-zinc-200"
 					}`}
 					data-testid="cbct-btn-clip-occiput"
 				>
 					Срез затылка
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Slider 1: Срез позвонков (Z-min) */}

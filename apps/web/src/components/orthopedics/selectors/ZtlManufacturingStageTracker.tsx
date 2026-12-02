@@ -4,6 +4,7 @@ import {
 	CANONICAL_MANUFACTURING_5_STAGES,
 	type CanonicalManufacturing5StageItem,
 } from "../../lab/labMath.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export interface ZtlManufacturingStageTrackerProps {
 	readonly selectedStageId: string;
@@ -35,15 +36,17 @@ export function ZtlManufacturingStageTracker({
 					const isPassed = currentStageIndex >= stg.step - 1;
 
 					return (
-						<button
+						<DenteButton
 							key={stg.id}
 							type="button"
+							variant={isSelected ? "primary" : "ghost"}
+							size="md"
 							onClick={() => onSelectStage(stg)}
-							className={`min-h-[46px] px-2 py-1.5 rounded-lg text-xs font-bold text-center transition-all cursor-pointer border flex flex-col justify-between items-center min-w-0 overflow-hidden ${
+							className={`min-h-[46px] h-auto px-2 py-1.5 rounded-lg text-xs font-bold text-center border flex flex-col justify-between items-center min-w-0 overflow-hidden ${
 								stg.step === 5 ? "col-span-2 sm:col-span-1" : ""
 							} ${
 								isSelected
-									? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm ring-2 ring-[var(--primary)]/40"
+									? "shadow-sm ring-2 ring-[var(--primary)]/40"
 									: isPassed
 									? "bg-[var(--primary)]/10 text-[var(--ink)] border-[var(--primary)]/30"
 									: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:bg-[var(--paper-subtle)]"
@@ -60,7 +63,7 @@ export function ZtlManufacturingStageTracker({
 							<span className="text-[10px] opacity-80 mt-0.5 truncate min-w-0 w-full">
 								{isSelected ? "Текущий" : isPassed ? "Пройден" : "Ожидание"}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -16,8 +16,16 @@ export function useTelephonyDrawerController(
 	propOnClose?: () => void,
 	propCall?: IncomingCallPayload | null,
 ) {
-	const currentView = useAppStore((s) => s.currentView);
-	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const currentViewHook = useAppStore((s) => s.currentView);
+	const currentView =
+		typeof window === "undefined"
+			? useAppStore.getState().currentView
+			: currentViewHook;
+	const selectedWorkspaceRoleHook = useAppStore((s) => s.selectedWorkspaceRole);
+	const selectedWorkspaceRole =
+		typeof window === "undefined"
+			? useAppStore.getState().selectedWorkspaceRole
+			: selectedWorkspaceRoleHook;
 	const hash = typeof window !== "undefined" ? window.location.hash : "";
 	const sterileViews = new Set(["visit", "odontogram", "periodontics", "xray", "radiology", "cbct"]);
 	const isSterileClinicalScreen =

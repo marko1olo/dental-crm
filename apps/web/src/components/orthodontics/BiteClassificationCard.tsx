@@ -11,6 +11,7 @@
 
 import React from "react";
 import { Compass, Check, ArrowRightLeft, ShieldAlert } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	ANGLE_CLASSES_CATALOG,
 	calculateSkeletalClassFromAnb,
@@ -99,27 +100,29 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 					{ANGLE_CLASSES_CATALOG.map((ac) => {
 						const isSelected = angleClass === ac.key;
 						return (
-							<button
+							<DenteButton
 								key={ac.key}
 								type="button"
+								variant="ghost"
+								size="md"
 								data-testid={`angle-class-${ac.key}`}
 								onClick={() => onAngleClassChange(ac.key)}
-								className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between gap-1 min-h-[52px] cursor-pointer ${
+								className={`h-auto p-3 rounded-xl border text-left flex flex-col items-stretch justify-between gap-1 min-h-[52px] whitespace-normal ${
 									isSelected
 										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] shadow-xs"
 										: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:border-[var(--line-strong,var(--primary))]"
 								}`}
 							>
-								<div className="flex items-center justify-between gap-1">
+								<div className="flex items-center justify-between gap-1 w-full">
 									<span className={`text-xs font-bold ${isSelected ? "text-[var(--primary)]" : "text-[var(--ink)]"}`}>
 										{ac.titleRu}
 									</span>
 									{isSelected && <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 								</div>
-								<p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+								<p className="text-[11px] text-[var(--ink-muted)] leading-snug font-normal">
 									{ac.descriptionRu}
 								</p>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -166,24 +169,26 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 					{VERTICAL_BITE_OPTIONS.map((opt) => {
 						const isSelected = verticalBite === opt.key;
 						return (
-							<button
+							<DenteButton
 								key={opt.key}
 								type="button"
+								variant="ghost"
+								size="md"
 								data-testid={`vertical-bite-${opt.key}`}
 								onClick={() => {
 									if (onVerticalBiteChange) onVerticalBiteChange(opt.key);
 								}}
-								className={`min-h-[44px] p-2 rounded-lg border text-left transition-all flex flex-col justify-between cursor-pointer ${
+								className={`min-h-[44px] h-auto p-2 rounded-lg border text-left flex flex-col items-stretch justify-between whitespace-normal ${
 									isSelected
 										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shadow-xs"
 										: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
 							>
 								<span className="text-xs font-bold leading-tight">{opt.labelRu}</span>
-								<span className="text-[10px] text-[var(--ink-muted)] leading-none line-clamp-1">
+								<span className="text-[10px] text-[var(--ink-muted)] leading-none line-clamp-1 font-normal">
 									{opt.descriptionRu}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

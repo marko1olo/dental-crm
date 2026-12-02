@@ -1,6 +1,7 @@
 import type { DentalRadiologyStudyType } from "@dental/shared";
 import { Download, Plus, Printer } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui";
 
 export interface RadiationSafetyToolbarProps {
 	onAddStudy: (type: DentalRadiologyStudyType, area: string) => void;
@@ -19,60 +20,60 @@ export const RadiationSafetyToolbar: React.FC<RadiationSafetyToolbarProps> = ({
 				<span className="text-xs text-[var(--muted)] font-medium mr-1">
 					Добавить:
 				</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
 					onClick={() =>
 						onAddStudy("intraoral_radiovisiography", "Прицельный снимок")
 					}
-					className="h-9 min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal,#0d9488)] hover:text-[var(--teal,#0d9488)] transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+					className="px-3 text-xs font-semibold hover:border-[var(--teal,#0d9488)] hover:text-[var(--teal,#0d9488)] shadow-2xs gap-1.5"
 					data-testid="btn-add-rvg-dose"
 				>
-					<Plus className="w-3.5 h-3.5" />
+					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>Визиография (~2 мкЗв)</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
 					onClick={() =>
 						onAddStudy("optg_digital_panoramic", "Панорамный обзор")
 					}
-					className="h-9 min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal,#0d9488)] hover:text-[var(--teal,#0d9488)] transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+					className="px-3 text-xs font-semibold hover:border-[var(--teal,#0d9488)] hover:text-[var(--teal,#0d9488)] shadow-2xs gap-1.5"
 					data-testid="btn-add-optg-dose"
 				>
-					<Plus className="w-3.5 h-3.5" />
+					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>ОПТГ (~12 мкЗв)</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
 					onClick={() => onAddStudy("cbct_segment_5x5", "Сегмент челюсти")}
-					className="h-9 min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal,#0d9488)] hover:text-[var(--teal,#0d9488)] transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+					className="px-3 text-xs font-semibold hover:border-[var(--teal,#0d9488)] hover:text-[var(--teal,#0d9488)] shadow-2xs gap-1.5"
 					data-testid="btn-add-cbct-dose"
 				>
-					<Plus className="w-3.5 h-3.5" />
+					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>КЛКТ (~35 мкЗв)</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
 					onClick={onExportCsv}
-					className="h-9 min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+					className="px-3 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] shadow-2xs gap-1.5"
 					data-testid="btn-export-csv"
 					title="Экспорт журнала лучевой нагрузки в CSV"
 				>
-					<Download className="w-3.5 h-3.5" />
+					<Download className="w-3.5 h-3.5 shrink-0" />
 					<span>CSV</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="primary"
 					onClick={onPrintSanpin}
-					className="h-9 min-h-[36px] px-3.5 rounded-lg text-xs font-bold bg-[var(--teal,#0d9488)] text-white hover:opacity-90 transition-opacity shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+					className="px-3.5 text-xs font-bold shadow-2xs gap-1.5"
 					data-testid="btn-print-sanpin-form"
-					title="Печать официального листа лучевой нагрузки для надзорных органов"
+					title="Печать листа лучевой нагрузки"
 				>
-					<Printer className="w-3.5 h-3.5" />
+					<Printer className="w-3.5 h-3.5 shrink-0" />
 					<span>Печать листа доз</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

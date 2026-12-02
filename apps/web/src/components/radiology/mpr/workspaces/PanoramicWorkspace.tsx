@@ -1,5 +1,6 @@
 import React from "react";
 import { Spline, Layers, Sparkles } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
 import { PanoramicCrossSectionGrid } from "./PanoramicCrossSectionGrid";
 import { CbctPanoramicFdiRibbon } from "../CbctPanoramicFdiRibbon";
@@ -140,13 +141,14 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 						)}
 
 						{onToggleUnsharp && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={onToggleUnsharp}
-								className={`h-5.5 px-2 rounded text-[10px] font-semibold flex items-center gap-1 border transition-colors cursor-pointer ${
+								className={`h-6 min-h-0 px-2 rounded text-[10px] font-semibold gap-1 border ${
 									isUnsharpActive
-										? "bg-amber-950/60 text-amber-300 border-amber-600/70"
-										: "bg-zinc-900/80 text-zinc-400 border-zinc-700/80 hover:text-zinc-200 hover:border-zinc-600"
+										? "bg-amber-950/60 text-amber-300 border-amber-600/70 hover:bg-amber-950/80"
+										: "bg-zinc-900/80 text-zinc-400 border-zinc-700/80 hover:text-zinc-200 hover:border-zinc-600 hover:bg-zinc-900"
 								}`}
 								data-testid="cbct-pano-unsharp-toggle-btn"
 								title="Контурная резкость ОПТГ (Unsharp Masking)"
@@ -156,7 +158,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 								<span className="font-mono text-[9px]">
 									{isUnsharpActive ? "SHARP" : "RAW"}
 								</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>
@@ -191,32 +193,34 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 						role="group"
 						aria-label="Выбор челюсти"
 					>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => onSwitchJaw?.("maxilla")}
-							className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer ${
+							className={`h-6 min-h-0 px-2 py-0.5 rounded text-[11px] font-semibold ${
 								jawType === "maxilla"
-									? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs font-semibold"
+									? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs font-semibold hover:bg-purple-950/80"
 									: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 							}`}
 							data-testid="cbct-jaw-switch-maxilla-btn"
 							title="Верхняя челюсть (ВЧ): переключить дугу и Z-срез"
 						>
 							ВЧ
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => onSwitchJaw?.("mandible")}
-							className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer ${
+							className={`h-6 min-h-0 px-2 py-0.5 rounded text-[11px] font-semibold ${
 								jawType === "mandible"
-									? "bg-cyan-950/70 text-cyan-200 border border-cyan-500/50 shadow-xs font-semibold"
+									? "bg-cyan-950/70 text-cyan-200 border border-cyan-500/50 shadow-xs font-semibold hover:bg-cyan-950/80"
 									: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 							}`}
 							data-testid="cbct-jaw-switch-mandible-btn"
 							title="Нижняя челюсть (НЧ): переключить дугу и Z-срез"
 						>
 							НЧ
-						</button>
+						</DenteButton>
 					</div>
 
 					{renderers.renderAxial("flex-1 flex flex-col w-full h-full")}

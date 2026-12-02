@@ -11,6 +11,7 @@ import { MobileCategoryChips } from "./MobileCategoryChips";
 import { MobileStatusSegmentedBar } from "./MobileStatusSegmentedBar";
 import { MobileDocumentItemCard } from "./MobileDocumentItemCard";
 import { MobileDocumentsFloatingBar } from "./MobileDocumentsFloatingBar";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export type { MobileDocumentsHubProps } from "./mobileDocumentsTypes";
 
@@ -18,7 +19,13 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 	const [previewDoc, setPreviewDoc] = useState<GeneratedDocument | null>(null);
 	const filter = useMobileDocumentsFilter(props.documents, props.documentLabels);
 	const triggerTactile = () => {
-		try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(10); } catch { /* no-op */ }
+		try {
+			if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(10);
+		} catch (err) {
+			clientLogger.warn("Виброотклик недоступен на устройстве", err, {
+				module: "MobileDocumentsHub",
+			});
+		}
 	};
 	const handleOpenPreview = (doc: GeneratedDocument) => {
 		triggerTactile();

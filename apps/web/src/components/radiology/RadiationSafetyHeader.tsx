@@ -1,5 +1,6 @@
 import { ShieldCheck, X } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui";
 
 export interface RadiationSafetyHeaderProps {
 	patientName: string;
@@ -29,14 +30,16 @@ export const RadiationSafetyHeader: React.FC<RadiationSafetyHeaderProps> = ({
 					</p>
 				</div>
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
-				className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer"
+				className="w-8 h-8 px-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
+				aria-label="Закрыть"
 				data-testid="btn-close-dose-registry"
 			>
-				<X className="w-4 h-4" />
-			</button>
+				<X className="w-4 h-4 shrink-0" />
+			</DenteButton>
 		</div>
 	);
 };

@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, Check, FileText } from "lucide-react";
 import type { OrthopedicsChairsideLabOrderBannerProps } from "./orthopedicsBannerTypes.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export function OrthopedicsChairsideLabOrderBanner({
 	readinessHeadline,
@@ -48,42 +49,44 @@ export function OrthopedicsChairsideLabOrderBanner({
 			</div>
 			<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
 				{onOpenPassportA4 && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						data-testid="banner-orthopedic-passport-btn"
 						onClick={onOpenPassportA4}
-						className="secondary-button min-h-[44px] sm:h-9 px-3 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 focus:outline-none"
+						leftIcon={<FileText size={14} className="text-[var(--primary)] shrink-0" />}
+						className="secondary-button min-h-[44px] sm:h-9 px-3 text-xs font-bold"
 						title="Сформировать Паспорт ортопедической конструкции и Гарантийный талон (А4)"
 					>
-						<FileText size={14} className="text-[var(--primary)] shrink-0" />
-						<span>Паспорт (А4)</span>
-					</button>
+						Паспорт (А4)
+					</DenteButton>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="ortho-chairside-confirm-fitting-btn"
 					onClick={onConfirmFitting}
-					className={`min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 focus:outline-none ${
+					leftIcon={<Check size={15} />}
+					className={`min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-medium shadow-xs ${
 						fittingConfirmed
-							? "bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs"
-							: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] shadow-xs"
+							? "bg-[var(--paper-soft)] text-[var(--primary)] border-[var(--primary)]/40"
+							: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 				>
-					<Check size={15} />
-					<span>
-						{fittingConfirmed ? (
-							<>
-								<span className="hidden sm:inline">Примерка и фиксация подтверждены</span>
-								<span className="sm:hidden">Фиксация</span>
-							</>
-						) : (
-							<>
-								<span className="hidden sm:inline">Подтвердить примерку / фиксацию</span>
-								<span className="sm:hidden">Примерка / фиксация</span>
-							</>
-						)}
-					</span>
-				</button>
+					{fittingConfirmed ? (
+						<>
+							<span className="hidden sm:inline">Примерка и фиксация подтверждены</span>
+							<span className="sm:hidden">Фиксация</span>
+						</>
+					) : (
+						<>
+							<span className="hidden sm:inline">Подтвердить примерку / фиксацию</span>
+							<span className="sm:hidden">Примерка / фиксация</span>
+						</>
+					)}
+				</DenteButton>
 			</div>
 		</div>
 	);

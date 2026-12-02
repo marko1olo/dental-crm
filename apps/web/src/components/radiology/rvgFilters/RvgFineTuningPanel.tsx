@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, Contrast, Layers, Sliders, Sparkles } from "lucide-react";
 import { RVG_FILTER_PRESETS, type RvgFilterPreset, type RvgFilterValues } from "./rvgFilterTypes.js";
+import { DenteButton } from "../../ui";
 
 export interface RvgFineTuningPanelProps {
 	filters: RvgFilterValues;
@@ -32,18 +33,20 @@ export function RvgFineTuningPanel({
 					{RVG_FILTER_PRESETS.map((p) => {
 						const isSel = activePresetId === p.id;
 						return (
-							<button
+							<DenteButton
 								key={p.id}
-								type="button"
+								variant={isSel ? "primary" : "secondary"}
+								size="sm"
+								disabled={disabled}
 								onClick={() => onPresetClick(p)}
-								className={`rvg-preset-chip flex items-center justify-center gap-1.5 h-8 min-h-[32px] px-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+								className={`rvg-preset-chip gap-1.5 px-2 text-xs font-semibold ${
 									isSel ? "!bg-[#0d9488] !border-[#14b8a6] !text-white shadow-sm" : "!bg-[#1e293b] !border-[#334155] !text-slate-200 hover:!bg-[#334155]"
 								}`}
 								title={p.description}
 								data-testid={`rvg-preset-${p.id}`}
 							>
 								<span>{p.label}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -76,15 +79,15 @@ export function RvgFineTuningPanel({
 				))}
 
 				<div className="flex flex-wrap items-center gap-2 pt-1">
-					<button type="button" onClick={() => onToggle("invert")} className={`px-3 py-1.5 h-8 min-h-[32px] rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${filters.invert ? "bg-[var(--teal,#0d9488)] border-[var(--teal,#14b8a6)] text-white shadow-sm" : "bg-[var(--paper-soft,#1e293b)] border-[var(--line,#334155)] text-[var(--ink,#c9d1d9)] hover:text-white"}`} data-testid="rvg-toggle-invert-btn-dock">
-						<Contrast className="w-3.5 h-3.5" /> <span>Инверсия (Негатив)</span>
-					</button>
-					<button type="button" onClick={() => onToggle("denoise")} className={`px-3 py-1.5 h-8 min-h-[32px] rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${filters.denoise ? "bg-[var(--teal,#0d9488)] border-[var(--teal,#14b8a6)] text-white shadow-sm" : "bg-[var(--paper-soft,#1e293b)] border-[var(--line,#334155)] text-[var(--ink,#c9d1d9)] hover:text-white"}`} data-testid="rvg-toggle-denoise-btn">
-						<Activity className="w-3.5 h-3.5" /> <span>Шумоподавление</span>
-					</button>
-					<button type="button" onClick={() => onToggle("emboss")} className={`px-3 py-1.5 h-8 min-h-[32px] rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${filters.emboss ? "bg-[var(--teal,#0d9488)] border-[var(--teal,#14b8a6)] text-white shadow-sm" : "bg-[var(--paper-soft,#1e293b)] border-[var(--line,#334155)] text-[var(--ink,#c9d1d9)] hover:text-white"}`} data-testid="rvg-toggle-emboss-btn-dock">
-						<Layers className="w-3.5 h-3.5" /> <span>Рельеф (Emboss 3D)</span>
-					</button>
+					<DenteButton variant={filters.invert ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggle("invert")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.invert ? "bg-[var(--teal,#0d9488)] border-[var(--teal,#14b8a6)] text-white shadow-sm" : "bg-[var(--paper-soft,#1e293b)] border-[var(--line,#334155)] text-[var(--ink,#c9d1d9)] hover:text-white"}`} data-testid="rvg-toggle-invert-btn-dock">
+						<Contrast className="w-3.5 h-3.5 shrink-0" /> <span>Инверсия (Негатив)</span>
+					</DenteButton>
+					<DenteButton variant={filters.denoise ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggle("denoise")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.denoise ? "bg-[var(--teal,#0d9488)] border-[var(--teal,#14b8a6)] text-white shadow-sm" : "bg-[var(--paper-soft,#1e293b)] border-[var(--line,#334155)] text-[var(--ink,#c9d1d9)] hover:text-white"}`} data-testid="rvg-toggle-denoise-btn">
+						<Activity className="w-3.5 h-3.5 shrink-0" /> <span>Шумоподавление</span>
+					</DenteButton>
+					<DenteButton variant={filters.emboss ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggle("emboss")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.emboss ? "bg-[var(--teal,#0d9488)] border-[var(--teal,#14b8a6)] text-white shadow-sm" : "bg-[var(--paper-soft,#1e293b)] border-[var(--line,#334155)] text-[var(--ink,#c9d1d9)] hover:text-white"}`} data-testid="rvg-toggle-emboss-btn-dock">
+						<Layers className="w-3.5 h-3.5 shrink-0" /> <span>Рельеф (Emboss 3D)</span>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

@@ -12,6 +12,8 @@ import type { Protocol043Data } from "../copilotTypes";
 import type { CopilotSoapDiaryCardProps } from "./types";
 import { useVisitStore } from "../../../store/visitStore";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotVisitCardConfirmProps extends CopilotSoapDiaryCardProps {
   onEditToggle?: (isEditing: boolean) => void;
@@ -65,8 +67,10 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
         diagnosis: String(formData.diagnosis || prev.diagnosis),
         treatmentPlan: String(formData.treatmentPlan || formData.treatment || prev.treatmentPlan),
       }));
-    } catch {
-      // Store sync resilience
+    } catch (err) {
+      clientLogger.warn("Ошибка синхронизации дневника приёма с картой визита", err, {
+        module: "CopilotVisitCardConfirm",
+      });
     }
 
     if (typeof window !== "undefined") {
@@ -104,15 +108,17 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
 
         <div className="flex items-center gap-2">
           {!isEditing && (
-            <button
+            <DenteButton
               type="button"
+              variant="secondary"
+              size="sm"
               className="copilot-043-edit-btn"
               onClick={() => setIsEditing(true)}
               title="Редактировать запись дневника"
+              leftIcon={<Edit3 size={13} />}
             >
-              <Edit3 size={13} />
-              <span>Изменить</span>
-            </button>
+              Изменить
+            </DenteButton>
           )}
           <span className={`copilot-043-status-pill ${savedStatus ? "saved" : isEditing ? "editing" : "pending"}`}>
             {savedStatus ? "В медкарте" : isEditing ? "Правка" : "Черновик дневника"}
@@ -189,29 +195,31 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
         ) : (
           <div style={{ display: "flex", gap: "8px", width: "100%", flexWrap: "wrap" }}>
             {onReject && (
-              <button
+              <DenteButton
                 type="button"
+                variant="secondary"
+                size="md"
                 className="copilot-btn-secondary"
                 onClick={onReject}
                 disabled={disabled}
                 title="Отклонить предложенную запись"
-                style={{ minHeight: "36px", padding: "0 12px" }}
+                leftIcon={<RotateCcw size={14} />}
               >
-                <RotateCcw size={14} />
-                <span>Отклонить</span>
-              </button>
+                Отклонить
+              </DenteButton>
             )}
 
-            <button
+            <DenteButton
               type="button"
-              className="copilot-043-save-btn"
+              variant="primary"
+              size="md"
+              className="copilot-043-save-btn flex-1 min-w-[180px]"
               onClick={handleSave}
               title="Внести дневник приёма в медицинскую карту"
-              style={{ flex: 1, minWidth: "180px" }}
+              leftIcon={<Check size={16} />}
             >
-              <Check size={16} />
-              <span>Внести в дневник</span>
-            </button>
+              Внести в дневник
+            </DenteButton>
           </div>
         )}
       </div>

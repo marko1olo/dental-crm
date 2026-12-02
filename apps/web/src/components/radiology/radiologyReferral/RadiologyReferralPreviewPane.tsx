@@ -2,6 +2,7 @@ import React from "react";
 import { Copy, FileText } from "lucide-react";
 import { RadiologyReferralPreviewDetails } from "../radiologyReferralPrintTemplate.js";
 import type { CbctDiagnosticGoal, CbctReferralPartner, CbctScanFovProtocol } from "../radiologyProtocols.js";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyReferralPreviewPaneProps {
 	activeTab: "form" | "preview";
@@ -39,16 +40,17 @@ export function RadiologyReferralPreviewPane({
 					<span>Официальный бланк направления:</span>
 				</span>
 				<div className="flex items-center gap-2">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onCopyText}
-						className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal)] transition-colors cursor-pointer"
+						className="h-7 min-h-0 gap-1 px-2.5 py-1 text-xs font-semibold hover:border-[var(--teal)]"
 						title="Копировать текст направления"
 						data-testid="btn-copy-referral-text"
 					>
-						<Copy className="w-3.5 h-3.5" />
+						<Copy className="w-3.5 h-3.5 shrink-0" />
 						<span>Текст</span>
-					</button>
+					</DenteButton>
 					<span className="text-xs font-mono font-bold text-[var(--teal)]">{referralNumber}</span>
 				</div>
 			</div>

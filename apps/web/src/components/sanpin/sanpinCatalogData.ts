@@ -11,6 +11,8 @@
  * - Строгий диапазон Sweet Spot: 250–320 строк (Мандат 8b/8zi). Человеческий клинический язык (Мандат 8x).
  */
 
+import { clientLogger } from "../../services/logging/clientLogger.js";
+
 export type AutoclaveRegimeId = "standard_134" | "delicate_121" | "flash_134" | "prion_134";
 
 export interface AutoclaveProgram {
@@ -281,7 +283,11 @@ export function loadSavedClinicAutoclaves(): ClinicAutoclaveDeviceItem[] {
 				const parsed = JSON.parse(saved);
 				if (Array.isArray(parsed) && parsed.length > 0) return parsed;
 			}
-		} catch { /* ignore */ }
+		} catch (err) {
+			clientLogger.warn("Ошибка чтения сохранённых автоклавов из localStorage", err, {
+				module: "sanpinCatalogData",
+			});
+		}
 	}
 	return [
 		{ id: "AUTO-MELAG-01", code: "АК-01", brandModelRu: "Melag Vacuklav 23 B+ (B-класс)", serialNumber: "SN-MEL-88412", chamberVolumeLiters: 22, methodType: "steam_autoclave" },

@@ -7,6 +7,7 @@
 
 import React from "react";
 import { CLEANING_PROTOCOLS, type CleaningProtocol } from "./hygieneCatalogData";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface HygieneStudioProtocolSectionProps {
 	readonly selectedProtocol: CleaningProtocol;
@@ -34,18 +35,20 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 					{CLEANING_PROTOCOLS.map((proto) => {
 						const isSelected = selectedProtocol.id === proto.id;
 						return (
-							<button
+							<DenteButton
 								key={proto.id}
 								type="button"
+								variant="ghost"
+								size="md"
 								data-testid={`hygiene-protocol-${proto.id}`}
 								onClick={() => setSelectedProtocol(proto)}
-								className={`p-3.5 text-left rounded-xl border transition-all flex flex-col justify-between min-h-[110px] ${
+								className={`h-auto p-3.5 text-left rounded-xl border flex-col items-stretch justify-between min-h-[110px] whitespace-normal ${
 									isSelected
 										? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary-soft)]"
 										: "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)]/50"
 								}`}
 							>
-								<div>
+								<div className="w-full">
 									<div className="flex items-center justify-between">
 										<span className="text-sm font-bold text-[var(--ink)]">
 											{proto.title}
@@ -54,16 +57,16 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 											{proto.primaryService.priceRub.toLocaleString("ru-RU")} ₽
 										</span>
 									</div>
-									<p className="text-xs text-[var(--ink-muted)] mt-1.5 leading-relaxed">
+									<p className="text-xs text-[var(--ink-muted)] mt-1.5 leading-relaxed font-normal">
 										{proto.description}
 									</p>
 								</div>
 
-								<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-2 border-t border-[var(--line-subtle)] mt-2">
+								<div className="w-full flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-2 border-t border-[var(--line-subtle)] mt-2">
 									<span>Код: {proto.primaryService.code}</span>
 									<span>{proto.durationMinutes} мин</span>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

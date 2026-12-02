@@ -1,4 +1,5 @@
 import type { ConsolidatedSanpinJournalData } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
 	mapRawPsoRecords,
 	mapRawSterilizersAndCycles,
@@ -128,7 +129,10 @@ async function extractJsonList<T>(
 			if (Array.isArray(data)) {
 				return data.filter(guard);
 			}
-		} catch {
+		} catch (err) {
+			clientLogger.warn("Ошибка разбора JSON списка СанПиН", err, {
+				module: "sanpinConsolidatedFetcher",
+			});
 			return [];
 		}
 	}

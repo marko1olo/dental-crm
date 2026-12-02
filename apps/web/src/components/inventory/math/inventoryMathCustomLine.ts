@@ -1,4 +1,5 @@
 import { parseKopecks, rublesToKopecks } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import type {
 	ClinicalTechMapPackage,
@@ -57,13 +58,21 @@ export function createQuickCustomLineItem(
 				typeof options.unitCostRub === "number"
 					? rublesToKopecks(options.unitCostRub)
 					: parseKopecks(options.unitCostRub);
-		} catch {
+		} catch (err) {
+			clientLogger.warn("Не удалось разобрать ручную стоимость материала", err, {
+				module: "inventoryMathCustomLine",
+				materialName: trimmedName,
+			});
 			unitCostKopecks = 0;
 		}
 	} else if (matched?.unitCostRub !== undefined && matched.unitCostRub !== "") {
 		try {
 			unitCostKopecks = parseKopecks(matched.unitCostRub);
-		} catch {
+		} catch (err) {
+			clientLogger.warn("Не удалось разобрать стоимость материала со склада", err, {
+				module: "inventoryMathCustomLine",
+				materialName: trimmedName,
+			});
 			unitCostKopecks = 0;
 		}
 	}

@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../ui";
 
 export const RadiationSafetyFooter: React.FC<{ onClose: () => void }> = ({
 	onClose,
@@ -9,13 +10,14 @@ export const RadiationSafetyFooter: React.FC<{ onClose: () => void }> = ({
 				Фоновый расчет по стандарту радиационной безопасности. Запись в
 				медицинскую карту вносится автоматически.
 			</span>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={onClose}
-				className="h-8 px-4 rounded-lg font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer"
+				className="px-4 font-semibold"
 			>
 				Закрыть
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

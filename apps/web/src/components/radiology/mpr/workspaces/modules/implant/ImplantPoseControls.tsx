@@ -1,5 +1,6 @@
 import React from "react";
 import { Sliders, RotateCcw } from "lucide-react";
+import { DenteButton } from "../../../../../ui";
 
 export interface ImplantPoseControlsProps {
 	readonly currentXOffsetMm: number;
@@ -25,16 +26,17 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 					<Sliders className="w-3.5 h-3.5 text-amber-400" />
 					<span>Позиционирование в гребне:</span>
 				</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={handleResetPose}
-					className="text-[10px] text-zinc-400 hover:text-amber-300 flex items-center gap-0.5 cursor-pointer"
+					className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-zinc-400 hover:text-amber-300 gap-0.5"
 					data-testid="cbct-implant-pos-reset-btn"
 					title="Сброс в центр (Смещение 0 мм, глубина 0.5 мм, наклон 0°)"
 				>
-					<RotateCcw className="w-3 h-3" />
+					<RotateCcw className="w-3 h-3 shrink-0" />
 					<span>Центр</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="grid grid-cols-3 gap-2 text-[10px]">

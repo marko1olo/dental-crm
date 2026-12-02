@@ -8,6 +8,7 @@
 import React, { useMemo } from "react";
 import type { PerioToothRecord } from "@dental/shared";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	UPPER_TEETH,
 	LOWER_TEETH,
@@ -111,13 +112,15 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 					const toneBadge = getToneBadgeClass(tone, maxDepth);
 
 					return (
-						<button
+						<DenteButton
 							key={num}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onSelectToothNum(num)}
 							data-testid={`perio-tooth-btn-${num}`}
 							title={isMissing ? `Зуб #${num} удален. Зондирование заблокировано` : `Зуб #${num}: макс. карман ${maxDepth || 2} мм${hasBop ? ", кровоточивость BOP+" : ""}${mobility ? `, подвижность ${mobility}` : ""}`}
-							className={`touch-manipulation w-full min-h-[44px] sm:min-h-[40px] sm:min-w-[38px] px-1 py-1 rounded-xl text-center flex flex-col items-center justify-between cursor-pointer transition-all border ${
+							className={`touch-manipulation w-full min-h-[44px] sm:min-h-[40px] sm:min-w-[38px] h-auto px-1 py-1 rounded-xl text-center flex flex-col items-center justify-between border ${
 								isMissing
 									? "opacity-50 bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
 									: isSelected
@@ -146,7 +149,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									M:{mobility === 1 ? "I" : mobility === 2 ? "II" : "III"}
 								</span>
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -155,15 +158,17 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 
 	return (
 		<div className="border-t border-[var(--line)] pt-2">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="md"
 				onClick={onToggleDetailedExpanded}
 				data-testid="psr-toggle-detailed-btn"
-				className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--paper-soft)] text-left text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] cursor-pointer transition-colors"
+				className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--paper-soft)] text-left text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)]"
 			>
 				<span>Анатомическая карта зондирования (Full Mouth Charting: ВЧ 18–28 / НЧ 48–38)</span>
 				{isDetailedExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-			</button>
+			</DenteButton>
 
 			{isDetailedExpanded && (
 				<div className="mt-2 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-3">
@@ -188,19 +193,21 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 								{([0, 1, 2, 3] as const).map((m) => {
 									const activeMob = (activeTooth?.mobility ?? 0) === m;
 									return (
-										<button
+										<DenteButton
 											key={m}
 											type="button"
+											variant="secondary"
+											size="sm"
 											disabled={Boolean(activeTooth?.isMissing)}
 											onClick={() => onUpdateMobility(m)}
-											className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors border flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed ${
+											className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-lg text-xs font-bold ${
 												activeMob
 													? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
 													: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 											}`}
 										>
 											{m === 0 ? "0" : m === 1 ? "I" : m === 2 ? "II" : "III"}
-										</button>
+										</DenteButton>
 									);
 								})}
 								{isMolar && (
@@ -209,19 +216,21 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										{([0, 1, 2, 3] as const).map((f) => {
 											const activeFurc = (activeTooth?.furcation ?? 0) === f;
 											return (
-												<button
+												<DenteButton
 													key={f}
 													type="button"
+													variant="secondary"
+													size="sm"
 													disabled={Boolean(activeTooth?.isMissing)}
 													onClick={() => onUpdateFurcation?.(f)}
-													className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors border flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed ${
+													className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-lg text-xs font-bold ${
 														activeFurc
 															? "bg-[var(--danger,#e11d48)]/15 text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
 															: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 													}`}
 												>
 													{f === 0 ? "0" : f === 1 ? "I" : f === 2 ? "II" : "III"}
-												</button>
+												</DenteButton>
 											);
 										})}
 									</div>
@@ -251,13 +260,15 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 								const toneBadge = getToneBadgeClass(tone, depth);
 
 								return (
-									<button
+									<DenteButton
 										key={site.key}
 										type="button"
+										variant="secondary"
+										size="sm"
 										disabled={Boolean(activeTooth?.isMissing)}
 										onClick={() => onSelectSiteKey(site.key)}
 										title={activeTooth?.isMissing ? `Зуб #${selectedToothNum} удален` : `${site.label}: глубина ${depth} мм, рецессия ${gm} мм, CAL ${cal} мм${isBop ? ", BOP+" : ""}${isSupp ? ", нагноение" : ""}`}
-										className={`touch-manipulation min-h-[44px] sm:min-h-[38px] px-2 py-1.5 rounded-xl text-xs cursor-pointer border flex items-center justify-between gap-1 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+										className={`touch-manipulation min-h-[44px] sm:min-h-[38px] h-auto px-2 py-1.5 rounded-xl text-xs justify-between gap-1 ${
 											isSelectedSite
 												? "bg-[var(--primary)]/15 text-[var(--primary)] font-bold border-[var(--primary)] ring-1 ring-[var(--primary)]"
 												: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] hover:border-[var(--line-strong)]"
@@ -270,7 +281,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 											{isSupp && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning,#f59e0b)] shrink-0" title="Гной+" />}
 											{isPlaque && !isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning,#f59e0b)] shrink-0" title="Налёт" />}
 										</div>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -280,61 +291,69 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 							<div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
 								<span className="text-[11px] text-[var(--muted)] font-medium mr-1">Глубина (PD):</span>
 								{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((d) => (
-									<button
+									<DenteButton
 										key={d}
 										type="button"
+										variant={(activeSite?.probingDepthMm ?? 2) === d ? "primary" : "secondary"}
+										size="sm"
 										disabled={Boolean(activeTooth?.isMissing)}
 										onClick={() => onUpdateDepth(d)}
-										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold border cursor-pointer flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold ${
 											(activeSite?.probingDepthMm ?? 2) === d
-												? "bg-[var(--primary)] text-white border-[var(--primary)]"
-												: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
+												? ""
+												: "hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
 										}`}
 									>
 										{d}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 							<div className="flex flex-wrap items-center gap-1.5 shrink-0">
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									disabled={Boolean(activeTooth?.isMissing)}
 									onClick={onToggleBop}
 									aria-pressed={activeSiteBop}
-									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSiteBop
 											? "bg-[var(--danger-soft,rgba(225,29,72,0.15))] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
-											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
+											: "hover:border-[var(--primary)]"
 									}`}
 								>
 									{activeSiteBop ? "✓ Кровоточивость (BOP+)" : "BOP+"}
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									disabled={Boolean(activeTooth?.isMissing)}
 									onClick={onTogglePlaque}
 									aria-pressed={activeSitePlaque}
-									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSitePlaque
 											? "bg-[var(--warning-soft,rgba(245,158,11,0.15))] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)] ring-1 ring-[var(--warning,#f59e0b)]"
-											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
+											: "hover:border-[var(--primary)]"
 									}`}
 								>
 									{activeSitePlaque ? "✓ Налёт+" : "Налёт+"}
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									disabled={Boolean(activeTooth?.isMissing)}
 									onClick={onToggleSuppuration}
 									aria-pressed={activeSiteSuppuration}
-									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSiteSuppuration
 											? "bg-[var(--danger-soft,rgba(225,29,72,0.15))] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
-											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--danger,#e11d48)]"
+											: "hover:border-[var(--danger,#e11d48)]"
 									}`}
 								>
 									{activeSiteSuppuration ? "✓ Гной+" : "Гной+"}
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 
@@ -343,19 +362,21 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 							<div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
 								<span className="text-[11px] text-[var(--muted)] font-medium mr-1">Рецессия (GM):</span>
 								{[-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8].map((gm) => (
-									<button
+									<DenteButton
 										key={gm}
 										type="button"
+										variant="secondary"
+										size="sm"
 										disabled={Boolean(activeTooth?.isMissing)}
 										onClick={() => onUpdateGingivalMargin?.(gm)}
-										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold border cursor-pointer flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold ${
 											activeSiteGm === gm
-												? "bg-[var(--warning,#f59e0b)] text-white border-[var(--warning,#f59e0b)]"
-												: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--warning,#f59e0b)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--warning,#f59e0b)] text-white border-[var(--warning,#f59e0b)] hover:bg-[var(--warning,#f59e0b)]"
+												: "hover:border-[var(--warning,#f59e0b)] hover:bg-[var(--paper-soft)]"
 										}`}
 									>
 										{gm > 0 ? `+${gm}` : gm}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 							<div className="flex items-center gap-2 shrink-0">

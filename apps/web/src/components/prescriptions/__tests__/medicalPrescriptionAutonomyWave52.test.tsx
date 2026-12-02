@@ -30,6 +30,7 @@ import {
 	type DentalMedicationPreset,
 } from "../generator/prescriptionPresets.js";
 import { PrescriptionPrintModal as MedicalPrescriptionModal } from "../PrescriptionPrintModal.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 
 // ============================================================================
 // Cartoon Emoji Validator per Mandate 8d pt 7
@@ -246,6 +247,10 @@ function setupMockDom() {
 	let lastWrittenClipboardText = "";
 	let lastDispatchedCustomEvent: CustomEvent | null = null;
 	let printCalled = false;
+
+	onClinicEvent("toast:show", (detail) => {
+		lastDispatchedCustomEvent = { type: "dente-toast", detail } as unknown as CustomEvent;
+	});
 
 	const win = {
 		document: doc,

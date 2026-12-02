@@ -4,6 +4,7 @@
 
 import React from "react";
 import type { ImplantBrandKey } from "../../implantSafetyEngine";
+import { DenteButton } from "../../../ui";
 
 const IMPLANT_BRAND_OPTIONS: readonly { key: ImplantBrandKey; label: string }[] = [
 	{ key: "osstem", label: "Osstem" },
@@ -42,18 +43,20 @@ export const CbctSidebarImplantSelector: React.FC<CbctSidebarImplantSelectorProp
 
 			<div className="flex gap-1 overflow-x-auto pb-0.5">
 				{IMPLANT_BRAND_OPTIONS.map((b) => (
-					<button
+					<DenteButton
 						key={b.key}
 						type="button"
+						variant={selectedBrand === b.key ? "primary" : "ghost"}
+						size="sm"
 						onClick={() => setSelectedBrand(b.key)}
-						className={`px-2 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
+						className={`h-auto px-2 py-1 rounded text-[11px] font-medium ${
 							selectedBrand === b.key
-								? "bg-[var(--primary)] text-white"
+								? ""
 								: "bg-[var(--paper-strong)] text-[var(--text-muted)] hover:text-[var(--text)]"
 						}`}
 					>
 						{b.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 

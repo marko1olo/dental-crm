@@ -13,6 +13,7 @@ import { OrthopedicPassportSpecsTable } from "./passport/OrthopedicPassportSpecs
 import { OrthopedicPassportCareNotice } from "./passport/OrthopedicPassportCareNotice.js";
 import { OrthopedicPassportSignatures } from "./passport/OrthopedicPassportSignatures.js";
 import { OrthopedicPassportMobileBar } from "./passport/OrthopedicPassportMobileBar.js";
+import { DenteButton } from "../ui/DenteButton.js";
 
 export type { OrthopedicPassportData, OrthopedicPassportA4ModalProps, ProstheticWarrantyPassport };
 
@@ -74,9 +75,9 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport }: Orthope
 						</div>
 					</div>
 					<div className="flex items-center gap-1.5 shrink-0">
-						<button type="button" onClick={handleCopyText} className="hidden sm:inline-flex min-h-[36px] h-9 px-3 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] items-center gap-1.5 cursor-pointer active:scale-95" data-testid="passport-copy-btn"><Copy size={14} className="text-[var(--primary)]" /><span>Скопировать</span></button>
-						<button type="button" onClick={handlePrint} className="hidden sm:inline-flex min-h-[36px] h-9 px-3.5 text-xs font-bold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white items-center gap-1.5 shadow-xs cursor-pointer active:scale-95" data-testid="passport-print-btn"><Printer size={14} /><span>Печать (А4)</span></button>
-						<button type="button" onClick={onClose} className="h-11 w-11 min-h-[44px] min-w-[44px] sm:h-9 sm:w-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-colors" aria-label="Закрыть" data-testid="passport-close-btn"><X size={18} /></button>
+						<DenteButton type="button" variant="secondary" size="md" onClick={handleCopyText} leftIcon={<Copy size={14} className="text-[var(--primary)]" />} className="hidden sm:inline-flex min-h-[36px] h-9 px-3 text-xs font-semibold rounded-lg active:scale-95" data-testid="passport-copy-btn">Скопировать</DenteButton>
+						<DenteButton type="button" variant="primary" size="md" onClick={handlePrint} leftIcon={<Printer size={14} />} className="hidden sm:inline-flex min-h-[36px] h-9 px-3.5 text-xs font-bold rounded-lg shadow-xs active:scale-95" data-testid="passport-print-btn">Печать (А4)</DenteButton>
+						<DenteButton type="button" variant="ghost" size="md" onClick={onClose} className="h-11 w-11 min-h-[44px] min-w-[44px] sm:h-9 sm:w-9 sm:min-h-[36px] sm:min-w-[36px] px-0 rounded-xl sm:rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95" aria-label="Закрыть" data-testid="passport-close-btn"><X size={18} /></DenteButton>
 					</div>
 				</div>
 				<div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-[var(--paper-subtle)]">

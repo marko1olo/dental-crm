@@ -5,6 +5,7 @@
 
 import React from "react";
 import { CalendarDays, Search, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface RadiologySearchHeaderProps {
 	readonly searchQuery: string;
@@ -42,15 +43,16 @@ export const RadiologySearchHeader: React.FC<RadiologySearchHeaderProps> = ({
 					</div>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="flex items-center justify-center w-8 h-8 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+					className="w-8 h-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					aria-label="Закрыть модальное окно фильтра"
 					data-testid="btn-close-tactile-search"
 				>
-					<X className="w-4 h-4" />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 
 			{/* 2. Быстрый поиск (Зуб, Врач, Заметка) */}
@@ -66,26 +68,27 @@ export const RadiologySearchHeader: React.FC<RadiologySearchHeaderProps> = ({
 						data-testid="tactile-search-query-input"
 					/>
 					{searchQuery && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => onSearchQueryChange("")}
-							className="dente-search-clear"
+							className="dente-search-clear h-auto min-h-0 px-1"
 							title="Очистить строку поиска"
 							aria-label="Очистить поиск"
 						>
 							✕
-						</button>
+						</DenteButton>
 					)}
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
 					onClick={onSearchTrigger}
-					className="h-9 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+					className="px-3.5 text-xs gap-1.5 shadow-sm"
 					data-testid="btn-search-trigger"
 				>
-					<Search className="w-4 h-4" />
+					<Search className="w-4 h-4 shrink-0" />
 					<span>Найти</span>
-				</button>
+				</DenteButton>
 			</div>
 		</>
 	);

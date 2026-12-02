@@ -1,11 +1,16 @@
 import { responseErrorMessage } from "../../../AppHelpers";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { PdfLoadResult } from "./types";
 
 export async function loadIssuedPdfBase64(documentId: string): Promise<PdfLoadResult> {
 	let response: Response;
 	try {
 		response = await fetch(`/api/documents/${documentId}/pdf`);
-	} catch {
+	} catch (err) {
+		clientLogger.warn("Сетевая ошибка при загрузке PDF для УКЭП", err, {
+			module: "loadIssuedPdfBase64",
+			documentId,
+		});
 		return {
 			ok: false,
 			reason: "Печатная копия документа не получена: сервер клиники не отвечает. Проверьте подключение и повторите.",

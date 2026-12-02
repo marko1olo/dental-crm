@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, FileText, Layers, Printer, Sparkles, SplitSquareHorizontal } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyHubCardsProps {
 	onOpenReferral: () => void;
@@ -30,12 +31,12 @@ export function RadiologyHubCards({
 						</p>
 					</div>
 					<div className="flex flex-col gap-2 mt-2">
-						<button type="button" onClick={onOpenReferral} className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--teal-soft)] hover:bg-[var(--teal)] hover:text-white transition-colors">
-							<Printer className="w-3.5 h-3.5" /> <span>Выписать направление</span>
-						</button>
-						<button type="button" onClick={onOpenReportStudio} className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-emerald-600 hover:text-emerald-600 transition-colors" data-testid="btn-hub-report-studio">
-							<FileText className="w-3.5 h-3.5 text-emerald-600" /> <span>Конструктор отчетов (Печать)</span>
-						</button>
+						<DenteButton variant="secondary" size="sm" onClick={onOpenReferral} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--primary)]">
+							<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /> <span>Выписать направление</span>
+						</DenteButton>
+						<DenteButton variant="secondary" size="sm" onClick={onOpenReportStudio} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-emerald-600 hover:text-emerald-600" data-testid="btn-hub-report-studio">
+							<FileText className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> <span>Конструктор отчетов (Печать)</span>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -51,16 +52,16 @@ export function RadiologyHubCards({
 							Аксиальные, сагиттальные, корональные срезы, панорамная кривая зубной дуги, мандибулярный нерв и плотность по Мишу (D1–D4).
 						</p>
 					</div>
-					<button type="button" onClick={onOpen3dStudio} className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal)] transition-colors">
-						<Box className="w-3.5 h-3.5 text-[var(--teal)]" /> <span>Запустить 3D Студию</span>
-					</button>
+					<DenteButton variant="secondary" size="sm" onClick={onOpen3dStudio} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--teal)]">
+						<Box className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" /> <span>Запустить 3D Студию</span>
+					</DenteButton>
 				</div>
 
 				{/* Card 3: 2D Visio & DICOM */}
 				<div className="p-4 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col justify-between">
 					<div>
 						<div className="flex items-center justify-between mb-2">
-							<span className="text-xs font-semibold text-[var(--muted)]">Прицельные снимки & 2D</span>
+							<span className="text-xs font-semibold text-[var(--muted)]">Прицельные снимки и 2D</span>
 							<Layers className="w-4 h-4 text-emerald-500" />
 						</div>
 						<h4 className="text-sm font-bold text-[var(--ink)] mb-1">Прицельные снимки</h4>
@@ -69,12 +70,12 @@ export function RadiologyHubCards({
 						</p>
 					</div>
 					<div className="flex flex-col gap-2 mt-2">
-						<button type="button" onClick={onOpenDicomViewer} className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal)] transition-colors">
-							<Layers className="w-3.5 h-3.5 text-emerald-600" /> <span>Открыть визиограммы</span>
-						</button>
-						<button type="button" onClick={onOpenSensorViewer} className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal)] transition-colors" data-testid="btn-open-sensor-study-viewer">
-							<Sparkles className="w-3.5 h-3.5 text-teal-600" /> <span>2D Рентген-просмотрщик</span>
-						</button>
+						<DenteButton variant="secondary" size="sm" onClick={onOpenDicomViewer} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--teal)]">
+							<Layers className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> <span>Открыть визиограммы</span>
+						</DenteButton>
+						<DenteButton variant="secondary" size="sm" onClick={onOpenSensorViewer} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--teal)]" data-testid="btn-open-sensor-study-viewer">
+							<Sparkles className="w-3.5 h-3.5 text-teal-600 shrink-0" /> <span>2D Рентген-просмотрщик</span>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -90,9 +91,9 @@ export function RadiologyHubCards({
 							Синхронное сопоставление снимков До/После, векторные стрелки и клинический каталог патологий по 8 стоматологическим дисциплинам.
 						</p>
 					</div>
-					<button type="button" onClick={onOpenConsultation} className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[#00C853] hover:text-[#00C853] transition-colors" data-testid="btn-launch-consultation-card">
-						<SplitSquareHorizontal className="w-3.5 h-3.5 text-[#00C853]" /> <span>Запустить консультацию</span>
-					</button>
+					<DenteButton variant="secondary" size="sm" onClick={onOpenConsultation} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[#00C853] hover:text-[#00C853]" data-testid="btn-launch-consultation-card">
+						<SplitSquareHorizontal className="w-3.5 h-3.5 text-[#00C853] shrink-0" /> <span>Запустить консультацию</span>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

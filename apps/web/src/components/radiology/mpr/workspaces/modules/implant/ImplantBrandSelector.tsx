@@ -1,6 +1,7 @@
 import React from "react";
 import type { ImplantBrandKey } from "../../../../implantSafetyEngine";
 import { IMPLANT_BRANDS } from "./implantWorkspaceTypes";
+import { DenteButton } from "../../../../../ui";
 
 export interface ImplantBrandSelectorProps {
 	readonly selectedBrand: string;
@@ -19,19 +20,20 @@ export const ImplantBrandSelector: React.FC<ImplantBrandSelectorProps> = ({
 			</div>
 			<div className="grid grid-cols-5 gap-1.5">
 				{IMPLANT_BRANDS.map((b) => (
-					<button
+					<DenteButton
 						key={b.key}
-						type="button"
+						variant={selectedBrand === b.key ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => onSelectBrand?.(b.key)}
-						className={`min-h-[44px] py-1.5 px-2 rounded-lg text-xs font-semibold text-center truncate border transition-colors cursor-pointer touch-manipulation ${
+						className={`min-h-[44px] sm:min-h-0 py-1.5 px-2 text-xs font-semibold ${
 							selectedBrand === b.key
-								? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs font-bold"
-								: "bg-[var(--paper-soft)] text-[var(--ink)] hover:text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper)]"
+								? "font-bold shadow-xs"
+								: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 						data-testid={`cbct-implant-brand-${b.key}`}
 					>
 						{b.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

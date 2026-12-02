@@ -1,4 +1,13 @@
-import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders.js";
+import { generateUuidV7 } from "@dental/shared";
+import {
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../../../../lib/apiResponseHandler.js";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import type { PsoQualityRecord } from "./types.js";
 
@@ -20,28 +29,30 @@ export async function saveQuickPsoRecordToApi(
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
-				...denteAdminSecretRequestHeaders(),
+				"Idempotency-Key": generateUuidV7(),
+				...denteClinicalMutationHeaders(),
 			},
 			body: JSON.stringify(payload),
 		});
 
 		if (!res.ok) {
-			let errBody: { message?: string } | null = null;
-			try {
-				errBody = (await res.json()) as { message?: string } | null;
-			} catch (parseErr) {
-				clientLogger.warn("[psoApi] Failed to parse error JSON:", parseErr);
-			}
-			return {
-				ok: false,
-				error:
-					errBody?.message || `Ошибка сохранения контроля очистки (${res.status})`,
-			};
+			const errorMsg = await readApiErrorMessage(
+				res,
+				"Ошибка сохранения контроля очистки",
+			);
+			return { ok: false, error: errorMsg };
 		}
 
-		const data = await res.json();
-		return { ok: true, id: data?.id };
+		const raw: unknown = await res.json();
+		const unwrapped = unwrapApiEnvelope(raw);
+		const id = isPlainRecord(unwrapped) && typeof unwrapped.id === "string"
+			? unwrapped.id
+			: undefined;
+		return id !== undefined ? { ok: true, id } : { ok: true };
 	} catch (err: unknown) {
+		clientLogger.warn("Сетевой сбой при сохранении контроля очистки", err, {
+			module: "psoApi",
+		});
 		const msg =
 			err instanceof Error
 				? err.message
@@ -57,14 +68,22 @@ export async function fetchPsoLogsFromApi(): Promise<
 		const res = await fetch("/api/registers/pso", {
 			headers: {
 				"Content-Type": "application/json",
-				...denteAdminSecretRequestHeaders(),
+				...denteClinicalReadHeaders(),
 			},
 		});
-		if (!res.ok) return [];
-		const data = await res.json();
-		return Array.isArray(data) ? data : [];
+		if (!res.ok) {
+			const errMsg = await readApiErrorMessage(
+				res,
+				"Ошибка загрузки журнала контроля очистки",
+			);
+			throw new Error(errMsg);
+		}
+		const raw: unknown = await res.json();
+		const unwrapped = unwrapApiEnvelope(raw);
+		if (!Array.isArray(unwrapped)) return [];
+		return unwrapped.filter((item): item is Record<string, unknown> => isPlainRecord(item));
 	} catch (err) {
 		clientLogger.warn("[psoApi] Failed to fetch PSO logs:", err);
-		return [];
+		throw err;
 	}
 }

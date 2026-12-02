@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { type Chair, type Dashboard, patientSchema, type Patient, type StaffMember } from "@dental/shared";
 import { logger } from "../../../utils/logger.js";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
@@ -59,9 +59,17 @@ export function useIncomingCallPopupController(
 
 	const ctx = useOptionalAppLogicContext();
 	const dashboard = ctx?.dashboard;
-	const currentView = useAppStore((s) => s.currentView);
+	const currentViewHook = useAppStore((s) => s.currentView);
+	const currentView =
+		typeof window === "undefined"
+			? useAppStore.getState().currentView
+			: currentViewHook;
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
-	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const selectedWorkspaceRoleHook = useAppStore((s) => s.selectedWorkspaceRole);
+	const selectedWorkspaceRole =
+		typeof window === "undefined"
+			? useAppStore.getState().selectedWorkspaceRole
+			: selectedWorkspaceRoleHook;
 	const isFullScreenStudioActive = useUiSurfaceStore((s) => s.isFullScreenStudioActive);
 	const setSelectedPatientId = usePatientStore((s) => s.setSelectedPatientId);
 	const setNewPatientPhone = usePatientStore((s) => s.setNewPatientPhone);
@@ -336,7 +344,7 @@ export function useIncomingCallPopupController(
 				try {
 					const waRes = await fetch("/api/whatsapp/send", {
 						method: "POST",
-						headers: denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }),
+						headers: getDenteAuthHeaders({ "Content-Type": "application/json" }),
 						body: JSON.stringify({ patientId: resolvedPatient.id, message: msg }),
 					});
 					if (!waRes.ok) {

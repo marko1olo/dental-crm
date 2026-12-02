@@ -10,6 +10,7 @@ import {
 	TACTILE_DATES,
 	type TactileDatePreset,
 } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface RadiologySearchFooterActionsProps {
 	readonly datePreset: TactileDatePreset;
@@ -51,33 +52,36 @@ export const RadiologySearchFooterActions: React.FC<RadiologySearchFooterActions
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onResetFilters}
-					className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+					className="px-3 text-xs gap-1.5"
 					data-testid="btn-reset-tactile-filters"
 				>
-					<RotateCcw className="w-3 h-3" />
+					<RotateCcw className="w-3 h-3 shrink-0" />
 					<span>Сброс</span>
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onClose}
-					className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 transition-colors cursor-pointer"
+					className="px-3 text-xs"
 				>
 					Отмена
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="sm"
 					onClick={onApply}
-					className="h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
+					className="px-4 font-bold gap-1.5 shadow-sm"
 					data-testid="btn-apply-tactile-search"
 				>
-					<Check className="w-3.5 h-3.5 stroke-[2.5]" />
+					<Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
 					<span>Применить</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

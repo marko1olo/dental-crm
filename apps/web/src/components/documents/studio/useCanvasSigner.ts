@@ -6,6 +6,7 @@
 
 import { escapeHtml, sanitizeImageDataUrl, sanitizeSignatureSvg } from "@dental/shared";
 import { useRef, useCallback } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export function useCanvasSigner(onClear?: () => void) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -66,7 +67,10 @@ export function useCanvasSigner(onClear?: () => void) {
 		if (!canvas) return undefined;
 		try {
 			return canvas.toDataURL("image/png");
-		} catch {
+		} catch (err) {
+			clientLogger.warn("Не удалось экспортировать подпись с холста", err, {
+				module: "useCanvasSigner",
+			});
 			return undefined;
 		}
 	}, []);

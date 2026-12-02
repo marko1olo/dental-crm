@@ -1,6 +1,7 @@
 import React from "react";
 import { RotateCcw, Sliders } from "lucide-react";
 import type { RadiologyQuickFilterState } from "./quickFilterTypes.js";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyQuickFiltersHorizontalProps {
 	filterState: RadiologyQuickFilterState;
@@ -43,6 +44,7 @@ export function RadiologyQuickFiltersHorizontal({
 						type="checkbox"
 						checked={filterState[item.key]}
 						onChange={() => onToggle(item.key)}
+						disabled={disabled}
 						className={`w-3.5 h-3.5 ${item.accent} cursor-pointer`}
 						data-testid={`quick-filter-${item.testId}`}
 					/>
@@ -50,23 +52,24 @@ export function RadiologyQuickFiltersHorizontal({
 				</label>
 			))}
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					if (!isAnyActive) return;
 					onReset();
 				}}
-				className={`px-2 py-0.5 h-7 rounded text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
+				className={`px-2 py-0.5 h-7 min-h-0 rounded text-[11px] font-semibold border gap-1 shrink-0 ${
 					isAnyActive
 						? "bg-[#1e293b] hover:bg-[#334155] border-[#475569] text-slate-200"
-						: "bg-[#0f172a] border-[#1e293b] text-slate-500 opacity-60"
+						: "bg-[#0f172a] border-[#1e293b] text-slate-500 opacity-60 hover:bg-[#0f172a]"
 				}`}
 				data-testid="quick-filter-reset"
 				title="Сбросить фильтры (0)"
 			>
-				<RotateCcw size={11} />
+				<RotateCcw size={11} className="shrink-0" />
 				<span>Сброс</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

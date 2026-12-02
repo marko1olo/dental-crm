@@ -1,6 +1,7 @@
 import React from "react";
 import { DentalCrown } from "../../icons/DentalIcons.js";
 import { PREPARATION_MARGIN_PRESETS } from "../orthopedicCatalogData.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export interface ZtlPrepMarginSelectorProps {
 	readonly preparationMargin: string;
@@ -28,11 +29,13 @@ export function ZtlPrepMarginSelector({
 				{PREPARATION_MARGIN_PRESETS.map((margin) => {
 					const isSelected = preparationMargin === margin.id;
 					return (
-						<button
+						<DenteButton
 							key={margin.id}
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => onSelectPreparationMargin(margin.id, margin.labelRu)}
-							className={`min-h-[48px] p-2 rounded-lg text-xs font-bold text-left transition-all cursor-pointer border flex flex-col justify-between min-w-0 ${
+							className={`min-h-[48px] h-auto p-2 rounded-lg text-xs font-bold text-left border flex flex-col items-stretch justify-between min-w-0 whitespace-normal ${
 								isSelected
 									? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
@@ -43,10 +46,10 @@ export function ZtlPrepMarginSelector({
 							<span className="text-xs font-bold text-[var(--ink)] leading-snug truncate">
 								{margin.labelRu}
 							</span>
-							<span className="text-[11px] text-[var(--ink-muted)] font-mono leading-tight mt-1">
+							<span className="text-[11px] text-[var(--ink-muted)] font-mono leading-tight mt-1 font-normal">
 								{margin.shortBadge}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

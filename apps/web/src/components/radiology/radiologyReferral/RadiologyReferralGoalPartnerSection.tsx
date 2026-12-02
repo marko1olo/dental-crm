@@ -4,6 +4,7 @@ import {
 	CBCT_DIAGNOSTIC_GOALS, CBCT_REFERRAL_PARTNERS,
 	type CbctDiagnosticGoal, type CbctDiagnosticGoalId, type CbctScanFovProtocol,
 } from "../radiologyProtocols.js";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyReferralGoalPartnerSectionProps {
 	selectedGoalId: CbctDiagnosticGoalId; selectedPartnerId: string; diagnosisIcd10: string;
@@ -32,18 +33,18 @@ export function RadiologyReferralGoalPartnerSection({
 					{CBCT_DIAGNOSTIC_GOALS.map((goal) => {
 						const isSelected = selectedGoalId === goal.id;
 						return (
-							<button
+							<DenteButton
 								key={goal.id}
-								type="button"
+								variant="secondary"
 								onClick={() => onSelectGoal(goal)}
-								className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--primary)] font-bold shadow-sm" : "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+								className={`h-auto flex-col items-start justify-start p-2.5 rounded-xl text-left gap-0 ${
+									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--primary)] font-bold shadow-sm hover:bg-[var(--teal-surface)]" : "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`referral-goal-${goal.id}`}
 							>
 								<div className="text-xs font-bold line-clamp-1">{goal.titleRu}</div>
 								<div className="text-xs text-[var(--muted)] line-clamp-1 font-medium">{goal.shortBadge}</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -58,12 +59,12 @@ export function RadiologyReferralGoalPartnerSection({
 					{CBCT_REFERRAL_PARTNERS.map((partner) => {
 						const isSelected = selectedPartnerId === partner.id;
 						return (
-							<button
+							<DenteButton
 								key={partner.id}
-								type="button"
+								variant="secondary"
 								onClick={() => onSelectPartnerId(partner.id)}
-								className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2 cursor-pointer ${
-									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--ink)] font-bold shadow-sm" : "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+								className={`h-auto justify-start p-2.5 rounded-xl text-left gap-2 ${
+									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--ink)] font-bold shadow-sm hover:bg-[var(--teal-surface)]" : "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`referral-partner-${partner.id}`}
 							>
@@ -72,7 +73,7 @@ export function RadiologyReferralGoalPartnerSection({
 									<div className="text-xs font-bold truncate">{partner.nameRu}</div>
 									<div className="text-xs text-[var(--muted)] truncate font-medium">{partner.integrationNote}</div>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

@@ -1,6 +1,7 @@
 import React from "react";
 import { Grid2X2, Layers } from "lucide-react";
 import { DentalImplant } from "../../../../../icons/DentalIcons";
+import { DenteButton } from "../../../../../ui";
 
 export interface ImplantWorkspaceTopBarProps {
 	readonly selectedBrand: string;
@@ -29,47 +30,50 @@ export const ImplantWorkspaceTopBar: React.FC<ImplantWorkspaceTopBarProps> = ({
 			</div>
 
 			<div className="flex items-center gap-1 bg-[var(--paper)] p-0.5 rounded-lg border border-[var(--line)] shrink-0">
-				<button
-					type="button"
+				<DenteButton
+					variant={viewMode === "pano_grid_mode" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setViewMode("pano_grid_mode")}
-					className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+					className={`gap-1.5 ${
 						viewMode === "pano_grid_mode"
-							? "bg-[var(--primary)] text-white shadow-xs font-semibold"
+							? "shadow-xs font-semibold"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="cbct-implant-submode-grid-btn"
 					title="Плитка поперечных сечений вдоль зубной дуги с шагом 1/2/3 мм"
 				>
-					<Grid2X2 className="w-3.5 h-3.5" />
+					<Grid2X2 className="w-3.5 h-3.5 shrink-0" />
 					<span>Плитка срезов ({crossSectionStepMm} мм)</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant={viewMode === "pano_cross_mode" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setViewMode("pano_cross_mode")}
-					className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+					className={`gap-1.5 ${
 						viewMode === "pano_cross_mode"
-							? "bg-[var(--primary)] text-white shadow-xs font-semibold"
+							? "shadow-xs font-semibold"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="cbct-implant-submode-panocross-btn"
 					title="Панорама ОПТГ + Активный поперечный срез гребня"
 				>
-					<Layers className="w-3.5 h-3.5" />
+					<Layers className="w-3.5 h-3.5 shrink-0" />
 					<span>ОПТГ + Срез</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant={viewMode === "mpr_mode" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setViewMode("mpr_mode")}
-					className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+					className={
 						viewMode === "mpr_mode"
-							? "bg-[var(--primary)] text-white shadow-xs font-semibold"
+							? "shadow-xs font-semibold"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					}`}
+					}
 					data-testid="cbct-implant-submode-mpr-btn"
 					title="Ортогональная MPR 3D сетка (Аксиальный + Фронтальный + Сагиттальный)"
 				>
 					MPR 3D Сетка + План
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

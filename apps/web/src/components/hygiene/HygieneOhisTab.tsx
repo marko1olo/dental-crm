@@ -8,6 +8,7 @@
 
 import React from "react";
 import { CANONICAL_OHI_S_TEETH } from "./hygieneCatalogData";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface HygieneOhisTabProps {
 	readonly ohisTeeth: Readonly<Record<number, { debris: number; calculus: number }>>;
@@ -42,14 +43,16 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 						(DI: {ohisResult.debris.toFixed(1)}, CI: {ohisResult.calculus.toFixed(1)})
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="hygiene-btn-ideal-ohis"
 					onClick={onSetIdealOhis}
-					className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
+					className="px-2.5 py-1 h-auto text-xs font-semibold rounded-lg border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
 				>
 					✓ Идеальная гигиена (все 0.0)
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Сетка 6 индексных зубов: адаптив 1 колонка на экранах <sm, 3 на sm, 6 на lg */}
@@ -69,19 +72,21 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 								</div>
 								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
 									{[0, 1, 2, 3].map((val) => (
-										<button
+										<DenteButton
 											key={`d-${val}`}
 											type="button"
+											variant={current.debris === val ? "primary" : "secondary"}
+											size="sm"
 											onClick={() => onUpdateTooth(t.toothNumber, "debris", val)}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] text-xs sm:text-[10px] font-bold rounded cursor-pointer transition-colors ${
+											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 												current.debris === val
-													? "bg-[var(--primary)] text-white"
-													: "bg-[var(--paper)] text-[var(--ink)] hover:bg-slate-200 dark:hover:bg-slate-700"
+													? ""
+													: "border-0 hover:bg-slate-200 dark:hover:bg-slate-700"
 											}`}
 											aria-label={`${t.surfaceLabelRu} налет ${val}`}
 										>
 											{val}
-										</button>
+										</DenteButton>
 									))}
 								</div>
 							</div>
@@ -92,19 +97,21 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 								</div>
 								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
 									{[0, 1, 2, 3].map((val) => (
-										<button
+										<DenteButton
 											key={`c-${val}`}
 											type="button"
+											variant="secondary"
+											size="sm"
 											onClick={() => onUpdateTooth(t.toothNumber, "calculus", val)}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] text-xs sm:text-[10px] font-bold rounded cursor-pointer transition-colors ${
+											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 												current.calculus === val
-													? "bg-amber-600 text-white"
-													: "bg-[var(--paper)] text-[var(--ink)] hover:bg-slate-200 dark:hover:bg-slate-700"
+													? "bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
+													: "border-0 hover:bg-slate-200 dark:hover:bg-slate-700"
 											}`}
 											aria-label={`${t.surfaceLabelRu} камень ${val}`}
 										>
 											{val}
-										</button>
+										</DenteButton>
 									))}
 								</div>
 							</div>

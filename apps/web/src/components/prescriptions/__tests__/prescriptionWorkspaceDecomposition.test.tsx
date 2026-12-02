@@ -147,7 +147,7 @@ describe("Red Team: Prescription Workspace Modular Architecture & Sweet Spot (Ma
 
 		// Doctor Autonomy Mandate 8e: Primary CTA and Print buttons are NEVER disabled
 		assert.strictEqual(html.includes('disabled=""'), false, "Buttons must never be disabled");
-		assert.strictEqual(html.includes("disabled"), false, "Buttons must never have disabled attribute");
+		assert.strictEqual(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "Buttons must never have disabled attribute");
 		assert.strictEqual(containsEmojis(html), false, "Must contain zero cartoon emojis");
 	});
 
@@ -190,7 +190,7 @@ describe("Red Team: Prescription Workspace Modular Architecture & Sweet Spot (Ma
 		);
 
 		// Zero disabled buttons (Mandate 8e)
-		assert.strictEqual(html.includes("disabled"), false, "All buttons must remain enabled");
+		assert.strictEqual(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "All buttons must remain enabled");
 		assert.strictEqual(containsEmojis(html), false, "Must contain zero cartoon emojis");
 	});
 

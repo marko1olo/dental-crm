@@ -13,6 +13,8 @@ import {
 	type PatientSearchCandidate,
 	StudyPatientBindStudyPreview,
 } from "./bindModal/StudyPatientBindStudyPreview";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { DenteButton } from "../../ui";
 import {
 	DEMO_FALLBACK_PATIENTS,
 	StudyPatientBindSearchSection,
@@ -130,7 +132,7 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 			}
 		} catch (err: unknown) {
 			if (err instanceof Error && err.name === "AbortError") return;
-			if (typeof err === "object" && err !== null && "name" in err && (err as { name?: string }).name === "AbortError") return;
+			if (isPlainRecord(err) && err.name === "AbortError") return;
 			if (seq !== searchSeqRef.current) return;
 			if (isDemoShowcaseMode()) {
 				setSearchResults(
@@ -169,22 +171,31 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 			});
 
 			if (res.ok) {
-				const json = await res.json();
-				const updated = (json && typeof json === "object" && "data" in json ? json.data : json) as ImagingStudy;
+				const json: unknown = await res.json();
+				const updated = unwrapApiEnvelope(json);
 				showToast(`Исследование успешно привязано: ${selectedPatient?.fullName || currentPatientName}`, "success");
-				if (onStudyUpdated) onStudyUpdated(updated);
+				if (onStudyUpdated && isPlainRecord(updated) && typeof updated.id === "string") {
+					onStudyUpdated({
+						...study,
+						...updated,
+						id: updated.id,
+					});
+				}
 				onClose();
 			} else {
 				let errMsg = "Ошибка при привязке исследования";
 				try {
-					const errData = (await res.json()) as { message?: string };
-					if (errData?.message) errMsg = errData.message;
+					const errData: unknown = await res.json();
+					if (isPlainRecord(errData) && typeof errData.message === "string" && errData.message) {
+						errMsg = errData.message;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[StudyPatientBindControlModal] Non-JSON bind error response", parseErr);
 				}
 				showToast(errMsg, "error");
 			}
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[StudyPatientBindControlModal] Network error while binding study", err);
 			if (!isDemoShowcaseMode()) {
 				showToast("Ошибка сети при сохранении привязки исследования", "error");
 				return;
@@ -217,22 +228,31 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 			});
 
 			if (res.ok) {
-				const json = await res.json();
-				const updated = (json && typeof json === "object" && "data" in json ? json.data : json) as ImagingStudy;
+				const json: unknown = await res.json();
+				const updated = unwrapApiEnvelope(json);
 				showToast("Исследование отвязано от пациента", "info");
-				if (onStudyUpdated) onStudyUpdated(updated);
+				if (onStudyUpdated && isPlainRecord(updated) && typeof updated.id === "string") {
+					onStudyUpdated({
+						...study,
+						...updated,
+						id: updated.id,
+					});
+				}
 				onClose();
 			} else {
 				let errMsg = "Ошибка при отвязке исследования";
 				try {
-					const errData = (await res.json()) as { message?: string };
-					if (errData?.message) errMsg = errData.message;
+					const errData: unknown = await res.json();
+					if (isPlainRecord(errData) && typeof errData.message === "string" && errData.message) {
+						errMsg = errData.message;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[StudyPatientBindControlModal] Non-JSON unbind error response", parseErr);
 				}
 				showToast(errMsg, "error");
 			}
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[StudyPatientBindControlModal] Network error while unbinding study", err);
 			if (!isDemoShowcaseMode()) {
 				showToast("Ошибка сети при отвязке исследования", "error");
 				return;
@@ -285,15 +305,17 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 						</div>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-8 h-8 flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer"
+						className="w-8 h-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
 						aria-label="Закрыть"
 						data-testid="btn-close-bind-modal"
 					>
 						<X className="w-4 h-4" />
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Body */}
@@ -326,32 +348,37 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 				<div className="flex items-center justify-between p-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex-wrap gap-2 shrink-0">
 					<div className="flex items-center gap-2">
 						{isCurrentlyBound && (
-							<button
+							<DenteButton
 								type="button"
+								variant="destructive"
 								onClick={handleUnbind}
-								className="h-9 px-3.5 text-sm font-medium rounded-lg border border-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger-soft)] transition-colors inline-flex items-center gap-2 cursor-pointer shrink-0"
+								className="bg-transparent border-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger-soft)]"
 								data-testid="btn-unbind-patient"
 								title="Отвязать исследование от текущего пациента"
 							>
 								<Unlink className="w-4 h-4 shrink-0" />
 								<span>Отвязать</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 
 					<div className="flex items-center gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onClose}
-							className="h-8 px-3.5 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer shadow-2xs"
+							className="px-3.5 text-[13px]"
 						>
 							Отмена
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={handleConfirmBinding}
-							className="h-8 px-4 text-[13px] font-semibold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+							className="px-4 text-[13px] font-semibold"
 							data-testid="btn-confirm-binding"
 						>
 							<Check className="w-3.5 h-3.5" />
@@ -362,7 +389,7 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 										? "Подтвердить привязку"
 										: "Выбрать и привязать"}
 							</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>

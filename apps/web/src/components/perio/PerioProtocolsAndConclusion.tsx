@@ -10,6 +10,7 @@ import type { PerioChartSummary, PerioToothRecord } from "@dental/shared";
 import { formatKopecksToRub, generateComprehensivePerioProtocolText } from "@dental/shared";
 import { FileText } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	PERIO_TREATMENT_PROTOCOLS,
 	type PerioScreeningSummary,
@@ -65,17 +66,19 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 					{PERIO_TREATMENT_PROTOCOLS.map((proto) => {
 						const isSelected = selectedProtocolId === proto.id;
 						return (
-							<button
+							<DenteButton
 								key={proto.id}
 								type="button"
+								variant="ghost"
+								size="md"
 								onClick={() => onSelectProtocol(proto)}
-								className={`min-h-[44px] p-2.5 rounded-xl text-left text-xs border cursor-pointer transition-all flex flex-col justify-between gap-1.5 items-stretch w-full ${
+								className={`min-h-[44px] h-auto p-2.5 rounded-xl text-left text-xs border flex flex-col justify-between gap-1.5 items-stretch w-full whitespace-normal ${
 									isSelected
 										? "bg-[var(--primary)]/10 text-[var(--ink)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
 										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 								}`}
 							>
-								<div className="w-full">
+								<div className="w-full text-left">
 									<div className="font-bold text-xs leading-tight min-h-[30px] break-words">
 										{proto.titleRu}
 									</div>
@@ -91,7 +94,7 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 										Клинический протокол
 									</span>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -108,15 +111,17 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 					</div>
 					<p className="text-xs text-[var(--muted)] pt-1">{psrSummary.hygienePlanRu}</p>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={handleCopyOrInsert}
 					data-testid="perio-insert-protocol-btn"
-					className="min-h-[44px] sm:min-h-[36px] px-3.5 rounded-xl bg-[var(--paper)] text-[var(--ink)] font-semibold text-xs border border-[var(--line)] hover:border-[var(--primary)] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors perio-insert-btn"
+					leftIcon={<FileText className="w-4 h-4" />}
+					className="min-h-[44px] sm:min-h-[36px] px-3.5 rounded-xl font-semibold text-xs hover:border-[var(--primary)] perio-insert-btn"
 				>
-					<FileText className="w-4 h-4" />
 					Вставить в дневник
-				</button>
+				</DenteButton>
 			</div>
 		</>
 	);

@@ -7,6 +7,7 @@
 import React from "react";
 import { Bone, Layers, Sparkles, Zap } from "lucide-react";
 import { TUNER_PRESETS, type TunerPreset } from "../cbctTunerTypes";
+import { DenteButton } from "../../../ui";
 
 export interface CbctDensityPresetSelectorProps {
 	readonly activePresetId: string;
@@ -24,23 +25,23 @@ export const CbctDensityPresetSelector: React.FC<CbctDensityPresetSelectorProps>
 	const renderPresetButton = (p: TunerPreset) => {
 		const isSelected = activePresetId === p.id;
 		return (
-			<button
+			<DenteButton
 				key={p.id}
-				type="button"
+				variant={isSelected ? "primary" : "secondary"}
 				onClick={() => onApplyPreset(p.id)}
-				className={`p-2 rounded-lg text-left text-xs font-semibold transition-all border cursor-pointer min-h-[44px] flex flex-col justify-center ${
+				className={`p-2 h-auto min-h-[44px] flex-col items-stretch justify-center text-left text-xs font-semibold gap-0 ${
 					isSelected
-						? "bg-cyan-950/80 text-cyan-200 border-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.3)] font-bold"
-						: "bg-zinc-900 text-zinc-300 border-zinc-800 hover:text-zinc-100 hover:bg-zinc-850"
+						? "bg-cyan-950/80 text-cyan-200 border-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.3)] font-bold hover:bg-cyan-950"
+						: "bg-zinc-900 text-zinc-300 border-zinc-800 hover:text-zinc-100 hover:bg-zinc-800"
 				}`}
 				data-testid={`cbct-preset-btn-${p.id}`}
 				title={p.description}
 			>
-				<div className="font-bold flex items-center justify-between">
+				<div className="font-bold flex items-center justify-between w-full">
 					<span>{p.shortLabel}</span>
 					{isSelected && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />}
 				</div>
-			</button>
+			</DenteButton>
 		);
 	};
 

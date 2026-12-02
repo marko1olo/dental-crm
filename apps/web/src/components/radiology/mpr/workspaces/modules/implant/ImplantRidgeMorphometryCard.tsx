@@ -4,6 +4,7 @@ import { showToast } from "../../../../../GlobalToast.js";
 import { clientLogger } from "../../../../../../services/logging/clientLogger.js";
 import { exportAlveolarRidgeToEmr, type EdentulousToothFdi, type AlveolarRidgeMeasurement } from "../../../../alveolarRidgeMorphometry.js";
 import { emitClinicEvent } from "../../../../../../lib/clinicEventBus";
+import { DenteButton } from "../../../../../ui";
 
 export interface ImplantRidgeMorphometryCardProps {
 	readonly ridgeWidths: {
@@ -51,11 +52,12 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 					{!ridgeWidths.isDetected && <span className="text-[10px] text-[var(--ink-muted)] font-normal ml-0.5 font-mono">(модель)</span>}
 				</span>
 				<div className="flex items-center gap-1">
-					<button type="button" onClick={() => setEdentulousTooth(26)} className={`px-2 py-0.5 rounded-md text-xs font-bold border transition-colors cursor-pointer ${edentulousTooth === 26 ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs" : "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"}`} data-testid="cbct-ridge-tooth-26-btn">#26</button>
-					<button type="button" onClick={() => setEdentulousTooth(27)} className={`px-2 py-0.5 rounded-md text-xs font-bold border transition-colors cursor-pointer ${edentulousTooth === 27 ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs" : "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"}`} data-testid="cbct-ridge-tooth-27-btn">#27</button>
+					<DenteButton variant={edentulousTooth === 26 ? "primary" : "secondary"} size="sm" onClick={() => setEdentulousTooth(26)} className={`h-6 min-h-0 px-2 py-0.5 text-xs font-bold ${edentulousTooth === 26 ? "shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`} data-testid="cbct-ridge-tooth-26-btn">#26</DenteButton>
+					<DenteButton variant={edentulousTooth === 27 ? "primary" : "secondary"} size="sm" onClick={() => setEdentulousTooth(27)} className={`h-6 min-h-0 px-2 py-0.5 text-xs font-bold ${edentulousTooth === 27 ? "shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`} data-testid="cbct-ridge-tooth-27-btn">#27</DenteButton>
 					{activeCrossSection?.nearestToothFdi && activeCrossSection.nearestToothFdi !== "26" && activeCrossSection.nearestToothFdi !== "27" && (
-						<button
-							type="button"
+						<DenteButton
+							variant={edentulousTooth === Number.parseInt(activeCrossSection.nearestToothFdi, 10) ? "primary" : "secondary"}
+							size="sm"
 							onClick={() => {
 								const fdiStr = activeCrossSection.nearestToothFdi;
 								if (fdiStr) {
@@ -63,11 +65,11 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 									if (!Number.isNaN(num)) setEdentulousTooth(num);
 								}
 							}}
-							className={`px-2 py-0.5 rounded-md text-xs font-mono font-bold border transition-colors cursor-pointer ${edentulousTooth === Number.parseInt(activeCrossSection.nearestToothFdi, 10) ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs" : "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"}`}
+							className="h-6 min-h-0 px-2 py-0.5 text-xs font-mono font-bold"
 							data-testid="cbct-ridge-current-tooth-btn"
 						>
 							#{activeCrossSection.nearestToothFdi}
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -90,8 +92,8 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 					)}
 				</span>
 				<div className="flex items-center gap-1">
-					<button type="button" onClick={() => setIsEditing043((prev) => !prev)} className={`px-2 py-0.5 rounded text-xs font-semibold border transition-colors cursor-pointer ${isEditing043 ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs" : "bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]"}`} data-testid="cbct-ridge-edit-043-toggle-btn">{isEditing043 ? "Свернуть" : "Текст протокола"}</button>
-					<button type="button" onClick={handleExport043} className="px-2.5 py-0.5 rounded bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] text-xs font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer" data-testid="cbct-ridge-export-043-btn"><FileText className="w-3.5 h-3.5 text-[var(--primary)]" /><span>В медкарту</span></button>
+					<DenteButton variant={isEditing043 ? "primary" : "secondary"} size="sm" onClick={() => setIsEditing043((prev) => !prev)} className="h-6 min-h-0 px-2 py-0.5 text-xs font-semibold" data-testid="cbct-ridge-edit-043-toggle-btn">{isEditing043 ? "Свернуть" : "Текст протокола"}</DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={handleExport043} className="h-6 min-h-0 px-2.5 py-0.5 text-xs font-semibold gap-1 shrink-0" data-testid="cbct-ridge-export-043-btn"><FileText className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /><span>В медкарту</span></DenteButton>
 				</div>
 			</div>
 

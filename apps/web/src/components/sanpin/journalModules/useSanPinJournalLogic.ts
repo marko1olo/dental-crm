@@ -7,6 +7,7 @@
  */
 
 import { useState, useMemo } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { loadSavedClinicAutoclaves } from "../sanpinCatalogData";
 import type { SanPinJournalPeriod } from "./sanpinJournalTypes";
 import { useSanPinCyclesFetch } from "./useSanPinCyclesFetch";
@@ -27,7 +28,10 @@ export function useSanPinJournalLogic({
 	const devices = useMemo(() => {
 		try {
 			return loadSavedClinicAutoclaves();
-		} catch {
+		} catch (err) {
+			clientLogger.warn("Ошибка загрузки списка автоклавов СанПиН", err, {
+				module: "useSanPinJournalLogic",
+			});
 			return [];
 		}
 	}, []);

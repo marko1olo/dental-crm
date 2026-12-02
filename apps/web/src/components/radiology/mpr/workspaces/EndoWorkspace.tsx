@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Box, Layers, Copy, Compass, Check, FilePlus } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { EndoFileCanal } from "../../../icons/DentalIcons";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
@@ -212,69 +213,73 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						{COMMON_ENDO_TEETH.map((tooth) => {
 							const isSel = tooth === selectedTooth;
 							return (
-								<button
+								<DenteButton
 									key={tooth}
-									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => {
 										setSelectedTooth(tooth);
 										handleSelectTooth?.(tooth);
 									}}
-									className={`px-1.5 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+									className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[11px] font-mono ${
 										isSel
-											? "bg-zinc-800 text-zinc-200 font-semibold border border-zinc-600 shadow-xs"
+											? "bg-zinc-800 text-zinc-200 font-semibold border border-zinc-600 shadow-xs hover:bg-zinc-800"
 											: "bg-zinc-900/90 text-zinc-400 hover:text-zinc-300 hover:bg-zinc-800 border border-zinc-800/80"
 									}`}
 									title={`Фокус на зуб ${tooth} и центровка верхушки апекса`}
 									data-testid={`cbct-endo-tooth-btn-${tooth}`}
 								>
 									{tooth}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
 				</div>
 
-				{/* Right: Clean Clinical Copy to Outpatient Card (043/u) & Endo Compass 3D Toggle */}
+				{/* Right: Clean Clinical Copy to Outpatient Card & Endo Compass 3D Toggle */}
 				<div className="flex items-center gap-2 shrink-0">
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => setIsCompassOpen((prev) => !prev)}
-						className={`h-7 px-2.5 py-0.5 rounded text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border ${
+						className={`h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5 border ${
 							isCompassOpen
-								? "bg-cyan-950/80 text-cyan-300 border-cyan-600/70 shadow-xs"
-								: "bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-300 border border-zinc-800"
+								? "bg-cyan-950/80 text-cyan-300 border-cyan-600/70 shadow-xs hover:bg-cyan-950"
+								: "bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-300 border-zinc-800"
 						}`}
 						title="Открыть/скрыть 3D Эндодонтический Компас (фоновый воркер-расчет)"
 						data-testid="cbct-endo-compass-toggle-btn"
 					>
-						<Compass className="w-3.5 h-3.5 text-cyan-400" />
+						<Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 						<span>Компас 3D</span>
 						<span className="text-[10px] px-1 py-0.2 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 font-mono">
 							{compassData ? `${compassData.canals.length} к.` : "Воркер"}
 						</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleExportPlanAction}
-						className="h-7 px-2.5 py-0.5 rounded text-xs font-medium flex items-center gap-1.5 bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 hover:text-emerald-200 border border-emerald-700/60 transition-colors cursor-pointer"
+						className="h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5 bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 hover:text-emerald-200 border-emerald-700/60"
 						title="Добавить услуги эндодонтии в план лечения пациента"
 						data-testid="cbct-endo-export-plan-btn"
 					>
-						{isPlanAdded ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <FilePlus className="w-3.5 h-3.5 text-emerald-400" />}
+						{isPlanAdded ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <FilePlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
 						<span>{isPlanAdded ? "В плане" : "+ В план"}</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="sm"
 						onClick={handleExportEmrAction}
-						className="h-7 px-2.5 py-0.5 rounded text-xs font-medium flex items-center gap-1.5 bg-cyan-950/70 hover:bg-cyan-900 text-cyan-300 hover:text-cyan-200 border border-cyan-700/60 transition-colors cursor-pointer"
+						className="h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5"
 						title="Перенести данные срезов эндодонтии в медицинскую карту приёма"
 						data-testid="cbct-endo-copy-emr-btn"
 					>
-						{isCopied ? <Check className="w-3.5 h-3.5 text-cyan-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
+						{isCopied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
 						<span>{isCopied ? "Перенесено" : "В медкарту"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -357,34 +362,36 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 				>
 					{/* Mode Switcher: 3D Zoom Cube vs Cross-Section */}
 					<div className="absolute top-9 left-2 z-30 pointer-events-auto inline-flex items-center bg-zinc-950/90 backdrop-blur-md rounded-md p-0.5 border border-zinc-800 shadow-xs gap-0.5">
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => setFourthQuadrantMode("volume3d")}
-							className={`px-2 py-0.5 rounded text-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+							className={`h-6 min-h-0 px-2 py-0.5 rounded text-[10px] font-medium gap-1 ${
 								fourthQuadrantMode === "volume3d"
-									? "bg-zinc-800 text-zinc-300 border border-zinc-700/60 shadow-xs"
+									? "bg-zinc-800 text-zinc-300 border border-zinc-700/60 shadow-xs hover:bg-zinc-800"
 									: "text-zinc-400 hover:text-zinc-300 hover:bg-zinc-900"
 							}`}
 							data-testid="cbct-endo-mode-volume3d"
 							title="3D куб зуба: высокоточный трехмерный воксельный зум верхушки корня"
 						>
-							<Box className="w-3 h-3 text-zinc-400" />
+							<Box className="w-3 h-3 text-zinc-400 shrink-0" />
 							<span>3D Куб</span>
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => setFourthQuadrantMode("cross_section")}
-							className={`px-2 py-0.5 rounded text-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+							className={`h-6 min-h-0 px-2 py-0.5 rounded text-[10px] font-medium gap-1 ${
 								fourthQuadrantMode === "cross_section"
-									? "bg-zinc-800 text-zinc-300 border border-zinc-700/60 shadow-xs"
+									? "bg-zinc-800 text-zinc-300 border border-zinc-700/60 shadow-xs hover:bg-zinc-800"
 									: "text-zinc-400 hover:text-zinc-300 hover:bg-zinc-900"
 							}`}
 							data-testid="cbct-endo-mode-crosssection"
 							title="Кросс-секция: ортогональный поперечный срез канала зуба"
 						>
-							<Layers className="w-3 h-3 text-zinc-400" />
+							<Layers className="w-3 h-3 text-zinc-400 shrink-0" />
 							<span>Кросс-секция</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					{/* 4th Viewport Render Content */}

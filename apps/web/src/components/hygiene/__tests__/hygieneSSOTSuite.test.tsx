@@ -203,7 +203,7 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 
 			// Assert no button has disabled attribute
 			assert.equal(
-				html.includes("disabled"),
+				/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html),
 				false,
 				"HygieneStudioModal must NEVER have disabled buttons (Mandate 8e Doctor Autonomy)",
 			);

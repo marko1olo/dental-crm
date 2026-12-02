@@ -13,6 +13,7 @@
 
 import React, { useState, useCallback } from "react";
 import type { CombinedHygieneReport, PerioToothRecord } from "@dental/shared";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	calculateFedorovVolodkinaScore,
 	calculatePhpScore,
@@ -143,13 +144,15 @@ export const HygieneIndicesPanel: React.FC<HygieneIndicesPanelProps> = ({
 					</p>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => setIsStudioOpen(true)}
-					className="px-3.5 py-1.5 text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors min-h-[36px] cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs"
+					className="px-3.5 rounded-lg text-xs min-h-[36px] shadow-xs"
 				>
 					Открыть студию гигиены
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Сегментные табы выбора индекса */}
@@ -163,18 +166,18 @@ export const HygieneIndicesPanel: React.FC<HygieneIndicesPanelProps> = ({
 						{ id: "protocols", label: "Экспресс-протоколы" },
 					] as const
 				).map((tab) => (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant={activeTab === tab.id ? "primary" : "ghost"}
+						size="sm"
 						onClick={() => setActiveTab(tab.id)}
-						className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all shrink-0 cursor-pointer min-h-[32px] ${
-							activeTab === tab.id
-								? "bg-[var(--primary)] text-white shadow-xs"
-								: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+						className={`px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 min-h-[32px] h-auto ${
+							activeTab === tab.id ? "shadow-xs" : "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						}`}
 					>
 						{tab.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { Grid2X2, Sparkles, Ruler, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
+import { DenteButton } from "../../../../../ui";
 
 export const STEP_OPTIONS = [
 	{ step: 1.0, label: "1.0 мм", desc: "Высокая точность (шаг 1 мм)" },
@@ -55,49 +56,90 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 				{STEP_OPTIONS.map((opt) => {
 					const isCur = Math.abs((crossSectionStepMm ?? 2.0) - opt.step) < 0.2;
 					return (
-						<button
-							key={opt.step} type="button" onClick={() => onChangeCrossSectionStepMm?.(opt.step)}
-							className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold transition-all cursor-pointer ${
-								isCur ? "bg-teal-600 text-white shadow-xs border border-teal-500" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850"
-							}`} title={opt.desc} data-testid={`cbct-grid-step-${opt.step}`}
+						<DenteButton
+							key={opt.step}
+							variant={isCur ? "primary" : "ghost"}
+							size="sm"
+							onClick={() => onChangeCrossSectionStepMm?.(opt.step)}
+							className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+								isCur ? "shadow-xs" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+							}`}
+							title={opt.desc}
+							data-testid={`cbct-grid-step-${opt.step}`}
 						>
 							{opt.label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
 
 			<div className="flex items-center gap-1">
-				<button
-					type="button" onClick={onToggleMorphometry}
-					className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
-						showMorphometryLines ? "bg-cyan-950 text-cyan-300 border-cyan-500/60" : "bg-zinc-800 text-zinc-400 border-zinc-700"
-					}`} title={showMorphometryLines ? "Скрыть замеры W2/W4/W6" : "Показать замеры гребня W2/W4/W6"} data-testid="cbct-grid-toggle-calipers"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onToggleMorphometry}
+					className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] font-bold border gap-1 ${
+						showMorphometryLines ? "bg-cyan-950 text-cyan-300 border-cyan-500/60 hover:bg-cyan-900" : "bg-zinc-800 text-zinc-400 border-zinc-700 hover:bg-zinc-700"
+					}`}
+					title={showMorphometryLines ? "Скрыть замеры W2/W4/W6" : "Показать замеры гребня W2/W4/W6"}
+					data-testid="cbct-grid-toggle-calipers"
 				>
-					<Ruler className="w-3 h-3 text-cyan-400" /><span className="hidden lg:inline">W2/W4/W6</span>
-				</button>
+					<Ruler className="w-3 h-3 text-cyan-400 shrink-0" />
+					<span className="hidden lg:inline">W2/W4/W6</span>
+				</DenteButton>
 
 				<div className="flex items-center gap-0.5">
-					<button type="button" onClick={() => onNavigate(-1)} disabled={activeCrossSectionIdx <= 0} className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none text-zinc-200" title="Предыдущий срез" data-testid="cbct-grid-nav-prev">
-						<ChevronLeft className="w-3.5 h-3.5" />
-					</button>
-					<button type="button" onClick={() => onNavigate(1)} disabled={activeCrossSectionIdx >= totalSlices - 1} className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 disabled:pointer-events-none text-zinc-200" title="Следующий срез" data-testid="cbct-grid-nav-next">
-						<ChevronRight className="w-3.5 h-3.5" />
-					</button>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={() => onNavigate(-1)}
+						disabled={activeCrossSectionIdx <= 0}
+						className="h-6 min-h-0 w-6 px-0 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+						title="Предыдущий срез"
+						aria-label="Предыдущий срез"
+						data-testid="cbct-grid-nav-prev"
+					>
+						<ChevronLeft className="w-3.5 h-3.5 shrink-0" />
+					</DenteButton>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={() => onNavigate(1)}
+						disabled={activeCrossSectionIdx >= totalSlices - 1}
+						className="h-6 min-h-0 w-6 px-0 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+						title="Следующий срез"
+						aria-label="Следующий срез"
+						data-testid="cbct-grid-nav-next"
+					>
+						<ChevronRight className="w-3.5 h-3.5 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<div className="hidden sm:flex items-center gap-0.5 pl-1 border-l border-zinc-800">
 					{GRID_SIZE_OPTIONS.map((num) => (
-						<button key={num} type="button" onClick={() => onSetGridCount(num)} className={`w-5 h-5 rounded text-[9px] font-bold flex items-center justify-center cursor-pointer ${gridCount === num ? "bg-zinc-700 text-white font-mono" : "text-zinc-500 hover:text-zinc-300"}`}>
+						<DenteButton
+							key={num}
+							variant="ghost"
+							size="sm"
+							onClick={() => onSetGridCount(num)}
+							className={`w-5 h-5 min-h-0 px-0 rounded text-[9px] font-bold ${gridCount === num ? "bg-zinc-700 text-white font-mono hover:bg-zinc-600" : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"}`}
+						>
 							{num}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 
 				{onToggleMaximize && (
-					<button type="button" onClick={onToggleMaximize} className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 ml-1 cursor-pointer" data-testid="cbct-grid-maximize-btn">
-						{isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-					</button>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={onToggleMaximize}
+						className="h-6 min-h-0 w-6 px-0 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 ml-1"
+						data-testid="cbct-grid-maximize-btn"
+						aria-label={isMaximized ? "Свернуть сетку" : "Развернуть сетку"}
+					>
+						{isMaximized ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 shrink-0" />}
+					</DenteButton>
 				)}
 			</div>
 		</div>

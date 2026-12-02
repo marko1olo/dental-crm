@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Receipt, Sparkles } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 
 export interface ImplantQuickEstimateActionProps {
 	readonly handleExportToEmr: () => void;
@@ -17,26 +18,28 @@ export const ImplantQuickEstimateAction: React.FC<ImplantQuickEstimateActionProp
 	return (
 		<div className="flex items-center gap-2">
 			{handleExportToPlan && (
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="sm"
 					onClick={handleExportToPlan}
-					className="h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-sm"
+					className="gap-1.5 shadow-sm"
 					title="Добавить выбранный имплантат в смету приёма"
 				>
-					<Receipt className="w-3.5 h-3.5" />
+					<Receipt className="w-3.5 h-3.5 shrink-0" />
 					<span>Добавить в смету</span>
-				</button>
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={handleExportToEmr}
-				className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line)] text-xs font-medium text-[var(--text)] transition-colors flex items-center gap-1.5"
+				className="gap-1.5"
 				title="Внести протокол примерки в медицинскую карту"
 			>
-				<Sparkles className="w-3.5 h-3.5 text-[var(--warning,orange)]" />
+				<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--warning,orange)]" />
 				<span className="hidden sm:inline">В карту</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

@@ -24,6 +24,7 @@ import type { CephalometricSavedStudy } from "./cephalometricPersistence";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 
 export { formatOrthodonticPatientMemo, type OrthodonticPatientMemoParams } from "./orthodonticPatientMemo";
 
@@ -268,9 +269,9 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							</p>
 						</div>
 					</div>
-					<button type="button" onClick={handleClose} aria-label="Закрыть студию" className="ortho-close-btn">
+					<DenteButton type="button" variant="ghost" size="md" onClick={handleClose} aria-label="Закрыть студию" className="ortho-close-btn px-0">
 						<X className="w-5 h-5" />
-					</button>
+					</DenteButton>
 				</header>
 
 				<div className="ortho-subbar">
@@ -299,50 +300,50 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" /> Шаблоны:
 						</span>
 						{ORTHO_ACTIVATION_PRESETS.map((preset) => (
-							<button key={preset.id} type="button" onClick={() => handleApplyPreset(preset)} className="shrink-0 whitespace-nowrap px-2.5 py-1 min-h-[30px] text-[11px] sm:text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-all cursor-pointer">
+							<DenteButton key={preset.id} type="button" variant="secondary" size="sm" onClick={() => handleApplyPreset(preset)} className="shrink-0 whitespace-nowrap px-2.5 py-1 h-auto min-h-[30px] text-[11px] sm:text-xs font-medium rounded-lg hover:border-[var(--primary)] hover:text-[var(--primary)]">
 								{preset.title}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
 
 				<div className="ortho-tabs-bar">
 					<div className="ortho-tabs-scroll">
-						<button type="button" onClick={() => setActiveTab("brackets")} className={`ortho-tab-btn ${activeTab === "brackets" ? "active" : ""}`}>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("brackets")} className={`ortho-tab-btn h-auto ${activeTab === "brackets" ? "active" : ""}`}>
 							<Layers className="w-3.5 h-3.5 shrink-0" />
 							<span>
 								<span className="sm:hidden">Дуги</span>
 								<span className="hidden sm:inline">Брекеты и дуги</span>
 							</span>
-						</button>
-						<button type="button" onClick={() => setActiveTab("aligners")} className={`ortho-tab-btn ${activeTab === "aligners" ? "active" : ""}`}>
+						</DenteButton>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("aligners")} className={`ortho-tab-btn h-auto ${activeTab === "aligners" ? "active" : ""}`}>
 							<Smile className="w-3.5 h-3.5 shrink-0" />
 							<span>
 								<span className="sm:hidden">Каппы</span>
 								<span className="hidden sm:inline">Элайнеры и капы</span>
 							</span>
-						</button>
-						<button type="button" onClick={() => setActiveTab("photo_trg")} className={`ortho-tab-btn ${activeTab === "photo_trg" ? "active" : ""}`}>
+						</DenteButton>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} className={`ortho-tab-btn h-auto ${activeTab === "photo_trg" ? "active" : ""}`}>
 							<Camera className="w-3.5 h-3.5 shrink-0" />
 							<span>
 								<span className="sm:hidden">ТРГ</span>
 								<span className="hidden sm:inline">Фото и ТРГ</span>
 							</span>
-						</button>
-						<button type="button" onClick={() => setActiveTab("biometrics")} className={`ortho-tab-btn ${activeTab === "biometrics" ? "active" : ""}`}>
+						</DenteButton>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("biometrics")} className={`ortho-tab-btn h-auto ${activeTab === "biometrics" ? "active" : ""}`}>
 							<Calculator className="w-3.5 h-3.5 shrink-0" />
 							<span>
 								<span className="sm:hidden">Индексы</span>
 								<span className="hidden sm:inline">Биометрия</span>
 							</span>
-						</button>
-						<button type="button" onClick={() => setActiveTab("diary")} className={`ortho-tab-btn ${activeTab === "diary" ? "active" : ""}`}>
+						</DenteButton>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("diary")} className={`ortho-tab-btn h-auto ${activeTab === "diary" ? "active" : ""}`}>
 							<FileText className="w-3.5 h-3.5 shrink-0" />
 							<span>
 								<span className="sm:hidden">ЭМК</span>
 								<span className="hidden sm:inline">Дневник и памятка</span>
 							</span>
-						</button>
+						</DenteButton>
 					</div>
 					{feedbackToast && (
 						<div className="text-[11px] font-semibold text-[var(--primary)] px-2 py-0.5 rounded bg-[var(--primary)]/10 shrink-0">
@@ -377,19 +378,21 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 						<span>Ортодонтический приём: дуги, элайнеры, тяги и окклюзия</span>
 					</div>
 					<div className="flex flex-col-reverse sm:flex-row items-center gap-2.5 w-full sm:w-auto justify-end">
-						<button type="button" onClick={handleClose} className="ortho-secondary-btn w-full sm:w-auto">
+						<DenteButton type="button" variant="secondary" size="md" onClick={handleClose} className="ortho-secondary-btn w-full sm:w-auto">
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							data-testid="save-ortho-protocol-button"
 							aria-busy={isSaving}
 							onClick={handleSaveProtocol}
+							leftIcon={<Check className="w-4 h-4 shrink-0" />}
 							className="ortho-primary-cta w-full sm:w-auto"
 						>
-							<Check className="w-4 h-4 shrink-0" />
-							<span>{isSaving ? "Сохранение..." : "Зафиксировать активацию этапа"}</span>
-						</button>
+							{isSaving ? "Сохранение..." : "Зафиксировать активацию этапа"}
+						</DenteButton>
 					</div>
 				</footer>
 			</div>

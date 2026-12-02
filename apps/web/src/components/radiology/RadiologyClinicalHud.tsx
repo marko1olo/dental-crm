@@ -23,6 +23,7 @@ import {
 	formatPatientAge,
 } from "./dentalViewerMath.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
+import { DenteButton } from "../ui";
 
 export interface RadiologyClinicalHudProps {
 	readonly patientName?: string | undefined;
@@ -46,7 +47,7 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 	patientGender,
 	medicalCardNumber,
 	toothFdi,
-	modalityLabel = "IO-СЕНСОР (ВНУТРИРОТОВОЙ СЕНСОР)",
+	modalityLabel = "IO-сенсор (внутриротовой датчик)",
 	studyDate,
 	isFullscreen = false,
 	onToggleFullscreen,
@@ -84,7 +85,7 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 					border: "1px solid rgba(5, 150, 105, 0.8)",
 					boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
 				}}
-				className="flex items-center justify-between px-2.5 py-1 rounded-t-md text-white font-black text-[11px] tracking-wider uppercase"
+				className="flex items-center justify-between px-2.5 py-1 rounded-t-md text-white font-bold text-[11px]"
 			>
 				<div className="flex items-center gap-1.5">
 					<Activity size={13} className="text-white" />
@@ -92,38 +93,44 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 				</div>
 
 				<div className="flex items-center gap-1 ml-3">
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => setIsCollapsed((prev) => !prev)}
-						className="p-0.5 rounded hover:bg-emerald-600 cursor-pointer"
+						className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-emerald-600 hover:text-white"
 						title={isCollapsed ? "Развернуть телеметрию" : "Свернуть телеметрию"}
+						aria-label={isCollapsed ? "Развернуть телеметрию" : "Свернуть телеметрию"}
 						data-testid="hud-collapse-btn"
 					>
-						{isCollapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
-					</button>
+						{isCollapsed ? <ChevronDown size={13} className="shrink-0" /> : <ChevronUp size={13} className="shrink-0" />}
+					</DenteButton>
 
 					{onToggleFullscreen && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onToggleFullscreen}
-							className="p-0.5 rounded hover:bg-emerald-600 cursor-pointer ml-0.5"
+							className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-emerald-600 hover:text-white ml-0.5"
 							title={isFullscreen ? "Выйти из полноэкранного режима (Esc)" : "Полноэкранный режим (F)"}
+							aria-label={isFullscreen ? "Выйти из полноэкранного режима" : "Полноэкранный режим"}
 							data-testid="hud-fullscreen-btn"
 						>
-							{isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-						</button>
+							{isFullscreen ? <Minimize2 size={13} className="shrink-0" /> : <Maximize2 size={13} className="shrink-0" />}
+						</DenteButton>
 					)}
 
 					{onClose && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onClose}
-							className="p-0.5 rounded hover:bg-emerald-600 cursor-pointer ml-0.5"
+							className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-emerald-600 hover:text-white ml-0.5"
 							title="Закрыть (Esc)"
+							aria-label="Закрыть телеметрию"
 							data-testid="hud-close-btn"
 						>
-							<X size={13} />
-						</button>
+							<X size={13} className="shrink-0" />
+						</DenteButton>
 					)}
 				</div>
 			</div>

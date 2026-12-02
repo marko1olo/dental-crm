@@ -25,21 +25,41 @@ describe("Telephony & Messengers Real Outbound API Integration", () => {
 		vi.restoreAllMocks();
 	});
 
-	test("4.1. dispatchBatchReminders issues real fetch calls to /api/whatsapp/send and /api/communications/outbox", async () => {
-		const fetchCalls: Array<{ url: string; body: Record<string, string>; headers: HeadersInit | undefined }> = [];
+	test("4.1. dispatchBatchReminders issues real fetch call to /api/schedule/tomorrow-reminders/dispatch", async () => {
+		const fetchCalls: Array<{
+			url: string;
+			body: {
+				allowQuietHoursOverride?: boolean;
+				appointmentIds?: string[];
+				date?: string;
+			};
+			headers: HeadersInit | undefined;
+		}> = [];
 
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (url: string, init?: RequestInit) => {
 				fetchCalls.push({
 					url,
-					body: init?.body ? (JSON.parse(init.body as string) as Record<string, string>) : {},
+					body: init?.body
+						? (JSON.parse(init.body as string) as {
+								allowQuietHoursOverride?: boolean;
+								appointmentIds?: string[];
+								date?: string;
+							})
+						: {},
 					headers: init?.headers,
 				});
 				return {
 					ok: true,
 					status: 200,
-					json: async () => ({ success: true, messageId: "msg-123" }),
+					json: async () => ({
+						dispatched: 2,
+						results: [
+							{ appointmentId: "01a00000-0000-7000-8000-000000000011", status: "dispatched" },
+							{ appointmentId: "01a00000-0000-7000-8000-000000000012", status: "dispatched" },
+						],
+					}),
 					text: async () => JSON.stringify({ success: true }),
 				} as Response;
 			}),
@@ -47,7 +67,7 @@ describe("Telephony & Messengers Real Outbound API Integration", () => {
 
 		const mockReminders: TomorrowReminderItem[] = [
 			{
-				appointmentId: "appt-wa-1",
+				appointmentId: "01a00000-0000-7000-8000-000000000011",
 				patientId: "01a00000-0000-0000-0000-000000000001",
 				patientName: "Смирнова Анна Сергеевна",
 				patientPhone: "+7 916 234-56-78",
@@ -73,7 +93,7 @@ describe("Telephony & Messengers Real Outbound API Integration", () => {
 				isQuietHours: false,
 			},
 			{
-				appointmentId: "appt-sms-2",
+				appointmentId: "01a00000-0000-7000-8000-000000000012",
 				patientId: "01a00000-0000-0000-0000-000000000002",
 				patientName: "Воронов Дмитрий Игоревич",
 				patientPhone: "+7 925 876-54-32",
@@ -108,16 +128,14 @@ describe("Telephony & Messengers Real Outbound API Integration", () => {
 		assert.strictEqual(result.dispatched, 2);
 		assert.strictEqual(result.skippedNoContact, 0);
 
-		assert.ok(fetchCalls.length >= 2, `Must issue real network calls, got ${fetchCalls.length}`);
-
-		const waCall = fetchCalls.find((c) => c.url === "/api/whatsapp/send");
-		assert.ok(waCall && waCall.body.message);
-		assert.strictEqual(waCall.body.patientId, "01a00000-0000-0000-0000-000000000001");
-		assert.ok(waCall.body.message.includes("Анна Сергеевна"));
-
-		const outboxCall = fetchCalls.find((c) => c.url === "/api/communications/outbox");
-		assert.ok(outboxCall);
-		assert.strictEqual(outboxCall.body.channel, "sms");
-		assert.strictEqual(outboxCall.body.patientId, "01a00000-0000-0000-0000-000000000002");
+		assert.strictEqual(fetchCalls.length, 1, `Must issue batch dispatch request, got ${fetchCalls.length}`);
+		const batchCall = fetchCalls[0];
+		assert.ok(batchCall);
+		assert.strictEqual(batchCall.url, "/api/schedule/tomorrow-reminders/dispatch");
+		assert.strictEqual(batchCall.body.allowQuietHoursOverride, true);
+		assert.deepStrictEqual(batchCall.body.appointmentIds, [
+			"01a00000-0000-7000-8000-000000000011",
+			"01a00000-0000-7000-8000-000000000012",
+		]);
 	});
 });

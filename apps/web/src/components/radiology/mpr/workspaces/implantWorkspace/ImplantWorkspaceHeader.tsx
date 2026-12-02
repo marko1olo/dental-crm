@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Grid2X2, Layers, Spline } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 
 export interface ImplantWorkspaceHeaderProps {
 	readonly viewMode: "mpr_mode" | "pano_cross_mode" | "pano_grid_mode";
@@ -35,36 +36,39 @@ export const ImplantWorkspaceHeader: React.FC<ImplantWorkspaceHeaderProps> = ({
 			</div>
 
 			<div className="flex items-center gap-1 bg-[var(--paper)] p-0.5 rounded-lg border border-[var(--line)]">
-				<button
-					type="button"
+				<DenteButton
+					variant={viewMode === "pano_grid_mode" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setViewMode("pano_grid_mode")}
-					className={`px-2 py-1 rounded text-[11px] font-medium transition-colors flex items-center gap-1 ${
-						viewMode === "pano_grid_mode" ? "bg-[var(--primary)] text-white" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+					className={`h-7 min-h-0 px-2 py-1 rounded text-[11px] font-medium gap-1 ${
+						viewMode === "pano_grid_mode" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"
 					}`}
 				>
-					<Layers className="w-3.5 h-3.5" />
+					<Layers className="w-3.5 h-3.5 shrink-0" />
 					<span>Мульти-срезы</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant={viewMode === "pano_cross_mode" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setViewMode("pano_cross_mode")}
-					className={`px-2 py-1 rounded text-[11px] font-medium transition-colors flex items-center gap-1 ${
-						viewMode === "pano_cross_mode" ? "bg-[var(--primary)] text-white" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+					className={`h-7 min-h-0 px-2 py-1 rounded text-[11px] font-medium gap-1 ${
+						viewMode === "pano_cross_mode" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"
 					}`}
 				>
-					<Spline className="w-3.5 h-3.5" />
+					<Spline className="w-3.5 h-3.5 shrink-0" />
 					<span>Кросс-секция</span>
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant={viewMode === "mpr_mode" ? "primary" : "ghost"}
+					size="sm"
 					onClick={() => setViewMode("mpr_mode")}
-					className={`px-2 py-1 rounded text-[11px] font-medium transition-colors flex items-center gap-1 ${
-						viewMode === "mpr_mode" ? "bg-[var(--primary)] text-white" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+					className={`h-7 min-h-0 px-2 py-1 rounded text-[11px] font-medium gap-1 ${
+						viewMode === "mpr_mode" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"
 					}`}
 				>
-					<Grid2X2 className="w-3.5 h-3.5" />
+					<Grid2X2 className="w-3.5 h-3.5 shrink-0" />
 					<span>MPR 3D</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

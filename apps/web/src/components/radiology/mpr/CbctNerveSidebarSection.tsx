@@ -14,6 +14,7 @@ import {
 	formatNerveNodesPlural,
 	type NerveCanalSide,
 } from "./cbctStudioTypes.js";
+import { DenteButton } from "../../ui";
 
 export interface CbctNerveSidebarSectionProps {
 	readonly activeSide?: NerveCanalSide | undefined;
@@ -97,30 +98,32 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 				role="group"
 				aria-label="Переключение стороны канала"
 			>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onSwitchSide("right")}
-					className={`flex-1 py-1 rounded text-center font-semibold transition-all cursor-pointer ${
+					className={`flex-1 h-7 min-h-0 py-1 rounded text-[11px] font-semibold ${
 						activeSide === "right"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs"
+							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-400"
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					data-testid="cbct-nerve-side-right"
 				>
 					Правый (4.4-4.8)
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onSwitchSide("left")}
-					className={`flex-1 py-1 rounded text-center font-semibold transition-all cursor-pointer ${
+					className={`flex-1 h-7 min-h-0 py-1 rounded text-[11px] font-semibold ${
 						activeSide === "left"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs"
+							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-400"
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					data-testid="cbct-nerve-side-left"
 				>
 					Левый (3.4-3.8)
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* ТЕЛЕМЕТРИЯ И СТАТУС ТРАССЫ */}
@@ -162,29 +165,33 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 
 			{/* КНОПКИ УДАЛЕНИЯ И СБРОСА */}
 			<div className="grid grid-cols-2 gap-1.5">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleDeleteNode}
-					className="py-1.5 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none text-rose-300 hover:text-rose-200 border border-rose-500/30 hover:border-rose-500 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors min-h-[44px] cursor-pointer"
+					className="py-1.5 px-2 bg-zinc-900 hover:bg-zinc-800 text-rose-300 hover:text-rose-200 border-rose-500/30 hover:border-rose-500 text-[11px] font-semibold gap-1 min-h-[44px] shadow-none"
 					data-testid="cbct-delete-nerve-node-btn"
 					disabled={selectedNerveNodeIdx === null}
 					title="Удалить выбранный или последний узел (Backspace)"
 				>
 					<Trash2 className="w-3.5 h-3.5 mr-1 text-rose-400" />
 					<span>Удалить узел</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleResetTrace}
-					className="py-1.5 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none text-amber-300 hover:text-amber-200 border border-amber-500/30 hover:border-amber-500 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors min-h-[44px] cursor-pointer"
+					className="py-1.5 px-2 bg-zinc-900 hover:bg-zinc-800 text-amber-300 hover:text-amber-200 border-amber-500/30 hover:border-amber-500 text-[11px] font-semibold gap-1 min-h-[44px] shadow-none"
 					data-testid="cbct-reset-nerve-trace-btn"
 					disabled={nervePoints.length === 0}
 					title="Очистить все точки канала нерва"
 				>
 					<RotateCcw className="w-3.5 h-3.5 mr-1 text-amber-400" />
 					<span>Сброс трассы</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="text-[10px] text-zinc-400 leading-tight flex items-center gap-1">

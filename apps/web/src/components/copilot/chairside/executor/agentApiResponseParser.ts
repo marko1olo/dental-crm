@@ -123,11 +123,14 @@ export function parseAgentApiResponse(
   }
 
   // 4. Action proposals
+  const isPlainRecord = (val: unknown): val is Record<string, unknown> =>
+    typeof val === "object" && val !== null && !Array.isArray(val);
+
   if (Array.isArray(data.actions)) {
     for (const rawAction of data.actions) {
-      const action = rawAction as Record<string, unknown>;
-      if (action.type === "apply_tooth_status" && action.payload) {
-        const p = action.payload as Record<string, unknown>;
+      if (!isPlainRecord(rawAction)) continue;
+      if (rawAction.type === "apply_tooth_status" && isPlainRecord(rawAction.payload)) {
+        const p = rawAction.payload;
         const resolvedTooth = (p.tooth as number) || (data.toothNumber as number) || activeTooth || null;
         if (resolvedTooth) {
           result.toothProposal = {
@@ -138,8 +141,8 @@ export function parseAgentApiResponse(
             applied: false,
           };
         }
-      } else if ((action.type === "apply_treatment_estimate" || action.type === "apply_estimate_804n") && action.payload) {
-        const p = action.payload as Record<string, unknown>;
+      } else if ((rawAction.type === "apply_treatment_estimate" || rawAction.type === "apply_estimate_804n") && isPlainRecord(rawAction.payload)) {
+        const p = rawAction.payload;
         if (Array.isArray(p.items)) {
           result.servicesProposal = (p.items as RawServiceItem[]).map((it, idx: number) => {
             const priceKopecks = typeof it.priceKopecks === "number"
@@ -163,12 +166,12 @@ export function parseAgentApiResponse(
             };
           });
         }
-      } else if (action.type === "apply_soap_diary" && action.payload) {
-        const p = action.payload as Record<string, unknown>;
-        const subj = p.subjective as Record<string, unknown> | undefined;
-        const obj = p.objective as Record<string, unknown> | undefined;
-        const assess = p.assessment as Record<string, unknown> | undefined;
-        const plan = p.plan as Record<string, unknown> | undefined;
+      } else if (rawAction.type === "apply_soap_diary" && isPlainRecord(rawAction.payload)) {
+        const p = rawAction.payload;
+        const subj = isPlainRecord(p.subjective) ? p.subjective : undefined;
+        const obj = isPlainRecord(p.objective) ? p.objective : undefined;
+        const assess = isPlainRecord(p.assessment) ? p.assessment : undefined;
+        const plan = isPlainRecord(p.plan) ? p.plan : undefined;
         result.soapProposal = {
           complaint: (subj?.complaints as string) || (p.complaint as string) || "",
           anamnesis: [subj?.anamnesisMorbi, subj?.anamnesisVitae].filter(Boolean).join(" ") || (p.anamnesis as string) || "",
@@ -178,8 +181,8 @@ export function parseAgentApiResponse(
           recommendations: (plan?.recommendations as string) || (p.recommendations as string) || "",
           applied: false,
         };
-      } else if (action.type === "apply_anesthetic_dosage" && action.payload) {
-        const p = action.payload as Record<string, unknown>;
+      } else if (rawAction.type === "apply_anesthetic_dosage" && isPlainRecord(rawAction.payload)) {
+        const p = rawAction.payload;
         result.anestheticProposal = {
           drugName: (p.drugName as string) || "Артикаин 4%",
           carpulesCount: (p.carpulesCount as number) || 1,
@@ -190,8 +193,8 @@ export function parseAgentApiResponse(
           notes: p.notes as string | undefined,
           applied: false,
         };
-      } else if (action.type === "print_informed_consent" && action.payload) {
-        const p = action.payload as Record<string, unknown>;
+      } else if (rawAction.type === "print_informed_consent" && isPlainRecord(rawAction.payload)) {
+        const p = rawAction.payload;
         result.consentProposal = {
           consentCode: (p.consentCode as string) || "IDS-01-GENERAL",
           consentTitle: (p.title as string) || "Информированное добровольное согласие",
@@ -205,8 +208,8 @@ export function parseAgentApiResponse(
   }
 
   // 5. Fallback for direct fields in data
-  if (data.toothProposal && !result.toothProposal) {
-    const tp = data.toothProposal as Record<string, unknown>;
+  if (isPlainRecord(data.toothProposal) && !result.toothProposal) {
+    const tp = data.toothProposal;
     result.toothProposal = {
       toothNumber: (tp.toothNumber as number) || activeTooth || 0,
       state: (tp.state as string) || (tp.statusCode as string) || "C2",
@@ -240,8 +243,8 @@ export function parseAgentApiResponse(
     });
   }
 
-  if (data.soapProposal && !result.soapProposal) {
-    const sp = data.soapProposal as Record<string, unknown>;
+  if (isPlainRecord(data.soapProposal) && !result.soapProposal) {
+    const sp = data.soapProposal;
     result.soapProposal = {
       complaint: (sp.complaint as string) || "",
       anamnesis: (sp.anamnesis as string) || "",
@@ -253,12 +256,12 @@ export function parseAgentApiResponse(
     };
   }
 
-  if (data.soapDiary && !result.soapProposal) {
-    const p = data.soapDiary as Record<string, unknown>;
-    const subj = p.subjective as Record<string, unknown> | undefined;
-    const obj = p.objective as Record<string, unknown> | undefined;
-    const assess = p.assessment as Record<string, unknown> | undefined;
-    const plan = p.plan as Record<string, unknown> | undefined;
+  if (isPlainRecord(data.soapDiary) && !result.soapProposal) {
+    const p = data.soapDiary;
+    const subj = isPlainRecord(p.subjective) ? p.subjective : undefined;
+    const obj = isPlainRecord(p.objective) ? p.objective : undefined;
+    const assess = isPlainRecord(p.assessment) ? p.assessment : undefined;
+    const plan = isPlainRecord(p.plan) ? p.plan : undefined;
     result.soapProposal = {
       complaint: (subj?.complaints as string) || "",
       anamnesis: [subj?.anamnesisMorbi, subj?.anamnesisVitae].filter(Boolean).join(" ") || "",
@@ -270,8 +273,8 @@ export function parseAgentApiResponse(
     };
   }
 
-  if (data.anestheticDosage && !result.anestheticProposal) {
-    const ad = data.anestheticDosage as Record<string, unknown>;
+  if (isPlainRecord(data.anestheticDosage) && !result.anestheticProposal) {
+    const ad = data.anestheticDosage;
     result.anestheticProposal = {
       drugName: (ad.recommendedDrug as string) || "Артикаин 4%",
       carpulesCount: (ad.recommendedCarpules as number) || 1,
@@ -284,8 +287,8 @@ export function parseAgentApiResponse(
     };
   }
 
-  if (data.informedConsent && !result.consentProposal) {
-    const ic = data.informedConsent as Record<string, unknown>;
+  if (isPlainRecord(data.informedConsent) && !result.consentProposal) {
+    const ic = data.informedConsent;
     const reqConsents = ic.allRequiredConsents as Array<{ title?: string }> | undefined;
     const primaryTitle = reqConsents?.[0]?.title || "Информированное добровольное согласие";
     result.consentProposal = {

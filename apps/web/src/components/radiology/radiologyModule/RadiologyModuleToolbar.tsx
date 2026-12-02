@@ -3,6 +3,7 @@ import {
 	Box, Camera, ChevronDown, Compass, Filter, FolderDown, FolderInput,
 	Layers, Plus, Printer, Scan, ShieldCheck, SplitSquareHorizontal,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyModuleToolbarProps {
 	patientName: string;
@@ -35,7 +36,7 @@ export function RadiologyModuleToolbar({
 	useEffect(() => {
 		if (!isToolsOpen) return;
 		const handleOutside = (e: MouseEvent) => {
-			if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target as Node)) {
+			if (toolsMenuRef.current && e.target instanceof Node && !toolsMenuRef.current.contains(e.target)) {
 				setIsToolsOpen(false);
 			}
 		};
@@ -56,36 +57,36 @@ export function RadiologyModuleToolbar({
 			</div>
 
 			<div className="dente-segmented-bar shrink-0">
-				<button type="button" onClick={() => setActiveView("archive")} className={`dente-segmented-item ${activeView === "archive" ? "active" : ""}`} data-testid="tab-radiology-archive">
-					<Layers className="w-3.5 h-3.5" /> <span>Архив всех КТ и снимков</span>
-				</button>
-				<button type="button" onClick={() => setActiveView("hub")} className={`dente-segmented-item ${activeView === "hub" ? "active" : ""}`} data-testid="tab-radiology-hub">
-					<Scan className="w-3.5 h-3.5" /> <span>Инструменты и протоколы</span>
-				</button>
+				<DenteButton variant="ghost" size="sm" onClick={() => setActiveView("archive")} className={`dente-segmented-item ${activeView === "archive" ? "active" : ""}`} data-testid="tab-radiology-archive">
+					<Layers className="w-3.5 h-3.5 shrink-0" /> <span>Архив всех КТ и снимков</span>
+				</DenteButton>
+				<DenteButton variant="ghost" size="sm" onClick={() => setActiveView("hub")} className={`dente-segmented-item ${activeView === "hub" ? "active" : ""}`} data-testid="tab-radiology-hub">
+					<Scan className="w-3.5 h-3.5 shrink-0" /> <span>Инструменты и протоколы</span>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button type="button" onClick={onOpen3dStudio} className="primary-button h-9 min-h-[36px] px-3.5 text-xs font-medium rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white shadow-xs inline-flex items-center gap-1.5 transition shrink-0" data-testid="btn-open-3d-cbct-studio" title="Открыть 3D MPR КЛКТ">
-					<Box className="w-3.5 h-3.5" /> <span>3D КЛКТ Студия</span>
-				</button>
-				<button type="button" onClick={onOpenReferral} className="secondary-button h-9 min-h-[36px] px-3 text-xs font-medium rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs inline-flex items-center gap-1.5 transition shrink-0" data-testid="btn-open-referral-modal" title="Сформировать направление на КЛКТ">
-					<Plus className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Направление</span>
-				</button>
-				<button type="button" onClick={onOpenTactileSearch} className="secondary-button h-9 min-h-[36px] px-3 text-xs font-medium rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs inline-flex items-center gap-1.5 transition shrink-0" data-testid="btn-open-tactile-matrix-modal" title="Тактильная матрица поиска снимков">
-					<Filter className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Матрица поиска</span>
-				</button>
+				<DenteButton variant="primary" onClick={onOpen3dStudio} className="primary-button px-3.5 text-xs font-medium rounded-xl shadow-xs gap-1.5 shrink-0" data-testid="btn-open-3d-cbct-studio" title="Открыть 3D MPR КЛКТ">
+					<Box className="w-3.5 h-3.5 shrink-0" /> <span>3D КЛКТ Студия</span>
+				</DenteButton>
+				<DenteButton variant="secondary" onClick={onOpenReferral} className="secondary-button px-3 text-xs font-medium rounded-xl shadow-xs gap-1.5 shrink-0" data-testid="btn-open-referral-modal" title="Сформировать направление на КЛКТ">
+					<Plus className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Направление</span>
+				</DenteButton>
+				<DenteButton variant="secondary" onClick={onOpenTactileSearch} className="secondary-button px-3 text-xs font-medium rounded-xl shadow-xs gap-1.5 shrink-0" data-testid="btn-open-tactile-matrix-modal" title="Тактильная матрица поиска снимков">
+					<Filter className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Матрица поиска</span>
+				</DenteButton>
 
 				<div className="relative shrink-0" ref={toolsMenuRef}>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
 						onClick={() => setIsToolsOpen((prev) => !prev)}
-						className="secondary-button h-9 min-h-[36px] px-2.5 text-xs font-medium rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs inline-flex items-center gap-1 transition"
+						className="secondary-button px-2.5 text-xs font-medium rounded-xl shadow-xs gap-1"
 						data-testid="btn-radiology-tools-menu"
 						title="Дополнительные инструменты"
 					>
 						<span>Инструменты</span>
-						<ChevronDown className={`w-3.5 h-3.5 text-[var(--muted)] transition-transform duration-150 ${isToolsOpen ? "rotate-180" : ""}`} />
-					</button>
+						<ChevronDown className={`w-3.5 h-3.5 text-[var(--muted)] shrink-0 transition-transform duration-150 ${isToolsOpen ? "rotate-180" : ""}`} />
+					</DenteButton>
 
 					<div
 						className={
@@ -94,34 +95,34 @@ export function RadiologyModuleToolbar({
 								: "hidden"
 						}
 					>
-						<button type="button" onClick={() => { onOpenCtSelector(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-radiology-ct-selector">
-							<FolderDown className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Селектор КТ</span>
-						</button>
-						<button type="button" onClick={() => { onOpenDicomViewer(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-dicom-viewer">
-							<Layers className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Визиограф & DICOM</span>
-						</button>
-						<button type="button" onClick={() => { onOpenConsultation(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-consultation-split">
-							<SplitSquareHorizontal className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Консультация (Сплит)</span>
-						</button>
-						<button type="button" onClick={() => { onOpenReportStudio(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-report-studio">
-							<Printer className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Отчет и печать</span>
-						</button>
-						<button type="button" onClick={() => { onOpenRvgCapture(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-rvg-capture">
-							<Camera className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Снимок с датчика</span>
-						</button>
-						<button type="button" onClick={() => { onOpenDoseSheet(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-dose-sheet">
-							<ShieldCheck className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Архив доз</span>
-						</button>
-						<button type="button" onClick={() => { onOpenHotFolder(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-hot-folder">
-							<FolderInput className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Hot Folder</span>
-						</button>
-						<button type="button" onClick={() => { onOpenImplant(); setIsToolsOpen(false); }} className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-2 transition" data-testid="btn-open-implant-modal">
-							<Compass className="w-3.5 h-3.5 text-[var(--muted)]" /> <span>Имплантаты</span>
-						</button>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenCtSelector(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-radiology-ct-selector">
+							<FolderDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Селектор КТ</span>
+						</DenteButton>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenDicomViewer(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-dicom-viewer">
+							<Layers className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Визиограф и DICOM</span>
+						</DenteButton>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenConsultation(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-consultation-split">
+							<SplitSquareHorizontal className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Консультация (Сплит)</span>
+						</DenteButton>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenReportStudio(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-report-studio">
+							<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Отчет и печать</span>
+						</DenteButton>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenRvgCapture(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-rvg-capture">
+							<Camera className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Снимок с датчика</span>
+						</DenteButton>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenDoseSheet(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-dose-sheet">
+							<ShieldCheck className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Архив доз</span>
+						</DenteButton>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenHotFolder(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-hot-folder">
+							<FolderInput className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Hot Folder</span>
+						</DenteButton>
+						<DenteButton variant="ghost" size="sm" onClick={() => { onOpenImplant(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-implant-modal">
+							<Compass className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" /> <span>Имплантаты</span>
+						</DenteButton>
 					</div>
 				</div>
 
-				{onClose && <button type="button" onClick={onClose} className="secondary-button h-9 min-h-[36px] px-3 text-xs font-medium rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs transition ml-auto shrink-0">Закрыть</button>}
+				{onClose && <DenteButton variant="secondary" onClick={onClose} className="secondary-button px-3 text-xs font-medium rounded-xl shadow-xs ml-auto shrink-0">Закрыть</DenteButton>}
 			</div>
 		</div>
 	);

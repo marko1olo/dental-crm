@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { showToast } from "../../GlobalToast.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { getItemCategoryType, matchesCategory, type MobileInventoryCategoryType } from "./types.js";
 
@@ -25,7 +26,11 @@ export function useMobileInventoryLogic(
 	const triggerHaptic = useCallback(() => {
 		try {
 			if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(25);
-		} catch { /* ignore */ }
+		} catch (err) {
+			clientLogger.warn("Виброотклик недоступен на устройстве", err, {
+				module: "useMobileInventoryLogic",
+			});
+		}
 	}, []);
 
 	const categoryCounts = useMemo(() => {

@@ -1,5 +1,6 @@
 import React from "react";
 import { Grid2X2, ChevronLeft, ChevronRight } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 
 export const STEP_OPTIONS = [
 	{ step: 1.0, label: "1 мм" },
@@ -36,15 +37,19 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 					{STEP_OPTIONS.map((opt) => {
 						const isCur = Math.abs(activeStep - opt.step) < 0.2;
 						return (
-							<button
-								key={opt.step} type="button" onClick={() => onStepChange(opt.step)}
-								className={`px-1.5 py-0.2 rounded font-mono font-medium transition-colors cursor-pointer ${
-									isCur ? "bg-amber-950/70 text-amber-200 border border-amber-500/50 font-semibold shadow-xs" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+							<DenteButton
+								key={opt.step}
+								variant="ghost"
+								size="sm"
+								onClick={() => onStepChange(opt.step)}
+								className={`h-5 min-h-0 px-1.5 py-0.2 rounded font-mono font-medium text-[10px] ${
+									isCur ? "bg-amber-950/70 text-amber-200 border border-amber-500/50 font-semibold shadow-xs hover:bg-amber-950/80" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 								}`}
-								title={`Шаг нарезки ${opt.label}`} data-testid={`cbct-grid-step-${opt.step}`}
+								title={`Шаг нарезки ${opt.label}`}
+								data-testid={`cbct-grid-step-${opt.step}`}
 							>
 								{opt.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -54,35 +59,49 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 					{COUNT_OPTIONS.map((cnt) => {
 						const isCur = sliceCount === cnt;
 						return (
-							<button
-								key={cnt} type="button" onClick={() => onSliceCountChange(cnt)}
-								className={`w-5 h-4.5 rounded font-mono font-medium flex items-center justify-center transition-colors cursor-pointer ${
-									isCur ? "bg-purple-950/70 text-purple-200 border border-purple-500/50 font-semibold shadow-xs" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+							<DenteButton
+								key={cnt}
+								variant="ghost"
+								size="sm"
+								onClick={() => onSliceCountChange(cnt)}
+								className={`w-5 h-4.5 min-h-0 px-0 rounded font-mono font-medium text-[10px] ${
+									isCur ? "bg-purple-950/70 text-purple-200 border border-purple-500/50 font-semibold shadow-xs hover:bg-purple-950/80" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 								}`}
-								title={`${cnt} срезов в 2 ряда`} data-testid={`cbct-grid-count-${cnt}`}
+								title={`${cnt} срезов в 2 ряда`}
+								data-testid={`cbct-grid-count-${cnt}`}
 							>
 								{cnt}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 			</div>
 
 			<div className="flex items-center gap-0.5 shrink-0">
-				<button
-					type="button" onClick={() => onNavigateCenter(-1)} disabled={activeCrossSectionIdx <= 0}
-					className="p-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-30 disabled:pointer-events-none transition-colors"
-					title="Сдвиг центра назад" data-testid="cbct-grid-nav-prev"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={() => onNavigateCenter(-1)}
+					disabled={activeCrossSectionIdx <= 0}
+					className="h-6 min-h-0 w-6 px-0 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300"
+					title="Сдвиг центра назад"
+					aria-label="Сдвиг центра назад"
+					data-testid="cbct-grid-nav-prev"
 				>
-					<ChevronLeft className="w-3.5 h-3.5" />
-				</button>
-				<button
-					type="button" onClick={() => onNavigateCenter(1)} disabled={totalSectionsCount === 0 || activeCrossSectionIdx >= totalSectionsCount - 1}
-					className="p-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-30 disabled:pointer-events-none transition-colors"
-					title="Сдвиг центра вперед" data-testid="cbct-grid-nav-next"
+					<ChevronLeft className="w-3.5 h-3.5 shrink-0" />
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={() => onNavigateCenter(1)}
+					disabled={totalSectionsCount === 0 || activeCrossSectionIdx >= totalSectionsCount - 1}
+					className="h-6 min-h-0 w-6 px-0 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300"
+					title="Сдвиг центра вперед"
+					aria-label="Сдвиг центра вперед"
+					data-testid="cbct-grid-nav-next"
 				>
-					<ChevronRight className="w-3.5 h-3.5" />
-				</button>
+					<ChevronRight className="w-3.5 h-3.5 shrink-0" />
+				</DenteButton>
 			</div>
 		</div>
 	);

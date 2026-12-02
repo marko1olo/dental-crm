@@ -67,6 +67,7 @@ describe("Telephony Facades & Chairside Sterile Zone Invariants (Mandates 8e, 8n
 
 	describe("2. TelephonyDrawer & Audio Journal Facade", () => {
 		it("renders drawer markup when open with touch targets >= 44x44px", () => {
+			useAppStore.setState({ selectedWorkspaceRole: "administrator", currentView: "schedule" });
 			useTelephonyStore.setState({ isCallDrawerOpen: true });
 			const html = renderToString(
 				<AppLogicProvider value={mockAppLogicContext}>

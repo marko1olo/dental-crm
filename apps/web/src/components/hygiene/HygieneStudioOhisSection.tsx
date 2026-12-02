@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	OHI_S_PRESETS,
 	CANONICAL_OHI_S_TEETH,
@@ -39,14 +40,16 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					</span>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="hygiene-btn-ideal-ohis-studio"
 					onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
-					className="px-2.5 py-1 text-xs font-bold rounded-lg border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
+					className="h-auto px-2.5 py-1 text-xs font-bold rounded-lg border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
 				>
 					✓ Идеальная гигиена (все 0.0)
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Сетка 6 индексных зубов: адаптив 1 колонка на экранах <sm, 3 на sm, 6 на lg */}
@@ -66,20 +69,22 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								</div>
 								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
 									{[0, 1, 2, 3].map((val) => (
-										<button
+										<DenteButton
 											key={`d-${val}`}
 											type="button"
+											variant="secondary"
+											size="sm"
 											onClick={() => setOhisTeeth((p) => {
 												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
 												return { ...p, [t.toothNumber]: { ...prevEntry, debris: val } };
 											})}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] text-xs sm:text-[10px] font-bold rounded cursor-pointer transition-colors ${
-												current.debris === val ? "bg-[var(--primary-strong)] text-white" : "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-[var(--line)]"
+											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+												current.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-white border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} налет ${val}`}
 										>
 											{val}
-										</button>
+										</DenteButton>
 									))}
 								</div>
 							</div>
@@ -90,20 +95,22 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								</div>
 								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
 									{[0, 1, 2, 3].map((val) => (
-										<button
+										<DenteButton
 											key={`c-${val}`}
 											type="button"
+											variant="secondary"
+											size="sm"
 											onClick={() => setOhisTeeth((p) => {
 												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
 												return { ...p, [t.toothNumber]: { ...prevEntry, calculus: val } };
 											})}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] text-xs sm:text-[10px] font-bold rounded cursor-pointer transition-colors ${
-												current.calculus === val ? "bg-[var(--warning,#f59e0b)] text-white" : "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-[var(--line)]"
+											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+												current.calculus === val ? "bg-[var(--warning,#f59e0b)] hover:bg-[var(--warning,#f59e0b)] text-white border-[var(--warning,#f59e0b)]" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} камень ${val}`}
 										>
 											{val}
-										</button>
+										</DenteButton>
 									))}
 								</div>
 							</div>
@@ -115,9 +122,11 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 			{/* Быстрые пресеты для совместимости с автотестами */}
 			<div className="flex items-center gap-1.5 pt-1 border-t border-[var(--line-subtle)] overflow-x-auto text-xs">
 				{OHI_S_PRESETS.map((preset) => (
-					<button
+					<DenteButton
 						key={preset.id}
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid={`hygiene-preset-${preset.id}`}
 						onClick={() => {
 							if (preset.id === "ideal") {
@@ -130,10 +139,10 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
 							}
 						}}
-						className="px-2 py-0.5 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-[11px] shrink-0 cursor-pointer"
+						className="h-auto px-2 py-0.5 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-[11px] shrink-0"
 					>
 						{preset.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

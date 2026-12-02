@@ -8,6 +8,7 @@
 import React from "react";
 import { Users, Wifi, Radio } from "lucide-react";
 import type { ConsultationParticipant } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export interface ConsultationParticipantsBarProps {
 	readonly participants: readonly ConsultationParticipant[];
@@ -65,13 +66,14 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 					title={isSyncNav ? "Камеры и зум синхронизированы" : "Независимая навигация"}
 				>
 					<Wifi className="w-3 h-3" />
-					<span>{isSyncNav ? "SYNC LIVE" : "INDEPENDENT"}</span>
+					<span>{isSyncNav ? "Синхронно" : "Независимо"}</span>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onToggleNotesPanel}
-					className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 transition-colors"
+					className="h-6 min-h-0 px-2 py-0.5 rounded text-[11px] font-medium gap-1"
 					title="Открыть протокол и заметки консилиума"
 				>
 					<span>Заметки</span>
@@ -80,7 +82,7 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 							{notesCount}
 						</span>
 					)}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

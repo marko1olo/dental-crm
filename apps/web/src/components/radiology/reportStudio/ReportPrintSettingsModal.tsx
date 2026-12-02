@@ -6,6 +6,7 @@
 import React from "react";
 import { X } from "lucide-react";
 import type { OrientationOption, PageSizeOption, ReportPrintSettings } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface ReportPrintSettingsModalProps {
 	isOpen: boolean;
@@ -13,6 +14,9 @@ export interface ReportPrintSettingsModalProps {
 	onClose: () => void;
 	onUpdateSettings: React.Dispatch<React.SetStateAction<ReportPrintSettings>>;
 }
+
+const PAGE_SIZE_OPTIONS: readonly PageSizeOption[] = ["A4", "14x17_film", "A3"];
+const ORIENTATION_OPTIONS: readonly OrientationOption[] = ["portrait", "landscape"];
 
 export const ReportPrintSettingsModal: React.FC<ReportPrintSettingsModalProps> = ({
 	isOpen,
@@ -29,16 +33,18 @@ export const ReportPrintSettingsModal: React.FC<ReportPrintSettingsModalProps> =
 		>
 			<div className="bg-zinc-900 border border-zinc-700 text-zinc-100 rounded-xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
 				<div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-zinc-800/60">
-					<h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+					<h3 className="text-xs font-bold text-zinc-200">
 						Параметры печати и страницы
 					</h3>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="text-zinc-400 hover:text-white"
+						className="h-7 min-h-0 w-7 px-0 text-zinc-400 hover:text-white hover:bg-zinc-800"
+						aria-label="Закрыть"
 					>
-						<X className="w-4 h-4" />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<div className="p-4 flex flex-col gap-4 text-xs">
@@ -46,20 +52,21 @@ export const ReportPrintSettingsModal: React.FC<ReportPrintSettingsModalProps> =
 					<div>
 						<label className="font-bold text-zinc-300 mb-1.5 block">Размер носителя:</label>
 						<div className="grid grid-cols-3 gap-2">
-							{(["A4", "14x17_film", "A3"] as PageSizeOption[]).map((size) => (
-								<button
+							{PAGE_SIZE_OPTIONS.map((size) => (
+								<DenteButton
 									key={size}
-									type="button"
+									variant={settings.pageSize === size ? "primary" : "secondary"}
+									size="sm"
 									onClick={() => onUpdateSettings((s) => ({ ...s, pageSize: size }))}
-									className={`py-1.5 px-2 rounded-md font-semibold text-xs border text-center transition-colors cursor-pointer ${
+									className={`h-8 min-h-0 py-1.5 px-2 text-xs font-semibold ${
 										settings.pageSize === size
-											? "bg-emerald-600 text-white border-emerald-500"
+											? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700"
 											: "bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700"
 									}`}
 									data-testid={`btn-select-size-${size}`}
 								>
 									{size === "14x17_film" ? "14x17\" Пленка" : size}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -68,20 +75,21 @@ export const ReportPrintSettingsModal: React.FC<ReportPrintSettingsModalProps> =
 					<div>
 						<label className="font-bold text-zinc-300 mb-1.5 block">Ориентация:</label>
 						<div className="grid grid-cols-2 gap-2">
-							{(["portrait", "landscape"] as OrientationOption[]).map((orient) => (
-								<button
+							{ORIENTATION_OPTIONS.map((orient) => (
+								<DenteButton
 									key={orient}
-									type="button"
+									variant={settings.orientation === orient ? "primary" : "secondary"}
+									size="sm"
 									onClick={() => onUpdateSettings((s) => ({ ...s, orientation: orient }))}
-									className={`py-1.5 px-3 rounded-md font-semibold text-xs border text-center transition-colors cursor-pointer ${
+									className={`h-8 min-h-0 py-1.5 px-3 text-xs font-semibold ${
 										settings.orientation === orient
-											? "bg-emerald-600 text-white border-emerald-500"
+											? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700"
 											: "bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700"
 									}`}
 									data-testid={`btn-select-orient-${orient}`}
 								>
 									{orient === "portrait" ? "● Книжная" : "○ Альбомная"}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -245,22 +253,24 @@ export const ReportPrintSettingsModal: React.FC<ReportPrintSettingsModalProps> =
 				</div>
 
 				<div className="px-4 py-3 bg-zinc-800/80 border-t border-zinc-700 flex justify-end gap-2">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onClose}
-						className="h-7 px-4 rounded-md text-xs font-semibold bg-zinc-700 hover:bg-zinc-600 text-zinc-200 cursor-pointer"
+						className="h-7 min-h-0 px-4 text-xs font-semibold bg-zinc-700 hover:bg-zinc-600 border-zinc-600 text-zinc-200"
 						data-testid="btn-cancel-print-settings"
 					>
 						Отмена
-					</button>
-					<button
-						type="button"
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="sm"
 						onClick={onClose}
-						className="h-7 px-5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+						className="h-7 min-h-0 px-5 text-xs font-bold"
 						data-testid="btn-apply-print-settings"
 					>
 						OK
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

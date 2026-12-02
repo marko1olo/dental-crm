@@ -21,8 +21,10 @@ export async function persistShiftSanpinAutoClose(
 		if (typeof window !== "undefined" && window.localStorage) {
 			window.localStorage.setItem(`dente_sanpin_shift_${date}`, JSON.stringify(shiftResult));
 		}
-	} catch {
-		// quota limit ignore
+	} catch (err) {
+		clientLogger.warn("Не удалось сохранить черновик закрытия смены СанПиН в localStorage", err, {
+			module: "shiftSanpinPersistence",
+		});
 	}
 
 	if (fetchImpl) {

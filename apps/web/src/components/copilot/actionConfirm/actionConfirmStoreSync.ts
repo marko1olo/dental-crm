@@ -1,4 +1,5 @@
 import { useVisitStore } from '../../../store/visitStore';
+import { clientLogger } from '../../../services/logging/clientLogger.js';
 
 export function syncVisitStoreWithAction(rawName: string, finalArgs: Record<string, unknown>): void {
   try {
@@ -36,7 +37,10 @@ export function syncVisitStoreWithAction(rawName: string, finalArgs: Record<stri
         store.applyAiToothCodes(teethList, 'planned', plannedMap);
       }
     }
-  } catch {
-    // resilient
+  } catch (err) {
+    clientLogger.warn('Ошибка синхронизации действия Copilot с состоянием визита', err, {
+      module: 'actionConfirmStoreSync',
+      actionName: rawName,
+    });
   }
 }

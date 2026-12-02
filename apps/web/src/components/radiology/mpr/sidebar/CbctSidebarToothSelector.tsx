@@ -3,6 +3,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 const UPPER_JAW_TEETH = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28] as const;
 const LOWER_JAW_TEETH = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38] as const;
@@ -21,19 +22,21 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 	const renderToothBtn = (fdi: number) => {
 		const isSelected = activeNum === fdi;
 		return (
-			<button
+			<DenteButton
 				key={fdi}
 				type="button"
+				variant={isSelected ? "primary" : "ghost"}
+				size="sm"
 				onClick={() => onSelectTooth(fdi)}
-				className={`w-5 h-6 text-[10px] font-medium rounded flex items-center justify-center transition-colors ${
+				className={`w-5 h-6 min-w-[20px] min-h-[24px] px-0 text-[10px] font-medium rounded ${
 					isSelected
-						? "bg-[var(--primary)] text-white font-bold"
+						? "font-bold"
 						: "bg-[var(--paper-strong)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--line)]"
 				}`}
 				title={`Зуб ${fdi} (фокус)`}
 			>
 				{fdi}
-			</button>
+			</DenteButton>
 		);
 	};
 

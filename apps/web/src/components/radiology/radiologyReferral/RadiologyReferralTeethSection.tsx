@@ -1,6 +1,7 @@
 import React from "react";
 import { ADULT_FDI_TEETH } from "../radiologyMath.js";
 import { TOOTH_ZONE_PRESETS } from "../radiologyReferralPrintTemplate.js";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyReferralTeethSectionProps {
 	selectedTeeth: string[];
@@ -19,31 +20,32 @@ export function RadiologyReferralTeethSection({
 		teeth.map((tooth) => {
 			const isSelected = selectedTeeth.includes(tooth);
 			return (
-				<button
+				<DenteButton
 					key={tooth}
-					type="button"
+					variant={isSelected ? "primary" : "secondary"}
+					size="sm"
 					onClick={() => onToggleTooth(tooth)}
-					className={`h-7 min-w-[28px] p-0.5 text-xs font-bold rounded-lg transition-all ${
+					className={`h-7 min-h-0 min-w-[28px] px-0.5 py-0.5 text-xs font-bold ${
 						isSelected
-							? "bg-[var(--teal)] text-white shadow-md font-extrabold scale-105"
-							: "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal)]"
+							? "shadow-md font-extrabold scale-105"
+							: "hover:border-[var(--primary)]"
 					}`}
 				>
 					{tooth}
-				</button>
+				</DenteButton>
 			);
 		});
 
 	return (
 		<div>
 			<div className="flex items-center justify-between mb-1.5">
-				<span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+				<span className="text-xs font-bold text-[var(--muted)]">
 					4. Локализация по формуле FDI (Зубы):
 				</span>
 				{selectedTeeth.length > 0 && (
-					<button type="button" onClick={onResetTeeth} className="text-xs text-rose-500 hover:underline font-semibold">
+					<DenteButton variant="ghost" size="sm" onClick={onResetTeeth} className="h-auto min-h-0 px-1 py-0 text-xs text-rose-500 hover:underline font-semibold">
 						Сбросить выбор
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -51,16 +53,17 @@ export function RadiologyReferralTeethSection({
 				{TOOTH_ZONE_PRESETS.map((preset) => {
 					const isCurrent = preset.teeth.length === selectedTeeth.length && preset.teeth.every((t) => selectedTeeth.includes(t));
 					return (
-						<button
+						<DenteButton
 							key={preset.label}
-							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onApplyZonePreset(preset.teeth)}
-							className={`dente-filter-chip cursor-pointer ${
+							className={`dente-filter-chip h-auto min-h-0 ${
 								isCurrent ? "!bg-[var(--teal-soft)] !border-[var(--teal)] !text-[var(--teal-dark,var(--teal))] !font-semibold" : ""
 							}`}
 						>
 							{preset.label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

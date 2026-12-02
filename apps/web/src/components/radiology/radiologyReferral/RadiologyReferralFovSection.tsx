@@ -8,6 +8,7 @@ import {
 	CBCT_SCAN_FOV_PROTOCOLS,
 	type CbctScanFovProtocol,
 } from "../radiologyProtocols.js";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyReferralFovSectionProps {
 	selectedFovId: string;
@@ -23,7 +24,7 @@ export function RadiologyReferralFovSection({
 }: RadiologyReferralFovSectionProps) {
 	return (
 		<>
-			{/* 0. Fast 1-Click Clinical Express Presets */}
+			{/* Fast Clinical Express Presets */}
 			<div className="p-3 rounded-2xl bg-[var(--teal-surface)]/40 border border-[var(--teal-soft)]">
 				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--teal)] mb-2">
 					<Sparkles className="w-4 h-4" />
@@ -31,14 +32,15 @@ export function RadiologyReferralFovSection({
 				</div>
 				<div className="dente-filter-chips" data-testid="referral-express-presets">
 					{CLINICAL_EXPRESS_PRESETS.map((preset) => (
-						<button
+						<DenteButton
 							key={preset.label}
-							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onApplyExpressPreset(preset)}
-							className="dente-filter-chip hover:border-[var(--teal)] hover:text-[var(--ink)] cursor-pointer"
+							className="dente-filter-chip h-auto min-h-0 hover:border-[var(--teal)] hover:text-[var(--ink)]"
 						>
 							{preset.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -46,7 +48,7 @@ export function RadiologyReferralFovSection({
 			{/* 1. Clinical Scanning Zone / FOV Selection */}
 			<div>
 				<div className="flex items-center justify-between mb-2">
-					<span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+					<span className="text-xs font-bold text-[var(--muted)]">
 						1. Зона сканирования (FOV):
 					</span>
 					<div className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-xs font-bold ${estimatedDose.badgeClass}`}>
@@ -59,13 +61,13 @@ export function RadiologyReferralFovSection({
 					{CBCT_SCAN_FOV_PROTOCOLS.map((fov) => {
 						const isSelected = selectedFovId === fov.id;
 						return (
-							<button
+							<DenteButton
 								key={fov.id}
-								type="button"
+								variant="secondary"
 								onClick={() => onSelectFov(fov)}
-								className={`flex flex-col p-3 rounded-2xl border text-left transition-all min-h-[44px] cursor-pointer ${
+								className={`h-auto flex-col items-stretch justify-start p-3 rounded-2xl text-left min-h-[44px] gap-0 ${
 									isSelected
-										? "bg-[var(--teal-surface)] border-2 border-[var(--teal)] text-[var(--ink)] shadow-sm ring-1 ring-[var(--teal-soft)]"
+										? "bg-[var(--teal-surface)] border-2 border-[var(--teal)] text-[var(--ink)] shadow-sm ring-1 ring-[var(--teal-soft)] hover:bg-[var(--teal-surface)]"
 										: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`referral-fov-${fov.code}`}
@@ -77,8 +79,8 @@ export function RadiologyReferralFovSection({
 									</div>
 								</div>
 								<span className="text-xs font-semibold text-[var(--ink)] mb-0.5 line-clamp-1">{fov.titleRu}</span>
-								<span className="text-xs text-[var(--muted)] leading-tight line-clamp-2">{fov.description}</span>
-							</button>
+								<span className="text-xs text-[var(--muted)] leading-tight line-clamp-2 whitespace-normal">{fov.description}</span>
+							</DenteButton>
 						);
 					})}
 				</div>

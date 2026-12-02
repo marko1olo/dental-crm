@@ -19,6 +19,8 @@ import {
 import type { ClinicalProtocolCardData, CopilotClinicalProtocolCardProps } from "./types";
 import { useVisitStore } from "../../../store/visitStore";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { DenteButton } from "../../ui/index.js";
 
 export const CopilotClinicalProtocolCard: React.FC<
 	CopilotClinicalProtocolCardProps
@@ -74,8 +76,10 @@ export const CopilotClinicalProtocolCard: React.FC<
 					{ [toothCode]: data.matchedIcd10 || data.procedureName },
 				);
 			}
-		} catch {
-			// store sync fallback
+		} catch (err) {
+			clientLogger.warn("Ошибка синхронизации протокола приёма с картой визита", err, {
+				module: "CopilotClinicalProtocolCard",
+			});
 		}
 
 		onApply?.(data);
@@ -144,15 +148,17 @@ export const CopilotClinicalProtocolCard: React.FC<
 				</div>
 
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className="copilot-043-edit-btn"
 						onClick={() => setIsExpanded(!isExpanded)}
 						title={isExpanded ? "Свернуть превью" : "Развернуть превью"}
+						leftIcon={<Edit3 size={13} />}
 					>
-						<Edit3 size={13} />
-						<span>{isExpanded ? "Свернуть" : "Подробнее"}</span>
-					</button>
+						{isExpanded ? "Свернуть" : "Подробнее"}
+					</DenteButton>
 					<span
 						className={`copilot-043-status-pill ${appliedStatus ? "saved" : "pending"}`}
 					>
@@ -237,31 +243,21 @@ export const CopilotClinicalProtocolCard: React.FC<
 					</span>
 					<div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
 						{data.alternatives.map((alt) => (
-							<button
+							<DenteButton
 								key={alt.id}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onSelectAlternative?.(alt.id)}
-								style={{
-									fontSize: "11px",
-									padding: "2px 8px",
-									borderRadius: "6px",
-									background: "var(--paper-soft)",
-									border: "1px solid var(--line)",
-									color: "var(--ink)",
-									cursor: "pointer",
-									display: "inline-flex",
-									alignItems: "center",
-									gap: "4px",
-								}}
 								title={`Переключить на протокол «${alt.procedureName}»`}
 							>
 								<span>{alt.procedureName}</span>
 								{alt.matchedIcd10 && (
-									<span style={{ color: "var(--teal)", fontSize: "10px" }}>
+									<span className="text-xs text-[var(--primary)]">
 										{alt.matchedIcd10.split(" ")[0]}
 									</span>
 								)}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -279,67 +275,34 @@ export const CopilotClinicalProtocolCard: React.FC<
 					borderTop: "1px solid var(--line)",
 				}}
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
+					fullWidth
 					disabled={disabled}
 					onClick={handleApply}
 					className={`copilot-043-save-btn ${appliedStatus ? "saved" : ""}`}
 					data-testid="btn-apply-protocol-1click"
-					style={{
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-						gap: "6px",
-						height: "38px",
-						width: "100%",
-						borderRadius: "8px",
-						fontSize: "13px",
-						fontWeight: 700,
-						cursor: "pointer",
-						background: appliedStatus ? "var(--green, #15803d)" : "var(--teal, #0d9488)",
-						color: "#ffffff",
-						border: "none",
-					}}
 					title="Применить клинический протокол"
+					leftIcon={appliedStatus ? <CheckCircle2 size={16} /> : <Zap size={16} />}
 				>
-					{appliedStatus ? (
-						<>
-							<CheckCircle2 size={16} />
-							<span>Протокол применён в медкарту</span>
-						</>
-					) : (
-						<>
-							<Zap size={16} />
-							<span>Применить рекомендацию</span>
-						</>
-					)}
-				</button>
+					{appliedStatus ? "Протокол применён в медкарту" : "Применить рекомендацию"}
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
+					fullWidth
 					onClick={handleOpenCatalog}
 					className="copilot-pp-secondary-btn"
 					data-testid="btn-open-catalog-1142"
-					style={{
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-						gap: "6px",
-						height: "34px",
-						width: "100%",
-						borderRadius: "8px",
-						fontSize: "12px",
-						fontWeight: 600,
-						border: "1px solid var(--line)",
-						background: "var(--paper-soft)",
-						color: "var(--ink)",
-						cursor: "pointer",
-					}}
 					title="Открыть полный каталог 1 142 клинических протоколов"
+					leftIcon={<BookOpen size={14} className="text-[var(--primary)]" />}
 				>
-					<BookOpen size={14} className="text-[var(--teal)]" />
-					<span>Выбрать другой из 1 142</span>
-				</button>
+					Выбрать другой из 1 142
+				</DenteButton>
 			</div>
 		</div>
 	);

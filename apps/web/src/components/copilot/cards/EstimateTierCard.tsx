@@ -7,10 +7,12 @@ import {
 } from "lucide-react";
 import type { EstimateTierCardProps, EstimateTierOption } from "./types";
 import { useVisitStore } from "../../../store/visitStore";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { formatMoney } from "../useCopilotFormat";
 import { EstimateTierComparatorStrip } from "./estimate/EstimateTierComparatorStrip";
 import { EstimateTierPerksGrid } from "./estimate/EstimateTierPerksGrid";
 import { EstimateTierStagesList } from "./estimate/EstimateTierStagesList";
+import { DenteButton } from "../../ui/index.js";
 
 export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 	data,
@@ -161,8 +163,10 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 			useVisitStore
 				.getState()
 				.applyAiToothCodes(teethList, "planned", plannedMap);
-		} catch {
-			// store sync resilience
+		} catch (err) {
+			clientLogger.warn("Ошибка синхронизации тарифного плана лечения со стором визита", err, {
+				module: "EstimateTierCard",
+			});
 		}
 		onApplyTier?.(currentTierKey, activeTierObj);
 	};
@@ -238,27 +242,21 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 					{/* Stages Breakdown & Key Advantages */}
 					<EstimateTierStagesList activeTierObj={activeTierObj} />
 
-					{/* 1-Click Apply Tier Action Button */}
-					<button
+					{/* Apply Tier Action Button */}
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
+						fullWidth
 						onClick={handleApply}
 						className={`copilot-et-apply-btn ${appliedTierKey === currentTierKey ? "applied" : ""}`}
 						title={`Утвердить ${activeTierObj.tierName} в качестве активного плана лечения`}
+						leftIcon={appliedTierKey === currentTierKey ? <CheckCircle2 size={16} /> : <Check size={16} />}
 					>
-						{appliedTierKey === currentTierKey ? (
-							<>
-								<CheckCircle2 size={16} />
-								<span>
-									Тариф «{activeTierObj.tierName}» утверждён в план лечения
-								</span>
-							</>
-						) : (
-							<>
-								<Check size={16} />
-								<span>Выбрать вариант • Применить тариф в план лечения</span>
-							</>
-						)}
-					</button>
+						{appliedTierKey === currentTierKey
+							? `Тариф «${activeTierObj.tierName}» утверждён в план лечения`
+							: "Выбрать вариант и применить тариф в план лечения"}
+					</DenteButton>
 				</div>
 			)}
 		</div>

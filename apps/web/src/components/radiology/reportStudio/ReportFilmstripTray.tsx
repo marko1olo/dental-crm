@@ -6,6 +6,7 @@
 import React from "react";
 import { Image as ImageIcon } from "lucide-react";
 import type { PatientStudyThumbnail } from "./types";
+import { DenteButton } from "../../ui";
 
 export interface ReportFilmstripTrayProps {
 	availableStudies: PatientStudyThumbnail[];
@@ -35,16 +36,16 @@ export const ReportFilmstripTray: React.FC<ReportFilmstripTrayProps> = ({
 			</div>
 
 			<div className="flex items-center gap-3">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
 					onClick={() => onInsertStudy(selectedStudyIndex)}
-					className="h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+					className="px-3.5 text-sm font-medium gap-2 shrink-0"
 					title="Поместить снимок в активную рамку отчета"
 					data-testid="btn-filmstrip-insert"
 				>
 					<ImageIcon className="w-4 h-4 shrink-0" />
 					<span>Вставить в макет</span>
-				</button>
+				</DenteButton>
 
 				<div className="radiology-filmstrip-thumbs flex items-center gap-2 overflow-x-auto min-w-0">
 					{availableStudies.map((study, idx) => {

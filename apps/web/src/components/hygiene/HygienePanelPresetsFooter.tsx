@@ -7,6 +7,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface HygienePanelPresetsFooterProps {
 	readonly onSetIdealOhis: () => void;
@@ -27,57 +28,69 @@ export const HygienePanelPresetsFooter: React.FC<HygienePanelPresetsFooterProps>
 }) => {
 	return (
 		<div className="flex items-center gap-2 pt-1 border-t border-[var(--line-subtle)] text-xs flex-wrap">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				data-testid="hygiene-preset-norm"
 				onClick={onSetIdealOhis}
-				className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+				className="h-auto px-2.5 py-1 rounded-md"
 			>
 				Норма (OHI-S 0.0)
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				data-testid="hygiene-preset-gingivitis"
 				onClick={onSetGingivitisPreset}
-				className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+				className="h-auto px-2.5 py-1 rounded-md"
 			>
 				Гингивит
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				data-testid="hygiene-preset-mild-periodontitis"
 				onClick={onSetMildPeriodontitisPreset}
-				className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+				className="h-auto px-2.5 py-1 rounded-md"
 			>
 				Пародонтит легкий
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				data-testid="hygiene-preset-periodontitis"
 				onClick={onSetPeriodontitisPreset}
-				className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+				className="h-auto px-2.5 py-1 rounded-md"
 			>
 				Пародонтит
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				data-testid="hygiene-preset-pro-hygiene"
 				onClick={onSetProHygienePreset}
-				className="px-2.5 py-1 rounded-md border border-teal-500/40 bg-teal-50/50 dark:bg-teal-950/20 text-teal-800 dark:text-teal-300 font-semibold cursor-pointer"
+				className="h-auto px-2.5 py-1 rounded-md border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 			>
 				Профгигиена
-			</button>
+			</DenteButton>
 
 			{/* Primary CTA (Мандат 8e: НИКОГДА не disabled, Мандат 8am: ровно 1 Primary CTA) */}
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="md"
 				data-testid="hygiene-insert-to-protocol-btn"
 				data-legacy-testid="hygiene-insert-to-043-btn"
 				onClick={onInsertToProtocol}
-				className="ml-auto px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-[var(--primary-foreground)] shadow-xs transition-all cursor-pointer min-h-[36px]"
+				className="ml-auto px-3.5 py-1.5 text-xs font-bold rounded-lg shadow-xs min-h-[36px]"
 			>
 				В дневник приёма
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

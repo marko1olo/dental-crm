@@ -7,6 +7,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export type SilnessSurface = "vestibular" | "oral" | "mesial" | "distal";
 
@@ -50,14 +51,16 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 						{silnessResult.ratingText}
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="hygiene-btn-ideal-silness"
 					onClick={onSetIdealSilness}
-					className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
+					className="h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
 				>
 					✓ Налета нет (0.0)
-				</button>
+				</DenteButton>
 			</div>
 
 			<p className="text-xs text-[var(--ink-muted)]">
@@ -88,20 +91,22 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 										</span>
 										<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
 											{[0, 1, 2, 3].map((val) => (
-												<button
+												<DenteButton
 													key={val}
 													type="button"
+													variant={current[surf.key] === val ? "primary" : "secondary"}
+													size="sm"
 													onClick={() => onUpdateSurface(t, surf.key, val)}
-													className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] text-xs sm:text-[10px] font-bold rounded cursor-pointer transition-colors ${
+													className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 														current[surf.key] === val
-															? "bg-[var(--primary)] text-white"
-															: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+															? ""
+															: "border-0 hover:bg-[var(--paper-soft)]"
 													}`}
 													title={`${surf.label}: ${val} (${val === 0 ? "норма" : val === 1 ? "тонкая пленка" : val === 2 ? "умеренно" : "обильно"})`}
 													aria-label={`Зуб ${t} ${surf.label} ${val}`}
 												>
 													{val}
-												</button>
+												</DenteButton>
 											))}
 										</div>
 									</div>

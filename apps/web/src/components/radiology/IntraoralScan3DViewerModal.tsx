@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, Maximize2, Minimize2, Box, ExternalLink } from "lucide-react";
 import { DentalUniversal3DViewer } from "../imaging/DentalUniversal3DViewer";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { DenteButton } from "../ui";
 
 export interface Scan3dPopoutParams {
 	readonly modelUrl?: string | undefined;
@@ -82,8 +84,8 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 	const sendTeardown = () => {
 		try {
 			iframeRef.current?.contentWindow?.postMessage("dente:teardown", "*");
-		} catch {
-			// ignore
+		} catch (err) {
+			clientLogger.warn("[IntraoralScan3DViewerModal] Failed to post teardown to legacy 3D iframe", err);
 		}
 	};
 
@@ -211,8 +213,10 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 							</div>
 
 							<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									data-testid="btn-scan3d-popout"
 									onClick={handlePopout}
 									title="Открыть 3D-скан в отдельном окне / на 2-м мониторе (освобождает экран приема)"
@@ -220,11 +224,8 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 										background: "rgba(99, 102, 241, 0.15)",
 										border: "1px solid rgba(99, 102, 241, 0.4)",
 										color: "#818cf8",
-										cursor: "pointer",
 										padding: "4px 10px",
 										borderRadius: "6px",
-										display: "inline-flex",
-										alignItems: "center",
 										gap: "6px",
 										fontSize: "12px",
 										fontWeight: 600,
@@ -232,42 +233,42 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 								>
 									<ExternalLink size={13} />
 									<span>На 2-й монитор</span>
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => setIsFullscreen(!isFullscreen)}
 									title={isFullscreen ? "Свернуть" : "На весь экран"}
+									className="px-0"
 									style={{
 										background: "transparent",
 										border: "none",
 										color: "var(--ink-muted, #94a3b8)",
-										cursor: "pointer",
 										padding: "6px",
 										borderRadius: "4px",
-										display: "flex",
-										alignItems: "center",
 									}}
 								>
 									{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									data-testid="btn-close-3d-scan-modal"
 									onClick={handleClose}
 									title="Закрыть (Esc)"
+									className="px-0"
 									style={{
 										background: "transparent",
 										border: "none",
 										color: "var(--ink-muted, #94a3b8)",
-										cursor: "pointer",
 										padding: "6px",
 										borderRadius: "4px",
-										display: "flex",
-										alignItems: "center",
 									}}
 								>
 									<X size={18} />
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 

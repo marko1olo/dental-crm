@@ -1,5 +1,6 @@
 import React from "react";
 import { FileText, Printer, Scan, ShieldCheck, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface RadiologyReferralHeaderProps {
 	patientFullName: string;
@@ -21,7 +22,7 @@ export function RadiologyReferralHeader({
 				</div>
 				<div>
 					<div className="flex items-center gap-2">
-						<h2 className="text-base font-bold text-[var(--ink)]">Направление на КЛКТ / 3D Лучевую диагностику</h2>
+						<h2 className="text-base font-bold text-[var(--ink)]">Направление на КЛКТ и 3D-диагностику</h2>
 						<span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--teal-soft)]">
 							Стандартный протокол
 						</span>
@@ -34,23 +35,25 @@ export function RadiologyReferralHeader({
 
 			<div className="flex items-center gap-2">
 				<div className="dente-segmented-bar" data-testid="referral-tab-bar">
-					<button type="button" onClick={() => setActiveTab("form")} className={`dente-segmented-item ${activeTab === "form" ? "active" : ""}`} data-testid="referral-tab-form">
+					<DenteButton variant="ghost" size="sm" onClick={() => setActiveTab("form")} className={`dente-segmented-item ${activeTab === "form" ? "active" : ""}`} data-testid="referral-tab-form">
 						Параметры FOV
-					</button>
-					<button type="button" onClick={() => setActiveTab("preview")} className={`dente-segmented-item ${activeTab === "preview" ? "active" : ""}`} data-testid="referral-tab-preview">
+					</DenteButton>
+					<DenteButton variant="ghost" size="sm" onClick={() => setActiveTab("preview")} className={`dente-segmented-item ${activeTab === "preview" ? "active" : ""}`} data-testid="referral-tab-preview">
 						Бланк и QR
-					</button>
+					</DenteButton>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="h-8 w-8 flex items-center justify-center rounded-lg border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+					className="h-8 w-8 px-0 border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					title="Закрыть (Esc)"
+					aria-label="Закрыть"
 					data-testid="referral-modal-close-btn"
 				>
-					<X className="w-4 h-4" />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 		</header>
 	);
@@ -71,15 +74,15 @@ export function RadiologyReferralFooter({ onClose, onInsertToDiary, onPrint }: R
 			</div>
 
 			<div className="flex items-center gap-2.5">
-				<button type="button" onClick={onClose} className="h-9 px-4 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer">
+				<DenteButton variant="secondary" onClick={onClose} className="px-4 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">
 					Отмена
-				</button>
-				<button type="button" onClick={onInsertToDiary} className="inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-semibold rounded-lg border border-[var(--teal)] text-[var(--teal)] hover:bg-[var(--teal-surface)] active:scale-95 transition-all cursor-pointer shadow-2xs" data-testid="btn-insert-referral-to-043" title="Внести текст направления в дневник приёма">
-					<FileText className="w-4 h-4" /> <span>Внести в дневник</span>
-				</button>
-				<button type="button" onClick={onPrint} className="inline-flex items-center gap-2 h-9 px-5 text-[13px] font-semibold rounded-lg bg-[var(--teal)] text-[var(--on-teal,#ffffff)] shadow-xs hover:opacity-95 active:scale-95 transition-all cursor-pointer" data-testid="print-referral-btn">
-					<Printer className="w-4 h-4" /> <span>Печать направления (КЛКТ)</span>
-				</button>
+				</DenteButton>
+				<DenteButton variant="secondary" onClick={onInsertToDiary} className="gap-1.5 px-4 text-[13px] font-semibold border-[var(--teal)] text-[var(--teal)] hover:bg-[var(--teal-surface)] shadow-2xs" data-testid="btn-insert-referral-to-043" title="Внести текст направления в дневник приёма">
+					<FileText className="w-4 h-4 shrink-0" /> <span>Внести в дневник</span>
+				</DenteButton>
+				<DenteButton variant="primary" onClick={onPrint} className="gap-2 px-5 text-[13px] font-semibold shadow-xs" data-testid="print-referral-btn">
+					<Printer className="w-4 h-4 shrink-0" /> <span>Печать направления (КЛКТ)</span>
+				</DenteButton>
 			</div>
 		</footer>
 	);
