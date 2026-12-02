@@ -6,6 +6,7 @@ import {
 	StreamingReasoningFilter,
 	stripReasoning,
 } from "@dental/shared/ai";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type {
 	AgentRouterChatResponse,
 	AgentRouterStreamCallbacks,
@@ -13,6 +14,8 @@ import type {
 	AgentRouterToolCallDelta,
 	AgentRouterUsage,
 } from "./routerTypes.js";
+
+const logger = createApiLogger("aiStreamParser");
 
 interface SseChatChunk {
 	id?: string;
@@ -100,8 +103,11 @@ export async function readSseStream(
 				if (dataStr === "[DONE]") {
 					try {
 						await reader.cancel();
-					} catch {
-						// Reader might already be closed or cancelled
+					} catch (cancelErr: unknown) {
+						logger.debug(
+							{ err: safeLogError(cancelErr), targetModel },
+							"SSE reader cancel failed after [DONE]",
+						);
 					}
 					break outerLoop;
 				}

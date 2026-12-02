@@ -27,7 +27,12 @@ import {
 	parseApiKeys,
 	parseAllConfiguredApiKeys,
 } from "./keyPoolManager.js";
-import { createApiLogger } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	isPlainRecord,
+	parseResponseJsonSafe,
+	readResponseTextSafe,
+} from "../../lib/safeHttpJson.js";
 import {
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
@@ -105,6 +110,25 @@ function resolveLlmCircuitKey(endpointUrl: string): string {
 	} catch {
 		return "llm:agentrouter";
 	}
+}
+
+function isAbortError(err: unknown): boolean {
+	if (err instanceof Error) {
+		return err.name === "AbortError" || err.message.includes("aborted");
+	}
+	if (isPlainRecord(err)) {
+		return (
+			err.name === "AbortError" ||
+			(typeof err.message === "string" && err.message.includes("aborted"))
+		);
+	}
+	return false;
+}
+
+function isAgentRouterChatResponse(
+	value: unknown,
+): value is AgentRouterChatResponse {
+	return isPlainRecord(value) && Array.isArray(value.choices);
 }
 
 export class AgentRouterClient {
@@ -223,7 +247,7 @@ export class AgentRouterClient {
 						throw err;
 					}
 					throw new Error(
-						`Failed to select AgentRouter API key: ${(err as Error).message}`,
+						`Failed to select AgentRouter API key: ${err instanceof Error ? err.message : String(err)}`,
 					);
 				}
 			}
@@ -278,8 +302,21 @@ export class AgentRouterClient {
 				clearTimeout(timer);
 
 				if (response.ok) {
-					const rawData = (await response.json()) as AgentRouterChatResponse;
-					const data = restoreResponseWithPrivacy(rawData, guard.session);
+					const { data: parsedBody, parseFailed } = await parseResponseJsonSafe(
+						response,
+						{
+							logger,
+							provider: guard.provider,
+							model: targetModel,
+							operation: "createChatCompletion",
+						},
+					);
+					if (parseFailed || !isAgentRouterChatResponse(parsedBody)) {
+						throw new Error(
+							"AgentRouter returned an invalid JSON chat completion payload",
+						);
+					}
+					const data = restoreResponseWithPrivacy(parsedBody, guard.session);
 					if (!params.apiKey) this.keyPool.noteKeySuccess(key);
 					const promptTokens =
 						data.usage?.prompt_tokens ??
@@ -302,7 +339,12 @@ export class AgentRouterClient {
 				}
 
 				const status = response.status;
-				const errorText = await response.text().catch(() => "");
+				const errorText = await readResponseTextSafe(response, {
+					logger,
+					provider: guard.provider,
+					model: targetModel,
+					operation: "createChatCompletion:errorBody",
+				});
 				const lowerErr = errorText.toLowerCase();
 
 				// 402 Budget pool quota exhausted: bans model, keeps API key active
@@ -377,9 +419,7 @@ export class AgentRouterClient {
 					throw err;
 				}
 
-				const isAbort =
-					(err as { name?: string })?.name === "AbortError" ||
-					(err as { message?: string })?.message?.includes("aborted");
+				const isAbort = isAbortError(err);
 
 				if (isAbort && params.signal?.aborted) {
 					throw err;
@@ -399,7 +439,7 @@ export class AgentRouterClient {
 					continue;
 				}
 
-				const msg = (err as Error)?.message || String(err);
+				const msg = err instanceof Error ? err.message : String(err);
 				if (!params.apiKey) {
 					this.keyPool.noteKeyFailure(
 						key,
@@ -483,7 +523,7 @@ export class AgentRouterClient {
 						throw err;
 					}
 					const selectErr = new Error(
-						`Failed to select AgentRouter API key: ${(err as Error).message}`,
+						`Failed to select AgentRouter API key: ${err instanceof Error ? err.message : String(err)}`,
 					);
 					callbacks.onError?.(selectErr);
 					throw selectErr;
@@ -541,7 +581,12 @@ export class AgentRouterClient {
 
 				if (!response.ok) {
 					const status = response.status;
-					const errorText = await response.text().catch(() => "");
+					const errorText = await readResponseTextSafe(response, {
+						logger,
+						provider: guard.provider,
+						model: targetModel,
+						operation: "createStreamingChatCompletion:errorBody",
+					});
 					const lowerErr = errorText.toLowerCase();
 
 					if (
@@ -698,9 +743,7 @@ export class AgentRouterClient {
 					throw err;
 				}
 
-				const isAbort =
-					(err as { name?: string })?.name === "AbortError" ||
-					(err as { message?: string })?.message?.includes("aborted");
+				const isAbort = isAbortError(err);
 
 				if (isAbort && params.signal?.aborted) {
 					throw err;
@@ -720,7 +763,7 @@ export class AgentRouterClient {
 					continue;
 				}
 
-				const msg = (err as Error)?.message || String(err);
+				const msg = err instanceof Error ? err.message : String(err);
 				if (!params.apiKey) {
 					this.keyPool.noteKeyFailure(
 						key,

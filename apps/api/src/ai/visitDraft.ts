@@ -22,6 +22,12 @@ import {
 	recordAiUsage,
 } from "./privacy/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseJsonStringSafe,
+	parseResponseJsonSafe,
+} from "../lib/safeHttpJson.js";
 
 const logger = createApiLogger("aiVisitDraft");
 
@@ -254,33 +260,69 @@ async function callOpenAiCompatibleVisitDraft(input: {
 		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
 	);
 
-	const payload = await response.json().catch(() => ({}));
+	const { data: payload, rawText, parseFailed } = await parseResponseJsonSafe(
+		response,
+		{
+			logger,
+			provider: input.config.provider,
+			model: input.config.modelName,
+			operation: "callOpenAiCompatibleVisitDraft",
+		},
+	);
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			(payload as OpenAiErrorResponse).error?.message,
+			extractResponseErrorMessage(payload, rawText),
+		);
+	}
+	if (parseFailed || !isPlainRecord(payload)) {
+		throw new Error(
+			"ИИ-генератор черновика вернул пустой или некорректный ответ.",
 		);
 	}
 
-	const content = (payload as OpenAiCompletionResponse).choices?.[0]?.message
-		?.content;
+	const firstChoice = Array.isArray(payload.choices)
+		? payload.choices[0]
+		: undefined;
+	const message =
+		isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
+			? firstChoice.message
+			: undefined;
+	const content = message?.content;
 	if (typeof content !== "string") {
 		throw new Error(
 			"ИИ-генератор черновика вернул пустой или некорректный ответ.",
 		);
 	}
 
-	let parsed: ParsedDraft;
-	try {
-		parsed = JSON.parse(content.trim());
-	} catch {
+	let parsedUnknown: unknown;
+	const direct = parseJsonStringSafe(content.trim(), {
+		logger,
+		provider: input.config.provider,
+		model: input.config.modelName,
+		operation: "visitDraft:directContent",
+	});
+	if (direct.ok) {
+		parsedUnknown = direct.data;
+	} else {
 		const match = content.match(/\{[\s\S]*\}/);
 		if (!match?.[0]) {
 			throw new Error("ИИ-генератор черновика вернул ответ не в формате JSON.");
 		}
-		parsed = JSON.parse(match[0]);
+		const extracted = parseJsonStringSafe(match[0], {
+			logger,
+			provider: input.config.provider,
+			model: input.config.modelName,
+			operation: "visitDraft:extractedContent",
+		});
+		if (!extracted.ok) {
+			throw new Error("ИИ-генератор черновика вернул ответ не в формате JSON.");
+		}
+		parsedUnknown = extracted.data;
 	}
+
+	const parsed: ParsedDraft = isPlainRecord(parsedUnknown) ? parsedUnknown : {};
 
 	await recordAiUsage({
 		organizationId: guard.organizationId,
@@ -303,12 +345,9 @@ async function callOpenAiCompatibleVisitDraft(input: {
 		objectiveStatus: restoreOpt(parsed.objectiveStatus),
 		diagnosis: restoreOpt(parsed.diagnosis),
 		treatmentPlan: restoreOpt(parsed.treatmentPlan),
-		_rawToothStates:
-			typeof parsed.toothStates === "object" && parsed.toothStates !== null
-				? guard.session.restoreUnknownValue(
-						parsed.toothStates as Record<string, unknown>,
-					)
-				: null,
+		_rawToothStates: isPlainRecord(parsed.toothStates)
+			? guard.session.restoreUnknownValue(parsed.toothStates)
+			: null,
 	};
 }
 

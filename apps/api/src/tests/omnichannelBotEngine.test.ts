@@ -1,6 +1,9 @@
 import assert from "node:assert";
+import { Writable } from "node:stream";
 import { describe, test } from "node:test";
+import pino from "pino";
 import zlib from "node:zlib";
+import { bindServerLogger } from "../observability/logger.js";
 import {
 	BotTokenVaultAuthenticationError,
 	BotTokenVaultError,
@@ -243,6 +246,65 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 			assert.ok(reply);
 			assert.ok(reply.text.includes("Яндекс"), "Ответ обязан содержать ссылку на Яндекс Карты");
 			assert.ok(reply.keyboard?.buttons.length, "Обязана присутствовать инлайн-клавиатура с кнопками отзывов");
+		});
+
+		test("ReviewCollectionPlugin: сбой запроса к БД логируется через Pino без пустого catch и сохраняет фолбэк метаданных", async () => {
+			const reviewPlugin = new ReviewCollectionPlugin();
+			const logLines: string[] = [];
+			const sink = new Writable({
+				write(chunk, _encoding, callback) {
+					logLines.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+					callback();
+				},
+			});
+			bindServerLogger(pino({ level: "debug" }, sink));
+
+			try {
+				const brokenOrgMsg: BotInboundMessage = {
+					channel: "telegram",
+					organizationId: "not-a-valid-uuid-triggers-pg-error",
+					botConfigId: "default",
+					senderId: "79990001122",
+					text: "оставить отзыв",
+					timestamp: Date.now(),
+				};
+				const runtime = {
+					botId: "telegram:invalid:default",
+					channel: "telegram" as const,
+					organizationId: "not-a-valid-uuid-triggers-pg-error",
+					botConfigId: "default",
+					tokenHash: "hash",
+					isActive: true,
+					enabledPlugins: ["review_collection"],
+					registeredAt: new Date(),
+					lastActiveAt: null,
+					lastError: null,
+					metadata: {
+						clinicName: "Тест Дент",
+						yandexMapsUrl: "https://yandex.ru/maps/org/test-dent/1",
+					},
+					metrics: {
+						totalMessages: 0,
+						successMessages: 0,
+						failedMessages: 0,
+						rateLimitedMessages: 0,
+						avgLatencyMs: 0,
+						lastLatencyMs: 0,
+					},
+				};
+
+				const reply = await reviewPlugin.handle(brokenOrgMsg, runtime);
+				assert.ok(reply);
+				assert.ok(reply.text.includes("Тест Дент"));
+				assert.ok(
+					logLines.some((line) =>
+						line.includes("ReviewCollectionPlugin: failed to load clinic review links from DB"),
+					),
+					`Ожидался структурный warn-лог при ошибке БД, получено: ${logLines.join("\n")}`,
+				);
+			} finally {
+				bindServerLogger(null);
+			}
 		});
 
 		test("PriceFaqPlugin: сопоставление вопросов по прейскуранту клиники", async () => {

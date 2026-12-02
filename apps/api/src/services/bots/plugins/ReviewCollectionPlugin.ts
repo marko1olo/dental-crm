@@ -1,15 +1,18 @@
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import {
 	clinics,
 	denteTelegramBotConfigs,
 } from "../../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type {
 	BotInboundMessage,
 	BotPlugin,
 	BotReply,
 	OmnichannelBotRuntime,
 } from "../types.js";
+
+const logger = createApiLogger("reviewCollectionPlugin");
 
 /**
  * Плагин автоматического сбора отзывов и управления репутацией (Review Collection Plugin).
@@ -47,13 +50,26 @@ export class ReviewCollectionPlugin implements BotPlugin {
 	): Promise<BotReply | null> {
 		const orgId = msg.organizationId;
 
-		let clinicName = (botRuntime.metadata?.clinicName as string) || "нашей стоматологической клинике";
-		let yandexUrl = (botRuntime.metadata?.yandexMapsUrl as string) || null;
-		let gisUrl = (botRuntime.metadata?.twoGisUrl as string) || null;
-		let prodoctorovUrl = (botRuntime.metadata?.prodoctorovUrl as string) || null;
+		const meta = botRuntime.metadata;
+		let clinicName =
+			typeof meta?.clinicName === "string" && meta.clinicName.trim()
+				? meta.clinicName
+				: "нашей стоматологической клинике";
+		let yandexUrl: string | null =
+			typeof meta?.yandexMapsUrl === "string" && meta.yandexMapsUrl.trim()
+				? meta.yandexMapsUrl
+				: null;
+		let gisUrl: string | null =
+			typeof meta?.twoGisUrl === "string" && meta.twoGisUrl.trim()
+				? meta.twoGisUrl
+				: null;
+		let prodoctorovUrl: string | null =
+			typeof meta?.prodoctorovUrl === "string" && meta.prodoctorovUrl.trim()
+				? meta.prodoctorovUrl
+				: null;
 
 		try {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantReadCtx(orgId, async (tx) => {
 				const [clinic] = await tx
 					.select({
 						name: clinics.name,
@@ -76,8 +92,11 @@ export class ReviewCollectionPlugin implements BotPlugin {
 				if (botConfig?.clinicMapsUrl) yandexUrl = botConfig.clinicMapsUrl;
 				if (botConfig?.clinicReviewUrl && !yandexUrl) yandexUrl = botConfig.clinicReviewUrl;
 			});
-		} catch {
-			// DB offline fallback
+		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err), organizationId: orgId },
+				"ReviewCollectionPlugin: failed to load clinic review links from DB, falling back to metadata/search URLs",
+			);
 		}
 
 		if (!yandexUrl) {

@@ -1,4 +1,8 @@
 import crypto from "node:crypto";
+import { createApiLogger } from "../../observability/logger.js";
+import { isPlainRecord, parseResponseJsonSafe } from "../../lib/safeHttpJson.js";
+
+const logger = createApiLogger("vkApiClient");
 
 export interface VkGroupProfile {
 	id: number;
@@ -93,23 +97,41 @@ export class VkApiClient {
 				throw new VkApiError(`Ошибка HTTP сервера ВКонтакте: ${response.status} ${response.statusText}`);
 			}
 
-			const data = (await response.json()) as VkApiResponse<VkGroupProfile[] | { groups: VkGroupProfile[] }>;
-
-			if (data.error) {
-				const errMsg = this.translateVkError(data.error.error_code, data.error.error_msg);
-				throw new VkApiError(errMsg, data.error.error_code);
+			const { data: rawJson, parseFailed } = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "vk",
+				operation: "groups.getById",
+			});
+			if (parseFailed || !isPlainRecord(rawJson)) {
+				throw new VkApiError("Сервер ВКонтакте вернул некорректный JSON-ответ.");
 			}
 
-			const groups = Array.isArray(data.response)
-				? data.response
-				: (data.response as { groups?: VkGroupProfile[] })?.groups;
+			if (isPlainRecord(rawJson.error)) {
+				const errCode = typeof rawJson.error.error_code === "number" ? rawJson.error.error_code : 0;
+				const errText = typeof rawJson.error.error_msg === "string" ? rawJson.error.error_msg : "Unknown error";
+				const errMsg = this.translateVkError(errCode, errText);
+				throw new VkApiError(errMsg, errCode);
+			}
 
-			const firstGroup = groups?.[0];
-			if (!firstGroup) {
+			const groupsRaw = Array.isArray(rawJson.response)
+				? rawJson.response
+				: isPlainRecord(rawJson.response) && Array.isArray(rawJson.response.groups)
+					? rawJson.response.groups
+					: undefined;
+
+			const firstGroup = groupsRaw?.[0];
+			if (!isPlainRecord(firstGroup) || typeof firstGroup.id !== "number" || typeof firstGroup.name !== "string") {
 				throw new VkApiError("Сообщество ВКонтакте с указанным идентификатором не найдено.");
 			}
 
-			return firstGroup;
+			return {
+				id: firstGroup.id,
+				name: firstGroup.name,
+				screen_name: typeof firstGroup.screen_name === "string" ? firstGroup.screen_name : "",
+				...(typeof firstGroup.photo_200 === "string" ? { photo_200: firstGroup.photo_200 } : {}),
+				...(typeof firstGroup.is_closed === "number" ? { is_closed: firstGroup.is_closed } : {}),
+				...(typeof firstGroup.type === "string" ? { type: firstGroup.type } : {}),
+			};
 		} catch (err: unknown) {
 			if (err instanceof VkApiError) throw err;
 			const message = err instanceof Error ? err.message : String(err);
@@ -159,19 +181,40 @@ export class VkApiClient {
 				throw new VkApiError(`Ошибка HTTP сервера ВКонтакте: ${response.status} ${response.statusText}`);
 			}
 
-			const data = (await response.json()) as VkApiResponse<VkUserProfile[]>;
-
-			if (data.error) {
-				const errMsg = this.translateVkError(data.error.error_code, data.error.error_msg);
-				throw new VkApiError(errMsg, data.error.error_code);
+			const { data: rawJson, parseFailed } = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "vk",
+				operation: "users.get",
+			});
+			if (parseFailed || !isPlainRecord(rawJson)) {
+				throw new VkApiError("Сервер ВКонтакте вернул некорректный JSON-ответ.");
 			}
 
-			const firstUser = data.response?.[0];
-			if (!firstUser) {
+			if (isPlainRecord(rawJson.error)) {
+				const errCode = typeof rawJson.error.error_code === "number" ? rawJson.error.error_code : 0;
+				const errText = typeof rawJson.error.error_msg === "string" ? rawJson.error.error_msg : "Unknown error";
+				const errMsg = this.translateVkError(errCode, errText);
+				throw new VkApiError(errMsg, errCode);
+			}
+
+			const firstUser = Array.isArray(rawJson.response) ? rawJson.response[0] : undefined;
+			if (
+				!isPlainRecord(firstUser) ||
+				typeof firstUser.id !== "number" ||
+				typeof firstUser.first_name !== "string" ||
+				typeof firstUser.last_name !== "string"
+			) {
 				throw new VkApiError("Профиль пользователя ВКонтакте не найден.");
 			}
 
-			return firstUser;
+			return {
+				id: firstUser.id,
+				first_name: firstUser.first_name,
+				last_name: firstUser.last_name,
+				...(typeof firstUser.screen_name === "string" ? { screen_name: firstUser.screen_name } : {}),
+				...(typeof firstUser.photo_100 === "string" ? { photo_100: firstUser.photo_100 } : {}),
+				...(typeof firstUser.photo_200 === "string" ? { photo_200: firstUser.photo_200 } : {}),
+			};
 		} catch (err: unknown) {
 			if (err instanceof VkApiError) throw err;
 			const message = err instanceof Error ? err.message : String(err);
@@ -262,13 +305,22 @@ export class VkApiClient {
 				throw new VkApiError(`Ошибка HTTP сервера ВКонтакте: ${response.status} ${response.statusText}`);
 			}
 
-			const data = (await response.json()) as VkApiResponse<number>;
-			if (data.error) {
-				const errMsg = this.translateVkError(data.error.error_code, data.error.error_msg);
-				throw new VkApiError(errMsg, data.error.error_code);
+			const { data: rawJson, parseFailed } = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "vk",
+				operation: "messages.send",
+			});
+			if (parseFailed || !isPlainRecord(rawJson)) {
+				throw new VkApiError("Сервер ВКонтакте вернул некорректный JSON-ответ.");
+			}
+			if (isPlainRecord(rawJson.error)) {
+				const errCode = typeof rawJson.error.error_code === "number" ? rawJson.error.error_code : 0;
+				const errText = typeof rawJson.error.error_msg === "string" ? rawJson.error.error_msg : "Unknown error";
+				const errMsg = this.translateVkError(errCode, errText);
+				throw new VkApiError(errMsg, errCode);
 			}
 
-			return { ok: true, messageId: typeof data.response === "number" ? data.response : 101 };
+			return { ok: true, messageId: typeof rawJson.response === "number" ? rawJson.response : 101 };
 		} catch (err: unknown) {
 			if (err instanceof VkApiError) throw err;
 			const message = err instanceof Error ? err.message : String(err);

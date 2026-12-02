@@ -1,4 +1,10 @@
 import type { DentalSpecialty } from "@dental/shared";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../lib/safeHttpJson.js";
+import { createApiLogger } from "../observability/logger.js";
 import { buildDentalSttPrompt } from "./dentalPrompt.js";
 import {
 	fetchWithProviderTimeout,
@@ -393,18 +399,20 @@ function parseGeminiBatchResponse(
 	}
 }
 
-interface GeminiGenerateContentBatchResponse {
-	candidates?: Array<{
-		content?: {
-			parts?: Array<{
-				text?: string;
-			}>;
-		};
-	}>;
-	error?: {
-		message?: string;
-		code?: number | string;
-	};
+const logger = createApiLogger("geminiBatchTranscribe");
+
+function extractGeminiBatchCandidateText(
+	payload: Record<string, unknown>,
+): string {
+	if (!Array.isArray(payload.candidates)) return "";
+	const firstCandidate = payload.candidates[0];
+	if (!isPlainRecord(firstCandidate) || !isPlainRecord(firstCandidate.content)) {
+		return "";
+	}
+	if (!Array.isArray(firstCandidate.content.parts)) return "";
+	const firstPart = firstCandidate.content.parts[0];
+	if (!isPlainRecord(firstPart)) return "";
+	return typeof firstPart.text === "string" ? firstPart.text : "";
 }
 
 export async function transcribeGeminiBatch(
@@ -482,19 +490,29 @@ export async function transcribeGeminiBatch(
 			timeoutMs,
 		);
 
-		const payload = (await response
-			.json()
-			.catch(() => ({}))) as GeminiGenerateContentBatchResponse;
+		const parsedJson = await parseResponseJsonSafe(response, {
+			logger,
+			provider: "Google Gemini Batch Transcribe",
+			model,
+			operation: "transcribe",
+		});
+		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 		if (!response.ok) {
 			throw providerHttpError(
 				response.status,
 				response.statusText,
-				payload?.error?.message || JSON.stringify(payload),
+				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
+					(payload ? JSON.stringify(payload) : undefined),
+			);
+		}
+		if (parsedJson.parseFailed || !payload) {
+			throw new SpeechProviderRequestError(
+				"Google Gemini Batch Transcribe вернул некорректный JSON-ответ.",
+				{ statusCode: 502, retryable: true },
 			);
 		}
 
-		const candidateText =
-			payload?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+		const candidateText = extractGeminiBatchCandidateText(payload);
 		if (!candidateText) {
 			throw new SpeechProviderRequestError(
 				`Google Gemini Batch Transcribe вернул пустой результат: ${JSON.stringify(payload)}`,
@@ -538,19 +556,29 @@ export async function transcribeGeminiBatch(
 				timeoutMs,
 			);
 
-			const payload = (await response
-				.json()
-				.catch(() => ({}))) as GeminiGenerateContentBatchResponse;
+			const parsedJson = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "Google Gemini Batch Transcribe",
+				model,
+				operation: "transcribe",
+			});
+			const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 			if (!response.ok) {
 				throw providerHttpError(
 					response.status,
 					response.statusText,
-					payload?.error?.message || JSON.stringify(payload),
+					extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
+						(payload ? JSON.stringify(payload) : undefined),
+				);
+			}
+			if (parsedJson.parseFailed || !payload) {
+				throw new SpeechProviderRequestError(
+					"Google Gemini Batch Transcribe вернул некорректный JSON-ответ.",
+					{ statusCode: 502, retryable: true },
 				);
 			}
 
-			const candidateText =
-				payload?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+			const candidateText = extractGeminiBatchCandidateText(payload);
 			if (!candidateText) {
 				throw new SpeechProviderRequestError(
 					`Google Gemini Batch Transcribe вернул пустой результат: ${JSON.stringify(payload)}`,

@@ -3,6 +3,12 @@ import type {
 	SpeechChunkUploadInput,
 } from "@dental/shared";
 import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
 	fetchWithProviderTimeout,
 	numberFromEnv,
 	providerHttpError,
@@ -22,6 +28,8 @@ import {
 	SpeechAsyncJobTimeoutError,
 	type SpeechRemoteArtifactDeletion,
 } from "./types.js";
+
+const pinoLogger = createApiLogger("assemblyAiClient");
 
 export type SpeechGatewayLogger = {
 	error: (obj: unknown, msg?: string) => void;
@@ -139,7 +147,16 @@ export async function deleteAssemblyAiTranscript(input: {
 				},
 				assemblyAiDeleteTimeoutMs(),
 			);
-			await response.body?.cancel().catch(() => undefined);
+			if (response.body) {
+				try {
+					await response.body.cancel();
+				} catch (cancelErr) {
+					pinoLogger.warn(
+						{ err: safeLogError(cancelErr), transcriptId: input.transcriptId },
+						"Failed to cancel AssemblyAI DELETE response body",
+					);
+				}
+			}
 			if (response.ok || response.status === 404) {
 				return { deleted: true, attempts: attempt, failureReason: null };
 			}
@@ -231,15 +248,21 @@ export async function transcribeAssemblyAi(input: {
 			body: new Uint8Array(input.audio),
 		},
 	);
-	const uploadPayload = (await uploadResponse.json().catch(() => ({}))) as {
-		upload_url?: string;
-		error?: string;
-	};
-	if (!uploadResponse.ok || !uploadPayload.upload_url) {
+	const parsedUpload = await parseResponseJsonSafe(uploadResponse, {
+		logger: pinoLogger,
+		provider: providerLabel,
+		operation: "uploadAudio",
+	});
+	const uploadPayload = isPlainRecord(parsedUpload.data) ? parsedUpload.data : null;
+	const uploadUrl =
+		uploadPayload && typeof uploadPayload.upload_url === "string"
+			? uploadPayload.upload_url
+			: "";
+	if (!uploadResponse.ok || !uploadUrl) {
 		throw providerHttpError(
 			uploadResponse.status,
 			uploadResponse.statusText,
-			uploadPayload.error,
+			extractResponseErrorMessage(parsedUpload.data, parsedUpload.rawText),
 		);
 	}
 
@@ -252,17 +275,25 @@ export async function transcribeAssemblyAi(input: {
 				"Content-Type": "application/json",
 			},
 			body: JSON.stringify({
-				audio_url: uploadPayload.upload_url,
+				audio_url: uploadUrl,
 				language_code: normalizeLanguage(input.language),
 				punctuate: true,
 				format_text: true,
 			}),
 		},
 	);
-	const transcriptPayload = (await transcriptResponse
-		.json()
-		.catch(() => ({}))) as { id?: string; error?: string };
-	const transcriptId = transcriptPayload.id;
+	const parsedTranscript = await parseResponseJsonSafe(transcriptResponse, {
+		logger: pinoLogger,
+		provider: providerLabel,
+		operation: "createTranscript",
+	});
+	const transcriptPayload = isPlainRecord(parsedTranscript.data)
+		? parsedTranscript.data
+		: null;
+	const transcriptId =
+		transcriptPayload && typeof transcriptPayload.id === "string"
+			? transcriptPayload.id
+			: "";
 	if (!transcriptResponse.ok || !transcriptId) {
 		input.warnings.push(
 			`${providerLabel}: аудио загружено, но задание распознавания не создано; удалить такой файл можно только вместе с расшифровкой, поэтому он остаётся у источника до его собственной очистки.`,
@@ -270,7 +301,7 @@ export async function transcribeAssemblyAi(input: {
 		throw providerHttpError(
 			transcriptResponse.status,
 			transcriptResponse.statusText,
-			transcriptPayload.error,
+			extractResponseErrorMessage(parsedTranscript.data, parsedTranscript.rawText),
 		);
 	}
 
@@ -315,17 +346,39 @@ export async function transcribeAssemblyAi(input: {
 					undefined,
 					{ circuitBreaker: false },
 				);
-				const parsedPayload = (await pollResponse
-					.json()
-					.catch(() => ({}))) as AssemblyAiPollPayload;
+				const parsedPoll = await parseResponseJsonSafe(pollResponse, {
+					logger: pinoLogger,
+					provider: providerLabel,
+					operation: "pollTranscript",
+				});
 				if (!pollResponse.ok) {
 					throw providerHttpError(
 						pollResponse.status,
 						pollResponse.statusText,
-						parsedPayload.error,
+						extractResponseErrorMessage(parsedPoll.data, parsedPoll.rawText),
 					);
 				}
-				pollPayload = parsedPayload;
+				const pollRecord = isPlainRecord(parsedPoll.data) ? parsedPoll.data : null;
+				if (parsedPoll.parseFailed || !pollRecord) {
+					throw new SpeechProviderRequestError(
+						`${providerLabel}: получен некорректный JSON-ответ при проверке статуса распознавания.`,
+						{ statusCode: 502, retryable: true },
+					);
+				}
+				pollPayload = {
+					...(typeof pollRecord.status === "string"
+						? { status: pollRecord.status }
+						: {}),
+					...(typeof pollRecord.text === "string"
+						? { text: pollRecord.text }
+						: {}),
+					...(typeof pollRecord.confidence === "number"
+						? { confidence: pollRecord.confidence }
+						: {}),
+					...(typeof pollRecord.error === "string"
+						? { error: pollRecord.error }
+						: {}),
+				};
 			} catch (pollError) {
 				lastPollFailure = pollError;
 				if (!isRecoverablePollFailure(pollError)) {

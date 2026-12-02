@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { Writable } from "node:stream";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import pino from "pino";
+import { bindServerLogger } from "../observability/logger.js";
 import {
 	clearSpeechKeyHealthMemoryForTests,
 	SpeechProviderRequestError,
@@ -355,6 +358,43 @@ describe("whisperCascade", () => {
 					return true;
 				},
 			);
+		});
+
+		it("rejects and logs warning on HTTP 200 broken JSON instead of returning empty silence", async () => {
+			process.env.GROQ_API_KEY = "groq-broken-json-key";
+			const logLines: string[] = [];
+			const sink = new Writable({
+				write(chunk, _encoding, callback) {
+					logLines.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+					callback();
+				},
+			});
+			bindServerLogger(pino({ level: "debug" }, sink));
+
+			try {
+				globalThis.fetch = async () => {
+					return new Response("{not valid json", {
+						status: 200,
+						headers: { "Content-Type": "application/json" },
+					});
+				};
+
+				await assert.rejects(
+					async () => {
+						await transcribeWhisperCascade({
+							audio: Buffer.from("audio-bytes"),
+							preferredProviders: ["groq_whisper"],
+						});
+					},
+					(err: unknown) => err instanceof SpeechProviderRequestError,
+				);
+				assert.ok(
+					logLines.some((line) => line.includes("Failed to parse HTTP response JSON")),
+					`Expected Pino warning log for broken JSON, got: ${logLines.join("\n")}`,
+				);
+			} finally {
+				bindServerLogger(null);
+			}
 		});
 	});
 });

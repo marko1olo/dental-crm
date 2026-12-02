@@ -567,7 +567,11 @@ export function safeParseToolArguments<T = Record<string, unknown>>(
 	const raw = toolCall?.function?.arguments;
 	if (!raw || typeof raw !== "string") return null;
 	try {
-		return JSON.parse(raw) as T;
+		const parsed: unknown = JSON.parse(raw);
+		if (typeof parsed !== "object" || parsed === null) {
+			return null;
+		}
+		return parsed as T;
 	} catch (err) {
 		logger.debug({ err: safeLogError(err) }, "[aiModelAdapters] Failed to parse tool call arguments JSON");
 		return null;

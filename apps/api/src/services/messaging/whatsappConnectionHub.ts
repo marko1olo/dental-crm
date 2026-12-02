@@ -14,6 +14,11 @@ import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
 import { OmnichannelTokenVault } from "../bots/OmnichannelTokenVault.js";
 
 const logger = createApiLogger("whatsappConnectionHub");
@@ -476,28 +481,56 @@ export class WhatsappConnectionHubService {
 				)
 				.finally(() => clearTimeout(timeout));
 
-			const payload = (await response.json().catch(() => ({}))) as {
-				verified_name?: string;
-				display_phone_number?: string;
-				quality_rating?: string;
-				code_verification_status?: string;
-				error?: { message?: string; code?: number };
-			};
+			const parsedJson = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "Meta Graph API WABA",
+				operation: "probeWabaNumber",
+			});
+			const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+			const apiError = payload && isPlainRecord(payload.error) ? payload.error : null;
 
 			if (!response.ok) {
+				const errorMessage =
+					(apiError && typeof apiError.message === "string" && apiError.message) ||
+					extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
+					`Meta Graph API ответил с ошибкой ${response.status}`;
 				return {
 					ok: false,
-					errorCode: payload.error?.code ?? response.status,
-					errorMessage: payload.error?.message || `Meta Graph API ответил с ошибкой ${response.status}`,
+					errorCode:
+						apiError && typeof apiError.code === "number"
+							? apiError.code
+							: response.status,
+					errorMessage,
+				};
+			}
+
+			if (parsedJson.parseFailed || !payload) {
+				return {
+					ok: false,
+					errorCode: response.status,
+					errorMessage: "Meta Graph API вернул некорректный JSON-ответ",
 				};
 			}
 
 			return {
 				ok: true,
-				verifiedName: payload.verified_name || "Подтвержденный номер клиники",
-				displayPhoneNumber: payload.display_phone_number || phoneNumberId,
-				qualityRating: payload.quality_rating || "GREEN",
-				codeVerificationStatus: payload.code_verification_status || "VERIFIED",
+				verifiedName:
+					typeof payload.verified_name === "string" && payload.verified_name
+						? payload.verified_name
+						: "Подтвержденный номер клиники",
+				displayPhoneNumber:
+					typeof payload.display_phone_number === "string" && payload.display_phone_number
+						? payload.display_phone_number
+						: phoneNumberId,
+				qualityRating:
+					typeof payload.quality_rating === "string" && payload.quality_rating
+						? payload.quality_rating
+						: "GREEN",
+				codeVerificationStatus:
+					typeof payload.code_verification_status === "string" &&
+					payload.code_verification_status
+						? payload.code_verification_status
+						: "VERIFIED",
 			};
 		} catch (error) {
 			return {

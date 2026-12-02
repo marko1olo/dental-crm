@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, ilike, isNotNull, or } from "drizzle-orm";
-import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
 	crmLeads,
@@ -34,7 +34,7 @@ export class BotPatientStateStorage {
 		let savedPatientName = msg.senderName || `${msg.channel.toUpperCase()} Пациент`;
 
 		try {
-			await withTenantCtx(msg.organizationId, async (tx) => {
+			await withTenantWriteCtx(msg.organizationId, async (tx) => {
 				// 1. Unified inbound log with deduplication
 				const inserted = await tx
 					.insert(messengerInboundEvents)
@@ -263,7 +263,7 @@ export class BotPatientStateStorage {
 		actionExecuted?: string | undefined;
 	}): Promise<void> {
 		try {
-			await withTenantCtx(params.organizationId, async (tx) => {
+			await withTenantWriteCtx(params.organizationId, async (tx) => {
 				const [botEvt] = await tx
 					.insert(communicationEvents)
 					.values({

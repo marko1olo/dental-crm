@@ -10,6 +10,15 @@ import type {
 
 const botRouterLogger = createApiLogger("botSessionRouter");
 
+function isBotChannel(value: string | undefined): value is BotChannel {
+	return (
+		value === "telegram" ||
+		value === "vk" ||
+		value === "whatsapp" ||
+		value === "max"
+	);
+}
+
 /**
  * Token Bucket алгоритм для защиты от флуда и соблюдения лимитов Bot API.
  */
@@ -200,9 +209,10 @@ export class BotSessionRouter {
 				continue;
 			}
 			const parts = key.split(":");
-			if (parts.length >= 3 && parts[1] === organizationId) {
+			const channel = parts[0];
+			if (parts.length >= 3 && isBotChannel(channel) && parts[1] === organizationId) {
 				result.push({
-					channel: parts[0] as BotChannel,
+					channel,
 					senderId: parts.slice(2).join(":"),
 					interceptedBy: entry.operatorName,
 					interceptedAt: entry.interceptedAt,

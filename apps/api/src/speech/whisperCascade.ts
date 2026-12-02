@@ -1,6 +1,12 @@
 import { Buffer } from "node:buffer";
 import type { DentalSpecialty, SpeechTranscriptionSource } from "@dental/shared";
 import { postProcessDentalSpeech } from "@dental/shared";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../lib/safeHttpJson.js";
+import { createApiLogger } from "../observability/logger.js";
 import { buildDentalSttPrompt } from "./dentalPrompt.js";
 import { transcribeGeminiBatch } from "./geminiBatchTranscribe.js";
 import {
@@ -159,22 +165,7 @@ export interface WhisperCascadeResult {
 	durationMs: number;
 }
 
-interface WhisperTranscriptionApiResponse {
-	text?: unknown;
-	error?: {
-		message?: string;
-		code?: string | number;
-	};
-}
-
-interface CloudflareTranscriptionApiResponse {
-	success?: boolean;
-	result?: {
-		text?: unknown;
-	};
-	text?: unknown;
-	errors?: Array<{ message?: string }>;
-}
+const logger = createApiLogger("whisperCascade");
 
 function fileNameForMime(mimeType?: string | undefined): string {
 	const base = mimeType?.split(";")[0]?.toLowerCase() || "";
@@ -286,14 +277,23 @@ async function callGroqWhisper(
 				timeoutMs,
 			);
 
-			const payload = (await response
-				.json()
-				.catch(() => ({}))) as WhisperTranscriptionApiResponse;
+			const parsedJson = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "Groq Whisper",
+				operation: "transcribe",
+			});
+			const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 			if (!response.ok) {
 				throw providerHttpError(
 					response.status,
 					response.statusText,
-					payload?.error?.message,
+					extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+				);
+			}
+			if (parsedJson.parseFailed || !payload) {
+				throw new SpeechProviderRequestError(
+					"Groq Whisper returned invalid JSON response",
+					{ statusCode: 502, retryable: true },
 				);
 			}
 
@@ -365,14 +365,23 @@ async function callOpenAiWhisper(
 				timeoutMs,
 			);
 
-			const payload = (await response
-				.json()
-				.catch(() => ({}))) as WhisperTranscriptionApiResponse;
+			const parsedJson = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "OpenAI Transcribe",
+				operation: "transcribe",
+			});
+			const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 			if (!response.ok) {
 				throw providerHttpError(
 					response.status,
 					response.statusText,
-					payload?.error?.message,
+					extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+				);
+			}
+			if (parsedJson.parseFailed || !payload) {
+				throw new SpeechProviderRequestError(
+					"OpenAI Transcribe returned invalid JSON response",
+					{ statusCode: 502, retryable: true },
 				);
 			}
 
@@ -442,18 +451,27 @@ async function callCloudflareWhisper(
 				timeoutMs,
 			);
 
-			const payload = (await response
-				.json()
-				.catch(() => ({}))) as CloudflareTranscriptionApiResponse;
+			const parsedJson = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "Cloudflare Workers AI Whisper",
+				operation: "transcribe",
+			});
+			const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 			if (!response.ok || payload?.success === false) {
 				throw providerHttpError(
 					response.status,
 					response.statusText,
-					payload?.errors?.[0]?.message,
+					extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+				);
+			}
+			if (parsedJson.parseFailed || !payload) {
+				throw new SpeechProviderRequestError(
+					"Cloudflare Workers AI Whisper returned invalid JSON response",
+					{ statusCode: 502, retryable: true },
 				);
 			}
 
-			const result = payload.result ?? payload;
+			const result = isPlainRecord(payload.result) ? payload.result : payload;
 			const text = typeof result.text === "string" ? result.text.trim() : "";
 			recordProviderKeySuccess("cloudflare_whisper", keyCandidate);
 			return {
@@ -517,14 +535,23 @@ async function callLocalWhisper(
 		timeoutMs,
 	);
 
-	const payload = (await response
-		.json()
-		.catch(() => ({}))) as WhisperTranscriptionApiResponse;
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Local Whisper.cpp",
+		operation: "transcribe",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			payload?.error?.message,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Local Whisper.cpp returned invalid JSON response",
+			{ statusCode: 502, retryable: true },
 		);
 	}
 

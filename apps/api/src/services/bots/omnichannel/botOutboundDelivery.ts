@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, ilike, isNotNull, or } from "drizzle-orm";
-import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
 	denteTelegramChatLinks,
@@ -53,7 +53,7 @@ export class BotOutboundDelivery {
 		}
 
 		// Фаза 1: Разрешение / создание карты пациента в транзакции БД
-		const patientResolution = await withTenantCtx(params.organizationId, async (tx) => {
+		const patientResolution = await withTenantWriteCtx(params.organizationId, async (tx) => {
 			const isPhoneChannel = params.channel === "whatsapp";
 			const phoneDigits = params.senderId.replace(/\D/g, "");
 			let patientId: string | null = null;
@@ -193,7 +193,7 @@ export class BotOutboundDelivery {
 		const deliveryStatus = sendResult.ok ? "sent" : "failed";
 
 		// Фаза 3: Фиксация события в communicationEvents в короткой транзакции
-		return await withTenantCtx(params.organizationId, async (tx) => {
+		return await withTenantWriteCtx(params.organizationId, async (tx) => {
 			const [outboundEvent] = await tx
 				.insert(communicationEvents)
 				.values({

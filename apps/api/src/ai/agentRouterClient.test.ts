@@ -70,7 +70,7 @@ test("safeParseToolArguments safely parses JSON without throwing syntax errors",
 	const brokenParsed = safeParseToolArguments(brokenCall);
 	assert.equal(brokenParsed, null);
 
-	assert.equal(safeParseToolArguments({} as any), null);
+	assert.equal(safeParseToolArguments({}), null);
 });
 
 test("AgentRouterClient enforces clinical defaults: temperature 0.2 and max_tokens >= 4096", async () => {
@@ -544,8 +544,13 @@ test("AgentRouterClient does NOT contaminate key pool when BYOK params.apiKey fa
 test("AgentRouterClient connects and prioritizes GOOGLE_API_KEYS / GEMINI_API_KEYS for Gemini models (ROUTER-03)", async () => {
 	const prevGoogle = process.env.GOOGLE_API_KEYS;
 	const prevGemini = process.env.GEMINI_API_KEYS;
+	const prevSingleGoogle = process.env.GOOGLE_API_KEY;
+	const prevSingleGemini = process.env.GEMINI_API_KEY;
 
 	try {
+		delete process.env.GOOGLE_API_KEY;
+		delete process.env.GEMINI_API_KEY;
+		delete process.env.GEMINI_API_KEYS;
 		process.env.GOOGLE_API_KEYS = "AIzaSyPoolGoogleKey111,AIzaSyPoolGoogleKey222";
 
 		let usedHeaderKey = "";
@@ -587,7 +592,13 @@ test("AgentRouterClient connects and prioritizes GOOGLE_API_KEYS / GEMINI_API_KE
 		);
 		assert.ok(res.choices[0]?.message.content?.includes("средний кариес 1.6"));
 	} finally {
-		process.env.GOOGLE_API_KEYS = prevGoogle;
-		process.env.GEMINI_API_KEYS = prevGemini;
+		if (prevGoogle === undefined) delete process.env.GOOGLE_API_KEYS;
+		else process.env.GOOGLE_API_KEYS = prevGoogle;
+		if (prevGemini === undefined) delete process.env.GEMINI_API_KEYS;
+		else process.env.GEMINI_API_KEYS = prevGemini;
+		if (prevSingleGoogle === undefined) delete process.env.GOOGLE_API_KEY;
+		else process.env.GOOGLE_API_KEY = prevSingleGoogle;
+		if (prevSingleGemini === undefined) delete process.env.GEMINI_API_KEY;
+		else process.env.GEMINI_API_KEY = prevSingleGemini;
 	}
 });

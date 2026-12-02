@@ -45,7 +45,10 @@ export async function safeGunzip(data: Uint8Array, maxBytes: number): Promise<Ui
       if (err instanceof Error && err.message.includes("budget")) {
         throw err;
       }
-      // Fallback to Web Streams if zlib fails
+      console.warn(
+        "[gzipHelper] node:zlib gunzipSync failed, falling back to DecompressionStream:",
+        err,
+      );
     }
   }
 
@@ -66,7 +69,14 @@ export async function safeGunzip(data: Uint8Array, maxBytes: number): Promise<Ui
       if (value) {
         totalLength += value.byteLength;
         if (totalLength > maxBytes) {
-          await reader.cancel().catch(() => undefined);
+          try {
+            await reader.cancel();
+          } catch (cancelErr: unknown) {
+            console.warn(
+              "[gzipHelper] Failed to cancel gzip reader after exceeding budget:",
+              cancelErr,
+            );
+          }
           throw new Error(`Gzip payload exceeds decompression budget of ${maxBytes} bytes`);
         }
         chunks.push(value);

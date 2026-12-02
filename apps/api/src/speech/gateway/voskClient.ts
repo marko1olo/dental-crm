@@ -1,5 +1,15 @@
 import type { DentalSpecialty, SpeechChunkUploadInput } from "@dental/shared";
-import { fetchWithProviderTimeout, providerHttpError } from "../keyPool.js";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../observability/logger.js";
+import {
+	fetchWithProviderTimeout,
+	providerHttpError,
+	SpeechProviderRequestError,
+} from "../keyPool.js";
 import { fileNameForMime, normalizeLanguage } from "./audioBufferUtils.js";
 import {
 	localSpeechApiKey,
@@ -7,6 +17,8 @@ import {
 	localSpeechTranscribeUrl,
 } from "./localBridgeProbe.js";
 import type { ProviderTranscript } from "./types.js";
+
+const logger = createApiLogger("voskClient");
 
 function stringFromRecord(
 	record: Record<string, unknown>,
@@ -46,8 +58,8 @@ function textFromVoskPayload(payload: Record<string, unknown>): string {
 	if (directText) return directText;
 
 	const result = payload.result;
-	if (result && typeof result === "object" && !Array.isArray(result)) {
-		const resultText = stringFromRecord(result as Record<string, unknown>, [
+	if (isPlainRecord(result)) {
+		const resultText = stringFromRecord(result, [
 			"text",
 			"transcript",
 		]);
@@ -56,8 +68,8 @@ function textFromVoskPayload(payload: Record<string, unknown>): string {
 	if (Array.isArray(result)) {
 		const words = result
 			.map((item) =>
-				item && typeof item === "object"
-					? stringFromRecord(item as Record<string, unknown>, ["word", "text"])
+				isPlainRecord(item)
+					? stringFromRecord(item, ["word", "text"])
 					: "",
 			)
 			.filter(Boolean);
@@ -66,9 +78,7 @@ function textFromVoskPayload(payload: Record<string, unknown>): string {
 
 	const alternatives = payload.alternatives;
 	if (Array.isArray(alternatives)) {
-		const alternative = alternatives.find(
-			(item) => item && typeof item === "object",
-		) as Record<string, unknown> | undefined;
+		const alternative = alternatives.find(isPlainRecord);
 		if (alternative)
 			return stringFromRecord(alternative, ["text", "transcript"]);
 	}
@@ -88,8 +98,8 @@ function confidenceFromVoskPayload(
 		return averageConfidence(
 			result
 				.map((item) =>
-					item && typeof item === "object"
-						? numberFromUnknown((item as Record<string, unknown>).conf)
+					isPlainRecord(item)
+						? numberFromUnknown(item.conf)
 						: null,
 				)
 				.filter((value): value is number => value !== null),
@@ -101,8 +111,8 @@ function confidenceFromVoskPayload(
 		return averageConfidence(
 			alternatives
 				.map((item) =>
-					item && typeof item === "object"
-						? numberFromUnknown((item as Record<string, unknown>).confidence)
+					isPlainRecord(item)
+						? numberFromUnknown(item.confidence)
 						: null,
 				)
 				.filter((value): value is number => value !== null),
@@ -110,19 +120,6 @@ function confidenceFromVoskPayload(
 	}
 
 	return null;
-}
-
-function errorMessageFromPayload(
-	payload: Record<string, unknown>,
-): string | undefined {
-	const directError = payload.error;
-	if (typeof directError === "string") return directError;
-	if (directError && typeof directError === "object") {
-		const message = (directError as Record<string, unknown>).message;
-		if (typeof message === "string") return message;
-	}
-	const message = payload.message;
-	return typeof message === "string" ? message : undefined;
 }
 
 export async function transcribeLocalVoskBridge(input: {
@@ -162,15 +159,23 @@ export async function transcribeLocalVoskBridge(input: {
 		},
 		localSpeechTimeoutMs(),
 	);
-	const payload = (await response.json().catch(() => ({}))) as Record<
-		string,
-		unknown
-	>;
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Vosk Local",
+		operation: "transcribe",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			errorMessageFromPayload(payload),
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Локальный модуль Vosk вернул некорректный JSON-ответ.",
+			{ statusCode: 502, retryable: true },
 		);
 	}
 

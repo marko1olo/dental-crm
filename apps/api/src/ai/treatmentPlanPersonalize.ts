@@ -18,6 +18,12 @@ import {
 	recordAiUsage,
 } from "./privacy/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseJsonStringSafe,
+	parseResponseJsonSafe,
+} from "../lib/safeHttpJson.js";
 
 const logger = createApiLogger("treatmentPlanPersonalize");
 
@@ -353,15 +359,14 @@ interface RawPersonalizedPlanPayload {
 }
 
 function isClinicalScenario(value: unknown): value is ClinicalScenarioPlan {
-	if (typeof value !== "object" || value === null) return false;
-	const candidate = value as Record<string, unknown>;
+	if (!isPlainRecord(value)) return false;
 	return (
-		typeof candidate["title"] === "string" &&
-		typeof candidate["description"] === "string" &&
-		typeof candidate["materials"] === "string" &&
-		typeof candidate["estimatedTotalRub"] === "number" &&
-		typeof candidate["warrantyYears"] === "number" &&
-		Array.isArray(candidate["advantages"])
+		typeof value.title === "string" &&
+		typeof value.description === "string" &&
+		typeof value.materials === "string" &&
+		typeof value.estimatedTotalRub === "number" &&
+		typeof value.warrantyYears === "number" &&
+		Array.isArray(value.advantages)
 	);
 }
 
@@ -370,12 +375,11 @@ function isClinicalScenariosGroup(value: unknown): value is {
 	readonly optimum: ClinicalScenarioPlan;
 	readonly premium: ClinicalScenarioPlan;
 } {
-	if (typeof value !== "object" || value === null) return false;
-	const candidate = value as Record<string, unknown>;
+	if (!isPlainRecord(value)) return false;
 	return (
-		isClinicalScenario(candidate["economy"]) &&
-		isClinicalScenario(candidate["optimum"]) &&
-		isClinicalScenario(candidate["premium"])
+		isClinicalScenario(value.economy) &&
+		isClinicalScenario(value.optimum) &&
+		isClinicalScenario(value.premium)
 	);
 }
 
@@ -438,43 +442,65 @@ ${input.payload.plannedStages.map((s) => `  * ${s.stageName}: ${s.plannedService
 		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000),
 	);
 
-	const rawData: unknown = await response.json().catch(() => ({}));
+	const { data: rawData, rawText, parseFailed } = await parseResponseJsonSafe(
+		response,
+		{
+			logger,
+			provider: input.config.provider,
+			model: input.config.modelName,
+			operation: "callOpenAiCompatiblePlanPersonalize",
+		},
+	);
 	if (!response.ok) {
-		const errorResponse =
-			typeof rawData === "object" && rawData !== null
-				? (rawData as OpenAiErrorResponse)
-				: undefined;
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			errorResponse?.error?.message,
+			extractResponseErrorMessage(rawData, rawText),
 		);
 	}
+	if (parseFailed || !isPlainRecord(rawData)) {
+		throw new Error("ИИ-модель вернула неожиданный ответ.");
+	}
 
-	const completionResponse =
-		typeof rawData === "object" && rawData !== null
-			? (rawData as OpenAiCompletionResponse)
+	const firstChoice = Array.isArray(rawData.choices)
+		? rawData.choices[0]
+		: undefined;
+	const message =
+		isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
+			? firstChoice.message
 			: undefined;
-	const content = completionResponse?.choices?.[0]?.message?.content;
+	const content = message?.content;
 	if (typeof content !== "string") {
 		throw new Error("ИИ-модель вернула неожиданный ответ.");
 	}
 
 	let parsedUnknown: unknown;
-	try {
-		parsedUnknown = JSON.parse(content.trim());
-	} catch {
+	const direct = parseJsonStringSafe(content.trim(), {
+		logger,
+		provider: input.config.provider,
+		model: input.config.modelName,
+		operation: "personalizeTreatmentPlan:directContent",
+	});
+	if (direct.ok) {
+		parsedUnknown = direct.data;
+	} else {
 		const match = content.match(/\{[\s\S]*\}/);
 		if (!match?.[0]) {
 			throw new Error("ИИ-модель вернула ответ не в формате JSON.");
 		}
-		parsedUnknown = JSON.parse(match[0]);
+		const extracted = parseJsonStringSafe(match[0], {
+			logger,
+			provider: input.config.provider,
+			model: input.config.modelName,
+			operation: "personalizeTreatmentPlan:extractedContent",
+		});
+		if (!extracted.ok) {
+			throw new Error("ИИ-модель вернула ответ не в формате JSON.");
+		}
+		parsedUnknown = extracted.data;
 	}
 
-	const parsed =
-		typeof parsedUnknown === "object" && parsedUnknown !== null
-			? (parsedUnknown as RawPersonalizedPlanPayload)
-			: {};
+	const parsed = isPlainRecord(parsedUnknown) ? parsedUnknown : {};
 
 	const explanation =
 		typeof parsed.patientFriendlyExplanation === "string"

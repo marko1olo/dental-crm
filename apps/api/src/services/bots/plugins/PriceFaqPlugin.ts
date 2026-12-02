@@ -1,6 +1,6 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, desc, eq, ilike, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
 import type {
 	BotInboundMessage,
@@ -72,7 +72,7 @@ export class PriceFaqPlugin implements BotPlugin {
 		const orgId = msg.organizationId;
 		const text = msg.text.toLowerCase().trim();
 
-		return await withTenantCtx(orgId, async (tx) => {
+		return await withTenantReadCtx(orgId, async (tx) => {
 			// Извлекаем ключевое слово поиска
 			let searchQuery = "";
 			const terms = [

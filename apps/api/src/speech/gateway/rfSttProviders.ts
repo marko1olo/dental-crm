@@ -1,12 +1,17 @@
 import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../observability/logger.js";
+import {
 	fetchWithProviderTimeout,
 	providerHttpError,
+	SpeechProviderRequestError,
 } from "../keyPool.js";
 import type { ProviderTranscript } from "./types.js";
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const logger = createApiLogger("rfSttProviders");
 
 export function resolveYandexSpeechKitConfig(): {
 	apiKey: string;
@@ -77,16 +82,24 @@ export async function transcribeYandexSpeechKit(input: {
 		},
 		body: new Uint8Array(input.audio),
 	});
-	const raw: unknown = await response.json().catch(() => ({}));
-	const payload = isPlainRecord(raw) ? raw : {};
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Yandex SpeechKit",
+		operation: "recognize",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
-		const msg =
-			typeof payload.error_message === "string"
-				? payload.error_message
-				: typeof payload.message === "string"
-					? payload.message
-					: undefined;
-		throw providerHttpError(response.status, response.statusText, msg);
+		throw providerHttpError(
+			response.status,
+			response.statusText,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Yandex SpeechKit returned invalid JSON response",
+			{ statusCode: 502, retryable: true },
+		);
 	}
 
 	const text = typeof payload.result === "string" ? payload.result.trim() : "";
@@ -121,12 +134,24 @@ export async function transcribeSaluteSpeech(input: {
 		},
 		body: new Uint8Array(input.audio),
 	});
-	const raw: unknown = await response.json().catch(() => ({}));
-	const payload = isPlainRecord(raw) ? raw : {};
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Sber SaluteSpeech",
+		operation: "recognize",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
-		const msg =
-			typeof payload.message === "string" ? payload.message : undefined;
-		throw providerHttpError(response.status, response.statusText, msg);
+		throw providerHttpError(
+			response.status,
+			response.statusText,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Sber SaluteSpeech returned invalid JSON response",
+			{ statusCode: 502, retryable: true },
+		);
 	}
 
 	let text = "";

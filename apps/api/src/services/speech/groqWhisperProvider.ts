@@ -7,6 +7,12 @@
 import { Buffer } from "node:buffer";
 import type { DentalSpecialty } from "@dental/shared";
 import { postProcessDentalSpeech, type DentalSpeechReplacementItem } from "@dental/shared";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { buildDentalSttPrompt } from "../../speech/dentalPrompt.js";
 import {
 	fetchWithProviderTimeout,
@@ -20,16 +26,10 @@ import {
 } from "../../speech/keyPool.js";
 import { isHallucinatedWhisperTranscript } from "../../speech/whisperCascade.js";
 
+const logger = createApiLogger("groqWhisperProvider");
+
 export const DEFAULT_GROQ_WHISPER_MODEL = "whisper-large-v3-turbo";
 export const GROQ_WHISPER_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
-
-interface GroqWhisperApiResponse {
-	text?: unknown;
-	confidence?: unknown;
-	error?: {
-		message?: string;
-	};
-}
 
 export interface GroqWhisperOptions {
 	readonly audio: Buffer | Uint8Array;
@@ -153,21 +153,28 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 				timeoutMs,
 			);
 
-			const rawJson: unknown = await response.json().catch(() => ({}));
-			const payload =
-				typeof rawJson === "object" && rawJson !== null
-					? (rawJson as GroqWhisperApiResponse)
-					: undefined;
+			const parsedJson = await parseResponseJsonSafe(response, {
+				logger,
+				provider: "Groq Whisper",
+				operation: "transcribe",
+			});
+			const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 			if (!response.ok) {
 				throw providerHttpError(
 					response.status,
 					response.statusText,
-					payload?.error?.message,
+					extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+				);
+			}
+			if (parsedJson.parseFailed || !payload) {
+				throw new SpeechProviderRequestError(
+					"Groq Whisper returned invalid JSON response",
+					{ statusCode: 502, retryable: true },
 				);
 			}
 
 			const rawText =
-				typeof payload?.text === "string" ? payload.text.trim() : "";
+				typeof payload.text === "string" ? payload.text.trim() : "";
 
 			if (!options.explicitApiKey) {
 				recordProviderKeySuccess("groq_whisper", keyCandidate);
@@ -209,7 +216,7 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 				text: postProcessed.text,
 				rawText,
 				confidence:
-					typeof payload?.confidence === "number" ? payload.confidence : null,
+					typeof payload.confidence === "number" ? payload.confidence : null,
 				model,
 				keyFingerprint: keyCandidate.fingerprint,
 				corrections: postProcessed.replacements,

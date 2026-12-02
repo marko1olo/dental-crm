@@ -24,6 +24,11 @@ import {
 	prepareAiOutboundGuard,
 	recordAiUsage,
 } from "../ai/privacy/index.js";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("speechPolish");
@@ -41,22 +46,6 @@ type SpeechPolishConfig = {
 	modelName: string | null;
 	maxTranscriptChars: number;
 	warnings: string[];
-};
-
-type ChatCompletionResponse = {
-	choices?: Array<{
-		message?: {
-			content?: unknown;
-		};
-	}>;
-	error?: {
-		message?: string;
-	};
-};
-
-type NeuralPolishPayload = {
-	normalizedTranscript?: unknown;
-	warnings?: unknown;
 };
 
 const polishProviderLabels: Record<SpeechPolishProvider, string> = {
@@ -244,22 +233,26 @@ function contentToString(content: unknown): string {
 	return content
 		.map((item) => {
 			if (typeof item === "string") return item;
-			if (item && typeof item === "object" && "text" in item) {
-				const value = (item as { text?: unknown }).text;
-				return typeof value === "string" ? value : "";
+			if (isPlainRecord(item) && typeof item.text === "string") {
+				return item.text;
 			}
 			return "";
 		})
 		.join("");
 }
 
-function parseJsonObject(text: string): NeuralPolishPayload {
+function parseJsonObject(text: string): Record<string, unknown> {
 	const trimmed = text.trim();
-	const direct = JSON.parse(trimmed) as NeuralPolishPayload;
+	const direct: unknown = JSON.parse(trimmed);
+	if (!isPlainRecord(direct)) {
+		throw new Error(
+			"Дополнительная очистка диктовки вернула нечитаемый структурированный ответ.",
+		);
+	}
 	return direct;
 }
 
-function safeParseJsonObject(text: string): NeuralPolishPayload {
+function safeParseJsonObject(text: string): Record<string, unknown> {
 	try {
 		return parseJsonObject(text);
 	} catch {
@@ -439,18 +432,36 @@ async function callOpenAiCompatiblePolish(input: {
 		},
 		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
 	);
-	const payload = (await response
-		.json()
-		.catch(() => ({}))) as ChatCompletionResponse;
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: input.config.providerLabel,
+		model: input.config.modelName,
+		operation: "polishTranscript",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			payload.error?.message,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Сервис очистки диктовки вернул некорректный JSON-ответ.",
+			{ statusCode: 502, retryable: true },
 		);
 	}
 
-	const content = contentToString(payload.choices?.[0]?.message?.content);
+	const firstChoice =
+		Array.isArray(payload.choices) && isPlainRecord(payload.choices[0])
+			? payload.choices[0]
+			: null;
+	const choiceMessage =
+		firstChoice && isPlainRecord(firstChoice.message)
+			? firstChoice.message
+			: null;
+	const content = contentToString(choiceMessage?.content);
 	const parsed = safeParseJsonObject(content);
 	if (typeof parsed.normalizedTranscript !== "string") {
 		throw new Error(

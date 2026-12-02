@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { Writable } from "node:stream";
 import { describe, it } from "node:test";
 import { Buffer } from "node:buffer";
+import pino from "pino";
+import { bindServerLogger } from "../../observability/logger.js";
+import { SpeechProviderRequestError } from "../../speech/keyPool.js";
 import {
 	DEFAULT_GROQ_WHISPER_MODEL,
 	GroqWhisperProvider,
@@ -118,5 +122,76 @@ describe("GroqWhisperProvider Suite", () => {
 
 		assert.ok(res.text.includes("коффердам"));
 		assert.ok(res.text.includes("плаггер"));
+	});
+
+	it("throws SpeechProviderRequestError(502) and logs warning when HTTP 200 body is invalid JSON", async () => {
+		const fakeWav = Buffer.alloc(64, 0x22);
+		const logLines: string[] = [];
+		const sink = new Writable({
+			write(chunk, _encoding, callback) {
+				logLines.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+				callback();
+			},
+		});
+		bindServerLogger(pino({ level: "debug" }, sink));
+
+		try {
+			const mockFetch: typeof fetch = async () => {
+				return new Response("<html>502 Bad Gateway</html>", {
+					status: 200,
+					headers: { "Content-Type": "text/html" },
+				});
+			};
+
+			await assert.rejects(
+				async () => {
+					await transcribeWithGroqWhisper({
+						audio: fakeWav,
+						explicitApiKey: "gsk_test_invalid_json_200",
+						fetchFn: mockFetch,
+					});
+				},
+				(err: unknown) => {
+					assert.ok(err instanceof SpeechProviderRequestError);
+					assert.equal(err.statusCode, 502);
+					return true;
+				},
+			);
+
+			assert.ok(
+				logLines.some((line) => line.includes("Failed to parse HTTP response JSON")),
+				`Expected warn log for invalid JSON response, got: ${logLines.join("\n")}`,
+			);
+		} finally {
+			bindServerLogger(null);
+		}
+	});
+
+	it("surfaces non-JSON HTTP 502 text error snippet instead of swallowing body", async () => {
+		const fakeWav = Buffer.alloc(64, 0x22);
+		const mockFetch: typeof fetch = async () => {
+			return new Response("Upstream Groq maintenance timeout", {
+				status: 502,
+				statusText: "Bad Gateway",
+			});
+		};
+
+		await assert.rejects(
+			async () => {
+				await transcribeWithGroqWhisper({
+					audio: fakeWav,
+					explicitApiKey: "gsk_test_text_502",
+					fetchFn: mockFetch,
+				});
+			},
+			(err: unknown) => {
+				assert.ok(err instanceof SpeechProviderRequestError);
+				assert.ok(
+					err.message.includes("Upstream Groq maintenance timeout"),
+					`Expected error message to preserve raw body snippet, got: ${err.message}`,
+				);
+				return true;
+			},
+		);
 	});
 });

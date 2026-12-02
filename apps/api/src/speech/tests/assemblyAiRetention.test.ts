@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	publicSpeechProviderFailure,
 	SpeechAsyncJobTimeoutError,
@@ -204,17 +205,55 @@ function captureConsole(): {
 	const warnings: string[] = [];
 	const originalError = console.error;
 	const originalWarn = console.warn;
+	const originalStderrWrite = process.stderr.write.bind(process.stderr);
+
 	console.error = (...args: unknown[]) => {
 		errors.push(args.map((value) => String(value)).join(" "));
 	};
 	console.warn = (...args: unknown[]) => {
 		warnings.push(args.map((value) => String(value)).join(" "));
 	};
+	Reflect.set(
+		process.stderr,
+		"write",
+		(
+			chunk: string | Uint8Array,
+			encodingOrCb?: BufferEncoding | ((err?: Error | null) => void),
+			cb?: (err?: Error | null) => void,
+		): boolean => {
+			const raw =
+				typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+			for (const line of raw.split(/\r?\n/)) {
+				const trimmed = line.trim();
+				if (!trimmed) continue;
+				try {
+					const parsed: unknown = JSON.parse(trimmed);
+					if (isPlainRecord(parsed) && parsed.service === "SpeechGateway") {
+						const message = typeof parsed.msg === "string" ? parsed.msg : trimmed;
+						if (parsed.level === "error") {
+							errors.push(message);
+						} else if (parsed.level === "warn") {
+							warnings.push(message);
+						}
+						continue;
+					}
+				} catch {
+					// non-SpeechGateway stderr line
+				}
+				originalStderrWrite(`${trimmed}\n`);
+			}
+			if (typeof encodingOrCb === "function") encodingOrCb(null);
+			else if (typeof cb === "function") cb(null);
+			return true;
+		},
+	);
+
 	return {
 		logged: { errors, warnings },
 		restore: () => {
 			console.error = originalError;
 			console.warn = originalWarn;
+			Reflect.set(process.stderr, "write", originalStderrWrite);
 		},
 	};
 }

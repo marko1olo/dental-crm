@@ -1,5 +1,8 @@
 import assert from "node:assert";
+import { Writable } from "node:stream";
 import { describe, test } from "node:test";
+import pino from "pino";
+import { bindServerLogger } from "../observability/logger.js";
 import {
 	generatePairingCode,
 	generateQrMatrixSvg,
@@ -150,5 +153,38 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 		assert.strictEqual(invalidResult.ok, false);
 		assert.strictEqual(invalidResult.errorCode, 190);
 		assert.ok(invalidResult.errorMessage?.includes("Error validating access token"));
+
+		// 3. Повреждённый JSON при HTTP 200 не должен давать ложный ok: true
+		const logLines: string[] = [];
+		const sink = new Writable({
+			write(chunk, _encoding, callback) {
+				logLines.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+				callback();
+			},
+		});
+		bindServerLogger(pino({ level: "debug" }, sink));
+		try {
+			fetchMock.mock.mockImplementation(async () => {
+				return new Response("<html>Broken Proxy HTML</html>", {
+					status: 200,
+					headers: { "Content-Type": "text/html" },
+				});
+			});
+
+			const corruptedResult = await WhatsappConnectionHubService.testWabaConnection({
+				phoneNumberId: "109876543210",
+				accessToken: "meta_crm_valid_token",
+			});
+
+			assert.strictEqual(corruptedResult.ok, false);
+			assert.strictEqual(corruptedResult.errorCode, 200);
+			assert.ok(corruptedResult.errorMessage?.includes("некорректный JSON-ответ"));
+			assert.ok(
+				logLines.some((line) => line.includes("Failed to parse HTTP response JSON")),
+				`Expected warn log for corrupted JSON response, got: ${logLines.join("\n")}`,
+			);
+		} finally {
+			bindServerLogger(null);
+		}
 	});
 });

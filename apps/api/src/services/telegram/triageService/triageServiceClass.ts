@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	communicationTasks,
 	denteTelegramChatLinks,
@@ -208,7 +208,7 @@ export class TelegramInteractiveTriageService {
 
 		// Создаем задачу для администратора клиники
 		try {
-			await withTenantCtx(organizationId, async (tx) => {
+			await withTenantWriteCtx(organizationId, async (tx) => {
 				// Проверяем, есть ли привязанный пациент
 				const [link] = await tx
 					.select({ subjectId: denteTelegramChatLinks.subjectId })
@@ -349,7 +349,7 @@ export class TelegramInteractiveTriageService {
 
 		// 3. Фиксация в базе данных CRM (messenger_inbound_events)
 		try {
-			await withTenantCtx(organizationId, async (tx) => {
+			await withTenantWriteCtx(organizationId, async (tx) => {
 				const msgId = `tg_photo_${updateId}`;
 				await tx.insert(messengerInboundEvents).values({
 					organizationId,
@@ -516,7 +516,17 @@ export class TelegramInteractiveTriageService {
 				botToken,
 				callbackQueryId,
 				text: "Загрузка...",
-			}).catch(() => {});
+			}).catch((cbErr) => {
+				logger.warn(
+					{
+						err: safeLogError(cbErr),
+						organizationId,
+						chatId,
+						callbackQueryId,
+					},
+					"Не удалось подтвердить callback_query в Telegram",
+				);
+			});
 		}
 
 		// In-Place UI: обновляем текущее сообщение без мусора в чате

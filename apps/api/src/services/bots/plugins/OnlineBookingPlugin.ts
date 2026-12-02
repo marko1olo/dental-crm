@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNotNull, or } from "drizzle-orm";
 import { tomorrowDateKeyInTimeZone } from "@dental/shared";
-import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	clinics,
 	denteTelegramChatLinks,
@@ -60,7 +60,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 		const orgId = msg.organizationId;
 		const payload = msg.payload || "";
 
-		return await withTenantCtx(orgId, async (tx) => {
+		return await withTenantWriteCtx(orgId, async (tx) => {
 			// Resolve clinic timezone
 			const [clinicRow] = await tx
 				.select({ timezone: clinics.timezone })

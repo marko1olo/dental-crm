@@ -1,5 +1,5 @@
 import { and, desc, eq, isNotNull, notInArray, or, sql } from "drizzle-orm";
-import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	clinics,
@@ -78,7 +78,7 @@ export class ServiceReminderPlugin implements BotPlugin {
 		const payload = msg.payload || "";
 		const text = msg.text.toLowerCase().trim();
 
-		return await withTenantCtx(orgId, async (tx) => {
+		return await withTenantWriteCtx(orgId, async (tx) => {
 			let appointmentId: string | null = null;
 			let isConfirm = false;
 			let isReschedule = false;

@@ -14,6 +14,9 @@ import {
 	buildConnector,
 	fetch as undiciFetch,
 } from "undici";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("aiProxyDispatcher");
 
 export type ProxyProtocol =
 	| "http"
@@ -56,7 +59,7 @@ export interface ProxiedSdkOptions {
 
 export type FetchInput = string | URL | globalThis.Request;
 
-const SUPPORTED_PROTOCOLS = new Set<ProxyProtocol>([
+const SUPPORTED_PROTOCOLS = new Set<string>([
 	"http",
 	"https",
 	"socks",
@@ -66,9 +69,24 @@ const SUPPORTED_PROTOCOLS = new Set<ProxyProtocol>([
 	"socks5h",
 ]);
 
+function asSupportedProxyProtocol(raw: string): ProxyProtocol | null {
+	const normalized = raw.replace(/:$/, "").toLowerCase();
+	switch (normalized) {
+		case "http":
+		case "https":
+		case "socks":
+		case "socks4":
+		case "socks4a":
+		case "socks5":
+		case "socks5h":
+			return normalized;
+		default:
+			return null;
+	}
+}
+
 export function isProxyProtocolSupported(protocol: string): boolean {
-	const normalized = protocol.replace(/:$/, "").toLowerCase() as ProxyProtocol;
-	return SUPPORTED_PROTOCOLS.has(normalized);
+	return SUPPORTED_PROTOCOLS.has(protocol.replace(/:$/, "").toLowerCase());
 }
 
 export const DEFAULT_FALLBACK_SOCKS5_PROXY =
@@ -127,16 +145,18 @@ export function parseProxyUrl(proxyUrl?: string): ParsedProxy | null {
 	let parsedUrl: URL;
 	try {
 		parsedUrl = new URL(urlToParse);
-	} catch {
+	} catch (parseErr: unknown) {
+		logger.debug(
+			{ err: safeLogError(parseErr) },
+			"Invalid proxy URL format in parseProxyUrl",
+		);
 		return null;
 	}
 
-	const rawProtocol = parsedUrl.protocol.replace(/:$/, "").toLowerCase();
-	if (!isProxyProtocolSupported(rawProtocol)) {
+	const protocol = asSupportedProxyProtocol(parsedUrl.protocol);
+	if (!protocol) {
 		return null;
 	}
-
-	const protocol = rawProtocol as ProxyProtocol;
 	const host = parsedUrl.hostname;
 	if (!host) {
 		return null;
@@ -246,8 +266,11 @@ export function createSocksConnector(
 					tlsSocket.removeListener("secureConnect", onSecureConnect);
 					try {
 						socket.destroy();
-					} catch {
-						// Socket cleanup
+					} catch (destroyErr: unknown) {
+						logger.debug(
+							{ err: safeLogError(destroyErr) },
+							"Socket destroy failed during TLS error cleanup",
+						);
 					}
 					callback(err, null);
 				};

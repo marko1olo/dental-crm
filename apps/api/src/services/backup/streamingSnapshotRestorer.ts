@@ -9,6 +9,7 @@ import { PassThrough, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import type pg from "pg";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { TENANT_BACKUP_FORMAT } from "./backupCryptoUtils.js";
 import {
@@ -53,6 +54,123 @@ type NdjsonSnapshotFrame =
 
 function quoteIdent(ident: string): string {
 	return `"${ident.replace(/"/g, '""')}"`;
+}
+
+function hasErrnoCode(err: unknown, code: string): boolean {
+	return isPlainRecord(err) && err.code === code;
+}
+
+function parseDeferredLinkRecord(line: string): DeferredLinkRecord {
+	const parsed: unknown = JSON.parse(line);
+	if (
+		!isPlainRecord(parsed) ||
+		typeof parsed.table !== "string" ||
+		typeof parsed.col !== "string" ||
+		!isPlainRecord(parsed.pk) ||
+		!("val" in parsed)
+	) {
+		throw new Error("Corrupted deferred link NDJSON record");
+	}
+	return {
+		table: parsed.table,
+		pk: parsed.pk,
+		col: parsed.col,
+		val: parsed.val,
+	};
+}
+
+function isStringArray(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function parseNdjsonSnapshotFrame(line: string): NdjsonSnapshotFrame {
+	const parsed: unknown = JSON.parse(line);
+	if (!isPlainRecord(parsed) || typeof parsed.kind !== "string") {
+		throw new Error("Corrupted snapshot: frame is not a valid JSON object");
+	}
+
+	switch (parsed.kind) {
+		case "header": {
+			if (
+				typeof parsed.format !== "string" ||
+				typeof parsed.organizationId !== "string"
+			) {
+				throw new Error("Corrupted snapshot: invalid header frame");
+			}
+			return {
+				kind: "header",
+				format: parsed.format,
+				organizationId: parsed.organizationId,
+				...(typeof parsed.createdAt === "string"
+					? { createdAt: parsed.createdAt }
+					: {}),
+				...(typeof parsed.migrationHead === "string"
+					? { migrationHead: parsed.migrationHead }
+					: {}),
+				...(isStringArray(parsed.tableOrder)
+					? { tableOrder: parsed.tableOrder }
+					: {}),
+			};
+		}
+		case "table_begin": {
+			if (typeof parsed.table !== "string") {
+				throw new Error("Corrupted snapshot: invalid table_begin frame");
+			}
+			return {
+				kind: "table_begin",
+				table: parsed.table,
+				...(isStringArray(parsed.deferredCols)
+					? { deferredCols: parsed.deferredCols }
+					: {}),
+			};
+		}
+		case "rows": {
+			if (typeof parsed.table !== "string" || !Array.isArray(parsed.rows)) {
+				throw new Error("Corrupted snapshot: invalid rows frame");
+			}
+			const rows: Array<Record<string, unknown>> = [];
+			for (const row of parsed.rows) {
+				if (!isPlainRecord(row)) {
+					throw new Error("Corrupted snapshot: invalid row entry in rows frame");
+				}
+				rows.push(row);
+			}
+			return {
+				kind: "rows",
+				table: parsed.table,
+				rows,
+			};
+		}
+		case "table_end": {
+			if (
+				typeof parsed.table !== "string" ||
+				typeof parsed.rowCount !== "number"
+			) {
+				throw new Error("Corrupted snapshot: invalid table_end frame");
+			}
+			return {
+				kind: "table_end",
+				table: parsed.table,
+				rowCount: parsed.rowCount,
+				...(typeof parsed.sha256 === "string" ? { sha256: parsed.sha256 } : {}),
+			};
+		}
+		case "footer": {
+			if (
+				typeof parsed.totalTables !== "number" ||
+				typeof parsed.totalRows !== "number"
+			) {
+				throw new Error("Corrupted snapshot: invalid footer frame");
+			}
+			return {
+				kind: "footer",
+				totalTables: parsed.totalTables,
+				totalRows: parsed.totalRows,
+			};
+		}
+		default:
+			throw new Error(`Corrupted snapshot: unknown frame kind "${parsed.kind}"`);
+	}
 }
 
 async function queryLivePgForeignKeys(
@@ -245,8 +363,20 @@ async function applyDeferredForeignKeysStreaming(
 	dag: SchemaBackupDag,
 	expectedOrganizationId: string,
 ): Promise<void> {
-	const stat = await fsp.stat(deferredLinksPath).catch(() => null);
-	if (!stat || stat.size === 0) return;
+	let stat: fs.Stats;
+	try {
+		stat = await fsp.stat(deferredLinksPath);
+	} catch (statErr) {
+		if (hasErrnoCode(statErr, "ENOENT")) {
+			return;
+		}
+		logger.warn(
+			{ err: safeLogError(statErr), deferredLinksPath, expectedOrganizationId },
+			"Не удалось проверить файл отложенных FK-ссылок при восстановлении снапшота",
+		);
+		throw statErr;
+	}
+	if (stat.size === 0) return;
 
 	const pendingByKey = new Map<string, DeferredLinkRecord[]>();
 	const rl = readline.createInterface({
@@ -260,7 +390,7 @@ async function applyDeferredForeignKeysStreaming(
 	try {
 		for await (const line of rl) {
 			if (!line.trim()) continue;
-			const record = JSON.parse(line) as DeferredLinkRecord;
+			const record = parseDeferredLinkRecord(line);
 			const key = `${record.table}\u0000${record.col}`;
 			let bucket = pendingByKey.get(key);
 			if (!bucket) {
@@ -464,7 +594,7 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 			for await (const line of rl) {
 				if (streamError) throw streamError;
 				if (!line.trim()) continue;
-				const frame = JSON.parse(line) as NdjsonSnapshotFrame;
+				const frame = parseNdjsonSnapshotFrame(line);
 
 				if (frame.kind === "header") {
 					if (frame.format !== BACKUP_FORMAT_V2) {
@@ -816,10 +946,10 @@ async function restoreLegacyDenteTb1Archive(params: {
 		});
 	}
 
-	const parsed = JSON.parse(Buffer.concat(chunks, totalBytes).toString("utf8")) as {
-		organizationId?: string;
-		tables?: Record<string, unknown>;
-	};
+	const parsed: unknown = JSON.parse(Buffer.concat(chunks, totalBytes).toString("utf8"));
+	if (!isPlainRecord(parsed)) {
+		throw new Error("Legacy snapshot root payload must be a JSON object");
+	}
 	const res = await restoreLegacySnapshotObjectToPg({
 		snapshot: parsed,
 		expectedOrganizationId,
@@ -840,12 +970,9 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 	readonly tempDir?: string | undefined;
 }): Promise<{ restoredTables: number; restoredRows: number }> {
 	const { snapshot, pgClient } = params;
-	const tablesMap =
-		snapshot.tables &&
-		typeof snapshot.tables === "object" &&
-		!Array.isArray(snapshot.tables)
-			? (snapshot.tables as Record<string, unknown>)
-			: snapshot;
+	const tablesMap: Record<string, unknown> = isPlainRecord(snapshot.tables)
+		? snapshot.tables
+		: snapshot;
 
 	const snapshotOrgId =
 		typeof snapshot.organizationId === "string"
@@ -886,10 +1013,8 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 		const rawList = Array.isArray(rawEntry) ? rawEntry : [rawEntry];
 		const normalizedList: Array<Record<string, unknown>> = [];
 		for (const item of rawList) {
-			if (item && typeof item === "object" && !Array.isArray(item)) {
-				normalizedList.push(
-					mappedMeta.normalizeLegacyRowKeys(item as Record<string, unknown>),
-				);
+			if (isPlainRecord(item)) {
+				normalizedList.push(mappedMeta.normalizeLegacyRowKeys(item));
 			}
 		}
 		if (normalizedList.length > 0) {

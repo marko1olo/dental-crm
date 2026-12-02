@@ -5,6 +5,12 @@ import type {
 	SpeechTranscriptionResponse,
 	SpeechTranscriptionStatus,
 } from "@dental/shared";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { buildDentalSttPrompt } from "../dentalPrompt.js";
 import { transcribeWithGeminiLiveStt } from "../geminiLiveStt.js";
 import {
@@ -62,6 +68,20 @@ import {
 	runWithAiPrivacyContext,
 } from "../../ai/privacy/index.js";
 
+const logger = createApiLogger("speechTranscriptionEngine");
+
+function extractGeminiCandidateText(payload: Record<string, unknown>): string | undefined {
+	if (!Array.isArray(payload.candidates)) return undefined;
+	const firstCandidate = payload.candidates[0];
+	if (!isPlainRecord(firstCandidate) || !isPlainRecord(firstCandidate.content)) {
+		return undefined;
+	}
+	if (!Array.isArray(firstCandidate.content.parts)) return undefined;
+	const firstPart = firstCandidate.content.parts[0];
+	if (!isPlainRecord(firstPart)) return undefined;
+	return typeof firstPart.text === "string" ? firstPart.text : undefined;
+}
+
 export async function transcribeOpenAiCompatible(input: {
 	endpoint: string;
 	apiKey?: string | null;
@@ -98,41 +118,42 @@ export async function transcribeOpenAiCompatible(input: {
 		},
 		input.timeoutMs,
 	);
-	const payload = (await response.json().catch(() => ({}))) as {
-		text?: unknown;
-		segments?: Array<{
-			text?: unknown;
-			avg_logprob?: unknown;
-			compression_ratio?: unknown;
-			no_speech_prob?: unknown;
-		}>;
-		error?: { message?: string };
-	};
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "OpenAI-Compatible STT",
+		operation: "transcribe",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			payload.error?.message,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"OpenAI-compatible STT returned invalid JSON response",
+			{ statusCode: 502, retryable: true },
 		);
 	}
 
+	const segments = Array.isArray(payload.segments)
+		? payload.segments.filter(isPlainRecord)
+		: [];
 	const segmentWarnings: string[] = [];
-	const segmentAvgLogprobs =
-		payload.segments
-			?.map((segment) => segment.avg_logprob)
-			.filter((value): value is number => typeof value === "number") ?? [];
-	const noSpeechSegments =
-		payload.segments?.filter(
-			(segment) =>
-				typeof segment.no_speech_prob === "number" &&
-				segment.no_speech_prob > 0.6,
-		).length ?? 0;
-	const compressedSegments =
-		payload.segments?.filter(
-			(segment) =>
-				typeof segment.compression_ratio === "number" &&
-				segment.compression_ratio > 2.4,
-		).length ?? 0;
+	const segmentAvgLogprobs = segments
+		.map((segment) => segment.avg_logprob)
+		.filter((value): value is number => typeof value === "number");
+	const noSpeechSegments = segments.filter(
+		(segment) =>
+			typeof segment.no_speech_prob === "number" && segment.no_speech_prob > 0.6,
+	).length;
+	const compressedSegments = segments.filter(
+		(segment) =>
+			typeof segment.compression_ratio === "number" &&
+			segment.compression_ratio > 2.4,
+	).length;
 	if (noSpeechSegments) {
 		segmentWarnings.push(
 			`${noSpeechSegments} фрагмент(ов) похожи на тишину; проверьте, не попал ли в запись пустой участок.`,
@@ -205,26 +226,43 @@ export async function transcribeDeepgram(input: {
 		},
 		body: new Uint8Array(input.audio),
 	});
-	const payload = (await response.json().catch(() => ({}))) as {
-		err_msg?: string;
-		results?: {
-			channels?: Array<{
-				alternatives?: Array<{ transcript?: string; confidence?: number }>;
-			}>;
-		};
-	};
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Deepgram",
+		operation: "transcribe",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			payload.err_msg,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
 		);
 	}
-	const alternative = payload.results?.channels?.[0]?.alternatives?.[0];
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Deepgram returned invalid JSON response",
+			{ statusCode: 502, retryable: true },
+		);
+	}
+	const results = isPlainRecord(payload.results) ? payload.results : null;
+	const firstChannel =
+		results && Array.isArray(results.channels) && isPlainRecord(results.channels[0])
+			? results.channels[0]
+			: null;
+	const alternative =
+		firstChannel &&
+		Array.isArray(firstChannel.alternatives) &&
+		isPlainRecord(firstChannel.alternatives[0])
+			? firstChannel.alternatives[0]
+			: null;
 	return {
-		text: alternative?.transcript?.trim() ?? "",
+		text:
+			alternative && typeof alternative.transcript === "string"
+				? alternative.transcript.trim()
+				: "",
 		confidence:
-			typeof alternative?.confidence === "number"
+			alternative && typeof alternative.confidence === "number"
 				? alternative.confidence
 				: null,
 		warnings: [],
@@ -255,43 +293,31 @@ export async function transcribeCloudflareWhisper(input: {
 		},
 		body: new Uint8Array(input.audio),
 	});
-	const payload = (await response.json().catch(() => ({}))) as {
-		success?: boolean;
-		result?: {
-			text?: unknown;
-			transcription_info?: { duration?: unknown };
-			word_count?: unknown;
-		};
-		text?: unknown;
-		errors?: Array<{ message?: string }>;
-	};
-	if (!response.ok || payload.success === false) {
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Cloudflare Workers AI Whisper",
+		operation: "transcribe",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+	if (!response.ok || payload?.success === false) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			payload.errors?.[0]?.message,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Cloudflare Workers AI Whisper returned invalid JSON response",
+			{ statusCode: 502, retryable: true },
 		);
 	}
 
-	const result = payload.result ?? payload;
+	const result = isPlainRecord(payload.result) ? payload.result : payload;
 	return {
 		text: typeof result.text === "string" ? result.text.trim() : "",
 		confidence: null,
 		warnings: [],
-	};
-}
-
-interface GeminiMultimodalResponsePayload {
-	candidates?: Array<{
-		content?: {
-			parts?: Array<{
-				text?: string;
-			}>;
-		};
-	}>;
-	error?: {
-		message?: string;
-		code?: number | string;
 	};
 }
 
@@ -328,18 +354,29 @@ export async function transcribeGeminiMultimodal(input: {
 		}),
 	});
 
-	const payload = (await response
-		.json()
-		.catch(() => ({}))) as GeminiMultimodalResponsePayload;
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Google Gemini Multimodal",
+		model,
+		operation: "transcribe",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			payload?.error?.message || JSON.stringify(payload),
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
+				(payload ? JSON.stringify(payload) : undefined),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			`Invalid response format from Gemini: ${parsedJson.rawText.slice(0, 200) || "invalid JSON"}`,
+			{ statusCode: 502, retryable: true },
 		);
 	}
 
-	const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+	const text = extractGeminiCandidateText(payload);
 	if (typeof text !== "string") {
 		throw new Error(
 			`Invalid response format from Gemini: ${JSON.stringify(payload)}`,

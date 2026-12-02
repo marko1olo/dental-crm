@@ -17,6 +17,15 @@ import {
 	prepareAiOutboundGuard,
 	recordAiUsage,
 } from "../privacy/index.js";
+import { createApiLogger } from "../../observability/logger.js";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseJsonStringSafe,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
+
+const logger = createApiLogger("neuralCommentaryCascade");
 
 export const AI_MODEL_CASCADE: Array<{
 	provider: "groq" | "gemini";
@@ -134,18 +143,6 @@ ${s.items.map((it) => `    * [Зуб ${it.toothNumber || "—"}] ${it.code804n ?
 	return { system, user };
 }
 
-interface ChatCompletionResponsePayload {
-	choices?: Array<{
-		message?: {
-			content?: string | null;
-		};
-	}>;
-	error?: {
-		message?: string;
-		code?: string | number;
-	};
-}
-
 export interface NeuralTreatmentPlanLlmResponse {
 	clinicalValidation?: {
 		criticalWarnings?: string[];
@@ -174,12 +171,116 @@ export interface NeuralTreatmentPlanLlmResponse {
 	[key: string]: unknown;
 }
 
-export async function callLlmJson<T = NeuralTreatmentPlanLlmResponse>(
+function toStringArray(value: unknown): string[] | undefined {
+	if (!Array.isArray(value)) return undefined;
+	return value.filter((item): item is string => typeof item === "string");
+}
+
+function toNeuralTreatmentPlanLlmResponse(
+	raw: Record<string, unknown>,
+): NeuralTreatmentPlanLlmResponse {
+	const result: NeuralTreatmentPlanLlmResponse = {};
+	for (const [key, value] of Object.entries(raw)) {
+		if (
+			key !== "clinicalValidation" &&
+			key !== "chairsideCommentary" &&
+			key !== "copilotSuggestions"
+		) {
+			result[key] = value;
+		}
+	}
+
+	if (isPlainRecord(raw.clinicalValidation)) {
+		const criticalWarnings = toStringArray(
+			raw.clinicalValidation.criticalWarnings,
+		);
+		const clinicalRecommendations = toStringArray(
+			raw.clinicalValidation.clinicalRecommendations,
+		);
+		result.clinicalValidation = {
+			...(criticalWarnings ? { criticalWarnings } : {}),
+			...(clinicalRecommendations ? { clinicalRecommendations } : {}),
+		};
+	}
+
+	if (isPlainRecord(raw.chairsideCommentary)) {
+		const rawStages = Array.isArray(
+			raw.chairsideCommentary.stageByStageExplanation,
+		)
+			? raw.chairsideCommentary.stageByStageExplanation
+					.filter(isPlainRecord)
+					.map((stage) => ({
+						stageNumber:
+							typeof stage.stageNumber === "number" ? stage.stageNumber : 0,
+						stageTitle:
+							typeof stage.stageTitle === "string" ? stage.stageTitle : "",
+						plainRussianDescription:
+							typeof stage.plainRussianDescription === "string"
+								? stage.plainRussianDescription
+								: "",
+						patientBenefit:
+							typeof stage.patientBenefit === "string"
+								? stage.patientBenefit
+								: "",
+					}))
+			: undefined;
+
+		result.chairsideCommentary = {
+			...(typeof raw.chairsideCommentary.patientFriendlySummary === "string"
+				? {
+						patientFriendlySummary:
+							raw.chairsideCommentary.patientFriendlySummary,
+					}
+				: {}),
+			...(typeof raw.chairsideCommentary.urgencyArgument === "string"
+				? { urgencyArgument: raw.chairsideCommentary.urgencyArgument }
+				: {}),
+			...(typeof raw.chairsideCommentary.hygieneAndCareAdvice === "string"
+				? {
+						hygieneAndCareAdvice:
+							raw.chairsideCommentary.hygieneAndCareAdvice,
+					}
+				: {}),
+			...(rawStages ? { stageByStageExplanation: rawStages } : {}),
+		};
+	}
+
+	if (isPlainRecord(raw.copilotSuggestions)) {
+		const rawMods = Array.isArray(raw.copilotSuggestions.suggestedModifications)
+			? raw.copilotSuggestions.suggestedModifications
+					.filter(isPlainRecord)
+					.map((mod) => ({
+						type: typeof mod.type === "string" ? mod.type : "",
+						title: typeof mod.title === "string" ? mod.title : "",
+						description:
+							typeof mod.description === "string" ? mod.description : "",
+						estimatedDeltaRub:
+							typeof mod.estimatedDeltaRub === "number"
+								? mod.estimatedDeltaRub
+								: 0,
+					}))
+			: undefined;
+
+		result.copilotSuggestions = {
+			...(typeof raw.copilotSuggestions.budgetOptimizationAdvice === "string"
+				? {
+						budgetOptimizationAdvice:
+							raw.copilotSuggestions.budgetOptimizationAdvice,
+					}
+				: {}),
+			...(rawMods ? { suggestedModifications: rawMods } : {}),
+		};
+	}
+
+	return result;
+}
+
+export async function callLlmJson(
 	systemPrompt: string,
 	userPrompt: string,
 	providerInfo: (typeof AI_MODEL_CASCADE)[0],
 	apiKey: string,
-): Promise<T> {
+): Promise<NeuralTreatmentPlanLlmResponse> {
 	const guard = await prepareAiOutboundGuard({
 		provider: providerInfo.provider,
 		model: providerInfo.model,
@@ -212,32 +313,64 @@ export async function callLlmJson<T = NeuralTreatmentPlanLlmResponse>(
 		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000),
 	);
 
-	const data = (await response
-		.json()
-		.catch(() => ({}))) as ChatCompletionResponsePayload;
+	const { data, rawText, parseFailed } = await parseResponseJsonSafe(
+		response,
+		{
+			logger,
+			provider: providerInfo.provider,
+			model: providerInfo.model,
+			operation: "callLlmJson",
+		},
+	);
 	if (!response.ok) {
 		throw providerHttpError(
 			response.status,
 			response.statusText,
-			data?.error?.message,
+			extractResponseErrorMessage(data, rawText),
 		);
 	}
+	if (parseFailed || !isPlainRecord(data)) {
+		throw new Error("ИИ вернул пустой или некорректный ответ.");
+	}
 
-	const content = data?.choices?.[0]?.message?.content;
+	const firstChoice = Array.isArray(data.choices) ? data.choices[0] : undefined;
+	const message =
+		isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
+			? firstChoice.message
+			: undefined;
+	const content = message?.content;
 	if (typeof content !== "string") {
 		throw new Error("ИИ вернул пустой или некорректный ответ.");
 	}
 
-	let parsedJson: T;
-	try {
-		parsedJson = JSON.parse(content.trim()) as T;
-	} catch {
+	let parsedValue: unknown;
+	const direct = parseJsonStringSafe(content.trim(), {
+		logger,
+		provider: providerInfo.provider,
+		model: providerInfo.model,
+		operation: "callLlmJson:directContent",
+	});
+	if (direct.ok) {
+		parsedValue = direct.data;
+	} else {
 		const match = content.match(/\{[\s\S]*\}/);
-		if (match?.[0]) {
-			parsedJson = JSON.parse(match[0]) as T;
-		} else {
+		if (!match?.[0]) {
 			throw new Error("Ответ модели не содержит валидного JSON.");
 		}
+		const extracted = parseJsonStringSafe(match[0], {
+			logger,
+			provider: providerInfo.provider,
+			model: providerInfo.model,
+			operation: "callLlmJson:extractedContent",
+		});
+		if (!extracted.ok) {
+			throw new Error("Ответ модели не содержит валидного JSON.");
+		}
+		parsedValue = extracted.data;
+	}
+
+	if (!isPlainRecord(parsedValue)) {
+		throw new Error("Ответ модели не содержит валидного JSON.");
 	}
 
 	await recordAiUsage({
@@ -252,5 +385,8 @@ export async function callLlmJson<T = NeuralTreatmentPlanLlmResponse>(
 		completionTokens: Math.ceil(content.length / 4),
 	});
 
-	return guard.session.restoreUnknownValue(parsedJson);
+	const restored = guard.session.restoreUnknownValue(parsedValue);
+	return toNeuralTreatmentPlanLlmResponse(
+		isPlainRecord(restored) ? restored : parsedValue,
+	);
 }
