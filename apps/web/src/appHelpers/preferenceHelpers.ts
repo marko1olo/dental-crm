@@ -27,7 +27,9 @@ import {
 	localSavedAtFresh,
 	organizationScopedLocalStorageKey,
 } from "../utils/localStorageHelpers";
+import { isPlainRecord } from "../lib/apiResponseHandler";
 import { denteAdminSecretRequestHeaders } from "../lib/denteRequestHeaders";
+import { logger } from "../utils/logger";
 import {
 	isStaffRole,
 	isDentalSpecialty,
@@ -180,14 +182,10 @@ export function pickUiPreference<T>(
 export function normalizeUiPreferencesPayload(
 	parsed: unknown,
 ): UiPreferences | null {
-	if (
-		!parsed ||
-		typeof parsed !== "object" ||
-		(parsed as { version?: unknown }).version !== 1
-	) {
+	if (!isPlainRecord(parsed) || parsed.version !== 1) {
 		return null;
 	}
-	const source = parsed as Record<string, unknown>;
+	const source = parsed;
 	const legacyIssueSignatureDraft = loadDocumentIssueSignatureDraft();
 	return {
 		version: 1,
@@ -500,8 +498,9 @@ export function persistUiPreferences(
 			JSON.stringify(preferences),
 		);
 		return preferences;
-	} catch {
+	} catch (err: unknown) {
 		// Preferences are convenience only. Clinical drafts use separate guarded storage.
+		logger.warn("[preferenceHelpers] Failed to persist UI preferences:", err);
 		return null;
 	}
 }
@@ -513,8 +512,9 @@ export async function loadServerUiPreferences(
 		headers: denteAdminSecretRequestHeaders({}, adminSecret),
 	});
 	if (!response.ok) return null;
-	const payload = (await response.json()) as { preferences?: unknown };
-	return normalizeUiPreferencesPayload(payload.preferences) ?? null;
+	const payload: unknown = await response.json();
+	const rawPrefs = isPlainRecord(payload) ? payload.preferences : undefined;
+	return normalizeUiPreferencesPayload(rawPrefs) ?? null;
 }
 
 export async function saveServerUiPreferences(
@@ -545,12 +545,8 @@ export function parseOnboardingDismissalState(
 ): OnboardingDismissalState | null {
 	if (!raw) return null;
 	try {
-		const parsed = JSON.parse(raw) as {
-			dismissed?: unknown;
-			savedAt?: unknown;
-			draftMode?: unknown;
-			version?: unknown;
-		};
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed)) return null;
 		if (parsed.version !== 1 || typeof parsed.dismissed !== "boolean")
 			return null;
 		return {
@@ -559,7 +555,8 @@ export function parseOnboardingDismissalState(
 			draftMode:
 				typeof parsed.draftMode === "boolean" ? parsed.draftMode : false,
 		};
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[preferenceHelpers] Failed to parse onboarding dismissal state:", err);
 		return null;
 	}
 }
@@ -578,7 +575,8 @@ export function loadOnboardingDismissalState(
 		}
 		const unscopedVal = safeLocalStorageGetItem(onboardingStorageKey);
 		return parseOnboardingDismissalState(unscopedVal);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[preferenceHelpers] Failed to read onboarding dismissal state:", err);
 		return null;
 	}
 }
@@ -631,8 +629,9 @@ export function saveOnboardingDismissed(
 			onboardingLocalKey(organizationId),
 			JSON.stringify({ version: 1, ...state }),
 		);
-	} catch {
+	} catch (err: unknown) {
 		// Onboarding state is convenience only; real clinic settings are saved server-side.
+		logger.warn("[preferenceHelpers] Failed to persist onboarding dismissal:", err);
 	}
 	return state;
 }

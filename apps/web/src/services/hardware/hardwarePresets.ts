@@ -444,6 +444,15 @@ export function createDefaultDeviceConfig(preset: HardwarePreset, index = 1): Ha
 	};
 }
 
+function isHardwareDeviceConfig(value: unknown): value is HardwareDeviceConfig {
+	if (typeof value !== "object" || value === null) return false;
+	return (
+		typeof Reflect.get(value, "id") === "string" &&
+		typeof Reflect.get(value, "presetId") === "string" &&
+		typeof Reflect.get(value, "hotFolderPath") === "string"
+	);
+}
+
 /**
  * Loads hardware devices from localStorage or generates standard starter list.
  */
@@ -454,26 +463,37 @@ export function loadHardwareConfigs(): HardwareDeviceConfig[] {
 	try {
 		const raw = localStorage.getItem(HARDWARE_STORAGE_KEY);
 		if (raw) {
-			const parsed = JSON.parse(raw) as HardwareDeviceConfig[];
-			if (Array.isArray(parsed) && parsed.length > 0) {
-				return parsed;
+			const parsed: unknown = JSON.parse(raw);
+			if (Array.isArray(parsed)) {
+				const validConfigs = parsed.filter(isHardwareDeviceConfig);
+				if (validConfigs.length > 0) {
+					return validConfigs;
+				}
 			}
 		}
-	} catch {
-		// Ignore corrupted JSON and return defaults
+	} catch (err) {
+		logger.warn("[HardwareStudio] Failed to parse saved hardware configs, resetting to defaults:", err);
 	}
 	const defaults = getInitialDefaultHardwareConfigs();
 	saveHardwareConfigs(defaults);
 	return defaults;
 }
 
+function getRequiredPresetById(id: string): HardwarePreset {
+	const preset = getHardwarePresetById(id);
+	if (!preset) {
+		throw new Error(`Required hardware preset not found: ${id}`);
+	}
+	return preset;
+}
+
 /**
  * Default starter configurations: 1 Vatech visiograph, 1 Network MFU, 1 Photo protocol SD-card.
  */
 export function getInitialDefaultHardwareConfigs(): HardwareDeviceConfig[] {
-	const vatech = getHardwarePresetById("vatech_ezdent")!;
-	const mfu = getHardwarePresetById("network_mfu")!;
-	const photo = getHardwarePresetById("sd_card_photo")!;
+	const vatech = getRequiredPresetById("vatech_ezdent");
+	const mfu = getRequiredPresetById("network_mfu");
+	const photo = getRequiredPresetById("sd_card_photo");
 
 	return [
 		createDefaultDeviceConfig(vatech, 1),
@@ -605,19 +625,18 @@ export async function testHardwareConnection(
 		const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
 
 		if (resp.ok) {
-			const data = (await resp.json()) as {
-				success?: boolean;
-				connected?: boolean;
-				isDetected?: boolean;
-				statusMessage?: string;
-				details?: string;
-			};
+			const rawJson: unknown = await resp.json();
+			const parsed = typeof rawJson === "object" && rawJson !== null ? rawJson : {};
+			const connected = Reflect.get(parsed, "connected") === true;
+			const isDetected = Reflect.get(parsed, "isDetected") === true;
+			const rawStatusMsg = Reflect.get(parsed, "statusMessage");
+			const statusMessage = typeof rawStatusMsg === "string" ? rawStatusMsg : undefined;
 
-			if (data.connected || data.isDetected) {
+			if (connected || isDetected) {
 				return {
 					success: true,
 					status: "ready",
-					statusMessage: data.statusMessage || `Готов к снимкам (${latencyMs} мс, папка подтверждена)`,
+					statusMessage: statusMessage || `Готов к снимкам (${latencyMs} мс, папка подтверждена)`,
 					latencyMs,
 					folderAccessible: true,
 					details: {
@@ -632,7 +651,7 @@ export async function testHardwareConnection(
 			return {
 				success: false,
 				status: "not_found",
-				statusMessage: data.statusMessage || `Каталог не найден на сервере: «${trimmed}»`,
+				statusMessage: statusMessage || `Каталог не найден на сервере: «${trimmed}»`,
 				latencyMs,
 				folderAccessible: false,
 				details: {
@@ -643,8 +662,8 @@ export async function testHardwareConnection(
 				},
 			};
 		}
-	} catch {
-		// Network timeout or offline fallback
+	} catch (err) {
+		logger.debug("[HardwareStudio] Sensor status gateway unreachable, checking path syntax:", err);
 	}
 
 	// Offline or syntax fallback
@@ -682,6 +701,9 @@ export async function testHardwareConnection(
 	};
 }
 
+const DEMO_SIMULATED_SCAN_PREVIEW_URI =
+	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90' viewBox='0 0 120 90'%3E%3Crect width='120' height='90' fill='%230f172a'/%3E%3Ctext x='60' y='48' fill='%2394a3b8' font-size='10' text-anchor='middle'%3EDEMO X-RAY%3C/text%3E%3C/svg%3E";
+
 /**
  * Dispatches test simulated scan for the device to verify EMR connection end-to-end.
  * Strictly isolated behind isDemoShowcaseMode() to prevent Potemkin village in production.
@@ -691,8 +713,7 @@ export function dispatchSimulatedScanForDevice(config: HardwareDeviceConfig, for
 	modality: string;
 	sampleUri: string;
 } | null {
-	const isTestEnv = typeof process !== "undefined" && (process.env.NODE_ENV === "test" || Boolean(process.env.VITEST));
-	if (!force && !isDemoShowcaseMode() && !isTestEnv) {
+	if (!force && !isDemoShowcaseMode()) {
 		return null;
 	}
 
@@ -706,11 +727,12 @@ export function dispatchSimulatedScanForDevice(config: HardwareDeviceConfig, for
 		patientName: "Тестовый Пациент (Проверка связи)",
 		toothCode: "16",
 		fileSize: 1024 * 768,
+		thumbnailDataUri: DEMO_SIMULATED_SCAN_PREVIEW_URI,
 	});
 
 	return {
 		fileName: sampleFileName,
 		modality: sampleEvent.modality,
-		sampleUri: sampleEvent.thumbnailDataUri || "",
+		sampleUri: sampleEvent.thumbnailDataUri || DEMO_SIMULATED_SCAN_PREVIEW_URI,
 	};
 }

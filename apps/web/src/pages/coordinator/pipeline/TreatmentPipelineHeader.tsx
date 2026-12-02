@@ -1,5 +1,7 @@
 import * as React from "react";
 import { Columns, Layers, List, Plus, RefreshCw, ShieldAlert } from "lucide-react";
+import { DenteButton } from "../../../components/ui/DenteButton";
+import { DenteSegmented } from "../../../components/ui/DenteSegmented";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { useAppStore } from "../../../store/appStore";
 import type { PipelineViewMode } from "./types";
@@ -50,90 +52,84 @@ export const TreatmentPipelineHeader: React.FC<TreatmentPipelineHeaderProps> = (
 			<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 				{/* Drop-out prevention button: hidden on mobile when 0 risks (VAP-R1-0066) */}
 				{(!isMobile || dropoutRiskCount > 0) && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							if (!isRunningDropout) onRunDropoutPrevention();
 						}}
-						className={`h-11 md:h-9 min-h-[44px] md:min-h-[36px] px-3 sm:px-3.5 rounded-lg border text-sm font-medium transition inline-flex items-center gap-2 shrink-0 cursor-pointer ${
+						className={
 							dropoutRiskCount > 0
 								? "bg-[var(--warning-soft)] text-[var(--warning-ink)] border-[var(--warning-line)]"
-								: "bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]"
-						}`}
+								: ""
+						}
 						aria-label="Анти-отвал (14–21д)"
 						title="Проверить зависшие планы (>14 дней без записи) и создать задачи на звонок куратора"
 						data-testid="pipeline-dropout-prevention-btn"
+						leftIcon={<ShieldAlert className={`w-4 h-4 shrink-0 ${isRunningDropout ? "animate-spin" : ""}`} />}
 					>
-						<ShieldAlert className={`w-4 h-4 shrink-0 ${isRunningDropout ? "animate-spin" : ""}`} />
 						{!isCompactScreen && <span>Анти-отвал (14–21д)</span>}
 						{dropoutRiskCount > 0 && (
 							<span className="px-1.5 py-0.5 rounded-full text-xs font-mono bg-[var(--warning)] text-white font-medium leading-none tabular-nums">
 								{dropoutRiskCount}
 							</span>
 						)}
-					</button>
+					</DenteButton>
 				)}
 
 				{/* Mandate 8am: Single Primary CTA in desktop header (mobile uses Thumb Zone bar) */}
 				{!isMobile && (
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="md"
+						className="primary-button"
 						onClick={() => useAppStore.getState().setCurrentView("patients")}
-						className="primary-button bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] h-9 min-h-[36px] px-3.5 rounded-lg text-sm font-medium transition inline-flex items-center gap-2 shadow-sm shrink-0 cursor-pointer"
 						title="Перейти к пациентам для составления нового плана"
 						data-testid="pipeline-new-plan-btn"
+						leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 					>
-						<Plus className="w-4 h-4 shrink-0" />
-						<span>Новый план</span>
-					</button>
+						Новый план
+					</DenteButton>
 				)}
 
-				{/* Desktop View Mode Switcher (Apple Segmented Control, unified rounded-lg / h-9) */}
-				<div className="hidden md:flex items-center gap-1 p-1 h-9 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] shadow-xs">
-					<button
-						type="button"
-						onClick={() => onViewModeChange("horizontal")}
-						className={`h-7 px-3 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-							viewMode === "horizontal"
-								? "bg-[var(--paper)] text-[var(--ink)] font-medium shadow-xs"
-								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						title="Горизонтальный режим дорожек (просторные карточки)"
-						data-testid="pipeline-view-mode-horizontal"
-					>
-						<List className="w-3.5 h-3.5 shrink-0" />
-						<span>Горизонтальный</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => onViewModeChange("kanban")}
-						className={`h-7 px-3 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-							viewMode === "kanban"
-								? "bg-[var(--paper)] text-[var(--ink)] font-medium shadow-xs"
-								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						title="Режим колонок (Канбан)"
-						data-testid="pipeline-view-mode-kanban"
-					>
-						<Columns className="w-3.5 h-3.5 shrink-0" />
-						<span>Колонки</span>
-					</button>
+				{/* Desktop View Mode Switcher */}
+				<div className="hidden md:flex">
+					<DenteSegmented
+						ariaLabel="Режим отображения воронки"
+						size="sm"
+						value={viewMode}
+						onChange={onViewModeChange}
+						options={[
+							{
+								value: "horizontal",
+								label: "Горизонтальный",
+								icon: <List className="w-3.5 h-3.5 shrink-0" />,
+								testId: "pipeline-view-mode-horizontal",
+							},
+							{
+								value: "kanban",
+								label: "Колонки",
+								icon: <Columns className="w-3.5 h-3.5 shrink-0" />,
+								testId: "pipeline-view-mode-kanban",
+							},
+						]}
+					/>
 				</div>
 
-				{/* Refresh Button (compact icon on mobile, h-9 rounded-lg with label on desktop) */}
-				<button
-					type="button"
+				{/* Refresh Button */}
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={() => {
 						if (!isLoading) onRefresh();
 					}}
 					aria-label="Обновить воронку"
 					title="Обновить воронку"
-					className="flex h-11 w-11 md:w-auto md:h-9 min-h-[44px] md:min-h-[36px] md:px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-medium transition items-center justify-center gap-1.5 shadow-xs cursor-pointer shrink-0"
 					data-testid="pipeline-refresh-btn"
+					leftIcon={<RefreshCw className={`w-4 h-4 md:w-3.5 md:h-3.5 shrink-0 ${isLoading ? "animate-spin" : ""}`} />}
 				>
-					<RefreshCw className={`w-4 h-4 md:w-3.5 md:h-3.5 shrink-0 ${isLoading ? "animate-spin" : ""}`} />
-					{!isMobile && <span>Обновить</span>}
-				</button>
+					{!isMobile ? "Обновить" : null}
+				</DenteButton>
 			</div>
 		</div>
 	);

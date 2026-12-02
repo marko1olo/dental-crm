@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { DicomArchiveUploader } from "../../components/dicom/DicomArchiveUploader";
 import { NativeTomographyLaunchBar } from "./NativeTomographyLaunchBar";
 import type { ImagingStudy } from "./imagingViewTypes";
@@ -52,26 +53,26 @@ export function ImagingCbctActiveCard({
 					</div>
 
 					<div className="flex items-center gap-2 shrink-0">
-						<button
-							type="button"
+						<DenteButton
+							variant="primary"
+							size="md"
 							data-testid="btn-open-cbct-studio"
 							onClick={onOpenCbctStudio}
-							className="primary-button h-9 min-h-[36px] px-3.5 text-xs font-bold rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-strong)] active:scale-95 transition-all shadow-xs inline-flex items-center gap-2 cursor-pointer"
 							title="Открыть встроенную 3D студию имплантации и панорамы"
+							leftIcon={<Sparkles size={15} className="shrink-0" />}
 						>
-							<Sparkles size={15} className="shrink-0" />
-							<span>3D Студия DENTE</span>
-						</button>
-						<button
-							type="button"
+							3D Студия DENTE
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="md"
 							data-testid="btn-load-dicomweb-pacs"
 							onClick={onLoadFromDicomweb}
-							className="secondary-button h-9 min-h-[36px] px-3 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
 							title="Запросить срезы из локального архива DICOM PACS"
+							leftIcon={<RefreshCw size={14} className={`shrink-0 ${isDicomwebLoading ? "animate-spin" : ""}`} />}
 						>
-							<RefreshCw size={14} className={`shrink-0 ${isDicomwebLoading ? "animate-spin" : ""}`} />
-							<span>{isDicomwebLoading ? (dicomwebLoadProgress ?? "Загрузка...") : "PACS архив"}</span>
-						</button>
+							{isDicomwebLoading ? (dicomwebLoadProgress ?? "Загрузка...") : "PACS архив"}
+						</DenteButton>
 					</div>
 				</div>
 

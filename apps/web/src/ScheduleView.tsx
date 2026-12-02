@@ -34,7 +34,7 @@ export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
 
   return (
     <div
-      className={`panel schedule-panel ${ctrl.isMobile ? "schedule-mobile-panel" : ""}`}
+      className={`schedule-panel border-0 bg-transparent p-0 shadow-none ${ctrl.isMobile ? "schedule-mobile-panel" : ""}`}
       id="schedule"
       data-testid="schedule-view"
     >

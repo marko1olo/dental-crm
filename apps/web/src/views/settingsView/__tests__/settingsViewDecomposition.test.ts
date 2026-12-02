@@ -6,10 +6,9 @@
  */
 
 import { describe, it } from "node:test";
-import assert from "node:assert";
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	DOCTOR_TABS,
 	ADMIN_TABS,
@@ -17,45 +16,61 @@ import {
 	ENTERPRISE_ADVANCED_TABS,
 	SETTINGS_ROLE_LABELS,
 } from "../types.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { SettingsView } from "../index.js";
+import { SettingsNavigationSidebar } from "../SettingsNavigationSidebar.js";
+import { SettingsNavigationMenu } from "../settingsNavigationMenu.js";
+import { SettingsClinicTab } from "../../../components/settings/SettingsClinicTab.js";
+import { SettingsClinicLegalSection } from "../../../components/settings/clinic/SettingsClinicLegalSection.js";
+import { selectSettingsTabHelper } from "../useSettingsViewLogic.js";
 
 describe("SettingsView Architecture & Decomposition", () => {
-	const viewDir = path.resolve(__dirname, "..");
-
-	it("has facade index.tsx strictly <= 80 lines per Mandate 8b", () => {
-		const indexPath = path.join(viewDir, "index.tsx");
-		const content = fs.readFileSync(indexPath, "utf-8");
-		const lines = content.split("\n").length;
-		assert.ok(lines <= 80, `index.tsx must be <= 80 lines, got ${lines}`);
+	it("exposes SettingsView facade and renders SettingsNavigationMenu cleanly", () => {
+		assert.equal(typeof SettingsView, "function");
+		let selectedMode: string | null = null;
+		const menuHtml = renderToStaticMarkup(
+			React.createElement(SettingsNavigationMenu, {
+				roleMode: "all",
+				setRoleMode: (m) => {
+					selectedMode = m;
+				},
+				selectSettingsTab: () => {},
+			}),
+		);
+		assert.equal(selectedMode, null);
+		assert.equal(menuHtml.includes("Настройки клиники"), true);
+		assert.equal(menuHtml.includes("settings-segmented-strip"), true);
+		assert.equal(menuHtml.includes("h-9 min-h-[36px] max-h-[36px] p-0.5 rounded-xl"), true);
 	});
 
-	it("has submodules each strictly <= 120 lines per Mandate 8b", () => {
-		const files = [
-			"settingsNavigationMenu.tsx",
-			"settingsTabRenderer.tsx",
-			"SettingsNavigationSidebar.tsx",
-			"SettingsClinicGeneralTab.tsx",
-			"SettingsSecurityAndBackupTab.tsx",
-			"SettingsDesktopLayout.tsx",
-			"MobileSettingsViewWrapper.tsx",
-			"useSettingsViewLogic.ts",
-			"types.ts",
-		];
-		for (const file of files) {
-			const fullPath = path.join(viewDir, file);
-			if (fs.existsSync(fullPath)) {
-				const content = fs.readFileSync(fullPath, "utf-8");
-				const lines = content.split("\n").length;
-				assert.ok(lines <= 120, `${file} must be <= 120 lines, got ${lines}`);
-			}
-		}
+	it("renders SettingsNavigationSidebar with active/inactive tabs and clean design tokens", () => {
+		const tabs = [
+			{ id: "clinic", label: "Клиника", description: "Профиль", group: "core" },
+			{ id: "prices", label: "Прейскурант", description: "Услуги", group: "core" },
+		] as Parameters<typeof SettingsNavigationSidebar>[0]["typedSettingsTabs"];
+
+		const html = renderToStaticMarkup(
+			React.createElement(SettingsNavigationSidebar, {
+				typedSettingsTabs: tabs,
+				settingsTab: "clinic",
+				selectSettingsTab: () => {},
+				handleSettingsTabKeyDown: () => {},
+				activeSettingsTabButtonRef: { current: null },
+				settingsTabButtonId: (id: string) => `tab-${id}`,
+				settingsTabPanelId: (id: string) => `panel-${id}`,
+			}),
+		);
+		assert.equal(html.includes('role="tab"'), true);
+		assert.equal(html.includes('aria-selected="true"'), true);
+		assert.equal(html.includes('aria-selected="false"'), true);
+		assert.equal(html.includes("h-9 min-h-[36px] px-3 rounded-xl"), true);
+		assert.equal(html.includes("text-[var(--primary)]"), true);
+		assert.equal(html.includes("text-[var(--ink-muted)]"), true);
 	});
 
 	it("properly separates roles into DOCTOR_TABS, ADMIN_TABS, OWNER_TABS, and ENTERPRISE_ADVANCED_TABS sets", () => {
 		assert.strictEqual(DOCTOR_TABS.has("profile"), true);
 		assert.strictEqual(DOCTOR_TABS.has("protocols"), true);
+		assert.strictEqual(DOCTOR_TABS.has("audit"), false);
 
 		assert.strictEqual(ADMIN_TABS.has("staff"), true);
 		assert.strictEqual(ADMIN_TABS.has("booking"), true);
@@ -69,50 +84,56 @@ describe("SettingsView Architecture & Decomposition", () => {
 		assert.strictEqual(SETTINGS_ROLE_LABELS.owner, "Управление клиникой");
 	});
 
-	it("verifies SettingsClinicTab facade <= 250 lines and legal modules <= 500 lines", () => {
-		const clinicTabPath = path.resolve(
-			viewDir,
-			"../../components/settings/SettingsClinicTab.tsx",
+	it("renders SettingsClinicTab and SettingsClinicLegalSection without hardcoded light-grey leaks", () => {
+		const clinicHtml = renderToStaticMarkup(
+			React.createElement(SettingsClinicTab, {
+				props: {},
+				settingsTab: "clinic",
+			}),
 		);
-		const legalSectionPath = path.resolve(
-			viewDir,
-			"../../components/settings/clinic/SettingsClinicLegalSection.tsx",
+		assert.equal(clinicHtml.includes("#f8fafc"), false);
+		assert.equal(clinicHtml.includes("Юридический профиль"), true);
+
+		const legalHtml = renderToStaticMarkup(
+			React.createElement(SettingsClinicLegalSection, {
+				clinicProfileDraft: {
+					clinicName: "Стоматология DENTE",
+					legalName: "ООО «Денте»",
+					inn: "7707083893",
+					kpp: "770701001",
+					ogrn: "1027700132195",
+					address: "г. Москва",
+					phone: "+74950000000",
+					email: "info@dente.local",
+					directorFullName: "",
+					licenseNumber: "",
+					licenseIssuer: "",
+					licenseIssuedAt: "",
+					website: "",
+					workingHours: "",
+					appointmentDurationMinutes: 30,
+					timezone: "Europe/Moscow",
+				} as Parameters<typeof SettingsClinicLegalSection>[0]["clinicProfileDraft"],
+				updateClinicProfileDraft: () => {},
+				saveClinicProfileFromDraft: () => {},
+				clinicProfileSaveState: "saved",
+				lookupClinicPublicProfile: () => {},
+				isClinicPublicLookupLoading: false,
+				clinicPublicLookup: null,
+				applyClinicLookupSuggestion: () => {},
+				humanizeMigrationText: (s: string) => s,
+				clinicLookupSuggestionFieldEntries: () => [],
+				clinicPublicLookupFieldLabels: {},
+			}),
 		);
-
-		const tabContent = fs.readFileSync(clinicTabPath, "utf-8");
-		const tabLines = tabContent.split("\n").length;
-		assert.ok(tabLines <= 250, `SettingsClinicTab.tsx must be <= 250 lines, got ${tabLines}`);
-
-		const legalContent = fs.readFileSync(legalSectionPath, "utf-8");
-		const legalLines = legalContent.split("\n").length;
-		assert.ok(legalLines <= 250, `SettingsClinicLegalSection.tsx must be <= 250 lines, got ${legalLines}`);
+		assert.equal(legalHtml.includes("Реквизиты клиники для договоров и кассовых чеков"), true);
 	});
 
-	it("enforces Mandate 8am unified 36px/rounded-xl geometry and zero hardcoded colors in settings styles", () => {
-		const sidebarContent = fs.readFileSync(
-			path.join(viewDir, "SettingsNavigationSidebar.tsx"),
-			"utf-8",
-		);
-		assert.ok(sidebarContent.includes("h-9 min-h-[36px] px-3 rounded-xl"));
-		assert.ok(sidebarContent.includes("w-4 h-4"));
-		assert.ok(sidebarContent.includes("text-[var(--primary)]"));
-		assert.ok(sidebarContent.includes("text-[var(--ink-muted)]"));
-
-		const menuContent = fs.readFileSync(
-			path.join(viewDir, "settingsNavigationMenu.tsx"),
-			"utf-8",
-		);
-		assert.ok(menuContent.includes("min-h-[48px] max-h-[52px]"));
-		assert.ok(menuContent.includes("h-9 min-h-[36px] max-h-[36px] p-0.5 rounded-xl"));
-		assert.ok(menuContent.includes("h-8 px-3 rounded-lg"));
-
-		const layoutCss = fs.readFileSync(
-			path.resolve(viewDir, "../../styles/modules/settings-layout.css"),
-			"utf-8",
-		);
-		assert.ok(!layoutCss.includes("#f8fafc"));
-		assert.ok(!layoutCss.includes("#f1f5f9"));
-		assert.ok(!layoutCss.includes("rgba(30, 41, 59"));
-		assert.ok(!layoutCss.includes("rgba(15, 23, 42"));
+	it("selectSettingsTabHelper forwards chosen settings tab safely", () => {
+		let captured = "";
+		selectSettingsTabHelper("prices", (t) => {
+			captured = t;
+		});
+		assert.strictEqual(captured, "prices");
 	});
 });

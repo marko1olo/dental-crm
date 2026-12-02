@@ -7,6 +7,7 @@
 
 import React from "react";
 import { ChevronDown, Stethoscope, Armchair } from "lucide-react";
+import { DenteButton } from "../../components/ui/index.js";
 import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import { BranchSelector } from "./BranchSelector";
 import {
@@ -32,7 +33,7 @@ export function WorkspaceTopBarStatusAndSearch({
 
 			{/* Название клиники и дата */}
 			<div className="topbar-clinic hidden sm:flex flex-1 sm:flex-initial min-w-0 sm:max-w-[360px] lg:max-w-[480px] flex-col justify-center leading-tight">
-				<p className="eyebrow truncate leading-none text-[10px] m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
+				<p className="eyebrow truncate leading-none text-xs m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
 					{formattedDate.replace(" г.", "").replace(",", " ·")}
 				</p>
 				<h1
@@ -74,8 +75,11 @@ export function WorkspaceTopBarStatusAndSearch({
 				</summary>
 				<div className="role-switcher-options">
 					{availableRoles.map((role) => (
-						<button
-							className={`min-h-[44px] flex items-center px-3 py-2 text-left w-full ${selectedWorkspaceRole === role ? "active" : ""}`}
+						<DenteButton
+							variant="ghost"
+							size="md"
+							fullWidth
+							className={`min-h-[44px] flex items-center justify-start px-3 py-2 text-left ${selectedWorkspaceRole === role ? "active" : ""}`}
 							key={role}
 							type="button"
 							aria-pressed={selectedWorkspaceRole === role}
@@ -88,7 +92,7 @@ export function WorkspaceTopBarStatusAndSearch({
 							}}
 						>
 							{staffRoleLabels[role]}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</details>

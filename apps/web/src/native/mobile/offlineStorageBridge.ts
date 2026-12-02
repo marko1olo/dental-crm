@@ -9,6 +9,7 @@ import {
 	safeSessionStorageSetItem,
 	safeSessionStorageRemoveItem,
 } from "../../lib/safeLocalStorage";
+import { logger } from "../../utils/logger";
 import { getMobileNativeApi } from "./platform";
 
 /**
@@ -27,6 +28,7 @@ export async function saveSecureToken(
 		safeSessionStorageSetItem(`dente_sec_${key}`, value);
 		return { success: true };
 	} catch (err: unknown) {
+		logger.warn("[offlineStorageBridge] Session storage write failed:", err);
 		const msg = err instanceof Error ? err.message : "Session storage unavailable";
 		return { success: false, error: msg };
 	}
@@ -83,6 +85,7 @@ export async function printMobileThermalBinary(
 				...(res.error ? { error: res.error } : {}),
 			};
 		} catch (err) {
+			logger.warn("[offlineStorageBridge] Android native thermal print failed:", err);
 			return {
 				success: false,
 				method: "mobile_native",
@@ -106,8 +109,8 @@ export async function printMobileThermalBinary(
 				});
 				return { success: true, method: "bluetooth_le" };
 			}
-		} catch {
-			// Fall through
+		} catch (bleErr: unknown) {
+			logger.warn("[offlineStorageBridge] Bluetooth LE thermal print failed:", bleErr);
 		}
 	}
 

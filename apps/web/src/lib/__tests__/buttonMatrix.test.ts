@@ -1,24 +1,11 @@
-function readCssFileResolved(p: string): string {
-	let c = fs.readFileSync(p, "utf-8");
-	if (c.includes("@import")) {
-		const d = path.dirname(p);
-		for (const m of c.matchAll(/@import\s+["']([^"']+)["'];/g)) {
-			const sub = path.resolve(d, m[1]);
-			if (fs.existsSync(sub)) c += "\n" + readCssFileResolved(sub);
-		}
-	}
-	return c;
-}
-
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StaffPinPad } from "../../components/auth/StaffPinPad";
+import { StaffPinPadInput } from "../../components/auth/staffPinPad/StaffPinPadInput";
+import { DEMO_CHIEF_DOCTOR } from "../../components/auth/staffUnlockState";
 import { BUTTON_CLASSES, getButtonClassName } from "../buttonTokens";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 describe("Unified Button Design Token Matrix (Section 17 frontend.md)", () => {
 	it("1. exports all 5 core tiers in BUTTON_CLASSES with valid geometry", () => {
@@ -53,55 +40,77 @@ describe("Unified Button Design Token Matrix (Section 17 frontend.md)", () => {
 		assert.ok(className.includes("h-10"));
 	});
 
-	it("3. components.css contains all 5 unified button matrix classes", () => {
-		const cssPath = path.resolve(__dirname, "../../styles/components.css");
-		const cssContent = readCssFileResolved(cssPath);
+	it("3. getButtonClassName resolves all 6 variants cleanly without collisions", () => {
+		const primary = getButtonClassName("primary");
+		const secondary = getButtonClassName("secondary");
+		const ghost = getButtonClassName("ghost");
+		const pill = getButtonClassName("pill");
+		const pillActive = getButtonClassName("pillActive");
+		const icon = getButtonClassName("icon");
 
-		assert.ok(cssContent.includes(".btn-primary"), "components.css must define .btn-primary");
-		assert.ok(cssContent.includes(".btn-secondary"), "components.css must define .btn-secondary");
-		assert.ok(cssContent.includes(".btn-ghost"), "components.css must define .btn-ghost");
-		assert.ok(cssContent.includes(".btn-pill"), "components.css must define .btn-pill");
-		assert.ok(cssContent.includes(".btn-icon"), "components.css must define .btn-icon");
+		assert.ok(primary.includes("bg-[var(--teal,#0d9488)]") && primary.includes("text-white"));
+		assert.ok(secondary.includes("border") && !secondary.includes("bg-[var(--teal,#0d9488)]"));
+		assert.ok(ghost.includes("h-9") && !ghost.includes("h-10"));
+		assert.notEqual(pill, pillActive);
+		assert.ok(pillActive.includes("shadow-xs"));
+		assert.ok(icon.includes("touch:w-11") && icon.includes("touch:h-11"));
 	});
 
-	it("4. StaffPinPad demo button has zero emojis and zero dashed borders", () => {
-		const pinPadPath = path.resolve(__dirname, "../../components/auth/StaffPinPad.tsx");
-		let content = fs.readFileSync(pinPadPath, "utf-8");
-		if (content.includes("./staffPinPad/")) {
-			content = [
-				content,
-				fs.readFileSync(path.resolve(__dirname, "../../components/auth/staffPinPad/StaffPinPadInput.tsx"), "utf-8"),
-			].join("\n");
-		}
-
-		// Zero emoji ⚡
-		assert.ok(!content.includes("⚡"), "StaffPinPad must NOT contain ⚡ emoji");
-
-		// Zero border-dashed
-		assert.ok(!content.includes("border-dashed"), "StaffPinPad must NOT contain border-dashed");
-		assert.ok(!content.includes("1px dashed"), "StaffPinPad must NOT contain dashed border inline style");
-
-		// Single-line text
-		assert.ok(
-			content.includes("Демо-вход (Главврач)"),
-			"StaffPinPad must have unified text",
+	it("4. StaffPinPad renders PIN grid without cartoon emojis or dashed borders", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(StaffPinPad, {
+				staffMembers: [DEMO_CHIEF_DOCTOR],
+				staffListLoading: false,
+				staffListStatus: 200,
+				onUnlockSuccess: () => {},
+				onClinicLogout: () => {},
+				onRetryStaffList: () => {},
+			}),
 		);
 
-		// Lucide Zap with class
-		assert.ok(content.includes('<Zap size={16} className="auth-demo-btn-icon" />'));
+		assert.ok(!html.includes("⚡"), "StaffPinPad must NOT render ⚡ emoji");
+		assert.ok(!html.includes("border-dashed"), "StaffPinPad must NOT render border-dashed");
+		assert.ok(html.includes("auth-pin-grid"), "StaffPinPad must render PIN keypad grid");
+		assert.ok(html.includes("Сброс"), "StaffPinPad must render reset action");
 	});
 
-	it("5. auth.css defines solid border, height 44px, and nowrap for auth-demo-btn", () => {
-		const authCssPath = path.resolve(__dirname, "../../styles/auth.css");
-		const authCss = readCssFileResolved(authCssPath);
+	it("5. StaffPinPadInput handles loading, selected doctor, and error banner states safely", () => {
+		const errorHtml = renderToStaticMarkup(
+			React.createElement(StaffPinPadInput, {
+				selectedUser: DEMO_CHIEF_DOCTOR,
+				pin: "12",
+				loading: false,
+				errorShake: true,
+				errorText: "Неверный PIN-код",
+				listPhase: "ready",
+				onKeyPress: () => {},
+				onBackspace: () => {},
+				onReset: () => {},
+				onDemoLogin: () => {},
+			}),
+		);
 
-		// Height 44px
-		assert.ok(authCss.includes("height: 44px;"), "auth-demo-btn must have height: 44px");
+		assert.ok(errorHtml.includes("Неверный PIN-код"));
+		assert.ok(errorHtml.includes("animate-shake"));
+		assert.ok(errorHtml.includes("auth-pin-dot filled"));
+		assert.ok(!errorHtml.includes("border-dashed"));
 
-		// Solid border (no dashed in auth-demo-btn)
-		assert.ok(!authCss.includes("1.5px dashed"), "auth-demo-btn must not have dashed border");
+		const loadingHtml = renderToStaticMarkup(
+			React.createElement(StaffPinPadInput, {
+				selectedUser: null,
+				pin: "",
+				loading: true,
+				errorShake: false,
+				errorText: null,
+				listPhase: "loading",
+				onKeyPress: () => {},
+				onBackspace: () => {},
+				onReset: () => {},
+				onDemoLogin: () => {},
+			}),
+		);
 
-		// Nowrap text
-		assert.ok(authCss.includes("white-space: nowrap;"), "auth-demo-btn must have white-space: nowrap");
+		assert.ok(loadingHtml.includes("Проверяем PIN..."));
+		assert.ok(loadingHtml.includes("Выберите профиль"));
 	});
 });

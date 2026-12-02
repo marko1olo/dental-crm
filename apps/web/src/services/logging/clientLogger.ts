@@ -49,7 +49,9 @@ class ClientLoggerService {
 	constructor() {
 		registerTelemetryLoggerBridge(this);
 		if (typeof window !== "undefined" && typeof window.document !== "undefined") {
-			this.loadOfflineAuditBuffer();
+			queueMicrotask(() => {
+				this.loadOfflineAuditBuffer();
+			});
 			this.installFetchInterceptor();
 			this.installGlobalErrorListeners();
 			this.installNetworkStatusListeners();

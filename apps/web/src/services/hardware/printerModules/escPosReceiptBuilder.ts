@@ -52,7 +52,7 @@ export function buildEscPosQrCodeCommandBuffer(payload: string): Uint8Array {
 	// 4. Function 180: Store QR Data in Symbol Storage Area
 	bytes.push(0x1d, 0x28, 0x6b, pL, pH, 0x31, 0x50, 0x30);
 	for (let i = 0; i < qrData.length; i++) {
-		bytes.push(qrData[i]!);
+		bytes.push(qrData[i] ?? 0);
 	}
 
 	// 5. Function 181: Print the QR Symbol
@@ -79,7 +79,7 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 
 	const appendBytes = (arr: number[] | Uint8Array) => {
 		for (let i = 0; i < arr.length; i++) {
-			buffer.push(arr[i]!);
+			buffer.push(arr[i] ?? 0);
 		}
 	};
 
@@ -174,10 +174,11 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 
 	// 7. Fiscal details & 2D QR Code
 	const fnSerial = "9960440302145896";
-	const fiscalDocNum =
+	const randomDocWord =
 		typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function"
-			? String(10000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 90000))
-			: String(Date.now() % 100000);
+			? (crypto.getRandomValues(new Uint32Array(1))[0] ?? Date.now())
+			: Date.now();
+	const fiscalDocNum = String(10000 + (randomDocWord % 90000));
 	const fiscalSign = KktLanPrinterService.computeFiscalSign(
 		fnSerial,
 		fiscalDocNum,
@@ -226,10 +227,11 @@ export function generatePrintableReceiptDocumentHtml(
 	const dateFormatted = `${now.toLocaleDateString("ru-RU")} ${now.toLocaleTimeString("ru-RU")}`;
 	const isReturn = payload.operationType === "income_return";
 	const fnSerial = "9960440302145896";
-	const fiscalDocNum =
+	const randomHtmlDocWord =
 		typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function"
-			? String(10000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 90000))
-			: String(Date.now() % 100000);
+			? (crypto.getRandomValues(new Uint32Array(1))[0] ?? Date.now())
+			: Date.now();
+	const fiscalDocNum = String(10000 + (randomHtmlDocWord % 90000));
 	const fiscalSign = KktLanPrinterService.computeFiscalSign(
 		fnSerial,
 		fiscalDocNum,

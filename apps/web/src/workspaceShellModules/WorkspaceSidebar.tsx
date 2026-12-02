@@ -1,6 +1,7 @@
 import type { StaffRole } from "@dental/shared";
 import { ChevronsLeft, Stethoscope } from "lucide-react";
 import React, { useMemo } from "react";
+import { DenteButton } from "../components/ui/index.js";
 import { ClinicControlPill } from "../components/headerModules/headerStatus/ClinicControlPill";
 import { ThemeQuickAccessWidget } from "../components/workspace/ThemeQuickAccessWidget";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
@@ -83,16 +84,17 @@ export function WorkspaceSidebar({
 			<div className="sidebar-footer max-w-full shrink-0 mt-auto flex flex-col gap-1.5 pt-2 pb-1 border-t border-[var(--line)]">
 				<div className={`sidebar-footer-tier sidebar-footer-tier--top w-full ${collapsed ? "flex flex-col items-center justify-center gap-1.5" : "flex items-center justify-between gap-1"}`}>
 					<ThemeQuickAccessWidget variant="footer" collapsed={collapsed} />
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						className="icon-button sidebar-collapse-button"
 						type="button"
 						aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
 						title={collapsed ? "Развернуть меню" : "Свернуть меню"}
 						aria-pressed={collapsed}
 						onClick={onToggleCollapsed}
-					>
-						<ChevronsLeft aria-hidden="true" className={collapsed ? "rotate-180" : ""} />
-					</button>
+						leftIcon={<ChevronsLeft aria-hidden="true" className={collapsed ? "rotate-180" : ""} />}
+					/>
 				</div>
 				<div className="sidebar-footer-tier sidebar-footer-tier--bottom flex items-center justify-center w-full">
 					<ClinicControlPill onLockSession={onLockSession} className="sidebar-control-pill" collapsed={collapsed} />

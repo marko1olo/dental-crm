@@ -5,6 +5,7 @@
 
 import type React from "react";
 import { Lock, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import type { SettingsSecurityAndBackupTabProps } from "./types.js";
 
 export function SettingsSecurityAndBackupTab({
@@ -70,23 +71,23 @@ export function SettingsSecurityAndBackupTab({
 							защищенные настройки.
 						</p>
 					) : null}
-					<button
-						className="secondary-button"
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={unlockTelegramAdminSession}
 						disabled={!settingsProps.adminSecretReady}
-						style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+						leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<ShieldCheck aria-hidden="true" /> Разблокировать
-					</button>
-					<button
-						className="secondary-button"
-						type="button"
+						Разблокировать
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={lockTelegramAdminSession}
 						disabled={!telegramAdminSecretSession}
 					>
 						Забыть секрет
-					</button>
+					</DenteButton>
 				</div>
 				<p>
 					{telegramAdminSecretSession

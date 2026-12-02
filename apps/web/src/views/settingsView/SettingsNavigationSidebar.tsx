@@ -6,6 +6,7 @@
 import type React from "react";
 import type { KeyboardEvent } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { settingsTabGroups } from "../../AppConstants";
 import {
 	ENTERPRISE_ADVANCED_TABS,
@@ -26,14 +27,16 @@ export function SettingsNavigationSidebar({
 		const tabSelected = settingsTab === tab.id;
 		const Icon = SETTINGS_TAB_ICONS[tab.id] || SlidersHorizontal;
 		return (
-			<button
+			<DenteButton
 				aria-controls={settingsTabPanelId(tab.id)}
 				aria-selected={tabSelected}
-				className={`settings-catalogue-btn h-9 min-h-[36px] px-3 rounded-xl ${
+				variant="ghost"
+				size="md"
+				className={`settings-catalogue-btn h-9 min-h-[36px] px-3 rounded-xl justify-start w-full shrink-0 ${
 					tabSelected
-						? "active bg-[var(--paper-soft)] border-[var(--primary)] text-[var(--ink)] font-semibold"
-						: "bg-transparent border-transparent text-[var(--ink-muted)] hover:bg-[var(--paper-soft)] hover:border-[var(--line)] hover:text-[var(--ink)]"
-				} flex-shrink-0 whitespace-nowrap transition-all`}
+						? "active bg-[var(--paper-soft)] border border-[var(--primary)] text-[var(--ink)] font-semibold"
+						: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)] hover:text-[var(--ink)]"
+				}`}
 				id={settingsTabButtonId(tab.id)}
 				key={tab.id}
 				onClick={() => selectSettingsTab(tab.id)}
@@ -43,16 +46,17 @@ export function SettingsNavigationSidebar({
 				ref={tabSelected ? activeSettingsTabButtonRef : undefined}
 				role="tab"
 				tabIndex={tabSelected ? 0 : -1}
-				type="button"
+				leftIcon={
+					<Icon
+						size={16}
+						className={`w-4 h-4 shrink-0 transition-colors ${
+							tabSelected ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
+						}`}
+					/>
+				}
 			>
-				<Icon
-					size={16}
-					className={`w-4 h-4 shrink-0 transition-colors ${
-						tabSelected ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
-					}`}
-				/>
 				<span className="truncate">{tab.title}</span>
-			</button>
+			</DenteButton>
 		);
 	};
 

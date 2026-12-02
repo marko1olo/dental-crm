@@ -117,7 +117,7 @@ export function FinancePlanningOverview({
         ловит только нулевой вариант.
       */}
 			<section
-				className="finance-summary-grid bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] rounded-xl p-2 sm:p-3 mb-2 sm:mb-4"
+				className="finance-summary-grid text-[var(--ink)] mb-2 sm:mb-4"
 				aria-label="Финансовая сводка"
 				data-testid="finance-planning"
 			>
@@ -289,13 +289,13 @@ export function ServiceCatalogStrip({
 					</article>
 				))
 			) : (
-				<article className="finance-empty-state">
+				<article className="finance-empty-state col-span-full">
 					<ClipboardList aria-hidden="true" />
 					<p>
 						Каталог услуг пуст. Заполните прайс в настройках, чтобы план лечения
 						и оплаты не требовали ручных сумм.
 					</p>
-					<button className="secondary-button" type="button" onClick={onGoToPrices}>
+					<button className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg" type="button" onClick={onGoToPrices}>
 						Открыть прайс
 					</button>
 				</article>

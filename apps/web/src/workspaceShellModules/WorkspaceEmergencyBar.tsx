@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertCircle, ChevronRight, HeartPulse, ShieldCheck, X } from "lucide-react";
+import { DenteButton } from "../components/ui/index.js";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore";
 import type { WorkspaceEmergencyBarProps } from "./types";
 
@@ -53,26 +54,28 @@ export function WorkspaceEmergencyBar({
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0 ml-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenRescue}
-					className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--paper)] text-[var(--teal,#0d9488)] border border-[var(--line)] hover:bg-[var(--teal-soft)] transition-colors"
+					className="text-[var(--primary)]"
 					title="Открыть протокол экстренной помощи и аптечки Антишок"
+					leftIcon={<HeartPulse className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+					rightIcon={<ChevronRight className="w-3 h-3 opacity-60" aria-hidden="true" />}
 				>
-					<HeartPulse className="w-3 h-3 text-[var(--teal,#0d9488)]" aria-hidden="true" />
-					<span>Антишок / СМП</span>
-					<ChevronRight className="w-2.5 h-2.5 opacity-60" aria-hidden="true" />
-				</button>
+					Антишок и СМП
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={handleDismiss}
-					className="p-1 rounded text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-strong)] transition-colors"
 					aria-label="Скрыть оповещение"
 					title="Скрыть"
-				>
-					<X className="w-3 h-3" aria-hidden="true" />
-				</button>
+					leftIcon={<X className="w-3.5 h-3.5" aria-hidden="true" />}
+				/>
 			</div>
 		</aside>
 	);

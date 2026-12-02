@@ -13,6 +13,7 @@ import {
 	Check,
 } from "lucide-react";
 import { DentalCrown } from "../components/icons/DentalIcons";
+import { DenteButton } from "../components/ui/DenteButton";
 import { clientLogger } from "../services/logging/clientLogger";
 
 interface PublicWarrantyItem {
@@ -151,7 +152,7 @@ export function PublicWarrantyVerificationPage({
 					<div>
 						<h1 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-2 flex-wrap">
 							<span>ДЕНТЕ</span>
-							<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
+							<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
 								Официальный реестр гарантий
 							</span>
 						</h1>
@@ -180,13 +181,14 @@ export function PublicWarrantyVerificationPage({
 							aria-label="Номер гарантийного сертификата"
 						/>
 					</div>
-					<button
+					<DenteButton
 						type="submit"
-						aria-busy={isLoading}
-						className="min-h-[48px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer flex items-center gap-2 shrink-0"
+						variant="primary"
+						size="lg"
+						loading={isLoading}
 					>
-						{isLoading ? <Loader2 size={16} className="animate-spin" /> : "Проверить"}
-					</button>
+						Проверить
+					</DenteButton>
 				</form>
 			</section>
 

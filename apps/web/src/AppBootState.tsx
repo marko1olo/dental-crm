@@ -79,9 +79,24 @@ export function AppLoadingState({
 				boxSizing: "border-box",
 			}}
 		>
+			<p
+				className="boot-subtitle"
+				style={{
+					order: 2,
+					fontSize: "14px",
+					fontWeight: 500,
+					margin: 0,
+					color: "var(--muted, #94a3b8)",
+					maxWidth: "380px",
+					lineHeight: 1.4,
+				}}
+			>
+				{message || "Подготовка рабочего пространства"}
+			</p>
 			<div
 				className="boot-logo-box"
 				style={{
+					order: 0,
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
@@ -98,6 +113,7 @@ export function AppLoadingState({
 			<h1
 				className="boot-title"
 				style={{
+					order: 1,
 					fontSize: "1.75rem",
 					fontWeight: 800,
 					margin: 0,
@@ -107,19 +123,6 @@ export function AppLoadingState({
 			>
 				DENTE
 			</h1>
-			<p
-				className="boot-subtitle"
-				style={{
-					fontSize: "14px",
-					fontWeight: 500,
-					margin: 0,
-					color: "var(--muted, #94a3b8)",
-					maxWidth: "380px",
-					lineHeight: 1.4,
-				}}
-			>
-				{message || "Загрузка системы..."}
-			</p>
 
 			{/* Обычная кнопка повтора, если задана и таймер медленного ответа ещё не сработал */}
 			{onAction && !isSlowResponse ? (

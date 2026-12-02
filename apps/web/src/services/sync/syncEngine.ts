@@ -80,8 +80,8 @@ export class SyncEngine {
 				if (stored) {
 					this.lastSyncTimestampIso = stored;
 				}
-			} catch {
-				// ignore
+			} catch (err: unknown) {
+				logger.warn("[SyncEngine] Failed to read last sync timestamp:", err);
 			}
 		}
 		this.initAutoSync();
@@ -340,15 +340,17 @@ export class SyncEngine {
 						const invoicesList = Array.isArray(pullData.invoices) ? pullData.invoices : [];
 
 						let hydratedCount = 0;
+const isSyncRecord = (value: unknown): value is Record<string, unknown> =>
+							typeof value === "object" && value !== null && !Array.isArray(value);
+
 						const hydrateItems = async (
 							entityKind: string,
 							items: unknown[],
 							onItem?: (rec: Record<string, unknown>, entityId: string) => Promise<void>,
 						) => {
 							for (let idx = 0; idx < items.length; idx++) {
-								const raw = items[idx];
-								if (!raw || typeof raw !== "object") continue;
-								const rec = raw as Record<string, unknown>;
+								const rec = items[idx];
+								if (!isSyncRecord(rec)) continue;
 								const entityId = typeof rec.id === "string" ? rec.id : `${entityKind}-${idx}`;
 								const orgId = typeof rec.organizationId === "string" ? rec.organizationId : undefined;
 								if (onItem) {
@@ -414,8 +416,8 @@ export class SyncEngine {
 								if (typeof localStorage !== "undefined") {
 									localStorage.setItem("dente_last_sync_timestamp", pullData.serverTime);
 								}
-							} catch {
-								// ignore localStorage quota
+							} catch (storageErr) {
+								logger.debug("[SyncEngine] localStorage sync timestamp save skipped:", storageErr);
 							}
 						}
 					}

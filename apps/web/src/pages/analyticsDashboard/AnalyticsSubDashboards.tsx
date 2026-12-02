@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { CuratorDashboard } from "../../components/analytics/CuratorDashboard";
 import { ExecutiveDashboard } from "../../components/analytics/ExecutiveDashboard";
 import { LostPatientsPanel } from "../../components/analytics/LostPatientsPanel";
@@ -118,13 +119,14 @@ export function AnalyticsSubDashboards({
 								Единый клинический центр повторных вызовов, контроля имплантации и приглашений пациентов.
 							</p>
 						</div>
-						<button
-							type="button"
-							className="dente-btn-primary shrink-0"
+						<DenteButton
+							variant="primary"
+							size="md"
+							className="shrink-0"
 							onClick={() => navigateToStudio({ kind: "recalls" })}
 						>
 							Открыть хаб профосмотров
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -144,15 +146,15 @@ export function AnalyticsSubDashboards({
 						<div className="w-full max-w-7xl h-[92vh] flex flex-col rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xl overflow-hidden relative">
 							<div className="flex items-center justify-between p-4 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 								<h3 className="font-semibold text-base">Сквозная аналитика маркетинга и воронки</h3>
-								<button
-									type="button"
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									onClick={() => setIsMarketingRoiOpen(false)}
-									className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
 									aria-label="Закрыть"
 									data-testid="marketing-roi-close-btn"
 								>
-									✕
-								</button>
+									<X className="w-4 h-4 shrink-0" />
+								</DenteButton>
 							</div>
 							<div className="flex-1 overflow-y-auto p-4">
 								<MarketingDashboardView embedded={true} />

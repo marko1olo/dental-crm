@@ -8,7 +8,10 @@
 import {
 	type HardwareTier,
 	type HardwareProfile,
+	hardwareProfileSchema,
 } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord } from "../apiResponseHandler";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
@@ -83,8 +86,10 @@ export function getHardwareTierOverride(): HardwareTier | null {
 			if (lowSpecFlag === "1" || lowSpecFlag === "true") return "potato";
 			if (lowSpecFlag === "0" || lowSpecFlag === "false") return "balanced";
 		}
-	} catch {
-		// Ignore URL parsing errors
+	} catch (err: unknown) {
+		clientLogger.warn("[profileEvaluator] Failed to parse URL tier override", err, {
+			module: "Hardware",
+		});
 	}
 
 	// 2. LocalStorage override
@@ -142,6 +147,20 @@ export function setLowSpecOverride(enabled: boolean | null): void {
 	}
 }
 
+function readNavigatorConnection(): { saveData: boolean; effectiveType: string | null } {
+	if (typeof navigator === "undefined") {
+		return { saveData: false, effectiveType: null };
+	}
+	const conn: unknown = Reflect.get(navigator, "connection");
+	if (!isPlainRecord(conn)) {
+		return { saveData: false, effectiveType: null };
+	}
+	return {
+		saveData: Boolean(conn.saveData),
+		effectiveType: typeof conn.effectiveType === "string" ? conn.effectiveType : null,
+	};
+}
+
 /**
  * Evaluates current host hardware capabilities, checks cache TTL (7 days) and
  * hardware fingerprint, calculates composite score (0..100) and maps to canonical HardwareTier.
@@ -150,13 +169,14 @@ export function setLowSpecOverride(enabled: boolean | null): void {
 export function evaluateHardwareProfile(options?: EvaluateProfileOptions): HardwareProfile {
 	const overrideTier = getHardwareTierOverride();
 
-	const nav = (typeof navigator !== "undefined" ? navigator : undefined) as
-		| ExtendedNavigator
-		| undefined;
+	const navDeviceMemory: unknown =
+		typeof navigator !== "undefined" ? Reflect.get(navigator, "deviceMemory") : undefined;
+	const navCores: unknown =
+		typeof navigator !== "undefined" ? navigator.hardwareConcurrency : undefined;
 
 	// Collect metrics
-	const deviceMemoryGb = typeof nav?.deviceMemory === "number" ? nav.deviceMemory : null;
-	const cpuCores = typeof nav?.hardwareConcurrency === "number" ? nav.hardwareConcurrency : null;
+	const deviceMemoryGb = typeof navDeviceMemory === "number" ? navDeviceMemory : null;
+	const cpuCores = typeof navCores === "number" ? navCores : null;
 
 	// 1. Check cached profile in localStorage if not forcing fresh evaluation and no URL override
 	if (!options?.forceFresh && !overrideTier) {
@@ -167,14 +187,21 @@ export function evaluateHardwareProfile(options?: EvaluateProfileOptions): Hardw
 			}
 
 			if (cachedRaw) {
-				const parsed = JSON.parse(cachedRaw) as {
-					version?: number;
-					cachedAt?: number;
-					fingerprint?: string;
-					profile?: HardwareProfile;
-				};
+				const parsedRaw: unknown = JSON.parse(cachedRaw);
+				const profileResult = isPlainRecord(parsedRaw)
+					? hardwareProfileSchema.safeParse(parsedRaw.profile)
+					: null;
+				const parsed = isPlainRecord(parsedRaw)
+					? {
+							version: typeof parsedRaw.version === "number" ? parsedRaw.version : undefined,
+							cachedAt: typeof parsedRaw.cachedAt === "number" ? parsedRaw.cachedAt : undefined,
+							fingerprint: typeof parsedRaw.fingerprint === "string" ? parsedRaw.fingerprint : undefined,
+							profile: profileResult?.success ? profileResult.data : undefined,
+						}
+					: null;
 
 				if (
+					parsed &&
 					parsed.version === HARDWARE_PROFILE_SCHEMA_VERSION &&
 					typeof parsed.cachedAt === "number" &&
 					Date.now() - parsed.cachedAt < HARDWARE_PROFILE_CACHE_TTL_MS &&
@@ -223,8 +250,10 @@ export function evaluateHardwareProfile(options?: EvaluateProfileOptions): Hardw
 					safeLocalStorageRemoveItem(HARDWARE_PROFILE_LEGACY_KEY);
 				}
 			}
-		} catch {
-			// Cache read failure — proceed with fresh evaluation
+		} catch (err: unknown) {
+			clientLogger.warn("[profileEvaluator] Failed to read cached hardware profile", err, {
+				module: "Hardware",
+			});
 		}
 	}
 
@@ -237,8 +266,9 @@ export function evaluateHardwareProfile(options?: EvaluateProfileOptions): Hardw
 			!lastKnownBatteryState.charging && lastKnownBatteryState.level <= 0.20;
 	}
 
-	const isSaveDataActive = Boolean(nav?.connection?.saveData);
-	const effectiveConnectionType = nav?.connection?.effectiveType ?? null;
+	const navConnection = readNavigatorConnection();
+	const isSaveDataActive = navConnection.saveData;
+	const effectiveConnectionType = navConnection.effectiveType;
 
 	const prefersReducedMotion =
 		typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -446,8 +476,10 @@ export function evaluateHardwareProfile(options?: EvaluateProfileOptions): Hardw
 					profile,
 				}),
 			);
-		} catch {
-			// ignore storage quota errors
+		} catch (error: unknown) {
+			clientLogger.warn("hardwareCapabilities", "Failed to cache hardware profile", {
+				error: error instanceof Error ? error.message : String(error),
+			});
 		}
 	}
 

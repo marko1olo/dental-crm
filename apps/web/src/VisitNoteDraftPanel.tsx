@@ -379,10 +379,10 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 								type="button"
 								data-testid="btn-draft-somatic-norm-one-click"
 								onClick={applySomaticNormQuick}
-								className="px-3 py-2 text-xs sm:text-sm font-bold rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 min-h-[44px] inline-flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
+								className="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] min-h-[44px] inline-flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
 								title="Зафиксировать статус «Соматически здоров / норма»"
 							>
-								<Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+								<Check className="w-4 h-4 shrink-0" aria-hidden="true" />
 								<span>Норма</span>
 							</button>
 							<button
@@ -390,7 +390,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 								data-testid="visit-note-draft-run"
 								disabled={busy}
 								onClick={() => void runDraft()}
-								className="px-4 py-2 text-sm font-medium rounded-xl bg-teal-600 hover:bg-teal-500 text-white border border-teal-400/40 disabled:opacity-50 min-h-[44px] inline-flex items-center justify-center cursor-pointer transition-all active:scale-98"
+								className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white disabled:opacity-50 min-h-[44px] inline-flex items-center justify-center cursor-pointer transition-all active:scale-98 shadow-xs"
 							>
 								{busy ? "Собираю черновик…" : "Собрать черновик"}
 							</button>
@@ -420,7 +420,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 							key={label}
 							className="rounded-xl border border-line bg-paper px-3 py-2"
 						>
-							<div className="text-[10px] uppercase tracking-wider text-muted mb-0.5">
+							<div className="text-xs font-medium text-[var(--ink-muted)] mb-0.5">
 								{label}
 							</div>
 							<div className="text-sm text-ink whitespace-pre-wrap">
@@ -449,7 +449,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 							type="button"
 							data-testid="visit-note-draft-apply"
 							onClick={applyDraft}
-							className="px-4 py-2 text-sm font-medium rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/40 min-h-[44px] inline-flex items-center justify-center"
+							className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] min-h-[44px] inline-flex items-center justify-center cursor-pointer"
 						>
 							{onApply ? "Вставить в заметку приёма" : "Скопировать"}
 						</button>

@@ -21,6 +21,7 @@ import {
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { showToast } from "../components/GlobalToast";
+import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
 import { useWorkspaceProfileStore } from "../hooks/useWorkspaceProfile";
 import { logger } from "../utils/logger";
@@ -97,6 +98,21 @@ const DEFAULT_SOLO_SCHEDULE: ClinicScheduleDraft = {
 };
 
 const ALL_15_SERVICE_CODES = STARTER_15_ESSENTIAL_DENTAL_SERVICES.map((s) => s.code);
+
+function readCreatedCount(raw: unknown, fallbackCount: number): number {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (isPlainRecord(unwrapped) && typeof unwrapped.createdCount === "number") {
+		return unwrapped.createdCount;
+	}
+	if (isPlainRecord(raw) && typeof raw.createdCount === "number") {
+		return raw.createdCount;
+	}
+	return fallbackCount;
+}
+
+function isClinicOperationalMode(val: unknown): val is ClinicOperationalMode {
+	return val === "solo_doctor" || val === "one_chair" || val === "small_clinic" || val === "network_clinic";
+}
 
 const STEP_ORDER: OnboardingWizardStep[] = [
 	"clinic_profile",
@@ -297,8 +313,8 @@ export const useOnboardingStore = create<OnboardingState>()(
 					});
 
 					if (res.ok) {
-						const data = await res.json();
-						const count = data.createdCount ?? selectedServiceCodes.length;
+						const raw: unknown = await res.json();
+						const count = readCreatedCount(raw, selectedServiceCodes.length);
 						set({
 							seedStatus: "seeded",
 							seedCount: count,
@@ -318,8 +334,8 @@ export const useOnboardingStore = create<OnboardingState>()(
 					});
 
 					if (fallbackRes.ok) {
-						const data = await fallbackRes.json();
-						const count = data.createdCount ?? selectedServiceCodes.length;
+						const raw: unknown = await fallbackRes.json();
+						const count = readCreatedCount(raw, selectedServiceCodes.length);
 						set({
 							seedStatus: "seeded",
 							seedCount: count,
@@ -395,10 +411,9 @@ export const useOnboardingStore = create<OnboardingState>()(
 					});
 
 					if (!completeRes.ok) {
-						const errBody = await completeRes.text().catch(() => "");
-						throw new Error(
-							`Ошибка сохранения настроек клиники (HTTP ${completeRes.status})${errBody ? `: ${errBody.slice(0, 160)}` : ""}`,
-						);
+						const errMsg = await readApiErrorMessage(completeRes, "Ошибка сохранения настроек клиники");
+						const statusStr = String(completeRes.status);
+						throw new Error(errMsg.includes(statusStr) ? errMsg : `${errMsg} (HTTP ${statusStr})`);
 					}
 
 					// 3. Synchronize local workspace profile store without duplicate HTTP request
@@ -462,8 +477,8 @@ export const useOnboardingStore = create<OnboardingState>()(
 						body: JSON.stringify({}),
 					});
 					if (!skipRes.ok) {
-						const errBody = await skipRes.text().catch(() => "");
-						throw new Error(`HTTP ${skipRes.status}${errBody ? `: ${errBody.slice(0, 120)}` : ""}`);
+						const errMsg = await readApiErrorMessage(skipRes, "Не удалось пропустить мастер");
+						throw new Error(errMsg);
 					}
 
 					useWorkspaceProfileStore.getState().setFlag("onboardingCompleted", true);
@@ -507,48 +522,43 @@ export const useOnboardingStore = create<OnboardingState>()(
 						logger.warn("Onboarding hydrateFromServer invalid JSON:", jsonErr);
 						return;
 					}
-					const payload = (
-						raw && typeof raw === "object" && "data" in raw
-							? (raw as { data: Record<string, unknown> }).data
-							: raw
-					) as {
-						completed?: boolean;
-						mode?: ClinicOperationalMode;
-						clinicName?: string;
-						phone?: string;
-						timezone?: string;
-						defaultVisitMinutes?: number;
-						schedule?: {
-							workdayStart?: string;
-							workdayEnd?: string;
-							workingDays?: number[];
-							appointmentBufferMinutes?: number;
-						} | null;
-					} | null;
-					if (!payload) return;
+					const unwrapped = unwrapApiEnvelope(raw);
+					if (!isPlainRecord(unwrapped)) return;
+
+					const scheduleRaw = isPlainRecord(unwrapped.schedule) ? unwrapped.schedule : null;
+					const workingDaysRaw = scheduleRaw?.workingDays;
+					const workingDays = Array.isArray(workingDaysRaw)
+						? workingDaysRaw.filter((d): d is number => typeof d === "number")
+						: [];
 
 					const prev = get();
 					set({
-						isCompleted: Boolean(payload.completed),
+						isCompleted: Boolean(unwrapped.completed),
 						profile: {
 							...prev.profile,
-							...(payload.clinicName ? { clinicName: payload.clinicName } : {}),
-							...(payload.phone !== undefined ? { phone: payload.phone } : {}),
-							...(payload.timezone ? { timezone: payload.timezone } : {}),
-							...(payload.mode ? { mode: payload.mode } : {}),
+							...(typeof unwrapped.clinicName === "string" && unwrapped.clinicName
+								? { clinicName: unwrapped.clinicName }
+								: {}),
+							...(typeof unwrapped.phone === "string" ? { phone: unwrapped.phone } : {}),
+							...(typeof unwrapped.timezone === "string" && unwrapped.timezone
+								? { timezone: unwrapped.timezone }
+								: {}),
+							...(isClinicOperationalMode(unwrapped.mode) ? { mode: unwrapped.mode } : {}),
 						},
 						schedule: {
 							...prev.schedule,
-							...(payload.schedule?.workdayStart ? { workdayStart: payload.schedule.workdayStart } : {}),
-							...(payload.schedule?.workdayEnd ? { workdayEnd: payload.schedule.workdayEnd } : {}),
-							...(Array.isArray(payload.schedule?.workingDays) && payload.schedule.workingDays.length > 0
-								? { workingDays: payload.schedule.workingDays }
+							...(typeof scheduleRaw?.workdayStart === "string" && scheduleRaw.workdayStart
+								? { workdayStart: scheduleRaw.workdayStart }
 								: {}),
-							...(typeof payload.defaultVisitMinutes === "number"
-								? { defaultVisitMinutes: payload.defaultVisitMinutes }
+							...(typeof scheduleRaw?.workdayEnd === "string" && scheduleRaw.workdayEnd
+								? { workdayEnd: scheduleRaw.workdayEnd }
 								: {}),
-							...(typeof payload.schedule?.appointmentBufferMinutes === "number"
-								? { appointmentBufferMinutes: payload.schedule.appointmentBufferMinutes }
+							...(workingDays.length > 0 ? { workingDays } : {}),
+							...(typeof unwrapped.defaultVisitMinutes === "number"
+								? { defaultVisitMinutes: unwrapped.defaultVisitMinutes }
+								: {}),
+							...(typeof scheduleRaw?.appointmentBufferMinutes === "number"
+								? { appointmentBufferMinutes: scheduleRaw.appointmentBufferMinutes }
 								: {}),
 						},
 					});

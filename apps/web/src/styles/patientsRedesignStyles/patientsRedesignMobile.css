@@ -70,20 +70,20 @@
 }
 
 /* Tablet & Mobile Layout Stacking (<= 900px) */
-@media (max-width: 900px) {
+@media (min-width: 768px) and (max-width: 900px) {
 	.patients-panel {
 		min-height: auto;
 	}
 
 	.patients-main-grid {
-		display: flex !important;
-		flex-direction: column !important;
-		grid-template-columns: 1fr !important;
+		display: flex;
+		flex-direction: column;
+		grid-template-columns: 1fr;
 		gap: 0.75rem;
 	}
 
 	.patient-mobile-back-header {
-		display: flex !important;
+		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;

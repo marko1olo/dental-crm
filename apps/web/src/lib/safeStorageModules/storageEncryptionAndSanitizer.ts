@@ -9,6 +9,7 @@ import {
 	getUnderlyingSessionStorage,
 	isIdbStorageFallbackAvailable,
 	isImmediateDiskKey,
+	logStorageFallback,
 	putInMemorySessionStorageCache,
 	putInMemoryStorageCache,
 	removeIdbStorageFallback,
@@ -32,28 +33,66 @@ import {
 	storageState,
 } from "./types.js";
 
-interface DenteWindowWithStorageGlobals {
-	__denteStaffToken?: string;
-	__denteClinicToken?: string;
-	requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+function readWindowTokenGlobal(prop: "__denteStaffToken" | "__denteClinicToken"): string | undefined {
+	if (typeof window === "undefined") return undefined;
+	const value = Reflect.get(window, prop);
+	return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function scheduleIdleOrImmediate(callback: () => void): void {
+	if (typeof window !== "undefined") {
+		const ric = Reflect.get(window, "requestIdleCallback");
+		if (typeof ric === "function") {
+			Reflect.apply(ric, window, [callback, { timeout: 1000 }]);
+			return;
+		}
+	}
+	callback();
+}
+
+function maybeUnrefTimer(timer: ReturnType<typeof setTimeout>): void {
+	if (typeof timer === "object" && timer !== null && "unref" in timer) {
+		const unref = Reflect.get(timer, "unref");
+		if (typeof unref === "function") {
+			Reflect.apply(unref, timer, []);
+		}
+	}
+}
+
+function syncLocalStorageRef(storage: Storage | null): void {
+	if (storage && storageState.lastLocalStorageRef && storage !== storageState.lastLocalStorageRef) {
+		storageState.inMemoryStorageCache.clear();
+		storageState.pendingDiskWrites.clear();
+	}
+	if (storage) {
+		storageState.lastLocalStorageRef = storage;
+	}
+}
+
+function syncSessionStorageRef(storage: Storage | null): void {
+	if (storage && storageState.lastSessionStorageRef && storage !== storageState.lastSessionStorageRef) {
+		storageState.inMemorySessionStorageCache.clear();
+		storageState.pendingSessionDiskWrites.clear();
+	}
+	if (storage) {
+		storageState.lastSessionStorageRef = storage;
+	}
 }
 
 export function safeLocalStorageGetItem(key: string): string | null {
+	const storage = getUnderlyingLocalStorage();
+	syncLocalStorageRef(storage);
+
 	// 1. Проверяем очередь отложенных записей (самое свежее состояние)
 	if (storageState.pendingDiskWrites.has(key)) {
 		return storageState.pendingDiskWrites.get(key) ?? null;
 	}
 
-	const isTestEnv =
-		typeof process !== "undefined" &&
-		(process.env?.NODE_ENV === "test" || Boolean(process.env?.VITEST));
-
 	// 2. В браузере проверяем in-memory кэш (0 мс, 0 дискового I/O на HDD 5400 RPM)
-	if (!isTestEnv && storageState.inMemoryStorageCache.has(key)) {
+	if (!storageState.bypassMemoryCache && storageState.inMemoryStorageCache.has(key)) {
 		return storageState.inMemoryStorageCache.get(key) ?? null;
 	}
 
-	const storage = getUnderlyingLocalStorage();
 	if (!storage) {
 		return storageState.inMemoryStorageCache.get(key) ?? null;
 	}
@@ -70,7 +109,8 @@ export function safeLocalStorageGetItem(key: string): string | null {
 		}
 		putInMemoryStorageCache(key, null);
 		return null;
-	} catch {
+	} catch (err) {
+		logStorageFallback("getLocal", err);
 		return storageState.inMemoryStorageCache.get(key) ?? null;
 	}
 }
@@ -99,6 +139,7 @@ export function safeLocalStorageSetItem(key: string, value: string, immediate = 
 	putInMemoryStorageCache(key, value);
 
 	const storage = getUnderlyingLocalStorage();
+	syncLocalStorageRef(storage);
 	if (!storage) {
 		if (isIdbStorageFallbackAvailable()) {
 			void saveIdbStorageFallback(key, value);
@@ -121,12 +162,14 @@ export function safeLocalStorageSetItem(key: string, value: string, immediate = 
 				try {
 					storage.setItem(key, value);
 					return true;
-				} catch {
+				} catch (retryErr) {
+					logStorageFallback("setLocalQuotaRetry", retryErr);
 					// LocalStorage переполнен даже после очистки: спасаем в IndexedDB fallback
 					void saveIdbStorageFallback(key, value);
 					return true;
 				}
 			}
+			logStorageFallback("setLocalImmediate", err);
 			void saveIdbStorageFallback(key, value);
 			return true;
 		}
@@ -137,13 +180,9 @@ export function safeLocalStorageSetItem(key: string, value: string, immediate = 
 	if (storageState.diskFlushTimer === null) {
 		storageState.diskFlushTimer = setTimeout(() => {
 			storageState.diskFlushTimer = null;
-			const win = typeof window !== "undefined" ? (window as Window & DenteWindowWithStorageGlobals) : null;
-			if (win && typeof win.requestIdleCallback === "function") {
-				win.requestIdleCallback(() => flushPendingStorageWrites(), { timeout: 1000 });
-			} else {
-				flushPendingStorageWrites();
-			}
+			scheduleIdleOrImmediate(() => flushPendingStorageWrites());
 		}, DISK_FLUSH_DEBOUNCE_MS);
+		maybeUnrefTimer(storageState.diskFlushTimer);
 	}
 	return true;
 }
@@ -165,6 +204,7 @@ export function safeLocalStorageRemoveItem(key: string): boolean {
 	storageState.pendingDiskWrites.delete(key);
 
 	const storage = getUnderlyingLocalStorage();
+	syncLocalStorageRef(storage);
 	if (!storage) {
 		void removeIdbStorageFallback(key);
 		return false;
@@ -178,16 +218,17 @@ export function safeLocalStorageRemoveItem(key: string): boolean {
 		storage.removeItem(key);
 		void removeIdbStorageFallback(key);
 		return true;
-	} catch {
+	} catch (err) {
+		logStorageFallback("removeLocal", err);
 		void removeIdbStorageFallback(key);
 		return false;
 	}
 }
 
 export function readDenteStaffToken(): string {
-	if (typeof window !== "undefined") {
-		const token = (window as Window & DenteWindowWithStorageGlobals).__denteStaffToken;
-		if (token) return String(token);
+	const globalStaffToken = readWindowTokenGlobal("__denteStaffToken");
+	if (globalStaffToken) {
+		return globalStaffToken;
 	}
 	if (storageState.inMemoryStaffToken !== null && storageState.inMemoryStaffToken !== "") {
 		return storageState.inMemoryStaffToken;
@@ -209,9 +250,9 @@ export function readDenteStaffToken(): string {
 }
 
 export function readDenteClinicToken(): string {
-	if (typeof window !== "undefined") {
-		const token = (window as Window & DenteWindowWithStorageGlobals).__denteClinicToken;
-		if (token) return String(token);
+	const globalClinicToken = readWindowTokenGlobal("__denteClinicToken");
+	if (globalClinicToken) {
+		return globalClinicToken;
 	}
 	if (storageState.inMemoryClinicToken !== null && storageState.inMemoryClinicToken !== "") {
 		return storageState.inMemoryClinicToken;
@@ -246,18 +287,16 @@ export function readPatientToken(): string {
  */
 
 export function safeSessionStorageGetItem(key: string): string | null {
+	const storage = getUnderlyingSessionStorage();
+	syncSessionStorageRef(storage);
+
 	if (storageState.pendingSessionDiskWrites.has(key)) {
 		return storageState.pendingSessionDiskWrites.get(key) ?? null;
 	}
 
-	const isTestEnv =
-		typeof process !== "undefined" &&
-		(process.env?.NODE_ENV === "test" || Boolean(process.env?.VITEST));
-
-	if (!isTestEnv && storageState.inMemorySessionStorageCache.has(key)) {
+	if (!storageState.bypassMemoryCache && storageState.inMemorySessionStorageCache.has(key)) {
 		return storageState.inMemorySessionStorageCache.get(key) ?? null;
 	}
-	const storage = getUnderlyingSessionStorage();
 	if (!storage) {
 		return storageState.inMemorySessionStorageCache.get(key) ?? null;
 	}
@@ -265,7 +304,8 @@ export function safeSessionStorageGetItem(key: string): string | null {
 		const val = storage.getItem(key);
 		putInMemorySessionStorageCache(key, val);
 		return val;
-	} catch {
+	} catch (err) {
+		logStorageFallback("getSession", err);
 		return storageState.inMemorySessionStorageCache.get(key) ?? null;
 	}
 }
@@ -282,13 +322,15 @@ export function safeSessionStorageSetItem(key: string, value: string, immediate 
 
 	putInMemorySessionStorageCache(key, value);
 	const storage = getUnderlyingSessionStorage();
+	syncSessionStorageRef(storage);
 	if (!storage) return false;
 	if (immediate) {
 		storageState.pendingSessionDiskWrites.delete(key);
 		try {
 			storage.setItem(key, value);
 			return true;
-		} catch {
+		} catch (err) {
+			logStorageFallback("setSession", err);
 			return false;
 		}
 	}
@@ -296,13 +338,9 @@ export function safeSessionStorageSetItem(key: string, value: string, immediate 
 	if (storageState.sessionDiskFlushTimer === null) {
 		storageState.sessionDiskFlushTimer = setTimeout(() => {
 			storageState.sessionDiskFlushTimer = null;
-			const win = typeof window !== "undefined" ? (window as Window & DenteWindowWithStorageGlobals) : null;
-			if (win && typeof win.requestIdleCallback === "function") {
-				win.requestIdleCallback(() => flushPendingSessionStorageWrites(), { timeout: 1000 });
-			} else {
-				flushPendingSessionStorageWrites();
-			}
+			scheduleIdleOrImmediate(() => flushPendingSessionStorageWrites());
 		}, DISK_FLUSH_DEBOUNCE_MS);
+		maybeUnrefTimer(storageState.sessionDiskFlushTimer);
 	}
 	return true;
 }
@@ -315,6 +353,7 @@ export function safeSessionStorageRemoveItem(key: string): boolean {
 	storageState.inMemorySessionStorageCache.set(key, null);
 	storageState.pendingSessionDiskWrites.delete(key);
 	const storage = getUnderlyingSessionStorage();
+	syncSessionStorageRef(storage);
 	if (!storage) return false;
 	if (alreadyNull && !hadPending) {
 		return true;
@@ -322,7 +361,8 @@ export function safeSessionStorageRemoveItem(key: string): boolean {
 	try {
 		storage.removeItem(key);
 		return true;
-	} catch {
+	} catch (err) {
+		logStorageFallback("removeSession", err);
 		return false;
 	}
 }
@@ -335,7 +375,8 @@ export function safeLocalStorageGetJson<T>(key: string, defaultValue: T): T {
 	if (!raw) return defaultValue;
 	try {
 		return JSON.parse(raw) as T;
-	} catch {
+	} catch (err) {
+		logStorageFallback("getJson", err);
 		return defaultValue;
 	}
 }
@@ -350,7 +391,8 @@ export function safeLocalStorageSetJson(
 ): boolean {
 	try {
 		return safeLocalStorageSetItem(key, JSON.stringify(value), immediate);
-	} catch {
+	} catch (err) {
+		logStorageFallback("setJson", err);
 		return false;
 	}
 }
@@ -370,7 +412,8 @@ export async function parseJsonNonBlocking<T = unknown>(raw: string): Promise<T>
 	if (typeof Response !== "undefined") {
 		try {
 			return (await new Response(raw).json()) as T;
-		} catch {
+		} catch (err) {
+			logStorageFallback("parseJsonNonBlockingStream", err);
 			return JSON.parse(raw) as T;
 		}
 	}
@@ -403,7 +446,8 @@ export async function safeLocalStorageGetJsonAsync<T>(
 	try {
 		const parsed = await parseJsonNonBlocking<T>(raw);
 		return parsed ?? defaultValue;
-	} catch {
+	} catch (err) {
+		logStorageFallback("getJsonAsync", err);
 		return defaultValue;
 	}
 }

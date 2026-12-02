@@ -6,6 +6,7 @@ import {
 	FileSignature,
 	RotateCcw,
 } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 
 export interface PublicBudgetSignaturePadProps {
 	defaultSignerName?: string | undefined;
@@ -201,15 +202,16 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 					<FileSignature className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					<span className="truncate">Подпись пациента (ПЭП)</span>
 				</label>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={clearCanvas}
-					className="h-8 px-3 rounded-lg border border-[var(--line)] text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 transition-all relative before:absolute before:-inset-1.5 before:content-[''] shrink-0 select-none"
 					title="Очистить поле подписи"
+					leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<RotateCcw className="w-3.5 h-3.5" />
-					<span>Очистить</span>
-				</button>
+					Очистить
+				</DenteButton>
 			</div>
 
 			{/* Signature Canvas container with baseline signature guide */}
@@ -280,21 +282,17 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 			)}
 
 			{/* Primary CTA (Natural Thumb Zone, touch target >= 44px, Mandate 8e: never disabled) */}
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="lg"
+				fullWidth
+				clinicalAutonomy
 				onClick={handleSubmit}
-				aria-busy={isSubmitting}
-				className="w-full min-h-[50px] py-3.5 px-4 rounded-xl font-medium text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] aria-busy:opacity-60 text-white shadow-sm transition flex items-center justify-center gap-2"
+				loading={isSubmitting}
+				leftIcon={!isSubmitting ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : undefined}
 			>
-				{isSubmitting ? (
-					<div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-				) : (
-					<>
-						<CheckCircle2 className="w-4 h-4" />
-						<span>{submitButtonText}</span>
-					</>
-				)}
-			</button>
+				{submitButtonText}
+			</DenteButton>
 		</div>
 	);
 };

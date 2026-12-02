@@ -198,8 +198,8 @@ export class FiscalReceiptQueueManager {
 				.filter((i) => i.status === "printed")
 				.reverse();
 
-			if (printedItems.length > 0) {
-				const toEvict = printedItems[0]!;
+			const toEvict = printedItems[0];
+			if (toEvict) {
 				this.inMemoryQueue.delete(toEvict.id);
 				this.evictedPrintedCount++;
 			} else {
@@ -207,8 +207,9 @@ export class FiscalReceiptQueueManager {
 				const failedItems = this.getAllQueuedItems()
 					.filter((i) => i.status === "failed")
 					.reverse();
-				if (failedItems.length > 0) {
-					this.inMemoryQueue.delete(failedItems[0]!.id);
+				const oldestFailed = failedItems[0];
+				if (oldestFailed) {
+					this.inMemoryQueue.delete(oldestFailed.id);
 				} else {
 					logger.warn("[FiscalReceiptQueueManager] Queue capacity reached max limit, forcing oldest unprinted item eviction to prevent OOM.");
 					const oldest = this.getAllQueuedItems().reverse()[0];
@@ -266,10 +267,11 @@ export class FiscalReceiptQueueManager {
 
 		// Mandate 8e: Гарантийный прием и 100% скидки (0.00 ₽) — фискальный чек в ККТ не направляется
 		if (item.payload.totalRub <= 0) {
+			const printedAt = item.printedAt || now;
 			const updatedItem: QueuedFiscalReceiptItem = {
 				...item,
 				status: "printed",
-				printedAt: item.printedAt || now,
+				printedAt,
 				lastError: null,
 				retryCount: nextRetryCount,
 				updatedAt: now,
@@ -283,7 +285,7 @@ export class FiscalReceiptQueueManager {
 				fiscalSign: "0000000000",
 				fiscalDocNum: "0",
 				fnSerial: "9960440302145896",
-				printedAt: updatedItem.printedAt!,
+				printedAt,
 			};
 		}
 

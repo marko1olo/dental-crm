@@ -13,12 +13,29 @@ import {
 	IDB_FALLBACK_VERSION,
 	MAX_IN_MEMORY_CACHE_ITEMS,
 	PATIENT_TOKEN_KEY,
+	type SafeStorageRuntimeConfig,
 	storageState,
 } from "./types.js";
 
-function logStorageFallback(scope: string, err: unknown): void {
+export function logStorageFallback(scope: string, err: unknown): void {
 	if (typeof console !== "undefined" && typeof console.warn === "function") {
 		console.warn(`[safeStorage:${scope}]`, err);
+	}
+}
+
+function isIdbKvRecord(value: unknown): value is { key: string; value: string } {
+	if (!value || typeof value !== "object") return false;
+	const k = Reflect.get(value, "key");
+	const v = Reflect.get(value, "value");
+	return typeof k === "string" && typeof v === "string";
+}
+
+export function configureSafeStorage(config: SafeStorageRuntimeConfig): void {
+	if (config.bypassMemoryCache !== undefined) {
+		storageState.bypassMemoryCache = config.bypassMemoryCache;
+	}
+	if (config.immediateDiskFlush !== undefined) {
+		storageState.immediateDiskFlush = config.immediateDiskFlush;
 	}
 }
 
@@ -172,10 +189,7 @@ export async function getIdbStorageFallback(key: string): Promise<string | null>
 		"readonly",
 		null,
 		(store) => store.get(key),
-		(result) => {
-			const record = result as { key: string; value: string } | undefined;
-			return record ? record.value : null;
-		},
+		(result) => (isIdbKvRecord(result) ? result.value : null),
 	);
 }
 
@@ -196,10 +210,10 @@ export async function hydrateLocalStorageFromIdbFallback(): Promise<number> {
 		0,
 		(store) => store.getAll(),
 		(result) => {
-			const records = (result as Array<{ key: string; value: string }>) || [];
+			if (!Array.isArray(result)) return 0;
 			let count = 0;
-			for (const r of records) {
-				if (r && r.key && !storageState.inMemoryStorageCache.has(r.key)) {
+			for (const r of result) {
+				if (isIdbKvRecord(r) && r.key && !storageState.inMemoryStorageCache.has(r.key)) {
 					storageState.inMemoryStorageCache.set(r.key, r.value);
 					count++;
 				}
@@ -236,16 +250,16 @@ export function getUnderlyingSessionStorage(): Storage | null {
 }
 
 export function isImmediateDiskKey(key: string): boolean {
-	if (
-		typeof process !== "undefined" &&
-		(process.env?.NODE_ENV === "test" || Boolean(process.env?.VITEST))
-	) {
+	if (storageState.immediateDiskFlush) {
 		return true;
 	}
 	return (
 		key === DENTE_STAFF_TOKEN_KEY ||
 		key === DENTE_CLINIC_TOKEN_KEY ||
 		key === PATIENT_TOKEN_KEY ||
+		key === "dente_organization_id" ||
+		key === "dente_active_organization_id" ||
+		key === "dental-crm:organization-id" ||
 		key.endsWith("_token") ||
 		key.startsWith("__") ||
 		key.includes("probe") ||

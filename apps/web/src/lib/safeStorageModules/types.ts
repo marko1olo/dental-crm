@@ -65,11 +65,20 @@ export interface IdbStorageFallbackRecord {
 	updatedAt?: number;
 }
 
+export interface SafeStorageRuntimeConfig {
+	bypassMemoryCache?: boolean | undefined;
+	immediateDiskFlush?: boolean | undefined;
+}
+
 /** Внутреннее разделяемое состояние модуля безопасного хранилища */
 export interface SafeStorageRuntimeState {
 	inMemoryStaffToken: string | null;
 	inMemoryClinicToken: string | null;
 	tokenStorageListenerAttached: boolean;
+	bypassMemoryCache: boolean;
+	immediateDiskFlush: boolean;
+	lastLocalStorageRef: Storage | null;
+	lastSessionStorageRef: Storage | null;
 	readonly inMemoryStorageCache: Map<string, string | null>;
 	readonly pendingDiskWrites: Map<string, string>;
 	diskFlushTimer: ReturnType<typeof setTimeout> | null;
@@ -85,6 +94,10 @@ export const storageState: SafeStorageRuntimeState = {
 	inMemoryStaffToken: null,
 	inMemoryClinicToken: null,
 	tokenStorageListenerAttached: false,
+	bypassMemoryCache: false,
+	immediateDiskFlush: false,
+	lastLocalStorageRef: null,
+	lastSessionStorageRef: null,
 	inMemoryStorageCache: new Map<string, string | null>(),
 	pendingDiskWrites: new Map<string, string>(),
 	diskFlushTimer: null,

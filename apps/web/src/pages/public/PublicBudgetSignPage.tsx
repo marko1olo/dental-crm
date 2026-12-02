@@ -13,6 +13,8 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import { formatKopecksToRub, generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { DenteButton } from "../../components/ui/DenteButton";
+import { DenteSegmented } from "../../components/ui/DenteSegmented";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { PublicBudgetSignaturePad } from "./PublicBudgetSignaturePad";
 
@@ -505,20 +507,17 @@ export const PublicBudgetSignPage: React.FC<PublicBudgetSignPageProps> = ({
 									/>
 								</div>
 
-								<button
+								<DenteButton
 									type="submit"
-									aria-busy={isVerifying}
-									className="w-full min-h-[48px] py-3 px-4 rounded-xl font-medium text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] aria-busy:opacity-60 text-white shadow-sm transition flex items-center justify-center gap-2"
+									variant="primary"
+									size="lg"
+									fullWidth
+									clinicalAutonomy
+									loading={isVerifying}
+									rightIcon={<FileText className="w-4 h-4 shrink-0" />}
 								>
-									{isVerifying ? (
-										<div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-									) : (
-										<>
-											<span>Открыть смету</span>
-											<FileText className="w-4 h-4" />
-										</>
-									)}
-								</button>
+									Открыть смету
+								</DenteButton>
 							</form>
 						)}
 					</div>
@@ -553,40 +552,23 @@ export const PublicBudgetSignPage: React.FC<PublicBudgetSignPageProps> = ({
 							if (!activeTier) return null;
 							return (
 								<section
-									className="bg-[var(--paper,white)] border border-[var(--line,rgb(226,232,240))] rounded-2xl p-4 sm:p-5 shadow-lg space-y-3"
+									className="bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 shadow-lg space-y-3"
 									aria-label="Выбор варианта плана лечения"
 									data-testid="public-budget-tiers-section"
 								>
-									<div
-										role="tablist"
-										aria-label="Тарифы лечения"
-										className="p-1 bg-[var(--paper-soft,rgb(241,245,249))] rounded-xl border border-[var(--line,rgb(226,232,240))] grid grid-cols-3 gap-1"
-										data-testid="public-budget-tier-segmented"
-									>
-										{budget.tiersSummary.map((tier) => {
-											const isActive = tier.tierId === activeTier.tierId;
-											const label =
-												tier.tierId === "optimum"
-													? tier.badgeText || "★ Оптимум"
-													: tier.title;
-											return (
-												<button
-													key={tier.tierId}
-													type="button"
-													role="tab"
-													aria-selected={isActive}
-													data-testid={`public-budget-tier-tab-${tier.tierId}`}
-													onClick={() => setSelectedTierId(tier.tierId)}
-													className={`min-h-[44px] px-2.5 rounded-lg text-xs sm:text-sm transition-all cursor-pointer inline-flex items-center justify-center text-center ${
-														isActive
-															? "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] font-semibold shadow-xs"
-															: "text-[var(--ink-muted,#64748b)] font-medium hover:text-[var(--ink,#0f172a)]"
-													}`}
-												>
-													<span>{label}</span>
-												</button>
-											);
-										})}
+									<div data-testid="public-budget-tier-segmented">
+										<DenteSegmented
+											ariaLabel="Тарифы лечения"
+											fullWidth
+											size="md"
+											value={activeTier.tierId}
+											onChange={setSelectedTierId}
+											options={budget.tiersSummary.map((tier) => ({
+												value: tier.tierId,
+												label: tier.tierId === "optimum" ? tier.badgeText || "★ Оптимум" : tier.title,
+												testId: `public-budget-tier-tab-${tier.tierId}`,
+											}))}
+										/>
 									</div>
 
 									<div className="rounded-xl border border-[var(--line,rgb(226,232,240))] bg-[var(--paper-soft,rgb(248,250,252))] p-3.5 space-y-2">
@@ -710,10 +692,14 @@ export const PublicBudgetSignPage: React.FC<PublicBudgetSignPageProps> = ({
 
 						{/* 1-Click PEP Confirmation & Paper Print Fallback (Zero Dead-Ends, Mandates 8e, 8n) */}
 						<div className="no-print bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-4 shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
+								clinicalAutonomy
 								data-testid="public-budget-quick-pep-btn"
-								aria-busy={isSubmittingSign}
+								loading={isSubmittingSign}
+								className="flex-1 bg-emerald-600/10 hover:bg-emerald-600/15 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+								leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 								onClick={() => {
 									if (isSubmittingSign) return;
 									const fallbackName = (signerName || budget.patientFirstName || "Пациент").trim();
@@ -722,20 +708,18 @@ export const PublicBudgetSignPage: React.FC<PublicBudgetSignPageProps> = ({
 										signerName: fallbackName,
 									});
 								}}
-								className="flex-1 min-h-[44px] py-2.5 px-3.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/15 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-2"
 							>
-								<CheckCircle2 className="w-4 h-4 shrink-0" />
-								<span>Подтвердить по коду телефона</span>
-							</button>
-							<button
-								type="button"
+								Подтвердить по коду телефона
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="md"
 								data-testid="public-budget-print-btn"
 								onClick={() => window.print()}
-								className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] text-xs font-medium transition flex items-center justify-center gap-2"
+								leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 							>
-								<Printer className="w-4 h-4 shrink-0" />
-								<span>Печать сметы (А4)</span>
-							</button>
+								Печать сметы (А4)
+							</DenteButton>
 						</div>
 					</div>
 				)}
@@ -782,14 +766,15 @@ export const PublicBudgetSignPage: React.FC<PublicBudgetSignPageProps> = ({
 						</div>
 
 						<div className="pt-2 flex flex-col gap-2 no-print">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
+								fullWidth
 								onClick={() => window.print()}
-								className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] text-xs font-medium transition flex items-center justify-center gap-2"
+								leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 							>
-								<Printer className="w-4 h-4" />
-								<span>Сохранить копию / Распечатать</span>
-							</button>
+								Сохранить копию / Распечатать
+							</DenteButton>
 						</div>
 					</div>
 				)}

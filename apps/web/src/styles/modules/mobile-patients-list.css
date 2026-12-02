@@ -82,19 +82,15 @@
 	cursor: pointer;
 }
 
-/* Horizontal Single-Row Scroller (No multi-row wrapping) */
+/* Wrap cleanly so 0 filter chips clip at right edge on 390px viewports */
 .mobile-patients-chips-scroller {
 	display: flex;
-	flex-wrap: nowrap;
-	overflow-x: auto;
-	overflow-y: hidden;
-	scrollbar-width: none;
-	-webkit-overflow-scrolling: touch;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
 	width: 100%;
 	max-width: 100%;
-	padding-bottom: 2px;
+	padding-bottom: 4px;
 }
 
 .mobile-patients-chips-scroller::-webkit-scrollbar {
@@ -126,8 +122,8 @@
 }
 
 .mobile-patients-chips-scroller .mobile-filter-chip.active {
-	background: var(--primary);
-	color: #ffffff;
+	background: var(--teal-surface, rgba(13, 148, 136, 0.12));
+	color: var(--primary-text, var(--accent-text, #0f766e));
 	border-color: var(--primary);
 	font-weight: 600;
 }

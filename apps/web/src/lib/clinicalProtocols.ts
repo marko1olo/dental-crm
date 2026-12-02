@@ -166,14 +166,14 @@ export const getServicePrice: typeof resolveServicePriceFromCatalog = (...args) 
 
 /** 7 ключевых клинических протоколов стоматологического приёма */
 export const CLINICAL_FAST_PRESETS: readonly FastClinicalPreset[] = [
-	THERAPY_FAST_PRESETS[0]!, // caries_dentin
-	THERAPY_FAST_PRESETS[1]!, // pulpitis
-	THERAPY_FAST_PRESETS[2]!, // periodontitis
-	SURGERY_FAST_PRESETS[0]!, // extraction
-	HYGIENE_FAST_PRESETS[0]!, // hygiene
-	PROSTHO_FAST_PRESETS[0]!, // implant_crown_zirconia
-	THERAPY_FAST_PRESETS[3]!, // enamel_wear_erosion
-];
+	THERAPY_FAST_PRESETS[0], // caries_dentin
+	THERAPY_FAST_PRESETS[1], // pulpitis
+	THERAPY_FAST_PRESETS[2], // periodontitis
+	SURGERY_FAST_PRESETS[0], // extraction
+	HYGIENE_FAST_PRESETS[0], // hygiene
+	PROSTHO_FAST_PRESETS[0], // implant_crown_zirconia
+	THERAPY_FAST_PRESETS[3], // enamel_wear_erosion
+].filter((preset): preset is FastClinicalPreset => preset !== undefined);
 
 export {
 	ORDER_804N_ENDO_CODES,

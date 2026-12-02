@@ -5,6 +5,7 @@
 
 import React, { useState } from "react";
 import { ClipboardCheck, GraduationCap, MoreHorizontal } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { startDoctorTour } from "../../components/workspace/DoctorClinicalTrainingTour";
 import type { SettingsStaffUser } from "./types.js";
 
@@ -33,9 +34,10 @@ export function SettingsMoreActionsDropdown({
 
 	return (
 		<div className="settings-heading-actions relative">
-			<button
-				className="secondary-button min-h-[36px] min-w-[36px] h-9 w-9 p-0 flex items-center justify-center rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] shrink-0 cursor-pointer transition-all"
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="md"
+				className="w-9 px-0 shrink-0"
 				onClick={() => setIsOpen((prev) => !prev)}
 				aria-expanded={isOpen}
 				aria-label="Дополнительные действия"
@@ -46,35 +48,39 @@ export function SettingsMoreActionsDropdown({
 					size={16}
 					className="w-4 h-4 text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
 				/>
-			</button>
+			</DenteButton>
 			{isOpen && (
 				<div
 					className="absolute right-0 top-full mt-1.5 w-60 py-1.5 px-1.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl z-50 flex flex-col gap-1 text-left animate-in fade-in zoom-in-95 duration-100"
 					role="menu"
 				>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="md"
+						fullWidth
+						className="justify-start text-xs font-medium"
 						onClick={() => {
 							setIsOpen(false);
 							reopenOnboarding?.();
 						}}
-						className="w-full h-9 text-left px-3 text-xs font-medium rounded-xl hover:bg-[var(--paper-soft)] text-[var(--ink)] flex items-center gap-2 cursor-pointer transition-colors"
 						role="menuitem"
 						data-testid="btn-reopen-onboarding-menuitem"
+						leftIcon={<ClipboardCheck size={16} className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 					>
-						<ClipboardCheck size={16} className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span>Мастер первого запуска</span>
-					</button>
-					<button
-						type="button"
+						Мастер первого запуска
+					</DenteButton>
+					<DenteButton
+						variant="ghost"
+						size="md"
+						fullWidth
+						className="justify-start text-xs font-medium"
 						onClick={handleStartTour}
-						className="w-full h-9 text-left px-3 text-xs font-medium rounded-xl hover:bg-[var(--paper-soft)] text-[var(--ink)] flex items-center gap-2 cursor-pointer transition-colors"
 						role="menuitem"
 						data-testid="btn-start-interactive-tour-menuitem"
+						leftIcon={<GraduationCap size={16} className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 					>
-						<GraduationCap size={16} className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span>Интерактивный тур обучения</span>
-					</button>
+						Интерактивный тур обучения
+					</DenteButton>
 				</div>
 			)}
 		</div>

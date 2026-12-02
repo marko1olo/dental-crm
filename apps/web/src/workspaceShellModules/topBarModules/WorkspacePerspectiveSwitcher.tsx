@@ -6,6 +6,7 @@
 
 import React from "react";
 import { ChevronDown } from "lucide-react";
+import { DenteButton } from "../../components/ui/index.js";
 import {
 	perspectiveDescriptions,
 	perspectiveLabels,
@@ -49,8 +50,11 @@ export function PerspectiveSwitcher() {
 			</summary>
 			<div className="role-switcher-options">
 				{options.map((mode) => (
-					<button
-						className={perspective === mode ? "active" : ""}
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						fullWidth
+						className={`justify-start ${perspective === mode ? "active" : ""}`}
 						key={mode}
 						type="button"
 						aria-pressed={perspective === mode}
@@ -71,7 +75,7 @@ export function PerspectiveSwitcher() {
 						}}
 					>
 						{perspectiveLabels[mode]}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</details>

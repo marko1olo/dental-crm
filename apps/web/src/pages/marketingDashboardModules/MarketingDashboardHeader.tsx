@@ -10,6 +10,8 @@
 
 import React from "react";
 import { Download, Megaphone, Plus } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
+import { DenteSegmented } from "../../components/ui/DenteSegmented";
 import {
 	FUNNEL_PERIOD_OPTIONS,
 	type FunnelTimePeriod,
@@ -35,7 +37,7 @@ export function MarketingDashboardHeader({
 			<div className="marketing-dashboard-title-wrap">
 				{!embedded && (
 					<>
-						<Megaphone size={20} className="text-[var(--teal)]" aria-hidden="true" />
+						<Megaphone size={20} className="text-[var(--primary)]" aria-hidden="true" />
 						<h1 className="marketing-dashboard-title">
 							Маркетинговая аналитика и воронка
 						</h1>
@@ -51,14 +53,16 @@ export function MarketingDashboardHeader({
 			</div>
 
 			<div className="marketing-dashboard-controls">
-				{/* Period Selector (Segmented Control) */}
-				<div
-					className="marketing-period-segmented dente-segmented-bar"
-					role="tablist"
-					aria-label="Выбор периода аналитики"
-				>
-					{FUNNEL_PERIOD_OPTIONS.map((opt) => {
-						const shortLabel =
+				<DenteSegmented
+					ariaLabel="Выбор периода аналитики"
+					size="sm"
+					className="marketing-period-segmented"
+					value={period}
+					onChange={onPeriodChange}
+					options={FUNNEL_PERIOD_OPTIONS.map((opt) => ({
+						value: opt.id,
+						label: opt.label,
+						shortLabel:
 							opt.id === "month"
 								? "30 дн."
 								: opt.id === "quarter"
@@ -67,47 +71,33 @@ export function MarketingDashboardHeader({
 										? "Все"
 										: opt.id === "week"
 											? "7 дн."
-											: opt.label;
-						return (
-							<button
-								key={opt.id}
-								type="button"
-								role="tab"
-								aria-selected={period === opt.id}
-								className={`marketing-period-btn dente-segmented-item ${period === opt.id ? "is-active active" : ""}`}
-								onClick={() => onPeriodChange(opt.id)}
-								data-testid={`period-filter-${opt.id}`}
-								title={opt.label}
-							>
-								<span className="marketing-period-label-full">{opt.label}</span>
-								<span className="marketing-period-label-short" aria-hidden="true">
-									{shortLabel}
-								</span>
-							</button>
-						);
-					})}
-				</div>
+											: opt.label,
+						testId: `period-filter-${opt.id}`,
+					}))}
+				/>
 
-				<button
-					type="button"
-					className="secondary-button marketing-header-csv-btn h-9 min-h-[36px] px-3.5 rounded-xl text-sm font-medium inline-flex items-center gap-2 cursor-pointer"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="marketing-header-csv-btn"
 					onClick={onExportCsv}
 					data-testid="marketing-export-csv-btn"
 					title="Экспортировать сводку в Excel (CSV)"
+					leftIcon={<Download className="w-4 h-4 shrink-0" />}
 				>
-					<Download size={15} />
-					<span>CSV</span>
-				</button>
+					CSV
+				</DenteButton>
 
-				<button
-					type="button"
-					className="primary-button marketing-header-promo-btn h-9 min-h-[36px] px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+				<DenteButton
+					variant="primary"
+					size="md"
+					className="marketing-header-promo-btn"
 					onClick={onOpenNewPromoModal}
 					data-testid="marketing-create-promo-btn"
+					leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 				>
-					<Plus size={16} />
-					<span>Новая акция</span>
-				</button>
+					Новая акция
+				</DenteButton>
 			</div>
 		</header>
 	);

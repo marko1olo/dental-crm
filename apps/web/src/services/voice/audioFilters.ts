@@ -20,6 +20,8 @@
  *    - Генератор шумов для объективного стресс-тестирования алгоритмов распознавания речи.
  */
 
+import { logger } from "../../utils/logger";
+
 export type DentalDspProfile =
 	| "clean_studio" // Минимальная обработка (гарнитура врача)
 	| "dental_balanced" // Стандартный кабинет (High-pass + Notch 4.5k + Compressor)
@@ -600,8 +602,8 @@ export class ClinicalAudioDspChain {
 	private teardownInternalNodes(): void {
 		try {
 			this.inputNode.disconnect();
-		} catch {
-			// ignore
+		} catch (err) {
+			logger.debug("[AudioFilters] inputNode.disconnect skipped:", err);
 		}
 
 		const nodesToDisconnect = [
@@ -618,8 +620,8 @@ export class ClinicalAudioDspChain {
 			if (n) {
 				try {
 					n.disconnect();
-				} catch {
-					// ignore
+				} catch (err) {
+					logger.debug("[AudioFilters] node.disconnect skipped:", err);
 				}
 			}
 		}
@@ -638,8 +640,8 @@ export class ClinicalAudioDspChain {
 		this.teardownInternalNodes();
 		try {
 			this.outputNode.disconnect();
-		} catch {
-			// ignore
+		} catch (err) {
+			logger.debug("[AudioFilters] outputNode.disconnect skipped:", err);
 		}
 	}
 }

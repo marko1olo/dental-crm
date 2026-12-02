@@ -12,8 +12,9 @@ export function matchDoctorsAndAssistants(words: string[], staff: StaffMember[])
 	const foundAssists: MatchScoreResult[] = [];
 
 	for (let i = 0; i < words.length; i++) {
-		const word = words[i]!;
-		if (word.length < 3 && !/^\d$/.test(word)) continue;
+		const word = words[i];
+		if (!word || (word.length < 3 && !/^\d$/.test(word))) continue;
+		const nextWord = i + 1 < words.length ? words[i + 1] : undefined;
 		const prev = (i > 0 ? words[i - 1] : "") ?? "";
 		const prevPrev = (i > 1 ? words[i - 2] : "") ?? "";
 
@@ -25,7 +26,7 @@ export function matchDoctorsAndAssistants(words: string[], staff: StaffMember[])
 				let score = 1;
 				let matches = 1;
 				const indexes = [i];
-				if (i + 1 < words.length && matchWords.some((p: string) => isFuzzyRootMatch(words[i + 1]!, p) && !isFuzzyRootMatch(word, p))) {
+				if (nextWord !== undefined && matchWords.some((p: string) => isFuzzyRootMatch(nextWord, p) && !isFuzzyRootMatch(word, p))) {
 					score += 50;
 					matches = 2;
 					indexes.push(i + 1);
@@ -47,7 +48,7 @@ export function matchDoctorsAndAssistants(words: string[], staff: StaffMember[])
 				let score = 1;
 				let matches = 1;
 				const indexes = [i];
-				if (i + 1 < words.length && parts.some((p: string) => isFuzzyMatch(words[i + 1]!, p) && !isFuzzyMatch(word, p))) {
+				if (nextWord !== undefined && parts.some((p: string) => isFuzzyMatch(nextWord, p) && !isFuzzyMatch(word, p))) {
 					score += 50;
 					matches = 2;
 					indexes.push(i + 1);

@@ -114,25 +114,19 @@ export function SmartParsePreview({
 
 	const formatTime = (iso: string) => {
 		if (!iso) return "";
-		try {
-			const d = new Date(iso);
-			return d.toLocaleTimeString("ru-RU", {
-				hour: "2-digit",
-				minute: "2-digit",
-			});
-		} catch {
-			return iso;
-		}
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return iso;
+		return d.toLocaleTimeString("ru-RU", {
+			hour: "2-digit",
+			minute: "2-digit",
+		});
 	};
 
 	const formatDate = (iso: string) => {
 		if (!iso) return "";
-		try {
-			const d = new Date(iso);
-			return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-		} catch {
-			return iso;
-		}
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return iso;
+		return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 	};
 
 	const renderComplexNotice = () => (
@@ -146,8 +140,8 @@ export function SmartParsePreview({
 					{dictationComplexHint(type)}
 				</p>
 				{rawText && (
-					<div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-300">
-						<span className="text-slate-400 dark:text-slate-500 block text-[11px] font-medium mb-1">
+					<div className="bg-[var(--paper-soft)] p-2.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink)]">
+						<span className="text-[var(--ink-muted)] block text-[11px] font-medium mb-1">
 							Надиктованный текст:
 						</span>
 						<span className="italic">«{rawText}»</span>
@@ -170,17 +164,17 @@ export function SmartParsePreview({
 			<div className="space-y-2 text-sm">
 				{data.action === "cancel" && (
 					<div className="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 p-2 rounded-lg text-xs font-semibold flex justify-between items-center">
-						ОТМЕНА ЗАПИСИ
+						Отмена записи
 						<span className="bg-red-500 text-white px-2 py-0.5 rounded-full text-[10px]">
-							Отмена записи
+							Отмена
 						</span>
 					</div>
 				)}
 				{data.action === "reschedule" && (
 					<div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 p-2 rounded-lg text-xs font-semibold flex justify-between items-center">
-						ПЕРЕНОС ЗАПИСИ
+						Перенос записи
 						<span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-[10px]">
-							Перенос записи
+							Перенос
 						</span>
 					</div>
 				)}
@@ -252,25 +246,25 @@ export function SmartParsePreview({
 		return (
 			<div className="space-y-2 text-sm">
 				<div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 p-2 rounded-lg text-xs font-semibold flex justify-between items-center mb-2">
-					ДОБАВИТЬ В ПРАЙС-ЛИСТ
+					Добавить в прейскурант
 					<span className="bg-emerald-600 dark:bg-emerald-500 text-white px-2 py-0.5 rounded-full text-[10px]">
 						Новая услуга
 					</span>
 				</div>
-				<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-					<span className="text-slate-500 dark:text-slate-400">Услуга:</span>
-					<span className="font-medium text-slate-800 dark:text-slate-200">{data.serviceName}</span>
+				<div className="flex justify-between border-b border-[var(--line-subtle)] pb-1">
+					<span className="text-[var(--ink-muted)]">Услуга:</span>
+					<span className="font-medium text-[var(--ink)]">{data.serviceName}</span>
 				</div>
 				{data.price !== null && data.price !== undefined && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Цена:</span>
+					<div className="flex justify-between border-b border-[var(--line-subtle)] pb-1">
+						<span className="text-[var(--ink-muted)]">Цена:</span>
 						<span className="font-bold text-emerald-600 dark:text-emerald-400">{data.price} ₽</span>
 					</div>
 				)}
 				{data.category && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Категория:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-[10px]">
+					<div className="flex justify-between border-b border-[var(--line-subtle)] pb-1">
+						<span className="text-[var(--ink-muted)]">Категория:</span>
+						<span className="font-medium text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)] px-2 py-0.5 rounded text-[10px]">
 							{data.category}
 						</span>
 					</div>
@@ -371,8 +365,8 @@ export function SmartParsePreview({
 								className="flex flex-col border-t border-slate-100 dark:border-slate-800 pt-1 mt-1"
 							>
 								<span className="text-slate-500 dark:text-slate-400 text-xs mb-1">{label}:</span>
-								<span className="font-medium text-slate-800 dark:text-slate-200 text-xs whitespace-pre-wrap">
-									{v as string}
+								<span className="font-medium text-[var(--ink)] text-xs whitespace-pre-wrap">
+									{typeof v === "string" ? v : String(v)}
 								</span>
 							</div>
 						);
@@ -427,15 +421,15 @@ export function SmartParsePreview({
 					exit={{ opacity: 0, y: -10 }}
 					className="absolute left-0 top-full mt-2 w-[400px] bg-[var(--paper)] text-[var(--ink)] rounded-xl shadow-xl border border-[var(--line)] overflow-hidden z-50"
 				>
-					<div className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-700/60 p-3 flex justify-between items-center">
-						<h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+					<div className="bg-[var(--paper-soft)] border-b border-[var(--line)] p-3 flex justify-between items-center">
+						<h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
 							<CheckCircle2 className="w-4 h-4 text-emerald-500" />
 							Результат распознавания
 						</h4>
 						<button
 							type="button"
 							onClick={onClose}
-							className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+							className="text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
 						>
 							<X className="w-4 h-4" />
 						</button>
@@ -455,7 +449,7 @@ export function SmartParsePreview({
 						<button
 							type="button"
 							onClick={() =>
-								internalData && onApply(internalData as SmartParsedPayload)
+								internalData && onApply(internalData)
 							}
 							disabled={isAiLoading || !internalData}
 							className="flex-1 bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium text-sm py-2 px-3 rounded-lg transition-colors flex justify-center items-center gap-1.5 shadow-sm"

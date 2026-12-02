@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ArrowLeft, ChevronRight, Layers, Plus } from "lucide-react";
+import { DenteButton } from "../../../components/ui/DenteButton";
 import type {
 	PipelineCard,
 	PipelineResponse,
@@ -83,17 +84,17 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 					</p>
 				</div>
 				<div className="flex items-center gap-2 pt-2">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							onCreateNewPlan?.();
 						}}
-						className="secondary-button min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
 						data-testid="pipeline-create-first-plan-btn"
+						leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 					>
-						<Plus className="w-4 h-4" />
-						<span>Создать первый план лечения</span>
-					</button>
+						Создать первый план лечения
+					</DenteButton>
 				</div>
 			</div>
 		);
@@ -185,15 +186,15 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 										style={{ borderTop: `4px solid ${cfg.accentColor}` }}
 									>
 										<div className="flex items-center gap-3">
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="sm"
 												onClick={() => onSelectStage("all")}
-												className="h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line-subtle)] text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] transition flex items-center gap-1.5 shadow-sm"
 												title="Вернуться ко всем этапам"
+												leftIcon={<ArrowLeft className="w-3.5 h-3.5 shrink-0" />}
 											>
-												<ArrowLeft className="w-3.5 h-3.5" />
-												<span>Все этапы</span>
-											</button>
+												Все этапы
+											</DenteButton>
 											<div>
 												<div className="flex items-center gap-2">
 													<h2 className="text-sm sm:text-base font-bold text-[var(--ink)]">
@@ -216,7 +217,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 
 										<div className="text-right">
 											<span className="text-xs text-[var(--ink-muted)] block">Сумма этапа</span>
-											<span className="text-base sm:text-lg font-bold font-mono text-[var(--teal,#0d9488)]">
+											<span className="text-base sm:text-lg font-bold font-mono text-[var(--primary)]">
 												{formatRub(stageTotalRub)}
 											</span>
 										</div>
@@ -302,20 +303,15 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 												<span className="text-xs sm:text-sm font-semibold font-mono text-[var(--ink)]">
 													{formatRub(stageTotalRub)}
 												</span>
-												<button
-													type="button"
+												<DenteButton
+													variant="secondary"
+													size="sm"
 													onClick={() => onSelectStage(stageKey)}
-													className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] transition flex items-center gap-1 shadow-xs"
-													style={{
-														padding: "0 12px",
-														height: "30px",
-														borderRadius: "8px",
-													}}
 													title={`Раскрыть только этап «${cfg.title}»`}
+													rightIcon={<ChevronRight className="w-3 h-3 shrink-0" />}
 												>
-													<span>Раскрыть</span>
-													<ChevronRight className="w-3 h-3" />
-												</button>
+													Раскрыть
+												</DenteButton>
 											</div>
 										</div>
 

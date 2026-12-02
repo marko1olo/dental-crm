@@ -5,6 +5,7 @@
 
 import React from "react";
 import { ChevronLeft } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { MobileSettingsRootView } from "../../components/settings/mobile/MobileSettingsRootView";
 import { MobileSettingsPricesView } from "../../components/settings/mobile/MobileSettingsPricesView";
 import { MobileSettingsStaffView } from "../../components/settings/mobile/MobileSettingsStaffView";
@@ -65,19 +66,20 @@ export function MobileSettingsViewWrapper({
 			) : mobileSection !== "root" ? (
 				<div className="flex flex-col w-full max-w-[100vw] overflow-x-clip pb-24">
 					<div className="sticky top-0 z-30 bg-[var(--paper)]/95 backdrop-blur-md border-b border-[var(--line)] px-3 py-2 flex items-center justify-between gap-2">
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="md"
 							onClick={() => {
 								setMobileSection("root");
 								selectSettingsTab("clinic");
 							}}
-							className="min-w-[44px] min-h-[44px] -ml-1 px-1.5 flex items-center gap-1 text-[15px] font-medium text-[var(--teal)] bg-transparent border-0 cursor-pointer shrink-0"
+							className="-ml-1 px-1.5 text-[15px] font-medium text-[var(--primary)] shrink-0"
 							aria-label="Назад в настройки"
 							data-testid="btn-mobile-subtab-back"
+							leftIcon={<ChevronLeft size={22} className="shrink-0" />}
 						>
-							<ChevronLeft size={22} className="shrink-0" />
-							<span className="text-sm">Назад</span>
-						</button>
+							Назад
+						</DenteButton>
 						<h2 className="text-[16px] font-semibold text-[var(--ink)] tracking-tight truncate text-center flex-1 m-0">
 							{getMobileSectionTitle(mobileSection)}
 						</h2>

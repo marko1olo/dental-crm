@@ -7,7 +7,8 @@
  */
 
 import React from "react";
-import { BarChart3, Globe, Users } from "lucide-react";
+import { BarChart3, ChevronRight, Globe, Users } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import type { MarketingFunnelStagesChartProps } from "./marketingDashboardTypes";
 
 export function MarketingFunnelStagesChart({
@@ -24,17 +25,19 @@ export function MarketingFunnelStagesChart({
 		<div className="marketing-section-card" data-testid="marketing-funnel-section">
 			<div className="marketing-section-card-header">
 				<h2 className="marketing-section-title">
-					<BarChart3 size={16} className="text-[var(--teal)]" />
+					<BarChart3 size={16} className="text-[var(--primary)]" />
 					<span>Конверсионная воронка (CR)</span>
 				</h2>
-				<button
-					type="button"
-					className="marketing-modal-link"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className="marketing-modal-link text-[var(--primary)]"
 					onClick={onOpenDetailedAudit}
 					data-testid="open-funnel-modal-link"
+					rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
 				>
-					Подробный аудит →
-				</button>
+					Подробный аудит
+				</DenteButton>
 			</div>
 
 			<div className="marketing-funnel-steps">
@@ -57,7 +60,7 @@ export function MarketingFunnelStagesChart({
 			{/* Intake Split: Self-booking vs Telephony */}
 			<div className="marketing-intake-split" data-testid="marketing-intake-split">
 				<div className="marketing-intake-col">
-					<Globe size={15} className="text-[var(--teal)]" />
+					<Globe size={15} className="text-[var(--primary)]" />
 					<span>Самозапись (виджет/карты): <strong>{intakeSplit.onlinePercent}%</strong></span>
 				</div>
 				<div className="marketing-intake-col">

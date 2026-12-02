@@ -58,6 +58,7 @@ class MockIDBRequest {
 	error: Error | null = null;
 	onsuccess: (() => void) | null = null;
 	onerror: (() => void) | null = null;
+	onupgradeneeded: (() => void) | null = null;
 }
 
 class MockIDBObjectStore {
@@ -146,10 +147,10 @@ class MockIDBDatabase {
 
 	createObjectStore(
 		name: string,
-		options: { keyPath: string },
+		options?: { keyPath?: string },
 	): MockIDBObjectStore {
 		const storeData: MockStoreData = {
-			keyPath: options.keyPath,
+			keyPath: options?.keyPath ?? "id",
 			indexes: new Map(),
 			records: new Map(),
 		};
@@ -194,9 +195,7 @@ function setupMockEnvironment() {
 			queueMicrotask(() => {
 				const isNew = !mockDb.stores.has("clinical_cache");
 				if (isNew) {
-					// @ts-ignore
 					req.result = mockDb;
-					// @ts-ignore
 					if (req.onupgradeneeded) req.onupgradeneeded();
 				}
 				req.result = mockDb;
@@ -253,12 +252,12 @@ describe("Clinical Storage, UUIDv7 & LAN Resilience Test Suite", () => {
 		if (origWindowDesc) {
 			Object.defineProperty(globalThis, "window", origWindowDesc);
 		} else {
-			delete (globalThis as unknown as Record<string, unknown>).window;
+			Reflect.deleteProperty(globalThis, "window");
 		}
 		if (origNavigatorDesc) {
 			Object.defineProperty(globalThis, "navigator", origNavigatorDesc);
 		} else {
-			delete (globalThis as unknown as Record<string, unknown>).navigator;
+			Reflect.deleteProperty(globalThis, "navigator");
 		}
 	});
 
@@ -355,24 +354,29 @@ describe("Clinical Storage, UUIDv7 & LAN Resilience Test Suite", () => {
 
 	test("4. Storage quota inspection and persistence API", async () => {
 		const estimate = await getStorageEstimate();
-		assert.ok(typeof estimate.usageBytes === "number");
-		assert.ok(typeof estimate.quotaBytes === "number");
-		assert.ok(typeof estimate.percentUsed === "number");
-		assert.ok(typeof estimate.isPersistent === "boolean");
-		assert.ok(typeof estimate.indexedDbAvailable === "boolean");
+		assert.strictEqual(estimate.usageBytes, 1048576);
+		assert.strictEqual(estimate.quotaBytes, 104857600);
+		assert.strictEqual(estimate.percentUsed, 1);
+		assert.strictEqual(estimate.isPersistent, true);
+		assert.strictEqual(estimate.indexedDbAvailable, true);
 
 		const persistentGranted = await requestPersistentStorage();
-		assert.ok(typeof persistentGranted === "boolean");
+		assert.strictEqual(persistentGranted, true);
 	});
 
 	test("5. LAN direct failover fetch intercepts remote when LAN alive", async () => {
 		const interceptedUrls: string[] = [];
 
-		const mockBaseFetch = async (
+		const mockBaseFetch: typeof fetch = async (
 			input: RequestInfo | URL,
-			init?: RequestInit,
+			_init?: RequestInit,
 		): Promise<Response> => {
-			const urlStr = typeof input === "string" ? input : input.toString();
+			const urlStr =
+				typeof input === "string"
+					? input
+					: input instanceof URL
+						? input.toString()
+						: input.url;
 			interceptedUrls.push(urlStr);
 
 			if (urlStr.includes("remote.dente-cloud.ru")) {
@@ -392,8 +396,25 @@ describe("Clinical Storage, UUIDv7 & LAN Resilience Test Suite", () => {
 			return new Response("Not Found", { status: 404 });
 		};
 
-		const failoverFetch = createLanFailoverFetch(mockBaseFetch as typeof fetch);
-		assert.ok(typeof failoverFetch === "function");
+		const failoverFetch = createLanFailoverFetch(mockBaseFetch);
+		const lanResponse = await failoverFetch("http://192.168.1.50:3000/api/health");
+		assert.strictEqual(lanResponse.status, 200);
+		const lanPayload = (await lanResponse.json()) as { status?: string; mode?: string };
+		assert.strictEqual(lanPayload.mode, "lan-direct");
+		assert.ok(interceptedUrls.includes("http://192.168.1.50:3000/api/health"));
+
+		const prevFetch = globalThis.fetch;
+		globalThis.fetch = mockBaseFetch;
+		try {
+			const failoverRes = await failoverFetch("https://remote.dente-cloud.ru/api/patients");
+			assert.strictEqual(failoverRes.status, 200);
+			const failoverPayload = (await failoverRes.json()) as { mode?: string };
+			assert.strictEqual(failoverPayload.mode, "lan-direct");
+		} finally {
+			globalThis.fetch = prevFetch;
+		}
+		assert.ok(interceptedUrls.includes("https://remote.dente-cloud.ru/api/patients"));
+		assert.ok(interceptedUrls.some((u) => u.startsWith("http://192.168.1.50:3000/")));
 	});
 
 	test("6. Offline mutation queuing creates valid UUIDv7 idempotency key and sha256 hash", async () => {

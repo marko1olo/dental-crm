@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Plus, ShieldAlert } from "lucide-react";
+import { DenteButton } from "../../../components/ui/DenteButton";
 import { useAppStore } from "../../../store/appStore";
 import {
 	type PipelineResponse,
@@ -60,7 +61,7 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] font-medium truncate">
 					<span
 						className="w-2 h-2 rounded-full shrink-0"
-						style={{ backgroundColor: stageConfig?.accentColor || "var(--teal, #0d9488)" }}
+						style={{ backgroundColor: stageConfig?.accentColor || "var(--primary)" }}
 					/>
 					<span className="truncate font-bold text-[var(--ink)]">
 						{stageConfig?.title || "Воронка"}
@@ -70,8 +71,7 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 					</span>
 				</div>
 				<div
-					className="text-sm font-extrabold font-mono whitespace-nowrap tabular-nums"
-					style={{ color: "var(--teal, #0d9488)" }}
+					className="text-sm font-extrabold font-mono whitespace-nowrap tabular-nums text-[var(--primary)]"
 				>
 					{formatRub(stageTotalRub)}
 				</div>
@@ -79,30 +79,31 @@ export const TreatmentPipelineMobileFloatingBar: React.FC<TreatmentPipelineMobil
 
 			<div className="flex items-center gap-1.5 shrink-0">
 				{dropoutRiskCount > 0 && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							if (!isRunningDropout) onRunDropoutPrevention();
 						}}
-						className="min-h-[44px] h-11 px-3 rounded-xl border border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] font-semibold text-xs flex items-center gap-1.5 touch-manipulation cursor-pointer"
+						className="border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
 						title="Контроль отвала"
 						aria-label={`Контроль отвала (${dropoutRiskCount})`}
+						leftIcon={<ShieldAlert className="w-4 h-4 shrink-0" />}
 					>
-						<ShieldAlert className="w-4 h-4 shrink-0" />
-						<span>{dropoutRiskCount}</span>
-					</button>
+						{dropoutRiskCount}
+					</DenteButton>
 				)}
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={handleNewPlan}
-					className="primary-button bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white min-h-[44px] h-11 px-4 rounded-xl font-semibold text-xs shadow-sm active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-all touch-manipulation whitespace-nowrap"
 					data-testid="pipeline-new-plan-btn"
 					title="Перейти к пациентам для составления нового плана"
+					leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 				>
-					<Plus className="w-4 h-4 shrink-0" />
-					<span>Новый план</span>
-				</button>
+					Новый план
+				</DenteButton>
 			</div>
 		</div>,
 		document.body,

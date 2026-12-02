@@ -30,7 +30,7 @@
 	height: 44px;
 	border-radius: 12px;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text, var(--accent-text, #0f766e));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -89,8 +89,8 @@
 	display: flex; align-items: center; justify-content: space-between; gap: 8px;
 	padding-top: 8px; border-top: 1px solid var(--line-subtle, var(--line)); font-size: 12px;
 }
-.mobile-shift-payout-label { color: var(--teal-dark); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
-.mobile-shift-payout-amount { font-size: 14px; font-weight: 700; color: var(--teal-dark); font-variant-numeric: tabular-nums; }
+.mobile-shift-payout-label { color: var(--primary-text, var(--accent-text, #0f766e)); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.mobile-shift-payout-amount { font-size: 14px; font-weight: 700; color: var(--primary-text, var(--accent-text, #0f766e)); font-variant-numeric: tabular-nums; }
 
 .doctor-shift-earnings-card {
 	background: var(--paper); border: 1px solid var(--line); border-radius: 14px;

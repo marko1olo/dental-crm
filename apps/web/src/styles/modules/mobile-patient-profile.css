@@ -194,11 +194,10 @@
 }
 
 .mobile-tab-chip.active {
-	background: var(--teal, #0d9488) !important;
-	color: var(--on-teal, #ffffff) !important;
-	border-color: var(--teal, #0d9488) !important;
-	font-weight: 800;
-	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.3);
+	background: var(--teal-surface, rgba(13, 148, 136, 0.14));
+	color: var(--primary-text, var(--accent-text, #0f766e));
+	border-color: var(--primary, #0d9488);
+	font-weight: 700;
 }
 
 /* Floating Bottom Action Bar (Apple HIG Natural Thumb Zone) */
@@ -207,7 +206,7 @@
 	bottom: 0;
 	left: 0;
 	right: 0;
-	z-index: 900;
+	z-index: 50;
 	background: color-mix(in srgb, var(--paper, #ffffff) 88%, transparent);
 	border-top: 1px solid var(--line, #e2e8f0);
 	padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px));

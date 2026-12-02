@@ -8,6 +8,7 @@ import {
 	resetGlobalClockSkew,
 	setGlobalClockSkew,
 } from "@dental/shared";
+import { safeLocalStorageGetItem } from "../../../lib/safeLocalStorage.js";
 
 export {
 	calibrateClockSkew,
@@ -93,7 +94,12 @@ export function resolveActiveOfflineOrgScope(explicitOrgId?: string | null): str
 			: typeof localStorage !== "undefined"
 				? localStorage
 				: null;
-	if (!storage) return UNSCOPED_OFFLINE_ORG_SCOPE;
+
+	const readKey = (key: string): string | null => {
+		const cached = safeLocalStorageGetItem(key);
+		if (cached !== null) return cached;
+		return storage ? storage.getItem(key) : null;
+	};
 
 	const directKeys = [
 		"dente_organization_id",
@@ -101,7 +107,7 @@ export function resolveActiveOfflineOrgScope(explicitOrgId?: string | null): str
 		"dental-crm:organization-id",
 	];
 	for (const key of directKeys) {
-		const val = storage.getItem(key)?.trim();
+		const val = readKey(key)?.trim();
 		if (val) return val;
 	}
 
@@ -111,7 +117,7 @@ export function resolveActiveOfflineOrgScope(explicitOrgId?: string | null): str
 		DENTE_CACHED_CLINIC_PROFILE_KEY,
 	];
 	for (const key of jsonKeys) {
-		const orgId = extractOrgIdFromStoredJson(storage.getItem(key));
+		const orgId = extractOrgIdFromStoredJson(readKey(key));
 		if (orgId) return orgId;
 	}
 

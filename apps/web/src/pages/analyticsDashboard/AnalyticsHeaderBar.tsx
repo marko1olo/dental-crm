@@ -9,6 +9,9 @@ import {
 	TrendingUp,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { DenteButton } from "../../components/ui/DenteButton";
+import { DenteSegmented } from "../../components/ui/DenteSegmented";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -49,6 +52,7 @@ export function AnalyticsHeaderBar({
 	onOpenFinancialAnalytics,
 	onOpenExecutiveStudio,
 }: AnalyticsHeaderBarProps) {
+	const isCompactScreen = useIsMobile(640);
 	const { hasLeadsKanban, hasMarketingModule, hasMultipleChairs } = useWorkspaceProfile();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
@@ -88,9 +92,22 @@ export function AnalyticsHeaderBar({
 		};
 	}, [isSectionMoreOpen, isDateMoreOpen]);
 
+	const sectionTabs = [
+		{ value: "executive" as const, label: "Директор" },
+		{ value: "reports" as const, label: "Отчёты" },
+		{ value: "operational" as const, label: "Графики" },
+		...(showCurators && !isCompactScreen ? [{ value: "curators" as const, label: "Кураторы" }] : []),
+	];
+	const isMoreSectionActive =
+		analyticsSection === "curators" ||
+		analyticsSection === "lost_patients" ||
+		analyticsSection === "freed_slots" ||
+		analyticsSection === "marketing" ||
+		analyticsSection === "clinic";
+
 	return (
-		<header className="analytics-header">
-			<div className="analytics-header-title-group">
+		<header className="analytics-header flex flex-wrap items-center justify-between gap-2">
+			<div className="analytics-header-title-group flex flex-wrap items-center gap-2 max-w-full">
 				<h2
 					className="analytics-title"
 					title={
@@ -102,107 +119,52 @@ export function AnalyticsHeaderBar({
 					Аналитика
 				</h2>
 
-				{/* Навигация по подразделам аналитики (в одной строке с заголовком по закону Хика) */}
-				<div
-					className="analytics-section-tabs"
-					role="tablist"
-					aria-label="Разделы аналитики"
-					style={{ marginBottom: 0, borderBottom: "none", paddingBottom: 0 }}
-				>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={analyticsSection === "executive"}
-						className={`analytics-tab-btn ${analyticsSection === "executive" ? "analytics-tab-btn--active" : ""}`}
-						onClick={() => {
-							setAnalyticsSection("executive");
+				{/* Навигация по подразделам аналитики */}
+				<div className="flex flex-wrap items-center gap-1.5 max-w-full">
+					<DenteSegmented
+						ariaLabel="Разделы аналитики"
+						size="sm"
+						className="[&_[role=tab]]:max-md:min-h-[44px] [&_[role=tab]]:max-md:h-11 [&_[role=tab]]:max-md:px-2.5"
+						value={analyticsSection}
+						onChange={(val) => {
+							setAnalyticsSection(val);
 							setIsSectionMoreOpen(false);
 						}}
-					>
-						<span>Директор</span>
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={analyticsSection === "reports"}
-						className={`analytics-tab-btn ${analyticsSection === "reports" ? "analytics-tab-btn--active" : ""}`}
-						onClick={() => {
-							setAnalyticsSection("reports");
-							setIsSectionMoreOpen(false);
-						}}
-					>
-						<span>Отчёты</span>
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={analyticsSection === "operational"}
-						className={`analytics-tab-btn ${analyticsSection === "operational" ? "analytics-tab-btn--active" : ""}`}
-						onClick={() => {
-							setAnalyticsSection("operational");
-							setIsSectionMoreOpen(false);
-						}}
-					>
-						<span>Графики</span>
-					</button>
-					{showCurators && (
-						<button
-							type="button"
-							role="tab"
-							aria-selected={analyticsSection === "curators"}
-							className={`analytics-tab-btn analytics-tab-btn--desktop-only ${analyticsSection === "curators" ? "analytics-tab-btn--active" : ""}`}
-							onClick={() => {
-								setAnalyticsSection("curators");
-								setIsSectionMoreOpen(false);
-							}}
-						>
-							<span>Кураторы</span>
-						</button>
-					)}
+						options={sectionTabs}
+					/>
 
-					{/* Контекстное меню «...» для специализированных разделов */}
+					{/* Контекстное меню «Ещё» для специализированных разделов */}
 					<div className="relative inline-flex items-center" ref={sectionMoreRef}>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={
-								analyticsSection === "curators" ||
-								analyticsSection === "lost_patients" ||
-								analyticsSection === "freed_slots" ||
-								analyticsSection === "marketing" ||
-								analyticsSection === "clinic"
-							}
-							aria-expanded={isSectionMoreOpen}
-							className={`analytics-tab-btn ${
-								analyticsSection === "curators" ||
-								analyticsSection === "lost_patients" ||
-								analyticsSection === "freed_slots" ||
-								analyticsSection === "marketing" ||
-								analyticsSection === "clinic"
-									? "analytics-tab-btn--active"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className={`max-md:min-h-[44px] max-md:h-11 ${
+								isMoreSectionActive
+									? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
 									: ""
 							}`}
+							aria-expanded={isSectionMoreOpen}
 							onClick={() => setIsSectionMoreOpen((prev) => !prev)}
 							title="Дополнительные разделы аналитики (Возврат, Освободившиеся окна, Маркетинг, Сводный пульт)"
+							rightIcon={
+								<ChevronDown
+									size={13}
+									className={`transition-transform duration-150 ${isSectionMoreOpen ? "rotate-180" : ""}`}
+								/>
+							}
 						>
-							<span>
-								{analyticsSection === "curators"
-									? "Кураторы"
-									: analyticsSection === "lost_patients"
-										? "Возврат"
-										: analyticsSection === "freed_slots"
-											? "Окна"
-											: analyticsSection === "marketing"
-												? "Маркетинг"
-												: analyticsSection === "clinic"
-													? "Пульт"
-													: "Ещё"}
-							</span>
-							<ChevronDown
-								size={13}
-								className={`transition-transform duration-150 ${isSectionMoreOpen ? "rotate-180" : ""}`}
-							/>
-						</button>
+							{analyticsSection === "curators"
+								? "Кураторы"
+								: analyticsSection === "lost_patients"
+									? "Возврат"
+									: analyticsSection === "freed_slots"
+										? "Окна"
+										: analyticsSection === "marketing"
+											? "Маркетинг"
+											: analyticsSection === "clinic"
+												? "Пульт"
+												: "Ещё"}
+						</DenteButton>
 
 						{isSectionMoreOpen && (
 							<div
@@ -210,109 +172,131 @@ export function AnalyticsHeaderBar({
 								role="menu"
 							>
 								{showCurators && (
-									<button
-										type="button"
-										className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between cursor-pointer sm:hidden ${
+									<DenteButton
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className={`justify-between sm:hidden ${
 											analyticsSection === "curators"
-												? "bg-[var(--teal-surface,#ccfbf1)] text-[var(--teal-dark,#0f766e)] font-semibold"
-												: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+												: ""
 										}`}
 										role="menuitem"
 										onClick={() => {
 											setAnalyticsSection("curators");
 											setIsSectionMoreOpen(false);
 										}}
+										rightIcon={
+											analyticsSection === "curators" ? (
+												<Check size={14} className="text-[var(--primary)]" />
+											) : undefined
+										}
 									>
-										<span>Кураторы лечения</span>
-										{analyticsSection === "curators" && (
-											<Check size={14} className="text-[var(--teal)]" />
-										)}
-									</button>
+										Кураторы лечения
+									</DenteButton>
 								)}
 
-								<button
-									type="button"
-									className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between cursor-pointer ${
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className={`justify-between ${
 										analyticsSection === "lost_patients"
-											? "bg-[var(--teal-surface,#ccfbf1)] text-[var(--teal-dark,#0f766e)] font-semibold"
-											: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											: ""
 									}`}
 									role="menuitem"
 									onClick={() => {
 										setAnalyticsSection("lost_patients");
 										setIsSectionMoreOpen(false);
 									}}
+									rightIcon={
+										analyticsSection === "lost_patients" ? (
+											<Check size={14} className="text-[var(--primary)]" />
+										) : undefined
+									}
 								>
-									<span>Возврат пациентов</span>
-									{analyticsSection === "lost_patients" && (
-										<Check size={14} className="text-[var(--teal)]" />
-									)}
-								</button>
+									Возврат пациентов
+								</DenteButton>
 
-								<button
-									type="button"
-									className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between cursor-pointer ${
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className={`justify-between ${
 										analyticsSection === "freed_slots"
-											? "bg-[var(--teal-surface,#ccfbf1)] text-[var(--teal-dark,#0f766e)] font-semibold"
-											: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											: ""
 									}`}
 									role="menuitem"
 									onClick={() => {
 										setAnalyticsSection("freed_slots");
 										setIsSectionMoreOpen(false);
 									}}
+									rightIcon={
+										analyticsSection === "freed_slots" ? (
+											<Check size={14} className="text-[var(--primary)]" />
+										) : undefined
+									}
 								>
-									<span>Освободившиеся окна</span>
-									{analyticsSection === "freed_slots" && (
-										<Check size={14} className="text-[var(--teal)]" />
-									)}
-								</button>
+									Освободившиеся окна
+								</DenteButton>
 
 								{showMarketing && (
-									<button
-										type="button"
-										className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between cursor-pointer ${
+									<DenteButton
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className={`justify-between ${
 											analyticsSection === "marketing"
-												? "bg-[var(--teal-surface,#ccfbf1)] text-[var(--teal-dark,#0f766e)] font-semibold"
-												: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+												: ""
 										}`}
 										role="menuitem"
 										onClick={() => {
 											setAnalyticsSection("marketing");
 											setIsSectionMoreOpen(false);
 										}}
+										rightIcon={
+											analyticsSection === "marketing" ? (
+												<Check size={14} className="text-[var(--primary)]" />
+											) : undefined
+										}
 									>
-										<span>Сквозной маркетинг и ROMI</span>
-										{analyticsSection === "marketing" && (
-											<Check size={14} className="text-[var(--teal)]" />
-										)}
-									</button>
+										Сквозной маркетинг и ROMI
+									</DenteButton>
 								)}
 
-								<button
-									type="button"
-									className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between cursor-pointer ${
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className={`justify-between ${
 										analyticsSection === "clinic"
-											? "bg-[var(--teal-surface,#ccfbf1)] text-[var(--teal-dark,#0f766e)] font-semibold"
-											: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											: ""
 									}`}
 									role="menuitem"
 									onClick={() => {
 										setAnalyticsSection("clinic");
 										setIsSectionMoreOpen(false);
 									}}
+									rightIcon={
+										analyticsSection === "clinic" ? (
+											<Check size={14} className="text-[var(--primary)]" />
+										) : undefined
+									}
 								>
-									<span>Сводный пульт клиники</span>
-									{analyticsSection === "clinic" && (
-										<Check size={14} className="text-[var(--teal)]" />
-									)}
-								</button>
+									Сводный пульт клиники
+								</DenteButton>
 
 								<div className="my-1 border-t border-[var(--line)]" />
 
-								<button
-									type="button"
-									className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--teal)] hover:bg-[var(--paper-soft)] transition-colors flex items-center gap-2 cursor-pointer"
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start text-[var(--primary)] font-semibold"
 									role="menuitem"
 									onClick={() => {
 										if (onOpenExecutiveStudio) {
@@ -324,15 +308,17 @@ export function AnalyticsHeaderBar({
 									}}
 									data-testid="btn-open-executive-analytics-studio"
 									title="Открыть управленческую аналитику и кассу"
+									leftIcon={<TrendingUp size={14} className="text-[var(--primary)]" />}
 								>
-									<TrendingUp size={14} className="text-[var(--teal)]" />
-									<span>Управленческая студия</span>
-								</button>
+									Управленческая студия
+								</DenteButton>
 
 								{showMarketing && (
-									<button
-										type="button"
-										className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--teal)] hover:bg-[var(--paper-soft)] transition-colors flex items-center gap-2 cursor-pointer"
+									<DenteButton
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className="justify-start text-[var(--primary)] font-semibold"
 										role="menuitem"
 										onClick={() => {
 											onOpenMarketingRoi();
@@ -340,27 +326,29 @@ export function AnalyticsHeaderBar({
 										}}
 										data-testid="btn-open-marketing-roi-modal"
 										title="Открыть сквозную аналитику ROI маркетинговых кампаний"
+										leftIcon={<TrendingUp size={14} className="text-[var(--primary)]" />}
 									>
-										<TrendingUp size={14} className="text-[var(--teal)]" />
-										<span>ROI маркетинговых кампаний</span>
-									</button>
+										ROI маркетинговых кампаний
+									</DenteButton>
 								)}
 
 								{showPnl && (
-									<button
-										type="button"
-										className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--teal)] hover:bg-[var(--paper-soft)] transition-colors flex items-center gap-2 cursor-pointer"
+									<DenteButton
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className="justify-start text-[var(--primary)] font-semibold"
 										role="menuitem"
 										onClick={() => {
 											onOpenFinancialAnalytics();
 											setIsSectionMoreOpen(false);
 										}}
 										data-testid="btn-open-financial-analytics-modal"
-										title="Открыть финансовую аналитику P&L и кассовые остатки"
+										title="Открыть финансовую аналитику доходов, расходов и кассовых остатков"
+										leftIcon={<DollarSign size={14} className="text-[var(--primary)]" />}
 									>
-										<DollarSign size={14} className="text-[var(--teal)]" />
-										<span>Финансовая аналитика P&amp;L</span>
-									</button>
+										Финансовая аналитика
+									</DenteButton>
 								)}
 							</div>
 						)}
@@ -372,72 +360,65 @@ export function AnalyticsHeaderBar({
 				analyticsSection !== "clinic" &&
 				analyticsSection !== "reports" && (
 				<div
-					className="analytics-toolbar"
+					className="analytics-toolbar flex flex-wrap items-center gap-2"
 					role="toolbar"
 					aria-label="Фильтры аналитики"
 				>
-				{/* Филиал (Compact 32px SegmentedControl, скрыт для соло-клиники и 1 кресла) */}
+				{/* Филиал (Compact SegmentedControl, скрыт для соло-клиники и 1 кресла) */}
 				{showBranches && (
-					<div className="analytics-segmented" role="radiogroup" aria-label="Выбор филиала">
-						{BRANCH_OPTIONS.map((b) => (
-							<button
-								key={b.value}
-								type="button"
-								className={`analytics-segmented-btn ${branchFilter === b.value ? "analytics-segmented-btn--active" : ""}`}
-								onClick={() => setBranchFilter(b.value)}
-								aria-checked={branchFilter === b.value}
-								role="radio"
-							>
-								{b.value === "all" && <Building2 size={12} aria-hidden="true" className="mr-1 inline-block" />}
-								{b.value === "all" ? "Все" : b.label}
-							</button>
-						))}
-					</div>
+					<DenteSegmented
+						ariaLabel="Выбор филиала"
+						size="sm"
+						className="[&_[role=tab]]:max-md:min-h-[44px]"
+						value={branchFilter}
+						onChange={setBranchFilter}
+						options={BRANCH_OPTIONS.map((b) => ({
+							value: b.value,
+							label: b.value === "all" ? "Все" : b.label,
+							...(b.value === "all" ? { icon: <Building2 size={12} aria-hidden="true" /> } : {}),
+						}))}
+					/>
 				)}
 
-				{/* Период (Compact 32px SegmentedControl: Сегодня, Неделя, Месяц, Квартал per Mandate 8e) */}
-				<div
-					className="analytics-segmented flex"
-					role="radiogroup"
-					aria-label="Выбор периода"
-				>
-					{DATE_RANGES.slice(0, 4).map((r) => (
-						<button
-							key={r.value}
-							type="button"
-							className={`analytics-segmented-btn ${dateRange === r.value ? "analytics-segmented-btn--active" : ""}`}
-							onClick={() => {
-								setDateRange(r.value);
-								setIsDateMoreOpen(false);
-							}}
-							aria-checked={dateRange === r.value}
-							role="radio"
-						>
-							{r.label}
-						</button>
-					))}
+				{/* Период */}
+				<div className="flex flex-wrap items-center gap-1.5">
+					<DenteSegmented
+						ariaLabel="Выбор периода"
+						size="sm"
+						className="[&_[role=tab]]:max-md:min-h-[44px]"
+						value={dateRange}
+						onChange={(val) => {
+							setDateRange(val);
+							setIsDateMoreOpen(false);
+						}}
+						options={DATE_RANGES.slice(0, 4).map((r) => ({
+							value: r.value,
+							label: r.label,
+						}))}
+					/>
 
 					{/* Меню редких периодов: Год, Всё время */}
 					<div className="relative inline-flex items-center" ref={dateMoreRef}>
-						<button
-							type="button"
-							className={`analytics-segmented-btn inline-flex items-center gap-1 ${
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className={`max-md:min-h-[44px] ${
 								DATE_RANGES.slice(4).some((r) => r.value === dateRange)
-									? "analytics-segmented-btn--active"
+									? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
 									: ""
 							}`}
 							onClick={() => setIsDateMoreOpen((prev) => !prev)}
 							aria-expanded={isDateMoreOpen}
 							title="Выбрать расширенный период (Год, Всё время)"
+							rightIcon={
+								<ChevronDown
+									size={11}
+									className={`transition-transform duration-150 ${isDateMoreOpen ? "rotate-180" : ""}`}
+								/>
+							}
 						>
-							<span>
-								{DATE_RANGES.slice(4).find((r) => r.value === dateRange)?.label || "Ещё..."}
-							</span>
-							<ChevronDown
-								size={11}
-								className={`transition-transform duration-150 ${isDateMoreOpen ? "rotate-180" : ""}`}
-							/>
-						</button>
+							{DATE_RANGES.slice(4).find((r) => r.value === dateRange)?.label || "Ещё"}
+						</DenteButton>
 
 						{isDateMoreOpen && (
 							<div
@@ -445,25 +426,29 @@ export function AnalyticsHeaderBar({
 								role="menu"
 							>
 								{DATE_RANGES.slice(4).map((r) => (
-									<button
+									<DenteButton
 										key={r.value}
-										type="button"
-										className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-between cursor-pointer ${
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className={`justify-between ${
 											dateRange === r.value
-												? "bg-[var(--teal-surface,#ccfbf1)] text-[var(--teal-dark,#0f766e)] font-semibold"
-												: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+												: ""
 										}`}
 										role="menuitem"
 										onClick={() => {
 											setDateRange(r.value);
 											setIsDateMoreOpen(false);
 										}}
+										rightIcon={
+											dateRange === r.value ? (
+												<Check size={13} className="text-[var(--primary)]" />
+											) : undefined
+										}
 									>
-										<span>{r.label}</span>
-										{dateRange === r.value && (
-											<Check size={13} className="text-[var(--teal)]" />
-										)}
-									</button>
+										{r.label}
+									</DenteButton>
 								))}
 							</div>
 						)}
@@ -476,38 +461,41 @@ export function AnalyticsHeaderBar({
 					role="group"
 					aria-label="Действия с отчетом"
 				>
-					<button
-						type="button"
-						className="secondary-button analytics-action-btn"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="analytics-action-btn max-md:min-h-[44px]"
 						onClick={onExportCsv}
 						title="Экспорт сводного отчета в Excel / CSV"
 						data-testid="analytics-export-csv-btn"
+						leftIcon={<Download size={13} aria-hidden="true" />}
 					>
-						<Download size={13} aria-hidden="true" />
 						<span className="hidden xl:inline">Экспорт</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
-						className="secondary-button analytics-action-btn"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="analytics-action-btn max-md:min-h-[44px]"
 						onClick={() => window.print()}
 						title="Распечатать аналитику / Сохранить в PDF"
 						data-testid="analytics-print-btn"
+						leftIcon={<Printer size={13} aria-hidden="true" />}
 					>
-						<Printer size={13} aria-hidden="true" />
 						<span className="hidden xl:inline">Печать</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
-						className="secondary-button analytics-action-btn"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="analytics-action-btn max-md:min-h-[44px]"
 						onClick={onRetry}
 						title="Обновить данные аналитики"
 						aria-label="Обновить данные аналитики"
 						data-testid="analytics-refresh-btn"
 					>
-						<RefreshCw size={13} className={loading ? "animate-spin text-[var(--teal)]" : ""} aria-hidden="true" />
-					</button>
+						<RefreshCw size={13} className={loading ? "animate-spin text-[var(--primary)]" : ""} aria-hidden="true" />
+					</DenteButton>
 				</div>
 			</div>
 			)}

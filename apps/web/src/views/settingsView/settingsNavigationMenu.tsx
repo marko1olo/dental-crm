@@ -4,6 +4,7 @@
  */
 import React from "react";
 import { Building2, SlidersHorizontal, Stethoscope, UserCheck } from "lucide-react";
+import { DenteSegmented } from "../../components/ui/DenteSegmented";
 import type { SettingsRoleMode, SettingsStaffUser } from "./types.js";
 import { SettingsMoreActionsDropdown } from "./SettingsMoreActionsDropdown.js";
 
@@ -44,65 +45,45 @@ export const SettingsNavigationMenu: React.FC<SettingsNavigationMenuProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2.5 shrink-0">
-				<div
-					className="settings-segmented-strip h-9 min-h-[36px] max-h-[36px] p-0.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] hidden md:flex items-center gap-1"
-					role="tablist"
-					aria-label="Режим настроек"
-				>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={roleMode === "doctor"}
-						onClick={() => { setRoleMode("doctor"); selectSettingsTab("preferences"); }}
-						className={`settings-segment-btn h-8 px-3 rounded-lg flex items-center gap-1.5 text-xs font-semibold ${roleMode === "doctor" ? "active bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--muted)]"}`}
-						data-testid="btn-settings-role-doctor"
-					>
-						<Stethoscope size={14} className="shrink-0" />
-						<span>Врач</span>
-					</button>
-
-					<button
-						type="button"
-						role="tab"
-						aria-selected={roleMode === "admin"}
-						onClick={() => {
-							setRoleMode("admin");
-							selectSettingsTab("staff");
+				<div className="hidden md:flex">
+					<DenteSegmented
+						ariaLabel="Режим настроек"
+						size="sm"
+						className="settings-segmented-strip h-9 min-h-[36px] max-h-[36px] p-0.5 rounded-xl"
+						value={roleMode}
+						onChange={(mode) => {
+							setRoleMode(mode);
+							if (mode === "doctor") selectSettingsTab("preferences");
+							else if (mode === "admin") selectSettingsTab("staff");
+							else if (mode === "owner") selectSettingsTab("clinic");
 						}}
-						className={`settings-segment-btn h-8 px-3 rounded-lg flex items-center gap-1.5 text-xs font-semibold ${roleMode === "admin" ? "active bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--muted)]"}`}
-						data-testid="btn-settings-role-admin"
-					>
-						<UserCheck size={14} className="shrink-0" />
-						<span>Администратор</span>
-					</button>
-
-					<button
-						type="button"
-						role="tab"
-						aria-selected={roleMode === "owner"}
-						onClick={() => {
-							setRoleMode("owner");
-							selectSettingsTab("clinic");
-						}}
-						className={`settings-segment-btn h-8 px-3 rounded-lg flex items-center gap-1.5 text-xs font-semibold ${roleMode === "owner" ? "active bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--muted)]"}`}
-						data-testid="btn-settings-role-owner"
-					>
-						<Building2 size={14} className="shrink-0" />
-						<span>Владелец</span>
-					</button>
-
-					<button
-						type="button"
-						role="tab"
-						aria-selected={roleMode === "all"}
-						onClick={() => setRoleMode("all")}
-						className={`settings-segment-btn h-8 px-3 rounded-lg flex items-center gap-1.5 text-xs font-semibold ${roleMode === "all" ? "active bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--muted)]"}`}
-						title="Показать все настройки единым классическим каталогом"
-						data-testid="btn-settings-role-all"
-					>
-						<SlidersHorizontal size={14} className="shrink-0" />
-						<span>Все</span>
-					</button>
+						options={[
+							{
+								value: "doctor",
+								label: "Врач",
+								icon: <Stethoscope size={14} className="shrink-0" />,
+								testId: "btn-settings-role-doctor",
+							},
+							{
+								value: "admin",
+								label: "Администратор",
+								icon: <UserCheck size={14} className="shrink-0" />,
+								testId: "btn-settings-role-admin",
+							},
+							{
+								value: "owner",
+								label: "Владелец",
+								icon: <Building2 size={14} className="shrink-0" />,
+								testId: "btn-settings-role-owner",
+							},
+							{
+								value: "all",
+								label: "Все",
+								icon: <SlidersHorizontal size={14} className="shrink-0" />,
+								testId: "btn-settings-role-all",
+							},
+						]}
+					/>
 				</div>
 
 				<SettingsMoreActionsDropdown

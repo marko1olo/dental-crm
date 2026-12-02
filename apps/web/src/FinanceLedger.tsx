@@ -27,7 +27,7 @@ type FinanceLedgerProps = {
 };
 
 export function FinanceLedger({
-	categoryLabels = {} as FinanceLedgerProps["categoryLabels"],
+	categoryLabels,
 	documents = [],
 	formatDateTime = (v: string) => v || "",
 	/*
@@ -49,11 +49,11 @@ export function FinanceLedger({
 	onFocusPaymentCapture,
 	onGoToVisit,
 	paymentFiscalReceiptLabel = () => "",
-	paymentMethodLabels = {} as FinanceLedgerProps["paymentMethodLabels"],
+	paymentMethodLabels,
 	payments = [],
 	serviceCatalog = [],
 	treatmentItems = [],
-	treatmentStatusLabels = {} as FinanceLedgerProps["treatmentStatusLabels"],
+	treatmentStatusLabels,
 	onCreateDocument,
 }: FinanceLedgerProps) {
 	const safeTreatmentItems = treatmentItems || [];
@@ -174,12 +174,12 @@ export function FinanceLedger({
 					<article className="finance-empty-state">
 						<ClipboardList aria-hidden="true" />
 						<p>
-							План лечения для текущего пациента пуст. Добавьте услугу из приема
+							План лечения для текущего пациента пуст. Добавьте услугу из приёма
 							или прайса, чтобы сумма, документы и оплата считались без ручного
-							пересчета.
+							пересчёта.
 						</p>
-						<button className="secondary-button" type="button" onClick={onGoToVisit}>
-							Открыть прием
+						<button className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg" type="button" onClick={onGoToVisit}>
+							Открыть приём
 						</button>
 					</article>
 				)}
@@ -269,7 +269,7 @@ export function FinanceLedger({
 							появится здесь с чеком, кодом вычета и примечанием.
 						</p>
 						<button
-							className="secondary-button"
+							className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg"
 							type="button"
 							onClick={onFocusPaymentCapture}
 						>

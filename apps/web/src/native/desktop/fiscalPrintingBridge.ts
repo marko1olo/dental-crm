@@ -37,6 +37,11 @@ export async function listDesktopPrinters(): Promise<DesktopPrinterInfo[]> {
 	}
 }
 
+function reportBridgeFailure(context: string, err: unknown, fallback: string): string {
+	logger.warn(`[desktopBridge] ${context} failed:`, err);
+	return err instanceof Error ? err.message : fallback;
+}
+
 /**
  * Direct silent printing for thermal sterilization & specimen labels (no browser dialogs).
  */
@@ -60,10 +65,9 @@ export async function printDesktopThermalLabel(
 			copies: params.copies || 1,
 		});
 	} catch (err: unknown) {
-		const message = err instanceof Error ? err.message : "Ошибка прямой печати на термопринтер";
 		return {
 			success: false,
-			error: message,
+			error: reportBridgeFailure("printDesktopThermalLabel", err, "Ошибка прямой печати на термопринтер"),
 		};
 	}
 }
@@ -133,10 +137,9 @@ export async function printDesktopEscPosReceipt(
 			cutPaper: params.cutPaper !== false,
 		});
 	} catch (err: unknown) {
-		const message = err instanceof Error ? err.message : "Ошибка печати ESC/POS чека";
 		return {
 			success: false,
-			error: message,
+			error: reportBridgeFailure("printDesktopEscPosReceipt", err, "Ошибка печати ESC/POS чека"),
 		};
 	}
 }
@@ -167,8 +170,10 @@ export async function printDesktopFiscalReceiptTcp(params: {
 			payloadJson: JSON.stringify(params.payload),
 		});
 	} catch (err: unknown) {
-		const message = err instanceof Error ? err.message : "Ошибка TCP-подключения к ККТ";
-		return { success: false, error: message };
+		return {
+			success: false,
+			error: reportBridgeFailure("printDesktopFiscalReceiptTcp", err, "Ошибка TCP-подключения к ККТ"),
+		};
 	}
 }
 
@@ -191,8 +196,10 @@ export async function printDesktopAtol10FiscalReceipt(params: {
 				...(params.timeoutMs !== undefined ? { timeoutMs: params.timeoutMs } : {}),
 			});
 		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : "Ошибка печати АТОЛ 10";
-			return { success: false, error: message };
+			return {
+				success: false,
+				error: reportBridgeFailure("printDesktopAtol10FiscalReceipt", err, "Ошибка печати АТОЛ 10"),
+			};
 		}
 	}
 	return await printDesktopFiscalReceiptTcp({
@@ -222,8 +229,10 @@ export async function printDesktopShtrihMFiscalReceipt(params: {
 				...(params.timeoutMs !== undefined ? { timeoutMs: params.timeoutMs } : {}),
 			});
 		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : "Ошибка печати ШТРИХ-М";
-			return { success: false, error: message };
+			return {
+				success: false,
+				error: reportBridgeFailure("printDesktopShtrihMFiscalReceipt", err, "Ошибка печати ШТРИХ-М"),
+			};
 		}
 	}
 	return await printDesktopFiscalReceiptTcp({
@@ -261,8 +270,10 @@ export async function printDesktopFiscalReceiptSerial(params: {
 			payloadJson: JSON.stringify(params.payload),
 		});
 	} catch (err: unknown) {
-		const message = err instanceof Error ? err.message : "Ошибка COM-подключения к ККТ";
-		return { success: false, error: message };
+		return {
+			success: false,
+			error: reportBridgeFailure("printDesktopFiscalReceiptSerial", err, "Ошибка COM-подключения к ККТ"),
+		};
 	}
 }
 
@@ -291,8 +302,10 @@ export async function sendDesktopSerialCommand(params: {
 			timeoutMs: params.timeoutMs,
 		});
 	} catch (err: unknown) {
-		const message = err instanceof Error ? err.message : "Ошибка передачи команды в COM-порт";
-		return { success: false, error: message };
+		return {
+			success: false,
+			error: reportBridgeFailure("sendDesktopSerialCommand", err, "Ошибка передачи команды в COM-порт"),
+		};
 	}
 }
 
@@ -331,8 +344,11 @@ export async function switchDesktopLocalDatabaseMode(mode: string) {
 		try {
 			return await api.switchLocalDatabaseMode(mode);
 		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : "Ошибка переключения БД";
-			return { success: false, activeMode: mode, message };
+			return {
+				success: false,
+				activeMode: mode,
+				message: reportBridgeFailure("switchDesktopLocalDatabaseMode", err, "Ошибка переключения БД"),
+			};
 		}
 	}
 	return {
@@ -422,21 +438,21 @@ ${options.htmlContent || ""}
 						iframe?.contentWindow?.focus();
 						iframe?.contentWindow?.print();
 						resolve({ success: true, method: "iframe_silent" });
-					} catch (printErr) {
+					} catch (printErr: unknown) {
 						resolve({
 							success: false,
 							method: "iframe_silent",
-							error: printErr instanceof Error ? printErr.message : "Ошибка вывода на печать во фрейме",
+							error: reportBridgeFailure("printDesktopDocumentSilent.iframe", printErr, "Ошибка вывода на печать во фрейме"),
 						});
 					}
 				};
 
 				setTimeout(triggerPrint, 50);
-			} catch (err) {
+			} catch (err: unknown) {
 				resolve({
 					success: false,
 					method: "browser_dialog",
-					error: err instanceof Error ? err.message : "Ошибка создания спулера печати",
+					error: reportBridgeFailure("printDesktopDocumentSilent.spooler", err, "Ошибка создания спулера печати"),
 				});
 			}
 		});
@@ -491,7 +507,6 @@ export async function checkDesktopKktStatusTcp(params: {
 	try {
 		return await api.checkKktStatusTcp(params);
 	} catch (err: unknown) {
-		const message = err instanceof Error ? err.message : "Ошибка опроса ККТ по TCP";
 		return {
 			online: false,
 			paperOk: false,
@@ -499,7 +514,7 @@ export async function checkDesktopKktStatusTcp(params: {
 			fnPresent: false,
 			fnFiscalized: false,
 			latencyMs: 0,
-			error: message,
+			error: reportBridgeFailure("checkDesktopKktStatusTcp", err, "Ошибка опроса ККТ по TCP"),
 		};
 	}
 }

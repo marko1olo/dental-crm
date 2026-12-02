@@ -4,6 +4,8 @@
  * Handles PWA service worker lifecycle, offline asset caching, and cache invalidation.
  */
 
+import { clientLogger } from "../../services/logging/clientLogger";
+
 /**
  * Checks whether Service Worker is supported in the current browser runtime.
  */
@@ -19,7 +21,8 @@ export async function isServiceWorkerActive(): Promise<boolean> {
 	try {
 		const reg = await navigator.serviceWorker.getRegistration();
 		return Boolean(reg?.active);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[pwaServiceWorkerManager] Failed to inspect SW registration", err, { module: "PWA" });
 		return false;
 	}
 }
@@ -32,7 +35,8 @@ export async function registerPwaServiceWorker(swUrl = "/sw.js"): Promise<boolea
 	try {
 		const reg = await navigator.serviceWorker.register(swUrl, { scope: "/" });
 		return Boolean(reg);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[pwaServiceWorkerManager] Failed to register SW", err, { module: "PWA" });
 		return false;
 	}
 }
@@ -48,7 +52,8 @@ export async function checkForPwaUpdate(): Promise<boolean> {
 		if (!reg) return false;
 		await reg.update();
 		return Boolean(reg.waiting);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[pwaServiceWorkerManager] Failed to check SW update", err, { module: "PWA" });
 		return false;
 	}
 }
@@ -62,7 +67,8 @@ export async function cacheOfflineAssets(urls: string[] = ["/", "/index.html"]):
 		const cache = await caches.open("dente-pwa-static-v1");
 		await cache.addAll(urls);
 		return true;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[pwaServiceWorkerManager] Failed to cache offline assets", err, { module: "PWA" });
 		return false;
 	}
 }
@@ -76,7 +82,8 @@ export async function clearPwaCaches(): Promise<boolean> {
 		const keys = await caches.keys();
 		await Promise.all(keys.map((k) => caches.delete(k)));
 		return true;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[pwaServiceWorkerManager] Failed to clear PWA caches", err, { module: "PWA" });
 		return false;
 	}
 }

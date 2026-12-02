@@ -5,6 +5,8 @@
  * Pure procedural synthesis with soft gain envelope (anti-click).
  */
 
+import { clientLogger } from "../services/logging/clientLogger";
+
 interface WindowWithWebkitAudio extends Window {
 	webkitAudioContext?: typeof AudioContext;
 }
@@ -21,10 +23,17 @@ function getAudioContext(): AudioContext | null {
 			audioCtx = new AudioContextClass();
 		}
 		if (audioCtx.state === "suspended") {
-			audioCtx.resume().catch(() => {});
+			audioCtx.resume().catch((err: unknown) => {
+				clientLogger.debug("intercomSound", "AudioContext resume skipped", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			});
 		}
 		return audioCtx;
-	} catch (e) {
+	} catch (e: unknown) {
+		clientLogger.warn("intercomSound", "AudioContext unavailable", {
+			error: e instanceof Error ? e.message : String(e),
+		});
 		return null;
 	}
 }
@@ -100,8 +109,10 @@ export function playIntercomChime(urgency: "normal" | "urgent" | "critical" = "n
 				osc.stop(now + start + dur + 0.01);
 			});
 		}
-	} catch (e) {
-		// Silent non-blocking catch on restricted audio policies
+	} catch (e: unknown) {
+		clientLogger.warn("intercomSound", "Intercom chime playback failed", {
+			error: e instanceof Error ? e.message : String(e),
+		});
 	}
 }
 
@@ -255,8 +266,11 @@ export function playTactileEarcon(type: TactileEarconType): void {
 				break;
 			}
 		}
-	} catch {
-		// Silent non-blocking catch on restricted audio policies
+	} catch (e: unknown) {
+		clientLogger.warn("intercomSound", "Tactile earcon playback failed", {
+			type,
+			error: e instanceof Error ? e.message : String(e),
+		});
 	}
 }
 

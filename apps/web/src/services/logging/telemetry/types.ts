@@ -33,6 +33,11 @@ export type TelemetryLoggerBridge = {
 	warn: (message: string, data?: unknown, context?: Record<string, unknown>) => void;
 };
 
+/** Leaf-модуль состояния моста: исключает циклический TDZ между clientLogger и batchTransport. */
+export const telemetryLoggerBridgeState: { current: TelemetryLoggerBridge | null } = {
+	current: null,
+};
+
 export interface StaffTelemetryUserContext {
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;

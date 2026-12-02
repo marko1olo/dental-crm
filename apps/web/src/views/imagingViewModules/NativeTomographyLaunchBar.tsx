@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ExternalLink, FolderOpen, Loader2 } from "lucide-react";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { launchExternalCtViewer } from "../../native/desktop/ctViewerBridge";
 import { showToast } from "../../components/GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -56,95 +57,107 @@ export function NativeTomographyLaunchBar({
 			</div>
 
 			<div className="flex flex-wrap items-center gap-1.5">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="btn-launch-romexis"
 					onClick={() => handleLaunchApp("planmeca-romexis-3d", "Planmeca Romexis")}
-					className="h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
 					title="Открыть томограмму в Planmeca Romexis 3D (аппаратное ускорение видеокарты)"
+					leftIcon={
+						launchingApp === "Planmeca Romexis" ? (
+							<Loader2 size={12} className="animate-spin text-blue-500 shrink-0" />
+						) : (
+							<span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+						)
+					}
 				>
-					{launchingApp === "Planmeca Romexis" ? (
-						<Loader2 size={12} className="animate-spin text-blue-500 shrink-0" />
-					) : (
-						<span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-					)}
-					<span>Romexis</span>
-				</button>
+					Romexis
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="btn-launch-ez3d"
 					onClick={() => handleLaunchApp("vatech-ez3d-i", "Vatech Ez3D-i")}
-					className="h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
 					title="Открыть томограмму в Vatech Ez3D-i / EzDent-i"
+					leftIcon={
+						launchingApp === "Vatech Ez3D-i" ? (
+							<Loader2 size={12} className="animate-spin text-emerald-500 shrink-0" />
+						) : (
+							<span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+						)
+					}
 				>
-					{launchingApp === "Vatech Ez3D-i" ? (
-						<Loader2 size={12} className="animate-spin text-emerald-500 shrink-0" />
-					) : (
-						<span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-					)}
-					<span>Ez3D-i</span>
-				</button>
+					Ez3D-i
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="btn-launch-radiant"
 					onClick={() => handleLaunchApp("radiant-dicom-viewer", "RadiAnt DICOM Viewer")}
-					className="h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
 					title="Открыть томограмму в RadiAnt DICOM Viewer"
+					leftIcon={
+						launchingApp === "RadiAnt DICOM Viewer" ? (
+							<Loader2 size={12} className="animate-spin text-cyan-500 shrink-0" />
+						) : (
+							<span className="w-2 h-2 rounded-full bg-cyan-500 shrink-0" />
+						)
+					}
 				>
-					{launchingApp === "RadiAnt DICOM Viewer" ? (
-						<Loader2 size={12} className="animate-spin text-cyan-500 shrink-0" />
-					) : (
-						<span className="w-2 h-2 rounded-full bg-cyan-500 shrink-0" />
-					)}
-					<span>RadiAnt</span>
-				</button>
+					RadiAnt
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="btn-launch-sidexis"
 					onClick={() => handleLaunchApp("sirona-galileos-sidexis", "Dentsply Sirona Sidexis")}
-					className="h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
 					title="Открыть томограмму в Dentsply Sirona Sidexis 4 / Galileos"
+					leftIcon={
+						launchingApp === "Dentsply Sirona Sidexis" ? (
+							<Loader2 size={12} className="animate-spin text-amber-500 shrink-0" />
+						) : (
+							<span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+						)
+					}
 				>
-					{launchingApp === "Dentsply Sirona Sidexis" ? (
-						<Loader2 size={12} className="animate-spin text-amber-500 shrink-0" />
-					) : (
-						<span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-					)}
-					<span>Sidexis 4</span>
-				</button>
+					Sidexis 4
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="btn-launch-3shape"
 					onClick={() => handleLaunchApp("3shape", "3Shape Dental System")}
-					className="h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
 					title="Открыть в 3Shape / Exocad"
+					leftIcon={
+						launchingApp === "3Shape Dental System" ? (
+							<Loader2 size={12} className="animate-spin text-purple-500 shrink-0" />
+						) : (
+							<span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
+						)
+					}
 				>
-					{launchingApp === "3Shape Dental System" ? (
-						<Loader2 size={12} className="animate-spin text-purple-500 shrink-0" />
-					) : (
-						<span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
-					)}
-					<span>3Shape</span>
-				</button>
+					3Shape
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="btn-open-explorer-folder"
 					onClick={() => handleLaunchApp("explorer", "Проводник Windows")}
-					className="h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
 					title="Показать папку снимка в Проводнике Windows"
+					leftIcon={
+						launchingApp === "Проводник Windows" ? (
+							<Loader2 size={12} className="animate-spin text-[var(--ink)] shrink-0" />
+						) : (
+							<FolderOpen size={13} className="shrink-0" />
+						)
+					}
 				>
-					{launchingApp === "Проводник Windows" ? (
-						<Loader2 size={12} className="animate-spin text-[var(--ink)] shrink-0" />
-					) : (
-						<FolderOpen size={13} className="shrink-0" />
-					)}
-					<span>Папка</span>
-				</button>
+					Папка
+				</DenteButton>
 			</div>
 		</div>
 	);

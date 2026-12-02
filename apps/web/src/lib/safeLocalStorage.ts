@@ -12,6 +12,7 @@ export {
 	IDB_FALLBACK_DB_NAME,
 	IDB_FALLBACK_STORE_NAME,
 	IDB_FALLBACK_VERSION,
+	configureSafeStorage,
 	safeGetCookie,
 	safeSetCookie,
 	safeDeleteCookie,

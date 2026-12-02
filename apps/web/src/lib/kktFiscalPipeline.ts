@@ -27,6 +27,8 @@ import type {
 import { FiscalReceiptQueueManager } from "../services/hardware/fiscalReceiptQueueManager.js";
 import { KktLanPrinterService } from "../services/hardware/kktLanPrinter.js";
 import { isDesktopApp } from "../native/desktopBridge.js";
+import { clientLogger } from "../services/logging/clientLogger.js";
+import { isPlainRecord } from "./apiResponseHandler.js";
 import { isDesktopExecutable } from "./omniPlatformAdapter.js";
 
 export interface FiscalValidationResult {
@@ -55,11 +57,11 @@ export interface KktExecutionOptions {
  * Rejects any dummy mocks (empty items, missing cashiers, invalid amounts).
  */
 export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidationResult {
-	if (!input || typeof input !== "object") {
+	if (!isPlainRecord(input)) {
 		return { isValid: false, error: "Отсутствуют фискальные реквизиты чека" };
 	}
 
-	const raw = input as Record<string, unknown>;
+	const raw = input;
 
 	// 1. Cashier validation (FFD 1.2 Tag 1021)
 	const cashierFullName =
@@ -73,7 +75,7 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 	}
 
 	// 2. Operation type validation (FFD 1.2 Tag 1054)
-	const opType = (raw.operationType as string) || "income";
+	const opType = (typeof raw.operationType === "string" ? raw.operationType : "") || "income";
 	if (opType !== "income" && opType !== "income_return" && opType !== "expense" && opType !== "expense_return") {
 		return { isValid: false, error: "Отсутствуют фискальные реквизиты чека: некорректный признак расчета" };
 	}
@@ -89,11 +91,11 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 
 	for (let idx = 0; idx < rawItems.length; idx++) {
 		const it = rawItems[idx];
-		if (!it || typeof it !== "object") {
+		if (!isPlainRecord(it)) {
 			return { isValid: false, error: `Позиция #${idx + 1} в чеке имеет неверный формат` };
 		}
 
-		const itemObj = it as Record<string, unknown>;
+		const itemObj = it;
 		const name = typeof itemObj.name === "string" ? itemObj.name.trim() : "";
 		if (!name) {
 			return { isValid: false, error: `Позиция #${idx + 1} не содержит наименования услуги или товара` };
@@ -222,9 +224,12 @@ export function extractAndValidateFiscalJobPayload(job: {
 
 	if (job.kktConnection?.payloadJson) {
 		try {
-			const parsed = JSON.parse(job.kktConnection.payloadJson);
+			const parsed: unknown = JSON.parse(job.kktConnection.payloadJson);
 			return validateFiscalReceiptPayload54Fz(parsed);
-		} catch (parseErr) {
+		} catch (parseErr: unknown) {
+			clientLogger.warn("kktFiscalPipeline", "Invalid JSON in KKT connection payload", {
+				error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+			});
 			return { isValid: false, error: "Некорректный JSON в параметрах ККТ" };
 		}
 	}

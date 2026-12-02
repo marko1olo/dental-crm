@@ -9,6 +9,7 @@
 import React, { useEffect, useState } from "react";
 import { ChevronRight, Sparkles, Users } from "lucide-react";
 import { formatKopecksToRub } from "@dental/shared";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { showToast } from "../../components/GlobalToast";
 import { DEFAULT_PATIENT_SEGMENTS } from "../../components/marketing/marketingPresets";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
@@ -79,7 +80,7 @@ export function MarketingSegmentsCohortCard({
 			<div className="marketing-section-card-header flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2.5 min-w-0">
 					<h2 className="marketing-section-title">
-						<Users size={16} className="text-[var(--teal)] shrink-0" />
+						<Users size={16} className="text-[var(--primary)] shrink-0" />
 						<span>Сегментированная пациентская база (RFM)</span>
 					</h2>
 					{rfmSummary && (
@@ -96,14 +97,16 @@ export function MarketingSegmentsCohortCard({
 						</div>
 					)}
 				</div>
-				<button
-					type="button"
-					className="marketing-modal-link"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className="marketing-modal-link text-[var(--primary)]"
 					onClick={onOpenLeakDetector}
 					data-testid="open-leak-detector-btn"
+					rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
 				>
-					Возвращаемость (210д) →
-				</button>
+					Возвращаемость (210д)
+				</DenteButton>
 			</div>
 
 			<div className="marketing-cohorts-grid">
@@ -129,9 +132,12 @@ export function MarketingSegmentsCohortCard({
 								Выручка: {formatKopecksToRub(seg.revenueKopecks)}
 							</div>
 						)}
-						<button
-							type="button"
-							className="marketing-cohort-action"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							fullWidth
+							className="marketing-cohort-action justify-between"
+							rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
 							onClick={() => {
 								const catMap: Record<string, string> = {
 									no_visit_6m: "overdue",
@@ -147,9 +153,8 @@ export function MarketingSegmentsCohortCard({
 								}
 							}}
 						>
-							<span>Запустить сценарий</span>
-							<ChevronRight size={12} />
-						</button>
+							Запустить сценарий
+						</DenteButton>
 					</div>
 				))}
 			</div>

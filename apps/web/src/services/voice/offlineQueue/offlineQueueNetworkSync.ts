@@ -3,7 +3,9 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { logger } from "../../../utils/logger";
 import type { PendingTranscriptionRecord } from "./types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,11 +16,11 @@ function toCleanUuid(value?: string | null): string | null {
 	return UUID_PATTERN.test(trimmed) ? trimmed : null;
 }
 
-function unwrapEnvelope<T>(json: unknown): T {
-	if (json && typeof json === "object" && "data" in json && (json as Record<string, unknown>).data !== undefined) {
-		return (json as Record<string, unknown>).data as T;
+function unwrapEnvelope(json: unknown): Record<string, unknown> {
+	if (isPlainRecord(json) && isPlainRecord(json.data)) {
+		return json.data;
 	}
-	return json as T;
+	return isPlainRecord(json) ? json : {};
 }
 
 export async function executeDefaultSyncHandler(
@@ -67,8 +69,11 @@ export async function executeDefaultSyncHandler(
 		}
 
 		const rawJson: unknown = await response.json();
-		const data = unwrapEnvelope<{ chunk?: { transcript?: string }; text?: string }>(rawJson);
-		const textResult = data?.chunk?.transcript ?? data?.text ?? record.rawText;
+		const data = unwrapEnvelope(rawJson);
+		const chunkObj = isPlainRecord(data.chunk) ? data.chunk : null;
+		const chunkTranscript = chunkObj && typeof chunkObj.transcript === "string" ? chunkObj.transcript : undefined;
+		const dataText = typeof data.text === "string" ? data.text : undefined;
+		const textResult = chunkTranscript ?? dataText ?? record.rawText;
 		return {
 			success: true,
 			...(textResult ? { text: textResult } : {}),
@@ -95,14 +100,18 @@ export async function executeDefaultSyncHandler(
 
 			if (response.ok) {
 				const rawJson: unknown = await response.json();
-				const data = unwrapEnvelope<{ normalizedTranscript?: string; polishedTranscript?: string; text?: string }>(rawJson);
+				const data = unwrapEnvelope(rawJson);
+				const norm = typeof data.normalizedTranscript === "string" ? data.normalizedTranscript : "";
+				const polished = typeof data.polishedTranscript === "string" ? data.polishedTranscript : "";
+				const fallbackText = typeof data.text === "string" ? data.text : "";
 				return {
 					success: true,
-					text: data?.normalizedTranscript || data?.polishedTranscript || data?.text || record.rawText,
+					text: norm || polished || fallbackText || record.rawText,
 				};
 			}
-		} catch {
+		} catch (polishErr: unknown) {
 			// Если полировка недоступна, сохраняем исходный распознанный текст
+			logger.warn("[offlineQueueNetworkSync] Transcript polish unavailable, keeping raw transcript:", polishErr);
 		}
 
 		return {

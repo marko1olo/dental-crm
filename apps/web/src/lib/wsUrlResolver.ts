@@ -9,6 +9,7 @@ import {
 	STORAGE_KEY_ACTIVE_BASE_URL,
 	STORAGE_KEY_LAN_SERVER,
 } from "../services/lanDiscovery/lanStorageState";
+import { clientLogger } from "../services/logging/clientLogger";
 import { safeLocalStorageGetItem } from "./safeLocalStorage";
 
 export interface WsLocationLike {
@@ -31,7 +32,11 @@ function readImportMetaEnvValue(key: "VITE_WS_URL" | "VITE_API_ORIGIN"): string 
 	try {
 		const raw = import.meta.env?.[key];
 		return typeof raw === "string" && raw.trim() ? raw.trim() : undefined;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.debug("wsUrlResolver", "import.meta.env access unavailable", {
+			key,
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return undefined;
 	}
 }
@@ -54,7 +59,11 @@ function convertOriginToWsUrl(rawOrigin: string, wsPath: string): string | null 
 					: null;
 		if (!scheme || !parsed.host) return null;
 		return `${scheme}//${parsed.host}${normalizeWsPath(wsPath)}`;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("wsUrlResolver", "Failed to parse origin URL for WebSocket", {
+			rawOrigin: trimmed,
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return null;
 	}
 }
@@ -124,7 +133,11 @@ export function resolveClinicWsUrl(
 				return `${scheme}//${parsed.host}${normalizedPath}`;
 			}
 			return configuredWsUrl;
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("wsUrlResolver", "Configured VITE_WS_URL is non-standard URL", {
+				configuredWsUrl,
+				error: err instanceof Error ? err.message : String(err),
+			});
 			return configuredWsUrl;
 		}
 	}

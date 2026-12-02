@@ -99,9 +99,9 @@
 
 [data-theme="dark"] .sanpin-badge-quality,
 .dark .sanpin-badge-quality {
-	background: rgba(45, 212, 191, 0.15);
-	color: #2dd4bf;
-	border-color: rgba(45, 212, 191, 0.3);
+	background: var(--primary-soft, rgba(13, 148, 136, 0.15));
+	color: var(--primary, #0d9488);
+	border-color: var(--primary, rgba(13, 148, 136, 0.3));
 }
 
 /* Header Action Strip: Single Row, Strict 32px Height, 8px Radius */
@@ -169,7 +169,7 @@
 [data-theme="dark"] .sanpin-period-btn.active,
 .dark .sanpin-period-btn.active {
 	background: var(--paper-strong, #0f172a);
-	color: #2dd4bf;
+	color: var(--primary, #0d9488);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
@@ -243,16 +243,16 @@
 
 [data-theme="dark"] .sanpin-btn-export-cta,
 .dark .sanpin-btn-export-cta {
-	background: #1e293b;
-	border-color: #334155;
-	color: #e2e8f0;
+	background: var(--paper-soft);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .sanpin-btn-export-cta:hover,
 .dark .sanpin-btn-export-cta:hover {
-	background: #334155;
-	border-color: #2dd4bf;
-	color: #2dd4bf;
+	background: var(--paper);
+	border-color: var(--primary, #0d9488);
+	color: var(--primary, #0d9488);
 }
 
 /* Options Button */
@@ -277,30 +277,30 @@
 
 .sanpin-btn-options:hover {
 	background: var(--paper-soft, #f1f5f9);
-	border-color: var(--brand-primary, #2563eb);
+	border-color: var(--primary, #0d9488);
 }
 
 [data-theme="dark"] .sanpin-btn-options,
 .dark .sanpin-btn-options {
-	background: #1e293b;
-	border-color: #334155;
-	color: #cbd5e1;
+	background: var(--paper-soft);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .sanpin-btn-options:hover,
 .dark .sanpin-btn-options:hover {
-	background: #334155;
-	color: #f8fafc;
+	background: var(--paper);
+	color: var(--ink);
 }
 
 /* Table Toolbar Controls: Strict 32px Height, 8px Radius */
 .sanpin-table-toolbar button,
 .sanpin-table-toolbar select,
 .sanpin-table-toolbar input {
-	height: 32px !important;
-	min-height: 32px !important;
-	border-radius: 8px !important;
-	font-size: 0.8125rem !important;
+	height: 32px;
+	min-height: 32px;
+	border-radius: 8px;
+	font-size: 0.8125rem;
 }
 
 /* ==========================================================================
@@ -314,22 +314,22 @@
 	}
 
 	.sanpin-table-toolbar {
-		flex-wrap: nowrap !important;
-		padding: 0.35rem 0.5rem !important;
-		gap: 0.4rem !important;
+		flex-wrap: nowrap;
+		padding: 0.35rem 0.5rem;
+		gap: 0.4rem;
 	}
 
 	.sanpin-table-toolbar input,
 	.sanpin-table-toolbar select {
-		min-height: 44px !important;
-		height: 44px !important;
-		font-size: 0.875rem !important;
+		min-height: 44px;
+		height: 44px;
+		font-size: 0.875rem;
 	}
 
 	.sanpin-touch-btn {
-		min-height: 44px !important;
-		min-width: 44px !important;
-		height: 44px !important;
+		min-height: 44px;
+		min-width: 44px;
+		height: 44px;
 	}
 }
 
@@ -403,7 +403,7 @@
 	background: rgba(0, 0, 0, 0.55);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
-	z-index: 20000;
+	z-index: var(--z-sheet, 50);
 	display: flex;
 	flex-direction: column;
 	justify-content: flex-end;

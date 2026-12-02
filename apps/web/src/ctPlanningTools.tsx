@@ -14,6 +14,7 @@ import {
 	ctPlanningQuickActions,
 	implantPlanFromLibraryItem,
 } from "./ctPlanningCatalog";
+import "./styles/modules/ct-planning.css";
 
 export {
 	type CtImplantLibraryItem,

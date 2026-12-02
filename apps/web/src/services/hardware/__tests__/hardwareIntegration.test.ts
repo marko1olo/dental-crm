@@ -114,6 +114,7 @@ describe("Hardware Integration Suite — Clinic Network & Equipment", () => {
 			filePath: "C:\\DentalImages\\Incoming\\IVANOV_tooth16_20260823.dcm",
 			fileName: "IVANOV_tooth16_20260823.dcm",
 			fileSize: 1024 * 650,
+			thumbnailDataUri: "data:image/png;base64,iVBORw0KGgo=",
 		});
 
 		assert.ok(capturedScan);

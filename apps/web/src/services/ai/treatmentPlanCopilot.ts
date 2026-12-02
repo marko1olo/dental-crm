@@ -383,9 +383,20 @@ export async function requestTreatmentPlanAiValidationAndComment(
 			throw new Error(`AI API status ${response.status}`);
 		}
 
-		const raw = (await response.json()) as { data?: TreatmentPlanValidateAndCommentResponse } | TreatmentPlanValidateAndCommentResponse;
-		const data = ("data" in raw && raw.data ? raw.data : raw) as TreatmentPlanValidateAndCommentResponse;
-		return data;
+		const raw: unknown = await response.json();
+		const unwrapped =
+			typeof raw === "object" && raw !== null && "data" in raw && typeof raw.data === "object" && raw.data !== null
+				? raw.data
+				: raw;
+		if (
+			typeof unwrapped !== "object" ||
+			unwrapped === null ||
+			!("clinicalValidation" in unwrapped) ||
+			!("chairsideCommentary" in unwrapped)
+		) {
+			throw new Error("AI API returned malformed validation payload");
+		}
+		return unwrapped as TreatmentPlanValidateAndCommentResponse;
 	} catch (error) {
 		clientLogger.warn("[TreatmentPlanCopilot] Falling back to client-side deterministic engine", error, {
 			module: "treatmentPlanCopilot",

@@ -12,12 +12,14 @@
 		padding-inline: 12px;
 	}
 
-	/* Пациенты — принудительно одна колонка (override inline style) */
-	.patients-main-grid {
-		display: flex !important;
-		flex-direction: column !important;
-		gap: 12px !important;
-		margin-top: 12px;
+	/* Пациенты — одна колонка на узком планшете (на <=767px используется MobilePatientsList) */
+	@media (min-width: 768px) {
+		.patients-main-grid {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			margin-top: 12px;
+		}
 	}
 
 	.patient-list {

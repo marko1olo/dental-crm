@@ -76,6 +76,7 @@
 	--teal-2: #0f766e;
 	--teal-text: #0f766e;
 	--accent-text: #0f766e;
+	--primary-text: #0f766e;
 	--on-teal: #ffffff;
 	--teal-fill: #0f766e;
 	--teal-soft: #ccfbf1;
@@ -375,6 +376,7 @@
 	--teal-2: #0f766e;
 	--teal-text: #0f766e;
 	--accent-text: #0f766e;
+	--primary-text: #0f766e;
 	--on-teal: #ffffff;
 	--teal-fill: #0f766e;
 	--teal-soft: #ccfbf1;
@@ -447,6 +449,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #5eead4;
 	--teal-text: #2dd4bf;
 	--accent-text: #2dd4bf;
+	--primary-text: #2dd4bf;
 	--on-teal: #ffffff;
 	--teal-fill: #0f766e;
 	--teal-soft: rgba(45, 212, 191, 0.16);
@@ -520,6 +523,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #5eead4;
 	--teal-text: #2dd4bf;
 	--accent-text: #2dd4bf;
+	--primary-text: #2dd4bf;
 	--on-teal: #ffffff;
 	--teal-fill: #0f766e;
 	--teal-soft: rgba(45, 212, 191, 0.18);
@@ -590,6 +594,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #0d9488;
 	--teal-text: #0f766e;
 	--accent-text: #0f766e;
+	--primary-text: #0f766e;
 	--on-teal: #ffffff;
 	--teal-fill: #0f766e;
 	--teal-soft: #ccfbf1;
@@ -660,6 +665,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #005f56;
 	--teal-text: #005f56;
 	--accent-text: #005f56;
+	--primary-text: #005f56;
 	--on-teal: #ffffff;
 	--teal-fill: #000000;
 	--teal-soft: rgba(0, 95, 86, 0.15);
@@ -731,6 +737,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #f43f5e;
 	--teal-text: #be185d;
 	--accent-text: #be185d;
+	--primary-text: #be185d;
 	--on-teal: #ffffff;
 	--teal-fill: #be185d;
 	--teal-soft: #fce7f3;
@@ -801,6 +808,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #0284c7;
 	--teal-text: #38bdf8;
 	--accent-text: #38bdf8;
+	--primary-text: #38bdf8;
 	--on-teal: #050b17;
 	--teal-fill: #38bdf8;
 	--teal-soft: rgba(56, 189, 248, 0.18);
@@ -873,6 +881,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #059669;
 	--teal-text: #34d399;
 	--accent-text: #34d399;
+	--primary-text: #34d399;
 	--on-teal: #01140b;
 	--teal-fill: #34d399;
 	--teal-soft: rgba(52, 211, 153, 0.2);
@@ -945,6 +954,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #00c8d7;
 	--teal-text: #00f0ff;
 	--accent-text: #00f0ff;
+	--primary-text: #00f0ff;
 	--on-teal: #02040a;
 	--teal-fill: #00f0ff;
 	--teal-soft: rgba(0, 240, 255, 0.2);
@@ -1017,6 +1027,7 @@ html.dark:not([data-theme]) {
 	--teal-2: #d97706;
 	--teal-text: #92400e;
 	--accent-text: #92400e;
+	--primary-text: #92400e;
 	--on-teal: #ffffff;
 	--teal-fill: #92400e;
 	--teal-soft: #fef3c7;

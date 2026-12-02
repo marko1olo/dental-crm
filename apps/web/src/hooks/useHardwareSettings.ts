@@ -25,6 +25,15 @@ import {
 import { denteClinicalReadHeaders, denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
 import { clientLogger } from "../services/logging/clientLogger";
 
+interface HardwareDevicesResponse {
+	success?: boolean;
+	devices?: HardwareDeviceConfig[];
+}
+
+function isHardwareDevicesResponse(val: unknown): val is HardwareDevicesResponse {
+	return typeof val === "object" && val !== null;
+}
+
 export function useHardwareSettings() {
 	const [devices, setDevices] = useState<HardwareDeviceConfig[]>(() => loadHardwareConfigs());
 	const [filterCategory, setFilterCategory] = useState<HardwareDeviceCategory | "all">("all");
@@ -57,7 +66,8 @@ export function useHardwareSettings() {
 					headers: denteClinicalReadHeaders(),
 				});
 				if (!res.ok) return;
-				const data = (await res.json()) as { success?: boolean; devices?: HardwareDeviceConfig[] } | null;
+				const raw: unknown = await res.json();
+				const data = isHardwareDevicesResponse(raw) ? raw : null;
 				if (isMounted && data?.success && Array.isArray(data.devices) && data.devices.length > 0) {
 					setDevices(data.devices);
 					saveHardwareConfigs(data.devices);
@@ -102,7 +112,10 @@ export function useHardwareSettings() {
 
 	// Add new device from preset
 	const addDeviceFromPreset = useCallback((presetId: string): HardwareDeviceConfig => {
-		const preset = getHardwarePresetById(presetId) || HARDWARE_PRESETS[0]!;
+		const preset = getHardwarePresetById(presetId) ?? HARDWARE_PRESETS[0];
+		if (!preset) {
+			throw new Error(`Hardware preset not found: ${presetId}`);
+		}
 		const newConfig = createDefaultDeviceConfig(preset, devices.length + 1);
 		const updated = [newConfig, ...devices];
 		setDevices(updated);

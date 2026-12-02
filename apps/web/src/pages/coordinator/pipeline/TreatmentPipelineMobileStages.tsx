@@ -1,4 +1,5 @@
 import * as React from "react";
+import { DenteButton } from "../../../components/ui/DenteButton";
 import {
 	type PipelineResponse,
 	type PipelineStage,
@@ -31,16 +32,17 @@ export const TreatmentPipelineMobileStages: React.FC<TreatmentPipelineMobileStag
 					const hasOverdueDot = stg === "in_progress_abandoned" && count > 0;
 
 					return (
-						<button
+						<DenteButton
 							key={stg}
-							type="button"
+							variant="ghost"
+							size="md"
 							role="tab"
 							aria-selected={isActive}
 							onClick={() => onSelectMobileStage(stg)}
-							className={`min-h-[48px] h-12 px-3 rounded-lg text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 touch-manipulation cursor-pointer ${
+							className={`min-h-[48px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 touch-manipulation ${
 								isActive
 									? "bg-[var(--paper)] text-[var(--ink)] shadow-sm border border-[var(--line)]"
-									: "bg-transparent text-[var(--ink-muted)] hover:bg-[var(--paper-hover)]/30 hover:text-[var(--ink)] border border-transparent"
+									: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent"
 							}`}
 							data-testid={`pipeline-mobile-stage-${stg}`}
 						>
@@ -55,7 +57,7 @@ export const TreatmentPipelineMobileStages: React.FC<TreatmentPipelineMobileStag
 							<span className="px-1.5 py-0.5 rounded-full text-xs font-mono font-semibold leading-none tabular-nums bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
 								{count}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

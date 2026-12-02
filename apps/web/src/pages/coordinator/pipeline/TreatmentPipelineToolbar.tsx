@@ -1,5 +1,6 @@
 import * as React from "react";
 import { CheckCircle2, Filter, Search, X } from "lucide-react";
+import { DenteButton } from "../../../components/ui/DenteButton";
 import { type PipelineStageFilter, STAGE_CONFIG } from "./types";
 
 export interface TreatmentPipelineToolbarProps {
@@ -37,14 +38,15 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 						<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
 						<span className="font-medium">{dropoutMessage}</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={onDismissDropoutMessage}
-						className="text-[var(--muted)] hover:text-[var(--text)] transition p-1 rounded-md"
 						title="Скрыть уведомление"
+						aria-label="Скрыть уведомление"
 					>
 						<X className="w-4 h-4" />
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -67,16 +69,17 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 				<div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
 					{/* Active stage filter reset pill */}
 					{selectedStage !== "all" && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={onResetStageFilter}
-							className="h-9 sm:h-[38px] min-h-[36px] px-3 rounded-xl bg-[var(--teal-subtle,#0d948815)] text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/30 text-xs font-medium flex items-center gap-1.5 transition hover:bg-[var(--teal,#0d9488)]/20 shadow-xs cursor-pointer"
+							className="bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30"
 							title="Сбросить фильтр этапа"
 							data-testid="pipeline-stage-filter-reset"
+							rightIcon={<X className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<span>Этап: {STAGE_CONFIG[selectedStage]?.title || selectedStage}</span>
-							<X className="w-3.5 h-3.5" />
-						</button>
+							Этап: {STAGE_CONFIG[selectedStage]?.title || selectedStage}
+						</DenteButton>
 					)}
 
 					{/* Doctor selection filter - preserved across filtering (Red Team Trap 3) */}

@@ -43,10 +43,10 @@ export function parseBookingDate(text: string, baseNow = new Date()): ParsedDate
 			remaining.match(/(?:на\s+)?([1-9]|[12][0-9]|3[01])\s+([а-я]{3,8})/i) ||
 			remaining.match(/(?:на\s+)?([1-9]|[12][0-9]|3[01])\s+число/i);
 
-		if (explicitMatch) {
-			const day = parseInt(explicitMatch[1]!, 10);
+		if (explicitMatch?.[1]) {
+			const day = parseInt(explicitMatch[1], 10);
 			const monthStr = explicitMatch[2] ? explicitMatch[2].slice(0, 3).toLowerCase() : undefined;
-			const monthIndex = monthStr && MONTHS[monthStr] !== undefined ? MONTHS[monthStr]! : null;
+			const monthIndex = monthStr ? (MONTHS[monthStr] ?? null) : null;
 			setCalendarDay(targetDate, monthIndex, day);
 
 			const startOfToday = new Date(now);
@@ -65,8 +65,8 @@ export function parseBookingDate(text: string, baseNow = new Date()): ParsedDate
 			remaining = remaining.replace(explicitMatch[0], " ");
 		} else {
 			for (let i = 0; i < WEEKDAYS.length; i++) {
-				const dayName = WEEKDAYS[i]!;
-				if (containsAnyFuzzyRoot(remaining, [dayName])) {
+				const dayName = WEEKDAYS[i];
+				if (dayName && containsAnyFuzzyRoot(remaining, [dayName])) {
 					const currentDay = targetDate.getDay();
 					let diff = i - currentDay;
 					if (diff <= 0) diff += 7;

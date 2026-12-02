@@ -14,6 +14,8 @@ import {
 	Sparkles,
 } from "lucide-react";
 import { PublicBookingWidget } from "../components/booking/PublicBookingWidget";
+import { DenteButton } from "../components/ui/DenteButton";
+import { DenteSegmented } from "../components/ui/DenteSegmented";
 import { PatientCabinetModal } from "../components/portal/patientCabinet/PatientCabinetModal";
 import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patientCabinetPresets";
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
@@ -56,15 +58,17 @@ const CabinetPrimarySubmitButton: React.FC<CabinetPrimarySubmitButtonProps> = ({
 	onClick,
 	ariaBusy,
 }) => (
-	<button
-		type="button"
+	<DenteButton
+		variant="primary"
+		size="lg"
+		fullWidth
+		clinicalAutonomy
 		onClick={onClick}
-		aria-busy={ariaBusy}
-		className="w-full py-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-[var(--primary)]/20 transition-all cursor-pointer"
+		loading={Boolean(ariaBusy)}
+		rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
 	>
-		<span>{label}</span>
-		<ArrowRight className="w-4 h-4" />
-	</button>
+		{label}
+	</DenteButton>
 );
 
 /**
@@ -337,39 +341,33 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 
 			<div className="w-full max-w-6xl mx-auto flex flex-col items-center z-10 px-2 sm:px-4">
 				{/* Верхний переключатель режимов: Онлайн-запись / Личный кабинет */}
-				<div className="w-full max-w-2xl mb-4 sm:mb-6 flex items-center justify-between gap-1.5 PublicBookingWidget-glass-nav p-1 rounded-2xl shadow-sm border border-[var(--line)]">
-					<button
-						type="button"
-						onClick={() => setActiveMode("booking")}
-						data-active={activeMode === "booking"}
-						className={`flex-1 min-w-0 min-h-[44px] sm:min-h-0 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all cursor-pointer ${
-							activeMode === "booking"
-								? "bg-[var(--primary)] text-white shadow-sm"
-								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						}`}
-					>
-						<Calendar className="w-4 h-4 shrink-0" />
-						<span className="sm:hidden">Онлайн-запись</span>
-						<span className="hidden sm:inline">Онлайн-запись на приём</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => {
-							setActiveMode("cabinet");
-							if (portalToken || patientData) {
+				<div className="w-full max-w-2xl mb-4 sm:mb-6 PublicBookingWidget-glass-nav rounded-2xl shadow-sm">
+					<DenteSegmented
+						ariaLabel="Режим записи и личного кабинета"
+						fullWidth
+						size="md"
+						className="[&_[role=tab]]:max-md:min-h-[44px]"
+						value={activeMode}
+						onChange={(mode) => {
+							setActiveMode(mode);
+							if (mode === "cabinet" && (portalToken || patientData)) {
 								setIsCabinetModalOpen(true);
 							}
 						}}
-						data-active={activeMode === "cabinet"}
-						className={`flex-1 min-w-0 min-h-[44px] sm:min-h-0 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all cursor-pointer ${
-							activeMode === "cabinet"
-								? "bg-[var(--primary)] text-white shadow-sm"
-								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						}`}
-					>
-						<User className="w-4 h-4 shrink-0" />
-						<span>Личный кабинет</span>
-					</button>
+						options={[
+							{
+								value: "booking",
+								label: "Онлайн-запись на приём",
+								shortLabel: "Онлайн-запись",
+								icon: <Calendar className="w-4 h-4 shrink-0" />,
+							},
+							{
+								value: "cabinet",
+								label: "Личный кабинет",
+								icon: <User className="w-4 h-4 shrink-0" />,
+							},
+						]}
+					/>
 				</div>
 
 				{/* Режим 1: Онлайн-запись на приём в 2 клика (сбалансированная двухколоночная витрина) */}
@@ -513,14 +511,15 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 									label="Открыть кабинет пациента"
 									onClick={() => setIsCabinetModalOpen(true)}
 								/>
-								<button
-									type="button"
+								<DenteButton
+									variant="secondary"
+									size="md"
+									fullWidth
 									onClick={handleLogout}
-									className="w-full py-2.5 bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+									leftIcon={<LogOut className="w-3.5 h-3.5 shrink-0" />}
 								>
-									<LogOut className="w-3.5 h-3.5" />
-									<span>Выйти из кабинета</span>
-								</button>
+									Выйти из кабинета
+								</DenteButton>
 							</div>
 						) : !otpSent ? (
 							<div className="space-y-4">
@@ -546,15 +545,16 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 									ariaBusy={isLoading}
 								/>
 								{patientData && (
-									<button
-										type="button"
+									<DenteButton
+										variant="secondary"
+										size="md"
+										fullWidth
 										onClick={() => setIsCabinetModalOpen(true)}
-										className="w-full py-2.5 bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
 										data-testid="open-demo-cabinet-btn"
+										rightIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
 									>
-										<span>Открыть кабинет пациента (Тест-драйв)</span>
-										<ArrowRight className="w-3.5 h-3.5" />
-									</button>
+										Открыть кабинет пациента (Тест-драйв)
+									</DenteButton>
 								)}
 								<p className="text-[11px] text-center text-[var(--ink-muted)] mt-2 leading-relaxed">
 									Вход в личный кабинет для просмотра медкарты и истории визитов. Для первичной записи код не требуется.
@@ -562,7 +562,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							</div>
 						) : (
 							<div className="space-y-4">
-								<div className="p-3 rounded-xl bg-[var(--primary-soft,rgba(13,148,136,0.1))] border border-[var(--primary)]/20 text-xs text-[var(--primary)]">
+								<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-xs text-[var(--primary)]">
 									Код подтверждения отправлен на {loginPhone}
 								</div>
 								<div>
@@ -586,16 +586,17 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 									onClick={handleVerifyOtp}
 									ariaBusy={isLoading}
 								/>
-								<button
-									type="button"
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
 									onClick={() => {
 										handleLogout();
 										setLoginPhone("");
 									}}
-									className="w-full py-2 text-xs text-[var(--ink-muted)] hover:underline text-center cursor-pointer"
 								>
 									Изменить номер телефона
-								</button>
+								</DenteButton>
 							</div>
 						)}
 					</div>

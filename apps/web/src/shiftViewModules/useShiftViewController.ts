@@ -4,6 +4,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../lib/safeLocalStorage";
 import { staffTelemetryService } from "./../services/logging/staffTelemetryService";
 import { logger } from "../utils/logger";
@@ -139,6 +140,7 @@ export function useShiftViewController({
 
 	useEffect(() => {
 		let isCancelled = false;
+		const controller = new AbortController();
 		async function sync() {
 			try {
 				try {
@@ -147,24 +149,35 @@ export function useShiftViewController({
 						headers: denteClinicalMutationHeaders({
 							"Idempotency-Key": generateUuidV7(),
 						}),
+						signal: controller.signal,
 					});
 				} catch (err) {
+					if ((err as { name?: string })?.name === "AbortError") return;
 					logger.warn("[useShiftViewController] auto-close-check failed:", err);
 				}
 				const res = await fetch("/api/cash/shift-reconciliation", {
 					headers: denteClinicalReadHeaders(),
+					signal: controller.signal,
 				});
 				if (!res.ok) return;
-				const data = await res.json();
-				if (!isCancelled && data && typeof data.hasOpenShift === "boolean") {
-					setIsShiftOpen(data.hasOpenShift);
+				const unwrapped = unwrapApiEnvelope(await res.json());
+				const hasOpenShift =
+					unwrapped &&
+					typeof unwrapped === "object" &&
+					"hasOpenShift" in unwrapped &&
+					typeof (unwrapped as { hasOpenShift?: unknown }).hasOpenShift === "boolean"
+						? (unwrapped as { hasOpenShift: boolean }).hasOpenShift
+						: null;
+				if (!isCancelled && hasOpenShift !== null) {
+					setIsShiftOpen(hasOpenShift);
 					try {
-						safeLocalStorageSetItem("dente_doctor_shift_active", String(data.hasOpenShift));
+						safeLocalStorageSetItem("dente_doctor_shift_active", String(hasOpenShift));
 					} catch (storageErr) {
 						logger.warn("[useShiftViewController] Failed to save shift active flag:", storageErr);
 					}
 				}
 			} catch (err) {
+				if ((err as { name?: string })?.name === "AbortError") return;
 				logger.warn("[useShiftViewController] Shift reconciliation sync failed:", err);
 			}
 		}
@@ -172,7 +185,11 @@ export function useShiftViewController({
 		const onHash = () => { if (typeof window !== "undefined" && ["#queue", "#/queue"].includes(window.location.hash.toLowerCase())) setIsQueueBoardModalOpen(true); };
 		onHash();
 		window.addEventListener("hashchange", onHash);
-		return () => { isCancelled = true; window.removeEventListener("hashchange", onHash); };
+		return () => {
+			isCancelled = true;
+			controller.abort();
+			window.removeEventListener("hashchange", onHash);
+		};
 	}, []);
 
 	const handleToggleShift = async () => {

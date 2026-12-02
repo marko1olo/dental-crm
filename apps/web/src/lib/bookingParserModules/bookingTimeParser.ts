@@ -17,12 +17,12 @@ export function parseBookingDuration(text: string): { durationMinutes: number; e
 		return { durationMinutes: 90, explicitFound: true, cleanedText: remaining.replace(/(?:^|[^а-яёa-z0-9])(на\s+)?(полтора часа)(?:[^а-яёa-z0-9]|$)/gi, " ") };
 	}
 	const minsMatch = remaining.match(/(?:^|[^а-яёa-z0-9])(на\s+)?([1-9][0-9]*)\s*(минут|мин)(?:[^а-яёa-z0-9]|$)/i);
-	if (minsMatch) {
-		return { durationMinutes: parseInt(minsMatch[2]!, 10), explicitFound: true, cleanedText: remaining.replace(minsMatch[0], " ") };
+	if (minsMatch?.[2]) {
+		return { durationMinutes: parseInt(minsMatch[2], 10), explicitFound: true, cleanedText: remaining.replace(minsMatch[0], " ") };
 	}
 	const hrsMatch = remaining.match(/(?:^|[^а-яёa-z0-9])(на\s+)?([1-9][0-9]?)\s*(час|часов|часа)(?:[^а-яёa-z0-9]|$)/i);
-	if (hrsMatch) {
-		return { durationMinutes: parseInt(hrsMatch[2]!, 10) * 60, explicitFound: true, cleanedText: remaining.replace(hrsMatch[0], " ") };
+	if (hrsMatch?.[2]) {
+		return { durationMinutes: parseInt(hrsMatch[2], 10) * 60, explicitFound: true, cleanedText: remaining.replace(hrsMatch[0], " ") };
 	}
 	if (containsAnyFuzzyRoot(remaining, ["на час"])) {
 		return { durationMinutes: 60, explicitFound: true, cleanedText: remaining.replace(/(?:^|[^а-яёa-z0-9])(на час)(?:[^а-яёa-z0-9]|$)/gi, " ") };
@@ -36,10 +36,10 @@ export function parseBookingTime(text: string, isCancel = false): ParsedTimeResu
 
 	const rangeRegex = /(?:с|от)\s+([01]?[0-9]|2[0-3])[:\-.]?([0-5][0-9])?\s+(?:до|по)\s+([01]?[0-9]|2[0-3])[:\-.]?([0-5][0-9])?(?=\s|$|[^а-яёa-z0-9])/i;
 	const rangeMatch = remaining.match(rangeRegex);
-	if (rangeMatch && !isCancel) {
-		hours = parseInt(rangeMatch[1]!, 10);
+	if (rangeMatch?.[1] && rangeMatch[3] && !isCancel) {
+		hours = parseInt(rangeMatch[1], 10);
 		minutes = rangeMatch[2] ? parseInt(rangeMatch[2], 10) : 0;
-		const endH = parseInt(rangeMatch[3]!, 10);
+		const endH = parseInt(rangeMatch[3], 10);
 		const endM = rangeMatch[4] ? parseInt(rangeMatch[4], 10) : 0;
 		let total = endH * 60 + endM - (hours * 60 + minutes);
 		if (total < 0) total += 24 * 60;
@@ -62,18 +62,18 @@ export function parseBookingTime(text: string, isCancel = false): ParsedTimeResu
 		if (halfMatch) {
 			hours = HALF_MAP[halfMatch[1]?.toLowerCase() ?? ""] || 12;
 			minutes = 30; timeFound = true; remaining = remaining.replace(halfMatch[0], " ");
-		} else if (timeMatch) {
-			hours = parseInt(timeMatch[1]!, 10); minutes = parseInt(timeMatch[2]!, 10); timeFound = true; remaining = remaining.replace(timeMatch[0], " ");
-		} else if (timeMatchSpace) {
-			hours = parseInt(timeMatchSpace[1]!, 10); minutes = parseInt(timeMatchSpace[2]!, 10); timeFound = true; remaining = remaining.replace(timeMatchSpace[0], " ");
-		} else if (hourMatch) {
-			hours = parseInt(hourMatch[1]!, 10); minutes = 0; timeFound = true;
+		} else if (timeMatch?.[1] && timeMatch[2]) {
+			hours = parseInt(timeMatch[1], 10); minutes = parseInt(timeMatch[2], 10); timeFound = true; remaining = remaining.replace(timeMatch[0], " ");
+		} else if (timeMatchSpace?.[1] && timeMatchSpace[2]) {
+			hours = parseInt(timeMatchSpace[1], 10); minutes = parseInt(timeMatchSpace[2], 10); timeFound = true; remaining = remaining.replace(timeMatchSpace[0], " ");
+		} else if (hourMatch?.[1]) {
+			hours = parseInt(hourMatch[1], 10); minutes = 0; timeFound = true;
 			if ((hourMatch[0].includes("вечера") || hourMatch[0].includes("вечером")) && hours < 12) hours += 12;
 			if (hourMatch[0].includes("дня") && hours < 12 && hours >= 1) hours += 12;
 			if (hours >= 1 && hours <= 8 && !hourMatch[0].includes("утра")) hours += 12;
 			remaining = remaining.replace(hourMatch[0], " ");
-		} else if (pureHourMatch) {
-			hours = parseInt(pureHourMatch[1]!, 10);
+		} else if (pureHourMatch?.[1]) {
+			hours = parseInt(pureHourMatch[1], 10);
 			if (hours >= 1 && hours <= 8) hours += 12;
 			minutes = 0; timeFound = true; remaining = remaining.replace(pureHourMatch[0], " ");
 		}

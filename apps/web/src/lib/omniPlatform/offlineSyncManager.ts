@@ -23,6 +23,12 @@ import {
 } from "../../services/offline";
 import { logger } from "../../utils/logger";
 
+function isQuotaExceededError(err: unknown): boolean {
+	if (err instanceof Error && err.name === "QuotaExceededError") return true;
+	if (typeof err === "object" && err !== null && Reflect.get(err, "code") === 22) return true;
+	return String(err).toLowerCase().includes("quota");
+}
+
 export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 	async saveDraft(draft: OfflineDraftRecord): Promise<boolean> {
 		try {
@@ -41,11 +47,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 			);
 			return true;
 		} catch (err: unknown) {
-			const isQuota =
-				(err as Error)?.name === "QuotaExceededError" ||
-				(err as { code?: number })?.code === 22 ||
-				String(err).toLowerCase().includes("quota");
-			if (isQuota) {
+			if (isQuotaExceededError(err)) {
 				try {
 					const { purgeSyncedDraftsAndOldCache } = await import("../../services/offline/offlineStorage.js");
 					await purgeSyncedDraftsAndOldCache();
@@ -63,10 +65,12 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 						},
 					);
 					return true;
-				} catch {
+				} catch (retryErr: unknown) {
+					logger.warn("[OmniPlatformAdapter] Retry saveDraft after quota purge failed", retryErr);
 					return false;
 				}
 			}
+			logger.warn("[OmniPlatformAdapter] saveDraft failed", err);
 			return false;
 		}
 	}
@@ -91,7 +95,8 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 				updatedAt: res.data?.updatedAt || res.updatedAt || new Date().toISOString(),
 				version: res.data?.version ?? 1,
 			};
-		} catch {
+		} catch (err: unknown) {
+			logger.warn("[OmniPlatformAdapter] getDraft failed", err);
 			return null;
 		}
 	}
@@ -100,7 +105,8 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 		try {
 			await deleteOfflineDraft(key);
 			return true;
-		} catch {
+		} catch (err: unknown) {
+			logger.warn("[OmniPlatformAdapter] removeDraft failed", err);
 			return false;
 		}
 	}
@@ -118,11 +124,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 				organizationId: mutation.organizationId,
 			});
 		} catch (err: unknown) {
-			const isQuota =
-				(err as Error)?.name === "QuotaExceededError" ||
-				(err as { code?: number })?.code === 22 ||
-				String(err).toLowerCase().includes("quota");
-			if (isQuota) {
+			if (isQuotaExceededError(err)) {
 				try {
 					const { purgeSyncedDraftsAndOldCache } = await import("../../services/offline/offlineStorage.js");
 					await purgeSyncedDraftsAndOldCache();
@@ -171,11 +173,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 				})),
 			);
 		} catch (err: unknown) {
-			const isQuota =
-				(err as Error)?.name === "QuotaExceededError" ||
-				(err as { code?: number })?.code === 22 ||
-				String(err).toLowerCase().includes("quota");
-			if (isQuota) {
+			if (isQuotaExceededError(err)) {
 				try {
 					const { purgeSyncedDraftsAndOldCache } = await import("../../services/offline/offlineStorage.js");
 					await purgeSyncedDraftsAndOldCache();
@@ -225,7 +223,8 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 				retryAttempts: m.retryCount ?? 0,
 				...(m.lastError ? { lastError: m.lastError } : {}),
 			}));
-		} catch {
+		} catch (err: unknown) {
+			logger.warn("[OmniPlatformAdapter] getPendingMutations failed", err);
 			return [];
 		}
 	}
@@ -234,7 +233,8 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 		try {
 			await updateOfflineMutationStatus(mutationId, "synced");
 			return true;
-		} catch {
+		} catch (err: unknown) {
+			logger.warn("[OmniPlatformAdapter] markMutationSynced failed", err);
 			return false;
 		}
 	}
@@ -315,8 +315,10 @@ export function startOfflineQueueAutoSync(intervalMs = 30_000): () => void {
 					await offlineSyncService.drainOutbox();
 				}
 			}
-		} catch {
-			// Silent suppression during background sync attempts
+		} catch (error: unknown) {
+			logger.warn("offlineSyncManager", "Background outbox sync skipped or failed", {
+				error: error instanceof Error ? error.message : String(error),
+			});
 		}
 	};
 

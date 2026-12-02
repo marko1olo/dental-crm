@@ -22,17 +22,16 @@ import {
 	LOCAL_STORAGE_STAFF_EVENTS_KEY,
 	MAX_OFFLINE_STAFF_EVENTS,
 	STAFF_AUDIT_IDB_STORE,
+	telemetryLoggerBridgeState,
 	type TelemetryLoggerBridge,
 } from "./types.js";
 
-let activeLoggerBridge: TelemetryLoggerBridge | null = null;
-
 export function registerTelemetryLoggerBridge(bridge: TelemetryLoggerBridge | null): void {
-	activeLoggerBridge = bridge;
+	telemetryLoggerBridgeState.current = bridge;
 }
 
 export function getActiveLoggerBridge(): TelemetryLoggerBridge | null {
-	return activeLoggerBridge;
+	return telemetryLoggerBridgeState.current;
 }
 
 /**
@@ -65,7 +64,8 @@ export function loadStaffEventsFromStorage(): StaffActionAuditEntry[] {
 				}
 			}
 		}
-	} catch {
+	} catch (err: unknown) {
+		telemetryLoggerBridgeState.current?.warn("Failed to load staff events from localStorage", { err });
 		return [];
 	}
 	return [];
@@ -88,7 +88,7 @@ export function saveStaffEventsToStorage(events: StaffActionAuditEntry[]): void 
 		// Зеркалируем в legacy-ключ для 100% совместимости
 		storage.setItem(LEGACY_OFFLINE_STAFF_AUDIT_KEY, serialized);
 	} catch (err) {
-		activeLoggerBridge?.warn("[StaffTelemetry] LocalStorage quota exceeded", err);
+		telemetryLoggerBridgeState.current?.warn("[StaffTelemetry] LocalStorage quota exceeded", err);
 	}
 	backupStaffEventsToIndexedDb(events);
 }
@@ -108,7 +108,7 @@ export function clearStaffEventsFromStorage(): void {
 			storage.removeItem(LOCAL_STORAGE_STAFF_EVENTS_KEY);
 			storage.removeItem(LEGACY_OFFLINE_STAFF_AUDIT_KEY);
 		} catch (err) {
-			activeLoggerBridge?.warn("[StaffTelemetry] Failed to clear storage keys", err);
+			telemetryLoggerBridgeState.current?.warn("[StaffTelemetry] Failed to clear storage keys", err);
 		}
 	}
 }
@@ -128,11 +128,11 @@ export function backupStaffEventsToIndexedDb(events: StaffActionAuditEntry[]): v
 					store.put(item);
 				}
 			} catch (err) {
-				activeLoggerBridge?.warn("[StaffTelemetry] IDB write failed", err);
+				telemetryLoggerBridgeState.current?.warn("[StaffTelemetry] IDB write failed", err);
 			}
 		})
 		.catch((err) => {
-			activeLoggerBridge?.warn("[StaffTelemetry] IDB open failed", err);
+			telemetryLoggerBridgeState.current?.warn("[StaffTelemetry] IDB open failed", err);
 		});
 }
 
@@ -162,16 +162,16 @@ export async function sendTelemetryBatch(events: StaffActionAuditEntry[]): Promi
 			return true;
 		}
 
-		if (activeLoggerBridge) {
-			activeLoggerBridge.warn(
+		if (telemetryLoggerBridgeState.current) {
+			telemetryLoggerBridgeState.current.warn(
 				`[StaffTelemetry] Не удалось отправить аудит-события: статус ${response.status}`,
 			);
 		}
 		return false;
 	} catch (err) {
 		// Сетевой сбой: оставляем события в очереди для следующей попытки
-		if (activeLoggerBridge) {
-			activeLoggerBridge.warn(
+		if (telemetryLoggerBridgeState.current) {
+			telemetryLoggerBridgeState.current.warn(
 				"[StaffTelemetry] Ошибка сети при отправке телеметрии персонала",
 				err,
 			);
@@ -204,13 +204,13 @@ export function sendTelemetryBeaconFallback(events: StaffActionAuditEntry[]): bo
 					body: payload,
 				});
 				if (!res.ok) {
-					activeLoggerBridge?.warn(
+					telemetryLoggerBridgeState.current?.warn(
 						"[StaffTelemetry] Keepalive dispatch returned HTTP error",
 						res.status,
 					);
 				}
 			} catch (err) {
-				activeLoggerBridge?.warn(
+				telemetryLoggerBridgeState.current?.warn(
 					"[StaffTelemetry] Keepalive dispatch failed during page unload",
 					err,
 				);
@@ -218,7 +218,7 @@ export function sendTelemetryBeaconFallback(events: StaffActionAuditEntry[]): bo
 		})();
 		return true;
 	} catch (err) {
-		activeLoggerBridge?.warn(
+		telemetryLoggerBridgeState.current?.warn(
 			"[StaffTelemetry] Unable to schedule keepalive dispatch",
 			err,
 		);
@@ -244,10 +244,10 @@ export function broadcastStaffActionToLan(entry: StaffActionAuditEntry): void {
 					void lanP2PDispatcher.broadcastStaffAction(entry);
 				})
 				.catch((err) => {
-					activeLoggerBridge?.warn("[StaffTelemetry] LAN P2P broadcast failed", err);
+					telemetryLoggerBridgeState.current?.warn("[StaffTelemetry] LAN P2P broadcast failed", err);
 				});
 		}
 	} catch (err) {
-		activeLoggerBridge?.warn("[StaffTelemetry] LAN P2P dispatch failed", err);
+		telemetryLoggerBridgeState.current?.warn("[StaffTelemetry] LAN P2P dispatch failed", err);
 	}
 }

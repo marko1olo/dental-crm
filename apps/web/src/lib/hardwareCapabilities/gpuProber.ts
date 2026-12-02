@@ -6,6 +6,8 @@
  */
 
 import type { HardwareGpuType } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord } from "../apiResponseHandler";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
@@ -197,6 +199,27 @@ interface NavigatorWithGpu {
 	gpu?: WebGpuLike;
 }
 
+function isWebGpuAdapterInfo(value: unknown): value is WebGpuAdapterInfo {
+	return isPlainRecord(value) && typeof value.isDiscrete === "boolean";
+}
+
+function readStoredWebGpuAdapterInfo(): WebGpuAdapterInfo | null {
+	try {
+		const stored = safeLocalStorageGetItem(WEBGPU_ADAPTER_STORAGE_KEY);
+		if (stored) {
+			const parsed: unknown = JSON.parse(stored);
+			if (isWebGpuAdapterInfo(parsed)) {
+				return parsed;
+			}
+		}
+	} catch (err: unknown) {
+		clientLogger.warn("[gpuProber] Failed to read cached WebGPU adapter info", err, {
+			module: "Hardware",
+		});
+	}
+	return null;
+}
+
 /**
  * Probes WebGPU adapter with 'high-performance' power preference.
  * On dual-GPU laptops (NVIDIA Optimus / AMD Enduro), this signals the OS/DXGI runtime
@@ -207,18 +230,10 @@ export async function probeWebGpuAdapter(): Promise<WebGpuAdapterInfo | null> {
 		return cachedWebGpuInfo;
 	}
 
-	// Check local storage persistence first
-	try {
-		const stored = safeLocalStorageGetItem(WEBGPU_ADAPTER_STORAGE_KEY);
-		if (stored) {
-			const parsed = JSON.parse(stored) as WebGpuAdapterInfo;
-			if (parsed && typeof parsed.isDiscrete === "boolean") {
-				cachedWebGpuInfo = parsed;
-				return parsed;
-			}
-		}
-	} catch {
-		// ignore
+	const storedInfo = readStoredWebGpuAdapterInfo();
+	if (storedInfo) {
+		cachedWebGpuInfo = storedInfo;
+		return storedInfo;
 	}
 
 	if (typeof navigator === "undefined" || !("gpu" in navigator)) {
@@ -226,7 +241,11 @@ export async function probeWebGpuAdapter(): Promise<WebGpuAdapterInfo | null> {
 	}
 
 	try {
-		const gpu = (navigator as Navigator & NavigatorWithGpu).gpu;
+		const gpuCandidate = Reflect.get(navigator, "gpu");
+		const gpu =
+			gpuCandidate && typeof gpuCandidate === "object" && "requestAdapter" in gpuCandidate
+				? (gpuCandidate as WebGpuLike)
+				: null;
 		if (!gpu || typeof gpu.requestAdapter !== "function") {
 			return null;
 		}
@@ -263,31 +282,28 @@ export async function probeWebGpuAdapter(): Promise<WebGpuAdapterInfo | null> {
 
 		try {
 			safeLocalStorageSetItem(WEBGPU_ADAPTER_STORAGE_KEY, JSON.stringify(result));
-		} catch {
-			// ignore storage quota
+		} catch (storageErr: unknown) {
+			clientLogger.warn("[gpuProber] Failed to cache WebGPU adapter info", storageErr, {
+				module: "Hardware",
+			});
 		}
 
 		return result;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[gpuProber] WebGPU adapter probe failed", err, {
+			module: "Hardware",
+		});
 		return null;
 	}
 }
 
 export function getCachedWebGpuInfo(): WebGpuAdapterInfo | null {
 	if (cachedWebGpuInfo !== null) return cachedWebGpuInfo;
-	try {
-		const stored = safeLocalStorageGetItem(WEBGPU_ADAPTER_STORAGE_KEY);
-		if (stored) {
-			const parsed = JSON.parse(stored) as WebGpuAdapterInfo;
-			if (parsed && typeof parsed.isDiscrete === "boolean") {
-				cachedWebGpuInfo = parsed;
-				return parsed;
-			}
-		}
-	} catch {
-		// ignore
+	const stored = readStoredWebGpuAdapterInfo();
+	if (stored) {
+		cachedWebGpuInfo = stored;
 	}
-	return null;
+	return stored;
 }
 
 /**
@@ -330,7 +346,10 @@ export function detectGpuDetails(): GpuDetails {
 					desynchronized: true,
 				}) as WebGL2RenderingContext | null;
 				if (gl) isWebgl2 = true;
-			} catch {
+			} catch (gl2Err: unknown) {
+				clientLogger.debug("[gpuProber] WebGL2 context unavailable", gl2Err, {
+					module: "Hardware",
+				});
 				gl = null;
 			}
 
@@ -346,7 +365,10 @@ export function detectGpuDetails(): GpuDetails {
 									desynchronized: true,
 							  })
 							: null)) as WebGLRenderingContext | null;
-				} catch {
+				} catch (gl1Err: unknown) {
+					clientLogger.debug("[gpuProber] WebGL1 context unavailable", gl1Err, {
+						module: "Hardware",
+					});
 					gl = null;
 				}
 			}
@@ -380,16 +402,20 @@ export function detectGpuDetails(): GpuDetails {
 				const v = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL);
 				if (typeof v === "string" && v.trim().length > 0) vendor = v.trim();
 			}
-		} catch {
-			// Extension blocked by security/privacy policy
+		} catch (extErr: unknown) {
+			clientLogger.debug("[gpuProber] WEBGL_debug_renderer_info blocked", extErr, {
+				module: "Hardware",
+			});
 		}
 
 		if (!renderer) {
 			try {
 				const r = gl.getParameter(gl.RENDERER);
 				if (typeof r === "string" && r.trim().length > 0) renderer = r.trim();
-			} catch {
-				// ignore
+			} catch (rendererErr: unknown) {
+				clientLogger.debug("[gpuProber] gl.RENDERER read failed", rendererErr, {
+					module: "Hardware",
+				});
 			}
 		}
 
@@ -397,8 +423,10 @@ export function detectGpuDetails(): GpuDetails {
 			try {
 				const v = gl.getParameter(gl.VENDOR);
 				if (typeof v === "string" && v.trim().length > 0) vendor = v.trim();
-			} catch {
-				// ignore
+			} catch (vendorErr: unknown) {
+				clientLogger.debug("[gpuProber] gl.VENDOR read failed", vendorErr, {
+					module: "Hardware",
+				});
 			}
 		}
 
@@ -408,16 +436,20 @@ export function detectGpuDetails(): GpuDetails {
 		try {
 			const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
 			if (typeof maxTex === "number") maxTextureSize = maxTex;
-		} catch {
-			// ignore
+		} catch (texErr: unknown) {
+			clientLogger.debug("[gpuProber] MAX_TEXTURE_SIZE read failed", texErr, {
+				module: "Hardware",
+			});
 		}
 
 		if (isWebgl2 && "MAX_3D_TEXTURE_SIZE" in gl) {
 			try {
 				const max3d = gl.getParameter((gl as WebGL2RenderingContext).MAX_3D_TEXTURE_SIZE);
 				if (typeof max3d === "number") max3dTextureSize = max3d;
-			} catch {
-				// ignore
+			} catch (tex3dErr: unknown) {
+				clientLogger.debug("[gpuProber] MAX_3D_TEXTURE_SIZE read failed", tex3dErr, {
+					module: "Hardware",
+				});
 			}
 		}
 
@@ -441,8 +473,10 @@ export function detectGpuDetails(): GpuDetails {
 					loseContext: () => void;
 				} | null;
 				loseExt?.loseContext();
-			} catch {
-				// ignore teardown errors
+			} catch (teardownErr: unknown) {
+				clientLogger.debug("[gpuProber] WebGL context teardown failed", teardownErr, {
+					module: "Hardware",
+				});
 			}
 		}
 	}
@@ -507,7 +541,10 @@ export function runFillrateMicroBenchmark(): number | null {
 
 		cachedFillrateScore = score;
 		return score;
-	} catch {
+	} catch (benchErr: unknown) {
+		clientLogger.warn("[gpuProber] Fillrate micro-benchmark failed", benchErr, {
+			module: "Hardware",
+		});
 		return null;
 	} finally {
 		if (gl) {
@@ -516,8 +553,10 @@ export function runFillrateMicroBenchmark(): number | null {
 					loseContext: () => void;
 				} | null;
 				loseExt?.loseContext();
-			} catch {
-				// ignore
+			} catch (teardownErr: unknown) {
+				clientLogger.debug("[gpuProber] Benchmark context teardown failed", teardownErr, {
+					module: "Hardware",
+				});
 			}
 		}
 	}

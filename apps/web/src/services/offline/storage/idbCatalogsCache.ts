@@ -87,8 +87,8 @@ export async function getCachedOdontogramState(
 				req.onerror = () => reject(req.error);
 			});
 		});
-	} catch {
-		// ignore
+	} catch (err: unknown) {
+		logger.warn(`[OfflineStorage] Failed to read cached odontogram from IDB for ${patientId}:`, err);
 	}
 
 	if (idbResult) {
@@ -101,15 +101,15 @@ export async function getCachedOdontogramState(
 	const rawLocal = getFromLocalStorageSafe(`${LOCAL_STORAGE_ODONTOGRAM_PREFIX}${patientId}`);
 	if (rawLocal) {
 		try {
-			const parsed = (await parseJsonNonBlocking<CachedOdontogram>(rawLocal)) as CachedOdontogram;
+			const parsed = await parseJsonNonBlocking<CachedOdontogram>(rawLocal);
 			if (parsed && typeof parsed === "object") {
 				if (!organizationId || !parsed.organizationId || parsed.organizationId === organizationId) {
 					setBoundedInMemoryMap(inMemoryOdontogramsMap, patientId, parsed);
 					return parsed;
 				}
 			}
-		} catch {
-			// ignore
+		} catch (err: unknown) {
+			logger.warn(`[OfflineStorage] Failed to parse cached odontogram from localStorage for ${patientId}:`, err);
 		}
 	}
 
@@ -135,9 +135,9 @@ export async function updateCachedToothSurface(
 	const teeth = [...current.teeth];
 	const existingIdx = teeth.findIndex((t) => t.toothNumber === toothNumber);
 	const nowIso = new Date().toISOString();
+	const existingTooth = existingIdx >= 0 ? teeth[existingIdx] : undefined;
 
-	if (existingIdx >= 0) {
-		const existingTooth = teeth[existingIdx]!;
+	if (existingTooth) {
 		const currentSurfaces = new Set(existingTooth.surfaces || []);
 		if (surface) currentSurfaces.add(surface);
 
@@ -311,8 +311,8 @@ export async function getCachedIcd10Dictionary(
 				req.onerror = () => reject(req.error);
 			});
 		});
-	} catch {
-		// ignore
+	} catch (err: unknown) {
+		logger.warn(`[OfflineStorage] Failed to read cached ICD-10 dictionary from IDB for ${dictionaryKey}:`, err);
 	}
 
 	if (idbResult) {
@@ -323,13 +323,13 @@ export async function getCachedIcd10Dictionary(
 	const rawLocal = getFromLocalStorageSafe(`${LOCAL_STORAGE_ICD10_PREFIX}${dictionaryKey}`);
 	if (rawLocal) {
 		try {
-			const parsed = (await parseJsonNonBlocking<CachedIcd10Dictionary>(rawLocal)) as CachedIcd10Dictionary;
+			const parsed = await parseJsonNonBlocking<CachedIcd10Dictionary>(rawLocal);
 			if (parsed && typeof parsed === "object") {
 				setBoundedInMemoryMap(inMemoryIcd10Map, dictionaryKey, parsed);
 				return parsed;
 			}
-		} catch {
-			// ignore
+		} catch (err: unknown) {
+			logger.warn(`[OfflineStorage] Failed to parse cached ICD-10 dictionary from localStorage for ${dictionaryKey}:`, err);
 		}
 	}
 

@@ -362,7 +362,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			/>
 
 			{/* Main Patient Grid (Master-Detail) positioned directly below header */}
-			<div className="patients-main-grid max-md:!hidden md:grid">
+			<div className="patients-main-grid hidden md:grid">
 				{/* Subcomponent 2: Left Column - Patient Master List with virtualization & row actions */}
 				<PatientsMasterList
 					patients={displayPatients}

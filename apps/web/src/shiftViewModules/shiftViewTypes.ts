@@ -46,7 +46,44 @@ export interface ShiftDashboardRuntimeMeta {
 
 export function getDashboardRuntimeMeta(dashboard: Dashboard | undefined): ShiftDashboardRuntimeMeta | null {
 	if (!dashboard || typeof dashboard !== "object") return null;
-	return dashboard as unknown as ShiftDashboardRuntimeMeta;
+	const rawDoctor = "activeDoctor" in dashboard ? dashboard.activeDoctor : undefined;
+	const activeDoctor =
+		rawDoctor && typeof rawDoctor === "object"
+			? {
+					...("fullName" in rawDoctor && typeof rawDoctor.fullName === "string"
+						? { fullName: rawDoctor.fullName }
+						: {}),
+					...("specialty" in rawDoctor && typeof rawDoctor.specialty === "string"
+						? { specialty: rawDoctor.specialty }
+						: {}),
+				}
+			: undefined;
+	const rawAppt = "activeAppointment" in dashboard ? dashboard.activeAppointment : undefined;
+	const activeAppointment =
+		rawAppt && typeof rawAppt === "object"
+			? {
+					...("doctorId" in rawAppt && typeof rawAppt.doctorId === "string"
+						? { doctorId: rawAppt.doctorId }
+						: {}),
+					...("doctorName" in rawAppt && typeof rawAppt.doctorName === "string"
+						? { doctorName: rawAppt.doctorName }
+						: {}),
+				}
+			: undefined;
+	const shiftNumber =
+		"shiftNumber" in dashboard && typeof dashboard.shiftNumber === "number"
+			? dashboard.shiftNumber
+			: undefined;
+	const shiftOpenedAt =
+		"shiftOpenedAt" in dashboard && typeof dashboard.shiftOpenedAt === "string"
+			? dashboard.shiftOpenedAt
+			: undefined;
+	return {
+		...(activeDoctor ? { activeDoctor } : {}),
+		...(activeAppointment ? { activeAppointment } : {}),
+		...(shiftNumber !== undefined ? { shiftNumber } : {}),
+		...(shiftOpenedAt !== undefined ? { shiftOpenedAt } : {}),
+	};
 }
 
 export function getAppointmentCabinetName(appointment: unknown, defaultName = "Кабинет №1"): string {

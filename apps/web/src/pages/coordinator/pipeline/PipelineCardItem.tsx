@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { useState } from "react";
+import { DenteButton } from "../../../components/ui/DenteButton";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import type { PipelineCard, PipelineStage, PipelineViewMode } from "./types";
@@ -222,19 +223,20 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 				<div className="flex flex-wrap sm:flex-nowrap items-stretch sm:items-center gap-2 shrink-0 pt-1 lg:pt-0 w-full sm:w-auto">
 					{/* Drop-out recall task generator */}
 					{card.isDropoutRisk && onCreateRecallTask && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={handleRecallClick}
-							className={`min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border text-sm font-medium transition inline-flex items-center justify-center gap-1.5 touch-manipulation whitespace-nowrap cursor-pointer ${
+							className={
 								recallCreated
 									? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)]"
 									: "bg-[var(--warning-soft)] border-[var(--warning-line)] text-[var(--warning-ink)]"
-							}`}
+							}
 							title="Создать контрольный звонок куратора для предотвращения отвала"
+							leftIcon={<PhoneCall className="w-4 h-4 shrink-0" />}
 						>
-							<PhoneCall className="w-4 h-4 shrink-0" />
-							<span>{recallCreated ? "Звонок назначен" : isCreatingRecall ? "Создание..." : "Звонок куратора"}</span>
-						</button>
+							{recallCreated ? "Звонок назначен" : isCreatingRecall ? "Создание..." : "Звонок куратора"}
+						</DenteButton>
 					)}
 
 					{/* Stage Transition Dropdown */}
@@ -254,8 +256,9 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 						</select>
 					)}
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						data-testid="pipeline-card-open-plan-btn"
 						onClick={(e) => {
 							e.stopPropagation();
@@ -264,54 +267,50 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 							}
 							onOpenPlan?.(card);
 						}}
-						className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-medium transition inline-flex items-center justify-center gap-2 shadow-sm touch-manipulation whitespace-nowrap cursor-pointer"
 						title="Открыть студию презентации плана лечения и сметы"
+						leftIcon={<Tablet className="w-4 h-4 shrink-0" />}
 					>
-						<Tablet className="w-4 h-4 shrink-0" />
-						<span>Презентация</span>
-					</button>
+						Презентация
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={(e) => {
 							e.stopPropagation();
 							usePatientStore.getState().setSelectedPatientId(card.patientId);
 							useAppStore.getState().setCurrentView("schedule");
 						}}
-						className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-sm font-medium text-[var(--ink)] transition inline-flex items-center justify-center gap-1.5 touch-manipulation whitespace-nowrap cursor-pointer"
+						leftIcon={<CalendarPlus className="w-4 h-4 shrink-0" />}
 					>
-						<CalendarPlus className="w-4 h-4 shrink-0" />
-						<span>Записать</span>
-					</button>
+						Записать
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={(e) => {
 							e.stopPropagation();
 							if (isGeneratingLink === card.id) return;
 							onCopyOrGenerateLink(card);
 						}}
-						className={`min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border text-sm font-medium transition inline-flex items-center justify-center gap-1.5 touch-manipulation whitespace-nowrap cursor-pointer ${
+						className={
 							copiedToken === card.id
 								? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)]"
-								: "bg-[var(--paper)] hover:bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink)]"
-						}`}
+								: ""
+						}
 						title="Скопировать ссылку для согласования сметы"
-					>
-						{copiedToken === card.id ? (
-							<>
+						loading={isGeneratingLink === card.id}
+						leftIcon={
+							copiedToken === card.id ? (
 								<CheckCircle2 className="w-4 h-4 shrink-0" />
-								<span>Скопировано</span>
-							</>
-						) : isGeneratingLink === card.id ? (
-							<div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin shrink-0" />
-						) : (
-							<>
+							) : isGeneratingLink === card.id ? undefined : (
 								<Link2 className="w-4 h-4 shrink-0" />
-								<span>Ссылка</span>
-							</>
-						)}
-					</button>
+							)
+						}
+					>
+						{copiedToken === card.id ? "Скопировано" : isGeneratingLink === card.id ? "" : "Ссылка"}
+					</DenteButton>
 
 					{card.budgetToken && (
 						<a
