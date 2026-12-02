@@ -20,6 +20,21 @@ export const useAppStore = create<AppStore>((...a) => ({
 let patientSelectionBridgeInitialized = false;
 function initPatientSelectionBridge(): void {
 	if (patientSelectionBridgeInitialized) return;
+	if (
+		typeof usePatientStore?.getState !== "function" ||
+		typeof useAppStore?.getState !== "function"
+	) {
+		const retryTimer = setTimeout(initPatientSelectionBridge, 0);
+		if (
+			typeof retryTimer === "object" &&
+			retryTimer !== null &&
+			"unref" in retryTimer &&
+			typeof retryTimer.unref === "function"
+		) {
+			retryTimer.unref();
+		}
+		return;
+	}
 	patientSelectionBridgeInitialized = true;
 
 	const initialSelectedPatientId = usePatientStore.getState().selectedPatientId;

@@ -1,10 +1,7 @@
 import type { StoreApi } from "zustand";
 import { logger } from "../../utils/logger.js";
-import {
-	readDenteClinicToken,
-	readDenteStaffToken,
-} from "../../lib/safeLocalStorage";
-import { resolveCanonicalCallStatus } from "../../components/telephony/telephonyCatalogData";
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { isPlainRecord, parseJsonResponse } from "../../lib/apiResponseHandler";
 import {
 	type CallHistoryItem,
 	type CallTranscriptUtterance,
@@ -12,6 +9,7 @@ import {
 	type MissedCallsSlaSummary,
 	type TelephonyStore,
 	SLA_CALLBACK_WINDOW_MS,
+	resolveCanonicalCallStatus,
 } from "./telephonyStoreTypes";
 
 type SetState = StoreApi<TelephonyStore>["setState"];
@@ -118,27 +116,28 @@ function normalizeTranscriptField(
 	];
 }
 
+function isApiCallRecord(value: unknown): value is ApiCallRecord {
+	return isPlainRecord(value) && typeof value.id === "string";
+}
+
+function isCallHistoryPayload(value: unknown): value is { calls?: unknown } {
+	return isPlainRecord(value);
+}
+
 export async function fetchCallHistoryAction(set: SetState, get: GetState): Promise<void> {
 	try {
-		const staffToken = readDenteStaffToken();
-		const clinicToken = readDenteClinicToken();
 		const res = await fetch("/api/telephony/calls?limit=50", {
-			headers: {
-				...(staffToken ? { "x-dente-staff-token": staffToken } : {}),
-				...(clinicToken ? { "x-dente-clinic-token": clinicToken } : {}),
-			},
+			headers: denteClinicalReadHeaders(),
 		});
-		if (!res.ok) return;
-		const json = (await res.json()) as {
-			success?: boolean;
-			data?: { calls?: unknown };
-			calls?: unknown;
-		};
-		const payload = json?.data ?? json;
-		const rawCallsList = payload?.calls ?? json?.calls;
-		if (rawCallsList && Array.isArray(rawCallsList)) {
+		const payload = await parseJsonResponse(
+			res,
+			isCallHistoryPayload,
+			"Не удалось загрузить историю звонков",
+		);
+		const rawCallsList = payload.calls;
+		if (Array.isArray(rawCallsList)) {
 			const existing = get().callHistory;
-			const rawCalls = rawCallsList as ApiCallRecord[];
+			const rawCalls = rawCallsList.filter(isApiCallRecord);
 			const mapped: CallHistoryItem[] = rawCalls.map((c) => {
 				const resolvedPhone = c.patientPhone || c.callerPhone || "";
 				const patientName = c.patientName && !c.patientName.startsWith("Входящий вызов")

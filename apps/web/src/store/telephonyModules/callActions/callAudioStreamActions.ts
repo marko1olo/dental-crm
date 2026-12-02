@@ -1,9 +1,7 @@
 import type { StoreApi } from "zustand";
+import { generateUuidV7 } from "@dental/shared";
 import { logger } from "../../../utils/logger.js";
-import {
-	readDenteClinicToken,
-	readDenteStaffToken,
-} from "../../../lib/safeLocalStorage";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { getSharedTelephonyAudioStreamManager } from "../telephonyAudioStreamManager";
 import { clearRingingTimer } from "./callLineManagement";
 import {
@@ -46,15 +44,12 @@ export function createCallAudioStreamActions(set: SetState, get: GetState) {
 			// Full stack CTI propagation: sync answer to API and notify PBX/WebSocket
 			void (async () => {
 				try {
-					const staffToken = readDenteStaffToken();
-					const clinicToken = readDenteClinicToken();
 					const res = await fetch("/api/telephony/calls/answer", {
 						method: "POST",
-						headers: {
+						headers: denteClinicalMutationHeaders({
 							"Content-Type": "application/json",
-							...(staffToken ? { "x-dente-staff-token": staffToken } : {}),
-							...(clinicToken ? { "x-dente-clinic-token": clinicToken } : {}),
-						},
+							"Idempotency-Key": generateUuidV7(),
+						}),
 						body: JSON.stringify({
 							callId: updatedCallId,
 							phone: updatedCall.phone,

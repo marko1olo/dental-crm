@@ -25,6 +25,14 @@ export function clearRingingTimer(callId: string | null | undefined): void {
 	}
 }
 
+function syncLineMicrophoneMute(muted: boolean): void {
+	try {
+		getSharedTelephonyAudioStreamManager().setMicrophoneMute(muted);
+	} catch (err) {
+		logger.warn("[TelephonyStore] Failed to sync line microphone mute state", { err, muted });
+	}
+}
+
 export type SetState = StoreApi<TelephonyStore>["setState"];
 export type GetState = StoreApi<TelephonyStore>["getState"];
 
@@ -48,13 +56,7 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 			}
 
 			const targetLine = targetLineId === 1 ? updatedLine1 : updatedLine2;
-			try {
-				if (targetLine.state === "held") {
-					getSharedTelephonyAudioStreamManager().setMicrophoneMute(true);
-				} else {
-					getSharedTelephonyAudioStreamManager().setMicrophoneMute(isMuted);
-				}
-			} catch {}
+			syncLineMicrophoneMute(targetLine.state === "held" ? true : isMuted);
 
 			set({
 				activeLineId: targetLineId,
@@ -67,9 +69,7 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 
 		holdCall: () => {
 			const { activeLineId, line1, line2 } = get();
-			try {
-				getSharedTelephonyAudioStreamManager().setMicrophoneMute(true);
-			} catch {}
+			syncLineMicrophoneMute(true);
 			if (activeLineId === 1 && line1.call) {
 				set({ isHeld: true, line1: { ...line1, state: "held" } });
 			} else if (activeLineId === 2 && line2.call) {
@@ -81,9 +81,7 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 
 		unholdCall: () => {
 			const { activeLineId, line1, line2, isMuted } = get();
-			try {
-				getSharedTelephonyAudioStreamManager().setMicrophoneMute(isMuted);
-			} catch {}
+			syncLineMicrophoneMute(isMuted);
 			if (activeLineId === 1 && line1.call) {
 				set({ isHeld: false, line1: { ...line1, state: "connected" } });
 			} else if (activeLineId === 2 && line2.call) {
@@ -162,8 +160,8 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 			if (typeof window !== "undefined") {
 				try {
 					emitClinicEvent("telephony:incoming-call", historyItem);
-				} catch {
-					// ignore in non-browser environments
+				} catch (err) {
+					logger.warn("[TelephonyStore] Failed to emit incoming call clinic event", { err, callId: historyItem.id });
 				}
 			}
 

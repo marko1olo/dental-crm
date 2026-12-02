@@ -14,10 +14,11 @@ import {
 	maskPhoneRu,
 	formatWhatsAppUrl,
 } from "@dental/shared";
-import type { CallStatus, SpeechTranscriptUtterance } from "../../store/telephonyTypes";
+import type { SpeechTranscriptUtterance } from "../../store/telephonyTypes";
+import { resolveCanonicalCallStatus } from "../../store/telephonyModules/telephonyStoreTypes";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
-export { normalizePhoneRu, formatPhoneRu, maskPhoneRu, formatWhatsAppUrl };
+export { normalizePhoneRu, formatPhoneRu, maskPhoneRu, formatWhatsAppUrl, resolveCanonicalCallStatus };
 
 
 export type TelephonyCallType =
@@ -25,35 +26,6 @@ export type TelephonyCallType =
 	| "incoming_missed"
 	| "outgoing_success"
 	| "outgoing_missed";
-
-/**
- * Единый канонический резолвер статуса звонка (SSOT Mandate 8aj, Ось №3).
- * Устраняет Split-Brain между стором телефонии и Студией звонков.
- */
-export function resolveCanonicalCallStatus(
-	apiStatus?: string,
-	durationSeconds?: number,
-): CallStatus {
-	if (apiStatus === "ringing" || apiStatus === "connected") {
-		return apiStatus;
-	}
-	if (apiStatus === "held") {
-		return "connected";
-	}
-	if (apiStatus === "rejected") {
-		return "rejected";
-	}
-	if (durationSeconds !== undefined && durationSeconds === 0) {
-		return "missed";
-	}
-	if (apiStatus === "needs_call" || apiStatus === "missed" || apiStatus === "failed") {
-		return "missed";
-	}
-	if (apiStatus === "completed" || apiStatus === "answered") {
-		return "answered";
-	}
-	return "answered";
-}
 
 /**
  * Единый канонический резолвер типа звонка для интерфейса Студии.

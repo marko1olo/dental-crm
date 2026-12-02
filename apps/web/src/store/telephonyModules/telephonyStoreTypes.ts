@@ -103,3 +103,33 @@ export const initialLine2: TelephonyLineSession = {
 	durationSeconds: 0,
 	isMuted: false,
 };
+
+/**
+ * Единый канонический резолвер статуса звонка (SSOT Mandate 8aj, Ось №3).
+ * Хранится на уровне типов/домена стора, чтобы исключить циклический импорт
+ * между `telephonyStore` и UI-каталогом (`telephonyCatalogData`).
+ */
+export function resolveCanonicalCallStatus(
+	apiStatus?: string,
+	durationSeconds?: number,
+): CallStatus {
+	if (apiStatus === "ringing" || apiStatus === "connected") {
+		return apiStatus;
+	}
+	if (apiStatus === "held") {
+		return "connected";
+	}
+	if (apiStatus === "rejected") {
+		return "rejected";
+	}
+	if (durationSeconds !== undefined && durationSeconds === 0) {
+		return "missed";
+	}
+	if (apiStatus === "needs_call" || apiStatus === "missed" || apiStatus === "failed") {
+		return "missed";
+	}
+	if (apiStatus === "completed" || apiStatus === "answered") {
+		return "answered";
+	}
+	return "answered";
+}
