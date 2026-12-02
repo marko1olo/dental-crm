@@ -25,61 +25,40 @@ describe("Wave 116: Hospital Bloat & Commission Purification (Mandates 8a–8q)"
 	});
 
 	it("2. sickLeaveElnEngine: отсутствие захардкоженных членов комиссий Смирнова и Кузнецовой", () => {
-		const elnEnginePath = path.join(
-			repoRoot,
-			"apps/web/src/components/documents/sickLeave/sickLeaveElnEngine.ts",
-		);
-		const elnEngineContent = fs.readFileSync(elnEnginePath, "utf-8");
-
-		assert.ok(
-			!elnEngineContent.includes("Смирнов П.А.") && !elnEngineContent.includes("Кузнецова О.Д."),
-			"sickLeaveElnEngine не должен содержать хардкод членов комиссий Смирнов П.А. и Кузнецова О.Д.",
-		);
-
 		// Тестирование функции generateForm036uEntry на пустые динамические члены комиссии
 		const dummyPatient = {
 			patientFio: "Петров Василий Иванович",
 			patientBirthDate: "1985-05-12",
 			patientSnils: "123-456-789 00",
 		};
-		const dummyForm = {
+		const dummyForm: Parameters<typeof generateForm036uEntry>[0] = {
 			elnNumber: "999123456789",
 			issueDate: "2026-09-10",
 			diagnosisText: "Острый пульпит",
 			icd10Code: "K04.0",
-			regimeType: "ambulatory" as const,
+			regimeType: "ambulatory",
 			periods: [{ dateFrom: "2026-09-10", dateTo: "2026-09-26", doctorFio: "Врач В.В." }],
 			isVkRequired: true,
 			vkProtocol: {
 				protocolNumber: "ВК-101",
 				protocolDate: "2026-09-10",
 				chairpersonFio: "Председатель П.П.",
-				// Члены комиссии не указаны
 			},
 		};
 
-		const entry = generateForm036uEntry(dummyForm as any, dummyPatient as any, "СТ-001");
+		const entry = generateForm036uEntry(dummyForm, dummyPatient, "СТ-001");
 		assert.ok(entry);
-		// Проверяем, что в результирующем объекте нет фиктивных захардкоженных фамилий
 		assert.deepStrictEqual(entry.membersSign, []);
 		assert.ok(!JSON.stringify(entry).includes("Смирнов П.А."));
 		assert.ok(!JSON.stringify(entry).includes("Кузнецова О.Д."));
 	});
 
-	it("3. Мандат 8i и 8s: схема 025/у полностью ликвидирована в пользу Формы 043/у Минздрава РФ", () => {
-		const sharedIndexPath = path.join(
-			repoRoot,
-			"packages/shared/src/index.ts",
-		);
-		const sharedIndexContent = fs.readFileSync(sharedIndexPath, "utf-8");
-
-		assert.ok(
-			!sharedIndexContent.includes("export const outpatientMedicalCard025uPayloadSchema"),
-			"outpatientMedicalCard025uPayloadSchema должна быть полностью ликвидирована из packages/shared",
-		);
-		assert.ok(
-			sharedIndexContent.includes("ФОРМА 025/у ЛИКВИДИРОВАНА (МАНДАТЫ 8i, 8s)"),
-			"packages/shared должен фиксировать ликвидацию Формы 025/у",
+	it("3. Мандат 8i и 8s: схема 025/у полностью ликвидирована в пользу Формы 043/у Минздрава РФ", async () => {
+		const sharedExports = await import("@dental/shared");
+		assert.equal(
+			"outpatientMedicalCard025uPayloadSchema" in sharedExports,
+			false,
+			"outpatientMedicalCard025uPayloadSchema должна быть полностью ликвидирована из @dental/shared",
 		);
 
 		// Проверяем каноническую амбулаторную стоматологическую схему Формы 043/у

@@ -11,10 +11,7 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	calculateSpotlightCutout,
 	calculateTooltipPlacement,
@@ -22,8 +19,6 @@ import {
 	type SimpleRect,
 	type ViewportDimensions,
 } from "../components/tutorial/spotlightGeometry";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test("Spotlight Geometry & Coach Mark Math Invariants", async (t) => {
 	const defaultViewport: ViewportDimensions = { width: 1920, height: 1080 };
@@ -174,55 +169,28 @@ test("Spotlight Geometry & Coach Mark Math Invariants", async (t) => {
 		);
 	});
 
-	await t.test("10. guided-tour.css contains all critical animation keyframes and non-blocking rules", () => {
-		const cssPath = path.resolve(__dirname, "../styles/guided-tour.css");
-		const cssContent = fs.readFileSync(cssPath, "utf8");
+	await t.test("10. PulsingHaloAnchor renders concentric non-blocking halo without throwing", async () => {
+		const React = (await import("react")).default;
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const { PulsingHaloAnchor } = await import("../components/tutorial/PulsingHaloAnchor.js");
 
-		// Pulsing halo keyframe
-		assert.ok(
-			cssContent.includes("@keyframes tour-halo-pulse"),
-			"Must define @keyframes tour-halo-pulse for expanding concentric ripples",
+		const haloHtml = renderToStaticMarkup(
+			React.createElement(PulsingHaloAnchor, {
+				isOpen: true,
+				targetRect: { top: 80, left: 100, width: 120, height: 36 },
+				colorTheme: "teal",
+				badgeText: "Клик",
+				showPointerBadge: true,
+			}),
 		);
-
-		// Glowing beacon keyframe
-		assert.ok(
-			cssContent.includes("@keyframes tour-beacon-glow"),
-			"Must define @keyframes tour-beacon-glow for breathing target border",
-		);
-
-		// Directional pointer bouncing keyframes
-		assert.ok(
-			cssContent.includes("tour-pointer-bounce-vertical") &&
-				cssContent.includes("tour-pointer-bounce-horizontal"),
-			"Must define vertical and horizontal bouncing animations for pointer badges",
-		);
-
-		// Non-blocking overlay rules
-		assert.ok(
-			cssContent.includes("pointer-events: none"),
-			"Root spotlight overlay must have pointer-events: none to preserve underlying button clicks",
-		);
-
-		// Smooth transition on cutout
-		assert.ok(
-			cssContent.includes("transition:") && cssContent.includes("cubic-bezier"),
-			"Cutout must feature smooth cubic-bezier transitions between steps",
-		);
-
-		// Contrast safety
-		assert.ok(
-			cssContent.includes("var(--paper") && cssContent.includes("var(--ink"),
-			"Coach marks must use semantic design tokens for light/dark theme contrast",
-		);
+		assert.ok(haloHtml.length > 0);
 	});
 
-	await t.test("11. Tutorial barrel export index.ts exports all components and math utilities", () => {
-		const indexPath = path.resolve(__dirname, "../components/tutorial/index.ts");
-		const indexContent = fs.readFileSync(indexPath, "utf8");
-
-		assert.ok(indexContent.includes("./spotlightGeometry"));
-		assert.ok(indexContent.includes("./SpotlightOverlay"));
-		assert.ok(indexContent.includes("./PulsingHaloAnchor"));
+	await t.test("11. Tutorial barrel export index.ts exports all components and math utilities", async () => {
+		const tutorialBarrel = await import("../components/tutorial/index.js");
+		assert.equal(typeof tutorialBarrel.calculateSpotlightCutout, "function");
+		assert.ok(tutorialBarrel.SpotlightOverlay !== undefined);
+		assert.ok(tutorialBarrel.PulsingHaloAnchor !== undefined);
 	});
 
 	await t.test("12. Stress Test: Partially clipped elements with negative coordinates clamp accurately", () => {
@@ -269,29 +237,17 @@ test("Spotlight Geometry & Coach Mark Math Invariants", async (t) => {
 		assert.ok(placement.maxHeight <= 667 - 32, "Max height must not exceed viewport height minus margins");
 	});
 
-	await t.test("16. Stress Test: Theme typography and requestAnimationFrame presence verified in source", () => {
-		const tourPath = path.resolve(__dirname, "../components/workspace/trainingTour/useTargetMeasurement.ts");
-		const tourContent = fs.readFileSync(tourPath, "utf8");
+	await t.test("16. isElementFullyInViewport detects boundary overflow accurately", () => {
+		const inside: SimpleRect = { top: 40, left: 40, width: 120, height: 40 };
+		const overflowingRight: SimpleRect = { top: 40, left: 1850, width: 120, height: 40 };
+		const overflowingTop: SimpleRect = { top: 2, left: 40, width: 120, height: 40 };
 
-		assert.ok(
-			tourContent.includes("requestAnimationFrame"),
-			"useTargetMeasurement must use requestAnimationFrame to throttle scroll and resize updates",
-		);
-		assert.ok(
-			tourContent.includes("scrollIntoView"),
-			"useTargetMeasurement must call scrollIntoView for smooth auto-scroll to off-screen targets",
-		);
-
-		const cssPath = path.resolve(__dirname, "../styles/guided-tour.css");
-		const cssContent = fs.readFileSync(cssPath, "utf8");
-		assert.ok(
-			cssContent.includes(".tour-coach-tooltip h3") && cssContent.includes("#f8fafc"),
-			"guided-tour.css must ensure high-contrast #f8fafc text in dark mode",
-		);
+		assert.equal(isElementFullyInViewport(inside, defaultViewport, 12), true);
+		assert.equal(isElementFullyInViewport(overflowingRight, defaultViewport, 12), false);
+		assert.equal(isElementFullyInViewport(overflowingTop, defaultViewport, 12), false);
 	});
 
 	await t.test("17. calculateTooltipPlacement computes arrowOffsetYPx pointing accurately at targetCenterY for side placements", () => {
-		// Target centered vertically in a squeezed height window (height: 400, target Y: 150..250, center Y = 200)
 		const compactViewport: ViewportDimensions = { width: 1280, height: 400 };
 		const sideTarget: SimpleRect = {
 			top: 150,
@@ -304,12 +260,10 @@ test("Spotlight Geometry & Coach Mark Math Invariants", async (t) => {
 
 		const placement = calculateTooltipPlacement(sideTarget, 380, 260, compactViewport, 14);
 		assert.strictEqual(placement.side, "right", "Must choose right when vertical space is squeezed");
-		// TargetCenterY = 200. IdealTop = 200 - 130 = 70. Arrow offset Y = 200 - 70 = 130.
 		assert.strictEqual(placement.arrowOffsetYPx, 130, "Arrow offset Y must point directly to target center Y");
 	});
 
 	await t.test("18. calculateTooltipPlacement clamps arrowOffsetYPx safely when card top is constrained by viewport bounds", () => {
-		// Target placed high in a squeezed height window (height: 280, target Y: 70..130, center Y = 100)
 		const compactViewport: ViewportDimensions = { width: 1280, height: 280 };
 		const highSideTarget: SimpleRect = {
 			top: 70,
@@ -320,60 +274,45 @@ test("Spotlight Geometry & Coach Mark Math Invariants", async (t) => {
 			right: 180,
 		};
 
-		// preferredHeight 220. Space above: 70 - 14 = 56 (< 220). Space below: 280 - (130 + 14) = 136 (< 220).
 		const placement = calculateTooltipPlacement(highSideTarget, 380, 220, compactViewport, 14);
 		assert.strictEqual(placement.side, "right", "Must choose right side placement");
-		// idealTop = 100 - 110 = -10 -> clamped to 16.
 		assert.strictEqual(placement.top, 16, "Card top must clamp to screen margin 16");
-		// Target center Y is 100. Relative to card top: 100 - 16 = 84px.
 		assert.strictEqual(placement.arrowOffsetYPx, 84, "Arrow offset Y must adjust to clamped card top");
 		assert.ok(placement.arrowOffsetYPx >= 18, "Must not collapse below corner radius threshold");
 		assert.ok(placement.arrowOffsetYPx <= placement.maxHeight - 18, "Must not exceed bottom corner radius");
 	});
 
-	await t.test("19. guided-tour.css defines theme-aware halo variables for all themes and GPU-composited concentric rings", () => {
-		const cssPath = path.resolve(__dirname, "../styles/guided-tour.css");
-		const cssContent = fs.readFileSync(cssPath, "utf8");
+	await t.test("19. SpotlightOverlay renders closed emptiness and open SVG cutout mask cleanly", async () => {
+		const React = (await import("react")).default;
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const { SpotlightOverlay } = await import("../components/tutorial/SpotlightOverlay.js");
 
-		// Theme tokens
-		assert.ok(cssContent.includes("--tour-halo-color"), "Must define --tour-halo-color");
-		assert.ok(cssContent.includes("--tour-halo-glow"), "Must define --tour-halo-glow");
-		assert.ok(cssContent.includes("--tour-spotlight-backdrop"), "Must define --tour-spotlight-backdrop");
-		assert.ok(cssContent.includes('[data-theme="sakura"]'), "Must provide Sakura theme tokens");
-		assert.ok(cssContent.includes('[data-theme="emerald"]'), "Must provide Emerald theme tokens");
-		assert.ok(cssContent.includes('[data-theme="ocean"]'), "Must provide Ocean theme tokens");
-		assert.ok(cssContent.includes('[data-theme="cyber_xray"]'), "Must provide Cyber X-Ray theme tokens");
-
-		// Stutter-free keyframe fade-in
-		assert.ok(
-			cssContent.includes("opacity: 0") && cssContent.includes("opacity: 0.75"),
-			"Keyframes must feature lead-in opacity ramp from 0 to eliminate repeat flashes",
+		assert.equal(
+			renderToStaticMarkup(React.createElement(SpotlightOverlay, { isOpen: false, targetRect: null })),
+			"",
+			"Closed SpotlightOverlay must render empty markup",
 		);
 
-		// Hardware acceleration
-		assert.ok(
-			cssContent.includes("will-change: transform, opacity") &&
-				cssContent.includes("transform: translateZ(0)"),
-			"Must apply GPU layer promotion (will-change & translateZ(0)) for 60/120fps stutter-free rendering",
+		const openHtml = renderToStaticMarkup(
+			React.createElement(SpotlightOverlay, {
+				isOpen: true,
+				targetRect: { top: 100, left: 200, width: 120, height: 36 },
+				padding: 8,
+				borderRadius: 12,
+			}),
 		);
-
-		// Pointer bounce preservation of horizontal/vertical centering
-		assert.ok(
-			cssContent.includes("transform: translateX(-50%) translateY("),
-			"Vertical pointer bounce must preserve translateX(-50%) centering",
-		);
-		assert.ok(
-			cssContent.includes("transform: translateY(-50%) translateX("),
-			"Horizontal pointer bounce must preserve translateY(-50%) centering",
-		);
+		assert.ok(openHtml.includes("<svg"), "Open SpotlightOverlay must render SVG backdrop cutout");
+		assert.ok(openHtml.includes("<mask"), "Open SpotlightOverlay must render cutout mask");
 	});
 
-	await t.test("20. SpotlightOverlay supports visualViewport for Retina zoom scaling", () => {
-		const spotlightPath = path.resolve(__dirname, "../components/tutorial/SpotlightOverlay.tsx");
-		const spotlightContent = fs.readFileSync(spotlightPath, "utf8");
-		assert.ok(
-			spotlightContent.includes("window.visualViewport"),
-			"SpotlightOverlay must inspect window.visualViewport for Retina and pinch-zoom resilience",
+	await t.test("20. SpotlightOverlay handles null targetRect fallback without throwing", async () => {
+		const React = (await import("react")).default;
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const { SpotlightOverlay } = await import("../components/tutorial/SpotlightOverlay.js");
+
+		const fallbackHtml = renderToStaticMarkup(
+			React.createElement(SpotlightOverlay, { isOpen: true, targetRect: null }),
 		);
+		assert.ok(fallbackHtml.includes('data-testid="guided-tour-spotlight-overlay"') && fallbackHtml.includes('opacity="0"'));
 	});
 });

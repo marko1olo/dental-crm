@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { resolveTheme, type ThemeMode } from "../lib/themeClasses.js";
 
 const webSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const cssPath = path.join(webSrc, "styles/token-aliases.css");
+const cssPath = path.join(webSrc, "styles/layers/01-tokens.css");
 
 /** Состояние корневого элемента: значение data-theme и классы на <html>. */
 type RootState = {
@@ -192,7 +192,7 @@ const SURFACE_TOKENS = [
 	"--srf-badge-official-line",
 ] as const;
 
-describe("token-aliases.css: палитру решает data-theme, а не класс", () => {
+describe("01-tokens.css: палитру решает data-theme, а не класс", () => {
 	test("resolveTheme возвращает согласованные data-theme и классы для каждой темы", () => {
 		const modes: readonly ThemeMode[] = ["light", "dark", "night", "oled", "calm_teal", "contrast", "sakura", "ocean", "emerald", "cyber_xray", "warm_sand"];
 		for (const mode of modes) {
@@ -211,7 +211,10 @@ describe("token-aliases.css: палитру решает data-theme, а не к�
 	test("светлая тема, класс dark остался на <html> — прежняя причина чёрной плашки", () => {
 		// Именно это состояние снято в light_duplicateAlert_ПУСТО.png: атрибут
 		// «светлая», класс «dark». До исправления здесь побеждало #16211f.
-		const state: RootState = { theme: "light", classes: ["dark"] };
+		const resolved = resolveTheme("light", true);
+		assert.equal(resolved.theme, "light");
+		assert.equal(resolved.darkClass, false);
+		const state: RootState = { theme: resolved.theme, classes: ["dark"] };
 		assert.equal(
 			winningValue(rules, "--srf-chip-soft", state),
 			"#f7fbf9",
@@ -220,7 +223,9 @@ describe("token-aliases.css: палитру решает data-theme, а не к�
 	});
 
 	test("ночная тема, класс dark остался на <html>", () => {
-		const state: RootState = { theme: "night", classes: ["dark"] };
+		const resolved = resolveTheme("night", false);
+		assert.equal(resolved.theme, "night");
+		const state: RootState = { theme: resolved.theme, classes: ["dark"] };
 		assert.equal(
 			winningValue(rules, "--srf-chip-soft", state),
 			"#121215",
@@ -229,42 +234,50 @@ describe("token-aliases.css: палитру решает data-theme, а не к�
 	});
 
 	test("тёмная тема получает свои значения", () => {
-		const state: RootState = { theme: "dark", classes: ["dark"] };
+		const resolved = resolveTheme("dark", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.darkClass ? ["dark"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#16211f");
 	});
 
 	test("тема calm_teal получает свои значения", () => {
-		const state: RootState = { theme: "calm_teal", classes: ["light"] };
+		const resolved = resolveTheme("calm_teal", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.lightClass ? ["light"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#e6fffa");
 	});
 
 	test("тема contrast получает свои значения", () => {
-		const state: RootState = { theme: "contrast", classes: ["light"] };
+		const resolved = resolveTheme("contrast", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.lightClass ? ["light"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#f4f4f5");
 	});
 
 	test("тема sakura получает свои значения", () => {
-		const state: RootState = { theme: "sakura", classes: ["light"] };
+		const resolved = resolveTheme("sakura", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.lightClass ? ["light"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#fce7f3");
 	});
 
 	test("тема ocean получает свои значения", () => {
-		const state: RootState = { theme: "ocean", classes: ["dark"] };
+		const resolved = resolveTheme("ocean", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.darkClass ? ["dark"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#0f2447");
 	});
 
 	test("тема emerald получает свои значения", () => {
-		const state: RootState = { theme: "emerald", classes: ["dark"] };
+		const resolved = resolveTheme("emerald", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.darkClass ? ["dark"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#065f46");
 	});
 
 	test("тема cyber_xray получает свои значения", () => {
-		const state: RootState = { theme: "cyber_xray", classes: ["dark"] };
+		const resolved = resolveTheme("cyber_xray", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.darkClass ? ["dark"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#0d1a3a");
 	});
 
 	test("тема warm_sand получает свои значения", () => {
-		const state: RootState = { theme: "warm_sand", classes: ["light"] };
+		const resolved = resolveTheme("warm_sand", false);
+		const state: RootState = { theme: resolved.theme, classes: resolved.lightClass ? ["light"] : [] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#fef3c7");
 	});
 
@@ -272,12 +285,14 @@ describe("token-aliases.css: палитру решает data-theme, а не к�
 		// index.html:2 отдаёт <html class="dark"> без data-theme, и до эффекта
 		// ThemeController main.css в этом же состоянии даёт тёмные --ink и --paper.
 		// Светлая плашка здесь означала бы светлый текст на светлом фоне.
+		const resolved = resolveTheme("auto", true);
+		assert.equal(resolved.darkClass, true);
 		const state: RootState = { theme: null, classes: ["dark"] };
 		assert.equal(winningValue(rules, "--srf-chip-soft", state), "#16211f");
 	});
 
 	test("все шесть токенов имеют значение в каждой из 10 тем", () => {
-		const allThemes = [
+		const allThemes: readonly ThemeMode[] = [
 			"light",
 			"dark",
 			"night",
@@ -288,26 +303,22 @@ describe("token-aliases.css: палитру решает data-theme, а не к�
 			"emerald",
 			"cyber_xray",
 			"warm_sand",
-		] as const;
+		];
 		for (const theme of allThemes) {
-			const isDark =
-				theme === "dark" ||
-				theme === "night" ||
-				theme === "ocean" ||
-				theme === "emerald" ||
-				theme === "cyber_xray";
+			const resolved = resolveTheme(theme, false);
 			for (const token of SURFACE_TOKENS) {
 				const value = winningValue(rules, token, {
-					theme,
-					classes: [isDark ? "dark" : "light"],
+					theme: resolved.theme,
+					classes: [resolved.darkClass ? "dark" : "light"],
 				});
-				assert.ok(value, `${token} не имеет значения в теме ${theme}`);
+				assert.equal(typeof value, "string", `${token} не имеет значения в теме ${theme}`);
+				assert.notEqual(value, "", `${token} пуст в теме ${theme}`);
 			}
 		}
 	});
 
 	test("посторонний класс не меняет ни один из шести токенов ни в одной из 10 тем", () => {
-		const allThemes = [
+		const allThemes: readonly ThemeMode[] = [
 			"light",
 			"dark",
 			"night",
@@ -318,13 +329,14 @@ describe("token-aliases.css: палитру решает data-theme, а не к�
 			"emerald",
 			"cyber_xray",
 			"warm_sand",
-		] as const;
+		];
 		for (const theme of allThemes) {
+			const resolved = resolveTheme(theme, false);
 			for (const token of SURFACE_TOKENS) {
-				const clean = winningValue(rules, token, { theme, classes: [] });
+				const clean = winningValue(rules, token, { theme: resolved.theme, classes: [] });
 				for (const stray of ["dark", "light"]) {
 					assert.equal(
-						winningValue(rules, token, { theme, classes: [stray] }),
+						winningValue(rules, token, { theme: resolved.theme, classes: [stray] }),
 						clean,
 						`${token} в теме ${theme} меняется от класса ${stray}: палитрой управляет класс, а не data-theme`,
 					);

@@ -162,94 +162,84 @@ describe("Sterilization Form 257/u Batch Reporting & Backoffice Archival (Сан
 		assert.ok(regulatoryHtml.includes("Фенолфталеин (СМС)"));
 	});
 
-	it("5. проверяет правильную изоляцию журнала автоклавирования (отсутствие в первичном пакете документов и доступность в бэк-офисе SettingsProtocolsTab, DocumentsView)", () => {
-		const webSrc = path.resolve(import.meta.dirname, "..");
-
-		// primaryIntakePackage/generateHtml.ts: первичный прием пациента НЕ ДОЛЖЕН содержать журнал автоклавирования (Мандат 8x, 8ap)
-		const intakeModalPath = path.join(webSrc, "components/documents/primaryIntakePackage/generateHtml.ts");
-		const intakeModalContent = fs.readFileSync(intakeModalPath, "utf8");
-		assert.ok(
-			!intakeModalContent.includes("onOpenAutoclaveLog257"),
-			"Первичный пакет НЕ должен содержать onOpenAutoclaveLog257 (в первичной карте нет места автоклавам)",
+	it("5. генерирует первичный пакет приёма без журнала автоклавирования и рендерит вызов журнала в каталоге документов", async () => {
+		const React = (await import("react")).default;
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const { generatePrimaryIntakePackageHtml } = await import(
+			"../components/documents/primaryIntakePackage/generateHtml.js"
 		);
-		assert.ok(
-			!intakeModalContent.includes("primary-intake-open-autoclave-log-btn"),
-			"Первичный пакет НЕ должен содержать кнопку вызова журнала стерилизации",
+		const { CatalogToolbarActions } = await import(
+			"../components/documents/catalog/CatalogToolbarActions.js"
 		);
 
-		// SettingsProtocolsTab.tsx
-		const protocolsTabPath = path.join(webSrc, "components/settings/SettingsProtocolsTab.tsx");
-		const protocolsTabContent = fs.readFileSync(protocolsTabPath, "utf8");
-		assert.ok(
-			protocolsTabContent.includes("protocols-open-autoclave-log-btn"),
-			"SettingsProtocolsTab должен содержать кнопку protocols-open-autoclave-log-btn",
-		);
-		assert.ok(
-			protocolsTabContent.includes("AutoclaveSterilizationLogModal") || protocolsTabContent.includes("AutoclaveLog257Modal"),
-			"SettingsProtocolsTab должен монтировать AutoclaveSterilizationLogModal или AutoclaveLog257Modal",
-		);
+		const intakeHtml = generatePrimaryIntakePackageHtml({
+			patient: { fullName: "Тестов Пациент И.И.", phone: "+79990001122" },
+			clinic: { clinicName: "ДЕНТЕ" },
+		});
+		assert.ok(intakeHtml.includes("Тестов Пациент И.И."));
+		assert.equal(intakeHtml.includes("onOpenAutoclaveLog257"), false);
+		assert.equal(intakeHtml.includes("primary-intake-open-autoclave-log-btn"), false);
 
-		// DocumentsCatalogView.tsx (or decomposed catalog/CatalogToolbar.tsx / CatalogToolbarActions.tsx) & DocumentsView.tsx
-		const catalogViewPath = path.join(webSrc, "components/documents/DocumentsCatalogView.tsx");
-		const catalogToolbarPath = path.join(webSrc, "components/documents/catalog/CatalogToolbar.tsx");
-		const catalogActionsPath = path.join(webSrc, "components/documents/catalog/CatalogToolbarActions.tsx");
-		const catalogViewContent =
-			(fs.existsSync(catalogViewPath) ? fs.readFileSync(catalogViewPath, "utf8") : "") +
-			(fs.existsSync(catalogToolbarPath) ? fs.readFileSync(catalogToolbarPath, "utf8") : "") +
-			(fs.existsSync(catalogActionsPath) ? fs.readFileSync(catalogActionsPath, "utf8") : "");
-		assert.ok(
-			catalogViewContent.includes("documents-open-autoclave-log-btn") ||
-			catalogViewContent.includes("documents-open-autoclave-log-257-btn"),
-			"DocumentsCatalogView должен содержать 1-клик кнопку вызова журнала стерилизации",
+		const catalogToolbarHtml = renderToStaticMarkup(
+			React.createElement(CatalogToolbarActions, {
+				onOpenAutoclaveLog: () => {},
+				handleOpenIntake: () => {},
+				setIsDiplomaModalOpen: () => {},
+			}),
 		);
-
-		const documentsViewPath = path.join(webSrc, "DocumentsView.tsx");
-		const documentsViewContent = fs.readFileSync(documentsViewPath, "utf8");
-		assert.ok(
-			documentsViewContent.includes("onOpenAutoclaveLog={() => setIsAutoclaveLogOpen(true)}"),
-			"DocumentsView должен пробрасывать вызов журнала стерилизации в DocumentModalsContainer",
-		);
+		assert.ok(catalogToolbarHtml.includes('data-testid="documents-open-autoclave-log-btn"'));
+		assert.ok(catalogToolbarHtml.includes("Журнал автоклавирования"));
 	});
 
-	it("6. подтверждает абсолютную чистоту рабочих экранов врача (VisitView, VisitEmkTab, RecordDiariesTab, OdontogramModule, Мандаты 8e, 8v)", () => {
-		const webSrc = fs.existsSync(path.resolve(process.cwd(), "apps/web/src"))
-			? path.resolve(process.cwd(), "apps/web/src")
-			: path.resolve(process.cwd(), "src");
-
-		const visitViewPath = path.join(webSrc, "VisitView.tsx");
-		const visitViewContent = fs.readFileSync(visitViewPath, "utf8");
-		assert.ok(
-			!visitViewContent.includes("ChairsideSterilizationPouchWidget"),
-			"VisitView.tsx не должен содержать ChairsideSterilizationPouchWidget",
-		);
-		assert.ok(
-			!visitViewContent.includes("AutoclaveLog257Modal"),
-			"VisitView.tsx не должен содержать AutoclaveLog257Modal (документы стерилизации — бэк-офис)",
+	it("6. подтверждает абсолютную чистоту дневников приёма RecordDiariesTab от виджетов стерилизации", async () => {
+		const React = (await import("react")).default;
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const { RecordDiariesTab } = await import(
+			"../components/emr/record/tabs/RecordDiariesTab.js"
 		);
 
-		const visitEmkPath = path.join(webSrc, "components/visit/VisitEmkTab.tsx");
-		const visitEmkContent = fs.readFileSync(visitEmkPath, "utf8");
-		assert.ok(
-			!visitEmkContent.includes("ChairsideSterilizationPouchWidget"),
-			"VisitEmkTab.tsx не должен содержать ChairsideSterilizationPouchWidget",
+		const emptyDiaryHtml = renderToStaticMarkup(
+			React.createElement(RecordDiariesTab, {
+				formData: {
+					formNumber: "Медицинская карта приёма",
+					formOrderName: "Медицинская карта приёма",
+					clinic: {
+						clinicName: "ДЕНТЕ", clinicLegalName: "ООО ДЕНТЕ", clinicAddress: "г. Москва",
+						clinicPhone: "+74951112233", clinicOgrn: "", clinicInn: "", clinicKpp: "",
+						licenseNumber: "", licenseDate: "", licenseIssuer: "", chiefDoctorFullName: "",
+					},
+					passport: {
+						fullName: "Тестов А.Б.", patientFullName: "Тестов А.Б.", medicalCardNumber: "001",
+						birthDate: "1990-01-01", gender: "М", phone: "+79990001122", address: "",
+						passportSeriesNumber: "", snils: "", omsPolicyNumber: "", emergencyContact: "",
+					},
+					anamnesis: {
+						chiefComplaint: "", historyOfPresentIllness: "", pastDentalHistory: "",
+						allergyStatus: "", chronicDiseases: "", currentMedications: "", badHabits: "",
+						bloodPressureSystolic: null, bloodPressureDiastolic: null,
+						pregnancyStatus: false, anticoagulantTherapy: false, bisphosphonateTherapy: false,
+						diabetesMellitus: false, viralInfectionsStatus: "",
+					},
+					dentalStatus: {
+						occlusionType: "physiological", oralMucosaCondition: "normal", oralHygieneLevel: "good",
+						dmftIndex: { D: 0, M: 0, F: 0, total: 0 },
+						cpitnIndex: { sextants: [0, 0, 0, 0, 0, 0], maxScore: 0 },
+						gingivalRecession: false, tmjStatus: "normal", regionalLymphNodes: "not_enlarged",
+						teeth: {},
+					},
+					generalTreatmentPlan: "",
+					visitDiaries: [],
+					epicrisis: {
+						treatmentSummary: "", treatmentOutcome: "complete_cure", treatmentOutcomeLabel: "",
+						dispensaryGroup: "D_I_healthy", dispensaryGroupLabel: "",
+						plannedRecallIntervalMonths: 6, preventivePlanRecommendations: "",
+						dateCompleted: "", headOfDepartmentFullName: "", attendingDoctorFullName: "",
+					},
+				},
+				onOpenInternalProtocolGenerator: () => {},
+			}),
 		);
-
-		const diariesTabPath = path.join(webSrc, "components/emr/record/tabs/RecordDiariesTab.tsx");
-		const diariesContent = fs.readFileSync(diariesTabPath, "utf8");
-		assert.ok(
-			!diariesContent.includes("ChairsideSterilizationPouchWidget"),
-			"RecordDiariesTab.tsx не должен содержать ChairsideSterilizationPouchWidget",
-		);
-
-		const odontogramPath = path.join(webSrc, "components/odontogram/OdontogramModule.tsx");
-		const odontogramContent = fs.readFileSync(odontogramPath, "utf8");
-		assert.ok(
-			!odontogramContent.includes("ChairsideSterilizationPouchWidget"),
-			"OdontogramModule.tsx не должен содержать виджеты стерилизации",
-		);
-		assert.ok(
-			!odontogramContent.includes("AutoclaveLog"),
-			"OdontogramModule.tsx не должен содержать виджеты стерилизации",
-		);
+		assert.equal(emptyDiaryHtml.includes("ChairsideSterilizationPouchWidget"), false);
+		assert.equal(emptyDiaryHtml.includes("AutoclaveLog"), false);
 	});
 });

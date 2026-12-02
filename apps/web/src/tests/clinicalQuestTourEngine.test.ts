@@ -11,12 +11,12 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { VisitBillingActionsFooter } from "../components/visit/billing/VisitBillingActionsFooter";
+import { SidebarNavList } from "../workspaceShellModules/SidebarNavList";
+import { FinanceToolbarActions } from "../components/finance/toolbar/FinanceToolbarActions";
 import {
 	CLINICAL_QUEST_TRACKS,
 	DENTE_QUEST_PROGRESS_STORAGE_KEY,
@@ -340,27 +340,45 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 		}
 	});
 
-	await t.test("9. Selector wiring: VisitBillingActionsFooter, SidebarNavList and FinanceToolbar have verified tour targets", () => {
-		const billingFooterPath = path.resolve(__dirname, "../components/visit/billing/VisitBillingActionsFooter.tsx");
-		const billingContent = fs.readFileSync(billingFooterPath, "utf8");
-		assert.ok(
-			billingContent.includes('data-tour="cashier-pay"'),
-			"VisitBillingActionsFooter submit button must have data-tour='cashier-pay'",
+	await t.test("9. Selector wiring: VisitBillingActionsFooter, SidebarNavList and FinanceToolbarActions render tour targets", () => {
+		const billingHtml = renderToStaticMarkup(
+			React.createElement(VisitBillingActionsFooter, {
+				isSaving: false,
+				totals: {
+					rawTotalRub: 1000,
+					discountRub: 0,
+					totalDueRub: 1000,
+					effectiveDiscountPercent: 0,
+					isWarranty100: false,
+					itemsCount: 1,
+				},
+				effectiveDmsCoverage: 0,
+				onSave: () => {},
+				onPrintEstimate: () => {},
+				onOpenDmsModal: () => {},
+				onOpenPaymentModal: () => {},
+			}),
 		);
+		assert.ok(billingHtml.includes('data-tour="cashier-pay"'), "VisitBillingActionsFooter must render data-tour='cashier-pay'");
 
-		const sidebarNavPath = path.resolve(__dirname, "../workspaceShellModules/SidebarNavList.tsx");
-		const sidebarContent = fs.readFileSync(sidebarNavPath, "utf8");
-		assert.ok(
-			sidebarContent.includes('fast-cashier'),
-			"SidebarNavList cashbox item must have fast-cashier tour selector",
+		const sidebarHtml = renderToStaticMarkup(
+			React.createElement(SidebarNavList, {
+				allowedViews: ["schedule", "finance", "visit"],
+				currentView: "schedule",
+				reorderItemsCount: 0,
+			}),
 		);
+		assert.ok(sidebarHtml.includes('data-tour="fast-cashier"'), "SidebarNavList must render fast-cashier tour selector");
 
-		const financeActionsPath = path.resolve(__dirname, "../components/finance/toolbar/FinanceToolbarActions.tsx");
-		const financeActionsContent = fs.readFileSync(financeActionsPath, "utf8");
-		assert.ok(
-			financeActionsContent.includes('data-tour="cashier-pay"'),
-			"FinanceToolbarActions pay debt button must have data-tour='cashier-pay'",
+		const financeHtml = renderToStaticMarkup(
+			React.createElement(FinanceToolbarActions, {
+				billingSummary: { totalDueRub: 5000 } as Parameters<typeof FinanceToolbarActions>[0]["billingSummary"],
+				onPayDebtQuick: () => {},
+				money: (val) => `${val ?? 0} ₽`,
+				onOpenInvoices: () => {},
+			}),
 		);
+		assert.ok(financeHtml.includes('data-tour="cashier-pay"'), "FinanceToolbarActions pay debt button must render data-tour='cashier-pay'");
 	});
 
 	await t.test("10. Doctor Autonomy: Pause and Resume continuity preserves progress without restarting from step 0", () => {

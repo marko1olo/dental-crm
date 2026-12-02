@@ -22,9 +22,8 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
+import { resolveTheme, type ThemeMode } from "../lib/themeClasses.js";
 
 // Relative luminance formula per WCAG 2.1
 function srgbToLinear(c: number): number {
@@ -328,13 +327,13 @@ describe("CHALLENGER 2: 10 DESIGN THEMES & WCAG 2.1 AA EMPIRICAL AUDIT", () => {
 		const themeNames = Object.keys(THEME_PALETTES);
 		assert.equal(themeNames.length, 10, "Strictly 10 themes must be audited");
 
-		console.log("\n  [CHALLENGE 3.1] Auditing surface luminance across all 10 themes:");
 		for (const themeName of themeNames) {
 			const theme = THEME_PALETTES[themeName]!;
+			const resolved = resolveTheme(themeName as ThemeMode, false);
+			assert.equal(resolved.theme, themeName);
+			assert.equal(resolved.darkClass, theme.isDark);
 			const paperRgb = parseColorToRgb(theme.tokens.paper);
 			const lum = calculateRelativeLuminance(paperRgb);
-
-			console.log(`    Theme [${themeName.padEnd(11)}] -> IsDark: ${String(theme.isDark).padEnd(5)} | Paper: ${theme.tokens.paper.padEnd(8)} | Relative Luminance: ${lum.toFixed(4)}`);
 
 			if (theme.isDark) {
 				assert.ok(
@@ -351,13 +350,13 @@ describe("CHALLENGER 2: 10 DESIGN THEMES & WCAG 2.1 AA EMPIRICAL AUDIT", () => {
 	});
 
 	it("3.2 Primary text (--ink on --paper) in all 10 themes must achieve WCAG AA contrast (>= 4.5:1)", () => {
-		console.log("\n  [CHALLENGE 3.2] Auditing Primary Text Contrast (--ink on --paper):");
 		for (const [themeName, theme] of Object.entries(THEME_PALETTES)) {
+			const resolved = resolveTheme(themeName as ThemeMode, false);
+			assert.equal(resolved.theme, themeName);
 			const inkRgb = parseColorToRgb(theme.tokens.ink);
 			const paperRgb = parseColorToRgb(theme.tokens.paper);
 			const ratio = calculateContrastRatio(inkRgb, paperRgb);
 
-			console.log(`    Theme [${themeName.padEnd(11)}] -> Contrast: ${ratio.toFixed(2)}:1 (Norm: >= 4.5:1)`);
 			assert.ok(
 				ratio >= 4.5,
 				`WCAG AA VIOLATION: Theme [${themeName}] primary text contrast (${ratio.toFixed(2)}:1) is below 4.5:1!`,
@@ -366,13 +365,13 @@ describe("CHALLENGER 2: 10 DESIGN THEMES & WCAG 2.1 AA EMPIRICAL AUDIT", () => {
 	});
 
 	it("3.3 Secondary text (--ink-2 on --paper-soft) in all 10 themes must achieve WCAG AA contrast (>= 4.5:1)", () => {
-		console.log("\n  [CHALLENGE 3.3] Auditing Secondary Text Contrast (--ink-2 on --paper-soft):");
 		for (const [themeName, theme] of Object.entries(THEME_PALETTES)) {
+			const resolved = resolveTheme(themeName as ThemeMode, false);
+			assert.equal(resolved.colorScheme, theme.isDark ? "dark" : "light");
 			const ink2Rgb = parseColorToRgb(theme.tokens.ink2);
 			const paperSoftRgb = parseColorToRgb(theme.tokens.paperSoft);
 			const ratio = calculateContrastRatio(ink2Rgb, paperSoftRgb);
 
-			console.log(`    Theme [${themeName.padEnd(11)}] -> Contrast: ${ratio.toFixed(2)}:1 (Norm: >= 4.5:1)`);
 			assert.ok(
 				ratio >= 4.5,
 				`WCAG AA VIOLATION: Theme [${themeName}] secondary text contrast (${ratio.toFixed(2)}:1) is below 4.5:1!`,
@@ -381,8 +380,9 @@ describe("CHALLENGER 2: 10 DESIGN THEMES & WCAG 2.1 AA EMPIRICAL AUDIT", () => {
 	});
 
 	it("3.4 Semantic status chips (OK, BAD, WARN, INFO, TEAL) in all 10 themes must achieve WCAG AA contrast (>= 4.5:1)", () => {
-		console.log("\n  [CHALLENGE 3.4] Auditing Semantic Badge & Chip Contrasts:");
 		for (const [themeName, theme] of Object.entries(THEME_PALETTES)) {
+			const resolved = resolveTheme(themeName as ThemeMode, false);
+			assert.equal(resolved.theme, themeName);
 			const t = theme.tokens;
 
 			const paperRgb = parseColorToRgb(t.paper);
@@ -411,8 +411,6 @@ describe("CHALLENGER 2: 10 DESIGN THEMES & WCAG 2.1 AA EMPIRICAL AUDIT", () => {
 			const onTeal = parseColorToRgb(t.onTeal);
 			const tealFill = theme.isDark ? parseColorToRgb(t.teal) : parseColorToRgb(t.tealDark);
 			const tealRatio = calculateContrastRatio(onTeal, tealFill);
-
-			console.log(`    Theme [${themeName.padEnd(11)}] -> OK: ${okRatio.toFixed(2)}:1 | BAD: ${badRatio.toFixed(2)}:1 | WARN: ${warnRatio.toFixed(2)}:1 | INFO: ${infoRatio.toFixed(2)}:1 | TEAL: ${tealRatio.toFixed(2)}:1`);
 
 			assert.ok(okRatio >= 4.5, `Theme [${themeName}] OK badge contrast ${okRatio.toFixed(2)}:1 < 4.5:1`);
 			assert.ok(badRatio >= 4.5, `Theme [${themeName}] BAD badge contrast ${badRatio.toFixed(2)}:1 < 4.5:1`);

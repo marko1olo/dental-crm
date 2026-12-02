@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	calculateWasteNetWeight,
 	calculateWasteWeights,
@@ -12,6 +14,7 @@ import {
 	parseWasteBarcode,
 	validateStorageDuration,
 } from "../components/sanpin/waste/medicalWasteEngine.js";
+import { MedicalWasteJournalModal } from "../components/sanpin/waste/MedicalWasteJournalModal";
 import {
 	getDecontaminationMethod,
 	getMedicalWasteClass,
@@ -22,10 +25,6 @@ import {
 	SANPIN_WASTE_PACKAGING_TYPES,
 	SANPIN_STORAGE_LOCATIONS,
 } from "../components/sanpin/waste/medicalWastePresets.js";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
 
 test("Medical Waste Presets: statutory SanPiN 2.1.3684-21 waste classes integrity", () => {
 	assert.equal(SANPIN_MEDICAL_WASTE_CLASSES.length, 4, "Must define Class A, B, V, and G");
@@ -223,12 +222,35 @@ test("Medical Waste Technological Journal & Transfer Act generation", () => {
 	assert.ok(html.includes("А 777 АА 77"));
 });
 
-test("MedicalWasteJournalModal: component export and contract verification", () => {
-	const modalFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../components/sanpin/waste/MedicalWasteJournalModal.tsx");
-	assert.ok(fs.existsSync(modalFile), "MedicalWasteJournalModal.tsx exists");
-	const content = fs.readFileSync(modalFile, "utf-8");
-	assert.ok(content.includes("export const MedicalWasteJournalModal"), "Exports MedicalWasteJournalModal");
-	assert.equal(typeof calculateWasteNetWeight, "function");
-	assert.equal(typeof generateWasteSealNumber, "function");
-	assert.equal(typeof generateWasteBarcode, "function");
+test("MedicalWasteJournalModal: renders dialog markup when open and null when closed", () => {
+	const closedHtml = renderToStaticMarkup(
+		React.createElement(MedicalWasteJournalModal, {
+			isOpen: false,
+			onClose: () => {},
+		}),
+	);
+	assert.equal(closedHtml, "", "Closed MedicalWasteJournalModal must render empty markup");
+
+	const openHtml = renderToStaticMarkup(
+		React.createElement(MedicalWasteJournalModal, {
+			isOpen: true,
+			onClose: () => {},
+		}),
+	);
+	assert.ok(openHtml.includes("waste-modal-overlay"), "Open modal must render waste-modal-overlay");
+	assert.ok(openHtml.includes("Учет и передача отходов"), "Open modal must render clinical title");
+	assert.ok(openHtml.includes("Закрыть"), "Open modal must render close button");
+});
+
+test("MedicalWasteJournalModal helpers: net weight, seal generation, and barcode round-trip", () => {
+	assert.equal(calculateWasteNetWeight(5.45, 0.45), 5);
+	assert.equal(calculateWasteNetWeight(0.2, 1.0), 0, "Net weight must never go negative");
+
+	const seal = generateWasteSealNumber("class_B", 7);
+	assert.ok(seal.length >= 6 && seal.includes("Б"), "Seal number must encode class B marker");
+
+	const barcode = generateWasteBarcode("class_B", "PKG1", "2026-09-15", 101);
+	const parsed = parseWasteBarcode(barcode);
+	assert.equal(parsed.isValid, true, "Generated waste barcode must parse cleanly");
+	assert.equal(parsed.wasteClass, "class_B");
 });

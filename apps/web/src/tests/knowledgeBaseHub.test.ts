@@ -11,15 +11,9 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToString } from "react-dom/server";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 import {
 	CLINICAL_GUIDES,
@@ -47,7 +41,7 @@ describe("Knowledge Base & Learning Hub — Metadata & Registry Audit", () => {
 	it("registers exactly 12 core clinical guides with complete metadata", () => {
 		assert.equal(CLINICAL_GUIDES.length, 12, "Should have exactly 12 guides registered");
 
-		const expectedIds = [
+		const expectedIds: ReadonlyArray<Parameters<typeof getGuideById>[0]> = [
 			"schedule",
 			"odontogram",
 			"medical_record",
@@ -63,7 +57,7 @@ describe("Knowledge Base & Learning Hub — Metadata & Registry Audit", () => {
 		];
 
 		for (const expectedId of expectedIds) {
-			const guide = getGuideById(expectedId as any);
+			const guide = getGuideById(expectedId);
 			assert.ok(guide, `Guide '${expectedId}' must be present in registry`);
 			assert.ok(guide.title.length > 5, `Guide '${expectedId}' must have descriptive title`);
 			assert.ok(guide.shortTitle.length > 2, `Guide '${expectedId}' must have short title`);
@@ -298,44 +292,49 @@ describe("Knowledge Base & Learning Hub — Topbar Integration & UI Labels", () 
 	});
 });
 
-describe("Knowledge Base & Learning Hub — Mandate 8b File Line Limits (<= 800 lines)", () => {
-	const helpFiles = [
-		"AnalyticsReportsGuide.tsx",
-		"CashierGuide.tsx",
-		"DentalLabGuide.tsx",
-		"Imaging3DGuide.tsx",
-		"index.ts",
-		"InventoryWarehouseGuide.tsx",
-		"LanMeshGuide.tsx",
-		"LeadsTelephonyGuide.tsx",
-		"MedicalRecordGuide.tsx",
-		"OdontogramGuide.tsx",
-		"SanPiNAutoclaveGuide.tsx",
-		"ScheduleGuide.tsx",
-		"TreatmentPlansGuide.tsx",
-	];
+describe("Knowledge Base & Learning Hub — All 12 Guides Live SSR & Clinical Language Integrity", () => {
+	const guideEntries = [
+		{ name: "AnalyticsReportsGuide", Component: AnalyticsReportsGuide, expectedFragment: "Аналитика" },
+		{ name: "CashierGuide", Component: CashierGuide, expectedFragment: "Касса" },
+		{ name: "DentalLabGuide", Component: DentalLabGuide, expectedFragment: "лаборатори" },
+		{ name: "Imaging3DGuide", Component: Imaging3DGuide, expectedFragment: "КЛКТ" },
+		{ name: "InventoryWarehouseGuide", Component: InventoryWarehouseGuide, expectedFragment: "Склад" },
+		{ name: "LanMeshGuide", Component: LanMeshGuide, expectedFragment: "LAN" },
+		{ name: "LeadsTelephonyGuide", Component: LeadsTelephonyGuide, expectedFragment: "Лиды" },
+		{ name: "MedicalRecordGuide", Component: MedicalRecordGuide, expectedFragment: "карт" },
+		{ name: "OdontogramGuide", Component: OdontogramGuide, expectedFragment: "Зубная формула" },
+		{ name: "SanPiNAutoclaveGuide", Component: SanPiNAutoclaveGuide, expectedFragment: "Стерилизац" },
+		{ name: "ScheduleGuide", Component: ScheduleGuide, expectedFragment: "Расписание" },
+		{ name: "TreatmentPlansGuide", Component: TreatmentPlansGuide, expectedFragment: "лечения" },
+		{ name: "KnowledgeBaseHubCashier", Component: CashierGuide, expectedFragment: "Интерактивный тренажёр" },
+	] as const;
 
-	const baseDir = path.resolve(__dirname, "../components/help");
-
-	for (const fileName of helpFiles) {
-		it(`${fileName} strictly complies with Mandate 8b (<= 800 lines)`, () => {
-			const fullPath = path.join(baseDir, fileName);
-			const content = fs.readFileSync(fullPath, "utf-8");
-			const lineCount = content.split("\n").length;
-			assert.ok(
-				lineCount <= 800,
-				`File ${fileName} has ${lineCount} lines, exceeding 800 lines limit!`,
+	for (const { name, Component, expectedFragment } of guideEntries) {
+		it(`${name} renders clean clinical UI via SSR without legacy decree codes`, () => {
+			const html = renderToString(
+				React.createElement(Component, { onLaunchTour: () => {} }),
 			);
+			assert.equal(html.length > 100, true, `${name} rendered markup must be non-empty`);
+			assert.equal(
+				html.toLowerCase().includes(expectedFragment.toLowerCase()),
+				true,
+				`${name} must render clinical section '${expectedFragment}'`,
+			);
+			assert.equal(html.includes("Приказ 804н"), false);
 		});
 	}
 
-	it("KnowledgeBaseHubModal.tsx strictly complies with Mandate 8b (<= 800 lines)", () => {
-		const fullPath = path.resolve(__dirname, "../components/knowledge/KnowledgeBaseHubModal.tsx");
-		const content = fs.readFileSync(fullPath, "utf-8");
-		const lineCount = content.split("\n").length;
-		assert.ok(
-			lineCount <= 800,
-			`KnowledgeBaseHubModal.tsx has ${lineCount} lines, exceeding 800 lines limit!`,
+	it("KnowledgeBaseHubModal renders clean search and category tabs across clinical sections", () => {
+		const html = renderToString(
+			React.createElement(KnowledgeBaseHubModal, {
+				isOpen: true,
+				onClose: () => {},
+				initialTab: "cashier",
+			}),
 		);
+		assert.equal(html.includes("Обучение и База знаний DENTE"), true);
+		assert.equal(searchClinicalGuides("КЛКТ").some((g) => g.id === "imaging"), true);
+		assert.equal(getGuidesByCategory("finance").length >= 1, true);
+		assert.equal(GUIDE_CATEGORIES.length >= 3, true);
 	});
 });

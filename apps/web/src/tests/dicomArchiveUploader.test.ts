@@ -222,8 +222,19 @@ describe("DicomArchiveUploader - DICOM filter and format validation", () => {
 		assert.equal(isDicomEntry("DATA/DICOMDIR", u8), false);
 	});
 
-	test("verifies canonical DicomArchiveUploader component is exported in dicom domain", () => {
-		assert.equal(typeof DicomArchiveUploader, "function");
+	test("renders canonical DicomArchiveUploader dropzone without disabled blockers", async () => {
+		const React = await import("react");
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const html = renderToStaticMarkup(
+			React.createElement(DicomArchiveUploader, {
+				onImagesLoaded: () => {},
+				uploadToServer: false,
+			}),
+		);
+		assert.equal(html.includes('aria-label="Зона загрузки DICOM и КЛКТ"'), true);
+		assert.equal(html.includes("Выбрать ZIP-архив / .DCM"), true);
+		assert.equal(html.includes("Выбрать папку КЛКТ"), true);
+		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
 	});
 
 	test("uploadDicomFileToStow dispatches STOW-RS POST with Authorization headers", async () => {

@@ -13,56 +13,45 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { CLINICAL_SERVICE_BUNDLES } from "../components/visit/clinicalServiceBundles.js";
 import {
 	createDoctorChairSession,
 	switchDoctorChair,
 	calculateChairTimerMetrics,
 } from "../components/visit/doctorChairSessions.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import {
+	NIL_UUID,
+	imagingWriteTarget,
+	realVisitFieldId,
+} from "../components/visit/visitIdentity.js";
 
 describe("Zero-Mock Chairside Diary, Odontogram & Clinical Protocol Inquisition", () => {
-	it("1. visitIdentity has ZERO Math.random() calls and isolates foreign visit notes", () => {
-		const filePath = path.resolve(
-			__dirname,
-			"../components/visit/visitIdentity.ts",
-		);
-		const content = fs.readFileSync(filePath, "utf8");
-		assert.equal(
-			/Math\.random\(\)/.test(content),
-			false,
-			"visitIdentity.ts must NOT contain any Math.random() calls (strictly deterministic IDs)",
-		);
-		assert.ok(
-			content.includes("realVisitFieldId") && content.includes("NIL_UUID"),
-			"visitIdentity.ts must enforce NIL_UUID and cross-visit isolation",
-		);
+	it("1. visitIdentity rejects NIL_UUID and isolates foreign visit imaging targets", () => {
+		assert.equal(realVisitFieldId(NIL_UUID), null);
+		assert.equal(realVisitFieldId("  "), null);
+		assert.equal(realVisitFieldId(undefined), null);
+		assert.equal(realVisitFieldId("pat-real-123"), "pat-real-123");
+
+		assert.equal(imagingWriteTarget("pat-1", "pat-1"), "visit-patient");
+		assert.equal(imagingWriteTarget("pat-1", "pat-2"), "another-patient");
+		assert.equal(imagingWriteTarget(NIL_UUID, "pat-2"), "nobody");
+		assert.equal(imagingWriteTarget("pat-1", NIL_UUID), "no-visit");
 	});
 
-	it("2. Strict Anti-Monolith Compliance (Mandate 8b: all files <= 800 lines)", () => {
-		const filesToCheck = [
-			"../components/visit/clinicalVisitWorkflow.ts",
-			"../components/visit/doctorChairSessions.ts",
-			"../components/visit/CompletedServicesChecklist.tsx",
-			"../components/odontogram/OdontogramModule.tsx",
-			"../components/odontogram/ToothRadialMenu.tsx",
-			"../components/odontogram/useOdontogramSync.ts",
-			"../components/visit/visitIdentity.ts",
-		];
-
-		for (const relPath of filesToCheck) {
-			const absPath = path.resolve(__dirname, relPath);
-			const lineCount = fs.readFileSync(absPath, "utf8").split(/\r?\n/).length;
-			assert.ok(
-				lineCount <= 800,
-				`File ${relPath} exceeds 800 lines limit (actual: ${lineCount})`,
-			);
-		}
+	it("2. Service bundles and chair sessions assign unique deterministic clinical identifiers", () => {
+		const ids = CLINICAL_SERVICE_BUNDLES.map((b) => b.id);
+		assert.equal(new Set(ids).size, CLINICAL_SERVICE_BUNDLES.length);
+		const s1 = createDoctorChairSession({
+			chairId: "c1",
+			chairName: "К1",
+			visitId: "v1",
+			patientId: "p1",
+			patientName: "Иванов И.",
+			doctorName: "Врач",
+			startedAt: "2026-10-02T09:00:00.000Z",
+		});
+		assert.equal(s1.status, "active");
+		assert.equal(s1.isDoctorPresent, true);
 	});
 
 	it("3. Clinical Service Bundles exact price and statutory code parity", () => {

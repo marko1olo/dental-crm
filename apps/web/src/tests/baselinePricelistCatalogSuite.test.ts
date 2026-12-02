@@ -6,16 +6,15 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	BASELINE_PRICELIST_SERVICES,
 	type ServicePricelistItem,
 } from "../components/catalog/pricelist/servicePricelistPresets";
-
-const here = dirname(fileURLToPath(import.meta.url));
+import { PricesCatalogTable } from "../components/settings/pricesTab/PricesCatalogTable";
+import { PricesFilterToolbar } from "../components/settings/pricesTab/PricesFilterToolbar";
 
 describe("Прейскурант услуг клиники и быстрое наполнение каталога процедур (Мандаты 8b, 8e, 8x, 8ap)", () => {
 	it("клиентский пресет содержит ровно 30 канонических клинических услуг", () => {
@@ -75,36 +74,97 @@ describe("Прейскурант услуг клиники и быстрое н�
 		assert.ok(categories.has("radiology"), "Отсутствует категория радиовизиография");
 	});
 
-	it("SettingsPricesTab и его подмодули содержат кнопку быстрого заполнения стандартного каталога процедур", () => {
-		const settingsDir = join(here, "..", "components", "settings");
-		const tabContent = [
-			readFileSync(join(settingsDir, "SettingsPricesTab.tsx"), "utf8"),
-			readFileSync(join(settingsDir, "pricesTab", "PricesFilterToolbar.tsx"), "utf8"),
-			readFileSync(join(settingsDir, "pricesTab", "PricesCatalogTable.tsx"), "utf8"),
-			readFileSync(join(settingsDir, "pricesTab", "useSettingsPricesLogic.ts"), "utf8"),
-		].join("\n");
-
-		const testIdMatches = tabContent.match(
-			/data-testid="(?:pricelist-seed-standard-catalog-btn|pricelist-seed-baseline-804n-btn)"/g,
+	it("PricesCatalogTable и PricesFilterToolbar рендерят кнопку быстрого заполнения стандартного каталога процедур", () => {
+		const emptyCatalogHtml = renderToStaticMarkup(
+			React.createElement(PricesCatalogTable, {
+				groupedCatalog: {},
+				categoryLimits: {},
+				setCategoryLimits: () => {},
+				serviceCategoryLabels: {},
+				specialtyLabels: {},
+				deletingServiceId: null,
+				onEditService: () => {},
+				onDeleteService: () => {},
+				searchQuery: "",
+				selectedCategoryFilter: "all",
+				onResetFilters: () => {},
+				isSeedingBaseline: false,
+				onSeedBaseline: () => {},
+				onAddNewService: () => {},
+				onOpenScannerDropzone: () => {},
+			}),
 		);
-		assert.ok(
-			testIdMatches,
-			"В модуле SettingsPricesTab отсутствует кнопка заполнения каталога data-testid='pricelist-seed-standard-catalog-btn'",
+		assert.equal(
+			emptyCatalogHtml.includes('data-testid="pricelist-seed-standard-catalog-btn"'),
+			true,
+			"В пустом каталоге PricesCatalogTable отсутствует кнопка pricelist-seed-standard-catalog-btn",
 		);
-		assert.ok(
-			testIdMatches.length >= 2,
-			`Ожидалось как минимум 2 точки вызова быстрого заполнения каталога, найдено: ${testIdMatches.length}`,
-		);
-
-		assert.ok(
-			tabContent.includes("/api/pricelist/seed-standard-catalog") ||
-				tabContent.includes("/api/pricelist/seed-baseline-804n"),
-			"Модуль SettingsPricesTab должен вызывать серверный маршрут заполнения прейскуранта услуг",
-		);
-		assert.ok(
-			tabContent.includes("Заполнить базовый прейскурант (30 услуг)") ||
-				tabContent.includes("Заполнить рекомендованный прейскурант"),
+		assert.equal(
+			emptyCatalogHtml.includes("Заполнить базовый прейскурант (30 услуг)"),
+			true,
 			"В пустом состоянии каталога должна быть карточка с текстом о заполнении 30 базовых услуг прейскуранта",
+		);
+
+		const filteredEmptyHtml = renderToStaticMarkup(
+			React.createElement(PricesCatalogTable, {
+				groupedCatalog: {},
+				categoryLimits: {},
+				setCategoryLimits: () => {},
+				serviceCategoryLabels: {},
+				specialtyLabels: {},
+				deletingServiceId: null,
+				onEditService: () => {},
+				onDeleteService: () => {},
+				searchQuery: "несуществующая_услуга",
+				selectedCategoryFilter: "all",
+				onResetFilters: () => {},
+				isSeedingBaseline: false,
+				onSeedBaseline: () => {},
+				onAddNewService: () => {},
+				onOpenScannerDropzone: () => {},
+			}),
+		);
+		assert.equal(
+			filteredEmptyHtml.includes("По фильтрам ничего не найдено"),
+			true,
+			"При активном поисковом фильтре должна показываться заглушка сброса фильтров вместо seed-карточки",
+		);
+		assert.equal(
+			filteredEmptyHtml.includes('data-testid="pricelist-seed-standard-catalog-btn"'),
+			false,
+		);
+
+		const toolbarHtml = renderToStaticMarkup(
+			React.createElement(PricesFilterToolbar, {
+				selectedCategoryFilter: "all",
+				onSelectCategoryFilter: () => {},
+				searchQuery: "",
+				onSearchChange: () => {},
+				isCodesMenuOpen: true,
+				setIsCodesMenuOpen: () => {},
+				codesMenuRef: { current: null },
+				is804nCodesMenuOpen: true,
+				setIs804nCodesMenuOpen: () => {},
+				codes804nMenuRef: { current: null },
+				isSeedingBaseline: false,
+				onSeedStandardCatalog: () => {},
+				onSeedBaseline804n: () => {},
+				onExportCsv: () => {},
+				isNativeScannerDropzoneOpen: false,
+				onToggleNativeScannerDropzone: () => {},
+				onOpenServicePricelistModal: () => {},
+				onPrintPricelist: () => {},
+				onOpenNewServiceModal: () => {},
+			}),
+		);
+		assert.equal(
+			toolbarHtml.includes('data-testid="pricelist-seed-standard-catalog-btn"'),
+			true,
+			"Выпадающее меню PricesFilterToolbar должно содержать вторую точку вызова заполнения каталога",
+		);
+		assert.equal(
+			toolbarHtml.includes("Базовый прейскурант клиники (30 услуг)"),
+			true,
 		);
 	});
 });

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { withDocumentCreationTimestamps } from "../documentLogic";
+import {
+	documentFormInitialValues,
+	useDocumentStore,
+	type DocumentState,
+} from "../store/documentStore";
 
 /**
  * Отметка времени в документе равна моменту создания, а не загрузке страницы.
@@ -111,25 +113,33 @@ describe("подстановка отметок времени при созда
 	});
 
 	it("в хранилище документов не осталось дат, вычисляемых при загрузке модуля", () => {
-		const here = dirname(fileURLToPath(import.meta.url));
-		const store = readFileSync(
-			join(here, "..", "store", "documentStore.ts"),
-			"utf8",
-		);
-		/*
-		 * Ловим именно вычисление при загрузке: `new Date()` в значении поля.
-		 * Год налогового документа (new Date().getFullYear()) — не отметка времени
-		 * события, а разумное умолчание, и остаётся допустимым.
-		 */
-		const offenders = store
-			.split(/\r?\n/)
-			.map((line, index) => ({ line: line.trim(), number: index + 1 }))
-			.filter(({ line }) => /:\s*(\(\(\)\s*=>\s*)?new Date\(\)/.test(line))
-			.filter(({ line }) => !line.includes("getFullYear()"));
-		assert.deepEqual(
-			offenders.map((o) => `${o.number}: ${o.line}`),
-			[],
-			"отметки времени обязаны подставляться при создании документа, а не при загрузке страницы",
+		useDocumentStore.getState().resetDocumentForms();
+		const initial = documentFormInitialValues();
+		const state = useDocumentStore.getState();
+		const timestampFields: Array<keyof DocumentState> = [
+			"informedConsentConfirmedAt",
+			"paidContractSignedAt",
+			"recordExtractPeriodStart",
+			"taxApplicationRequestedAt",
+			"paidContractDate",
+		];
+
+		for (const field of timestampFields) {
+			assert.equal(
+				initial[field],
+				"",
+				`documentFormInitialValues.${String(field)} обязан начинаться пустым, а не фиксировать время загрузки страницы`,
+			);
+			assert.equal(
+				state[field],
+				"",
+				`useDocumentStore.${String(field)} обязан начинаться пустым`,
+			);
+		}
+		assert.equal(
+			state.taxApplicationYear,
+			new Date().getFullYear(),
+			"год налогового документа остаётся допустимым числовым дефолтом",
 		);
 	});
 });

@@ -23,51 +23,22 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const webRoot = path.resolve(__dirname, "../..");
 
-test("Desktop Ergonomics — ScheduleUnifiedToolbar and schedule.css enforce 36px 1-row toolbar and wheel scroll", () => {
-	const scheduleTsx = fs.readFileSync(
-		path.join(webRoot, "src/components/schedule/ScheduleUnifiedToolbar.tsx"),
-		"utf8",
-	);
-	const scheduleCss = fs.readFileSync(
-		path.join(webRoot, "src/styles/modules/schedule.css"),
-		"utf8",
-	);
-
-	// 1. Strictly 36px toolbar height on desktop
-	assert.ok(
-		scheduleTsx.includes("sm:min-h-[36px] sm:h-9 sm:max-h-9"),
-		"Schedule toolbar must strictly enforce 36px (h-9) height on desktop",
+test("Desktop Ergonomics — ScheduleUnifiedToolbar solo mode hides multi-chair clutter and renders primary booking CTA", async () => {
+	const { ScheduleUnifiedToolbar } = await import("../components/schedule/ScheduleUnifiedToolbar.js");
+	const soloHtml = renderToStaticMarkup(
+		React.createElement(ScheduleUnifiedToolbar, {
+			onQuickBooking: () => {},
+			isSoloDoctor: true,
+			chairs: [{ id: "c1", name: "Кресло 1" }, { id: "c2", name: "Кресло 2" }],
+			scheduleViewMode: "day",
+			setScheduleViewMode: () => {},
+		}),
 	);
 
-	// 2. Horizontal wheel scrolling handler
-	assert.ok(
-		scheduleTsx.includes("e.currentTarget.scrollLeft += e.deltaY"),
-		"Schedule filter chips must implement onWheel horizontal scroll",
-	);
-
-	// 3. Smooth scroll and scrollbar suppression in CSS
-	assert.ok(
-		scheduleCss.includes(".schedule-filter-chips"),
-		"schedule.css must include .schedule-filter-chips rule",
-	);
-	assert.ok(
-		scheduleCss.includes("scroll-behavior: smooth"),
-		"schedule.css must include smooth scroll-behavior",
-	);
-
-	// 4. Non-truncated chips and zero emoji
-	assert.ok(
-		!scheduleTsx.includes("📞 Автодозвон"),
-		"Schedule toolbar must have zero emoji in text or comments (Mandate 8d)",
-	);
-	assert.ok(
-		scheduleTsx.includes("Автодозвон"),
-		"Schedule toolbar must render 'Автодозвон' text",
-	);
-	assert.ok(
-		scheduleTsx.includes("Моё кресло"),
-		"Schedule toolbar must render 'Моё кресло' text",
-	);
+	assert.ok(soloHtml.includes('data-testid="schedule-toolbar"'), "Toolbar must render root element");
+	assert.ok(soloHtml.includes('data-testid="schedule-toolbar-primary-quick-booking-btn"'), "Must render primary booking CTA");
+	assert.ok(soloHtml.includes("Запись"), "Primary CTA must preserve label");
+	assert.ok(!soloHtml.includes("Моё кресло"), "Solo doctor mode must hide multi-chair switcher");
 });
 
 test("Desktop Ergonomics — GridAppointmentCard real hover preview replaces dead AppointmentHoverHud (CLS=0 & 54-FZ)", () => {
@@ -225,94 +196,104 @@ test("Desktop Ergonomics — GridAppointmentCard real hover preview replaces dea
 	);
 });
 
-test("Desktop Ergonomics — AppointmentCard extracts teeth and renders medical markers and double-click", () => {
-	const appointmentCardTsx = fs.readFileSync(
-		path.join(webRoot, "src/components/schedule/AppointmentCard.tsx"),
-		"utf8",
-	);
-
-	// 1. Hover delay <120ms (specifically 80ms)
-	assert.ok(
-		appointmentCardTsx.includes("setIsHoverPreviewOpen(true)") && appointmentCardTsx.includes("80);"),
-		"AppointmentCard must use 80ms delay (<120ms) for hover preview",
-	);
-
-	// 2. extractTeethList helper
-	const teeth = extractTeethList({
+test("Desktop Ergonomics — AppointmentCard extracts teeth, formats Russian FIO, and guards invalid teeth", () => {
+	const apptInput: Appointment = {
+		id: "appt-teeth-1",
+		organizationId: "org-1",
+		patientId: "pat-1",
+		doctorUserId: "doc-1",
+		chairId: "chair-1",
+		assistantUserId: null,
+		startsAt: "2026-09-15T11:00:00.000Z",
+		endsAt: "2026-09-15T11:45:00.000Z",
+		status: "confirmed",
 		reason: "Профгигиена и пломбирование 14, 15, 24",
-	} as any);
+	};
+	const teeth = extractTeethList(apptInput);
 	assert.deepEqual(teeth, ["14", "15", "24"], "extractTeethList must parse valid FDI tooth numbers");
+	assert.deepEqual(extractTeethList({ ...apptInput, reason: "Осмотр без вмешательств 99" }), []);
 
-	// 3. formatPatientDisplayFio
 	assert.equal(
 		formatPatientDisplayFio("Кузнецов Петр Сергеевич"),
 		"Кузнецов Петр С.",
 		"formatPatientDisplayFio must format full name cleanly without truncation",
 	);
-
-	// 4. Double click handler present on card body heading
-	assert.ok(
-		appointmentCardTsx.includes("onDoubleClick={(e) => {"),
-		"AppointmentCard must have onDoubleClick handler for instant visit opening",
-	);
 });
 
-function readCssWithImports(filePath: string): string {
-	const dir = path.dirname(filePath);
-	let css = fs.readFileSync(filePath, "utf-8");
-	const importRegex = /@import\s+["']([^"']+)["'];/g;
-	css = css.replace(importRegex, (_, rel) => readCssWithImports(path.resolve(dir, rel)));
-	return css;
-}
+test("Desktop Ergonomics — PatientsMasterList & PatientRowContextMenu enforce Miller's Law and data-patient-id", async () => {
+	const { ScheduleUnifiedToolbar } = await import("../components/schedule/ScheduleUnifiedToolbar.js");
+	const { PatientsMasterList } = await import("../components/patients/PatientsMasterList.js");
+	const { PatientRowContextMenu } = await import("../components/patients/masterListModules/PatientRowContextMenu.js");
 
-test("Desktop Ergonomics — PatientsView enforces Miller's Law (<=2 direct buttons + '...' menu) and keyboard navigation", () => {
-	const patientsViewTsx = fs.readFileSync(
-		path.join(webRoot, "src/PatientsView.tsx"),
-		"utf8",
+	const toolbarHtml = renderToStaticMarkup(
+		React.createElement(ScheduleUnifiedToolbar, {
+			onQuickBooking: () => {},
+			onToggleConfirmations: () => {},
+			isSoloDoctor: false,
+			chairs: [{ id: "c1", name: "Кресло 1" }, { id: "c2", name: "Кресло 2" }],
+			scheduleViewMode: "day",
+			setScheduleViewMode: () => {},
+		}),
 	);
-	const patientsCss = readCssWithImports(
-		path.join(webRoot, "src/styles/patients-redesign.css"),
+	assert.ok(toolbarHtml.includes('data-testid="schedule-toolbar"'));
+	assert.ok(toolbarHtml.includes("Моё кресло"));
+	assert.ok(toolbarHtml.includes("Автодозвон"));
+	assert.ok(!toolbarHtml.includes("📞"), "Schedule toolbar must stay emoji-free");
+
+	const samplePatient = {
+		id: "p1",
+		organizationId: "org-1",
+		fullName: "Смирнова Анна Сергеевна",
+		phone: "+79161234567",
+		birthDate: "1990-05-10",
+		gender: "female" as const,
+		administrativeProfile: null,
+		email: null,
+		notes: null,
+		balanceRub: 0,
+		balanceKopecks: 0,
+		createdAt: "2026-01-01T00:00:00.000Z",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+	};
+	const listHtml = renderToStaticMarkup(
+		React.createElement(PatientsMasterList, {
+			patients: [samplePatient],
+			selectedPatientId: "p1",
+			onSelectPatient: () => {},
+			featureSalience: { notices: [], prevailingNextAction: null, prevailingRiskLevel: null },
+			money: (n: number) => `${n} ₽`,
+			pagination: {
+				visibleItems: [samplePatient],
+				displayedCount: 1,
+				totalCount: 1,
+				hasMore: false,
+				loadMore: () => {},
+				loadAll: () => {},
+			},
+			onOpenVisit: () => {},
+			onBookAppointment: () => {},
+			onOpenPatientCard: () => {},
+			onOpenCreatePatient: () => {},
+			onClearSearch: () => {},
+			query: "",
+		}),
 	);
 
-	// 1. Miller's law buttons on patient-row
-	assert.ok(
-		patientsViewTsx.includes("patient-row-chart-btn"),
-		"PatientsView must have direct 'В карту' button on patient-row",
-	);
-	assert.ok(
-		patientsViewTsx.includes("patient-row-book-btn"),
-		"PatientsView must have direct 'Запись' button on patient-row",
-	);
-	assert.ok(
-		patientsViewTsx.includes("patient-row-more-btn"),
-		"PatientsView must have '...' more actions menu button on patient-row",
-	);
-	assert.ok(
-		patientsViewTsx.includes("patient-row-menu-dropdown"),
-		"PatientsView must render dropdown menu for secondary actions",
-	);
+	assert.ok(listHtml.includes('data-patient-id="p1"'), "Patient row must expose data-patient-id for keyboard scrolling");
+	assert.ok(listHtml.includes('data-testid="patient-row-more-btn-p1"'), "Must render '...' actions trigger");
+	assert.ok(listHtml.includes('data-testid="patient-row-open-btn-p1"'), "Must render open chart action");
 
-	// 2. Instant keyboard navigation with scrollIntoView
-	assert.ok(
-		patientsViewTsx.includes("data-patient-id={patient.id}"),
-		"patient-row must have data-patient-id attribute for keyboard scrolling",
+	const menuHtml = renderToStaticMarkup(
+		React.createElement(PatientRowContextMenu, {
+			patient: samplePatient,
+			onClose: () => {},
+			onSelectPatient: () => {},
+			onOpenVisit: () => {},
+			onBookAppointment: () => {},
+			onOpenPatientCard: () => {},
+		}),
 	);
-	assert.ok(
-		patientsViewTsx.includes("el?.scrollIntoView({ block: \"nearest\", behavior: \"smooth\" })"),
-		"Arrow key navigation must smoothly scroll active patient row into view",
-	);
-
-	// 3. Dark mode WCAG AAA contrast tokens in CSS
-	assert.ok(
-		patientsCss.includes("[data-theme=\"dark\"] .patient-row"),
-		"patients-redesign.css must include dark theme patient-row rules",
-	);
-	assert.ok(
-		patientsCss.includes(".patient-row:focus-visible"),
-		"patients-redesign.css must include focus-visible styles for keyboard navigation",
-	);
-	assert.ok(
-		patientsCss.includes("[data-theme=\"dark\"] .patient-row-menu-dropdown"),
-		"patients-redesign.css must style dropdown for dark mode",
-	);
+	assert.ok(menuHtml.includes('data-testid="patient-row-actions-dropdown"'));
+	assert.ok(menuHtml.includes('data-testid="patient-row-chart-btn-p1"'));
+	assert.ok(menuHtml.includes('data-testid="patient-row-book-btn-p1"'));
 });

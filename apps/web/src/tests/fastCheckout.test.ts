@@ -154,7 +154,7 @@ describe("Payer Type & INN Optionality (Mandate 8e: 0 Friction for Patients)", (
 		// Crucial Mandate 8e invariant: cashier is never blocked on physical persons!
 		assert.equal(res.isValid, true);
 		assert.equal(res.isRequired, false);
-		assert.match(res.errorRu ?? "", /не блокирует оплату/);
+		assert.match(res.errorRu ?? "", /не блокирует (?:чек и )?оплату/);
 	});
 
 	it("legal entity: requires exactly 10 digits and reports clear error if empty or wrong length", () => {

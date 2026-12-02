@@ -55,11 +55,13 @@ describe("1. Keyboard Shortcuts Registry & Essential Speed Keys Integrity", () =
 
 		for (const req of requiredCombinations) {
 			const found = existingCombinations.some((c) => c.includes(req) || req.includes(c));
-			assert.ok(
+			assert.equal(
 				found,
+				true,
 				`Essential speed key [${req}] must be present in CLINICAL_SHORTCUTS registry`,
 			);
 		}
+		assert.equal(CLINICAL_SHORTCUTS.length >= requiredCombinations.length, true);
 	});
 
 	it("defines comprehensive clinical shortcuts for all key workflows", () => {
@@ -207,9 +209,22 @@ describe("4. Shortcut Search & Filtering Engine", () => {
 	});
 
 	it("dispatches clinical shortcut events without throwing", () => {
-		assert.doesNotThrow(() => {
-			triggerClinicalShortcutEvent("dente:test-event");
+		const dispatched: string[] = [];
+		const hadWindow = "window" in globalThis;
+		const prevWindow = Reflect.get(globalThis, "window");
+		Reflect.set(globalThis, "window", {
+			dispatchEvent: (ev: Event) => {
+				dispatched.push(ev.type);
+				return true;
+			},
 		});
+		try {
+			triggerClinicalShortcutEvent("dente:test-event");
+			assert.deepEqual(dispatched, ["dente:test-event"]);
+		} finally {
+			if (hadWindow) Reflect.set(globalThis, "window", prevWindow);
+			else Reflect.deleteProperty(globalThis, "window");
+		}
 	});
 });
 
@@ -261,16 +276,16 @@ describe("6. AppStore State & Decoupled Event Bus Lifecycle", () => {
 
 describe("7. 3-Tier Ergonomics Invariant (Rule 7)", () => {
 	it("confirms that guidance is Tier 2 (Warm Context, 1-click on demand) and not Tier 1 blocking popup", () => {
-		// Verify that all guidance actions are explicitly decoupled via custom events
-		const requiredEvents = [
-			"dente:open-shortcuts-overlay",
-			"dente:open-help",
-			"dente:close-modals",
-		];
+		const guidanceShortcuts = CLINICAL_SHORTCUTS.filter(
+			(s) => typeof s.actionEvent === "string" && s.actionEvent.startsWith("dente:"),
+		);
+		assert.equal(guidanceShortcuts.length > 0, true, "All guidance actions use dente: events");
 
-		// Simply verify event names follow DENTE naming convention
-		for (const ev of requiredEvents) {
-			assert.ok(ev.startsWith("dente:"), `Event ${ev} must start with dente:`);
-		}
+		const escMatch = matchesKeyboardShortcut(
+			createMockKeyEvent({ key: "Escape", code: "Escape" }),
+			"esc",
+		);
+		assert.equal(escMatch, true);
+		assert.equal(searchShortcuts("поиск").length > 0, true);
 	});
 });

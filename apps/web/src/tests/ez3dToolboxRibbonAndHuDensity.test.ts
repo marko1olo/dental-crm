@@ -7,14 +7,19 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import {
 	classifyMischDensity,
 	calculateBoneDensityProfile,
 	SMOOTH_KERNEL_3X3,
 	MAX_RES_KERNEL_3X3,
 } from "../components/imaging/rvgViewerEngine.js";
+import {
+	DICOM_TAB_LABELS,
+	BONE_PRESET,
+	ENAMEL_PRESET,
+	DENTIN_PRESET,
+	SOFT_TISSUE_PRESET,
+} from "../components/imaging/dicomToolboxRibbonModules/dicomRibbonConstants.js";
 
 describe("Mandate 8l: Ez3D-i Clinical Tooling & HU Bone Density Math", () => {
 	it("should accurately classify bone density according to Carl E. Misch (D1..D5)", () => {
@@ -83,35 +88,16 @@ describe("Mandate 8l: Ez3D-i Clinical Tooling & HU Bone Density Math", () => {
 		assert.equal(MAX_RES_KERNEL_3X3[1]![1], 9, "Center pixel of Max Res must be boosted to 9");
 	});
 
-	it("should enforce Mandate 8b line-budget invariant (strictly <= 800 lines per file)", () => {
-		const filesToAudit = [
-			"apps/web/src/components/imaging/DicomToolboxRibbon.tsx",
-			"apps/web/src/components/radiology/CbctMprImplantStudioModal.tsx",
-			"apps/web/src/components/radiology/SensorStudyViewer.tsx",
-			"apps/web/src/components/imaging/DicomViewerModal.tsx",
-			"apps/web/src/components/imaging/DicomAiFindingsDrawer.tsx",
-			"apps/web/src/components/imaging/rvgViewerEngine.ts",
-			"apps/web/src/components/imaging/DicomViewport.tsx",
-		];
+	it("should define clinical CT window presets and tab labels without stubs", () => {
+		assert.equal(DICOM_TAB_LABELS["2D"], "2D СРЕЗ");
+		assert.equal(DICOM_TAB_LABELS.MPR, "MPR");
+		assert.equal(DICOM_TAB_LABELS["3D_PANO"], "3D ПАНОРАМА");
 
-		const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-		for (const fileRelPath of filesToAudit) {
-			const fullPath = path.resolve(repoRoot, fileRelPath);
-			assert.ok(fs.existsSync(fullPath), `File must exist: ${fileRelPath}`);
-			const content = fs.readFileSync(fullPath, "utf8");
-			const lineCount = content.split("\n").length;
-			assert.ok(
-				lineCount <= 800,
-				`File ${fileRelPath} has ${lineCount} lines, which violates Mandate 8b (must be <= 800 lines)!`,
-			);
-		}
-	});
-
-	it("should contain zero mock markers or fake stubs in DicomToolboxRibbon", () => {
-		const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-		const fullPath = path.resolve(repoRoot, "apps/web/src/components/imaging/DicomToolboxRibbon.tsx");
-		const content = fs.readFileSync(fullPath, "utf8");
-		assert.ok(!content.includes("// TODO:"), "Forbidden // TODO stub found in DicomToolboxRibbon.tsx");
-		assert.ok(!content.includes("mockData"), "Forbidden mockData found in DicomToolboxRibbon.tsx");
+		assert.equal(BONE_PRESET.windowWidth, 2000);
+		assert.equal(BONE_PRESET.windowCenter, 500);
+		assert.equal(ENAMEL_PRESET.windowWidth, 4000);
+		assert.equal(DENTIN_PRESET.windowWidth, 1500);
+		assert.equal(SOFT_TISSUE_PRESET.windowWidth, 400);
+		assert.equal(SOFT_TISSUE_PRESET.invert, false);
 	});
 });

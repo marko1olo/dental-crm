@@ -34,10 +34,12 @@ describe("clinicalSoapPresets — Практичный клинический с
 		const perio = CLINICAL_SOAP_PRESETS.find((p) => p.icd10 === "K05.3" && p.id === "perio_srp_curettage");
 		const surgery = CLINICAL_SOAP_PRESETS.find((p) => p.icd10 === "K01.1" && p.id === "surgery_extraction_simple");
 
-		assert.ok(caries, "Должен присутствовать пресет кариеса дентина K02.1");
-		assert.ok(pulpitis, "Должен присутствовать пресет острого пульпита K04.0");
-		assert.ok(perio, "Должен присутствовать пресет хронического пародонтита K05.3");
-		assert.ok(surgery, "Должен присутствовать пресет удаления ретинированного зуба K01.1");
+		assert.equal(caries?.icd10, "K02.1");
+		assert.equal(pulpitis?.icd10, "K04.0");
+		assert.equal(perio?.icd10, "K05.3");
+		assert.equal(surgery?.icd10, "K01.1");
+		assert.equal((caries?.complaint.length ?? 0) > 0, true);
+		assert.equal((pulpitis?.treatmentDescription.length ?? 0) > 0, true);
 	});
 
 	// ── ТЕСТ 3: Валидация протокола K02.1 Кариес дентина (OptiBond FL + Estelite + 0.35г) ──

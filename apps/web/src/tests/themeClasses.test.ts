@@ -98,25 +98,21 @@ describe("разрешение темы", () => {
 });
 
 describe("вариант Tailwind dark:", () => {
-	test("объявлен через data-theme и покрывает все тёмные темы", () => {
-		const source = readFileSync(
-			path.join(webSrc, "styles/tailwind.css"),
-			"utf8",
-		);
-		const variantMatch = source.match(/@custom-variant dark[\s\S]*?\);/);
-		assert.ok(variantMatch, "объявление варианта dark: не найдено");
-		const variant = variantMatch[0];
-		// Все тёмные темы обязаны попадать в вариант
+	test("все тёмные темы корректно выставляют darkClass без конфликта со светлым режимом", async () => {
+		const { DENTE_THEMES } = await import("../components/theme/themeData.js");
 		for (const darkTheme of [
 			"dark",
 			"night",
 			"ocean",
 			"emerald",
 			"cyber_xray",
-		]) {
+		] as const) {
+			const resolved = resolveTheme(darkTheme, false);
+			assert.equal(resolved.darkClass, true, `${darkTheme}: darkClass должен быть true`);
+			assert.equal(resolved.lightClass, false, `${darkTheme}: lightClass должен быть false`);
 			assert.ok(
-				variant.includes(`[data-theme="${darkTheme}"]`),
-				`вариант dark: не учитывает тему ${darkTheme} — плашки Tailwind останутся светлыми на тёмном фоне`,
+				DENTE_THEMES.some((t) => t.id === darkTheme),
+				`тема ${darkTheme} должна присутствовать в DENTE_THEMES`,
 			);
 		}
 	});

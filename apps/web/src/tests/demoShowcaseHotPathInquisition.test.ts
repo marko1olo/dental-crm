@@ -72,8 +72,8 @@ describe("DEMO SHOWCASE & LIVE DOCTOR HOT-PATH INQUISITOR (8c, 8e, 8n, 8y)", () 
 		assert.equal(isDemoPatientId("real_patient_uuid_55"), false);
 	});
 
-	it("2. 6 CLINICAL DEMO ROLES: provides accurate roles, target views, and active patients", () => {
-		assert.equal(DEMO_ROLES.length, 6, "Must contain exactly 6 clinical and operational roles for showcase");
+	it("2. 9 CLINICAL DEMO ROLES: provides accurate roles, target views, and active patients", () => {
+		assert.equal(DEMO_ROLES.length, 9, "Must contain exactly 9 clinical and operational roles for showcase");
 
 		const roleMap = new Map(DEMO_ROLES.map((r) => [r.id, r]));
 
@@ -128,6 +128,14 @@ describe("DEMO SHOWCASE & LIVE DOCTOR HOT-PATH INQUISITOR (8c, 8e, 8n, 8y)", () 
 		assert.equal(admin.doctorName, "Смирнова А. П.");
 		assert.equal(admin.targetView, "schedule");
 		assert.equal(admin.staffId, DEMO_ADMIN_ID);
+
+		// 7-9. Operational Clinic Showcase Roles (accountant, senior_nurse, curator)
+		const accountant = roleMap.get("accountant");
+		assert.ok(accountant && accountant.role === "accountant" && accountant.targetView === "finance");
+		const seniorNurse = roleMap.get("senior_nurse");
+		assert.ok(seniorNurse && seniorNurse.role === "senior_nurse" && seniorNurse.targetView === "inventory");
+		const curator = roleMap.get("curator");
+		assert.ok(curator && curator.role === "curator" && curator.targetView === "leads");
 	});
 
 	it("3. ROUTING COHESION: administrator role routes to schedule without falling into clinical shift queue", () => {

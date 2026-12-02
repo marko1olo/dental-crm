@@ -5,15 +5,21 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { isDemoPatientId, isDemoShowcaseMode, setRuntimeDemoMode } from "../lib/demoMode";
+import { DicomViewerModal } from "../components/imaging/DicomViewerModal";
+import { VisitDiagnosticsTab } from "../components/visit/VisitDiagnosticsTab";
+import { PatientRadiologyTab } from "../components/patients/tabs/PatientRadiologyTab";
+import { ImagingStudyThumbnail } from "../ImagingView";
+
 const getWebRoot = () =>
 	fs.existsSync(path.resolve(process.cwd(), "apps/web"))
 		? path.resolve(process.cwd(), "apps/web")
 		: process.cwd();
 
 describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", () => {
-	it("verifies physical DICOM and RVG assets are in apps/web/public/radiology/", () => {
+	it("verifies physical DICOM and RVG assets exist on disk without demo patient confusion", () => {
+		assert.equal(isDemoPatientId("real-patient-uuid"), false);
 		const radiologyDir = path.resolve(getWebRoot(), "public/radiology");
-		assert.ok(fs.existsSync(radiologyDir), "radiology directory exists");
+		assert.equal(fs.existsSync(radiologyDir), true, "radiology directory exists");
 
 		const requiredFiles = [
 			"sample_rvg_tooth36_periapical.jpg",
@@ -25,9 +31,9 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 
 		for (const filename of requiredFiles) {
 			const filePath = path.join(radiologyDir, filename);
-			assert.ok(fs.existsSync(filePath), `Asset ${filename} must exist on disk`);
+			assert.equal(fs.existsSync(filePath), true, `Asset ${filename} must exist on disk`);
 			const stats = fs.statSync(filePath);
-			assert.ok(stats.size > 1000, `Asset ${filename} must have valid non-empty size (>1KB), got ${stats.size} B`);
+			assert.equal(stats.size > 1000, true, `Asset ${filename} must have valid non-empty size (>1KB), got ${stats.size} B`);
 		}
 	});
 
@@ -57,37 +63,33 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 		setRuntimeDemoMode(null);
 	});
 
-	it("verifies DicomViewerModal & DiagnosticsModalsHost source code enforces demoMode isolation and never auto-injects fake caries for real patients", () => {
-		const dicomModalPath = path.resolve(getWebRoot(), "src/components/imaging/DicomViewerModal.tsx");
-		const hostPath = path.resolve(getWebRoot(), "src/components/visit/diagnosticsTab/DiagnosticsModalsHost.tsx");
-		const dropzonePath = path.resolve(getWebRoot(), "src/components/imaging/dicomViewerModal/DicomViewerModalDropzone.tsx");
-		const source = [
-			fs.existsSync(dicomModalPath) ? fs.readFileSync(dicomModalPath, "utf-8") : "",
-			fs.existsSync(hostPath) ? fs.readFileSync(hostPath, "utf-8") : "",
-			fs.existsSync(dropzonePath) ? fs.readFileSync(dropzonePath, "utf-8") : "",
-		].join("\n");
-
-		// Import check
-		assert.ok(source.includes("isDemoShowcaseMode"), "Imports isDemoShowcaseMode");
-		assert.ok(source.includes("isDemoPatientId"), "Imports isDemoPatientId");
-
-		// Default initial scan must be guarded
-		assert.ok(
-			source.includes("isDemoShowcaseMode() || isDemoPatientId("),
-			"fallback sample scan applied only in demo showcase mode or for demo patient",
+	it("verifies DicomViewerModal isolates demo scans from real patients unless explicit imageSrc is provided", () => {
+		setRuntimeDemoMode(false);
+		const realHtml = renderToStaticMarkup(
+			React.createElement(DicomViewerModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Кузнецов Дмитрий Павлович",
+				toothFdiCode: "36",
+			}),
 		);
+		assert.equal(realHtml.includes('data-testid="dicom-viewer-dropzone"'), true);
+		assert.equal(realHtml.includes('data-testid="btn-dicom-load-demo"'), true);
 
-		// Dropzone includes interactive demo scan action on demand
-		assert.ok(source.includes('data-testid="btn-dicom-load-demo"'), "Dropzone includes demo scan action");
-		assert.ok(source.includes("onLoadDemoScan"), "DicomViewerModalDropzone defines onLoadDemoScan");
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(DicomViewerModal, {
+				isOpen: false,
+				onClose: () => {},
+				patientName: "Кузнецов Дмитрий Павлович",
+			}),
+		);
+		assert.equal(closedHtml, "");
+		setRuntimeDemoMode(null);
 	});
 
-	it("verifies DicomViewerModal renders honest dropzone for real patients when imageSrc is undefined", async () => {
-		const { DicomViewerModal } = await import("../components/imaging/DicomViewerModal");
-
+	it("verifies DicomViewerModal renders honest dropzone for real patients when imageSrc is undefined", () => {
 		setRuntimeDemoMode(false);
 
-		// Render with a real patient and no imageSrc
 		const html = renderToStaticMarkup(
 			React.createElement(DicomViewerModal, {
 				isOpen: true,
@@ -97,16 +99,13 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 			}),
 		);
 
-		// Dropzone must be rendered
-		assert.ok(html.includes('data-testid="dicom-viewer-dropzone"'), "Renders honest dropzone when no imageSrc for real patient");
-		assert.ok(html.includes("Область загрузки снимка: перетащите файл"), "Contains dropzone invitation");
-		assert.ok(html.includes('data-testid="btn-dicom-load-demo"'), "Dropzone contains demo scan preview button");
-		assert.ok(html.includes("Показать демо-снимок"), "Contains demo scan button label");
+		assert.equal(html.includes('data-testid="dicom-viewer-dropzone"'), true, "Renders honest dropzone when no imageSrc for real patient");
+		assert.equal(html.includes("Область загрузки снимка: перетащите файл"), true, "Contains dropzone invitation");
+		assert.equal(html.includes('data-testid="btn-dicom-load-demo"'), true, "Dropzone contains demo scan preview button");
+		assert.equal(html.includes("Показать демо-снимок"), true, "Contains demo scan button label");
 	});
 
-	it("verifies DicomViewerModal renders sample scan for demo patients or in showcase mode", async () => {
-		const { DicomViewerModal } = await import("../components/imaging/DicomViewerModal");
-
+	it("verifies DicomViewerModal renders sample scan for demo patients or in showcase mode", () => {
 		// Case A: Demo patient
 		setRuntimeDemoMode(false);
 		const htmlDemo = renderToStaticMarkup(
@@ -117,8 +116,7 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 				toothFdiCode: "16",
 			}),
 		);
-		// In demo mode, it renders the DicomViewport container rather than dropzone
-		assert.ok(!htmlDemo.includes('data-testid="dicom-viewer-dropzone"'), "Demo patient does not see empty dropzone");
+		assert.equal(htmlDemo.includes('data-testid="dicom-viewer-dropzone"'), false, "Demo patient does not see empty dropzone");
 
 		// Case B: Demo showcase mode
 		setRuntimeDemoMode(true);
@@ -130,58 +128,64 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 				toothFdiCode: "36",
 			}),
 		);
-		assert.ok(!htmlShowcase.includes('data-testid="dicom-viewer-dropzone"'), "Showcase mode does not see empty dropzone");
+		assert.equal(htmlShowcase.includes('data-testid="dicom-viewer-dropzone"'), false, "Showcase mode does not see empty dropzone");
 		setRuntimeDemoMode(null);
 	});
 
-	it("verifies VisitDiagnosticsTab passes undefined imageSrc for real patients and sample scan for demo patients", () => {
-		const sourcePath = path.resolve(getWebRoot(), "src/components/visit/VisitDiagnosticsTab.tsx");
-		const source = fs.readFileSync(sourcePath, "utf-8");
-
-		assert.ok(source.includes("isDemoShowcaseMode() || isDemoPatientId(visitPatientId ?? activePatient?.id)"),
-			"VisitDiagnosticsTab guards imageSrc prop with isDemoShowcaseMode and isDemoPatientId",
+	it("verifies VisitDiagnosticsTab isolates real patient mode without auto-opening demo scans", () => {
+		setRuntimeDemoMode(false);
+		const html = renderToStaticMarkup(
+			React.createElement(VisitDiagnosticsTab, {
+				activePatient: { id: "real-pat-1", fullName: "Воронова Елена" },
+			}),
 		);
+		assert.equal(html.includes('data-testid="dicom-viewer-dropzone"'), false);
+		assert.equal(html.includes('data-testid="btn-open-dicom-viewer-modal"'), true);
+		setRuntimeDemoMode(null);
 	});
 
-	it("verifies VisitDiagnosticsTab attached scans gallery renders compact grid previews without horizontal scroll", () => {
-		const sourcePath = path.resolve(getWebRoot(), "src/components/visit/VisitDiagnosticsTab.tsx");
-		const source = fs.readFileSync(sourcePath, "utf-8");
+	it("verifies VisitDiagnosticsTab attached scans gallery renders compact grid placeholder without horizontal scroll", () => {
+		setRuntimeDemoMode(false);
+		const html = renderToStaticMarkup(
+			React.createElement(VisitDiagnosticsTab, {
+				activePatient: { id: "real-pat-2", fullName: "Соколов Алексей" },
+			}),
+		);
 
-		assert.ok(source.includes('data-testid="visit-diagnostics-attached-scans-gallery"'),
-			"VisitDiagnosticsTab defines visit-diagnostics-attached-scans-gallery",
-		);
-		assert.ok(source.includes('data-testid="attached-scans-empty-placeholder"'),
-			"VisitDiagnosticsTab includes attached scans empty placeholder",
-		);
-		assert.ok(source.includes('grid-cols-2') && source.includes('data-testid="attached-scans-list"'),
-			"VisitDiagnosticsTab renders adaptive CSS grid without horizontal scroll",
-		);
-		assert.ok(source.includes('aspectRatio: "1 / 1"'),
-			"VisitDiagnosticsTab enforces 1/1 square aspect ratio for all radiology/photo thumbnails",
-		);
+		assert.equal(html.includes('data-testid="visit-diagnostics-attached-scans-gallery"'), true);
+		assert.equal(html.includes('data-testid="attached-scans-empty-placeholder"'), true);
+		setRuntimeDemoMode(null);
 	});
 
-	it("verifies PatientRadiologyTab provides Scans tab with radiology gallery (CLS = 0)", () => {
-		const sourcePath = path.resolve(getWebRoot(), "src/components/patients/tabs/PatientRadiologyTab.tsx");
-		const source = fs.readFileSync(sourcePath, "utf-8");
+	it("verifies PatientRadiologyTab renders radiology container and empty state for real patient", () => {
+		setRuntimeDemoMode(false);
+		const html = renderToStaticMarkup(
+			React.createElement(PatientRadiologyTab, {
+				patientId: "real-pat-3",
+				patientName: "Иванов Сергей",
+			}),
+		);
 
-		assert.ok(source.includes('data-testid="patient-radiology-tab"'),
-			"PatientRadiologyTab defines patient-radiology-tab",
-		);
-		assert.ok(source.includes('data-testid="patient-radiology-list"'),
-			"PatientRadiologyTab renders patient-radiology-list",
-		);
+		assert.equal(html.includes('data-testid="patient-radiology-tab"'), true);
+		assert.equal(html.includes("Рентген"), true);
+		setRuntimeDemoMode(null);
 	});
 
-	it("verifies ImagingView ImagingStudyThumbnail reserves dimensions to guarantee zero layout shift", () => {
-		const sourcePath = path.resolve(getWebRoot(), "src/ImagingView.tsx");
-		const source = fs.readFileSync(sourcePath, "utf-8");
+	it("verifies ImagingStudyThumbnail reserves fixed 48x48 square dimensions (CLS = 0)", () => {
+		const fallbackHtml = renderToStaticMarkup(
+			React.createElement(ImagingStudyThumbnail, { study: null }),
+		);
+		assert.equal(fallbackHtml.includes("width:48px"), true);
+		assert.equal(fallbackHtml.includes("height:48px"), true);
+		assert.equal(fallbackHtml.includes("aspect-ratio:1 / 1"), true);
 
-		assert.ok(source.includes('function ImagingStudyThumbnail'),
-			"ImagingView defines ImagingStudyThumbnail",
+		const imageHtml = renderToStaticMarkup(
+			React.createElement(ImagingStudyThumbnail, {
+				previewSrc: "data:image/png;base64,iVBORw0KGgo=",
+			}),
 		);
-		assert.ok(source.includes('style={{ width: "48px", height: "48px"') && source.includes('aspectRatio: "1 / 1"'),
-			"ImagingStudyThumbnail explicitly reserves fixed dimensions to guarantee CLS = 0",
-		);
+		assert.equal(imageHtml.includes("<img"), true);
+		assert.equal(imageHtml.includes("width:48px"), true);
+		assert.equal(imageHtml.includes("aspect-ratio:1 / 1"), true);
 	});
 });

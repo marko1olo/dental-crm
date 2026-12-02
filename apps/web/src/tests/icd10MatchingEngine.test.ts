@@ -26,11 +26,11 @@ describe("ICD-10 Dental Clinical Catalog & Matching Engine", () => {
 				"K12", "K13", "K14",
 			];
 			for (const r of expectedRubrics) {
-				assert.ok(
-					DENTAL_ICD10_RUBRIC_MAP[r],
-					`Rubric ${r} must be defined in DENTAL_ICD10_RUBRIC_MAP`,
-				);
+				const label = DENTAL_ICD10_RUBRIC_MAP[r];
+				assert.strictEqual(typeof label, "string", `Rubric ${r} must be string in DENTAL_ICD10_RUBRIC_MAP`);
+				assert.ok(label.length > 0, `Rubric ${r} must be non-empty`);
 			}
+			assert.strictEqual(DENTAL_ICD10_RUBRIC_MAP["Z99"], undefined);
 		});
 
 		it("contains complete Caries K02 spectrum (K02.0, K02.1, K02.2, K02.3, K02.5, K02.8)", () => {
@@ -103,8 +103,10 @@ describe("ICD-10 Dental Clinical Catalog & Matching Engine", () => {
 		});
 
 		it("guarantees all catalog items have valid structure, Russian titles, and recommendations", () => {
+			assert.strictEqual(DENTAL_ICD10_CATALOG.length > 0, true);
+			assert.strictEqual(DENTAL_ICD10_MAP.get("Z99.9"), undefined);
 			for (const item of DENTAL_ICD10_CATALOG) {
-				assert.ok(item.code.startsWith("K"), `Code must start with K: ${item.code}`);
+				assert.strictEqual(item.code.startsWith("K"), true, `Code must start with K: ${item.code}`);
 				assert.ok(item.titleRu.length >= 5, `Title too short for ${item.code}`);
 				assert.ok(item.shortTitleRu.length >= 3, `Short title too short for ${item.code}`);
 				assert.ok(item.synonyms.length > 0, `Synonyms missing for ${item.code}`);
@@ -117,12 +119,13 @@ describe("ICD-10 Dental Clinical Catalog & Matching Engine", () => {
 		});
 
 		it("populates POPULAR_CLINICAL_PRESETS with key daily diagnoses", () => {
-			assert.ok(POPULAR_CLINICAL_PRESETS.length >= 8);
+			assert.strictEqual(POPULAR_CLINICAL_PRESETS.length >= 8, true);
 			const popularCodes = POPULAR_CLINICAL_PRESETS.map((p) => p.code);
-			assert.ok(popularCodes.includes("K02.1"), "K02.1 must be popular");
-			assert.ok(popularCodes.includes("K04.0"), "K04.0 must be popular");
-			assert.ok(popularCodes.includes("K05.1"), "K05.1 must be popular");
-			assert.ok(popularCodes.includes("K08.1"), "K08.1 must be popular");
+			assert.strictEqual(popularCodes.includes("K02.1"), true, "K02.1 must be popular");
+			assert.strictEqual(popularCodes.includes("K04.0"), true, "K04.0 must be popular");
+			assert.strictEqual(popularCodes.includes("K05.1"), true, "K05.1 must be popular");
+			assert.strictEqual(popularCodes.includes("K08.1"), true, "K08.1 must be popular");
+			assert.strictEqual(popularCodes.includes("Z99.9"), false);
 		});
 	});
 

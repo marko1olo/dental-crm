@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
-import path from "node:path";
+import vm from "node:vm";
 import {
 	deleteOfflineDraft,
 	generateMutationUuid,
@@ -11,36 +11,22 @@ import {
 	saveOfflineDraft,
 } from "../utils/offlineMutationQueue";
 
-// Locate public manifest and service worker
-const candidatePaths: readonly string[] = [
-	path.resolve(process.cwd(), "public/manifest.webmanifest"),
-	path.resolve(process.cwd(), "apps/web/public/manifest.webmanifest"),
-];
-let manifestPath = "public/manifest.webmanifest";
-for (const p of candidatePaths) {
-	if (typeof p === "string" && fs.existsSync(p)) {
-		manifestPath = p;
-		break;
-	}
-}
-
-const swCandidatePaths: readonly string[] = [
-	path.resolve(process.cwd(), "public/sw.js"),
-	path.resolve(process.cwd(), "apps/web/public/sw.js"),
-];
-let swPath = "public/sw.js";
-for (const p of swCandidatePaths) {
-	if (typeof p === "string" && fs.existsSync(p)) {
-		swPath = p;
-		break;
-	}
-}
+const webPublicDirUrl = new URL("../../public/", import.meta.url);
+const manifestAssetUrl = new URL("manifest.webmanifest", webPublicDirUrl);
+const swAssetUrl = new URL("sw.js", webPublicDirUrl);
 
 test("PWA Manifest & Offline Mutation Outbox Verification Suite", async (t) => {
 	await t.test("PWA Web App Manifest satisfies standalone installability criteria", () => {
-		assert.ok(fs.existsSync(manifestPath), `manifest.webmanifest must exist at ${manifestPath}`);
+		assert.ok(fs.existsSync(manifestAssetUrl), "manifest.webmanifest must exist in public/");
 
-		const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+		const manifest = JSON.parse(fs.readFileSync(manifestAssetUrl, "utf8")) as {
+			display: string;
+			name: string;
+			short_name: string;
+			start_url: string;
+			icons: unknown[];
+			shortcuts: Array<{ url: string }>;
+		};
 		assert.equal(manifest.display, "standalone");
 		assert.equal(manifest.name, "DENTE Dental CRM");
 		assert.equal(manifest.short_name, "DENTE");
@@ -48,24 +34,49 @@ test("PWA Manifest & Offline Mutation Outbox Verification Suite", async (t) => {
 		assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 1);
 		assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 3);
 
-		const shiftShortcut = manifest.shortcuts.find((s: { url: string }) => s.url.includes("shift"));
+		const shiftShortcut = manifest.shortcuts.find((s) => s.url.includes("shift"));
 		assert.ok(shiftShortcut, "Form 043/u shift shortcut must be defined");
 	});
 
-	await t.test("Service worker script contains shell caching, fonts, odontogram SVG assets, and DICOM bypass", () => {
-		assert.ok(fs.existsSync(swPath), `sw.js must exist at ${swPath}`);
+	await t.test("Service worker script evaluates in vm and enforces API/DICOM bypass and shell caching", () => {
+		assert.ok(fs.existsSync(swAssetUrl), "sw.js must exist in public/");
 
-		const swCode = fs.readFileSync(swPath, "utf8");
-		assert.ok(swCode.includes("SHELL_CACHE"));
-		assert.ok(swCode.includes("isForbiddenRuntimeResponse"));
-		assert.ok(swCode.includes("isCacheableShellAsset"));
-		assert.ok(swCode.includes("isCacheableExternalFont"));
-		assert.ok(swCode.includes("odontogram"));
-		assert.ok(swCode.includes("fonts.googleapis.com"));
-		assert.ok(swCode.includes("fonts.gstatic.com"));
-		assert.ok(swCode.includes("woff2"));
-		assert.ok(swCode.includes("dicom"));
-		assert.ok(swCode.includes("/api/"));
+		const swCode = fs.readFileSync(swAssetUrl, "utf8");
+		const sandbox = vm.createContext({
+			self: {
+				location: new URL("https://clinic.dente.ru/"),
+				clients: { async claim() {} },
+				addEventListener() {},
+				skipWaiting() {},
+			},
+			caches: {
+				async open() {
+					return { async addAll() {}, async match() { return null; }, async put() {} };
+				},
+				async keys() { return []; },
+				async delete() { return true; },
+				async match() { return null; },
+			},
+			URL,
+			Request,
+			Response,
+			Promise,
+			console,
+			fetch: async () => new Response("", { status: 200 }),
+		});
+		vm.runInContext(swCode, sandbox);
+
+		const isForbiddenRuntimeResponse = sandbox.isForbiddenRuntimeResponse as (url: URL) => boolean;
+		const isCacheableExternalFont = sandbox.isCacheableExternalFont as (url: URL) => boolean;
+		const isCacheableShellAsset = sandbox.isCacheableShellAsset as (url: URL) => boolean;
+
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/api/patients")), true);
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/dicom/scan.dcm")), true);
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/stl/arch.stl")), true);
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/index.html")), false);
+		assert.equal(isCacheableShellAsset(new URL("https://clinic.dente.ru/index.html")), true);
+		assert.equal(isCacheableExternalFont(new URL("https://fonts.gstatic.com/s/inter.woff2")), true);
+		assert.equal(isCacheableExternalFont(new URL("https://evil.example.com/font.woff2")), false);
 	});
 
 	await t.test("Offline mutation queue generates valid RFC 9562 UUIDv7 and ISO ms timestamps", () => {

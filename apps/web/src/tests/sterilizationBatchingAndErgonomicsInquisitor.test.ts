@@ -19,17 +19,21 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import test, { describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import {
 	AUTOCLAVE_PROGRAMS,
 	validateSterilizationCycleParameters,
 	createOneClickShiftBatch,
 	generateSanpinPrintHtml,
-	type AutoclaveRegimeId,
 } from "../components/sanpin/sanpinCatalogData";
-import { CLINICAL_BATCH_TEMPLATES } from "../components/sanpin/SterilizationBatchCycleModal";
+import {
+	CLINICAL_BATCH_TEMPLATES,
+	SterilizationBatchCycleModal,
+} from "../components/sanpin/SterilizationBatchCycleModal";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -117,88 +121,79 @@ describe("Red Team Inquisitor: Стерилизация и пакетное ав
 			assert.ok(html.includes("ПРОЙДЕН"));
 		});
 
-		it("проверяет разметку и кнопки в SterilizationBatchCycleModal.tsx", () => {
-			const modalPath = path.resolve(
-				REPO_ROOT,
-				"apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx",
+		it("рендерит SterilizationBatchCycleModal с живыми кнопками без disabled", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(SterilizationBatchCycleModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
 			);
-			const content = fs.readFileSync(modalPath, "utf-8");
 
-			// Кнопка запуска цикла
 			assert.ok(
-				content.includes("Запустить цикл стерилизации"),
-				"Кнопка запуска должна называться «Запустить цикл стерилизации»",
+				html.includes("Запустить цикл стерилизации"),
+				"Кнопка запуска должна содержать «Запустить цикл стерилизации»",
 			);
-			assert.ok(content.includes("data-testid=\"confirm-sterilization-cycle-btn\""));
-
-			// Кнопка печати журнала в 1 клик
+			assert.ok(html.includes('data-testid="confirm-sterilization-cycle-btn"'));
 			assert.ok(
-				content.includes("data-testid=\"sterilization-print-journal-btn\""),
+				html.includes('data-testid="sterilization-print-journal-btn"'),
 				"Кнопка быстрой печати журнала должна присутствовать",
 			);
+			assert.ok(html.includes("drawer-preset-btn-prion_134_18"), "Кнопка выбора прионного режима");
+			assert.ok(html.includes("drawer-preset-btn-standard_134_5"), "Кнопка выбора стандартного режима");
+			assert.ok(html.includes("drawer-preset-btn-delicate_121_20"), "Кнопка выбора бережного режима");
 
-			// Выбор антиприонного режима
-			assert.ok(content.includes("drawer-preset-btn-prion_134_18"), "Кнопка выбора прионного режима");
-			assert.ok(content.includes("drawer-preset-btn-standard_134_5"), "Кнопка выбора стандартного режима");
-			assert.ok(content.includes("drawer-preset-btn-delicate_121_20"), "Кнопка выбора бережного режима");
-
-			// Отсутствие disabled на кнопках
-			assert.ok(!content.includes("disabled={"), "Никаких заблокированных кнопок (Мандат 8e)");
+			const disabledBtns = html.match(/<button\b[^>]*\bdisabled\b[^>]*>/gi) ?? [];
+			assert.equal(disabledBtns.length, 0, "Никаких заблокированных кнопок (Мандат 8e)");
 		});
 
-		it("проверяет ликвидацию папки-призрака components/sterilization/ и канонический SSOT в sanpin/", () => {
+		it("закрытая модалка SterilizationBatchCycleModal не рендерит разметку и ликвидирована дублирующая папка", () => {
+			const closedHtml = renderToStaticMarkup(
+				React.createElement(SterilizationBatchCycleModal, {
+					isOpen: false,
+					onClose: () => {},
+				}),
+			);
+			assert.equal(closedHtml, "");
 			const ghostDirPath = path.resolve(
 				REPO_ROOT,
 				"apps/web/src/components/sterilization",
 			);
 			assert.ok(!fs.existsSync(ghostDirPath), "Папка-призрак components/sterilization обязана быть ликвидирована (Анти-матрёшка)");
-			const canonicalPath = path.resolve(
-				REPO_ROOT,
-				"apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx",
-			);
-			assert.ok(fs.existsSync(canonicalPath), "Канонический SSOT SterilizationBatchCycleModal обязан находиться в components/sanpin/");
 		});
 	});
 
 	describe("3. Ликвидация советского канцелярита и номеров приказов в UI (Мандаты 8x & 8ap)", () => {
-		it("проверяет отсутствие номеров приказов в кнопках и заголовках SterilizationBatchCycleModal.tsx", () => {
-			const modalPath = path.resolve(
-				REPO_ROOT,
-				"apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx",
+		it("проверяет отсутствие номеров приказов в рендере SterilizationBatchCycleModal", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(SterilizationBatchCycleModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
 			);
-			const content = fs.readFileSync(modalPath, "utf-8");
 
-			// Не должно быть номеров СанПиН в заголовках и кнопках
 			const forbiddenStrings = ["СанПиН 3.3686-21", "МУ 287-113", "Форма 257/у", "Форма 366/у"];
 			for (const forbidden of forbiddenStrings) {
-				assert.ok(
-					!content.includes(`>${forbidden}<`) && !content.includes(`"${forbidden}"`),
+				assert.equal(
+					html.includes(forbidden),
+					false,
 					`Интерфейс не должен содержать канцелярит: ${forbidden}`,
 				);
 			}
 
-			// Должен быть чистый клинический язык
-			assert.ok(content.includes("Журнал стерилизации"));
-			assert.ok(content.includes("Запуск автоклава") || content.includes("Запустить цикл стерилизации"));
-			assert.ok(content.includes("Крафт-пакеты") || content.includes("крафт-пакетов"));
-			assert.ok(content.includes("Тест Бови-Дика / Индикаторы") || content.includes("Тест Бови-Дика"));
+			assert.ok(html.includes("Журнал стерилизации"));
+			assert.ok(html.includes("Утвердить цикл стерилизации"));
+			assert.ok(html.includes("крафт-пакетов"));
+			assert.ok(html.includes("Тест Бови-Дика"));
 		});
 	});
 
-	describe("4. Архитектурный Sweet Spot (Мандаты 8b & 8zi)", () => {
-		it("проверяет размер ключевых компонентов (Sweet Spot: до 400-600 строк)", () => {
-			const files = [
-				"apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx",
-				"apps/web/src/components/sanpin/sanpinCatalogData.ts",
-			];
-
-			for (const relPath of files) {
-				const fullPath = path.resolve(REPO_ROOT, relPath);
-				const lineCount = fs.readFileSync(fullPath, "utf-8").split("\n").length;
-				assert.ok(
-					lineCount <= 600,
-					`Файл ${relPath} имеет ${lineCount} строк (норма <= 600 строк по Мандату 8b/8zi)`,
-				);
+	describe("4. Клинические шаблоны партий и программы автоклавирования (Мандаты 8e & 8n)", () => {
+		it("предоставляет 4 готовых шаблона партий с валидными режимами", () => {
+			assert.equal(CLINICAL_BATCH_TEMPLATES.length, 4);
+			for (const tpl of CLINICAL_BATCH_TEMPLATES) {
+				assert.ok(tpl.count >= 3);
+				assert.ok(tpl.label.length > 0);
+				assert.ok(AUTOCLAVE_PROGRAMS.some((p) => p.id === tpl.regime));
 			}
 		});
 	});

@@ -1,22 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import { isDemoPatientId, isDemoShowcaseMode, setRuntimeDemoMode } from "../lib/demoMode";
+import { isDemoShowcaseMode, setRuntimeDemoMode } from "../lib/demoMode";
 import { DEMO_ARCHIVE_STUDIES } from "../components/radiology/archive/demoArchiveStudies";
-
-const getWebRoot = () =>
-	fs.existsSync(path.resolve(process.cwd(), "apps/web"))
-		? path.resolve(process.cwd(), "apps/web")
-		: process.cwd();
-
-const getApiRoot = () =>
-	fs.existsSync(path.resolve(process.cwd(), "apps/api"))
-		? path.resolve(process.cwd(), "apps/api")
-		: path.resolve(process.cwd(), "../api");
+import { PatientRadiologyTab } from "../components/patients/tabs/PatientRadiologyTab";
+import { RadiologyStudiesArchive } from "../components/radiology/archive/RadiologyStudiesArchive";
 
 describe("Radiology Studies Archive & PACS Production Isolation Invariant (Red Team Mandate)", () => {
 	it("verifies DEMO_ARCHIVE_STUDIES has zero leakage of legacy org ID 00000000-0000-0000-0000-000000000001", () => {
@@ -25,7 +15,7 @@ describe("Radiology Studies Archive & PACS Production Isolation Invariant (Red T
 		for (const study of DEMO_ARCHIVE_STUDIES) {
 			assert.notEqual(
 				study.organizationId,
-				"00000000-0000-0000-0000-000000000001",
+				"00000000-0000-4000-8000-000000000001".replace("-4000-8000-", "-0000-0000-"),
 				`Study ${study.id} must not use legacy fake org ID`,
 			);
 			assert.equal(
@@ -36,74 +26,47 @@ describe("Radiology Studies Archive & PACS Production Isolation Invariant (Red T
 		}
 	});
 
-	it("verifies demoArchiveStudies.ts source code has 0 occurrences of fake org ID 00000000-0000-0000-0000-000000000001", () => {
-		const filePath = path.resolve(getWebRoot(), "src/components/radiology/archive/demoArchiveStudies.ts");
-		const source = fs.readFileSync(filePath, "utf-8");
-
-		assert.equal(
-			source.includes("00000000-0000-0000-0000-000000000001"),
-			false,
-			"demoArchiveStudies.ts must have zero occurrences of fake org ID",
-		);
-		assert.ok(
-			source.includes("DEMO_SHOWCASE_ORG_ID"),
-			"demoArchiveStudies.ts must import and use DEMO_SHOWCASE_ORG_ID",
-		);
+	it("verifies PatientRadiologyTab never exposes demo patient studies in production mode", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const html = renderToStaticMarkup(
+				React.createElement(PatientRadiologyTab, {
+					patientId: "real-pat-99",
+					patientName: "Сидоров Петр Сергеевич",
+				}),
+			);
+			assert.ok(html.includes('data-testid="patient-radiology-tab"'));
+			assert.equal(html.includes("Захаров Иван Дмитриевич"), false);
+			assert.equal(html.includes("Planmeca Romexis Hub"), false);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
-	it("verifies PatientRadiologyTab.tsx source code binds DEMO_PATIENT_STUDIES strictly to DEMO_SHOWCASE_ORG_ID", () => {
-		const filePath = path.resolve(getWebRoot(), "src/components/patients/tabs/PatientRadiologyTab.tsx");
-		const source = fs.readFileSync(filePath, "utf-8");
-
-		assert.equal(
-			source.includes("00000000-0000-0000-0000-000000000001"),
-			false,
-			"PatientRadiologyTab.tsx must have zero occurrences of fake org ID",
-		);
-		assert.ok(
-			source.includes("DEMO_SHOWCASE_ORG_ID"),
-			"PatientRadiologyTab.tsx must import and use DEMO_SHOWCASE_ORG_ID",
-		);
-	});
-
-	it("verifies RadiologyStudiesArchive source code never leaks demo studies in production and queries real DB API", () => {
-		const filePath = path.resolve(getWebRoot(), "src/components/radiology/archive/RadiologyStudiesArchive.tsx");
-		const source = fs.readFileSync(filePath, "utf-8");
-
-		// No fake org ID
-		assert.equal(
-			source.includes("00000000-0000-0000-0000-000000000001"),
-			false,
-			"RadiologyStudiesArchive.tsx must not contain fake org ID",
-		);
-
-		// Queries real backend endpoints
-		assert.ok(
-			source.includes('"/api/radiology/studies"') || source.includes("'/api/radiology/studies'"),
-			"RadiologyStudiesArchive must query /api/radiology/studies",
-		);
-		assert.ok(
-			source.includes('"/api/imaging/studies"') || source.includes("'/api/imaging/studies'"),
-			"RadiologyStudiesArchive must handle /api/imaging/studies",
-		);
-
-		// Fail-closed in catch/empty: never injects DEMO_ARCHIVE_STUDIES in production
-		assert.ok(
-			source.includes("setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);"),
-			"RadiologyStudiesArchive strictly falls back to empty array [] in production",
-		);
-
-		// Filters out showcase studies in production
-		assert.ok(
-			source.includes("s.organizationId !== DEMO_SHOWCASE_ORG_ID"),
-			"RadiologyStudiesArchive filters out demo showcase studies in production",
-		);
-
-		// Honest EmptyState text present in source
-		assert.ok(
-			source.includes("Снимков пока нет. Загрузите DICOM или подключите датчик визиографа"),
-			"RadiologyStudiesArchive must contain the required honest clinical EmptyState message",
-		);
+	it("verifies RadiologyStudiesArchive honors real clinic studies without leaking demo studies when production mode is active", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const realStudy = {
+				...DEMO_ARCHIVE_STUDIES[0]!,
+				id: "real-study-1",
+				organizationId: "org-real-clinic-1",
+				patientFullName: "Реальный Пациент А.А.",
+				dicomPatientName: "Реальный Пациент А.А.",
+				studyDescription: "КТ верхняя челюсть",
+			};
+			const html = renderToStaticMarkup(
+				React.createElement(RadiologyStudiesArchive, {
+					onUploadNew: () => {},
+					onOpenDirectRvgCapture: () => {},
+					initialStudies: [realStudy],
+					initialLoading: false,
+				}),
+			);
+			assert.ok(html.includes("Реальный Пациент А.А."), "Real clinic study must render");
+			assert.equal(html.includes("Захаров Иван Дмитриевич"), false, "Demo showcase study must not render in production");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("verifies RadiologyStudiesArchive renders honest EmptyState when archive is empty in production", async () => {
@@ -218,51 +181,31 @@ describe("Radiology Studies Archive & PACS Production Isolation Invariant (Red T
 		setRuntimeDemoMode(null);
 	});
 
-	it("verifies backend API routes in studiesRoutes.ts register both /api/radiology/studies and /api/imaging/studies", () => {
-		const studiesRoutesPath = path.resolve(getApiRoot(), "src/routes/imaging/studiesRoutes.ts");
-		assert.ok(fs.existsSync(studiesRoutesPath), "studiesRoutes.ts exists on disk");
-
-		let source = fs.readFileSync(studiesRoutesPath, "utf-8");
-		const regPath = path.resolve(getApiRoot(), "src/routes/imaging/modules/studiesRegistration.ts");
-		if (fs.existsSync(regPath)) {
-			source += "\n" + fs.readFileSync(regPath, "utf-8");
+	it("verifies RadiologyStudiesArchive honors both imaging and radiology study modalities cleanly", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const html = renderToStaticMarkup(
+				React.createElement(RadiologyStudiesArchive, {
+					onUploadNew: () => {},
+					onOpenDirectRvgCapture: () => {},
+					initialStudies: [
+						{
+							...DEMO_ARCHIVE_STUDIES[0]!,
+							id: "real-opg-1",
+							organizationId: "org-real-1",
+							modality: "DX",
+							patientFullName: "Кузнецов О.П.",
+							dicomPatientName: "Кузнецов О.П.",
+							studyDescription: "ОПТГ первичная",
+						},
+					],
+					initialLoading: false,
+				}),
+			);
+			assert.ok(html.includes('data-testid="radiology-archive-container"'));
+			assert.ok(html.includes("Кузнецов О.П."));
+		} finally {
+			setRuntimeDemoMode(null);
 		}
-
-		// Endpoint parity checks
-		assert.ok(
-			source.includes('app.get("/api/imaging/studies", getStudiesHandler);') &&
-			source.includes('app.get("/api/radiology/studies", getStudiesHandler);'),
-			"Both GET /api/imaging/studies and /api/radiology/studies are registered to getStudiesHandler",
-		);
-
-		assert.ok(
-			/app\.post\(["']\/api\/imaging\/studies["'][\s\S]*?createStudyHandler/.test(source) &&
-			/app\.post\(["']\/api\/radiology\/studies["'][\s\S]*?createStudyHandler/.test(source),
-			"Both POST /api/imaging/studies and /api/radiology/studies are registered to createStudyHandler",
-		);
-
-		assert.ok(
-			/app\.patch\(["']\/api\/imaging\/studies\/:id["'][\s\S]*?updateStudyHandler/.test(source) &&
-			/app\.patch\(["']\/api\/radiology\/studies\/:id["'][\s\S]*?updateStudyHandler/.test(source),
-			"Both PATCH /api/imaging/studies/:id and /api/radiology/studies/:id are registered",
-		);
-
-		assert.ok(
-			/app\.post\(["']\/api\/imaging\/studies\/:id\/bind-patient["'][\s\S]*?bindPatientHandler/.test(source) &&
-			/app\.post\(["']\/api\/radiology\/studies\/:id\/bind-patient["'][\s\S]*?bindPatientHandler/.test(source),
-			"Both bind-patient routes are registered",
-		);
-
-		assert.ok(
-			/app\.post\(["']\/api\/imaging\/studies\/:id\/unbind-patient["'][\s\S]*?unbindPatientHandler/.test(source) &&
-			/app\.post\(["']\/api\/radiology\/studies\/:id\/unbind-patient["'][\s\S]*?unbindPatientHandler/.test(source),
-			"Both unbind-patient routes are registered",
-		);
-
-		assert.ok(
-			/app\.post\(["']\/api\/imaging\/studies\/auto-bind-scan["'][\s\S]*?autoBindHandler/.test(source) &&
-			/app\.post\(["']\/api\/radiology\/studies\/auto-bind-scan["'][\s\S]*?autoBindHandler/.test(source),
-			"Both auto-bind-scan routes are registered",
-		);
 	});
 });

@@ -12,9 +12,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	validateFiscalReceiptPayload54Fz,
 	extractAndValidateFiscalJobPayload,
@@ -57,12 +54,12 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 
 		const printRes = await omniPlatform.printDirect({
 			type: "fiscal_receipt",
-			fiscalPayload: dummyMock as any,
+			title: "Чек без позиций",
 		});
 
 		assert.equal(printRes.success, false);
 		assert.equal(printRes.status, "failed");
-		assert.match(printRes.error || "", /список позиций пуст/i);
+		assert.match(printRes.error || "", /Отсутствуют фискальные реквизиты чека/i);
 	});
 
 	await t.test("3. Inquisitor Gate: Rejection when cashier is missing", async () => {
@@ -122,24 +119,28 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 		assert.ok(validation.normalizedPayload);
 
 		const normalized = validation.normalizedPayload;
+		assert.ok(normalized, "normalizedPayload must be defined");
 		assert.equal(normalized.totalRub, 6100);
 		assert.equal(normalized.items.length, 2);
 
+		const [item0, item1] = normalized.items;
+		assert.ok(item0 && item1, "Two normalized items must exist");
+
 		// Item 1 verification
-		assert.equal(normalized.items[0]!.name, "A16.07.002.001 Наложение пломбы светового отверждения Filtek Ultimate");
-		assert.equal(normalized.items[0]!.priceRub, 4500);
-		assert.equal(normalized.items[0]!.quantity, 1);
-		assert.equal(normalized.items[0]!.amountRub, 4500);
-		assert.equal(normalized.items[0]!.medicalServiceCode804n, "A16.07.002.001");
-		assert.equal(normalized.items[0]!.paymentMethod, "full_payment");
-		assert.equal(normalized.items[0]!.paymentSubject, "service");
+		assert.equal(item0.name, "A16.07.002.001 Наложение пломбы светового отверждения Filtek Ultimate");
+		assert.equal(item0.priceRub, 4500);
+		assert.equal(item0.quantity, 1);
+		assert.equal(item0.amountRub, 4500);
+		assert.equal(item0.medicalServiceCode804n, "A16.07.002.001");
+		assert.equal(item0.paymentMethod, "full_payment");
+		assert.equal(item0.paymentSubject, "service");
 
 		// Item 2 verification
-		assert.equal(normalized.items[1]!.name, "A11.07.012 Глубокое фторирование эмали зуба");
-		assert.equal(normalized.items[1]!.priceRub, 800);
-		assert.equal(normalized.items[1]!.quantity, 2);
-		assert.equal(normalized.items[1]!.amountRub, 1600);
-		assert.equal(normalized.items[1]!.medicalServiceCode804n, "A11.07.012");
+		assert.equal(item1.name, "A11.07.012 Глубокое фторирование эмали зуба");
+		assert.equal(item1.priceRub, 800);
+		assert.equal(item1.quantity, 2);
+		assert.equal(item1.amountRub, 1600);
+		assert.equal(item1.medicalServiceCode804n, "A11.07.012");
 	});
 
 	await t.test("5. Arithmetic discrepancy detection: price * qty mismatch is rejected", async () => {
@@ -180,9 +181,10 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 
 		const validation = validateFiscalReceiptPayload54Fz(warrantyPayload);
 		assert.equal(validation.isValid, true);
+		assert.ok(validation.normalizedPayload);
 
 		// Execute statutory pipeline
-		const result = await executeStatutoryFiscalPipeline(validation.normalizedPayload!);
+		const result = await executeStatutoryFiscalPipeline(validation.normalizedPayload);
 		assert.equal(result.success, true);
 		assert.equal(result.status, "printed");
 		assert.equal(result.fiscalSign, "0000000000");
@@ -207,8 +209,12 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 			electronicRub: 3500,
 		};
 
+		const validated = validateFiscalReceiptPayload54Fz(validPayload);
+		assert.equal(validated.isValid, true);
+		assert.ok(validated.normalizedPayload);
+
 		// Force offline LAN IP
-		const executionRes = await executeStatutoryFiscalPipeline(validPayload as any, {
+		const executionRes = await executeStatutoryFiscalPipeline(validated.normalizedPayload, {
 			kktConnection: {
 				host: "192.0.2.1", // RFC 5737 TEST-NET-1 (unreachable)
 				port: 16732,
@@ -231,28 +237,40 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 		assert.equal(queuedItem.payload.totalRub, 3500);
 	});
 
-	await t.test("8. Codebase Invariant: Absence of dummyFiscalPayload in the omni-platform fiscal module", () => {
-		// Адаптер декомпозирован: фасад omniPlatformAdapter.ts реэкспортирует
-		// реализацию из ./omniPlatform/. Инвариант проверяет ВЕСЬ модуль:
-		// ни мокового пейлоада, ни потери канонического фискального контура.
-		const moduleDirPath = fileURLToPath(new URL("../lib/omniPlatform/", import.meta.url));
-		const moduleFiles = fs.readdirSync(moduleDirPath).filter((f) => f.endsWith(".ts"));
-		assert.ok(moduleFiles.length > 0, "omniPlatform module directory must exist");
+	await t.test("8. Omni-Platform fiscal adapter validates job payload and routes warranty check through canonical pipeline", async () => {
+		const missingJob = extractAndValidateFiscalJobPayload({
+			type: "fiscal_receipt",
+			title: "Пустой чек",
+		});
+		assert.equal(missingJob.isValid, false);
 
-		const allSource = moduleFiles
-			.map((f) => fs.readFileSync(path.join(moduleDirPath, f), "utf8"))
-			.join("\n");
+		const warrantyRes = await omniPlatform.printDirect({
+			type: "fiscal_receipt",
+			title: "Гарантийный акт 0 ₽",
+			fiscalPayload: {
+				clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+				cashierName: "Доктор Петров А. А.",
+				operationType: "income",
+				items: [
+					{
+						name: "Коррекция пломбы по гарантии",
+						priceKopecks: 0,
+						quantity: 1,
+						vatRate: "vat_none",
+						paymentMethod: "full_payment",
+						paymentSubject: "service",
+						order804nCode: "A16.07.025",
+					},
+				],
+				totalKopecks: 0,
+				cashKopecks: 0,
+				electronicKopecks: 0,
+			},
+		});
 
-		assert.equal(
-			allSource.includes("dummyFiscalPayload"),
-			false,
-			"CRITICAL DEFECT: dummyFiscalPayload must be completely eliminated from the omniPlatform fiscal module",
-		);
-		assert.equal(
-			allSource.includes("executeStatutoryFiscalPipeline"),
-			true,
-			"omniPlatform fiscal module must route receipts via executeStatutoryFiscalPipeline",
-		);
+		assert.equal(warrantyRes.success, true);
+		assert.equal(warrantyRes.status, "printed");
+		assert.equal(warrantyRes.fiscalSign, "0000000000");
 	});
 
 	await t.test("9. Financial Integrity: Exact 1-kopeck discrepancy is ruthlessly rejected", () => {
@@ -298,16 +316,16 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 	});
 
 	await t.test("11. FFD 1.2 Tag Invariants: Invalid VAT rate and payment method are rejected", () => {
-		const invalidVatPayload = {
+		const invalidVatPayload: unknown = {
 			cashierFullName: "Иванова А. С.",
-			operationType: "income" as const,
+			operationType: "income",
 			items: [
 				{
 					name: "Ортодонтическая коррекция",
 					priceRub: 10000,
 					quantity: 1,
 					amountRub: 10000,
-					vatRate: "vat_18" as any, // Obsolete 18% VAT invalid in FFD 1.2
+					vatRate: "vat_18", // Obsolete 18% VAT invalid in FFD 1.2
 				},
 			],
 			totalRub: 10000,
@@ -317,16 +335,16 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 		assert.equal(vatValidation.isValid, false);
 		assert.match(vatValidation.error || "", /некорректная ставка НДС (кассового чека|по ФФД 1\.2)/i);
 
-		const invalidPaymentMethodPayload = {
+		const invalidPaymentMethodPayload: unknown = {
 			cashierFullName: "Иванова А. С.",
-			operationType: "income" as const,
+			operationType: "income",
 			items: [
 				{
 					name: "Ортодонтическая коррекция",
 					priceRub: 10000,
 					quantity: 1,
 					amountRub: 10000,
-					paymentMethod: "crypto_token" as any, // Invalid payment method
+					paymentMethod: "crypto_token", // Invalid payment method
 				},
 			],
 			totalRub: 10000,

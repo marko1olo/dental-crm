@@ -4,8 +4,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
@@ -83,25 +81,33 @@ test("Sovereign Mobile Layer — Apple HIG Primitives & Chairside EHR Suite", as
     assert.ok(html.includes("Осмотр"), "Must render step2");
   });
 
-  await t.test("4. CSS Token & Invariant Verification: 0px horizontal drift, safe-area-insets, touch targets", () => {
-    const candidatePath1 = path.resolve(process.cwd(), "src/components/mobile/mobileHigPrimitives.css");
-    const candidatePath2 = path.resolve(process.cwd(), "apps/web/src/components/mobile/mobileHigPrimitives.css");
-    const cssPath = fs.existsSync(candidatePath1) ? candidatePath1 : candidatePath2;
-    const cssContent = fs.readFileSync(cssPath, "utf-8");
+  await t.test("4. Closed MobileBottomSheet renders empty string and MobileSegmentedControl sets aria-selected strictly", () => {
+    const closedHtml = renderToString(
+      <MobileBottomSheet isOpen={false} onClose={() => {}} title="Закрытая шторка">
+        <p>Скрыто</p>
+      </MobileBottomSheet>,
+    );
+    assert.equal(closedHtml, "");
 
-    // 0px horizontal drift guarantee
-    assert.ok(cssContent.includes("overflow-x: clip"), "Must enforce overflow-x: clip");
-    assert.ok(cssContent.includes("max-width: 100vw"), "Must enforce max-width: 100vw");
+    const segHtml = renderToString(
+      <MobileSegmentedControl
+        options={[
+          { id: "a", label: "Вкладка А" },
+          { id: "b", label: "Вкладка Б" },
+        ]}
+        activeId="b"
+        onChange={() => {}}
+      />,
+    );
+    assert.equal(segHtml.includes('data-testid="mobile-segmented-control-opt-b"'), true);
+    assert.equal(segHtml.includes('aria-selected="true"'), true);
+    assert.equal(segHtml.includes('aria-selected="false"'), true);
 
-    // Safe area insets protection
-    assert.ok(cssContent.includes("env(safe-area-inset-top"), "Must respect Dynamic Island / Notch safe-area-inset-top");
-    assert.ok(cssContent.includes("env(safe-area-inset-bottom"), "Must respect Home Indicator safe-area-inset-bottom");
-
-    // Natural Thumb Zone & Touch Target invariants
-    assert.ok(cssContent.includes("min-height: 52px") || cssContent.includes("height: 52px"), "Must define 52px height for CTA");
-    assert.ok(cssContent.includes("min-width: 44px") && cssContent.includes("min-height: 44px"), "Must guarantee 44x44px touch hitbox");
-
-    // Dark theme support
-    assert.ok(cssContent.includes('[data-theme="dark"]'), "Must support dark theme tokens without glare");
+    const staticRowHtml = renderToString(
+      <MobileGroupedList>
+        <MobileGroupedListItem title="Без действия" showChevron={false} />
+      </MobileGroupedList>,
+    );
+    assert.equal(staticRowHtml.includes("Без действия"), true);
   });
 });

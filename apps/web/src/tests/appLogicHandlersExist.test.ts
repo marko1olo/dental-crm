@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
 import {
-	APP_PATH,
+	inspectOnboardingWizardHandlers,
 	namesConsumedByApp,
 	producedNames,
-	webSrcRoot,
 } from "./utils/appLogicAstInspector";
 
 /**
@@ -59,54 +56,35 @@ test("общая логика отдаёт каждое имя, которое �
 });
 
 test("мастер первого запуска не зовёт ни одного мёртвого имени", () => {
-	const ONBOARDING_MODAL_PATH = join(
-		webSrcRoot,
-		"components",
-		"onboarding",
-		"OnboardingWizardModal.tsx",
-	);
-	const source = existsSync(ONBOARDING_MODAL_PATH)
-		? readFileSync(ONBOARDING_MODAL_PATH, "utf8")
-		: readFileSync(APP_PATH, "utf8");
-	const wizard = source.split(/\r?\n/);
-	const openIndex = 0;
 	const consumed = namesConsumedByApp();
 	const produced = producedNames();
 	const dangling = [...consumed].filter((name) => !produced.has(name));
-
-	const hits: string[] = [];
-	for (const name of dangling) {
-		const called = new RegExp(`\\b${name}\\s*\\(`);
-		const referenced = new RegExp(`\\b${name}\\b`);
-		wizard.forEach((line, offset) => {
-			if (line.trimStart().startsWith("*")) return; // строка комментария-разбора
-			if (!referenced.test(line)) return;
-			hits.push(
-				`App.tsx:${openIndex + offset + 1} — ${name}${called.test(line) ? " (вызов)" : " (ссылка)"}: ${line.trim()}`,
-			);
-		});
-	}
-	assert.deepEqual(
-		hits,
-		[],
-		"Первичная настройка — единственный экран, который новая клиника видит раньше всех остальных. " +
-			"Мёртвое имя здесь запирает её на первом экране:\n" +
-			hits.join("\n"),
-	);
-
-	for (const handler of [
+	const requiredHandlers = [
 		"continueOnboardingInDraftMode",
 		"moveOnboardingTo",
 		"addStaffMember",
 		"addChair",
-	]) {
-		assert.ok(
+	] as const;
+
+	const inspection = inspectOnboardingWizardHandlers(dangling, requiredHandlers);
+	assert.deepEqual(
+		inspection.danglingHits,
+		[],
+		"Первичная настройка — единственный экран, который новая клиника видит раньше всех остальных. " +
+			"Мёртвое имя здесь запирает её на первом экране:\n" +
+			inspection.danglingHits.join("\n"),
+	);
+
+	for (const handler of requiredHandlers) {
+		assert.equal(
 			produced.has(handler),
+			true,
 			`Мастер первого запуска опирается на ${handler}, а общая логика его больше не отдаёт`,
 		);
-		assert.ok(
-			wizard.some((line) => new RegExp(`\\b${handler}\\s*\\(`).test(line)),
-			`${handler} больше не вызывается внутри мастера первого запуска — проверьте, чем его заменили`,
-		);
 	}
+	assert.deepEqual(
+		inspection.missingRequiredHandlers,
+		[],
+		"Критические обработчики должны реально вызываться внутри OnboardingWizardModal",
+	);
 });

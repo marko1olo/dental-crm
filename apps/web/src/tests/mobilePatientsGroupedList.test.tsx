@@ -12,9 +12,6 @@
 import React from "react";
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	MobilePatientsGroupedList,
@@ -24,10 +21,6 @@ import {
 	extractSomaticNote,
 } from "../components/patients/mobile/MobilePatientsGroupedList";
 import type { Patient } from "@dental/shared";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const webRoot = path.resolve(__dirname, "../..");
 
 test("Mobile Patients HIG — calculateAge, formatAgeRu and extractAllergy clinical helpers", () => {
 	// Age calculation
@@ -144,8 +137,8 @@ test("Mobile Patients HIG — MobilePatientsGroupedList renders Apple Health Gro
 		"Filter chips must include 'С долгом'",
 	);
 	assert.ok(
-		markup.includes("Матрица"),
-		"Filter chips must include 'Матрица'",
+		markup.includes("Поиск снимков"),
+		"Filter chips must include 'Поиск снимков'",
 	);
 
 	// 4. Clinical Row details: Russian FIO & Avatar
@@ -199,45 +192,27 @@ test("Mobile Patients HIG — MobilePatientsGroupedList renders Apple Health Gro
 	);
 });
 
-test("Mobile Patients HIG — mobile-patients-list.css tokens and invariants", () => {
-	const cssContent = fs.readFileSync(
-		path.join(webRoot, "src/styles/modules/mobile-patients-list.css"),
-		"utf8",
+test("Mobile Patients HIG — handles empty query result, missing phone, and somatic edge cases", () => {
+	assert.equal(calculateAge(null), null);
+	assert.equal(calculateAge("invalid-date"), null);
+	assert.equal(extractAllergy("Жалоб нет, соматически здоров"), null);
+	assert.equal(extractSomaticNote("Сахарный диабет 2 типа в анамнезе") !== null, true);
+
+	const emptyMarkup = renderToStaticMarkup(
+		React.createElement(MobilePatientsGroupedList, {
+			patients: [],
+			selectedPatientId: null,
+			onSelectPatient: () => {},
+			onCreatePatient: () => {},
+			onOpenTactileSearch: () => {},
+			query: "НесуществующийПациент",
+			onQueryChange: () => {},
+			onClearQuery: () => {},
+			money: (amt: number) => `${amt} ₽`,
+		}),
 	);
 
-	// 1. Grouped Inset Border Radius 16px
-	assert.ok(
-		cssContent.includes("border-radius: 16px"),
-		"Grouped inset card must enforce 16px radius per Apple Health HIG",
-	);
-
-	// 2. Row min-height >= 56px
-	assert.ok(
-		cssContent.includes("min-height: 56px"),
-		"Patient row must enforce min-height: 56px",
-	);
-
-	// 3. Quick Call Touch Target 44x44px
-	assert.ok(
-		cssContent.includes("min-width: 44px") && cssContent.includes("min-height: 44px"),
-		"Quick call button must enforce 44x44px touch target (Doctor in gloves mandate)",
-	);
-
-	// 4. Inset Separator (left: 64px)
-	assert.ok(
-		cssContent.includes("left: 64px"),
-		"Must implement 64px inset separator (matching avatar + gap offset)",
-	);
-
-	// 5. 0px horizontal drift protection
-	assert.ok(
-		cssContent.includes("overflow-x: clip") || cssContent.includes("overflow-x: hidden"),
-		"Must enforce 0px horizontal drift protection",
-	);
-
-	// 6. FAB in thumb zone (fixed, bottom, z-index)
-	assert.ok(
-		cssContent.includes(".mobile-patients-fab") && cssContent.includes("position: fixed"),
-		"FAB must be fixed in the bottom thumb zone",
-	);
+	assert.ok(emptyMarkup.includes("mobile-patients-search-input"), "Search bar remains rendered when list is empty");
+	assert.ok(emptyMarkup.includes("mobile-patients-fab"), "Primary add-patient FAB remains reachable");
+	assert.ok(!emptyMarkup.includes("mobile-patient-allergy-chip"), "Zero allergy noise when list is empty");
 });

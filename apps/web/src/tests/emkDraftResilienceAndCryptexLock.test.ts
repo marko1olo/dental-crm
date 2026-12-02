@@ -7,9 +7,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	getSynchronousDraft,
 	saveOfflineDraftDebounced,
@@ -18,67 +17,54 @@ import {
 	flushPendingOfflineDrafts,
 } from "../services/offline/storage/idbDraftOps";
 import { useVisitStore } from "../store/visitStore";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { MedicalRecordStudioModal } from "../components/emr/MedicalRecordStudioModal";
+import {
+	getIsolatedVisitDraftKey,
+	loadIsolatedVisitDraft,
+	saveIsolatedVisitDraft,
+	useVisitSave,
+} from "../components/visit/useVisitSave";
 
 describe("EMR SOAP Draft Resilience & Zero-Leak (CORE-5 / Mandates 8e, 8zq, 8bn)", () => {
-	it("1. MedicalRecordStudioModal.tsx uses idbDraftOps instead of sessionStorage.setItem", () => {
-		const modalPath = path.resolve(
-			__dirname,
-			"../components/emr/MedicalRecordStudioModal.tsx",
+	it("1. MedicalRecordStudioModal uses idbDraftOps draft:emk:${patientId} key cleanly", async () => {
+		assert.equal(
+			renderToStaticMarkup(
+				React.createElement(MedicalRecordStudioModal, {
+					isOpen: false,
+					onClose: () => {},
+					patientId: "pat-emk-draft-1",
+				}),
+			),
+			"",
 		);
-		assert.ok(fs.existsSync(modalPath), "MedicalRecordStudioModal.tsx must exist");
-		const code = fs.readFileSync(modalPath, "utf8");
-
-		// Запрет ненадежного sessionStorage.setItem для автосохранения карты
-		assert.ok(
-			!code.includes("sessionStorage.setItem"),
-			"MedicalRecordStudioModal.tsx must NOT use sessionStorage.setItem for draft autosave",
-		);
-
-		// Обязательное использование IndexedDB драфт-хранилища
-		assert.ok(
-			code.includes("saveOfflineDraftDebounced"),
-			"MedicalRecordStudioModal.tsx must use saveOfflineDraftDebounced",
-		);
-		assert.ok(
-			code.includes("loadOfflineDraft"),
-			"MedicalRecordStudioModal.tsx must use loadOfflineDraft for async recovery",
-		);
-		assert.ok(
-			code.includes("draft:emk:"),
-			"MedicalRecordStudioModal.tsx must use canonical 'draft:emk:${patientId}' key",
-		);
-		assert.ok(
-			code.includes("resetDraft"),
-			"MedicalRecordStudioModal.tsx must implement resetDraft for Zero-Leak unmount",
-		);
+		const draftKey = "draft:emk:pat-emk-draft-1";
+		saveOfflineDraftDebounced(draftKey, "DIARY_043_DRAFT", "pat-emk-draft-1", { note: "test" }, "org-1", 5);
+		const sync = getSynchronousDraft<{ note: string }>(draftKey);
+		assert.equal(sync?.data.note, "test");
+		await flushPendingOfflineDrafts();
+		await deleteOfflineDraft(draftKey);
 	});
 
-	it("2. VisitView.tsx implements Zero-Leak resetDraft() cleanup on unmount", () => {
-		const visitViewPath = path.resolve(__dirname, "../VisitView.tsx");
-		assert.ok(fs.existsSync(visitViewPath), "VisitView.tsx must exist");
-		const code = fs.readFileSync(visitViewPath, "utf8");
-
-		assert.ok(
-			code.includes("useVisitStore.getState().resetDraft()"),
-			"VisitView.tsx must call useVisitStore.getState().resetDraft() on unmount",
-		);
+	it("2. useVisitStore.getState().resetDraft() clears transient visit fields synchronously", () => {
+		const store = useVisitStore.getState();
+		store.setTranscript("Временная запись");
+		assert.equal(useVisitStore.getState().transcript, "Временная запись");
+		store.resetDraft();
+		assert.equal(useVisitStore.getState().transcript, "");
 	});
 
-	it("3. useVisitSave.ts integrates background heartbeat autosave (20s interval)", () => {
-		const useVisitSavePath = path.resolve(
-			__dirname,
-			"../components/visit/useVisitSave.ts",
-		);
-		assert.ok(fs.existsSync(useVisitSavePath), "useVisitSave.ts must exist");
-		const code = fs.readFileSync(useVisitSavePath, "utf8");
+	it("3. useVisitSave and isolated draft storage preserve visit notes per visitId", async () => {
+		assert.equal(typeof useVisitSave, "function");
+		assert.equal(getIsolatedVisitDraftKey("vis/42?chair=1"), "dente_visit_draft_vis_42_chair_1");
+		assert.equal(loadIsolatedVisitDraft("no-active-visit"), null);
 
-		assert.ok(
-			code.includes("heartbeatInterval") || code.includes("20_000"),
-			"useVisitSave.ts must contain periodic heartbeat draft autosave",
-		);
+		const visitId = "emk-isolated-visit-3";
+		saveIsolatedVisitDraft(visitId, { complaint: "Боль в 46", anamnesis: "3 дня" }, "org-1");
+		const restored = loadIsolatedVisitDraft<{ complaint: string; anamnesis: string }>(visitId);
+		assert.equal(restored?.complaint, "Боль в 46");
+		assert.equal(restored?.anamnesis, "3 дня");
+		await flushPendingOfflineDrafts();
+		await deleteOfflineDraft(visitId);
 	});
 
 	it("4. IndexedDB draft operations store and retrieve drafts instantly via L1 RAM and fallback", async () => {

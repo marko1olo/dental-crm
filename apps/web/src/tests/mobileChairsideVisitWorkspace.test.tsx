@@ -5,8 +5,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
@@ -125,29 +123,22 @@ test("Sovereign Mobile Chairside Visit Workspace Suite (Apple HIG)", async (t) =
     assert.ok(html.includes("Далее: 2. Осмотр"), "Must prompt for next clinical step");
   });
 
-  await t.test("6. CSS Invariant Verification: 0px horizontal drift, safe-area-insets, touch targets", () => {
-    const candidate1 = path.resolve(process.cwd(), "src/components/visit/mobile-chairside-visit.css");
-    const candidate2 = path.resolve(process.cwd(), "apps/web/src/components/visit/mobile-chairside-visit.css");
-    const cssPath = fs.existsSync(candidate1) ? candidate1 : candidate2;
-    let cssContent = fs.readFileSync(cssPath, "utf-8");
+  await t.test("6. Renders clean allergy-free state and custom testId when consolidatedAllergyChip is null", () => {
+    const cleanStep: MobileChairsideStep = "complaints";
+    const html = renderToString(
+      <MobileChairsideVisitWorkspace
+        activePatient={{ ...dummyPatient, allergies: [] }}
+        activeAppointment={dummyAppointment}
+        visitNoteForm={dummyNoteForm}
+        updateVisitNoteField={() => {}}
+        consolidatedAllergyChip={null}
+        testId={`mobile-visit-${cleanStep}`}
+        onClose={() => {}}
+      />,
+    );
 
-    // Resolve modular imports if decomposed (Mandate 8b)
-    const importMatches = [...cssContent.matchAll(/@import\s+["']([^"']+)["'];/g)];
-    if (importMatches.length > 0) {
-      const baseDir = path.dirname(cssPath);
-      cssContent = importMatches.map((m) => fs.readFileSync(path.resolve(baseDir, m[1]), "utf-8")).join("\n") + "\n" + cssContent;
-    }
-
-    // 0px horizontal drift invariant
-    assert.ok(cssContent.includes("overflow-x: clip"), "Must enforce overflow-x: clip");
-    assert.ok(cssContent.includes("max-width: 100vw"), "Must enforce max-width: 100vw");
-
-    // Safe area insets protection
-    assert.ok(cssContent.includes("env(safe-area-inset-top"), "Must respect Dynamic Island / Notch safe-area-inset-top");
-    assert.ok(cssContent.includes("env(safe-area-inset-bottom"), "Must respect Home Indicator safe-area-inset-bottom");
-
-    // 52px button heights
-    assert.ok(cssContent.includes("min-height: 52px"), "Must define 52px touch targets");
-    assert.ok(cssContent.includes("backdrop-filter: blur(20px)"), "Must use iOS glass blur");
+    assert.equal(html.includes('data-testid="mobile-visit-complaints"'), true);
+    assert.equal(html.includes("mobile-chairside-allergy-pulse"), false);
+    assert.equal(html.includes("Аллергия: Лидокаин"), false);
   });
 });

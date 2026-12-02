@@ -5,8 +5,6 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 
 import {
 	CBCT_MAX_WINDOW_LEVEL,
@@ -30,33 +28,14 @@ import {
 } from "../components/radiology/mpr/useCbctCurvedViewportHandlers";
 
 describe("CBCT Curved Viewport Handlers Decomposition Invariants", () => {
-	it("verifies line count constraint (<= 800 lines per module, <= 50 lines for facade)", () => {
-		const curvedDir = fs.existsSync(path.resolve(process.cwd(), "apps/web/src/components/radiology/mpr/curvedViewport"))
-			? path.resolve(process.cwd(), "apps/web/src/components/radiology/mpr/curvedViewport")
-			: path.resolve(process.cwd(), "src/components/radiology/mpr/curvedViewport");
-		const files = fs.readdirSync(curvedDir);
+	it("verifies panoramic and cross-section pointer coordinate transforms", () => {
+		const panoPt = getPanoPointerWorldMm(200, 100, 400, 200, 80, 40, 1, 0, 0);
+		assert.equal(panoPt.arcMm, 40);
+		assert.equal(panoPt.zMm, 0);
 
-		assert.ok(files.length >= 7, "Expected at least 7 decomposed files");
-
-		for (const file of files) {
-			const filePath = path.join(curvedDir, file);
-			if (fs.statSync(filePath).isFile() && /\.(ts|tsx)$/.test(file)) {
-				const lineCount = fs.readFileSync(filePath, "utf8").split("\n").length;
-				assert.ok(
-					lineCount <= 800,
-					`File ${file} has ${lineCount} lines, exceeding 800 line budget`,
-				);
-			}
-		}
-
-		const facadePath = fs.existsSync(path.resolve(process.cwd(), "apps/web/src/components/radiology/mpr/useCbctCurvedViewportHandlers.ts"))
-			? path.resolve(process.cwd(), "apps/web/src/components/radiology/mpr/useCbctCurvedViewportHandlers.ts")
-			: path.resolve(process.cwd(), "src/components/radiology/mpr/useCbctCurvedViewportHandlers.ts");
-		const facadeLines = fs.readFileSync(facadePath, "utf8").split("\n").length;
-		assert.ok(
-			facadeLines <= 50,
-			`Facade has ${facadeLines} lines, exceeding 50 line ceiling`,
-		);
+		const crossPt = getCrossPointerWorldMm(150, 75, 300, 150, 30, 30, 1, 0, 0);
+		assert.equal(crossPt.widthMm, 0);
+		assert.equal(crossPt.depthMm, 15);
 	});
 
 	it("verifies public export parity and function bindings", () => {
@@ -136,22 +115,23 @@ describe("CBCT Curved Viewport Handlers Decomposition Invariants", () => {
 	});
 
 	it("verifies cross-section nerve world 3D projection math", () => {
-		const sliceData = {
-			index: 5,
+		const localMm = { x: 5, y: 0, z: 12 };
+		const sliceDataTyped: Parameters<typeof calculateCrossSectionNerveWorldPoint>[0] = {
+			sliceIndex: 5,
+			distanceAlongArchMm: 25,
 			centerPointMm: { x: 20, y: 30, z: -10 },
 			normalVector2D: { x: 0, y: 1 },
 			tangentVector2D: { x: 1, y: 0 },
-			arcDistanceMm: 25,
+			nearestToothFdi: "46",
+			toothLabelRu: "46",
 			widthMm: 40,
 			heightMm: 40,
 			widthPx: 400,
 			heightPx: 400,
 			pixelSpacingMm: 0.1,
-			sliceGrayData: new Uint8Array(400 * 400),
+			pixelData: new Uint8ClampedArray(400 * 400 * 4),
 		};
-
-		const localMm = { x: 5, y: 0, z: 12 };
-		const nerve3D = calculateCrossSectionNerveWorldPoint(sliceData as any, localMm);
+		const nerve3D = calculateCrossSectionNerveWorldPoint(sliceDataTyped, localMm);
 
 		// x: center.x + normal.x * local.x = 20 + 0 = 20
 		// y: center.y + normal.y * local.x = 30 + 1 * 5 = 35

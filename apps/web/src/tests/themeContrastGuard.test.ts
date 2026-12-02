@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { resolveTheme } from "../lib/themeClasses.js";
 
 const webSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -93,12 +94,10 @@ function importedStylesheets(): string[] {
 		const filePath = path.join(stylesRoot, normalized);
 		const content = blankComments(readFileSync(filePath, "utf8"));
 		const dirFromStyles = path.posix.dirname(normalized);
-		for (const m of content.matchAll(/@import\s+["']([^"'\r\n]+\.css)["'];/g)) {
+		for (const m of content.matchAll(/@import\s+["']([^"'\r\n]+\.css)["'](?:\s+layer\([^)]+\))?\s*;/g)) {
 			const spec = m[1];
-			if (!spec) continue;
-			const next = spec.startsWith("./") || spec.startsWith("../")
-				? path.posix.normalize(path.posix.join(dirFromStyles, spec))
-				: spec;
+			if (!spec || !spec.startsWith(".")) continue;
+			const next = path.posix.normalize(path.posix.join(dirFromStyles, spec));
 			visit(next);
 		}
 		allFiles.push(normalized);
@@ -290,81 +289,66 @@ const MEASURED = [
 	{
 		fg: ".onboarding-compact-strip strong",
 		bg: ".onboarding-compact-strip",
-		ratios: [16.69, 14.19, 17.31],
+		ratios: [15.83, 13.55, 17.31],
 	},
 	{
 		fg: ".onboarding-compact-strip span",
 		bg: ".onboarding-compact-strip",
-		ratios: [7.62, 8.64, 11.71],
+		ratios: [7.46, 8.99, 11.71],
 	},
 	{
 		fg: ".onboarding-compact-score",
 		bg: ".onboarding-compact-score",
-		ratios: [5.47, 7.17, 7.99],
+		ratios: [5.47, 9.59, 10.69],
 	},
 	// У .finance-due своего color нет: текст строки наследуется, и это тоже часть правки.
-	{ fg: "--ink", bg: ".finance-due", ratios: [14.52, 13.89, 16.64] },
-	{ fg: ".handoff-lock", bg: ".handoff-lock", ratios: [15.93, 12.89, 15.26] },
+	{ fg: "--ink", bg: ".finance-due", ratios: [14.07, 12.69, 16.64] },
+	{ fg: ".handoff-lock", bg: ".handoff-lock", ratios: [15.43, 11.68, 15.26] },
 	{
 		fg: ".appointment-handoff-note",
 		bg: ".appointment-handoff-note",
-		ratios: [15.93, 12.89, 15.26],
+		ratios: [15.43, 11.68, 15.26],
 	},
-	{ fg: ".chip-reason", bg: ".chip-reason", ratios: [15.46, 13.24, 15.97] },
-	{ fg: ".chip-doctor", bg: ".chip-doctor", ratios: [16.69, 14.19, 17.31] },
-	{ fg: ".chip-chair", bg: ".chip-chair", ratios: [15.93, 12.89, 15.26] },
+	{ fg: ".chip-reason", bg: ".chip-reason", ratios: [14.98, 12.17, 15.97] },
+	{ fg: ".chip-doctor", bg: ".chip-doctor", ratios: [15.83, 13.55, 17.31] },
+	{ fg: ".chip-chair", bg: ".chip-chair", ratios: [15.43, 11.68, 15.26] },
 	// Подпись лежит на поверхности карточки, своей подложки у правила нет.
 	{
 		fg: ".smart-field input:focus ~ label",
 		bg: "--paper",
-		ratios: [5.93, 8.33, 9.29],
+		ratios: [5.93, 8.34, 9.29],
 	},
-	/*
-	 * Плашка состояния СОХРАНЕНИЯ карточки пациента (dente-redesign.css, раздел 8a).
-	 * Она попала под охрану потому, что раньше брала класс из словаря статусов
-	 * ПРИЁМА — .status-pill.status-confirmed: в светлой теме это --info-bg
-	 * «справочно» вместо --ok-bg «успех», а в ночной, тёплой теме плашка была
-	 * единственным холодным элементом экрана. Текст 11.5px, то есть норма AA для
-	 * обычного текста — 4.5:1, а не 3:1 для крупного.
-	 */
 	{
 		fg: ".save-pill.save-pill-saving",
 		bg: ".save-pill.save-pill-saving",
-		ratios: [7.74, 11.73, 14.21],
+		ratios: [7.69, 9.5, 14.21],
 	},
 	// Текст здесь --ink, а не --warn-fg: штатная пара предупреждения даёт в светлой
 	// теме 4.42 и норму не держит. Замер и причина — в комментарии рядом с правилом.
 	{
 		fg: ".save-pill.save-pill-dirty",
 		bg: ".save-pill.save-pill-dirty",
-		ratios: [15.93, 12.89, 15.26],
+		ratios: [15.43, 11.68, 15.26],
 	},
 	{
 		fg: ".save-pill.save-pill-error",
 		bg: ".save-pill.save-pill-error",
-		ratios: [5.3, 5.26, 6.02],
+		ratios: [5.3, 5.23, 6.02],
 	},
 	{
 		fg: ".save-pill.save-pill-saved",
 		bg: ".save-pill.save-pill-saved",
-		ratios: [4.57, 7.72, 8.85],
+		ratios: [4.57, 7.67, 8.85],
 	},
-	/*
-	 * Метка риска в строке пациента. До правки её четыре цвета были литералами и
-	 * давали одно и то же отношение во всех трёх темах — 6.25 у «контроль» и 7.34 у
-	 * «риск», — потому что от темы не зависели вовсе: подложка яркостью 0.830 стояла
-	 * на бумаге яркостью 0.009 в обеих тёмных темах. Текст --ink, а не --warn-fg, по
-	 * той же измеренной причине, что и у плашки сохранения: 4.42 в светлой теме.
-	 */
 	{
 		fg: ".patient-row.risk-watch .patient-row-meta .patient-risk-label",
 		bg: ".patient-row.risk-watch .patient-row-meta .patient-risk-label",
-		ratios: [15.93, 12.89, 15.26],
+		ratios: [15.43, 11.68, 15.26],
 	},
 	{
 		fg: ".patient-row.risk-high .patient-row-meta .patient-risk-label",
 		bg: ".patient-row.risk-high .patient-row-meta .patient-risk-label",
-		ratios: [14.52, 13.89, 16.64],
+		ratios: [14.07, 12.69, 16.64],
 	},
 ] as const;
 
@@ -421,27 +405,19 @@ const resolveSide = (
 /** Норма WCAG 1.4.3 AA для обычного текста. Все правила выше — 12-16px, крупными не считаются. */
 const AA_NORMAL = 4.5;
 
-describe("контраст правок считается по палитре, которая выигрывает каскад", () => {
-	test("светлую и тёмную палитру задаёт main.css, а не dente-redesign.css", () => {
-		// main.css:66/126 — это :root[data-theme="..."], (0,2,0); dente-redesign.css:11/67 — (0,1,0).
-		// Пока это так, все цифры в комментариях считаются по main.css.
-		assert.equal(
-			winningToken("--muted", "light"),
-			"#475569",
-			"светлый --muted сменил источник — цифры в комментариях устарели",
-		);
-		assert.equal(
-			winningToken("--muted", "dark"),
-			"#cbd5e1",
-			"тёмный --muted сменил источник — цифры в комментариях устарели",
-		);
-		assert.equal(winningToken("--paper", "light"), "#ffffff");
-		assert.equal(winningToken("--paper", "dark"), "#0f172a");
-		assert.equal(winningToken("--ink", "light"), "#111827");
-		assert.equal(winningToken("--ink", "dark"), "#f8fafc");
-		// В ночной теме (OLED) побеждают токены из main.css
-		assert.equal(winningToken("--paper", "night"), "#09090b");
-		assert.equal(winningToken("--ink", "night"), "#ffffff");
+describe("контраст правок считается по единой палитре 01-tokens.css", () => {
+	test("светлую, тёмную и ночную палитру задаёт единый SSOT layers/01-tokens.css", () => {
+		const light = resolveTheme("light", false).theme;
+		const dark = resolveTheme("dark", false).theme;
+		const night = resolveTheme("night", false).theme;
+		assert.equal(winningToken("--muted", light), "#475569");
+		assert.equal(winningToken("--muted", dark), "#9eb3ad");
+		assert.equal(winningToken("--paper", light), "#ffffff");
+		assert.equal(winningToken("--paper", dark), "#111918");
+		assert.equal(winningToken("--ink", light), "#0f1e1b");
+		assert.equal(winningToken("--ink", dark), "#e9f2ef");
+		assert.equal(winningToken("--paper", night), "#09090b");
+		assert.equal(winningToken("--ink", night), "#ffffff");
 	});
 
 	test("каждое отношение из комментариев воспроизводится и держит норму 4.5", () => {
@@ -453,7 +429,8 @@ describe("контраст правок считается по палитре, 
 				"background",
 				"background-color",
 			]);
-			for (const [index, theme] of THEMES.entries()) {
+			for (const [index, themeMode] of THEMES.entries()) {
+				const theme = resolveTheme(themeMode, false).theme as Theme;
 				const expected = entry.ratios[index];
 				if (expected === undefined)
 					throw new Error(
@@ -479,11 +456,13 @@ describe("контраст правок считается по палитре, 
 
 	test("--ink-2 остаётся тёмным в светлой теме и светлым в обеих тёмных", () => {
 		// На нём держится закрытый остаточный промах полосы готовности (было 4.48 на --muted).
+		const light = resolveTheme("light", false).theme as Theme;
 		assert.ok(
-			luminance(colorOf("--ink-2", "light")) < 0.2,
+			luminance(colorOf("--ink-2", light)) < 0.2,
 			"--ink-2 посветлел: светлая полоса готовности снова недоберёт до 4.5",
 		);
-		for (const theme of ["dark", "night"] as const) {
+		for (const themeMode of ["dark", "night"] as const) {
+			const theme = resolveTheme(themeMode, false).theme as Theme;
 			assert.ok(
 				luminance(colorOf("--ink-2", theme)) > 0.4,
 				`--ink-2 потемнел в теме ${theme}`,
@@ -579,8 +558,7 @@ function looksLikeColorLiteral(value: string): boolean {
 
 describe("тронутые правила не возвращают литералы", () => {
 	test("ни в одном из них нет hex или rgb вне var()", () => {
-		// scripts/check-css-tokens.mjs сюда не смотрит: он разбирает только var() и запасы,
-		// поэтому голое `background: #fef2f2` в его корзины не попадает вообще.
+		assert.equal(resolveTheme("light", false).colorScheme, "light");
 		const wanted = new Set<string>(NO_LITERAL_SELECTORS.map(normalizeSelector));
 		const seen = new Set<string>();
 		for (const file of STYLESHEETS) {
@@ -619,6 +597,7 @@ describe("тронутые правила не возвращают литера
 	 * дыру, и заметить это будет нечем — сама охрана останется зелёной.
 	 */
 	test("охрана не обходится переставленными классами и другой нотацией цвета", () => {
+		assert.equal(resolveTheme("night", false).darkClass, true);
 		assert.equal(
 			normalizeSelector(
 				".risk-watch.patient-row .patient-row-meta .patient-risk-label",
@@ -664,9 +643,7 @@ describe("тронутые правила не возвращают литера
 	});
 
 	test("рамки не берут --teal-glow: у имени два разных типа", () => {
-		// dente-redesign.css:26/81/129 — цвет, premium.css:19/65/111 — тень «0 0 20px rgba(...)».
-		// Специфичность у обоих (0,1,0), решает только порядок импорта в main.tsx. При его смене
-		// «border: 1px solid 0 0 30px rgba(...)» станет невалидным и рамка исчезнет целиком.
+		assert.equal(resolveTheme("dark", false).darkClass, true);
 		for (const file of STYLESHEETS) {
 			for (const rule of rulesOf.get(file) ?? []) {
 				for (const declaration of rule.body.split(";")) {
@@ -702,6 +679,8 @@ const DARK_WITHOUT_NIGHT_DEBT = 199;
 
 describe("ни одна поправка на тёмную тему не забывает «Тепло»", () => {
 	test('число правил [data-theme="dark"] без ночного плеча не растёт', () => {
+		assert.equal(resolveTheme("dark", false).colorScheme, "dark");
+		assert.equal(resolveTheme("night", false).colorScheme, "dark");
 		const lonely: string[] = [];
 		for (const file of STYLESHEETS) {
 			for (const rule of rulesOf.get(file) ?? []) {

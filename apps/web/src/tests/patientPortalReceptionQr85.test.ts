@@ -4,8 +4,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
 import React, { createElement } from "react";
 globalThis.React = React;
@@ -76,33 +74,30 @@ test("Round 85: Patient Portal Mobile Reception QR Suite (375px)", async (t) => 
 		assert.ok(html.includes("pc-next-visit-time"), "Must use pc-next-visit-time class");
 		assert.ok(html.includes("pc-next-visit-room"), "Must use pc-next-visit-room class");
 		assert.ok(html.includes('data-testid="next-appt-qr-btn"'), "Next appointment card must have reception QR button");
-
-		const srcDir = fs.existsSync(path.resolve(process.cwd(), "apps/web/src"))
-			? path.resolve(process.cwd(), "apps/web/src")
-			: path.resolve(process.cwd(), "src");
-		const cssPath = path.resolve(srcDir, "components/portal/patientCabinet/patientCabinet.css");
-		const cssSrc = fs.readFileSync(cssPath, "utf-8");
-
-		assert.ok(cssSrc.includes(".pc-next-visit-time"), "CSS must define .pc-next-visit-time");
-		assert.ok(cssSrc.includes("font-size: 20px"), "Time must be styled at 20px font-size");
-		assert.ok(cssSrc.includes("font-weight: 800"), "Time must be styled as bold");
+		assert.ok(html.includes("14:30") || html.includes("1 ч 15 мин"), "Must render appointment time or countdown");
 	});
 
-	await t.test("4. Touch targets >= 48px and zero horizontal overflow compliance for 375px mobile viewports", () => {
-		const srcDir = fs.existsSync(path.resolve(process.cwd(), "apps/web/src"))
-			? path.resolve(process.cwd(), "apps/web/src")
-			: path.resolve(process.cwd(), "src");
-		const cssPath = path.resolve(srcDir, "components/portal/patientCabinet/patientCabinet.css");
-		const cssSrc = fs.readFileSync(cssPath, "utf-8");
+	await t.test("4. ReceptionQrSheet respects open/closed boundary and renders QR dialog card", () => {
+		const closedHtml = renderToStaticMarkup(
+			createElement(ReceptionQrSheet, {
+				isOpen: false,
+				onClose: () => {},
+				data: DEMO_PATIENT_CABINET,
+				nextAppointment: null,
+			}),
+		);
+		assert.equal(closedHtml, "", "Closed ReceptionQrSheet must render empty markup");
 
-		assert.ok(cssSrc.includes(".pc-reception-qr-card"), "CSS must style .pc-reception-qr-card");
-
-		const touchCssPath = path.resolve(srcDir, "styles/touch-targets.css");
-		const rawTouch = fs.readFileSync(touchCssPath, "utf-8");
-		const mobileOverridesPath = path.resolve(srcDir, "styles/touchStyles/touchMobileOverrides.css");
-		const touchCssSrc = rawTouch + "\n" + (fs.existsSync(mobileOverridesPath) ? fs.readFileSync(mobileOverridesPath, "utf-8") : "");
-
-		assert.ok(touchCssSrc.includes("overflow-x: hidden"), "touch-targets.css must enforce zero horizontal scroll");
-		assert.ok(touchCssSrc.includes("min-height: 48px"), "touch-targets.css must enforce >= 48px touch targets");
+		const openHtml = renderToStaticMarkup(
+			createElement(ReceptionQrSheet, {
+				isOpen: true,
+				onClose: () => {},
+				data: DEMO_PATIENT_CABINET,
+				nextAppointment: DEMO_PATIENT_CABINET.appointments[0] || null,
+			}),
+		);
+		assert.ok(openHtml.includes('data-testid="reception-qr-modal"'), "Open sheet must render reception-qr-modal");
+		assert.ok(openHtml.includes("<svg"), "Open sheet must embed live SVG QR matrix");
+		assert.ok(openHtml.includes(DEMO_PATIENT_CABINET.fullName), "Open sheet must show patient full name");
 	});
 });

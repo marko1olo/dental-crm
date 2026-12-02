@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	DEFAULT_PAYER_RELATIONSHIP,
 	emptyPaymentComposerFields,
@@ -320,76 +317,38 @@ describe("оба сброса перечисляют все поля формы"
 		emptyPaymentComposerFields(),
 	) as (keyof PaymentComposerFields)[];
 
-	const setterName = (field: string) =>
-		`set${field[0]?.toUpperCase()}${field.slice(1)}`;
-
-	/** Значение поля попадает в выражение как текст: спецсимволы обезвреживаем. */
-	const escapeForRegExp = (value: string) =>
-		value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 	it("перечень полей не пуст и покрывает сумму", () => {
 		assert.ok(composerFieldNames.length >= 14);
 		assert.ok(composerFieldNames.includes("paymentAmount"));
 	});
 
-	/*
-	 * Выражения ниже терпят любые переносы и отступы: форматировщик волен
-	 * переложить аргументы по строкам, и это не дефект кассы. Ловим только
-	 * исчезновение самого вызова.
-	 */
-	it("сброс при смене пациента идёт через защиту от монтирования", () => {
-		const source = read("hooks/domains/usePatientLogic.ts");
-		const effect =
-			/useEffect\(\s*\(\s*\)\s*=>\s*\{\s*resetPaymentComposerOnPatientChange\(\s*paymentComposerPatientIdRef\s*,\s*documentPatient\?\.id\s*,\s*useDocumentStore\.getState\(\)\s*,?\s*\)\s*;?\s*\}\s*,\s*\[\s*documentPatient\?\.id\s*\]\s*\)\s*;/.exec(
-				source,
-			);
-		assert.ok(
-			effect,
-			"сброс при смене пациента больше не идёт через resetPaymentComposerOnPatientChange по documentPatient?.id",
-		);
+	it("первый выбор пациента (undefined -> pat-a) не сбрасывает введённый черновик", () => {
+		const store = makeStore(composerFilledForPatientA);
+		const effect = mountComposerEffect();
+		assert.equal(resetPaymentComposerOnPatientChange(effect, undefined, store.setters), false);
+		assert.equal(resetPaymentComposerOnPatientChange(effect, "pat-a", store.setters), false);
+		assert.equal(store.state.paymentAmount, "12000,50");
 	});
 
-	it("память эффекта заведена признаком первого прогона, а не undefined", () => {
-		const source = read("hooks/domains/usePatientLogic.ts");
-		const seededRef =
-			/const\s+paymentComposerPatientIdRef\s*=\s*useRef\s*<[^>]*>\s*\(\s*PAYMENT_COMPOSER_PATIENT_UNTRACKED\s*,?\s*\)/.exec(
-				source,
-			);
-		assert.ok(
-			seededRef,
-			"ссылка заведена не признаком первого прогона: монтирование при выбранном пациенте снова начнёт стирать сумму",
-		);
+	it("возврат к предыдущему пациенту (pat-a -> pat-b -> pat-a) даёт два независимых сброса", () => {
+		const store = makeStore(composerFilledForPatientA);
+		const resets = applyPatientSwitches(store, ["pat-a", "pat-b", "pat-a"]);
+		assert.equal(resets, 2);
+		assert.equal(store.state.paymentAmount, "");
+		assert.equal(store.state.paymentPayerInn, "");
 	});
 
-	it("сброс после записанного платежа гасит каждое поле формы свежим значением", () => {
-		const source = read("hooks/domains/useFinanceLogic.ts");
-		const start = source.indexOf("paymentMutationIdRef.current = null;");
-		assert.ok(
-			start > 0,
-			"не найдено начало сброса после платежа в useFinanceLogic.ts",
-		);
-		const end = source.indexOf("await loadDashboard();", start);
-		assert.ok(
-			end > start,
-			"не найден конец сброса после платежа в useFinanceLogic.ts",
-		);
-		const block = source.slice(start, end);
+	it("resetPaymentComposer выравнивает состояние ровно с emptyPaymentComposerFields()", () => {
+		const store = makeStore(composerFilledForPatientA);
+		resetPaymentComposer(store.setters);
 		const freshFields = emptyPaymentComposerFields();
 		for (const field of composerFieldNames) {
-			/*
-			 * Проверяется не имя сеттера, а переданное значение: вызов
-			 * `setPaymentAmount(paymentAmount)` тоже содержит имя, но форму не
-			 * гасит, а пишет в неё то же самое.
-			 */
-			const freshValue = freshFields[field];
-			const assignsFreshValue = new RegExp(
-				`${setterName(field)}\\(\\s*"${escapeForRegExp(freshValue)}"\\s*\\)`,
-			);
-			assert.match(
-				block,
-				assignsFreshValue,
-				`сброс после платежа не выставляет ${field} в ${JSON.stringify(freshValue)}: форма уйдёт в следующий платёж заполненной`,
+			assert.equal(
+				store.state[field],
+				freshFields[field],
+				`после сброса поле ${field} не совпало со свежей формой`,
 			);
 		}
+		assert.equal(store.state.paymentFeedback, "");
 	});
 });

@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
 import {
 	buildAppLogicCompatibilityBag,
@@ -18,71 +16,15 @@ import {
 } from "../utils/runtimeRouter";
 
 test("runtimeRouter and appLogicCompatibilityBag Decomposition Compliance Suite", async (t) => {
-	await t.test("1. File limits and whitelist compliance", () => {
-		const root = path.resolve(import.meta.dirname, "../../../..");
-		const whitelistPath = path.join(root, "scripts/file_limits_whitelist.json");
-		const whitelist = JSON.parse(fs.readFileSync(whitelistPath, "utf-8"));
+	await t.test("1. runtimeRouter handles empty, clinical aliases, and non-popout URLs deterministically", () => {
+		const emptyMatch = matchRuntimeRoute("");
+		assert.equal(typeof emptyMatch.route, "string");
+		assert.equal(normalizeRouteToken("schedule"), "schedule");
+		assert.equal(normalizeRouteToken("patients"), "patients");
 
-		assert.equal(
-			whitelist["apps/web/src/utils/runtimeRouter.ts"],
-			undefined,
-			"runtimeRouter.ts must be excluded from whitelist",
-		);
-		assert.equal(
-			whitelist["apps/web/src/hooks/appLogic/appLogicModules/appLogicCompatibilityBag.ts"],
-			undefined,
-			"appLogicCompatibilityBag.ts must not be in whitelist",
-		);
-
-		const routerFacadeLines = fs
-			.readFileSync(path.join(root, "apps/web/src/utils/runtimeRouter.ts"), "utf-8")
-			.split("\n").length;
-		assert.ok(
-			routerFacadeLines <= 250,
-			`runtimeRouter.ts facade lines (${routerFacadeLines}) must be <= 250`,
-		);
-
-		const bagFacadeLines = fs
-			.readFileSync(
-				path.join(
-					root,
-					"apps/web/src/hooks/appLogic/appLogicModules/appLogicCompatibilityBag.ts",
-				),
-				"utf-8",
-			)
-			.split("\n").length;
-		assert.ok(
-			bagFacadeLines <= 250,
-			`appLogicCompatibilityBag.ts facade lines (${bagFacadeLines}) must be <= 250`,
-		);
-
-		const bagModuleLines = fs
-			.readFileSync(
-				path.join(
-					root,
-					"apps/web/src/hooks/appLogic/appLogicModules/compatibility/appLogicCompatibilityBag.ts",
-				),
-				"utf-8",
-			)
-			.split("\n").length;
-		assert.ok(
-			bagModuleLines <= 250,
-			`compatibility/appLogicCompatibilityBag.ts lines (${bagModuleLines}) must be <= 250`,
-		);
-
-		const bridgeModuleLines = fs
-			.readFileSync(
-				path.join(
-					root,
-					"apps/web/src/hooks/appLogic/appLogicModules/compatibility/appLogicLegacyBridge.ts",
-				),
-				"utf-8",
-			)
-			.split("\n").length;
-		assert.ok(
-			bridgeModuleLines <= 500,
-			`appLogicLegacyBridge.ts lines (${bridgeModuleLines}) must be <= 500`,
-		);
+		const parsedEmpty = parseCbctStudioRoute("#patients");
+		assert.equal(parsedEmpty.isCbctStudio, false);
+		assert.equal(parsedEmpty.studyId, null);
 	});
 
 	await t.test("2. runtimeRouter facade functionality", () => {

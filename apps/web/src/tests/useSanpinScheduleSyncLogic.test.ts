@@ -77,11 +77,38 @@ describe("useSanpinScheduleSyncLogic & Web Domain Schedule Synchronization", () 
 		});
 	});
 
-	describe("3. Hook Contract & Function Existence", () => {
-		it("confirms useSanpinScheduleSyncLogic is exported as a function", () => {
-			assert.equal(typeof useSanpinScheduleSyncLogic, "function");
-			assert.equal(typeof exportSanpinDailyLoadReportToCsv, "function");
-			assert.equal(typeof getDateRangeFromPreset, "function");
+	describe("3. Hook Behavior & Additional Date/CSV Contracts", () => {
+		it("handles last_month/custom presets and renders hook consumer cleanly via SSR", async () => {
+			const React = await import("react");
+			const { renderToStaticMarkup } = await import("react-dom/server");
+
+			const lastMonth = getDateRangeFromPreset("last_month");
+			assert.equal(lastMonth.startDate.endsWith("-01"), true);
+			assert.equal(lastMonth.startDate <= lastMonth.endDate, true);
+
+			const emptyReport = mapScheduleAppointmentsToSanpinDailyLoad([], {
+				startDate: "2026-08-25",
+				endDate: "2026-08-25",
+			});
+			const emptyCsv = exportSanpinDailyLoadReportToCsv(emptyReport);
+			assert.equal(emptyCsv.startsWith("\uFEFF"), true);
+			assert.equal(emptyCsv.includes("ИТОГО ЗА ПЕРИОД"), true);
+
+			const HookHarness: React.FC = () => {
+				const state = useSanpinScheduleSyncLogic({
+					appointments: [],
+					defaultStartDate: "2026-08-25",
+					defaultEndDate: "2026-08-25",
+				});
+				return React.createElement(
+					"div",
+					{ "data-testid": "sanpin-sync-harness" },
+					`${state.dailyLoadReport.dailyLoads.length}:${state.dateRange.startDate}`,
+				);
+			};
+			const html = renderToStaticMarkup(React.createElement(HookHarness));
+			assert.equal(html.includes('data-testid="sanpin-sync-harness"'), true);
+			assert.equal(html.includes(">1:2026-08-25<"), true);
 		});
 	});
 });

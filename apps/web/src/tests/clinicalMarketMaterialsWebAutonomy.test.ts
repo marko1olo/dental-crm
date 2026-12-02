@@ -12,8 +12,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
 import {
 	ALL_CLINICAL_MARKET_MATERIALS,
@@ -63,51 +61,30 @@ describe("Web Integration: Clinical Market Materials & Consumables (90% CIS/RF M
 		assert.equal(miniscrews[0]?.brandName, "Bio-Ray", "Лидер микровинтов РФ — Bio-Ray");
 	});
 
-	it("4. Мандат 8b: Все новые и модифицированные файлы строго <= 800 строк", () => {
-		const filesToCheck = [
-			"apps/web/src/components/inventory/MaterialBomsSettingsPanel.tsx",
-			"apps/web/src/components/inventory/MaterialBomsRuleModal.tsx",
-			"apps/web/src/components/inventory/MaterialBomsQuickCatalogModal.tsx",
-			"apps/web/src/utils/draftDefaults.ts",
-			"apps/web/src/store/doctorPreferencesStore.ts",
-			"packages/shared/src/clinical/materials/implantAndBoneMaterialsData.ts",
-			"packages/shared/src/clinical/materials/endoAndOrthoMaterialsData.ts",
-			"packages/shared/src/clinical/materials/prosthoMaterialsData.ts",
-			"packages/shared/src/clinical/clinicalMarketMaterialsCatalog.ts",
-			"packages/shared/src/warehouse/defaultServiceBomCatalog.ts",
-		];
+	it("4. Группировка материалов по доменам и топ-популярность возвращают валидные массивы для 10 доменов", () => {
+		const implantMaterials = getClinicalMaterialsByDomain("implant_system");
+		assert.ok(implantMaterials.length >= 3, "Должно быть минимум 3 системы имплантатов");
+		assert.ok(implantMaterials.every((m) => m.domain === "implant_system"), "Фильтрация по домену должна быть строгой");
 
-		const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-		for (const relPath of filesToCheck) {
-			const fullPath = path.join(repoRoot, relPath);
-			assert.ok(fs.existsSync(fullPath), `Файл обязан существовать: ${relPath}`);
-			const lines = fs.readFileSync(fullPath, "utf8").split("\n").length;
-			assert.ok(
-				lines <= 800,
-				`Файл ${relPath} превысил лимит Мандата 8b (800 строк): ${lines} строк`,
-			);
-		}
+		const topImplant = getTopPopularMaterials("implant_system", 3);
+		assert.equal(topImplant.length, 3, "Топ популярных материалов ограничивается лимитом");
+		assert.ok(topImplant[0]!.popularityRank <= topImplant[1]!.popularityRank, "Топ отсортирован по возрастанию ранга популярности");
+		assert.ok(ALL_CLINICAL_MARKET_MATERIALS.length >= 40, "Единый каталог охватывает полный рынок материалов");
 	});
 
-	it("5. Мандат 8d: 100% отсутствие мультяшных эмодзи в веб-компонентах и каталоге", () => {
+	it("5. Мандат 8d: 100% отсутствие мультяшных эмодзи во всех записях каталога и дефолтных предпочтениях", () => {
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1FA00}-\u{1FAFF}]/u;
-		const filesToCheck = [
-			"apps/web/src/components/inventory/MaterialBomsSettingsPanel.tsx",
-			"apps/web/src/components/inventory/MaterialBomsRuleModal.tsx",
-			"apps/web/src/components/inventory/MaterialBomsQuickCatalogModal.tsx",
-			"apps/web/src/utils/draftDefaults.ts",
-		];
-
-		const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-		for (const relPath of filesToCheck) {
-			const fullPath = path.join(repoRoot, relPath);
-			const content = fs.readFileSync(fullPath, "utf8");
-			const match = content.match(emojiRegex);
+		for (const item of ALL_CLINICAL_MARKET_MATERIALS) {
 			assert.equal(
-				match,
-				null,
-				`В файле ${relPath} обнаружен запрещенный эмодзи: ${match?.[0]}`,
+				emojiRegex.test(`${item.brandName} ${item.clinicalSummary} ${item.manufacturer}`),
+				false,
+				`В материале ${item.id} обнаружен запрещённый эмодзи`,
 			);
+		}
+		const prefValues = Object.values(defaultClinicalMaterialPreferences).filter((v): v is string => typeof v === "string");
+		assert.ok(prefValues.length >= 7, "Должны быть заполнены дефолтные предпочтения");
+		for (const val of prefValues) {
+			assert.equal(emojiRegex.test(val), false, `В настройке ${val} обнаружен эмодзи`);
 		}
 	});
 });

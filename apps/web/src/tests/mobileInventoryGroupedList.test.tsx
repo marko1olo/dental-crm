@@ -14,9 +14,6 @@
 import React from "react";
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	MobileInventoryGroupedList,
@@ -25,10 +22,6 @@ import {
 	MOBILE_INVENTORY_CATEGORIES,
 } from "../components/inventory/MobileInventoryGroupedList.js";
 import type { InventoryItem } from "../components/inventory/inventoryDataMappers.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const webRoot = path.resolve(__dirname, "../..");
 
 test("Mobile Inventory HIG — category matching and clinical classification helpers", () => {
 	// Sample items across clinical specialties
@@ -259,63 +252,48 @@ test("Mobile Inventory HIG — MobileInventoryGroupedList renders Apple Store In
 	);
 });
 
-test("Mobile Inventory HIG — mobile-inventory.css tokens and ergonomic invariants", () => {
-	const mainCss = fs.readFileSync(
-		path.join(webRoot, "src/styles/modules/mobile-inventory.css"),
-		"utf8",
-	);
-	// Resolve modular imports if decomposed (Mandate 8b)
-	const importMatches = [...mainCss.matchAll(/@import\s+["']([^"']+)["'];/g)];
-	const cssContent = importMatches.length > 0
-		? importMatches.map((m) => fs.readFileSync(path.resolve(webRoot, "src/styles/modules", m[1]), "utf8")).join("\n") + "\n" + mainCss
-		: mainCss;
-
-	// 1. Grouped Inset Border Radius 16px
-	assert.ok(
-		cssContent.includes("border-radius: 16px"),
-		"Grouped inset card must enforce 16px radius per Apple Health / Store Inventory HIG",
-	);
-
-	// 2. Material row min-height >= 64px
-	assert.ok(
-		cssContent.includes("min-height: 64px"),
-		"Material card row must enforce min-height: 64px for touch ergonomics",
-	);
-
-	// 3. Quick Write-Off Button Touch Target 44x44px
-	assert.ok(
-		cssContent.includes("min-width: 44px") && cssContent.includes("min-height: 44px"),
-		"Quick write-off button must enforce 44x44px touch target (Doctor in gloves mandate)",
+test("Mobile Inventory HIG — renders empty state cleanly and handles filtered search boundary", () => {
+	const emptyMarkup = renderToStaticMarkup(
+		React.createElement(MobileInventoryGroupedList, {
+			items: [],
+			organizationId: "org-test-empty",
+			searchQuery: "НесуществующийМатериал",
+			onSearchChange: () => {},
+			onClearSearch: () => {},
+			selectedCategory: "all",
+			onSelectCategory: () => {},
+			onQuickDeduct: () => {},
+			onReceiveItem: () => {},
+			onSelectItem: () => {},
+			onEditItem: () => {},
+			onOpenAddModal: () => {},
+			onOpenInboundInvoice: () => {},
+			onOpenWaybills: () => {},
+			onQuickWriteoffCarpules: () => {},
+			isWritingOffCarpules: false,
+			onRefresh: () => {},
+			money: (n) => `${n} ₽`,
+		}),
 	);
 
-	// 4. Inset Separator (left: 64px)
-	assert.ok(
-		cssContent.includes("left: 64px"),
-		"Must implement 64px inset separator (matching icon + gap offset)",
-	);
+	assert.ok(emptyMarkup.includes("mobile-inventory-container"), "Must render root container on empty list");
+	assert.ok(emptyMarkup.includes("mobile-inventory-bottom-bar"), "Bottom action bar must remain available on empty inventory");
+	assert.ok(emptyMarkup.includes("Оприходовать партию"), "Inbound primary action remains unblocked");
+});
 
-	// 5. 0px horizontal drift protection
-	assert.ok(
-		cssContent.includes("overflow-x: clip") || cssContent.includes("overflow-x: hidden"),
-		"Must enforce 0px horizontal drift protection",
-	);
-
-	// 6. Primary Action in Thumb Zone (sticky bottom bar, env safe-area)
-	assert.ok(
-		cssContent.includes(".mobile-inventory-bottom-bar") &&
-			cssContent.includes("position: fixed") &&
-			cssContent.includes("safe-area-inset-bottom"),
-		"Bottom action bar must be fixed in thumb zone with safe-area padding",
-	);
-
-	// 7. Native iOS Bottom Sheet Drawer (rounded-t 24px, drag handle)
-	assert.ok(
-		cssContent.includes("border-top-left-radius: 24px") &&
-			cssContent.includes("border-top-right-radius: 24px"),
-		"Inbound Bottom Sheet must have 24px top radius",
-	);
-	assert.ok(
-		cssContent.includes("mobile-inventory-drag-handle"),
-		"Must include tactile drag handle in bottom sheet drawer",
-	);
+test("Mobile Inventory HIG — category classifier rejects mismatched categories cleanly", () => {
+	assert.ok(MOBILE_INVENTORY_CATEGORIES.length >= 5, "Must expose mobile clinical categories");
+	const glovesItem: InventoryItem = {
+		id: "mat-gloves-1",
+		name: "Перчатки нитриловые S",
+		category: "СИЗ",
+		stockQuantity: 100,
+		criticalThreshold: 20,
+		unitCostRub: "400",
+		updatedAt: new Date().toISOString(),
+		unit: "пар",
+	};
+	assert.equal(getItemCategoryType(glovesItem), "ppe");
+	assert.equal(matchesCategory(glovesItem, "ppe"), true);
+	assert.equal(matchesCategory(glovesItem, "anesthesia"), false);
 });

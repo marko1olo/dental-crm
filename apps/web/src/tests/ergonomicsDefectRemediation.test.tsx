@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OneCExportButton } from "../components/finance/OneCExportButton";
 import { PediatricMixedDentitionModal } from "../components/odontogram/PediatricMixedDentitionModal";
 import { CbctHotkeysStatusBar } from "../components/radiology/CbctHotkeysStatusBar";
+import { TelephonyDrawer } from "../components/telephony/TelephonyDrawer";
+import { TelephonyDrawerTabs } from "../components/telephony/drawerModules/TelephonyDrawerTabs";
 import { ScheduleView } from "../ScheduleView";
 import { AppLogicProvider } from "../contexts/AppLogicContext";
 
@@ -33,32 +33,32 @@ describe("Frontend Ergonomics & Layout Defects Remediation", () => {
     );
   });
 
-  it("3. Telephony Ambient Top Capsule & Drawer: Apple HIG non-blocking island layout", () => {
-    const cssPath = path.resolve(
-      import.meta.dirname,
-      "../components/telephony/styles/telephonyCapsuleAndDrawer.css",
+  it("3. TelephonyDrawer & TelephonyDrawerTabs render closed boundary and non-blocking tablist cleanly", () => {
+    const closedDrawerHtml = renderToStaticMarkup(
+      createElement(TelephonyDrawer, {
+        isOpen: false,
+        onClose: () => {},
+      }),
     );
-    const cssContent = fs.readFileSync(cssPath, "utf8");
+    assert.equal(closedDrawerHtml, "", "Closed TelephonyDrawer must render empty markup");
 
-    assert.ok(
-      cssContent.includes(".dnt-incoming-call-badge-container") && cssContent.includes("top: 12px"),
-      "telephonyCapsuleAndDrawer.css must position incoming call capsule container at top: 12px for non-blocking ambient banner",
+    const tabsHtml = renderToStaticMarkup(
+      createElement(TelephonyDrawerTabs, {
+        activeTab: "call",
+        onSelectTab: () => {},
+      }),
     );
-    assert.ok(
-      cssContent.includes(".dnt-incoming-call-capsule"),
-      "telephonyCapsuleAndDrawer.css must contain .dnt-incoming-call-capsule style",
-    );
-    assert.ok(
-      cssContent.includes(".dnt-telephony-patient-drawer") && cssContent.includes("width: 420px"),
-      "telephonyCapsuleAndDrawer.css must specify patient drawer width of 420px strictly per Mandates 8b & 8e",
-    );
+    assert.ok(tabsHtml.includes('role="tablist"'), "TelephonyDrawerTabs must expose accessible tablist");
+    assert.ok(tabsHtml.includes('data-testid="telephony-tab-call"'));
+    assert.ok(tabsHtml.includes('data-testid="telephony-tab-journal"'));
+    assert.ok(tabsHtml.includes('aria-selected="true"'));
   });
 
   it("4. ScheduleView: displays informative EmptyState with retry button when disconnected", () => {
     const html = renderToStaticMarkup(
       createElement(AppLogicProvider, {
-        value: {} as any,
-        children: createElement(ScheduleView as any, {
+        value: {},
+        children: createElement(ScheduleView, {
           dashboard: undefined,
           loadDashboard: async () => {},
           sortedAppointments: [],

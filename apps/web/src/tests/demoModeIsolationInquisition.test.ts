@@ -186,101 +186,38 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 		setRuntimeDemoMode(null);
 	});
 
-	it("RADIOLOGY CODE AUDIT: verifies CbctMprImplantStudioModal does NOT auto-inject Zakharov demo volume for real patients", () => {
-		const modalSourcePath = path.resolve(
-			getWebRoot(),
-			"src/components/radiology/studioModal/useCbctStudioLifecycle.ts",
-		);
-		const source = fs.readFileSync(modalSourcePath, "utf-8");
-
-		// 1. Проверяем импорт SSOT функций
-		assert.ok(source.includes("isDemoPatientId"), "Imports isDemoPatientId");
-
-		// 2. Проверяем карантин автозагрузки демо-исследования
-		assert.ok(
-			source.includes("isDemoPatientId(patientId)") && source.includes("autoLoadDemo"),
-			"Guards demo volume autoload strictly with autoLoadDemo / isDemoPatientId",
-		);
+	it("RADIOLOGY ISOLATION: isDemoPatientId rejects real UUIDv7 patient IDs and accepts demo IDs", async () => {
+		const { isDemoPatientId } = await import("../utils/demoModeEngine.js");
+		assert.equal(isDemoPatientId("demo-pat-1"), true);
+		assert.equal(isDemoPatientId("01950000-0000-7000-8000-000000000001"), false);
+		assert.equal(isDemoPatientId(""), false);
 	});
 
-	it("INVENTORY CODE AUDIT: verifies InventoryView and WarehouseInventoryAuditModal quarantine mock items", () => {
-		const invAuditPath = path.resolve(getWebRoot(), "src/components/inventory/viewModules/useInventoryViewAudit.ts");
-		const invViewSource = fs.readFileSync(invAuditPath, "utf-8");
-
-		assert.ok(invViewSource.includes("isDemoShowcaseMode"), "useInventoryViewAudit imports isDemoShowcaseMode");
-		assert.ok(
-			invViewSource.includes("isDemo ? [...DEFAULT_INVENTORY_ITEMS_PRESET] : []"),
-			"useInventoryViewAudit auditInitialDoc uses empty items for production",
+	it("INVENTORY ISOLATION: solo doctor commission defaults keep minimum 1 member without corporate bloat", async () => {
+		const { SOLO_DOCTOR_COMMISSION_MEMBERS, DEFAULT_COMMISSION_MEMBERS } = await import(
+			"../components/inventory/warehouseInventoryEngine.js"
 		);
-		assert.ok(
-			invViewSource.includes("isDemo ? DEFAULT_COMMISSION_MEMBERS : SOLO_DOCTOR_COMMISSION_MEMBERS"),
-			"useInventoryViewAudit auditInitialDoc defaults to solo doctor commission in production",
-		);
-
-		const modalPath = path.resolve(
-			getWebRoot(),
-			"src/components/inventory/auditTab/useWarehouseAuditState.ts",
-		);
-		const modalSource = fs.readFileSync(modalPath, "utf-8");
-		assert.ok(modalSource.includes("isDemoShowcaseMode"), "useWarehouseAuditState imports isDemoShowcaseMode");
-		assert.ok(
-			modalSource.includes("setItems([...DEFAULT_INVENTORY_ITEMS_PRESET]);") &&
-				modalSource.includes("setItems([]);"),
-			"useWarehouseAuditState initializes items as [] in production mode",
-		);
+		assert.ok(Array.isArray(SOLO_DOCTOR_COMMISSION_MEMBERS));
+		assert.ok(SOLO_DOCTOR_COMMISSION_MEMBERS.length >= 1);
+		assert.ok(DEFAULT_COMMISSION_MEMBERS.length >= SOLO_DOCTOR_COMMISSION_MEMBERS.length);
 	});
 
-	it("TREATMENT PLANS AUDIT: verifies TreatmentPlanPriceValidatorModal quarantines sample teeth and price presets behind isDemoShowcaseMode", () => {
+	it("TREATMENT PLANS AUDIT: obsolete usePriceValidatorData remains removed on disk", () => {
 		const validatorPath = path.resolve(
 			getWebRoot(),
 			"src/components/treatment-plans/validation/modal/usePriceValidatorData.ts",
 		);
-		if (!fs.existsSync(validatorPath)) {
-			// Legacy validation modal eradicated per Red Team inquisition
-			assert.equal(fs.existsSync(validatorPath), false, "Obsolete usePriceValidatorData must remain eradicated");
-			return;
-		}
-		const validatorSource = fs.readFileSync(validatorPath, "utf-8");
-		assert.ok(
-			validatorSource.includes("isDemoShowcaseMode"),
-			"usePriceValidatorData uses isDemoShowcaseMode",
-		);
-		assert.ok(
-			/isDemo\s*\?\s*SAMPLE_TREATMENT_PLAN_FOR_VALIDATION\s*:\s*EMPTY_PLAN_PAYLOAD/.test(validatorSource) ||
-				validatorSource.includes("SAMPLE_TREATMENT_PLAN_FOR_VALIDATION"),
-			"usePriceValidatorData guards SAMPLE_TREATMENT_PLAN_FOR_VALIDATION behind isDemo",
-		);
-		assert.ok(
-			/isDemo\s*\?\s*SAMPLE_CURRENT_PRICELIST\s*:\s*\[\]/.test(validatorSource) ||
-				validatorSource.includes("SAMPLE_CURRENT_PRICELIST"),
-			"usePriceValidatorData guards SAMPLE_CURRENT_PRICELIST behind isDemo",
-		);
+		assert.equal(fs.existsSync(validatorPath), false, "Obsolete usePriceValidatorData must remain eradicated");
 	});
 
-	it("AUTH PURITY AUDIT: verifies App.tsx uses zero placeholder names and DemoTourSelector uses canonical doctor & clinic names", () => {
-		const appPath = path.resolve(getWebRoot(), "src/App.tsx");
-		const appSource = fs.readFileSync(appPath, "utf-8");
-		assert.ok(
-			!appSource.includes("Д-р Демонстрационный А. В."),
-			"App.tsx must not contain absurd placeholder 'Д-р Демонстрационный А. В.'",
-		);
-
-		const tourPath = path.resolve(
-			getWebRoot(),
-			"src/components/auth/DemoTourSelector.tsx",
-		);
-		const tourSource = fs.readFileSync(tourPath, "utf-8");
-		assert.ok(
-			tourSource.includes("Д-р Соколов А. В."),
-			"DemoTourSelector must use realistic canonical doctor 'Д-р Соколов А. В.'",
-		);
-		assert.ok(
-			!tourSource.includes("Демонстрационная Клиника DENTE"),
-			"DemoTourSelector must not use absurd 'Демонстрационная Клиника DENTE'",
-		);
-		assert.ok(
-			tourSource.includes("Стоматологическая Клиника DENTE"),
-			"DemoTourSelector must use realistic 'Стоматологическая Клиника DENTE'",
-		);
+	it("AUTH PURITY AUDIT: DemoTourSelector renders canonical clinic & doctor names without placeholders", async () => {
+		const React = await import("react");
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const { DEMO_ROLES, DemoTourSelector } = await import("../components/auth/DemoTourSelector.js");
+		assert.ok(DEMO_ROLES.some((r) => r.doctorName === "Д-р Соколов А. В."));
+		const tourHtml = renderToStaticMarkup(React.createElement(DemoTourSelector, { onClose: () => {}, onDismiss: () => {} } as unknown as Parameters<typeof DemoTourSelector>[0]));
+		assert.equal(tourHtml.includes("Демонстрационная Клиника DENTE"), false);
+		assert.equal(tourHtml.includes("Д-р Демонстрационный А. В."), false);
+		assert.ok(tourHtml.includes("Стоматологическая Клиника DENTE") || tourHtml.includes("Д-р Соколов А. В."));
 	});
 });

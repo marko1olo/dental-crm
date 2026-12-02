@@ -1,65 +1,71 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { WaitingLoungeSignage } from "../components/lounge/WaitingLoungeSignage";
+import { DEFAULT_LOUNGE_QUEUE } from "../components/lounge/loungeTypes";
+import { ClinicBrandingAndSaveBar } from "../components/settings/clinic/legalModules/ClinicBrandingAndSaveBar";
+import { parseTopLevelSurface } from "../router/routeResolver";
 
-const webSrcRoot = path.join(import.meta.dirname, "..");
-
-function readSource(relativePath: string): string {
-	return readFileSync(path.join(webSrcRoot, relativePath), "utf8");
-}
-
-test("компонент WaitingLoungeSignage экспортируется и является функцией", () => {
-	assert.equal(typeof WaitingLoungeSignage, "function");
+test("компонент WaitingLoungeSignage рендерит табло и пустую очередь в production", () => {
+	const html = renderToStaticMarkup(
+		React.createElement(WaitingLoungeSignage, {
+			clinicName: "Клиника Денте",
+			initialItems: [],
+		}),
+	);
+	assert.equal(html.includes('data-testid="waiting-lounge-signage"'), true);
+	assert.equal(html.includes("Клиника Денте"), true);
+	assert.equal(html.includes("Электронная очередь вызова"), true);
+	assert.equal(html.includes('data-testid="lounge-empty-queue"'), true);
 });
 
-test("маршрут /lounge-display и #lounge-display подключен в main.tsx / mainRouter", () => {
-	const mainSource = readSource("main.tsx");
-	const routesSource = readSource("mainRouter/standaloneRoutes.ts");
-	const dispatcherSource = readSource("mainRouter/standaloneDispatcher.tsx");
-	assert.ok(
-		mainSource.includes("STANDALONE_ROUTES") && mainSource.includes("renderStandaloneRoute"),
-		"main.tsx должен делегировать standalone-маршруты в mainRouter",
-	);
-	assert.ok(
-		routesSource.includes('"/lounge-display"'),
-		"standaloneRoutes.ts должен разбирать путь /lounge-display",
-	);
-	assert.ok(
-		routesSource.includes('"#/lounge-display"') || routesSource.includes('"#lounge-display"'),
-		"standaloneRoutes.ts должен поддерживать хеш #/lounge-display",
-	);
-	assert.ok(
-		routesSource.includes("WaitingLoungeSignage") && dispatcherSource.includes("descriptor.viewImport"),
-		"standaloneRoutes.ts и standaloneDispatcher.tsx должны монтировать WaitingLoungeSignage",
-	);
+test("маршруты /reception-board и #reception-board резолвятся в aux_display, а #schedule в рабочий контур", () => {
+	assert.deepEqual(parseTopLevelSurface({ pathname: "/reception-board" }), {
+		surface: "aux_display",
+		kind: "reception_board",
+	});
+	assert.deepEqual(parseTopLevelSurface({ hash: "#reception-board" }), {
+		surface: "aux_display",
+		kind: "reception_board",
+	});
+	assert.deepEqual(parseTopLevelSurface({ search: "?reception_board=1" }), {
+		surface: "aux_display",
+		kind: "reception_board",
+	});
+
+	const scheduleSurface = parseTopLevelSurface({ hash: "#schedule" });
+	assert.equal(scheduleSurface.surface, "clinic_workspace");
+	if (scheduleSurface.surface === "clinic_workspace") {
+		assert.equal(scheduleSurface.route.view, "schedule");
+	}
 });
 
-test("стили табло используют стекло backdrop-filter: blur(16px) и токен --paper-glass", () => {
-	const cssSource = readSource("components/lounge/waitingLoungeSignage.css");
-	assert.ok(
-		cssSource.includes("backdrop-filter: blur(16px)"),
-		"waitingLoungeSignage.css обязан содержать стеклянный эффект blur(16px)",
+test("активный вызов пациента к кабинету рендерит карточку lounge-cabinet-item--calling и стеклянные блоки", () => {
+	const callingItem = DEFAULT_LOUNGE_QUEUE[0];
+	assert.ok(callingItem, "DEFAULT_LOUNGE_QUEUE must define at least one showcase item");
+
+	const html = renderToStaticMarkup(
+		React.createElement(WaitingLoungeSignage, {
+			clinicName: "Клиника",
+			initialItems: [callingItem],
+		}),
 	);
-	assert.ok(
-		cssSource.includes("var(--paper-glass"),
-		"waitingLoungeSignage.css обязан использовать переменную --paper-glass",
-	);
-	assert.ok(
-		cssSource.includes(".lounge-cabinet-item--calling"),
-		"waitingLoungeSignage.css должен стилизовать активный вызов пациента к кабинету",
-	);
-	assert.ok(
-		cssSource.includes("transition: opacity"),
-		"waitingLoungeSignage.css должен содержать плавное растворение фона при смене времени суток",
-	);
+	assert.equal(html.includes("lounge-signage-root"), true);
+	assert.equal(html.includes("lounge-glass-card"), true);
+	assert.equal(html.includes("lounge-cabinet-item--calling"), true);
+	assert.equal(html.includes(callingItem.patientName), true);
+	assert.equal(html.includes('data-testid="lounge-empty-queue"'), false);
 });
 
-test("в настройках клиники доступна прямая ссылка на табло зоны ожидания", () => {
-	const clinicTabSource = readSource("components/settings/SettingsClinicTab.tsx");
-	assert.ok(
-		clinicTabSource.includes("/#lounge-display"),
-		"SettingsClinicTab.tsx должен содержать ссылку на /#lounge-display",
+test("в настройках реквизитов клиники рендерится ссылка на табло зоны ожидания", () => {
+	const html = renderToStaticMarkup(
+		React.createElement(ClinicBrandingAndSaveBar, {
+			clinicProfileDraft: {},
+			updateClinicProfileDraft: () => {},
+			saveClinicProfileFromDraft: () => {},
+		}),
 	);
+	assert.equal(html.includes('href="/#lounge-display"'), true);
+	assert.equal(html.includes("Открыть ТВ-табло зоны ожидания"), true);
 });

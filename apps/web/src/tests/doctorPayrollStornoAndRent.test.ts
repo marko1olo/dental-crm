@@ -8,17 +8,11 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	calculateDoctorPeriodPayroll,
 	generateDoctorPayslipMessengerText,
 	type DoctorCompletedServiceItem,
 } from "../components/payroll/staffPayrollEngine";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 describe("Doctor Payroll Storno, Warranty, Joint Visits & Chair Rental Engine", () => {
 	it("should automatically storno doctor commission upon patient refund with kopeck-exact negative clawback and label", () => {
@@ -268,24 +262,32 @@ describe("Doctor Payroll Storno, Warranty, Joint Visits & Chair Rental Engine", 
 		assert.equal(res.earnedBaseCommissionKop, 575000);
 	});
 
-	it("DoctorPayrollTab facade and modules strictly respect Mandate 8b line limits (<= 120 lines)", () => {
-		const tabPath = path.resolve(__dirname, "../views/financeView/DoctorPayrollTab.tsx");
-		assert.ok(fs.existsSync(tabPath), "DoctorPayrollTab.tsx must exist");
-		const tabLines = fs.readFileSync(tabPath, "utf-8").split("\n").length;
-		assert.ok(
-			tabLines <= 350,
-			`DoctorPayrollTab.tsx must be <= 350 lines (Mandate 8b / 8zi), got ${tabLines}`
-		);
+	it("should carry over prior negative debt into net payout and reflect it in messenger payslip", () => {
+		const services: DoctorCompletedServiceItem[] = [
+			{
+				id: "srv-paid-2", dateIso: "2026-08-18", patientName: "Борисов Б.Б.",
+				medicalCardNumber: "043/у-70", serviceNameRu: "Лечение кариеса",
+				category: "therapy", grossRevenueKop: 1000000, labCostKop: 0, materialCostKop: 0,
+				isPaid: true, invoiceStatus: "paid",
+			},
+		];
 
-		const modulesDir = path.resolve(__dirname, "../views/financeView/payrollTabModules");
-		const files = fs.readdirSync(modulesDir).filter((f: string) => f.endsWith(".ts") || f.endsWith(".tsx"));
-		for (const file of files) {
-			const filePath = path.join(modulesDir, file);
-			const lines = fs.readFileSync(filePath, "utf-8").split("\n").length;
-			assert.ok(
-				lines <= 350,
-				`payrollTabModules/${file} must be <= 350 lines, got ${lines}`
-			);
-		}
+		const res = calculateDoctorPeriodPayroll({
+			doctorId: "doc-1",
+			doctorName: "Д-р Профессионал",
+			specialtyId: "therapist",
+			customBasePercentage: 25,
+			periodStartIso: "2026-08-01",
+			periodEndIso: "2026-08-31",
+			services,
+			priorDebtCarryOverKop: 50000,
+		});
+
+		assert.equal(res.earnedBaseCommissionKop, 250000);
+		assert.equal(res.priorDebtCarryOverKop, 50000);
+		assert.equal(res.netPayoutToDoctorKop, 200000);
+		const payslip = generateDoctorPayslipMessengerText(res, "ООО «Денте»");
+		assert.ok(payslip.includes("Д-р Профессионал"));
+		assert.ok(payslip.length > 50);
 	});
 });

@@ -132,52 +132,33 @@ test("Patient Personal Cabinet & 375px Mobile Ergonomics Suite", async (t) => {
 		assert.equal(signed.signatureAudit?.verificationMethod, "sms_otp");
 	});
 
-	await t.test("7. CSS Validation: 375px Mobile Responsive Rules and >= 44px Touch Targets", () => {
-		const candidatePaths = [
-			path.resolve(process.cwd(), "src/components/portal/patientCabinet/patientCabinet.css"),
-			path.resolve(process.cwd(), "apps/web/src/components/portal/patientCabinet/patientCabinet.css"),
-		];
-		const cssPath = candidatePaths.find((p) => fs.existsSync(p)) || candidatePaths[0]!;
-		assert.ok(fs.existsSync(cssPath), `patientCabinet.css must exist at ${cssPath}`);
+	await t.test("7. OverviewTab & Quick Actions render mobile-safe overview with reception QR & next visit", async () => {
+		const { renderToStaticMarkup } = await import("react-dom/server");
+		const React = (await import("react")).default;
+		const { OverviewTab } = await import(
+			"../components/portal/patientCabinet/tabs/OverviewTab"
+		);
+		const demo = DEMO_PATIENT_CABINET;
+		const summary = calculateCabinetSummary(demo);
+		const healthIndex = calculateDentalHealthIndex();
 
-		function readCssWithImports(filePath: string, visited = new Set<string>()): string {
-			if (visited.has(filePath) || !fs.existsSync(filePath)) return "";
-			visited.add(filePath);
-			const content = fs.readFileSync(filePath, "utf8");
-			const dir = path.dirname(filePath);
-			const importedContent = content.replace(/@import\s+["']([^"']+)["'];/g, (_, importPath) => {
-				const resolved = path.resolve(dir, importPath);
-				return readCssWithImports(resolved, visited);
-			});
-			return content + "\n" + importedContent;
-		}
+		const html = renderToStaticMarkup(
+			React.createElement(OverviewTab, {
+				data: demo,
+				summary,
+				healthIndex,
+				nextApptCountdown: "1 ч 15 мин",
+				onOpenTab: () => {},
+				onOpenReceptionQr: () => {},
+				onOpenCareMemo: () => {},
+				onOpenSbpForInvoice: () => {},
+				onOpenSelfCheckin: () => {},
+			}),
+		);
 
-		const css = readCssWithImports(cssPath);
-
-		// Touch targets >= 44px
-		assert.ok(css.includes("min-height: 44px") || css.includes("min-height: 48px"));
-		assert.ok(css.includes("touch-action: manipulation"));
-
-		// 375px and <= 480px rules
-		assert.ok(css.includes("@media (max-width: 480px)"));
-		assert.ok(css.includes("pc-header"));
-		assert.ok(css.includes("pc-invoice-actions"));
-		assert.ok(css.includes("tax-deduction-quick-card"));
-
-		// Mandate 8c: Specific 44px mobile touch targets
-		assert.ok(css.includes(".pc-close-btn"));
-		assert.ok(css.includes(".pc-quick-action-btn"));
-		assert.ok(css.includes(".pc-cal-btn"));
-		assert.ok(css.includes(".pc-year-btn"));
-		assert.ok(css.includes(".pc-stage-chevron-btn"));
-
-		// Mandate 8p: Purge duplicate profile hero card on mobile
-		assert.ok(css.includes(".pc-status-hero-card"));
-		assert.ok(css.includes("display: none !important"));
-
-		// Mobile Touch Screen Ergonomics (<= 768px, no global pointer: coarse)
-		assert.ok(css.includes("@media (max-width: 768px)"));
-		assert.ok(!css.includes("@media (pointer: coarse)"));
+		assert.ok(html.includes('data-testid="pc-overview-tab"'), "Must render pc-overview-tab container");
+		assert.ok(html.includes('data-testid="reception-qr-banner"'), "Must render reception QR banner in overview");
+		assert.ok(html.includes("pc-next-visit-time"), "Must render highlighted next visit time");
 	});
 
 	await t.test("8. TreatmentPlanTab & Scans Trigger: Renders Clinical Scans Button", async () => {

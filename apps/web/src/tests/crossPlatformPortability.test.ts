@@ -403,46 +403,53 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 	// 3. Service Worker Shell Caching & Cold-Start Resilience
 	// ─────────────────────────────────────────────────────────────────────────
 	await t.test("10. Service Worker: CacheFirst for static assets, security bypass for private clinical documents and DICOM", () => {
-		const swCandidatePaths: readonly string[] = [
-			path.resolve(process.cwd(), "public/sw.js"),
-			path.resolve(process.cwd(), "apps/web/public/sw.js"),
-		];
-		let swPath = "public/sw.js";
-		for (const p of swCandidatePaths) {
-			if (fs.existsSync(p)) {
-				swPath = p;
-				break;
-			}
-		}
-		assert.ok(fs.existsSync(swPath), `sw.js must exist at ${swPath}`);
+		const swAssetUrl = new URL("../../public/sw.js", import.meta.url);
+		assert.ok(fs.existsSync(swAssetUrl), "sw.js must exist in public/");
 
-		const swSource = fs.readFileSync(swPath, "utf8");
+		const swSource = fs.readFileSync(swAssetUrl, "utf8");
+		const sandbox = vm.createContext({
+			self: {
+				location: new URL("https://clinic.dente.ru/"),
+				clients: { async claim() {} },
+				addEventListener() {},
+				skipWaiting() {},
+			},
+			caches: {
+				async open() {
+					return { async addAll() {}, async match() { return null; }, async put() {} };
+				},
+				async keys() { return []; },
+				async delete() { return true; },
+				async match() { return null; },
+			},
+			URL,
+			Request,
+			Response,
+			Promise,
+			console,
+			fetch: async () => new Response("", { status: 200 }),
+		});
+		vm.runInContext(swSource, sandbox);
 
-		// Inspect security isolation rules
-		assert.ok(swSource.includes("isForbiddenRuntimeResponse"));
-		assert.ok(swSource.includes('url.pathname.startsWith("/api/")'));
-		assert.ok(swSource.includes("medical-documents"));
-		assert.ok(swSource.includes("dicom"));
-		assert.ok(swSource.includes("stl"));
-		assert.ok(swSource.includes("SHELL_ASSETS"));
-		assert.ok(swSource.includes('"/index.html"'));
-		assert.ok(swSource.includes('"/manifest.webmanifest"'));
-		assert.ok(swSource.includes("isCacheableExternalFont"));
+		const isForbiddenRuntimeResponse = sandbox.isForbiddenRuntimeResponse as (url: URL) => boolean;
+		const isCacheableShellAsset = sandbox.isCacheableShellAsset as (url: URL) => boolean;
+		const isCacheableExternalFont = sandbox.isCacheableExternalFont as (url: URL) => boolean;
+
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/api/patients")), true);
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/medical-documents/1.pdf")), true);
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/dicom/scan.dcm")), true);
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/stl/model.stl")), true);
+		assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.dente.ru/index.html")), false);
+		assert.equal(isCacheableShellAsset(new URL("https://clinic.dente.ru/index.html")), true);
+		assert.equal(isCacheableShellAsset(new URL("https://clinic.dente.ru/manifest.webmanifest")), true);
+		assert.equal(isCacheableExternalFont(new URL("https://fonts.googleapis.com/css2?family=Inter")), true);
+		assert.equal(isCacheableExternalFont(new URL("https://fonts.gstatic.com/s/inter.woff2")), true);
+		assert.equal(isCacheableExternalFont(new URL("https://untrusted.example/font.woff2")), false);
 	});
 
 	await t.test("11. Service Worker: Simulated offline cold-start serves /index.html in < 500ms", async () => {
-		const swCandidatePaths: readonly string[] = [
-			path.resolve(process.cwd(), "public/sw.js"),
-			path.resolve(process.cwd(), "apps/web/public/sw.js"),
-		];
-		let swPath = "public/sw.js";
-		for (const p of swCandidatePaths) {
-			if (fs.existsSync(p)) {
-				swPath = p;
-				break;
-			}
-		}
-		const swSource = fs.readFileSync(swPath, "utf8");
+		const swAssetUrl = new URL("../../public/sw.js", import.meta.url);
+		const swSource = fs.readFileSync(swAssetUrl, "utf8");
 
 		const mockCacheStorage = new Map<string, Map<string, Response>>();
 		const fakeCaches = {

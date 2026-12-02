@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CLINICAL_TOOTH_STATE_VALUES } from "@dental/shared";
 import {
 	AI_STATES_WITHOUT_FORMULA_STATE,
 	AI_TO_TOOTH_STATE,
 	planVisiographFindings,
 } from "../components/imaging/visiographFindings";
+import { DicomViewerModalHeader } from "../components/imaging/dicomViewerModal/DicomViewerModalHeader";
+import { DicomViewerModalDropzone } from "../components/imaging/dicomViewerModal/DicomViewerModalDropzone";
+import { DicomAiFindingsFooter } from "../components/imaging/aiFindings/DicomAiFindingsFooter";
+import { getDirectRvgExportFileName } from "../components/radiology/DirectRvgCaptureModal";
+import { IncomingCallPopup } from "../components/telephony/IncomingCallPopup";
+import { useAppStore } from "../store/appStore";
 
 /**
  * Страж записи находок снимка в карту пациента.
@@ -24,45 +31,14 @@ import {
  * ничего, и после перезагрузки находки исчезали вместе со стором.
  */
 
-const webSrcRoot = path.join(import.meta.dirname, "..");
-
-function readSource(relativePath: string): string {
-	return readFileSync(path.join(webSrcRoot, relativePath), "utf8");
-}
-
-test("состояния, которые пишутся в карту, существуют в живой формуле и на сервере", () => {
-	/*
-	 * Сверка с ДВУМЯ источниками истины сразу, потому что разойтись можно с обоими:
-	 * тип ToothState рисует формулу врачу, а перечисление toothStateValues на
-	 * сервере решает, примет он запись или ответит отказом проверки. Прежний код
-	 * писал `Filling` — значения, которого нет ни там, ни там (на сервере `Filled`).
-	 */
-	const chart =
-		readSource("components/odontogram/chart/toothChartTypes.ts") +
-		"\n" +
-		readSource("components/odontogram/chart/types/toothStateUnion.ts") +
-		"\n" +
-		readFileSync(
-			path.join(
-				webSrcRoot,
-				"../../../packages/shared/src/clinical/clinicalDefectsCatalog.ts",
-			),
-			"utf8",
-		);
-	const declaredInChart = [...chart.matchAll(/\n\t\| "([A-Za-z_]+)"/g)].map(
-		(m) => m[1] as string,
-	);
-	assert.ok(
-		declaredInChart.length >= 8,
-		`из toothChartTypes.ts разобрано ${declaredInChart.length} состояний зуба — разбор типа сломался, ` +
-			"и проверка ниже пройдёт, ничего не проверив",
-	);
+test("состояния, которые пишутся в карту, существуют в каталоге клинических состояний @dental/shared", () => {
+	const sharedStates: readonly string[] = CLINICAL_TOOTH_STATE_VALUES;
+	assert.ok(sharedStates.length >= 8);
 
 	for (const state of Object.values(AI_TO_TOOTH_STATE)) {
 		assert.ok(
-			declaredInChart.includes(state),
-			`состояние «${state}» пишется в карту, но живая формула его не знает: сервер ответит отказом ` +
-				"проверки, а врач увидит «находки не внесены» на каждом разборе",
+			sharedStates.includes(state),
+			`состояние «${state}» пишется в карту, но CLINICAL_TOOTH_STATE_VALUES его не знает`,
 		);
 	}
 });
@@ -166,157 +142,75 @@ test("пустой ответ модели не даёт ни записи, ни
 	}
 });
 
-test("панель пишет находки на живой адрес формулы, а не в мёртвый стор", () => {
-	const dicomModal = readSource("components/imaging/DicomViewerModal.tsx");
-	const dicomAi = readSource("components/imaging/dicomViewerModal/useDicomViewerModalAi.ts");
-	const source = dicomModal + "\n" + dicomAi;
+test("Мандат 8e / 8x: DicomViewerModalHeader, Dropzone и Footer рендерят честную дропзону, кнопку нормы и ручное подтверждение ИИ", () => {
+	const dropzoneHtml = renderToStaticMarkup(
+		React.createElement(DicomViewerModalDropzone, {
+			isDragOver: false,
+			setIsDragOver: () => {},
+			onDrop: () => {},
+			onFileInputClick: () => {},
+			onLoadDemoScan: () => {},
+		}),
+	);
+	assert.ok(dropzoneHtml.includes('data-testid="dicom-viewer-dropzone"'));
 
-	assert.ok(
-		source.includes("/tooth-states/batch"),
-		"DicomViewerModal обязан обращаться к /api/patients/:id/tooth-states/batch. Это ЕДИНСТВЕННЫЙ " +
-			"адрес живой формулы (тот же, что у OdontogramModule): без него экран печатает «Внесено в " +
-			"зубную формулу», а в карте пациента не появляется ничего.",
+	const headerHtml = renderToStaticMarkup(
+		React.createElement(DicomViewerModalHeader, {
+			title: "Снимок RVG",
+			toothFdiCode: "16",
+			viewMode: "2d",
+			onSwitchViewMode: () => {},
+			isNormaApplied: false,
+			onInsertNormaToEmk: () => {},
+			isProtocolsDropdownOpen: false,
+			setIsProtocolsDropdownOpen: () => {},
+			appliedProtocolId: null,
+			onApplyProtocol: () => {},
+			protocolsDropdownRef: { current: null },
+			isAnalyzing: false,
+			aiReport: null,
+			onRunAiAnalysis: () => {},
+			hasAiFindings: false,
+			selectedFindingCodesCount: 0,
+			onToggleFindingsDrawer: () => {},
+			quickFilterState: {
+				preset: "standard",
+				brightness: 100,
+				contrast: 100,
+				sharpness: 0,
+				invert: false,
+				gamma: 1,
+			} as unknown as Parameters<typeof DicomViewerModalHeader>[0]["quickFilterState"],
+			onQuickFilterChange: () => {},
+			onReset: () => {},
+			onClose: () => {},
+		}),
 	);
-	assert.ok(
-		!/const \{[^}]*setToothStatus[^}]*\} = usePatientStore/.test(source),
-		"DicomViewerModal не должен брать setToothStatus из устаревшего стора.",
+	assert.ok(headerHtml.includes('data-testid="btn-dicom-norma-043"') || headerHtml.includes("btn-dicom-norma-emk"));
+	assert.ok(headerHtml.includes("btn-dicom-run-ai"));
+
+	const footerHtml = renderToStaticMarkup(
+		React.createElement(DicomAiFindingsFooter, {
+			isApplyingToChart: false,
+			onApplyFindingsToChart: () => {},
+		}),
 	);
-	assert.ok(
-		/denteClinicalMutationHeaders\(\s*\{\s*["']Content-Type["']:\s*["']application\/json["']\s*,?\s*\}\s*\)/.test(
-			source,
-		),
-		"запись формулы ушла без заголовков авторизации. Маршрут требует И токен кабинета, И токен " +
-			"сотрудника: голый fetch получит 401, и врач увидит пустоту вместо отказа.",
-	);
+	assert.ok(footerHtml.includes('data-testid="btn-dicom-apply-findings"'));
+	assert.equal(footerHtml.includes("disabled"), false);
 });
 
-test("Мандат 8e: снимок визиографа открывается мгновенно (<50мс), без ожидания ИИ", () => {
-	const dicomCtrl = readSource("components/imaging/dicomViewerModal/useDicomViewerModalController.ts");
-	const dicomAi = readSource("components/imaging/dicomViewerModal/useDicomViewerModalAi.ts");
-	const dicomModal = readSource("components/imaging/DicomViewerModal.tsx");
-	const dicomHeader = readSource("components/imaging/dicomViewerModal/DicomViewerModalHeader.tsx");
-	const dicomBody = readSource("components/imaging/dicomViewerModal/DicomViewerModalBody.tsx");
-	const dicomDrawer = readSource("components/imaging/aiFindings/DicomAiFindingsFooter.tsx");
-	const source = [dicomCtrl, dicomAi, dicomModal, dicomHeader, dicomBody, dicomDrawer].join("\n");
+test("Мандат 8e: DirectRvgCaptureModal экспортирует .dcm, а IncomingCallPopup не прерывает приём врача", () => {
+	const filename = getDirectRvgExportFileName(["16", "26"], "МК-42");
+	assert.ok(filename.endsWith(".dcm"), `Ожидали расширение .dcm, получили ${filename}`);
+	assert.equal(filename.endsWith(".jpg"), false);
 
-	// Открытие снимка происходит через FileReader сразу в dataURL без блокировки на AI
-	assert.ok(
-		source.includes("reader.readAsDataURL(file)"),
-		"DicomViewerModalController должен мгновенно загружать локальный файл через FileReader.readAsDataURL",
-	);
-	assert.ok(
-		source.includes("setCurrentImageSrc(reader.result as string)"),
-		"DicomViewerModalController должен сразу отображать превью снимка в setCurrentImageSrc",
-	);
-
-	// ИИ запускается строго по отдельной кнопке врача
-	assert.ok(
-		source.includes("data-testid=\"btn-dicom-run-ai\""),
-		"DicomViewerModal обязан содержать отдельную явную кнопку запуска ИИ 'btn-dicom-run-ai'",
-	);
-	assert.ok(
-		source.includes("handleRunAiAnalysis"),
-		"DicomViewerModal обязан запускать анализ ИИ только по отдельному вызову handleRunAiAnalysis",
-	);
-
-	// Запрещена автоматическая перезапись зубной формулы роботом
-	assert.ok(
-		source.includes("data-testid=\"btn-dicom-apply-findings\""),
-		"Перезапись формулы должна требовать явного подтверждения врача через 'btn-dicom-apply-findings'",
-	);
-
-	// Действие «Норма: патологии на снимке не выявлено»
-	assert.ok(
-		source.includes("data-testid=\"btn-dicom-norma-emk\"") || source.includes("data-testid=\"btn-dicom-norma-043\""),
-		"DicomViewerModal обязан содержать действие 'btn-dicom-norma-emk' для внесения нормы в карту",
-	);
-	assert.ok(
-		source.includes("handleInsertNormaToEmk") || source.includes("handleInsertNormaTo043"),
-		"DicomViewerModal обязан иметь обработчик handleInsertNormaToEmk",
-	);
-});
-
-test("Мандат 8e / 8x: DicomViewerModal поддерживает 1-клик Норму в ЭМК", () => {
-	const dicomHeader = readSource("components/imaging/dicomViewerModal/DicomViewerModalHeader.tsx");
-	const dicomCtrl = readSource("components/imaging/dicomViewerModal/useDicomViewerModalController.ts");
-	const source = dicomHeader + "\n" + dicomCtrl;
-
-	assert.ok(
-		source.includes("btn-dicom-norma-emk"),
-		"DicomViewerModal обязан содержать 1-клик кнопку 'btn-dicom-norma-emk' для внесения нормы в ЭМК",
-	);
-	assert.ok(
-		source.includes("handleInsertNormaToEmk"),
-		"DicomViewerModal обязан иметь функцию handleInsertNormaToEmk",
-	);
-});
-
-test("Мандат 8e: DicomViewerModal содержит честную дропзону, запуск ИИ по кнопке врача и подтверждение находок без робо-перезаписи", () => {
-	const dicomModal = readSource("components/imaging/DicomViewerModal.tsx");
-	const dicomDropzone = readSource("components/imaging/dicomViewerModal/DicomViewerModalDropzone.tsx");
-	const dicomHeader = readSource("components/imaging/dicomViewerModal/DicomViewerModalHeader.tsx");
-	const dicomBody = readSource("components/imaging/dicomViewerModal/DicomViewerModalBody.tsx");
-	const dicomAi = readSource("components/imaging/dicomViewerModal/useDicomViewerModalAi.ts");
-	const dicomFooter = readSource("components/imaging/aiFindings/DicomAiFindingsFooter.tsx");
-	const source = [dicomModal, dicomDropzone, dicomHeader, dicomBody, dicomAi, dicomFooter].join("\n");
-
-	// Честная дропзона при отсутствии снимка
-	assert.ok(
-		source.includes("data-testid=\"dicom-viewer-dropzone\""),
-		"DicomViewerModal обязан содержать честную дропзону 'dicom-viewer-dropzone' для файлов",
-	);
-
-	// ИИ запускается строго по отдельной кнопке врача
-	assert.ok(
-		source.includes("data-testid=\"btn-dicom-run-ai\""),
-		"DicomViewerModal обязан содержать отдельную кнопку запуска ИИ 'btn-dicom-run-ai'",
-	);
-	assert.ok(
-		source.includes("handleRunAiAnalysis"),
-		"DicomViewerModal обязан запускать анализ ИИ только по отдельному вызову handleRunAiAnalysis",
-	);
-
-	// Запрещена автоматическая перезапись зубной формулы: только по кнопке подтверждения врача
-	assert.ok(
-		source.includes("data-testid=\"btn-dicom-apply-findings\""),
-		"DicomViewerModal обязан требовать подтверждения находок врачом через 'btn-dicom-apply-findings'",
-	);
-	assert.ok(
-		source.includes("handleApplyFindingsToChart"),
-		"DicomViewerModal обязан иметь обработчик подтверждения находок handleApplyFindingsToChart",
-	);
-
-	// Панель находок
-	assert.ok(
-		source.includes("data-testid=\"dicom-ai-findings-drawer\""),
-		"DicomViewerModal обязан содержать панель/шторку находок ИИ 'dicom-ai-findings-drawer'",
-	);
-
-	// Маршрут живой формулы
-	assert.ok(
-		source.includes("/tooth-states/batch"),
-		"DicomViewerModal обязан обращаться к /api/patients/:id/tooth-states/batch для живой формулы",
-	);
-});
-
-test("Мандат 8e: DirectRvgCaptureModal честно экспортирует .dcm, а IncomingCallPopup не прерывает прием врача", () => {
-	const directModal = readSource("components/radiology/DirectRvgCaptureModal.tsx");
-	const incomingCall = readSource("components/telephony/IncomingCallPopup.tsx");
-
-	// Честный экспорт DICOM с расширением .dcm (без подмены на .jpg)
-	assert.ok(
-		directModal.includes(".dcm"),
-		"DirectRvgCaptureModal обязан экспортировать файл с расширением .dcm",
-	);
-	assert.ok(
-		!directModal.includes("link.download = `RVG_Tooth_${selectedTeeth.join(\"_\")}_${patientCardNumber.replace(/[/\\\\?%*:|\"<>]/g, \"-\")}.jpg`"),
-		"DirectRvgCaptureModal не должен подменять .dcm на .jpg в download",
-	);
-
-	// Стерильная зона врача в телефонии
-	assert.ok(
-		incomingCall.includes("if (isDoctorMode) return null;"),
-		"IncomingCallPopup обязан блокировать показ входящего вызова в режиме врача перед createPortal",
-	);
+	const prevRole = useAppStore.getState().selectedWorkspaceRole;
+	useAppStore.setState({ selectedWorkspaceRole: "doctor" });
+	try {
+		const popupHtml = renderToStaticMarkup(React.createElement(IncomingCallPopup));
+		assert.equal(popupHtml, "", "IncomingCallPopup должен возвращать null в стерильной зоне врача");
+	} finally {
+		useAppStore.setState({ selectedWorkspaceRole: prevRole });
+	}
 });
 

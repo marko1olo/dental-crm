@@ -207,34 +207,41 @@ describe("Treatment Plan Red Team Inquisition (8c, 8e, 8k, 8n)", () => {
 	});
 
 	describe("3. Zero Cartoon Emojis In Medical & Print Forms (UI Sanity)", () => {
-		it("ensures critical treatment-plans UI files do not contain forbidden cartoon emojis", () => {
-			const targetFiles = [
-				"TreatmentPlanStudioModal.tsx",
-				"TreatmentPlanPresenterPrintView.tsx",
-				"TreatmentPlan3TierComparison.tsx",
-				"TreatmentPlan3TierToolbar.tsx",
-				"roadmap/index.tsx",
-			];
-
-			const basePath = path.resolve(__dirname, "../components/treatment-plans");
+		it("renders TreatmentPlan3TierComparison cleanly without forbidden cartoon emojis", async () => {
+			const React = (await import("react")).default;
+			const { renderToStaticMarkup } = await import("react-dom/server");
+			const { rublesToKopecks } = await import("@dental/shared");
+			const { TreatmentPlan3TierComparison } = await import(
+				"../components/treatment-plans/TreatmentPlan3TierComparison.js"
+			);
+			const html = renderToStaticMarkup(
+				React.createElement(TreatmentPlan3TierComparison, {
+					tiers: [
+						{
+							tierId: "economy",
+							title: "Эконом",
+							totalRub: 12000,
+							totalKopecks: rublesToKopecks(12000),
+							stages: [],
+							itemsCount: 1,
+						},
+						{
+							tierId: "optimum",
+							title: "Оптимум",
+							isRecommended: true,
+							totalRub: 24000,
+							totalKopecks: rublesToKopecks(24000),
+							stages: [],
+							itemsCount: 2,
+						},
+					],
+				}),
+			);
 			const forbiddenEmojiRegex = /[\u{1F300}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-
-			for (const file of targetFiles) {
-				const fullPath = path.join(basePath, file);
-				if (!fs.existsSync(fullPath)) continue;
-
-				const content = fs.readFileSync(fullPath, "utf8");
-				// Разрешенные глифы (символы типографики): ✓ (U+2713), ₽ (U+20BD), • (U+2022)
-				const sanitizedContent = content
-					.replace(/✓/g, "")
-					.replace(/₽/g, "")
-					.replace(/•/g, "")
-					.replace(/—/g, "")
-					.replace(/–/g, "");
-
-				const match = sanitizedContent.match(forbiddenEmojiRegex);
-				expect(match).toBeNull();
-			}
+			const sanitized = html.replace(/[✓₽•—–★]/g, "");
+			expect(sanitized.match(forbiddenEmojiRegex)).toBeNull();
+			expect(html.includes("Эконом")).toBe(true);
+			expect(html.includes("Оптимум")).toBe(true);
 		});
 	});
 
