@@ -64,8 +64,16 @@ export function loadFetchEnvelopeAllowlist(customPath = "scripts/config/fetch-en
 	}
 }
 
+const CANONICAL_ENVELOPE_HELPERS = new Set([
+	"unwrapApiEnvelope",
+	"unwrapEnvelope",
+	"parseJsonEnvelope",
+	"parseJsonResponse",
+]);
+
 /**
- * Читается ли поле .data или деструктурируется { data } из разобранного JSON-ответа Fastify DTO (Мандат 8bm).
+ * Читается ли поле .data, деструктурируется { data }, либо вызывается канонический
+ * распаковщик DTO-конверта Fastify (unwrapApiEnvelope / parseJsonEnvelope) (Мандат 8bm).
  */
 export function accessesDtoEnvelope(body) {
 	let found = false;
@@ -75,6 +83,16 @@ export function accessesDtoEnvelope(body) {
 			found = true;
 		} else if (ts.isBindingElement(node) && ts.isIdentifier(node.name) && node.name.text === "data") {
 			found = true;
+		} else if (ts.isCallExpression(node)) {
+			const callee = node.expression;
+			if (ts.isIdentifier(callee) && CANONICAL_ENVELOPE_HELPERS.has(callee.text)) {
+				found = true;
+			} else if (
+				ts.isPropertyAccessExpression(callee) &&
+				CANONICAL_ENVELOPE_HELPERS.has(callee.name.text)
+			) {
+				found = true;
+			}
 		}
 	});
 	return found;

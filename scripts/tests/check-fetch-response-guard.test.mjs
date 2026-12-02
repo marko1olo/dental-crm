@@ -38,5 +38,8 @@ test("accessesDtoEnvelope: распознаёт распаковку конве�
 	assert.equal(checkCode("const result = payload.data;"), true);
 	assert.equal(checkCode("const { data } = await res.json();"), true);
 	assert.equal(checkCode("const data = json?.data ?? json;"), true);
+	assert.equal(checkCode("const payload = unwrapApiEnvelope(await res.json());"), true);
+	assert.equal(checkCode("const payload = await parseJsonEnvelope(res, guard);"), true);
+	assert.equal(checkCode("const other = someHelper(await res.json());"), false);
 	assert.equal(checkCode("const unshielded = await res.json();"), false);
 });

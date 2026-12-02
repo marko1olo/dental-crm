@@ -110,9 +110,19 @@ class GlobalUndoRollbackStackManager {
 				clearTimeout(pruned.timer);
 				pruned.committed = true;
 				try {
-					pruned.onCommit?.();
-				} catch {
-					// silent prune
+					const commitResult = pruned.onCommit?.();
+					if (
+						typeof commitResult === "object" &&
+						commitResult !== null &&
+						"then" in commitResult &&
+						typeof commitResult.then === "function"
+					) {
+						void Promise.resolve(commitResult).catch((err: unknown) => {
+							logger.error(`[GlobalUndoRollbackStack] Error committing pruned mutation ${pruned.id}:`, err);
+						});
+					}
+				} catch (err: unknown) {
+					logger.error(`[GlobalUndoRollbackStack] Error committing pruned mutation ${pruned.id}:`, err);
 				}
 			}
 		}
@@ -238,8 +248,8 @@ class GlobalUndoRollbackStackManager {
 		if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 			try {
 				window.dispatchEvent(new CustomEvent(name, { detail }));
-			} catch {
-				// SSR safe
+			} catch (err: unknown) {
+				logger.debug("[GlobalUndoRollbackStack] Failed to dispatch undo window event:", { name, err });
 			}
 		}
 	}
