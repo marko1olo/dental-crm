@@ -31,6 +31,7 @@ import {
 	finalizeKktPrintAndBuffer,
 } from "./receiptKktSender.js";
 import { LanKktDriverService } from "../../../services/hardware/index.js";
+import { isTrainingSandboxRecordInTx } from "../../../services/finance/trainingSandboxIsolation.js";
 
 // Re-export ledger function for backward compatibility
 export { applyCashBoxFiscalReceipt } from "./receiptCashBoxLedger.js";
@@ -67,6 +68,12 @@ export async function handleFiscalReceipt(
 		const { actNumber, compiled, payloadToStore } = buildWarrantyZeroActPayload(data, now);
 
 		return await withTenantWriteCtx(orgId, async (tx) => {
+			if (await isTrainingSandboxRecordInTx(tx, orgId, { patientId: data.patientId, visitId: data.visitId })) {
+				return reply.status(403).send({
+					error: "TrainingSandboxBlocked",
+					message: "Учебные приёмы и пациенты песочницы не подлежат фискализации на ККТ.",
+				});
+			}
 			if (data.clientMutationId && data.clientMutationId.trim().length > 0) {
 				const mutationId = data.clientMutationId.trim();
 				await tx.execute(
@@ -136,6 +143,13 @@ export async function handleFiscalReceipt(
 
 	// Phase 1: Fast Transaction (Advisory Lock + Idempotency Check + Outbox Buffer)
 	const preflight = await withTenantWriteCtx(orgId, async (tx) => {
+		if (await isTrainingSandboxRecordInTx(tx, orgId, { patientId: data.patientId, visitId: data.visitId })) {
+			return {
+				isSandboxBlocked: true as const,
+				isExisting: false,
+				queueRow: undefined,
+			};
+		}
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':' || ${mutationId}))`,
 		);
@@ -153,6 +167,13 @@ export async function handleFiscalReceipt(
 		const queueRow = await bufferPendingFiscalReceipt(tx, orgId, data, compiled);
 		return { isExisting: false, queueRow };
 	});
+
+	if ("isSandboxBlocked" in preflight && preflight.isSandboxBlocked) {
+		return reply.status(403).send({
+			error: "TrainingSandboxBlocked",
+			message: "Учебные приёмы и пациенты песочницы не подлежат фискализации на ККТ.",
+		});
+	}
 
 	if (preflight.isExisting) {
 		const statusCode = preflight.statusCode ?? 200;

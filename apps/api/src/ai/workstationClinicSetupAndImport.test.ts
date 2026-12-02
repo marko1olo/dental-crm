@@ -31,16 +31,22 @@ const DESKTOP_CTX: DentalToolContext = {
  * Вспомогательный мок-генератор базы данных PostgreSQL Drizzle ORM для тестов configure_clinic_setup и import_clinic_data_file
  */
 function createMockClinicDb(initialData: {
+	organizations?: any[];
 	clinics?: any[];
+	chairs?: any[];
+	users?: any[];
+	doctorShiftRosters?: any[];
 	cashBoxes?: any[];
 	serviceCatalogItems?: any[];
 } = {}) {
 	const store = {
+		organizations: [...(initialData.organizations || [])],
 		organizationsUpdated: [] as any[],
 		clinics: [...(initialData.clinics || [])],
-		chairs: [] as any[],
-		users: [] as any[],
-		doctorShiftRosters: [] as any[],
+		chairs: [...(initialData.chairs || [])],
+		users: [...(initialData.users || [])],
+		userInvitations: [] as any[],
+		doctorShiftRosters: [...(initialData.doctorShiftRosters || [])],
 		serviceCatalogItems: [...(initialData.serviceCatalogItems || [])],
 		cashBoxes: [...(initialData.cashBoxes || [])],
 		patients: [] as any[],
@@ -58,6 +64,9 @@ function createMockClinicDb(initialData: {
 					const tableName = getTableName(table);
 					if (tableName === "organizations") {
 						store.organizationsUpdated.push(values);
+						if (store.organizations.length > 0) {
+							Object.assign(store.organizations[0], values);
+						}
 					} else if (tableName === "clinics" && store.clinics.length > 0) {
 						Object.assign(store.clinics[0], values);
 					} else if (tableName === "cash_boxes" && store.cashBoxes.length > 0) {
@@ -72,7 +81,11 @@ function createMockClinicDb(initialData: {
 				where: () => ({
 					limit: async (lim: number) => {
 						const tableName = getTableName(table);
+						if (tableName === "organizations") return store.organizations.slice(0, lim);
 						if (tableName === "clinics") return store.clinics.slice(0, lim);
+						if (tableName === "chairs") return store.chairs.slice(0, lim);
+						if (tableName === "users") return store.users.slice(0, lim);
+						if (tableName === "doctor_shift_rosters") return store.doctorShiftRosters.slice(0, lim);
 						if (tableName === "cash_boxes") return store.cashBoxes.slice(0, lim);
 						if (tableName === "service_catalog_items") return store.serviceCatalogItems.slice(0, lim);
 						return [];
@@ -91,6 +104,7 @@ function createMockClinicDb(initialData: {
 				if (tableName === "clinics") store.clinics.push(...inserted);
 				else if (tableName === "chairs") store.chairs.push(...inserted);
 				else if (tableName === "users") store.users.push(...inserted);
+				else if (tableName === "user_invitations") store.userInvitations.push(...inserted);
 				else if (tableName === "doctor_shift_rosters") store.doctorShiftRosters.push(...inserted);
 				else if (tableName === "service_catalog_items") store.serviceCatalogItems.push(...inserted);
 				else if (tableName === "cash_boxes") store.cashBoxes.push(...inserted);
@@ -113,8 +127,10 @@ function createMockClinicDb(initialData: {
 // ============================================================================
 
 describe("Инструмент configure_clinic_setup — Автономная экспресс-настройка клиники под ключ", () => {
-	test("Автономная настройка под ключ для соло-врача (solo_doctor)", async () => {
-		const mockDb = createMockClinicDb();
+	test("Автономная настройка под ключ для соло-врача (solo_doctor) с 30-дневным горизонтом смен и без фейковой ККТ", async () => {
+		const mockDb = createMockClinicDb({
+			organizations: [{ id: TEST_ORG_ID, workspaceFeatureFlags: { onboardingCompleted: true, customFlag: true } }],
+		});
 
 		const res = await handleConfigureClinicSetup(
 			{
@@ -127,6 +143,7 @@ describe("Инструмент configure_clinic_setup — Автономная �
 						fullName: "Смирнов Алексей Викторович",
 						specialty: "universal",
 						phone: "+79031112233",
+						email: "smirnov@example.test",
 					},
 				],
 				schedule: {
@@ -150,19 +167,50 @@ describe("Инструмент configure_clinic_setup — Автономная �
 		assert.strictEqual(res.clinicMode, "solo_doctor");
 		assert.strictEqual(res.chairsConfigured, 1);
 		assert.strictEqual(res.doctorsRegistered, 1);
-		assert.strictEqual(res.shiftsScheduled, 5); // 5 рабочих дней смены соло-врача
+		// 30 дней с 5 рабочими днями в неделю: 21 или 22 смены в зависимости от дня старта
+		assert.ok(res.shiftsScheduled >= 20 && res.shiftsScheduled <= 23);
 		assert.ok(res.servicesActivated > 0);
 		assert.strictEqual(res.cashRegisterConfigured.model, "ATOL 30F USB");
+		assert.strictEqual(res.cashRegisterConfigured.serialNumber, null);
 
 		// Проверка сохранения в хранилище mockDb
 		assert.strictEqual(mockDb.store.organizationsUpdated.length, 1);
 		assert.strictEqual(mockDb.store.organizationsUpdated[0].clinicMode, "solo_doctor");
+		assert.strictEqual(mockDb.store.organizationsUpdated[0].workspaceFeatureFlags.onboardingCompleted, true);
+		assert.strictEqual(mockDb.store.organizationsUpdated[0].workspaceFeatureFlags.customFlag, true);
 		assert.strictEqual(mockDb.store.clinics.length, 1);
 		assert.strictEqual(mockDb.store.chairs.length, 1);
 		assert.strictEqual(mockDb.store.users.length, 1);
 		assert.strictEqual(mockDb.store.users[0].fullName, "Смирнов Алексей Викторович");
+		assert.ok(typeof mockDb.store.users[0].pinCodeHash === "string" && mockDb.store.users[0].pinCodeHash.includes(":"));
+		assert.strictEqual(mockDb.store.userInvitations.length, 1);
 		assert.strictEqual(mockDb.store.cashBoxes.length, 1);
 		assert.strictEqual(mockDb.store.cashBoxes[0].kkmModel, "ATOL 30F USB");
+		assert.strictEqual(mockDb.store.cashBoxes[0].kkmSerialNumber, null);
+	});
+
+	test("dryRun: true возвращает превью без единой записи в БД", async () => {
+		const mockDb = createMockClinicDb({
+			clinics: [{ id: "clinic-existing", name: "Клиника Самара", timezone: "Europe/Samara" }],
+		});
+
+		const res = await handleConfigureClinicSetup(
+			{
+				clinicName: "Клиника Превью",
+				chairsCount: 2,
+				doctors: [{ fullName: "Врач Превью", specialty: "therapist" }],
+				dryRun: true,
+			},
+			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+		);
+
+		assert.strictEqual(res.success, true);
+		assert.strictEqual(res.dryRun, true);
+		assert.strictEqual(res.timezone, "Europe/Samara");
+		assert.strictEqual(mockDb.store.organizationsUpdated.length, 0);
+		assert.strictEqual(mockDb.store.chairs.length, 0);
+		assert.strictEqual(mockDb.store.users.length, 0);
+		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 0);
 	});
 
 	test("Автономная настройка под ключ для клиники на 3 кресла (small_clinic)", async () => {
@@ -193,20 +241,28 @@ describe("Инструмент configure_clinic_setup — Автономная �
 		assert.strictEqual(res.clinicMode, "small_clinic");
 		assert.strictEqual(res.chairsConfigured, 3);
 		assert.strictEqual(res.doctorsRegistered, 3);
-		// 6 рабочих дней * 3 доктора = 18 смен
-		assert.strictEqual(res.shiftsScheduled, 18);
+		// 30 дней с 6 рабочими днями (25-26 рабочих дней) * 3 врача = 75..78 смен
+		assert.ok(res.shiftsScheduled >= 75 && res.shiftsScheduled <= 78);
 		assert.strictEqual(mockDb.store.chairs.length, 3);
 		assert.strictEqual(mockDb.store.chairs[0].name, "Кабинет 1 (Терапия)");
 		assert.strictEqual(mockDb.store.chairs[1].name, "Кабинет 2 (Хирургия)");
 		assert.strictEqual(mockDb.store.chairs[2].name, "Кабинет 3 (Ортодонтия)");
 	});
 
-	test("Идемпотентность: корректно обновляет существующую клинику и кассу без дублирования", async () => {
-		const existingClinic = { id: "clinic-existing-123", name: "Старая Клиника", organizationId: TEST_ORG_ID };
-		const existingCashBox = { id: "cashbox-existing-999", name: "Касса 1", type: "main", organizationId: TEST_ORG_ID };
+	test("Идемпотентность: повторный запуск не дублирует клинику, кресла, врачей и кассу", async () => {
+		const existingClinic = { id: "clinic-existing-123", name: "Старая Клиника", timezone: "Asia/Yekaterinburg", organizationId: TEST_ORG_ID };
+		const existingCashBox = { id: "cashbox-existing-999", name: "Касса 1", type: "main", organizationId: TEST_ORG_ID, kkmModel: null, kkmSerialNumber: null, kkmActive: false };
 		const mockDb = createMockClinicDb({ clinics: [existingClinic], cashBoxes: [existingCashBox] });
 
-		const res = await handleConfigureClinicSetup(
+		const res1 = await handleConfigureClinicSetup(
+			{
+				clinicName: "Обновленная Клиника Дент",
+				chairsCount: 2,
+				doctors: [{ fullName: "Врач Новый", specialty: "universal" }],
+			},
+			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+		);
+		const res2 = await handleConfigureClinicSetup(
 			{
 				clinicName: "Обновленная Клиника Дент",
 				chairsCount: 2,
@@ -215,11 +271,15 @@ describe("Инструмент configure_clinic_setup — Автономная �
 			{ organizationId: TEST_ORG_ID, db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
-		// Новая клиника не добавлялась, обновилась существующая
+		assert.strictEqual(res1.success, true);
+		assert.strictEqual(res2.success, true);
+		assert.strictEqual(res2.timezone, "Asia/Yekaterinburg");
+		assert.strictEqual(res2.shiftsScheduled, 0);
+		assert.strictEqual(res2.servicesActivated, 0);
 		assert.strictEqual(mockDb.store.clinics.length, 1);
 		assert.strictEqual(mockDb.store.clinics[0].name, "Обновленная Клиника Дент");
-		// Касса обновилась
+		assert.strictEqual(mockDb.store.chairs.length, 2);
+		assert.strictEqual(mockDb.store.users.length, 1);
 		assert.strictEqual(mockDb.store.cashBoxes.length, 1);
 	});
 
@@ -331,7 +391,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 		assert.strictEqual(res.skippedCount, 0);
 		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 3);
 		assert.strictEqual(mockDb.store.serviceCatalogItems[0].code, "A16.07.002");
-		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceRub, 3800);
+		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceKopecks, 380_000);
 		assert.strictEqual(mockDb.store.serviceCatalogItems[0].category, "therapy");
 	});
 
@@ -370,7 +430,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 		assert.strictEqual(res.skippedCount, 0);
 		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 2);
 		assert.strictEqual(mockDb.store.serviceCatalogItems[0].code, "A16.07.006");
-		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceRub, 32000);
+		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceKopecks, 3_200_000);
 	});
 
 	test("Импорт картотеки пациентов из CSV с русскими колонками", async () => {

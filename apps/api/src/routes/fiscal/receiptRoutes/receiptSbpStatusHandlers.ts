@@ -23,6 +23,7 @@ import {
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { isTrainingSandboxRecordInTx } from "../../../services/finance/trainingSandboxIsolation.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../../payments/sberWebhook/paymentStateTransition.js";
 import { sbpStatusInputSchema } from "./types.js";
@@ -322,6 +323,12 @@ export async function handleSbpStatus(
 					isPaid = true;
 					paidAtIso = (sbTx.updatedAt || sbTx.createdAt).toISOString();
 				} else if (isConfirmManual) {
+					if (await isTrainingSandboxRecordInTx(tx, orgId, { patientId: sbTx.patientId, visitId: sbTx.visitId, invoiceId: sbTx.invoiceId })) {
+						return reply.code(403).send({
+							error: "TrainingSandboxBlocked",
+							message: "Учебные счета песочницы нельзя подтверждать как реальную оплату СБП.",
+						});
+					}
 					const now = new Date();
 					await tx
 						.update(sberbankTransactions)
@@ -419,6 +426,12 @@ export async function handleSbpStatus(
 						isPaid = true;
 						paidAtIso = inv.paidAt ? inv.paidAt.toISOString() : new Date().toISOString();
 					} else if (isConfirmManual) {
+						if (await isTrainingSandboxRecordInTx(tx, orgId, { patientId: inv.patientId, visitId: inv.visitId, invoiceId: inv.id })) {
+							return reply.code(403).send({
+								error: "TrainingSandboxBlocked",
+								message: "Учебные счета песочницы нельзя подтверждать как реальную оплату СБП.",
+							});
+						}
 						const now = new Date();
 						const settlement = await settleManualSbpPaymentInTx({
 							tx,

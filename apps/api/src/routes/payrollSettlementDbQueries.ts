@@ -7,6 +7,7 @@ import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
+import { isNotSandboxAppointmentSql } from "../services/finance/trainingSandboxIsolation.js";
 import {
 	appointments,
 	cashBoxes,
@@ -397,6 +398,7 @@ export async function closeSettlementPeriodInDb(
 				and(
 					eq(appointments.organizationId, organizationId),
 					eq(appointments.doctorUserId, doctorId),
+					isNotSandboxAppointmentSql(),
 					gte(appointments.startsAt, fromDate),
 					lte(appointments.startsAt, toDate),
 				),

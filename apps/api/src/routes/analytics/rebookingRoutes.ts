@@ -29,6 +29,10 @@ import {
 	resolvePeriod,
 	resolvePeriodBoundary,
 } from "../reports/reportsShared.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxVisitSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 const rebookingQuerySchema = z
 	.object({
@@ -222,6 +226,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						.where(
 							and(
 								eq(visits.organizationId, orgId),
+								isNotSandboxVisitSql(),
 								or(
 									eq(visits.status, "signed"),
 									sql`${visits.signedAt} is not null`,
@@ -267,6 +272,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 											eq(appointments.organizationId, orgId),
 											inArray(appointments.patientId, patientIds),
 											ne(appointments.status, "cancelled"),
+											isNotSandboxAppointmentSql(),
 										),
 									)
 							: [];

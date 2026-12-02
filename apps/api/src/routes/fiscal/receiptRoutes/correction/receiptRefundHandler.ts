@@ -37,6 +37,7 @@ import { isValidUuid } from "../../../../utils/httpIdempotency.js";
 import { reconcileInvoiceBalanceInDb } from "../../../payments/sberWebhook/paymentStateTransition.js";
 import type { ApplyCashBoxRefundParams, DbClientOrTransaction, PrintResultMetadata } from "../types.js";
 import { resolvePatientCustomerContact } from "./receiptCorrectionValidation.js";
+import { isTrainingSandboxRecordInTx } from "../../../../services/finance/trainingSandboxIsolation.js";
 
 function resolveSafeBoxBalanceKop(box: {
 	balanceKopecks: number | null | undefined;
@@ -381,6 +382,14 @@ export async function handleFiscalRefund(
 
 	// Phase 1: Advisory lock + idempotency + already-refunded guard + pending buffer inside PostgreSQL TX
 	const preflight = await withTenantWriteCtx(orgId, async (tx) => {
+		if (
+			await isTrainingSandboxRecordInTx(tx, orgId, {
+				patientId: data.patientId,
+				paymentId: data.originalPaymentId,
+			})
+		) {
+			return { kind: "sandbox_blocked" as const };
+		}
 		const mutationId = effectiveMutationId;
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':' || ${mutationId}))`,
@@ -504,6 +513,13 @@ export async function handleFiscalRefund(
 			originalPaymentMethod,
 		};
 	});
+
+	if (preflight.kind === "sandbox_blocked") {
+		return reply.status(403).send({
+			error: "TrainingSandboxBlocked",
+			message: "Учебные платежи и пациенты песочницы не подлежат фискальному возврату на ККТ.",
+		});
+	}
 
 	if (preflight.kind === "validation_error") {
 		return reply.status(400).send({

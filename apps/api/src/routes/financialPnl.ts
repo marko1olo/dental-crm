@@ -24,6 +24,14 @@ import { defineTenantQuery } from "../core/routeFactories.js";
 import { requireExecutiveAccess } from "./analytics/executiveAccessGuard.js";
 import { reconcileOrganizationLedgerIntegrityInTx } from "../services/finance/ledgerIntegrityReconciler.js";
 import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxCashOperationSql,
+	isNotSandboxInventoryTransactionSql,
+	isNotSandboxLabOrderSql,
+	isNotSandboxPaymentSql,
+	isNotSandboxTreatmentItemSql,
+} from "../services/finance/trainingSandboxIsolation.js";
+import {
 	clinicTimeZone,
 	currentMonthPeriod,
 } from "../services/reports/managerReports.js";
@@ -176,6 +184,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 						inArray(payments.status, ["paid", "refunded"]),
 						gte(paymentTimestamp, fromDate),
 						lte(paymentTimestamp, toDate),
+						isNotSandboxPaymentSql(),
 						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 					),
 				);
@@ -210,6 +219,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 						and(
 							eq(treatmentItems.organizationId, orgId),
 							inArray(treatmentItems.visitId, periodVisitIds),
+							isNotSandboxTreatmentItemSql(),
 						),
 					);
 			}
@@ -350,6 +360,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					and(
 						eq(cashOperations.organizationId, orgId),
 						eq(cashOperations.operationType, "expense"),
+						isNotSandboxCashOperationSql(),
 						sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
 						sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
 						sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
@@ -385,6 +396,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 						eq(labOrders.organizationId, orgId),
 						ne(labOrders.status, "cancelled"),
 						eq(labOrders.isWarranty, false),
+						isNotSandboxLabOrderSql(),
 						sql`${labOrders.paidFromCashOperationId} IS NULL`,
 						gte(labOrders.createdAt, fromDate),
 						lte(labOrders.createdAt, toDate),
@@ -415,6 +427,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					and(
 						eq(inventoryTransactions.organizationId, orgId),
 						inArray(inventoryTransactions.transactionType, ["usage", "write_off"]),
+						isNotSandboxInventoryTransactionSql(),
 						gte(inventoryTransactions.createdAt, fromDate),
 						lte(inventoryTransactions.createdAt, toDate),
 					),
@@ -466,6 +479,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 						eq(appointments.organizationId, orgId),
 						gte(appointments.startsAt, fromDate),
 						lte(appointments.startsAt, toDate),
+						isNotSandboxAppointmentSql(),
 					),
 				);
 

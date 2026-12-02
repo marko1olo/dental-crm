@@ -29,6 +29,7 @@ import {
 	importPatientsStream,
 	importPricelistStream,
 } from "../../services/import/streamingDataImporter.js";
+import { registerOnboardingV2Routes } from "./onboardingV2Routes.js";
 
 function toJsonFlagsRecord(value: unknown): Record<string, unknown> {
 	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
@@ -136,7 +137,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				mode: typeof org?.clinicMode === "string" && org.clinicMode ? org.clinicMode : "solo_doctor",
 				clinicName: clinic?.name || org?.name || "Стоматологический кабинет",
 				phone: clinic?.phone || "",
-				timezone: clinic?.timezone || "Europe/Moscow",
+				timezone: clinic?.timezone || "Europe/Samara",
 				schedule: org?.clinicSchedule ?? null,
 				defaultVisitMinutes:
 					typeof flags.defaultVisitMinutes === "number" ? flags.defaultVisitMinutes : 30,
@@ -167,9 +168,15 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			}
 			const body = parsed.data;
 
+			const [existingClinic] = await tx
+				.select({ id: clinics.id, timezone: clinics.timezone })
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.limit(1);
+
 			const clinicName = body.profile?.clinicName?.trim() || "Стоматологический кабинет";
 			const phone = body.profile?.phone?.trim() || "";
-			const timezone = body.profile?.timezone?.trim() || "Europe/Moscow";
+			const timezone = body.profile?.timezone?.trim() || existingClinic?.timezone || "Europe/Samara";
 			const mode = body.preset || body.profile?.mode || "solo_doctor";
 			const now = new Date();
 
@@ -227,11 +234,6 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			}
 
 			let clinicId: string;
-			const [existingClinic] = await tx
-				.select({ id: clinics.id })
-				.from(clinics)
-				.where(eq(clinics.organizationId, organizationId))
-				.limit(1);
 
 			if (existingClinic) {
 				clinicId = existingClinic.id;
@@ -456,4 +458,6 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			return result;
 		},
 	});
+
+	await registerOnboardingV2Routes(app);
 }

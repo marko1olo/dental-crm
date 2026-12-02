@@ -13,6 +13,10 @@ import { fiscalReceiptQueue } from "../../../db/schema.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { FiscalQueueRetryWorker } from "../../../services/hardware/queueModules/fiscalQueueWorker.js";
 import {
+	isNotSandboxFiscalQueueSql,
+	isTrainingSandboxRecordInTx,
+} from "../../../services/finance/trainingSandboxIsolation.js";
+import {
 	fiscalQueueIdParamSchema,
 	fiscalQueueQuerySchema,
 	kktDeviceTestConnectionSchema,
@@ -136,7 +140,7 @@ export async function handleFiscalQueueList(
 						"offline_pending",
 					]);
 
-	const conditions = [eq(fiscalReceiptQueue.organizationId, orgId)];
+	const conditions = [eq(fiscalReceiptQueue.organizationId, orgId), isNotSandboxFiscalQueueSql()];
 	if (statusFilter) {
 		conditions.push(statusFilter);
 	}
@@ -172,6 +176,39 @@ export async function handleFiscalQueueRetry(
 		});
 	}
 	const { id } = parsedParams.data;
+
+	const isSandboxItem = await withTenantReadCtx(orgId, async (tx) => {
+		const [row] = await tx
+			.select({
+				visitId: fiscalReceiptQueue.visitId,
+				paymentId: fiscalReceiptQueue.paymentId,
+				payloadJson: fiscalReceiptQueue.payloadJson,
+			})
+			.from(fiscalReceiptQueue)
+			.where(and(eq(fiscalReceiptQueue.organizationId, orgId), eq(fiscalReceiptQueue.id, id)))
+			.limit(1);
+		if (!row) return false;
+		const payloadPatientId =
+			row.payloadJson && typeof row.payloadJson === "object" && "patientId" in row.payloadJson
+				? String(Reflect.get(row.payloadJson, "patientId") ?? "") || null
+				: null;
+		const payloadFlag =
+			row.payloadJson && typeof row.payloadJson === "object" && "isTrainingSandbox" in row.payloadJson
+				? Reflect.get(row.payloadJson, "isTrainingSandbox") === true
+				: false;
+		if (payloadFlag) return true;
+		return isTrainingSandboxRecordInTx(tx, orgId, {
+			visitId: row.visitId,
+			paymentId: row.paymentId,
+			patientId: payloadPatientId,
+		});
+	});
+	if (isSandboxItem) {
+		return reply.status(403).send({
+			error: "TrainingSandboxBlocked",
+			message: "Учебные чеки песочницы не подлежат отправке на ККТ.",
+		});
+	}
 
 	const result = await FiscalQueueRetryWorker.retrySingleReceipt(orgId, id);
 

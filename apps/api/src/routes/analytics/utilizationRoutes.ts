@@ -34,6 +34,10 @@ import {
 	type NoShowHeatmap,
 	calculateNoShowHeatmap,
 } from "./noShowHeatmapCalculator.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxCashOperationSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 export type { DoctorProfitabilityItem, HeatmapCell, NoShowHeatmap };
 export { calculateDoctorProfitability, calculateNoShowHeatmap };
@@ -100,6 +104,7 @@ export async function calculateChairUtilization(
 
 		const apptConditions: SQL[] = [
 			withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate),
+			isNotSandboxAppointmentSql(),
 		];
 		if (branchId && branchId !== "all" && allChairs.length > 0) {
 			apptConditions.push(inArray(appointments.chairId, allChairs.map((c) => c.id)));
@@ -321,6 +326,7 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 							eq(cashOperations.organizationId, orgId),
 							eq(cashOperations.operationType, "expense"),
 							gte(cashOperations.createdAt, startDate),
+							isNotSandboxCashOperationSql(),
 						),
 					);
 				const actualExpenses = sumExpenseCategoryKopecks(expenseRows);

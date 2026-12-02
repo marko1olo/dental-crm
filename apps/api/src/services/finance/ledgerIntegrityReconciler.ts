@@ -13,6 +13,10 @@ import { parseKopecks, sumPaymentFlowBigInt } from "@dental/shared";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
+	isNotSandboxInvoiceSql,
+	isNotSandboxPaymentSql,
+} from "./trainingSandboxIsolation.js";
+import {
 	advanceDepositTaggings,
 	cashBoxes,
 	cashBoxShifts,
@@ -245,6 +249,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					eq(patientInvoices.organizationId, organizationId),
 					ne(patientInvoices.status, "voided"),
 					ne(patientInvoices.status, "cancelled"),
+					isNotSandboxInvoiceSql(),
 				),
 			),
 		tx
@@ -258,6 +263,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				and(
 					eq(payments.organizationId, organizationId),
 					or(eq(payments.status, "paid"), eq(payments.status, "refunded")),
+					isNotSandboxPaymentSql(),
 				),
 			),
 	]);

@@ -34,6 +34,12 @@ import {
 	calculateDoctorProfitability,
 	calculateNoShowHeatmap,
 } from "./utilizationRoutes.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxPatientSql,
+	isNotSandboxPaymentSql,
+	isNotSandboxTreatmentPlanSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 const dashboardQuerySchema = z
 	.object({
@@ -122,7 +128,10 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					})
 					.from(treatmentPlans)
 					.where(
-						withDate(treatmentPlans.organizationId, treatmentPlans.createdAt),
+						and(
+							withDate(treatmentPlans.organizationId, treatmentPlans.createdAt),
+							isNotSandboxTreatmentPlanSql(),
+						),
 					)
 					.groupBy(treatmentPlans.status);
 
@@ -157,7 +166,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const [patientCountRow] = await tx
 				.select({ count: sql<number>`count(*)` })
 				.from(patients)
-				.where(withDate(patients.organizationId, patients.createdAt));
+				.where(and(withDate(patients.organizationId, patients.createdAt), isNotSandboxPatientSql()));
 
 			// [ANL-02] Честный расчет выручки и способов оплат:
 			// 1) Исключение двойного учета 'online' одновременно в cashless и sbp
@@ -192,6 +201,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
 						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
 						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 					),
 				);
@@ -208,6 +218,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
 						incomePaymentPred,
+						isNotSandboxPaymentSql(),
 						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 					),
 				);
@@ -223,6 +234,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
 						incomePaymentPred,
+						isNotSandboxPaymentSql(),
 						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 						startDate
 							? sql`(${patients.createdAt} < ${startDate} or exists (select 1 from appointments a where a.patient_id = ${payments.patientId} and a.organization_id = ${orgId} and a.starts_at < ${startDate}))`
@@ -233,7 +245,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const [apptCountRow] = await tx
 				.select({ count: sql<number>`count(*)` })
 				.from(appointments)
-				.where(withDate(appointments.organizationId, appointments.startsAt));
+				.where(and(withDate(appointments.organizationId, appointments.startsAt), isNotSandboxAppointmentSql()));
 
 			// 5. 3-Tier Treatment Plan Acceptance Rate & Primary Consultation Conversion (SQL GROUP BY без выгрузки всех строк в ОЗУ)
 			const planTierAggRows = await tx
@@ -245,7 +257,10 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				})
 				.from(treatmentPlans)
 				.where(
-					withDate(treatmentPlans.organizationId, treatmentPlans.createdAt),
+					and(
+						withDate(treatmentPlans.organizationId, treatmentPlans.createdAt),
+						isNotSandboxTreatmentPlanSql(),
+					),
 				)
 				.groupBy(treatmentPlans.alternativeTier, treatmentPlans.status);
 
@@ -259,6 +274,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				.where(
 					and(
 						withDate(appointments.organizationId, appointments.startsAt),
+						isNotSandboxAppointmentSql(),
 						sql`(${appointments.reason} ilike '%конс%' or ${appointments.reason} ilike '%первич%' or not exists (select 1 from appointments a2 where a2.patient_id = ${appointments.patientId} and a2.organization_id = ${orgId} and a2.status = 'completed' and a2.starts_at < ${appointments.startsAt}))`,
 					),
 				);

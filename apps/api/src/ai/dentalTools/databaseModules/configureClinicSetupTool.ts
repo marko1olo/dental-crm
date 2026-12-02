@@ -1,17 +1,39 @@
 /**
  * configureClinicSetupTool.ts — Автономная экспресс-настройка клиники под ключ.
- * Мандаты: 8b (<= 120 строк), 8e (2-фазный Guard), 8n (соло-врач), 8x (живой язык).
+ * Поддерживает dryRun-превью, сохранение workspaceFeatureFlags (включая onboardingCompleted)
+ * и реальный часовой пояс клиники.
+ * Мандаты: 8b, 8e, 8n, 8x, 8bm.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import { clinics, organizations } from "../../../db/schema.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
-import { withToolTenantDb } from "./dbTypes.js";
-import { provisionChairs, provisionDoctorsAndShifts, provisionInitialServices, provisionKkm } from "./clinicSetupProvisioner.js";
+import {
+	buildPlannedChairNames,
+	countPlannedShiftDates,
+	provisionChairs,
+	provisionDoctorsAndShifts,
+	provisionInitialServices,
+	provisionKkm,
+} from "./clinicSetupProvisioner.js";
+import { STANDARD_INITIAL_SERVICES } from "./clinicSetupServices.js";
 import { type ConfigureClinicSetupInput, configureClinicSetupSchema } from "./clinicSetupTypes.js";
+import { withToolTenantDb } from "./dbTypes.js";
 
 export * from "./clinicSetupTypes.js";
 export * from "./clinicSetupServices.js";
+
+function toPlainFlagsRecord(raw: unknown): Record<string, unknown> {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return {};
+	}
+	const out: Record<string, unknown> = {};
+	for (const [key, val] of Object.entries(raw)) {
+		out[key] = val;
+	}
+	return out;
+}
 
 function toCanonicalClinicSchedule(schedule: {
 	startHour: number;
@@ -41,6 +63,69 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 	}
 
 	return await withToolTenantDb(context, async (tx) => {
+		const [existingOrg] = await tx
+			.select({
+				id: organizations.id,
+				workspaceFeatureFlags: organizations.workspaceFeatureFlags,
+			})
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+
+		const existingClinics = await tx
+			.select({ id: clinics.id, timezone: clinics.timezone })
+			.from(clinics)
+			.where(eq(clinics.organizationId, orgId))
+			.limit(1);
+
+		const resolvedTimezone = resolveValidIanaTimeZone(
+			parsedArgs.schedule.timezone?.trim() || existingClinics[0]?.timezone || "Europe/Samara",
+		);
+		const existingFlags = toPlainFlagsRecord(existingOrg?.workspaceFeatureFlags);
+		const mergedFlags: Record<string, unknown> = {
+			...existingFlags,
+			schedule: true,
+			emr: true,
+			billing: true,
+			imaging: true,
+			kkm: true,
+			inventory: true,
+			analytics: true,
+		};
+
+		if (parsedArgs.dryRun) {
+			const plannedChairNames = buildPlannedChairNames(parsedArgs.chairsCount, parsedArgs.chairNames);
+			const plannedShiftDates = countPlannedShiftDates({ ...parsedArgs.schedule, timezone: resolvedTimezone });
+			const selectedCodeSet = parsedArgs.selectedServiceCodes?.length
+				? new Set(parsedArgs.selectedServiceCodes)
+				: null;
+			const plannedServicesCount = parsedArgs.activateStandardPricelist
+				? (selectedCodeSet
+					? STANDARD_INITIAL_SERVICES.filter((s) => selectedCodeSet.has(s.code)).length
+					: STANDARD_INITIAL_SERVICES.length)
+				: 0;
+			return {
+				success: true,
+				dryRun: true,
+				clinicName: parsedArgs.clinicName,
+				clinicMode: calculatedMode,
+				timezone: resolvedTimezone,
+				chairsConfigured: plannedChairNames.length,
+				plannedChairNames,
+				doctorsRegistered: parsedArgs.doctors.length,
+				shiftsScheduled: plannedShiftDates.length * parsedArgs.doctors.length,
+				servicesActivated: plannedServicesCount,
+				cashRegisterConfigured: {
+					model: parsedArgs.kkmSettings.model ?? null,
+					serialNumber: parsedArgs.kkmSettings.serialNumber ?? null,
+					active: parsedArgs.kkmSettings.kkmActive,
+					port: parsedArgs.kkmSettings.defaultPort ?? null,
+				},
+				workspaceFeatureFlags: mergedFlags,
+				message: `Предпросмотр настройки клиники '${parsedArgs.clinicName}': ${plannedChairNames.length} кресел, ${parsedArgs.doctors.length} врачей, ${plannedShiftDates.length * parsedArgs.doctors.length} смен на 30 дней, ${plannedServicesCount} услуг (запись в БД не выполнялась).`,
+			};
+		}
+
 		await tx
 			.update(organizations)
 			.set({
@@ -52,55 +137,102 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 				email: parsedArgs.email ?? null,
 				clinicMode: calculatedMode,
 				clinicSchedule: toCanonicalClinicSchedule(parsedArgs.schedule),
-				workspaceFeatureFlags: { schedule: true, emr: true, billing: true, imaging: true, kkm: true, inventory: true, analytics: true },
+				workspaceFeatureFlags: mergedFlags,
 				updatedAt: now,
 			})
 			.where(eq(organizations.id, orgId));
 
 		let targetClinicId: string;
-		const existingClinics = await tx.select().from(clinics).where(eq(clinics.organizationId, orgId)).limit(1);
 		if (existingClinics.length > 0 && existingClinics[0]) {
 			targetClinicId = existingClinics[0].id;
-			await tx.update(clinics).set({ name: parsedArgs.clinicName, address: parsedArgs.legalAddress ?? null, phone: parsedArgs.phone ?? null, timezone: parsedArgs.schedule.timezone }).where(eq(clinics.id, targetClinicId));
+			await tx
+				.update(clinics)
+				.set({
+					name: parsedArgs.clinicName,
+					address: parsedArgs.legalAddress ?? null,
+					phone: parsedArgs.phone ?? null,
+					timezone: resolvedTimezone,
+				})
+				.where(eq(clinics.id, targetClinicId));
 		} else {
-			const [c] = await tx.insert(clinics).values({ organizationId: orgId, name: parsedArgs.clinicName, address: parsedArgs.legalAddress ?? null, phone: parsedArgs.phone ?? null, timezone: parsedArgs.schedule.timezone }).returning({ id: clinics.id });
+			const [c] = await tx
+				.insert(clinics)
+				.values({
+					organizationId: orgId,
+					name: parsedArgs.clinicName,
+					address: parsedArgs.legalAddress ?? null,
+					phone: parsedArgs.phone ?? null,
+					timezone: resolvedTimezone,
+				})
+				.returning({ id: clinics.id });
 			if (!c) {
 				throw new Error("Не удалось инициализировать профиль клиники");
 			}
 			targetClinicId = c.id;
 		}
 
-		const createdChairs = await provisionChairs(tx, orgId, targetClinicId, parsedArgs.chairsCount, parsedArgs.chairNames, parsedArgs.schedule);
-		const { createdDoctors, createdShifts } = await provisionDoctorsAndShifts(tx, orgId, parsedArgs.doctors, parsedArgs.schedule, createdChairs);
+		const createdChairs = await provisionChairs(
+			tx,
+			orgId,
+			targetClinicId,
+			parsedArgs.chairsCount,
+			parsedArgs.chairNames,
+			parsedArgs.schedule,
+		);
+		const { createdDoctors, createdShifts } = await provisionDoctorsAndShifts(
+			tx,
+			orgId,
+			parsedArgs.doctors,
+			{ ...parsedArgs.schedule, timezone: resolvedTimezone },
+			createdChairs,
+		);
 
 		let servicesAddedCount = 0;
 		if (parsedArgs.activateStandardPricelist) {
-			servicesAddedCount = await provisionInitialServices(tx, orgId);
+			servicesAddedCount = await provisionInitialServices(tx, orgId, parsedArgs.selectedServiceCodes);
 		}
 
-		const configuredKkmModel = await provisionKkm(tx, orgId, parsedArgs.kkmSettings, now);
+		const configuredKkm = await provisionKkm(tx, orgId, parsedArgs.kkmSettings, now);
 
 		return {
 			success: true,
+			dryRun: false,
 			clinicName: parsedArgs.clinicName,
 			clinicMode: calculatedMode,
+			timezone: resolvedTimezone,
 			chairsConfigured: createdChairs.length,
 			doctorsRegistered: createdDoctors.length,
+			doctorCredentials: createdDoctors.map((d) => ({
+				id: d.id,
+				fullName: d.fullName,
+				createdNew: d.createdNew,
+				oneTimePinIssued: d.oneTimePin !== null,
+				inviteCreated: d.inviteToken !== null,
+			})),
 			shiftsScheduled: createdShifts.length,
 			servicesActivated: servicesAddedCount,
-			cashRegisterConfigured: { model: configuredKkmModel, active: parsedArgs.kkmSettings?.kkmActive, port: parsedArgs.kkmSettings?.defaultPort },
-			message: `Клиника '${parsedArgs.clinicName}' успешно настроена под ключ: создано ${createdChairs.length} кресел, ${createdDoctors.length} врачей, ${createdShifts.length} смен, ${servicesAddedCount} услуг и подключена касса ${configuredKkmModel}.`,
+			cashRegisterConfigured: {
+				model: configuredKkm.model,
+				serialNumber: configuredKkm.serialNumber,
+				active: configuredKkm.active,
+				port: parsedArgs.kkmSettings.defaultPort ?? null,
+			},
+			message: `Клиника '${parsedArgs.clinicName}' успешно настроена под ключ: ${createdChairs.length} кресел, ${createdDoctors.length} врачей, ${createdShifts.length} смен на 30 дней, ${servicesAddedCount} новых услуг.`,
 		};
 	});
 }
 
 export const configureClinicSetupTool: DentalToolEntry<typeof configureClinicSetupSchema> = {
 	name: "configure_clinic_setup",
-	description: "Автономная настройка клиники под ключ: создание кабинетов и кресел, регистрация врачей, расписание смен, каталог услуг и касса.",
+	description: "Автономная настройка клиники под ключ: создание кабинетов и кресел, регистрация врачей, 30-дневное расписание смен, каталог услуг и касса (поддерживает dryRun).",
 	schema: configureClinicSetupSchema,
 	destructive: true,
 	titleRu: "Автономная настройка клиники под ключ",
 	supportedModes: ["web_browser", "desktop_native"],
-	definition: createOpenAIToolDefinition("configure_clinic_setup", "Автономная экспресс-настройка профиля клиники, кресел, врачей, смен, прайс-листа и кассы.", configureClinicSetupSchema),
+	definition: createOpenAIToolDefinition(
+		"configure_clinic_setup",
+		"Автономная экспресс-настройка профиля клиники, кресел, врачей, смен, прайс-листа и кассы.",
+		configureClinicSetupSchema,
+	),
 	handler: handleConfigureClinicSetup,
 };

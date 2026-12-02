@@ -46,6 +46,14 @@ import {
 	parseClosedPeriodRange,
 	resolveClinicTimeZone,
 } from "./payrollTypesAndQueries.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxInventoryTransactionSql,
+	isNotSandboxLabOrderSql,
+	isNotSandboxPaymentSql,
+	isNotSandboxTreatmentItemSql,
+	isNotSandboxVisitSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 /**
  * */
@@ -111,6 +119,7 @@ export async function fetchDoctorPayrollDataset(params: {
 						eq(treatmentPlans.doctorId, resolvedDocId),
 					),
 					isIncomePaymentRowSql(),
+					isNotSandboxPaymentSql(),
 					gte(payments.paidAt, fromDate),
 					lte(payments.paidAt, toDate),
 				),
@@ -158,6 +167,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					),
 					inArray(payments.status, ["paid", "refunded"]),
 					isPaymentRefundFlowSql(),
+					isNotSandboxPaymentSql(),
 					sql`not (${isPaymentInPlaceRefundedSql()})`,
 					gte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, fromDate),
 					lte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, toDate),
@@ -199,11 +209,13 @@ export async function fetchDoctorPayrollDataset(params: {
 				? and(
 						eq(appointments.organizationId, orgId),
 						eq(appointments.doctorUserId, resolvedDocId),
+						isNotSandboxAppointmentSql(),
 						or(dateFilter, inArray(appointments.id, cashMethodApptIds)),
 					)
 				: and(
 						eq(appointments.organizationId, orgId),
 						eq(appointments.doctorUserId, resolvedDocId),
+						isNotSandboxAppointmentSql(),
 						dateFilter,
 					);
 
@@ -231,7 +243,7 @@ export async function fetchDoctorPayrollDataset(params: {
 			? await dbClient
 				.select({ id: visits.id, appointmentId: visits.appointmentId })
 				.from(visits)
-				.where(and(eq(visits.organizationId, orgId), inArray(visits.appointmentId, apptIds)))
+				.where(and(eq(visits.organizationId, orgId), inArray(visits.appointmentId, apptIds), isNotSandboxVisitSql()))
 			: [];
 
 		const visitIds = clinicVisits.map((v) => v.id);
@@ -257,6 +269,7 @@ export async function fetchDoctorPayrollDataset(params: {
 						eq(payments.organizationId, orgId),
 						inArray(sql`coalesce(${payments.visitId}, ${patientInvoices.visitId})`, visitIds),
 						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
 					),
 				)
 			: [];
@@ -307,7 +320,7 @@ export async function fetchDoctorPayrollDataset(params: {
 						eq(serviceCatalogItems.organizationId, orgId),
 					),
 				)
-				.where(and(eq(treatmentItems.organizationId, orgId), inArray(treatmentItems.visitId, visitIds)))
+				.where(and(eq(treatmentItems.organizationId, orgId), inArray(treatmentItems.visitId, visitIds), isNotSandboxTreatmentItemSql()))
 			: [];
 
 		const pricelistRules = await dbClient
@@ -365,6 +378,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					eq(labOrders.organizationId, orgId),
 					eq(labOrders.doctorId, resolvedDocId),
 					eq(labOrders.isWarranty, false),
+					isNotSandboxLabOrderSql(),
 					inArray(labOrders.status, ["received", "ready", "ready_in_clinic", "fitted", "completed", "installed"]),
 					gte(sql`coalesce(${labOrders.completedAt}, ${labOrders.createdAt})`, fromDate),
 					lte(sql`coalesce(${labOrders.completedAt}, ${labOrders.createdAt})`, toDate),
@@ -471,6 +485,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					and(
 						eq(inventoryTransactions.organizationId, orgId),
 						inArray(inventoryTransactions.visitId, visitIds),
+						isNotSandboxInventoryTransactionSql(),
 						inArray(inventoryTransactions.transactionType, [
 							"auto_deduct",
 							"usage",
@@ -547,7 +562,7 @@ export async function fetchDoctorPayrollDataset(params: {
 			unallocatedLabKop,
 		} = buildPayrollServicesAndAllocateLabOrders({
 			treats,
-			appts,
+			appts: appts.map((a) => ({ ...a, patientId: a.patientId ?? "" })),
 			visitToAppt,
 			totalGrossByVisit,
 			paidKopByVisit,

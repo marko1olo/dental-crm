@@ -1,0 +1,675 @@
+/**
+ * onboardingV2Routes.ts — Маршруты Onboarding v2:
+ * - POST /api/onboarding/v2/ai-preview (READ ONLY dry-run предпросмотр)
+ * - POST /api/onboarding/v2/complete (единая идемпотентная READ WRITE транзакция, только выбранные услуги в *Kopecks BIGINT)
+ * - GET  /api/onboarding/v2/checklist (динамический чеклист запуска с учётом solo_doctor)
+ * - POST / DELETE /api/onboarding/v2/training-sandbox (жизненный цикл песочницы)
+ * - GET  / PATCH  /api/onboarding/v2/my-progress (прогресс сотрудника в user_onboarding_progress)
+ */
+
+import { randomInt, randomUUID } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { and, asc, eq, sql } from "drizzle-orm";
+import {
+	onboardingV2AiPreviewBodySchema,
+	onboardingV2CompleteBodySchema,
+	onboardingV2MyProgressPatchSchema,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import {
+	buildPlannedChairNames,
+	countPlannedShiftDates,
+	provisionChairs,
+	provisionInitialServices,
+	provisionKkm,
+} from "../../ai/dentalTools/databaseModules/clinicSetupProvisioner.js";
+import { STANDARD_INITIAL_SERVICES } from "../../ai/dentalTools/databaseModules/clinicSetupServices.js";
+import {
+	auditEvents,
+	cashBoxes,
+	chairs,
+	clinics,
+	organizations,
+	patients,
+	serviceCatalogItems,
+	userInvitations,
+	userOnboardingProgress,
+	users,
+} from "../../db/schema.js";
+import { hashCredential } from "../../utils/cryptoHelper.js";
+import {
+	ensureTrainingSandboxInTx,
+	purgeTrainingSandboxInTx,
+} from "./trainingSandboxService.js";
+
+function toFlagsRecord(value: unknown): Record<string, unknown> {
+	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+		const record: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(value)) {
+			record[k] = v;
+		}
+		return record;
+	}
+	return {};
+}
+
+const V2_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const V2_READ_AUTH = {
+	...V2_AUTH,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
+const V2_ADMIN_READ_PERMISSION = {
+	anyOf: ["settings.read", "clinical.read"],
+} as const;
+
+const V2_ADMIN_WRITE_PERMISSION = {
+	anyOf: ["settings.write", "clinical.write"],
+} as const;
+
+const V2_STAFF_ANY_PERMISSION = {
+	anyOf: ["patients.read", "settings.read"],
+} as const;
+
+export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<void> {
+	/**
+	 * POST /api/onboarding/v2/ai-preview
+	 * Runs inside BEGIN READ ONLY — zero writes to PostgreSQL.
+	 */
+	defineTenantQuery(app, {
+		method: "POST",
+		path: "/api/onboarding/v2/ai-preview",
+		permission: V2_ADMIN_READ_PERMISSION,
+		authOptions: V2_READ_AUTH,
+		handler: async ({ organizationId, tx, request, reply }) => {
+			const parsed = onboardingV2AiPreviewBodySchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры предпросмотра настройки клиники.",
+					issues: parsed.error.issues,
+				});
+			}
+			const body = parsed.data;
+			const [clinic] = await tx
+				.select({ name: clinics.name, timezone: clinics.timezone })
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.limit(1);
+
+			const resolvedTimezone = resolveValidIanaTimeZone(
+				body.timezone?.trim() || clinic?.timezone || "Europe/Samara",
+			);
+			const explicitChairs = body.chairs?.map((c) => c.name) ?? [];
+			const effectiveChairCount = Math.max(1, body.chairs?.length ?? body.chairsCount);
+			const plannedChairNames = buildPlannedChairNames(effectiveChairCount, explicitChairs);
+			const plannedShiftDates = countPlannedShiftDates({
+				startHour: body.workStartHour,
+				endHour: body.workEndHour,
+				workDays: [1, 2, 3, 4, 5, 6],
+				timezone: resolvedTimezone,
+			});
+
+			const selectedSet = body.selectedServiceCodes?.length
+				? new Set(body.selectedServiceCodes)
+				: null;
+			const previewServices = (
+				selectedSet
+					? STANDARD_INITIAL_SERVICES.filter((s) => selectedSet.has(s.code))
+					: STANDARD_INITIAL_SERVICES
+			).map((s) => ({
+				code: s.code,
+				title: s.title,
+				category: s.category,
+				specialty: s.specialty,
+				basePriceKopecks: s.priceKopecks,
+				durationMinutes: s.durationMinutes,
+			}));
+
+			const doctorsCount = body.doctors?.length ?? 1;
+			return {
+				dryRun: true,
+				clinicName: body.clinicName ?? clinic?.name ?? "Стоматологический кабинет",
+				timezone: resolvedTimezone,
+				chairsCount: plannedChairNames.length,
+				chairs: plannedChairNames,
+				doctorsCount,
+				shifts30DaysCount: plannedShiftDates.length * doctorsCount,
+				servicesCount: previewServices.length,
+				services: previewServices,
+			};
+		},
+	});
+
+	/**
+	 * POST /api/onboarding/v2/complete
+	 * Single atomic READ WRITE TX under Idempotency-Key.
+	 * Persists STRICTLY selected services in *Kopecks BIGINT.
+	 */
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/onboarding/v2/complete",
+		permission: V2_ADMIN_WRITE_PERMISSION,
+		authOptions: V2_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId, tx, request, reply }) => {
+			const parsed = onboardingV2CompleteBodySchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные данные завершения онбординга клиники.",
+					issues: parsed.error.issues,
+				});
+			}
+			const body = parsed.data;
+			const now = new Date();
+
+			const [org] = await tx
+				.select()
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.orderBy(asc(organizations.id))
+				.for("update")
+				.limit(1);
+
+			const [existingClinic] = await tx
+				.select()
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.limit(1);
+
+			const resolvedTimezone = resolveValidIanaTimeZone(
+				body.profile.timezone?.trim() || existingClinic?.timezone || "Europe/Samara",
+			);
+
+			const resolvedMode =
+				body.mode === "solo_doctor"
+					? "solo_doctor"
+					: body.mode === "clinic" && body.chairs.length > 4
+						? "network_clinic"
+						: "small_clinic";
+			const isSolo = resolvedMode === "solo_doctor";
+
+			const existingFlags = toFlagsRecord(org?.workspaceFeatureFlags);
+			const updatedFlags: Record<string, unknown> = {
+				...existingFlags,
+				onboardingCompleted: true,
+				workspacePreset: resolvedMode,
+				hasMultipleChairs: body.chairs.length > 1,
+				hasAssistants: !isSolo,
+				hasDentalLab: !isSolo,
+				hasPayrollModule: !isSolo,
+				hasMarketingModule: !isSolo,
+				hasAnalyticsModule: !isSolo,
+				hasInventoryModule: true,
+			};
+
+			await tx
+				.update(organizations)
+				.set({
+					name: body.profile.name,
+					inn: body.profile.inn ?? org?.inn ?? null,
+					kpp: body.profile.kpp ?? org?.kpp ?? null,
+					ogrn: body.profile.ogrn ?? org?.ogrn ?? null,
+					legalAddress: body.profile.address ?? org?.legalAddress ?? null,
+					clinicMode: resolvedMode,
+					workspaceFeatureFlags: updatedFlags,
+					updatedAt: now,
+				})
+				.where(eq(organizations.id, organizationId));
+
+			let clinicId: string;
+			if (existingClinic) {
+				clinicId = existingClinic.id;
+				await tx
+					.update(clinics)
+					.set({
+						name: body.profile.name,
+						address: body.profile.address ?? existingClinic.address ?? null,
+						phone: body.profile.phone ?? existingClinic.phone ?? null,
+						timezone: resolvedTimezone,
+						portalAccentHex: body.branding?.accentColor ?? existingClinic.portalAccentHex ?? null,
+						brandLogoUrl: body.branding?.logoUrl ?? existingClinic.brandLogoUrl ?? null,
+					})
+					.where(eq(clinics.id, clinicId));
+			} else {
+				const [inserted] = await tx
+					.insert(clinics)
+					.values({
+						organizationId,
+						name: body.profile.name,
+						address: body.profile.address ?? null,
+						phone: body.profile.phone ?? null,
+						timezone: resolvedTimezone,
+						portalAccentHex: body.branding?.accentColor ?? null,
+						brandLogoUrl: body.branding?.logoUrl ?? null,
+					})
+					.returning({ id: clinics.id });
+				if (!inserted) {
+					throw new Error("Не удалось создать карточку клиники");
+				}
+				clinicId = inserted.id;
+			}
+
+			const chairInputs = body.chairs.length > 0 ? body.chairs : [{ name: "Кабинет 1" }];
+			const provisionedChairs = await provisionChairs(
+				tx,
+				organizationId,
+				clinicId,
+				chairInputs.length,
+				chairInputs.map((c) => c.name),
+			);
+
+			let servicesCreatedCount = 0;
+			if (body.selectedServices && body.selectedServices.length > 0) {
+				const existingItems = await tx
+					.select({ code: serviceCatalogItems.code })
+					.from(serviceCatalogItems)
+					.where(eq(serviceCatalogItems.organizationId, organizationId));
+				const existingCodeSet = new Set(existingItems.map((row) => row.code));
+
+				for (const svc of body.selectedServices) {
+					if (existingCodeSet.has(svc.code)) continue;
+					await tx.insert(serviceCatalogItems).values({
+						organizationId,
+						code: svc.code,
+						title: svc.title,
+						category: svc.category,
+						specialty: svc.specialty,
+						basePriceKopecks: svc.basePriceKopecks,
+						priceKopecks: svc.basePriceKopecks,
+						salaryPriceKopecks: svc.salaryPriceKopecks ?? null,
+						durationMinutes: svc.durationMinutes,
+						order804nCode: svc.code,
+						taxDeductible: true,
+						isActive: true,
+					});
+					existingCodeSet.add(svc.code);
+					servicesCreatedCount++;
+				}
+			} else if (body.selectedServiceCodes && body.selectedServiceCodes.length > 0) {
+				servicesCreatedCount = await provisionInitialServices(
+					tx,
+					organizationId,
+					body.selectedServiceCodes,
+				);
+			}
+
+			let staffCreatedCount = 0;
+			if (body.staff.length > 0) {
+				const existingStaff = await tx
+					.select({ id: users.id, fullName: users.fullName, email: users.email })
+					.from(users)
+					.where(eq(users.organizationId, organizationId));
+				const staffByName = new Set(existingStaff.map((u) => u.fullName.trim().toLowerCase()));
+				const staffByEmail = new Set(
+					existingStaff.map((u) => u.email?.trim().toLowerCase()).filter(Boolean),
+				);
+				const inviteExpiry = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+				for (const member of body.staff) {
+					const normName = member.fullName.trim().toLowerCase();
+					const normEmail = member.email?.trim().toLowerCase();
+					if (staffByName.has(normName) || (normEmail && staffByEmail.has(normEmail))) {
+						continue;
+					}
+					const oneTimePin = String(randomInt(1000, 10000));
+					const pinCodeHash = await hashCredential(oneTimePin);
+					await tx.insert(users).values({
+						organizationId,
+						fullName: member.fullName.trim(),
+						role: member.role,
+						phone: member.phone ?? null,
+						email: normEmail ?? null,
+						pinCodeHash,
+						isActive: true,
+					});
+					staffByName.add(normName);
+					if (normEmail) {
+						staffByEmail.add(normEmail);
+						await tx.insert(userInvitations).values({
+							organizationId,
+							email: normEmail,
+							role: member.role,
+							inviteToken: randomUUID(),
+							expiresAt: inviteExpiry,
+							status: "pending",
+						});
+					}
+					staffCreatedCount++;
+				}
+			}
+
+			if (body.kkm) {
+				await provisionKkm(
+					tx,
+					organizationId,
+					{
+						kkmActive: body.kkm.kkmActive,
+						...(body.kkm.model !== undefined ? { model: body.kkm.model } : {}),
+						...(body.kkm.serialNumber !== undefined ? { serialNumber: body.kkm.serialNumber } : {}),
+					},
+					now,
+				);
+			}
+
+			await tx.insert(auditEvents).values({
+				organizationId,
+				entityType: "clinic_profile",
+				entityId: organizationId,
+				action: "onboarding.v2.completed",
+				reason: `Онбординг v2 завершён: «${body.profile.name}», кресел: ${provisionedChairs.length}, услуг: ${servicesCreatedCount}.`,
+			});
+
+			return {
+				success: true,
+				clinicId,
+				mode: resolvedMode,
+				timezone: resolvedTimezone,
+				chairsCount: provisionedChairs.length,
+				servicesCreatedCount,
+				staffCreatedCount,
+				onboardingCompleted: true,
+			};
+		},
+	});
+
+	/**
+	 * GET /api/onboarding/v2/checklist
+	 */
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/onboarding/v2/checklist",
+		permission: V2_STAFF_ANY_PERMISSION,
+		authOptions: V2_READ_AUTH,
+		handler: async ({ organizationId, tx }) => {
+			const [org] = await tx
+				.select()
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+			const [clinic] = await tx
+				.select()
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.limit(1);
+			const [chairsAgg] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(chairs)
+				.where(eq(chairs.organizationId, organizationId));
+			const [servicesAgg] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(serviceCatalogItems)
+				.where(eq(serviceCatalogItems.organizationId, organizationId));
+			const [staffAgg] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(users)
+				.where(and(eq(users.organizationId, organizationId), eq(users.isActive, true)));
+			const [livePatientsAgg] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(patients)
+				.where(and(eq(patients.organizationId, organizationId), eq(patients.isTrainingSandbox, false)));
+			const [kkmRow] = await tx
+				.select({ kkmActive: cashBoxes.kkmActive })
+				.from(cashBoxes)
+				.where(and(eq(cashBoxes.organizationId, organizationId), eq(cashBoxes.type, "main")))
+				.limit(1);
+
+			const flags = toFlagsRecord(org?.workspaceFeatureFlags);
+			const clinicMode =
+				org?.clinicMode === "solo_doctor" || org?.clinicMode === "one_chair"
+					? "solo_doctor"
+					: org?.clinicMode === "network_clinic"
+						? "clinic"
+						: "small_clinic";
+			const isSolo = clinicMode === "solo_doctor";
+
+			const items = [
+				{
+					key: "clinic_profile",
+					title: "Реквизиты и часовой пояс клиники",
+					completed: Boolean(clinic?.name && clinic.timezone),
+					href: "/settings/clinic",
+					required: true,
+				},
+				{
+					key: "chairs_schedule",
+					title: isSolo ? "График работы кабинета" : "Кабинеты, кресла и график",
+					completed: Number(chairsAgg?.count ?? 0) > 0,
+					href: "/settings/chairs",
+					required: true,
+				},
+				{
+					key: "pricelist",
+					title: "Базовый прейскурант услуг",
+					completed: Number(servicesAgg?.count ?? 0) > 0,
+					href: "/settings/pricelist",
+					required: true,
+				},
+				...(!isSolo
+					? [
+							{
+								key: "team_invites",
+								title: "Команда клиники и роли доступа",
+								completed: Number(staffAgg?.count ?? 0) > 1,
+								href: "/settings/staff",
+								required: false,
+							},
+						]
+					: []),
+				{
+					key: "first_patient",
+					title: "Первый реальный пациент в картотеке",
+					completed: Number(livePatientsAgg?.count ?? 0) > 0,
+					href: "/patients",
+					required: false,
+				},
+				{
+					key: "cashbox_kkm",
+					title: "Подключение кассы и приёма оплат",
+					completed: Boolean(kkmRow?.kkmActive),
+					href: "/settings/cashbox",
+					required: false,
+				},
+			];
+
+			const completedCount = items.filter((item) => item.completed).length;
+			const completionPercent = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
+
+			return {
+				clinicId: clinic?.id ?? null,
+				onboardingCompleted: Boolean(flags.onboardingCompleted),
+				clinicMode,
+				completionPercent,
+				items,
+			};
+		},
+	});
+
+	/**
+	 * POST /api/onboarding/v2/training-sandbox
+	 */
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/onboarding/v2/training-sandbox",
+		permission: V2_STAFF_ANY_PERMISSION,
+		authOptions: V2_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId, principal, tx }) => {
+			return await ensureTrainingSandboxInTx(tx, organizationId, principal.userId ?? null);
+		},
+	});
+
+	/**
+	 * DELETE /api/onboarding/v2/training-sandbox
+	 */
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/onboarding/v2/training-sandbox",
+		permission: V2_STAFF_ANY_PERMISSION,
+		authOptions: V2_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId, principal, tx }) => {
+			return await purgeTrainingSandboxInTx(tx, organizationId, principal.userId ?? null);
+		},
+	});
+
+	/**
+	 * GET /api/onboarding/v2/my-progress
+	 */
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/onboarding/v2/my-progress",
+		permission: V2_STAFF_ANY_PERMISSION,
+		authOptions: V2_READ_AUTH,
+		handler: async ({ organizationId, principal, tx }) => {
+			if (!principal.userId) {
+				return {
+					roleTrackId: principal.role ?? "owner",
+					status: "not_started" as const,
+					completedStepsJson: [],
+					checklistDismissedKeys: [],
+					trainingSandboxPatientId: null,
+					trainingSandboxExpiresAt: null,
+					startedAt: null,
+					completedAt: null,
+				};
+			}
+
+			const [progress] = await tx
+				.select()
+				.from(userOnboardingProgress)
+				.where(
+					and(
+						eq(userOnboardingProgress.organizationId, organizationId),
+						eq(userOnboardingProgress.userId, principal.userId),
+					),
+				)
+				.limit(1);
+
+			if (!progress) {
+				return {
+					roleTrackId: principal.role ?? "owner",
+					status: "not_started" as const,
+					completedStepsJson: [],
+					checklistDismissedKeys: [],
+					trainingSandboxPatientId: null,
+					trainingSandboxExpiresAt: null,
+					startedAt: null,
+					completedAt: null,
+				};
+			}
+
+			return {
+				roleTrackId: progress.roleTrackId,
+				status: progress.status,
+				completedStepsJson: progress.completedStepsJson ?? [],
+				checklistDismissedKeys: progress.checklistDismissedKeys ?? [],
+				trainingSandboxPatientId: progress.trainingSandboxPatientId ?? null,
+				trainingSandboxExpiresAt: progress.trainingSandboxExpiresAt
+					? progress.trainingSandboxExpiresAt.toISOString()
+					: null,
+				startedAt: progress.startedAt ? progress.startedAt.toISOString() : null,
+				completedAt: progress.completedAt ? progress.completedAt.toISOString() : null,
+			};
+		},
+	});
+
+	/**
+	 * PATCH /api/onboarding/v2/my-progress
+	 */
+	defineTenantMutation(app, {
+		method: "PATCH",
+		path: "/api/onboarding/v2/my-progress",
+		permission: V2_STAFF_ANY_PERMISSION,
+		authOptions: V2_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ organizationId, principal, tx, request, reply }) => {
+			if (!principal.userId) {
+				return reply.code(401).send({
+					error: "StaffContextRequired",
+					message: "Для сохранения личного прогресса обучения требуется сессия сотрудника.",
+				});
+			}
+
+			const parsed = onboardingV2MyProgressPatchSchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные данные прогресса обучения сотрудника.",
+					issues: parsed.error.issues,
+				});
+			}
+			const body = parsed.data;
+			const now = new Date();
+
+			const [existing] = await tx
+				.select()
+				.from(userOnboardingProgress)
+				.where(
+					and(
+						eq(userOnboardingProgress.organizationId, organizationId),
+						eq(userOnboardingProgress.userId, principal.userId),
+					),
+				)
+				.limit(1);
+
+			const nextRoleTrack = body.roleTrackId ?? existing?.roleTrackId ?? principal.role ?? "owner";
+			const nextStatus = body.status ?? existing?.status ?? "in_progress";
+			const nextCompletedSteps = body.completedStepsJson ?? existing?.completedStepsJson ?? [];
+			const nextDismissedKeys =
+				body.checklistDismissedKeys ?? existing?.checklistDismissedKeys ?? [];
+			const nextStartedAt = existing?.startedAt ?? now;
+			const nextCompletedAt =
+				nextStatus === "completed" ? (existing?.completedAt ?? now) : existing?.completedAt ?? null;
+
+			const [saved] = await tx
+				.insert(userOnboardingProgress)
+				.values({
+					organizationId,
+					userId: principal.userId,
+					roleTrackId: nextRoleTrack,
+					status: nextStatus,
+					completedStepsJson: nextCompletedSteps,
+					checklistDismissedKeys: nextDismissedKeys,
+					startedAt: nextStartedAt,
+					completedAt: nextCompletedAt,
+					updatedAt: now,
+				})
+				.onConflictDoUpdate({
+					target: [userOnboardingProgress.organizationId, userOnboardingProgress.userId],
+					set: {
+						roleTrackId: nextRoleTrack,
+						status: nextStatus,
+						completedStepsJson: nextCompletedSteps,
+						checklistDismissedKeys: nextDismissedKeys,
+						startedAt: nextStartedAt,
+						completedAt: nextCompletedAt,
+						updatedAt: now,
+					},
+				})
+				.returning();
+
+			return {
+				roleTrackId: saved?.roleTrackId ?? nextRoleTrack,
+				status: saved?.status ?? nextStatus,
+				completedStepsJson: saved?.completedStepsJson ?? nextCompletedSteps,
+				checklistDismissedKeys: saved?.checklistDismissedKeys ?? nextDismissedKeys,
+				trainingSandboxPatientId: saved?.trainingSandboxPatientId ?? null,
+				trainingSandboxExpiresAt: saved?.trainingSandboxExpiresAt
+					? saved.trainingSandboxExpiresAt.toISOString()
+					: null,
+				startedAt: saved?.startedAt ? saved.startedAt.toISOString() : null,
+				completedAt: saved?.completedAt ? saved.completedAt.toISOString() : null,
+			};
+		},
+	});
+}

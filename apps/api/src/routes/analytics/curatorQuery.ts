@@ -8,6 +8,10 @@ import { installmentContracts, patients, payments, treatmentPlans, users } from 
 import { calculateCuratorMetrics, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { buildCuratorQueueItem } from "./curatorQueueBuilder.js";
 import type { CuratorStaffUser } from "./curatorTypes.js";
+import {
+	isNotSandboxPatientSql,
+	isNotSandboxPaymentSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 export async function fetchCuratorAnalyticsPayload(
 	orgId: string,
@@ -43,7 +47,7 @@ export async function fetchCuratorAnalyticsPayload(
 				})
 				.from(treatmentPlans)
 				.innerJoin(patients, and(eq(treatmentPlans.patientId, patients.id), eq(patients.organizationId, orgId)))
-				.where(eq(treatmentPlans.organizationId, orgId))
+				.where(and(eq(treatmentPlans.organizationId, orgId), isNotSandboxPatientSql()))
 				.orderBy(desc(treatmentPlans.createdAt))
 				.limit(scanLimit);
 
@@ -60,6 +64,7 @@ export async function fetchCuratorAnalyticsPayload(
 					and(
 						eq(payments.organizationId, orgId),
 						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
 						sql`${payments.documentId} is not null`,
 					),
 				)

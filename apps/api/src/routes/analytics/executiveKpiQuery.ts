@@ -45,6 +45,15 @@ import {
 	resolveExecutiveDateRange,
 	resolveExecutiveRevenuePlanKopecks,
 } from "./executiveKpiDateUtils.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxCashOperationSql,
+	isNotSandboxInventoryTransactionSql,
+	isNotSandboxLabOrderSql,
+	isNotSandboxPatientSql,
+	isNotSandboxPaymentSql,
+	isNotSandboxTreatmentPlanSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 export {
 	CASH_EXPENSE_REASON_CODES,
@@ -91,6 +100,7 @@ export async function queryExecutiveKpiAndFunnel(
 					eq(appointments.organizationId, orgId),
 					gte(appointments.startsAt, startDate),
 					lte(appointments.startsAt, range.endDate),
+					isNotSandboxAppointmentSql(),
 				),
 			);
 
@@ -130,6 +140,7 @@ export async function queryExecutiveKpiAndFunnel(
 					eq(patients.organizationId, orgId),
 					gte(patients.createdAt, startDate),
 					lte(patients.createdAt, range.endDate),
+					isNotSandboxPatientSql(),
 				),
 			);
 
@@ -177,6 +188,7 @@ export async function queryExecutiveKpiAndFunnel(
 					eq(treatmentPlans.organizationId, orgId),
 					gte(treatmentPlans.createdAt, startDate),
 					lte(treatmentPlans.createdAt, range.endDate),
+					isNotSandboxTreatmentPlanSql(),
 				),
 			)
 			.groupBy(treatmentPlans.status);
@@ -222,6 +234,7 @@ export async function queryExecutiveKpiAndFunnel(
 					gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate),
 					lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, range.endDate),
 					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			);
@@ -253,6 +266,7 @@ export async function queryExecutiveKpiAndFunnel(
 					gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate),
 					lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, range.endDate),
 					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			);
@@ -294,6 +308,7 @@ export async function queryExecutiveKpiAndFunnel(
 					eq(cashOperations.operationType, "expense"),
 					gte(cashOperations.createdAt, startDate),
 					lte(cashOperations.createdAt, range.endDate),
+					isNotSandboxCashOperationSql(),
 				),
 			)
 			.groupBy(cashOperations.reasonCode);
@@ -340,6 +355,7 @@ export async function queryExecutiveKpiAndFunnel(
 					eq(labOrders.isWarranty, false),
 					gte(labOrders.createdAt, startDate),
 					lte(labOrders.createdAt, range.endDate),
+					isNotSandboxLabOrderSql(),
 				),
 			);
 
@@ -357,6 +373,7 @@ export async function queryExecutiveKpiAndFunnel(
 					inArray(inventoryTransactions.transactionType, ["usage", "write_off"]),
 					gte(inventoryTransactions.createdAt, startDate),
 					lte(inventoryTransactions.createdAt, range.endDate),
+					isNotSandboxInventoryTransactionSql(),
 				),
 			);
 
@@ -442,6 +459,7 @@ export async function queryExecutiveKpiAndFunnel(
 				and(
 					eq(payments.organizationId, orgId),
 					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			);
@@ -466,6 +484,7 @@ export async function queryExecutiveKpiAndFunnel(
 					gte(patients.createdAt, startDate),
 					lte(patients.createdAt, range.endDate),
 					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			);
@@ -484,6 +503,7 @@ export async function queryExecutiveKpiAndFunnel(
 					lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, range.endDate),
 					lt(patients.createdAt, startDate),
 					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			);

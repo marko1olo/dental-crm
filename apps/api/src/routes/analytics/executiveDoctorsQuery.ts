@@ -21,6 +21,11 @@ import {
 	users,
 	visits,
 } from "../../db/schema.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxPaymentSql,
+	isNotSandboxTreatmentItemSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 export interface ExecutiveDepartmentsAndDoctorsResult {
 	readonly departments: ExecutiveDepartmentItem[];
@@ -76,6 +81,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 					ne(treatmentItems.status, "cancelled"),
 					gte(itemEffectiveDate, startDate),
 					lte(itemEffectiveDate, effectiveEndDate),
+					isNotSandboxTreatmentItemSql(),
 				),
 			)
 			.groupBy(serviceCatalogItems.category, serviceCatalogItems.specialty);
@@ -142,6 +148,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				eq(appointments.organizationId, orgId),
 				gte(appointments.startsAt, startDate),
 				lte(appointments.startsAt, effectiveEndDate),
+				isNotSandboxAppointmentSql(),
 			),
 		)
 		.groupBy(users.role, users.specialties);
@@ -229,6 +236,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				eq(appointments.organizationId, orgId),
 				gte(appointments.startsAt, startDate),
 				lte(appointments.startsAt, effectiveEndDate),
+				isNotSandboxAppointmentSql(),
 			),
 		);
 
@@ -271,6 +279,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				inArray(payments.status, ["paid", "refunded"]),
 				gte(paymentTimestamp, startDate),
 				lte(paymentTimestamp, effectiveEndDate),
+				isNotSandboxPaymentSql(),
 				sql`${appointments.doctorUserId} is not null`,
 				sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 			),
@@ -291,6 +300,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				eq(appointments.organizationId, orgId),
 				gte(appointments.startsAt, startDate),
 				lte(appointments.startsAt, effectiveEndDate),
+				isNotSandboxAppointmentSql(),
 			),
 		)
 		.groupBy(appointments.doctorUserId)
@@ -379,6 +389,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				ne(treatmentItems.status, "cancelled"),
 				gte(itemEffectiveDate, startDate),
 				lte(itemEffectiveDate, effectiveEndDate),
+				isNotSandboxTreatmentItemSql(),
 			),
 		)
 		.groupBy(treatmentItems.serviceId, treatmentItems.title, serviceCatalogItems.category)

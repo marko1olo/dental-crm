@@ -2,6 +2,7 @@ import { and, eq, gte, sql, type Column } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { appointments } from "../../db/schema.js";
 import { inClinicZone } from "../../services/reports/managerReports.js";
+import { isNotSandboxAppointmentSql } from "../../services/finance/trainingSandboxIsolation.js";
 
 export interface HeatmapCell {
 	dayOfWeek: number;
@@ -54,6 +55,7 @@ export async function calculateNoShowHeatmap(
 			.where(
 				and(
 					withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate),
+					isNotSandboxAppointmentSql(),
 					sql`${appointments.status} in ('cancelled', 'no_show')`,
 				),
 			)

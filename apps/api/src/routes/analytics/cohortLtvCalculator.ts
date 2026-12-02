@@ -12,6 +12,10 @@ import {
 	postgresKnowsTimeZone,
 } from "../../services/reports/managerReports.js";
 import { RU_MONTHS } from "./types.js";
+import {
+	isNotSandboxPatientSql,
+	isNotSandboxPaymentSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 export interface CohortLtvItem {
 	cohort: string;
@@ -52,6 +56,7 @@ export async function calculateCohortLtv(
 					and(
 						eq(patients.organizationId, orgId),
 						gte(patients.createdAt, ltvStartDate),
+						isNotSandboxPatientSql(),
 					),
 				)
 				.groupBy(cohortMonthBucket)
@@ -70,6 +75,7 @@ export async function calculateCohortLtv(
 						eq(payments.patientId, patients.id),
 						eq(payments.organizationId, orgId),
 						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
 						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 					),
 				)
@@ -77,6 +83,7 @@ export async function calculateCohortLtv(
 					and(
 						eq(patients.organizationId, orgId),
 						gte(patients.createdAt, ltvStartDate),
+						isNotSandboxPatientSql(),
 					),
 				)
 				.groupBy(cohortMonthBucket, monthOffsetExpr),

@@ -980,12 +980,13 @@ flowchart LR
 
 #### Волна `S2` — Онбординг 2.0, AI-Setup v2, ИНН-Автоподбор, 12 Ролевых Туров и «Учебная карточка»
 
-- **Пакет `S2-A` (Backend Onboarding v2 + AI Provisioner v2 + Safe Training Sandbox):**
-  - **Поправить:**
-    - `apps/api/src/ai/dentalTools/databaseModules/configureClinicSetupTool.ts` и `clinicSetupProvisioner.ts` (закрытие `GAP-02`: режим `dryRun: true` для превью, бережный merge `workspaceFeatureFlags` с `onboardingCompleted: true`, запись `priceKopecks`/`basePriceKopecks`/`salaryPriceKopecks`, идемпотентный upsert кресел/врачей/30-дневных смен, генерация инвайтов/PIN, 0 фейковых `ATOL-...`).
-    - `apps/api/src/routes/onboarding/index.ts` → добавить `POST /api/onboarding/v2/complete`, `GET /api/onboarding/v2/checklist`, `POST /api/onboarding/v2/ai-preview`, `POST/DELETE /api/onboarding/v2/training-sandbox`, `GET/PATCH /api/onboarding/v2/my-progress`.
-    - Добавить фильтр `eq(table.isTrainingSandbox, false)` в финансовые отчёты, P&L, расчёт ЗП, фискальную очередь ККТ, ЕГИСЗ/МДЛП и коммуникационные рассылки!
-  - **Приёмка:** живые PG18 тесты: (1) `configureClinicSetupTool` не затирает `onboardingCompleted` и пишет честные `*Kopecks`; (2) `POST /api/onboarding/v2/complete` сохраняет ровно выбранные услуги; (3) учебный счёт не попадает в P&L, ЗП и ККТ, а `DELETE /training-sandbox` чисто сносит все учебные записи.
+- **Пакет `S2-A` (Backend Onboarding v2 + AI Provisioner v2 + Safe Training Sandbox) — ✅ DONE (`03.12.2026`):**
+  - **Сделано:**
+    - `packages/shared/src/settings/{onboardingContracts,index}.ts` — `.strict()` Zod-схемы Onboarding v2 и 12 ролевых треков в `*Kopecks`.
+    - `apps/api/src/ai/dentalTools/databaseModules/{configureClinicSetupTool,clinicSetupProvisioner,clinicSetupServices,clinicSetupTypes}.ts` (`dryRun`, merge `workspaceFeatureFlags`, `priceKopecks`/`salaryPriceKopecks`, кресла/врачи/30-дневные смены, `pinCodeHash` + `userInvitations`, `kkmSerialNumber: null`).
+    - `apps/api/src/routes/onboarding/{index,onboardingV2Routes,trainingSandboxService}.ts` → `/api/onboarding/v2/{complete,checklist,ai-preview,training-sandbox,my-progress}` на `routeFactories` + уважение `clinic.timezone || "Europe/Samara"`.
+    - `apps/api/src/services/finance/trainingSandboxIsolation.ts` + фильтр `isTrainingSandbox = false` в `financialPnl`, `ledgerIntegrityReconciler`, `analytics/*`, `payrollDatasetQuery`/`payrollSettlementDbQueries` и `fiscal/receiptRoutes/*` (`403 TrainingSandboxBlocked`). *(Хвосты в бывших стоп-зонах пиров: `managerReports`, `todaySummaryQuery`, `fiscalQueueWorker`, `egisz`, `mdlp`, `commerceMl`, `cloud-relay` — дофильтровать после `B7/B8`.)*
+  - **Приёмка:** живой PG18 `waveS2aOnboardingProvisionerAndSandbox.test.ts` (`3/3 PASS`) + 6 регресс-сьютов (`38/38 PASS`), `shared` build = `0`, `S2-A api tsc` `1→0`, `check:route-factories = 0`, `check:doors = 0`.
 
 - **Пакет `S2-B` (Frontend `ClinicLaunchWizard` + 12 Role Tours + Sandbox Banner):**
   - **Создать:**

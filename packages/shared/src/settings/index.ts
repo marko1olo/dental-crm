@@ -10,3 +10,5 @@ export { hardwareLanSettings } from "./domains/hardwareLan.js";
 export { integrationsChannelsSettings } from "./domains/integrationsChannels.js";
 export { aiVoiceSettings } from "./domains/aiVoice.js";
 export { dataBackupSecuritySettings } from "./domains/dataBackupSecurity.js";
+export * from "./onboardingContracts.js";
+

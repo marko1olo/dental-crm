@@ -28,6 +28,13 @@ import {
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { fetchDoctorPayrollDataset, normalizeClinicalCategory } from "../doctorPayrollDbQueries.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxInventoryTransactionSql,
+	isNotSandboxLabOrderSql,
+	isNotSandboxPaymentSql,
+	isNotSandboxTreatmentItemSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 
 const logger = createApiLogger("doctorProfitabilityCalculator");
 
@@ -101,6 +108,7 @@ export async function calculateDoctorProfitability(
 					eq(payments.organizationId, orgId),
 					startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			)
@@ -120,7 +128,7 @@ export async function calculateDoctorProfitability(
 				totalMinutes: sql<number>`coalesce(sum(case when ${appointments.status} not in ('cancelled', 'no_show') then extract(epoch from (${appointments.endsAt} - ${appointments.startsAt})) / 60 else 0 end), 0)::int`,
 			})
 			.from(appointments)
-			.where(withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate))
+			.where(and(withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate), isNotSandboxAppointmentSql()))
 			.groupBy(appointments.doctorUserId);
 
 		const docApptMap = new Map(
@@ -148,7 +156,7 @@ export async function calculateDoctorProfitability(
 			.from(treatmentItems)
 			.innerJoin(visits, and(eq(treatmentItems.visitId, visits.id), eq(visits.organizationId, orgId)))
 			.leftJoin(appointments, and(eq(visits.appointmentId, appointments.id), eq(appointments.organizationId, orgId)))
-			.where(withDateFilter(orgId, treatmentItems.organizationId, visits.createdAt, startDate))
+			.where(and(withDateFilter(orgId, treatmentItems.organizationId, visits.createdAt, startDate), isNotSandboxTreatmentItemSql()))
 			.groupBy(sql`coalesce(${treatmentItems.plannedDoctorUserId}, ${appointments.doctorUserId})`);
 		const docServicesMap = new Map(
 			docServicesRes.map((s) => [s.doctorId ?? "unassigned", Number(s.servicesCount || 0)]),
@@ -166,6 +174,7 @@ export async function calculateDoctorProfitability(
 					withDateFilter(orgId, labOrders.organizationId, labOrders.createdAt, startDate),
 					inArray(labOrders.status, ["completed", "received", "ready", "ready_in_clinic", "fitted", "installed"]),
 					eq(labOrders.isWarranty, false),
+					isNotSandboxLabOrderSql(),
 				),
 			)
 			.groupBy(labOrders.doctorId);
@@ -252,6 +261,7 @@ export async function calculateDoctorProfitability(
 			.where(
 				and(
 					eq(inventoryTransactions.organizationId, orgId),
+					isNotSandboxInventoryTransactionSql(),
 					inArray(inventoryTransactions.transactionType, [
 						"auto_deduct",
 						"usage",
