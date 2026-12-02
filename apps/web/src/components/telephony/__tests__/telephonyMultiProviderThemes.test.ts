@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { resolveTheme } from "../../../lib/themeClasses.js";
 import { useTelephonyStore } from "../../../store/telephonyStore.js";
 
 describe("Telephony: CRM Themes & Multi-Provider Invariants", () => {
@@ -25,16 +26,11 @@ describe("Telephony: CRM Themes & Multi-Provider Invariants", () => {
 				theme === "emerald" ||
 				theme === "cyber_xray";
 
-			assert.ok(theme.length > 0, `Theme ${theme} must be valid string`);
-			if (isDark) {
-				assert.ok(
-					["dark", "night", "ocean", "emerald", "cyber_xray"].includes(theme),
-				);
-			} else {
-				assert.ok(
-					["light", "calm_teal", "contrast", "sakura", "warm_sand"].includes(theme),
-				);
-			}
+			const resolved = resolveTheme(theme, false);
+			assert.equal(resolved.theme, theme);
+			assert.equal(resolved.darkClass, isDark);
+			assert.equal(resolved.lightClass, !isDark);
+			assert.equal(resolved.colorScheme, isDark ? "dark" : "light");
 		}
 	});
 

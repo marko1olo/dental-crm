@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
+import { reconcileOverdraftOnReceipt } from "../../inventory/acceptanceWaybillsEngine";
 import { calculateDeductionSummary, type DeductionLineItem } from "../../inventory/inventoryMath";
 import { calculateClinicalWriteoffTotals, type ClinicalWriteoffLine } from "../../inventory/writeoff/clinicalWriteoffEngine";
 import { rublesToKopecks } from "@dental/shared";
@@ -84,24 +85,20 @@ describe("Soft Warehouse Overdraft — Списание и Сторно", () => 
 		assert.equal(totals.totalCostRubles, 4500);
 	});
 
-	test("6. Автоматическое сторно при отмене услуги восстанавливает остаток и гасит овердрафт", () => {
-		const overdraftItem = { id: "inv-anes", stockQuantity: -2 };
-		const stornoQtyFull = 2;
-		const newStockFull = Number((overdraftItem.stockQuantity + stornoQtyFull).toFixed(4));
-		const wasOverdraft = overdraftItem.stockQuantity < 0;
-		const overdraftCleared = wasOverdraft && newStockFull >= 0;
+	test("6. Автоматическое сторно/погашение при отмене услуги восстанавливает остаток и гасит овердрафт", () => {
+		const reconciled = reconcileOverdraftOnReceipt(-2, 2);
+		assert.equal(reconciled.newStockQuantity, 0);
+		assert.equal(reconciled.clearedDeficit, 2);
+		assert.equal(reconciled.overdraftResolved, true);
 
-		assert.equal(newStockFull, 0);
-		assert.equal(overdraftCleared, true);
+		const partial = reconcileOverdraftOnReceipt(-5, 3);
+		assert.equal(partial.newStockQuantity, -2);
+		assert.equal(partial.clearedDeficit, 3);
+		assert.equal(partial.overdraftResolved, true);
 
-		const stornoTransaction = {
-			itemId: overdraftItem.id,
-			quantityChanged: String(stornoQtyFull),
-			transactionType: "storno",
-			notes: "Списание материалов по услуге отменено: автоматическое сторно при отмене услуги",
-		};
-
-		assert.equal(stornoTransaction.transactionType, "storno");
-		assert.equal(Number(stornoTransaction.quantityChanged), 2);
+		const normal = reconcileOverdraftOnReceipt(5, 10);
+		assert.equal(normal.newStockQuantity, 15);
+		assert.equal(normal.clearedDeficit, 0);
+		assert.equal(normal.overdraftResolved, false);
 	});
 });

@@ -1,9 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createTimelineEvent, filterTimelineEntries } from "@dental/shared";
 import { CANONICAL_LAB_MATERIALS } from "../../lab/dentalLabCatalogData";
+import { getPathologyToothColors } from "../../odontogram/chart/colors/toothPathologyColors";
 import { appendClinicalText } from "../emk";
 import {
 	generateSoapFromOdontogramFinding,
+	generateSoapFromOdontogramStates,
 	generatePhotoProtocolAttachmentsStatement,
 	generateInformedConsent1051nText,
 	generateInformedConsent1051nHtml,
@@ -76,63 +79,53 @@ describe("Clinical SOAP Revisions, Audit & Print Protocols (clinicalSoapRevision
 
 	describe("3. Patient Timeline Diaries Search and Keyword Highlight Engine", () => {
 		it("correctly filters clinical journey events by keywords (pulpitis, cofferdam, filling, articaine, tooth number)", () => {
-			const mockEvents = [
-				{
-					id: "evt-1",
+			const events = [
+				createTimelineEvent({
+					patientId: "pat-1",
+					occurredAt: "2026-08-24T10:00:00.000Z",
+					eventCategory: "clinical",
+					eventType: "visit_completed",
 					title: "Приём завершён",
 					description: "Лечение пульпита зуба 16, анестезия Артикаин 4%, изоляция коффердам, пломба световая",
-					status: "завершён",
-				},
-				{
-					id: "evt-2",
+					toothNumbers: ["16"],
+				}),
+				createTimelineEvent({
+					patientId: "pat-1",
+					occurredAt: "2026-08-24T11:00:00.000Z",
+					eventCategory: "financial",
+					eventType: "payment_received",
 					title: "Оплата: наличные",
 					description: "Сумма 4 500 ₽",
-					status: "оплачена",
-				},
+				}),
 			];
 
-			const filterEvents = (query: string) => {
-				const q = query.trim().toLowerCase();
-				return mockEvents.filter((evt) => {
-					return (
-						evt.title.toLowerCase().includes(q) ||
-						evt.description.toLowerCase().includes(q) ||
-						evt.status.toLowerCase().includes(q)
-					);
-				});
-			};
-
-			assert.equal(filterEvents("пульпит").length, 1);
-			assert.equal(filterEvents("коффердам").length, 1);
-			assert.equal(filterEvents("пломба").length, 1);
-			assert.equal(filterEvents("артикаин").length, 1);
-			assert.equal(filterEvents("16").length, 1);
-			assert.equal(filterEvents("оплата").length, 1);
-			assert.equal(filterEvents("несуществующий_запрос").length, 0);
+			assert.equal(filterTimelineEntries(events, { searchQuery: "пульпит" }).length, 1);
+			assert.equal(filterTimelineEntries(events, { searchQuery: "коффердам" }).length, 1);
+			assert.equal(filterTimelineEntries(events, { searchQuery: "пломба" }).length, 1);
+			assert.equal(filterTimelineEntries(events, { searchQuery: "артикаин" }).length, 1);
+			assert.equal(filterTimelineEntries(events, { searchQuery: "16" }).length, 1);
+			assert.equal(filterTimelineEntries(events, { searchQuery: "оплата" }).length, 1);
+			assert.equal(filterTimelineEntries(events, { searchQuery: "несуществующий_запрос" }).length, 0);
 		});
 	});
 
 	describe("4. Graphic Odontogram A4 Print Engine", () => {
-		it("verifies A4 print odontogram invariants (header, legend, pathology breakdown and doctor signature)", () => {
-			const mockTeethData = [
+		it("verifies A4 print odontogram invariants (colors, pathology breakdown and SOAP aggregation)", () => {
+			const teethData = [
 				{ toothNumber: 16, state: "Caries", surfaces: ["O", "D"] },
 				{ toothNumber: 36, state: "Pulpitis" },
 				{ toothNumber: 46, state: "Crown" },
 			];
 
-			const nonHealthy = mockTeethData.filter((t) => t.state && t.state !== "Healthy");
-			assert.equal(nonHealthy.length, 3);
+			const soap = generateSoapFromOdontogramStates(teethData);
+			assert.equal(soap.diagnosisIcd10, "K04.0");
+			assert.equal(soap.diagnosisTooth, "16, 36, 46");
 
-			const legendEntries = [
-				{ state: "Caries", label: "Кариес", color: "#ef4444" },
-				{ state: "Pulpitis", label: "Пульпит", color: "#dc2626" },
-				{ state: "Periodontitis", label: "Периодонтит", color: "#f97316" },
-				{ state: "Filled", label: "Пломба", color: "#0d9488" },
-				{ state: "Crown", label: "Коронка", color: "#2563eb" },
-				{ state: "Implant", label: "Имплантат", color: "#9333ea" },
-				{ state: "Missing", label: "Отсутствует", color: "#94a3b8" },
-			];
-			assert.equal(legendEntries.length, 7);
+			for (const state of ["Caries", "Pulpitis", "Periodontitis"]) {
+				const visual = getPathologyToothColors(state);
+				assert.ok(visual);
+				assert.equal(visual.stroke.startsWith("#"), true);
+			}
 		});
 	});
 

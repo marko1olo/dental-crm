@@ -1,5 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { kopecksToRubles } from "@dental/shared";
+import { searchPricelistItems } from "../../catalog/pricelist/servicePricelistEngine";
+import { BASELINE_PRICELIST_SERVICES } from "../../catalog/pricelist/servicePricelistPresets";
 import {
 	generateSoapFromOdontogramFinding,
 	generateSoapFromOdontogramStates,
@@ -128,27 +131,20 @@ describe("Clinical Templates & SOAP Protocol Synchronization (clinicalSoapTempla
 
 	describe("3. 1-Click Price List Quick Search & Bill Injection", () => {
 		it("filters service catalog by live keywords and generates structured completed service bill lines", () => {
-			const mockCatalog = [
-				{ id: "srv-1", title: "Лечение кариеса с нанокомпозитной реставрацией", basePriceRub: 4500, category: "therapy" },
-				{ id: "srv-2", title: "Анестезия инфильтрационная Артикаин 4%", basePriceRub: 800, category: "anesthesia" },
-				{ id: "srv-3", title: "Прицельная радиовизиография зуба (снимок)", basePriceRub: 600, category: "diagnostics" },
-				{ id: "srv-4", title: "Коронка из диоксида циркония Prettau", basePriceRub: 22000, category: "orthopedics" },
-			];
+			const cariesMatches = searchPricelistItems(BASELINE_PRICELIST_SERVICES, "кариес");
+			const anesthesiaMatches = searchPricelistItems(BASELINE_PRICELIST_SERVICES, "анестезия");
+			const crownMatches = searchPricelistItems(BASELINE_PRICELIST_SERVICES, "коронка");
 
-			const filterServices = (query: string) => {
-				const q = query.trim().toLowerCase();
-				return mockCatalog.filter((s) => s.title.toLowerCase().includes(q) || s.category.toLowerCase().includes(q));
-			};
+			assert.equal(cariesMatches.length >= 1, true);
+			assert.equal(anesthesiaMatches.length >= 1, true);
+			assert.equal(crownMatches.length >= 1, true);
 
-			assert.equal(filterServices("кариес").length, 1);
-			assert.equal(filterServices("анестезия").length, 1);
-			assert.equal(filterServices("снимок").length, 1);
-			assert.equal(filterServices("коронка").length, 1);
-
-			const selectedService = mockCatalog[0]!;
-			const billLine = `Выполнено: ${selectedService.title} — ${selectedService.basePriceRub.toLocaleString("ru-RU")} ₽`;
-			assert.ok(billLine.includes(selectedService.title));
-			assert.ok(billLine.includes("500") && billLine.includes("₽"));
+			const selectedService = cariesMatches[0];
+			assert.ok(selectedService);
+			const rub = kopecksToRubles(selectedService.basePriceKopecks);
+			const billLine = `Выполнено: ${selectedService.commercialTitle} — ${rub.toLocaleString("ru-RU")} ₽`;
+			assert.equal(billLine.includes(selectedService.commercialTitle), true);
+			assert.equal(billLine.includes("₽"), true);
 		});
 	});
 

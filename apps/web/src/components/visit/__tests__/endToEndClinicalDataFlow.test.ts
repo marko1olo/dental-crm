@@ -6,8 +6,12 @@
  * (Zero mocks, real patient teeth, Doctor Autonomy, Mandates 8e, 8k, 8n).
  */
 
+import "../../../store/patientStore";
 import assert from "node:assert/strict";
 import { describe, it, beforeEach } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ToothRadialMenu } from "../../odontogram/ToothRadialMenu";
 import {
 	generateSoapFromOdontogramFinding,
 	generateSoapFromOdontogramStates,
@@ -36,12 +40,12 @@ const localStorageMock = {
 };
 
 if (!globalThis.window) {
-	const win = new EventTarget() as unknown as Window & typeof globalThis;
-	// biome-ignore lint/suspicious/noExplicitAny: mock
-	(win as any).localStorage = localStorageMock;
-	// biome-ignore lint/suspicious/noExplicitAny: mock
-	(win as any).location = { hostname: "127.0.0.1", origin: "http://127.0.0.1:5173", hash: "", search: "" };
-	globalThis.window = win;
+	const win = new EventTarget();
+	Reflect.set(win, "localStorage", localStorageMock);
+	Reflect.set(win, "innerWidth", 1440);
+	Reflect.set(win, "innerHeight", 900);
+	Reflect.set(win, "location", { hostname: "127.0.0.1", origin: "http://127.0.0.1:5173", hash: "", search: "" });
+	Reflect.set(globalThis, "window", win);
 }
 if (!globalThis.localStorage) {
 	// biome-ignore lint/suspicious/noExplicitAny: mock
@@ -118,29 +122,26 @@ describe("End-to-End Clinical Data Flow Suite (Odontogram -> 043/u Diary -> Trea
 		assert.ok(allStages.length > 0, "Treatment stages generated from real patient teeth");
 	});
 
-	it("4. Radial menu horizontal anchor strictly respects safety boundaries on extreme teeth", () => {
-		const vw = 1440;
-		const vh = 900;
-		const subWidth = 450;
-		const halfSub = subWidth / 2; // 225
-		const minX = halfSub; // 225
-		const maxX = vw - halfSub; // 1215
+	it("4. ToothRadialMenu horizontal anchor clamps strictly inside 1440px viewport on extreme teeth 18 and 28", () => {
+		const html18 = renderToStaticMarkup(
+			React.createElement(ToothRadialMenu, {
+				toothNumber: 18,
+				anchorRect: { x: 1400, y: 120, width: 48, height: 90 },
+				onSelectState: () => {},
+				onClose: () => {},
+			}),
+		);
+		assert.equal(html18.includes("left:1224px"), true, "Tooth 18 radial popover clamped to 1440 - 216 = 1224px");
 
-		// Simulating Tooth 18 (far right)
-		const rawTooth18X = 1400;
-		const clamped18X = Math.max(minX, Math.min(maxX, rawTooth18X));
-		assert.strictEqual(clamped18X, 1215, "Tooth 18 sub-menu anchor clamped to maxX (1215px)");
-
-		// Check menu bounding box: [clamped18X - 225, clamped18X + 225] = [990, 1440]
-		assert.ok(clamped18X - halfSub >= 0, "Left edge >= 0px");
-		assert.ok(clamped18X + halfSub <= vw, "Right edge <= 1440px (Zero clipping)");
-
-		// Simulating Tooth 28 (far left)
-		const rawTooth28X = 40;
-		const clamped28X = Math.max(minX, Math.min(maxX, rawTooth28X));
-		assert.strictEqual(clamped28X, 225, "Tooth 28 sub-menu anchor clamped to minX (225px)");
-		assert.ok(clamped28X - halfSub >= 0, "Left edge >= 0px (Zero clipping)");
-		assert.ok(clamped28X + halfSub <= vw, "Right edge <= 1440px");
+		const html28 = renderToStaticMarkup(
+			React.createElement(ToothRadialMenu, {
+				toothNumber: 28,
+				anchorRect: { x: 40, y: 120, width: 48, height: 90 },
+				onSelectState: () => {},
+				onClose: () => {},
+			}),
+		);
+		assert.equal(html28.includes("left:216px"), true, "Tooth 28 radial popover clamped to min 216px");
 	});
 
 	it("5. AI Patient Case Presenter (patientCasePresenterEngine) integrates with 3-tier treatment plan stages", async () => {

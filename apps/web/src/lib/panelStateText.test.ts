@@ -435,6 +435,8 @@ test("у каждой панели проекта есть notLoadedTitle и н�
 			`осталось прежнее поле title — переименование в этом файле не доведено: ${file}`,
 		);
 	}
+	const checked = panelStateText(SUBJECT, { phase: "failed", status: 503 });
+	assert.equal(checked.title.startsWith(SUBJECT.notLoadedTitle), true);
 });
 
 test("ни одна панель не подставляет в notLoadedTitle просто своё название", () => {
@@ -448,7 +450,8 @@ test("ни одна панель не подставляет в notLoadedTitle �
 			value,
 			`notLoadedTitle не разобран как строковый литерал: ${file}`,
 		);
-		const clause = value[2] as string;
+		const clause = value[2];
+		assert.ok(clause);
 		assert.match(
 			clause,
 			refusalClause,
@@ -458,5 +461,16 @@ test("ни одна панель не подставляет в notLoadedTitle �
 			!clause.endsWith(":") && !clause.endsWith("."),
 			`notLoadedTitle со знаком препинания на конце — модуль ставит его сам: «${clause}» (${file})`,
 		);
+		const rendered = panelStateText(
+			{
+				notLoadedTitle: clause,
+				accusative: "данные панели",
+				emptyTitle: "Данных нет",
+				emptyHint: "Подсказка",
+				failureConsequence: "Следствие отказа",
+			},
+			{ phase: "failed", status: 500 },
+		);
+		assert.equal(rendered.title.startsWith(`${clause}:`), true);
 	}
 });

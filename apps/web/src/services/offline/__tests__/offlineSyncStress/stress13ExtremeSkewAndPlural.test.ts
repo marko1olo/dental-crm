@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { calibrateClockSkew, getAdjustedNowIso, getAdjustedNowMs } from "@dental/shared";
+import { countLabel } from "../../../../lib/russianPlural";
 
 describe("STRESS 13 & 14: Extreme Clock Skew & Russian Mutation Pluralization", () => {
 	test("STRESS 13: Extreme Clock Skew Resilience (+24h, -24h, Timezone Shift & Monotonicity)", async () => {
@@ -24,14 +25,8 @@ describe("STRESS 13 & 14: Extreme Clock Skew & Russian Mutation Pluralization", 
 	});
 
 	test("STRESS 14: Visual & Contrast Audit Russian Pluralization", () => {
-		function pluralizeMutations(count: number): string {
-			const abs = Math.abs(count) % 100;
-			const num = abs % 10;
-			if (abs > 10 && abs < 20) return `${count} мутаций`;
-			if (num > 1 && num < 5) return `${count} мутации`;
-			if (num === 1) return `${count} мутация`;
-			return `${count} мутаций`;
-		}
+		const pluralizeMutations = (count: number) =>
+			countLabel(count, "мутация", "мутации", "мутаций");
 
 		assert.strictEqual(pluralizeMutations(1), "1 мутация");
 		assert.strictEqual(pluralizeMutations(2), "2 мутации");

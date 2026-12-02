@@ -83,8 +83,8 @@ export class MockIDBDatabase {
 		this.objectStoreNames = { contains: (storeName: string) => this.stores.has(storeName) };
 	}
 
-	createObjectStore(name: string, options: { keyPath: string }) {
-		const storeData: MockStoreData = { keyPath: options.keyPath, indexes: new Map(), records: new Map() };
+	createObjectStore(name: string, options?: { keyPath?: string }) {
+		const storeData: MockStoreData = { keyPath: options?.keyPath ?? "id", indexes: new Map(), records: new Map() };
 		this.stores.set(name, storeData);
 		return { createIndex: (indexName: string, keyPath: string) => { storeData.indexes.set(indexName, keyPath); } };
 	}

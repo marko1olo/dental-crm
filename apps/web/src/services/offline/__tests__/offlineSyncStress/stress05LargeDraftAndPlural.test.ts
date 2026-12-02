@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { deleteOfflineDraft, loadOfflineDraft, saveOfflineDraft } from "../../index";
+import { countLabel } from "../../../../lib/russianPlural";
 import { setupStressTestEnv } from "./testEnvironment";
 
 describe("STRESS 5 & 6: Large draft payload & Russian pluralization", () => {
@@ -34,14 +35,8 @@ describe("STRESS 5 & 6: Large draft payload & Russian pluralization", () => {
 	});
 
 	test("STRESS 6: Russian pluralization rules for offline continuity strip", () => {
-		function pluralizeChanges(count: number): string {
-			const abs = Math.abs(count) % 100;
-			const num = abs % 10;
-			if (abs > 10 && abs < 20) return `${count} изменений`;
-			if (num > 1 && num < 5) return `${count} изменения`;
-			if (num === 1) return `${count} изменение`;
-			return `${count} изменений`;
-		}
+		const pluralizeChanges = (count: number) =>
+			countLabel(count, "изменение", "изменения", "изменений");
 
 		assert.strictEqual(pluralizeChanges(1), "1 изменение");
 		assert.strictEqual(pluralizeChanges(2), "2 изменения");
