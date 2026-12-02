@@ -49,6 +49,28 @@ describe("Part 11 Streaming, RAM Bounds, Fetch Timeouts & Graceful Eviction", ()
 		assert.equal(map.size, 0);
 	});
 
+	it("BoundedTtlMap supports Symbol.iterator, infers typed onEvict keys, and hides expired entries during iteration", async () => {
+		const evictedKeys: string[] = [];
+		const map = new BoundedTtlMap<string, { label: string }>({
+			maxEntries: 4,
+			ttlMs: 80,
+			touchOnGet: false,
+			onEvict: (key, _value, reason) => {
+				if (reason === "ttl" || reason === "capacity") {
+					evictedKeys.push(key.toUpperCase());
+				}
+			},
+		});
+
+		map.set("alpha", { label: "first" });
+		map.set("beta", { label: "second" }, 10);
+
+		await new Promise((r) => setTimeout(r, 30));
+		const entries = Array.from(map);
+		assert.deepEqual(entries, [["alpha", { label: "first" }]]);
+		assert.ok(evictedKeys.includes("BETA"));
+	});
+
 	it("BoundedStringSet enforces capacity cap cleanly", () => {
 		const set = new BoundedStringSet(2);
 		set.add("one");

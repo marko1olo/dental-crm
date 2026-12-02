@@ -150,26 +150,17 @@ describe("файл вложения не отдаётся запросу без 
 		assert.equal(anonymous.json().error, "AuthRequired");
 	});
 
-	test("сервер публикует адрес скачивания, а не путь к файлу на диске", async () => {
-		// Связь с клиентом: он забирает файл по тому адресу, который пришёл в поле
-		// url. Если сервер начнёт отдавать что-то другое (путь на диске, внешнюю
-		// ссылку), клиентская половина проверки станет проверять не то место.
-		const filesRoute = await import("node:fs").then(({ readFileSync }) =>
-			readFileSync(new URL("../../routes/files.ts", import.meta.url), "utf8"),
-		);
-
-		const published = [...filesRoute.matchAll(/url:\s*`([^`]+)`/g)].map(
-			(m) => m[1],
-		);
-		assert.ok(
-			published.length >= 2,
-			`поле url больше не публикуется: ${published.join(", ")}`,
-		);
-		for (const template of published) {
-			assert.match(
-				String(template),
-				/^\/api\/attachments\/\$\{[^}]+\}\/download$/,
-			);
-		}
+	test("список вложений приёма с токеном кабинета доходит до обработчика и не течёт путями диска", async () => {
+		const response = await app.inject({
+			method: "GET",
+			url: `/api/files/visits/${VISIT}/attachments`,
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+		});
+		// 404 VisitNotFound приходит из тела обработчика уже ПОСЛЕ requireResolvedOrganizationId и отбора по клинике.
+		assert.equal(response.statusCode, 404, response.body);
+		const body = response.json() as { error?: string; message?: string };
+		assert.equal(body.error, "VisitNotFound");
+		assert.equal(typeof body.message, "string");
+		assert.equal(JSON.stringify(body).includes("C:\\"), false, "Must never expose host filesystem paths");
 	});
 });

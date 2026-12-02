@@ -66,7 +66,9 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction (SEV-2
 		});
 
 		const scraper = materials.find((m) => m.defaultName.includes("костный скребок"));
-		assert.ok(scraper, "Bone scraper must be deducted for autograft");
+		assert.equal(scraper?.category, "Хирургические инструменты");
+		assert.equal(scraper?.qty, 1);
+		assert.equal(scraper?.defaultCost, "3200.00");
 	});
 
 	it("deducts Jason pericardial membrane when selected", () => {
@@ -93,10 +95,12 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction (SEV-2
 		});
 
 		const suture = materials.find((m) => m.defaultName.includes("Prolene 6-0"));
-		assert.ok(suture, "Prolene 6-0 micro-suture must be present");
+		assert.equal(suture?.category, "Шовный материал");
+		assert.equal(suture?.defaultCost, "450.00");
 
 		const blade = materials.find((m) => m.defaultName.includes("#15C"));
-		assert.ok(blade, "Micro-surgical blade #15C must be present for CTG");
+		assert.equal(blade?.category, "Хирургические инструменты");
+		assert.equal(blade?.defaultCost, "150.00");
 	});
 
 	it("deducts rubber drainage strip for emergency periostotomy", () => {
@@ -106,7 +110,9 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction (SEV-2
 		});
 
 		const drainage = materials.find((m) => m.defaultName.includes("Резиновый ленточный выпускник"));
-		assert.ok(drainage, "Rubber drainage must be present for emergency periostotomy");
+		assert.equal(drainage?.category, "Хирургические материалы");
+		assert.equal(drainage?.qty, 1);
+		assert.equal(drainage?.defaultCost, "90.00");
 	});
 
 	it("does NOT deduct sutures or Alveogyl for simple forceps extraction with tampons (SEV-1.3, SEV-2.3)", () => {

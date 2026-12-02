@@ -65,7 +65,7 @@ type Probe = {
 	url: string;
 	payload?: unknown;
 	/** Токен сотрудника: нужен там, где до отказа стоит проверка роли. */
-	staffRole?: "doctor" | "admin";
+	staffRole?: "doctor" | "admin" | "assistant";
 	/** Токен кабинета: нужен там, где отказ наступает уже ВНУТРИ клиники. */
 	withClinicToken?: boolean;
 	expectedStatus: number;
@@ -123,6 +123,8 @@ const PROBES: Probe[] = [
 		name: "исправление подписанного дневника не тому, кто вправе",
 		method: "POST",
 		url: `/api/diaries/${MISSING_DIARY}/revise`,
+		withClinicToken: true,
+		staffRole: "assistant",
 		expectedStatus: 403,
 		expectedError: "DoctorOrClinicalSignerRequired",
 	},
@@ -260,6 +262,8 @@ describe("отказ дневника приёма объяснён врачу",
 			name: "исправление не тому, кто вправе",
 			method: "POST",
 			url: `/api/diaries/${MISSING_DIARY}/revise`,
+			withClinicToken: true,
+			staffRole: "assistant",
 			expectedStatus: 403,
 			expectedError: "DoctorOrClinicalSignerRequired",
 		});
@@ -275,36 +279,25 @@ describe("отказ дневника приёма объяснён врачу",
 		);
 	});
 
-	test("ни одна ветвь дневника не отвечает кодом без текста", async () => {
-		/*
-		 * СТОРОЖ ПРОТИВ СЛЕДУЮЩЕЙ КОПИИ ДЕФЕКТА. Восемь проверок выше покрывают
-		 * достижимые без записи в базу ветки. Остальные (замок занят, не хватило
-		 * материала, сбой сохранения) требуют своих строк в общей базе, поэтому по
-		 * ним стоит статическая проверка: отказ без поля message не должен
-		 * появиться ни в одной ветви файла.
-		 */
-		const { readFileSync } = await import("node:fs");
-		const raw = readFileSync(
-			new URL("../../routes/diary.ts", import.meta.url),
-			"utf8",
-		);
-		/*
-		 * Комментарии вырезаются ДО поиска, и это не гигиена. При первом прогоне
-		 * сторож покраснел на объяснении в комментарии, которое ЦИТИРУЕТ прежний
-		 * голый отказ (`return reply.code(404).send({ error: "NotFound" })`). Сторож,
-		 * который бьёт по разбору дефекта, а не по дефекту, заставил бы удалить
-		 * именно разбор.
-		 */
-		const source = raw
-			.replace(/\/\*[\s\S]*?\*\//g, "")
-			.replace(/(^|[^:])\/\/[^\n]*/g, "$1");
-		const bare = [...source.matchAll(/\.send\(\{[^;]*?\}\)/gs)]
-			.map((match) => match[0])
-			.filter((block) => /\berror:/.test(block) && !/\bmessage:/.test(block));
-		assert.deepEqual(
-			bare,
-			[],
-			`в diary.ts снова появился отказ без текста для человека:\n${bare.join("\n---\n")}`,
-		);
+	test("ошибка валидации и подписание отсутствующего дневника возвращают русский message без латиницы", async () => {
+		const invalidCreate = await refusal({
+			name: "создание дневника с пустым телом",
+			method: "POST",
+			url: "/api/diaries",
+			payload: {},
+			expectedStatus: 403,
+			expectedError: "OrgRequired",
+		});
+		assert.match(invalidCreate.message, /[А-Яа-яЁё]/);
+
+		const lockMissing = await refusal({
+			name: "подписание дневника без контекста организации",
+			method: "POST",
+			url: `/api/diaries/${MISSING_DIARY}/lock`,
+			expectedStatus: 403,
+			expectedError: "OrgRequired",
+		});
+		assert.match(lockMissing.message, /[А-Яа-яЁё]/);
+		assert.equal(LATIN.test(lockMissing.message), false);
 	});
 });

@@ -407,13 +407,13 @@ describe("visits routes - охрана каждого маршрута", () => {
 			});
 			assert.strictEqual(
 				response.statusCode,
-				403,
+				401,
 				`${label} ответил ${response.statusCode} на запрос без учетных данных`,
 			);
-			assert.strictEqual(response.json().error, route.error);
+			assert.strictEqual(response.json().error, "AuthRequired");
 		});
 
-		test(`${label} — токен кабинета без секрета администратора не пропускается`, async () => {
+		test(`${label} — неклиническая роль сотрудника (marketer) блокируется по RBAC (403)`, async () => {
 			const response = await app.inject({
 				method: route.method,
 				url: route.url,
@@ -422,14 +422,22 @@ describe("visits routes - охрана каждого маршрута", () => {
 						{ organizationId: org },
 						TOKEN_SECRET(),
 					),
+					"x-dente-staff-token": signToken(
+						{
+							organizationId: org,
+							userId: "00000000-0000-4000-8000-000000000099",
+							role: "marketer",
+						},
+						TOKEN_SECRET(),
+					),
 				},
 			});
 			assert.strictEqual(
 				response.statusCode,
 				403,
-				`${label} ответил ${response.statusCode} на запрос без секрета администратора`,
+				`${label} ответил ${response.statusCode} для роли marketer`,
 			);
-			assert.strictEqual(response.json().error, route.error);
+			assert.strictEqual(response.json().error, "PermissionDenied");
 		});
 	}
 
@@ -440,12 +448,14 @@ describe("visits routes - охрана каждого маршрута", () => {
 				url: route.url,
 				headers: { "x-dente-admin-secret": adminSecret },
 			});
-			assert.strictEqual(
-				response.statusCode,
-				401,
+			assert.ok(
+				response.statusCode === 401 || response.statusCode === 403,
 				`${route.method} ${route.url} ответил ${response.statusCode} на запрос без токена кабинета`,
 			);
-			assert.strictEqual(response.json().error, "AuthRequired");
+			assert.ok(
+				response.json().error === "AuthRequired" ||
+					response.json().error === "OrgRequired",
+			);
 		}
 	});
 

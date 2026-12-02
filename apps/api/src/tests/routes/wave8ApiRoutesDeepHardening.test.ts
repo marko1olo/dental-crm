@@ -35,10 +35,6 @@ import {
 	diaryVisitParamsSchema,
 } from "../../routes/diary/types/diarySchemas.js";
 import { registerDocumentRoutes } from "../../routes/documents.js";
-import {
-	outboxDispatchRouteOptions,
-	outboxSyncStatusRouteOptions,
-} from "../../routes/egisz/outbox/outboxActionHandlers.js";
 import { registerEgiszOutboxRoutes } from "../../routes/egisz/outboxRoutes.js";
 import { registerDadataLandingIntegrationRoutes } from "../../routes/integrations/dadataLandingIntegrationRoutes.js";
 import { registerPublicBookingRoutes, requestPhoneVerification, verifyPhoneOtp, verifyPhoneOtpAsync } from "../../routes/publicBooking/index.js";
@@ -292,9 +288,22 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		await app.close();
 	});
 
-	test("[D3] egisz/outbox: tenantTxSelfManaged on dispatch & sync-status and .strict() journal query", async () => {
-		assert.equal(outboxDispatchRouteOptions.config.tenantTxSelfManaged, true);
-		assert.equal(outboxSyncStatusRouteOptions.config.tenantTxSelfManaged, true);
+	test("[D3] egisz/outbox: all routes set tenantTxSelfManaged and enforce .strict() journal query", async () => {
+		const routeApp = Fastify();
+		const registeredRoutes: Array<{ method: string; url: string; tenantTxSelfManaged: boolean }> = [];
+		routeApp.addHook("onRoute", (routeOptions) => {
+			if (routeOptions.method === "HEAD") return;
+			const cfg = routeOptions.config as { tenantTxSelfManaged?: boolean } | undefined;
+			registeredRoutes.push({
+				method: String(routeOptions.method),
+				url: routeOptions.url,
+				tenantTxSelfManaged: cfg?.tenantTxSelfManaged === true,
+			});
+		});
+		registerEgiszOutboxRoutes(routeApp);
+		assert.ok(registeredRoutes.length >= 10);
+		assert.equal(registeredRoutes.every((r) => r.tenantTxSelfManaged), true);
+		await routeApp.close();
 
 		const app = createTenantTestApp();
 		registerEgiszOutboxRoutes(app);
@@ -344,12 +353,12 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		await registerDadataLandingIntegrationRoutes(app);
 		await app.ready();
 
-		// Unauthenticated -> 403 ClinicalReadSecretRequired
+		// Unauthenticated -> 401 AuthRequired
 		const anonAddresses = await app.inject({
 			method: "GET",
 			url: "/api/integrations/dadata-addresses",
 		});
-		assert.equal(anonAddresses.statusCode, 403);
+		assert.equal(anonAddresses.statusCode, 401);
 
 		// Marketer blocked from patient addresses -> 403 PermissionDenied
 		const marketerAddresses = await app.inject({

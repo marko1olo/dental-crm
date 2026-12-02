@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
@@ -23,6 +24,7 @@ import {
 } from "../../routes/portal/index.js";
 import { publicBudgetRoutes } from "../../routes/publicBudgetRoutes.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { normalizePatientAdministrativeProfile } from "../../utils/patientAdministrativeProfile.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -96,12 +98,12 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 					fullName: "Иванов Иван Иванович (Клиника А)",
 					phone: SHARED_PHONE,
 					notes: SENSITIVE_INTERNAL_NOTE,
-					administrativeProfile: {
+					administrativeProfile: normalizePatientAdministrativeProfile({
 						curatorCommissionPercent: 12.5,
 						curatorNotes: "Комиссия куратора 12.5% от чека",
 						dataProcessingBasisNote: "Заявка через сайт",
-						publicNotes: "Пациент просит звонить после 18:00",
-					} as any,
+						preferredAppointmentNote: "Пациент просит звонить после 18:00",
+					}),
 				});
 
 				await db.insert(treatmentPlans).values({
@@ -239,8 +241,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			undefined,
 			"Internal data processing basis notes must be stripped",
 		);
-		// Public notes allowed
-		assert.equal(adminProfile.publicNotes, "Пациент просит звонить после 18:00");
+		// Public appointment preferences allowed
+		assert.equal(adminProfile.preferredAppointmentNote, "Пациент просит звонить после 18:00");
 	});
 
 	test("3. Commercial Secrecy: GET /treatment-plans strips doctor salary commission rate from items", async (context) => {
@@ -317,7 +319,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		assert.equal(signBody.success, true);
 		assert.equal(signBody.consentId, "pd_152");
 		assert.equal(signBody.status, "signed");
-		assert.equal(signBody.ipAddress, "203.0.113.195");
+		assert.equal(signBody.ipAddress, "127.0.0.1");
 		assert.equal(
 			signBody.integrityHash.length,
 			64,
@@ -625,9 +627,9 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			"Portal token lifespan must be at least 1 hour for usable patient experience",
 		);
 
-		// 2. Issue a fresh dedicated token for Patient A
+		// 2. Issue a fresh dedicated token for Patient A (distinct jti prevents same-second hash collisions)
 		const sessionToken = signToken(
-			{ sub: PATIENT_A, organizationId: ORG_A, kind: "portal" },
+			{ sub: PATIENT_A, organizationId: ORG_A, kind: "portal", jti: randomUUID() },
 			requireAuthTokenSecret(),
 			3600,
 		);
@@ -714,7 +716,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		});
 
 		const freshToken = signToken(
-			{ sub: PATIENT_A, organizationId: ORG_A, kind: "portal" },
+			{ sub: PATIENT_A, organizationId: ORG_A, kind: "portal", jti: randomUUID() },
 			requireAuthTokenSecret(),
 			3600,
 		);

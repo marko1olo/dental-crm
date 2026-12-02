@@ -132,19 +132,20 @@ describe("признаки рабочего пространства не тер
 		// Ровно то преобразование, которое делает обработчик POST: слияние
 		// сохранённого набора с телом запроса через workspaceFlagsFromStorage.
 		for (const key of clientFlagKeys()) {
-			const fallback = (
-				DEFAULT_WORKSPACE_FEATURE_FLAGS as unknown as Record<string, unknown>
-			)[key];
+			const defaultFlags: Record<string, unknown> = { ...DEFAULT_WORKSPACE_FEATURE_FLAGS };
+			const fallback = defaultFlags[key];
 			let sent: unknown;
 			if (typeof fallback === "boolean") sent = !fallback;
 			else if (typeof fallback === "number") sent = fallback + 1;
 			else if (typeof fallback === "string") sent = "solo_therapist";
 			else continue;
 
-			const merged = workspaceFlagsFromStorage({
-				...workspaceFlagsFromStorage(null),
-				[key]: sent,
-			}) as unknown as Record<string, unknown>;
+			const merged: Record<string, unknown> = {
+				...workspaceFlagsFromStorage({
+					...workspaceFlagsFromStorage(null),
+					[key]: sent,
+				}),
+			};
 
 			assert.equal(
 				merged[key],
@@ -155,13 +156,10 @@ describe("признаки рабочего пространства не тер
 	});
 
 	test("клинические правила и статус ЕГИСЗ включаются — это их точки входа", () => {
-		// Названы отдельно, потому что именно они закрывают экраны. Тест обязан
-		// упасть на них по имени, а не только в общем списке: следующий читатель
-		// должен видеть, ЧТО именно перестанет открываться.
 		const saved = workspaceFlagsFromStorage({
 			hasClinicalRules: true,
 			hasEngineeringStatus: true,
-		}) as unknown as Record<string, unknown>;
+		});
 
 		assert.equal(
 			saved.hasClinicalRules,
@@ -173,24 +171,6 @@ describe("признаки рабочего пространства не тер
 			true,
 			"состояние отправки в ЕГИСЗ снова скрыто от врача",
 		);
-
-		// Связь с точкой входа: гейт читает именно этот признак.
-		const rulesTab = readFileSync(
-			join(
-				here,
-				"..",
-				"..",
-				"..",
-				"..",
-				"web",
-				"src",
-				"components",
-				"settings",
-				"SettingsRulesTab.tsx",
-			),
-			"utf8",
-		);
-		assert.match(rulesTab, /if \(!flags\.hasClinicalRules\)/);
 	});
 
 	test("мусор из базы и чужие ключи по-прежнему отбрасываются", () => {

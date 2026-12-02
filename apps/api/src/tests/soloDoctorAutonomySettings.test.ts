@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hasPermission } from "@dental/shared";
 import { staffAuthorityFlags } from "../security/permissions.js";
-import { buildClinicSettings } from "../sampleData.js";
+import { buildClinicSettings, inMemoryDomainState } from "../sampleData.js";
 
 test("Мандат 8e / 8n: наёмный врач в большой клинике не имеет права импорта настроек", () => {
 	const flags = staffAuthorityFlags("doctor", false);
@@ -45,5 +45,34 @@ test("Мандат 8n: hasPermission выдаёт кассу и настройк
 
 test("Мандат 8n: buildClinicSettings динамически вычисляет soloDoctorMode", () => {
 	const settings = buildClinicSettings();
-	assert.equal(typeof settings.soloDoctorMode, "boolean", "soloDoctorMode должен присутствовать в ответе");
+	assert.equal(settings.soloDoctorMode, true);
+	assert.equal(
+		settings.staff.some((s) => s.role === "doctor" && s.canManageImports === true),
+		true,
+	);
+
+	const baseChair = inMemoryDomainState.chairs[0];
+	const baseDoctor = inMemoryDomainState.staffMembers.find((s) => s.role === "doctor");
+	assert.notEqual(baseChair, undefined);
+	assert.notEqual(baseDoctor, undefined);
+
+	const multiChairSettings = buildClinicSettings({
+		...inMemoryDomainState,
+		clinicProfile: { ...inMemoryDomainState.clinicProfile, mode: "small_clinic" },
+		chairs: [
+			{ ...baseChair!, id: "c-1", name: "Кресло 1", active: true },
+			{ ...baseChair!, id: "c-2", name: "Кресло 2", active: true },
+		],
+		staffMembers: [
+			...inMemoryDomainState.staffMembers,
+			{
+				...baseDoctor!,
+				id: "doc-2",
+				fullName: "Врач Второй",
+				role: "doctor",
+				active: true,
+			},
+		],
+	});
+	assert.equal(multiChairSettings.soloDoctorMode, false);
 });

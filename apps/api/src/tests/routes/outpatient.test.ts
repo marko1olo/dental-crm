@@ -14,11 +14,24 @@ import {
 } from "../../db/schema.js";
 import { seedClinicalCore } from "../../db/seeds/seed_clinical_core.js";
 import { registerOutpatientRoutes } from "../../routes/outpatient.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 
 const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
 const TEST_HEADERS = {
 	"x-organization-id": TEST_ORG_ID,
 };
+
+function signedOwnerHeaders(userId: string): Record<string, string> {
+	const secret = authTokenSecret();
+	return {
+		"x-dente-clinic-token": signToken({ organizationId: TEST_ORG_ID }, secret),
+		"x-dente-staff-token": signToken(
+			{ userId, role: "owner", organizationId: TEST_ORG_ID },
+			secret,
+		),
+	};
+}
 
 describe("Outpatient & Clinical Core Integration Tests", () => {
 	let app: import("fastify").FastifyInstance;
@@ -269,7 +282,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		const resRejectEmpty = await app.inject({
 			method: "PUT",
 			url: `/api/outpatient/verify/${testVerificationId}/status`,
-			headers: TEST_HEADERS,
+			headers: signedOwnerHeaders(testDoctorId),
 			payload: {
 				status: "rejected",
 				rejectionReason: "   ",
@@ -281,7 +294,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		const resReject = await app.inject({
 			method: "PUT",
 			url: `/api/outpatient/verify/${testVerificationId}/status`,
-			headers: TEST_HEADERS,
+			headers: signedOwnerHeaders(testDoctorId),
 			payload: {
 				status: "rejected",
 				rejectionReason: "Отсутствует рентген-контроль обтурации каналов и дозиметрия",
@@ -299,7 +312,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		const resApprove = await app.inject({
 			method: "PUT",
 			url: `/api/outpatient/verify/${testVerificationId}/status`,
-			headers: TEST_HEADERS,
+			headers: signedOwnerHeaders(testDoctorId),
 			payload: {
 				status: "approved",
 			},

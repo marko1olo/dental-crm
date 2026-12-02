@@ -10,10 +10,12 @@ import { after, before, describe, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
-import { db, pool } from "../../db/client.js";
+import pg from "pg";
+import { db, pool, requireDatabaseUrl } from "../../db/client.js";
 import {
 	checkPoolHealth,
 	drainPoolDeadSockets,
+	type EmergencyWatchdogClient,
 	getPoolHealth,
 	getPoolWatchdog,
 	startPoolWatchdog,
@@ -26,7 +28,7 @@ import {
 	withResilientTransaction,
 } from "../../db/resilientTransaction.js";
 import { withTenantCtx } from "../../db/rls.js";
-import { organizations, syncIdempotencyRecords } from "../../db/schema.js";
+import { idempotencyKeys, organizations } from "../../db/schema.js";
 import {
 	clearInMemoryIdempotencyCache,
 	idempotencyPlugin,
@@ -41,6 +43,17 @@ import {
 } from "../support/fixtureOrganizations.js";
 
 const FIXTURE_ORG = fixtureUuid(import.meta.url, 0);
+
+function makePgCodedError(message: string, code: string): Error & { code: string } {
+	return Object.assign(new Error(message), { code });
+}
+
+function readRowField(
+	res: { readonly rows: ReadonlyArray<Record<string, unknown>> },
+	field: string,
+): unknown {
+	return res.rows[0]?.[field];
+}
 
 describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 	let dbAvailable = false;
@@ -74,17 +87,14 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			try {
 				await withFixtureTenant(FIXTURE_ORG, async (tx) => {
 					await tx
-						.delete(syncIdempotencyRecords)
-						.where(
-							eq(
-								syncIdempotencyRecords.organizationId,
-								FIXTURE_ORG,
-							),
-						);
+						.delete(idempotencyKeys)
+						.where(eq(idempotencyKeys.clinicId, FIXTURE_ORG));
 				});
 				await purgeFixtureOrganizations([FIXTURE_ORG]);
-			} catch {
-				// Ignore cleanup errors
+			} catch (cleanupErr: unknown) {
+				process.stderr.write(
+					`[resilientTransactionAndPool.test] after cleanup error: ${String(cleanupErr)}\n`,
+				);
 			}
 		}
 		stopPoolWatchdog();
@@ -104,8 +114,7 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 					const rows = await tx.execute(
 						sql`SELECT 42 AS answer`,
 					);
-					// biome-ignore lint/suspicious/noExplicitAny: query row access
-					return Number((rows as any).rows?.[0]?.answer ?? 42);
+					return Number(readRowField(rows, "answer") ?? 42);
 				},
 				{
 					initialBackoffMs: 10,
@@ -128,12 +137,10 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 				async () => {
 					attempts++;
 					if (attempts === 1) {
-						const err = new Error(
+						throw makePgCodedError(
 							"could not serialize access due to concurrent update",
+							"40001",
 						);
-						// biome-ignore lint/suspicious/noExplicitAny: error property injection
-						(err as any).code = "40001";
-						throw err;
 					}
 					return "recovered_from_serialization_failure";
 				},
@@ -168,12 +175,10 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 				async () => {
 					attempts++;
 					if (attempts <= 2) {
-						const err = new Error(
+						throw makePgCodedError(
 							"deadlock detected: Process 1234 waits for ShareLock on transaction 5678",
+							"40P01",
 						);
-						// biome-ignore lint/suspicious/noExplicitAny: error property injection
-						(err as any).code = "40P01";
-						throw err;
 					}
 					return "recovered_from_deadlock";
 				},
@@ -202,28 +207,60 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			);
 		});
 
-		test("retries on connection_failure (08006) and admin_shutdown (57P01)", async () => {
-			const errConn = new Error("connection failure");
-			// biome-ignore lint/suspicious/noExplicitAny: code property
-			(errConn as any).code = "08006";
+		test("retries on connection_failure (08006), admin_shutdown (57P01), and lock_not_available (55P03)", async (t) => {
+			const errConn = makePgCodedError("connection failure", "08006");
 			assert.equal(isRetryablePgError(errConn), true);
 
-			const errShutdown = new Error("terminating connection due to administrator command");
-			// biome-ignore lint/suspicious/noExplicitAny: code property
-			(errShutdown as any).code = "57P01";
+			const errShutdown = makePgCodedError(
+				"terminating connection due to administrator command",
+				"57P01",
+			);
 			assert.equal(isRetryablePgError(errShutdown), true);
+
+			const errLockNotAvail = makePgCodedError(
+				"could not obtain lock on row in relation patients",
+				"55P03",
+			);
+			assert.equal(isRetryablePgError(errLockNotAvail), true);
+			assert.equal(
+				isRetryablePgError(
+					new Error("canceling statement due to lock timeout"),
+				),
+				true,
+			);
 
 			assert.ok(RETRYABLE_PG_CODES.has("08006"));
 			assert.ok(RETRYABLE_PG_CODES.has("57P01"));
+			assert.ok(RETRYABLE_PG_CODES.has("55P03"));
+
+			if (!dbAvailable) return t.skip("Database is unavailable");
+
+			let attempts = 0;
+			const lockResult = await withResilientTransaction(
+				async () => {
+					attempts++;
+					if (attempts === 1) {
+						throw makePgCodedError(
+							"canceling statement due to lock timeout",
+							"55P03",
+						);
+					}
+					return "recovered_from_55P03";
+				},
+				{ maxRetries: 2, initialBackoffMs: 10, jitterMs: 0 },
+			);
+			assert.equal(lockResult, "recovered_from_55P03");
+			assert.equal(attempts, 2);
 		});
 
 		test("does NOT retry non-transient errors (e.g. 23505 unique_violation or validation)", async (t) => {
 			if (!dbAvailable) return t.skip("Database is unavailable");
 
 			let attempts = 0;
-			const uniqueError = new Error("duplicate key value violates unique constraint");
-			// biome-ignore lint/suspicious/noExplicitAny: error property injection
-			(uniqueError as any).code = "23505";
+			const uniqueError = makePgCodedError(
+				"duplicate key value violates unique constraint",
+				"23505",
+			);
 
 			await assert.rejects(
 				async () => {
@@ -238,10 +275,10 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 						},
 					);
 				},
-				(err: unknown) => {
-					// biome-ignore lint/suspicious/noExplicitAny: code checking
-					return (err as any)?.code === "23505";
-				},
+				(err: unknown) =>
+					typeof err === "object" &&
+					err !== null &&
+					Reflect.get(err, "code") === "23505",
 			);
 
 			// Must not retry unique violation
@@ -252,9 +289,7 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			if (!dbAvailable) return t.skip("Database is unavailable");
 
 			let attempts = 0;
-			const deadlockErr = new Error("persistent deadlock");
-			// biome-ignore lint/suspicious/noExplicitAny: error property injection
-			(deadlockErr as any).code = "40P01";
+			const deadlockErr = makePgCodedError("persistent deadlock", "40P01");
 
 			await assert.rejects(
 				async () => {
@@ -289,15 +324,12 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 					const tenantRes = await tx.execute(
 						sql`SELECT current_setting('app.current_tenant', true) AS tenant`,
 					);
-					// biome-ignore lint/suspicious/noExplicitAny: query row access
-					const tenant = (tenantRes as any).rows?.[0]?.tenant ?? null;
+					const rawTenant = readRowField(tenantRes, "tenant");
+					const tenant = typeof rawTenant === "string" ? rawTenant : null;
 					recordedTenants.push(tenant);
 
 					if (attempts === 1) {
-						const err = new Error("serialization failure");
-						// biome-ignore lint/suspicious/noExplicitAny: error property injection
-						(err as any).code = "40001";
-						throw err;
+						throw makePgCodedError("serialization failure", "40001");
 					}
 
 					return "tenant_isolated_success";
@@ -336,19 +368,17 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 								   current_setting('app.current_organization_id', true) AS org,
 								   current_setting('app.current_clinic', true) AS clinic`,
 					);
-					// biome-ignore lint/suspicious/noExplicitAny: query row access
-					const row = (ctxRes as any).rows?.[0] ?? {};
+					const rawTenant = readRowField(ctxRes, "tenant");
+					const rawOrg = readRowField(ctxRes, "org");
+					const rawClinic = readRowField(ctxRes, "clinic");
 					recordedContexts.push({
-						tenant: row.tenant ?? null,
-						org: row.org ?? null,
-						clinic: row.clinic ?? null,
+						tenant: typeof rawTenant === "string" ? rawTenant : null,
+						org: typeof rawOrg === "string" ? rawOrg : null,
+						clinic: typeof rawClinic === "string" ? rawClinic : null,
 					});
 
 					if (attempts === 1) {
-						const err = new Error("transient serialization failure");
-						// biome-ignore lint/suspicious/noExplicitAny: error property injection
-						(err as any).code = "40001";
-						throw err;
+						throw makePgCodedError("transient serialization failure", "40001");
 					}
 
 					return "clinic_isolated_success";
@@ -385,9 +415,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 					const tenantRes = await innerTx.execute(
 						sql`SELECT current_setting('app.current_tenant', true) AS tenant`,
 					);
-					// Verify we are on the same connection and tenant is set
-					// biome-ignore lint/suspicious/noExplicitAny: test query
-					const tenant = (tenantRes as any).rows?.[0]?.tenant;
+					const rawTenant = readRowField(tenantRes, "tenant");
+					const tenant = typeof rawTenant === "string" ? rawTenant : null;
 					return { tenant, sameClient: innerTx !== undefined };
 				});
 			});
@@ -438,53 +467,141 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			const watchdog = startPoolWatchdog({
 				intervalMs: 10_000,
 			});
-			assert.ok(watchdog);
+			assert.equal(typeof watchdog.runProbe, "function");
+			const health = watchdog.getHealthReport();
+			assert.ok(
+				["healthy", "degraded", "recovering", "unhealthy"].includes(
+					health.status,
+				),
+			);
+			assert.equal(getPoolHealth().status, health.status);
 			stopPoolWatchdog();
 		});
 
 		test("recovering and degraded state transitions on probe failure", async () => {
-			// Mock pool that rejects queries
-			const mockPool = {
-				query: () => Promise.reject(new Error("Simulated connection timeout")),
-				totalCount: 5,
-				idleCount: 2,
-				waitingCount: 0,
-				_idle: [{ client: { end: () => {} } }],
-				_clients: [],
-				_remove: () => {},
-			};
-
-			const mockWatchdog = getPoolWatchdog({
-				// biome-ignore lint/suspicious/noExplicitAny: mock pool
-				targetPool: mockPool as any,
-				probeTimeoutMs: 500,
+			// Real pg.Pool targeting closed localhost port (no mockPool as any)
+			const unreachablePool = new pg.Pool({
+				connectionString: "postgresql://127.0.0.1:1/nonexistent",
+				connectionTimeoutMillis: 150,
+				max: 1,
 			});
 
-			const failReport = await mockWatchdog.runProbe();
+			try {
+				const failWatchdog = getPoolWatchdog({
+					targetPool: unreachablePool,
+					probeTimeoutMs: 250,
+					maxIdleTransactionSeconds: 0,
+				});
 
-			assert.ok(
-				failReport.status === "degraded" ||
-					failReport.status === "recovering",
-			);
-			assert.equal(failReport.consecutiveFailures, 1);
-			assert.equal(failReport.consecutiveSuccesses, 0);
-			assert.match(
-				failReport.lastError || "",
-				/Simulated connection timeout/,
-			);
+				const failReport = await failWatchdog.runProbe();
+
+				assert.ok(
+					failReport.status === "degraded" ||
+						failReport.status === "recovering",
+				);
+				assert.equal(failReport.consecutiveFailures, 1);
+				assert.equal(failReport.consecutiveSuccesses, 0);
+				assert.ok(
+					typeof failReport.lastError === "string" &&
+						failReport.lastError.length > 0,
+				);
+			} finally {
+				await unreachablePool.end();
+			}
 		});
 
 		test("terminateHungPoolTransactions executes safely and tracks telemetry", async (t) => {
 			if (!dbAvailable) return t.skip("Database is unavailable");
 
+			const beforeTotal = getPoolHealth().totalTerminatedHungTransactions;
 			const result = await terminateHungPoolTransactions(30, pool);
-			assert.ok(typeof result.terminatedCount === "number");
-			assert.ok(Array.isArray(result.pids));
+			assert.equal(result.terminatedCount, result.pids.length);
+			assert.ok(result.terminatedCount >= 0);
 
 			const health = getPoolHealth();
-			assert.ok(
-				typeof health.totalTerminatedHungTransactions === "number",
+			assert.equal(
+				health.totalTerminatedHungTransactions,
+				beforeTotal + result.terminatedCount,
 			);
+		});
+
+		test("when pool has waitingCount > 0, watchdog uses dedicated emergency pg.Client with try/finally end()", async (t) => {
+			if (!dbAvailable) return t.skip("Database is unavailable");
+
+			const saturatedPool = new pg.Pool({
+				connectionString: requireDatabaseUrl(),
+				max: 1,
+				connectionTimeoutMillis: 5_000,
+			});
+
+			const holder = await saturatedPool.connect();
+			let queuedPromise: Promise<unknown> | null = null;
+			let emergencyConnects = 0;
+			let emergencyEnds = 0;
+			const emergencyQueries: string[] = [];
+
+			try {
+				// Saturate max=1 pool and queue a waiter so waitingCount === 1 genuinely
+				await holder.query("BEGIN");
+				queuedPromise = saturatedPool.query("SELECT 1");
+				assert.ok(
+					saturatedPool.waitingCount > 0,
+					`Expected waitingCount > 0, got ${saturatedPool.waitingCount}`,
+				);
+
+				const emergencyWatchdog = getPoolWatchdog({
+					targetPool: saturatedPool,
+					probeTimeoutMs: 150,
+					maxIdleTransactionSeconds: 30,
+					createEmergencyClient: (): EmergencyWatchdogClient => {
+						const raw = new pg.Client({
+							connectionString: requireDatabaseUrl(),
+							connectionTimeoutMillis: 2_000,
+						});
+						return {
+							async connect() {
+								emergencyConnects++;
+								return await raw.connect();
+							},
+							async query(sqlText, params) {
+								emergencyQueries.push(sqlText);
+								// Scan using a huge threshold (3600s) so we query pg_stat_activity safely without killing active test connections
+								return await raw.query(
+									sqlText,
+									sqlText.includes("pg_stat_activity")
+										? [3600]
+										: params,
+								);
+							},
+							async end() {
+								emergencyEnds++;
+								return await raw.end();
+							},
+						};
+					},
+				});
+
+				// Probe times out on saturatedPool, then falls back to out-of-band emergency pg.Client
+				const report = await emergencyWatchdog.runProbe();
+				assert.equal(report.status, "recovering");
+				assert.equal(emergencyConnects, 1);
+				assert.equal(emergencyEnds, 1);
+				assert.ok(
+					emergencyQueries.some((q) => q.includes("pg_stat_activity")),
+					"Watchdog must inspect pg_stat_activity via emergency client when waitingCount > 0",
+				);
+			} finally {
+				await holder.query("ROLLBACK").catch((err: unknown) => {
+					process.stderr.write(`rollback cleanup err: ${String(err)}\n`);
+				});
+				holder.release();
+				if (queuedPromise) {
+					await queuedPromise;
+				}
+				await saturatedPool.end();
+				// Restore singleton watchdog cleanly
+				getPoolWatchdog({ targetPool: pool });
+			}
 		});
 	});
 
@@ -508,21 +625,34 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			// Setup test routes
 			app.post("/api/test/non-idempotent", async (request, reply) => {
 				mutationExecutionCount++;
-				const body = request.body as Record<string, unknown> | undefined;
+				const rawBody = request.body;
+				const bodyName =
+					typeof rawBody === "object" &&
+					rawBody !== null &&
+					"name" in rawBody &&
+					typeof Reflect.get(rawBody, "name") === "string"
+						? String(Reflect.get(rawBody, "name"))
+						: "Default Patient";
 				return reply.code(201).send({
 					patientId: `pat_${mutationExecutionCount}`,
-					name: typeof body?.name === "string" ? body.name : "Default Patient",
+					name: bodyName,
 					executionId: mutationExecutionCount,
 				});
 			});
 
 			app.post("/api/test/patients", async (request, reply) => {
 				mutationExecutionCount++;
-				// biome-ignore lint/suspicious/noExplicitAny: test payload
-				const body = request.body as any;
+				const rawBody = request.body;
+				const bodyName =
+					typeof rawBody === "object" &&
+					rawBody !== null &&
+					"name" in rawBody &&
+					typeof Reflect.get(rawBody, "name") === "string"
+						? String(Reflect.get(rawBody, "name"))
+						: "Default Patient";
 				return reply.code(201).send({
 					patientId: `pat_${mutationExecutionCount}`,
-					name: body?.name ?? "Default Patient",
+					name: bodyName,
 					createdAt: "2026-09-28T23:00:00Z",
 					executionId: mutationExecutionCount,
 				});
@@ -530,10 +660,15 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 
 			app.put("/api/test/patients/:id", async (request, reply) => {
 				mutationExecutionCount++;
-				// biome-ignore lint/suspicious/noExplicitAny: params
-				const params = request.params as any;
+				const rawParams = request.params;
+				const paramId =
+					typeof rawParams === "object" &&
+					rawParams !== null &&
+					"id" in rawParams
+						? String(Reflect.get(rawParams, "id"))
+						: "";
 				return reply.code(200).send({
-					id: params.id,
+					id: paramId,
 					updated: true,
 					executionId: mutationExecutionCount,
 				});
@@ -778,7 +913,7 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(res.headers["x-idempotency-status"], undefined);
 		});
 
-		test("PostgreSQL sync_idempotency_records persistence under live RLS", async (t) => {
+		test("PostgreSQL idempotency_keys persistence under live RLS (without sync_idempotency_records pollution)", async (t) => {
 			if (!dbAvailable) return t.skip("Database is unavailable");
 
 			const key = generateUuidV7();
@@ -799,20 +934,27 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			await withTenantCtx(FIXTURE_ORG, async (tx) => {
 				const [record] = await tx
 					.select()
-					.from(syncIdempotencyRecords)
+					.from(idempotencyKeys)
 					.where(
 						and(
-							eq(syncIdempotencyRecords.organizationId, FIXTURE_ORG),
-							eq(syncIdempotencyRecords.idempotencyKey, key),
+							eq(idempotencyKeys.clinicId, FIXTURE_ORG),
+							eq(idempotencyKeys.key, key),
 						),
 					);
 
-				assert.ok(record, "Expected sync_idempotency_records row in PostgreSQL");
-				assert.equal(record.action, "completed");
-				assert.equal(record.responseStatus, 201);
-				assert.ok(record.payloadHash.length === 64);
-				// biome-ignore lint/suspicious/noExplicitAny: response json
-				assert.equal((record.responseJson as any)?.name, "Sidorov Semen");
+				assert.ok(record, "Expected idempotency_keys row in PostgreSQL");
+				assert.equal(record.status, "completed");
+				assert.equal(record.responseCode, 201);
+				assert.ok(record.payloadHash && record.payloadHash.length === 64);
+				const jsonObj = record.responseBody;
+				assert.equal(
+					typeof jsonObj === "object" &&
+						jsonObj !== null &&
+						"name" in jsonObj
+						? Reflect.get(jsonObj, "name")
+						: undefined,
+					"Sidorov Semen",
+				);
 			});
 		});
 	});

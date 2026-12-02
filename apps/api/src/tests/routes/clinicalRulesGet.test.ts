@@ -5,6 +5,8 @@ import Fastify from "fastify";
 import { db, dbRaw } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 
 /**
  * GET /api/clinical/rules — проверка маршрута чтения клинических правил.
@@ -17,8 +19,12 @@ const ORG_B = "22222222-2222-2222-2222-222222222222";
 const RULE_IN_ORG_A = "33333333-3333-3333-3333-333333333333";
 const RULE_IN_ORG_B = "44444444-4444-4444-4444-444444444444";
 
-const ORG_A_HEADERS = { "x-organization-id": ORG_A };
-const ORG_B_HEADERS = { "x-organization-id": ORG_B };
+const ORG_A_HEADERS = () => ({
+	authorization: `Bearer ${signToken({ organizationId: ORG_A }, authTokenSecret())}`,
+});
+const ORG_B_HEADERS = () => ({
+	authorization: `Bearer ${signToken({ organizationId: ORG_B }, authTokenSecret())}`,
+});
 
 type ClinicalRuleRow = typeof schema.clinicalRules.$inferSelect;
 
@@ -168,7 +174,7 @@ describe("GET /api/clinical/rules", () => {
 		const responseA = await app.inject({
 			method: "GET",
 			url: "/api/clinical/rules",
-			headers: ORG_A_HEADERS,
+			headers: ORG_A_HEADERS(),
 		});
 
 		assert.strictEqual(responseA.statusCode, 200, responseA.body);
@@ -183,7 +189,7 @@ describe("GET /api/clinical/rules", () => {
 		const responseB = await app.inject({
 			method: "GET",
 			url: "/api/clinical/rules",
-			headers: ORG_B_HEADERS,
+			headers: ORG_B_HEADERS(),
 		});
 
 		assert.strictEqual(responseB.statusCode, 200, responseB.body);
@@ -197,7 +203,7 @@ describe("GET /api/clinical/rules", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/clinical/rules-non-existent",
-			headers: ORG_A_HEADERS,
+			headers: ORG_A_HEADERS(),
 		});
 
 		assert.strictEqual(response.statusCode, 404);

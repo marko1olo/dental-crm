@@ -109,14 +109,14 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 				objectiveStatus: "Осмотр полости рта",
 			});
 
-			// Прейскурант клиники: 1400 ₽ за анестезию (НЕ 950 ₽)
+			// Прейскурант клиники: 1400 ₽ (140 000 коп.) за анестезию (НЕ 950 ₽)
 			await tx.insert(serviceCatalogItems).values({
 				id: SERVICE_ID,
 				organizationId: ORG_ID,
 				code: "A16.07.030",
 				title: "Анестезия инфильтрационная / проводниковая",
-				basePriceRub: 1400,
-				priceRub: 1400,
+				basePriceKopecks: 140000,
+				priceKopecks: 140000,
 				order804nCode: "A16.07.030",
 				isActive: true,
 			});
@@ -129,7 +129,7 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 				sku: "ANESTH-ULTRA-DS",
 				stockQuantity: "10.0000",
 				currentQty: "10.0000",
-				unitCostRub: "150.00",
+				unitCostKopecks: 15000,
 				unit: "карпула",
 			});
 		});
@@ -203,8 +203,8 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 			// Проверка цены в смете (2 карпулы по 1400 ₽ = 2800 ₽, а НЕ 950 ₽)
 			const items = await db.select().from(treatmentItems).where(and(eq(treatmentItems.organizationId, ORG_ID), eq(treatmentItems.visitId, VISIT_ID)));
 			assert.equal(items.length, 1);
-			assert.equal(items[0]?.unitPriceRub, 1400);
-			assert.equal(items[0]?.priceRub, 2800);
+			assert.equal(items[0]?.unitPriceKopecks, 140000);
+			assert.equal(items[0]?.priceKopecks, 280000);
 		});
 	});
 

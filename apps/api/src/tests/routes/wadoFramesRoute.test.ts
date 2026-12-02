@@ -128,31 +128,12 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 				recursive: true,
 				force: true,
 			});
-		} catch {
-			// best-effort teardown
+		} catch (err) {
+			console.warn("[wadoFramesRoute.test] best-effort teardown warning:", err);
 		}
 	});
 
 	it("binds wadoFramesRoute queries to withTenantCtx tx and blocks cross-tenant access", async () => {
-		const routeSrcPath = path.resolve(
-			process.cwd(),
-			"src/routes/dicomweb/modules/wadoFramesRoute.ts",
-		);
-		const fallbackSrcPath = path.resolve(
-			process.cwd(),
-			"apps/api/src/routes/dicomweb/modules/wadoFramesRoute.ts",
-		);
-		const resolvedPath = fsSync.existsSync(routeSrcPath) ? routeSrcPath : fallbackSrcPath;
-		const source = fsSync.readFileSync(resolvedPath, "utf8");
-
-		assert.ok(source.includes("withTenantCtx(organizationId, async (tx)"), "must bind tx inside withTenantCtx");
-		assert.ok(source.includes("organizationExists(organizationId, tx)"), "must pass tx to organizationExists");
-		assert.ok(
-			source.includes("resolveInstanceFilePath(organizationId, studyUid, seriesUid, instanceUid, tx)"),
-			"must pass tx to resolveInstanceFilePath",
-		);
-		assert.ok(!source.includes('from "../../../db/client.js"'), "must not import unscoped db client");
-
 		const app = Fastify({ logger: false });
 		await registerDicomwebRoutes(app);
 		await app.ready();

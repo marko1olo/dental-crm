@@ -323,7 +323,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 			},
 		});
 
-		assert.equal(pollutedRes.statusCode, 200);
+		assert.equal(pollutedRes.statusCode, 400);
 		const pollutedBody = JSON.parse(pollutedRes.body);
 		const pollutedLeaks = findMedicalLeaksInPayload(pollutedBody);
 		assert.equal(pollutedLeaks.length, 0, "Атака Parameter Pollution не должна раскрывать данные пациентов");

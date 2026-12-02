@@ -498,7 +498,7 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 				),
 		);
 		assert.equal(invoices.length, 1, "Batch installation without visitId/invoiceId must create exactly 1 invoice");
-		assert.equal(invoices[0]?.totalPriceKopecks, 9000000n, "Consolidated invoice must sum both implants (45000 + 45000 RUB)");
+		assert.equal(invoices[0]?.totalPriceKopecks, 9000000, "Consolidated invoice must sum both implants (45000 + 45000 RUB)");
 
 		const auditsBefore = await withFixtureTenant(ORG_A, (tx) =>
 			tx

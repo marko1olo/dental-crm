@@ -467,6 +467,12 @@ const DECLARED_RESPECTING: {
 			"Выносит предикат useInMemory() для модуля приёмов: при =off операции расписания и экстренной брони переключаются на sampleData.ts вместо PostgreSQL.",
 	},
 	{
+		module: "appointmentsQueryModules/scheduleReservationLockHelpers.ts",
+		kinds: [],
+		behaviour:
+			"При =off acquireCanonicalScheduleAdvisoryLocks пропускает pg_advisory_xact_lock, не требуя PostgreSQL-транзакции для операций расписания и слот-лизов в режиме памяти.",
+	},
+	{
 		module: "clinicalQuery.ts",
 		kinds: ["память"],
 		behaviour:
@@ -782,6 +788,7 @@ test("перепись слоя доступа и маршрутов не выр
 		outsideQueryMask,
 		[
 			"appointmentsQueryModules/emergencyBookingCheck.ts",
+			"appointmentsQueryModules/scheduleReservationLockHelpers.ts",
 			"domainStateHydration.ts",
 			"patientsQueryModules/patientSearchCore.ts",
 			"pricelistModules/pricelistReadQueries.ts",
@@ -918,6 +925,13 @@ test("модуль, игнорирующий флаг, не добавлен в 
  * игнорирующих модуля приходят только через await import(), и сканер без этой
  * ветки выкинул бы из переписи ровно тот файл, на котором замерен худший ответ.
  */
+function scanRouteModuleFromTree(relativeFile: string): ModuleScan {
+	return scanModule(
+		relativeFile,
+		readFileSync(path.join(routesDir, ...relativeFile.split("/")), "utf8"),
+	);
+}
+
 test("динамические import в декомпозированных маршрутах patients/** распознаются сканером", () => {
 	const checks: Array<{ file: string; expectedDynamicModule: string }> = [
 		{
@@ -935,15 +949,15 @@ test("динамические import в декомпозированных ма
 	];
 
 	for (const { file, expectedDynamicModule } of checks) {
-		const scan = scanModule(
-			file,
-			readFileSync(path.join(routesDir, ...file.split("/")), "utf8"),
+		const scan = scanRouteModuleFromTree(file);
+		const dynamicNames = new Set(
+			scan.dynamicSpecifiers
+				.map(dbModuleFromSpecifier)
+				.filter((name): name is string => name !== null),
 		);
-		const dynamicNames = scan.dynamicSpecifiers
-			.map(dbModuleFromSpecifier)
-			.filter((name): name is string => name !== null);
-		assert.ok(
-			dynamicNames.includes(expectedDynamicModule),
+		assert.equal(
+			dynamicNames.has(expectedDynamicModule),
+			true,
 			`Динамический import ${expectedDynamicModule} в routes/${file} не распознан сканером.`,
 		);
 	}

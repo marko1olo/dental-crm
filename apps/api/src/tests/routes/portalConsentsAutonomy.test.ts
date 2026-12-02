@@ -167,9 +167,9 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/portal/consents/id_treatment_general/sign",
+			remoteAddress: "10.0.0.22",
 			headers: {
 				authorization: `Bearer ${validToken}`,
-				"x-forwarded-for": "10.0.0.22",
 			},
 			payload: {
 				signatureMethod: "paper_physical",

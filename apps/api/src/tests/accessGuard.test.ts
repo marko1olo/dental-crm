@@ -624,7 +624,7 @@ describe("accessGuard", () => {
 			assert.strictEqual(await requireSuperadmin(ownerReq, mockReply), false);
 			assert.strictEqual(codeMock.mock.calls.at(-1)?.arguments[0], 403);
 
-			// Without explicit DENTE_SUPERADMIN_SECRET -> owner is allowed
+			// Without explicit DENTE_SUPERADMIN_SECRET -> clinic owner STILL gets 403 (escalation closed)
 			delete process.env.DENTE_SUPERADMIN_SECRET;
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
 			const ownerReqFresh = {
@@ -633,7 +633,17 @@ describe("accessGuard", () => {
 					"x-dente-staff-token": signToken({ organizationId: orgId, userId: "u1", role: "owner" }, authSecret),
 				},
 			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireSuperadmin(ownerReqFresh, mockReply), true);
+			assert.strictEqual(await requireSuperadmin(ownerReqFresh, mockReply), false);
+			assert.strictEqual(codeMock.mock.calls.at(-1)?.arguments[0], 403);
+
+			// Explicit superadmin role passes without secret header
+			const superadminReq = {
+				headers: {
+					"x-dente-clinic-token": signToken({ organizationId: orgId }, authSecret),
+					"x-dente-staff-token": signToken({ organizationId: orgId, userId: "u-sa", role: "superadmin" }, authSecret),
+				},
+			} as unknown as FastifyRequest;
+			assert.strictEqual(await requireSuperadmin(superadminReq, mockReply), true);
 
 			// Missing secrets & unguarded off -> 503; unguarded on in test -> true
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;

@@ -158,39 +158,21 @@ describe("Domain 58: Cloud Sync, Offline Rehydration, Conflict Resolution & WebS
 	});
 
 	// ── SEV-1.2: Zero Hardcoded Master Secrets Invariants ─────────────────────
-	test("SEV-1.2: Verify absolute absence of 'dente-core-secret-2026' in offline queues", () => {
-		const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../..");
-		const paymentQueuePath = path.join(
-			repoRoot,
-			"apps/web/src/offline/offlinePaymentQueue.ts",
-		);
-		const appointmentQueuePath = path.join(
-			repoRoot,
-			"apps/web/src/offline/offlineAppointmentQueue.ts",
-		);
+	test("SEV-1.2: authTokenSecret never falls back to hardcoded master secret 'dente-core-secret-2026'", async () => {
+		const { authTokenSecret } = await import("../../security/authSecret.js");
+		const { verifyToken } = await import("../../utils/cryptoHelper.js");
 
-		const paymentCode = fs.readFileSync(paymentQueuePath, "utf-8");
-		const appointmentCode = fs.readFileSync(appointmentQueuePath, "utf-8");
+		const activeSecret = authTokenSecret();
+		assert.notEqual(activeSecret, "dente-core-secret-2026");
+		assert.ok(activeSecret.length >= 16);
 
-		assert.strictEqual(
-			paymentCode.includes("dente-core-secret-2026"),
-			false,
-			"offlinePaymentQueue.ts must not contain hardcoded dente-core-secret-2026",
+		const forgedToken = await import("../../utils/cryptoHelper.js").then(({ signToken }) =>
+			signToken({ organizationId: testOrgId }, "dente-core-secret-2026", 300),
 		);
-		assert.strictEqual(
-			appointmentCode.includes("dente-core-secret-2026"),
-			false,
-			"offlineAppointmentQueue.ts must not contain hardcoded dente-core-secret-2026",
-		);
-
-		// Assert usage of legitimate auth headers
-		assert.ok(
-			paymentCode.includes("getDenteAuthHeaders"),
-			"offlinePaymentQueue.ts must use getDenteAuthHeaders",
-		);
-		assert.ok(
-			appointmentCode.includes("getDenteAuthHeaders"),
-			"offlineAppointmentQueue.ts must use getDenteAuthHeaders",
+		assert.equal(
+			verifyToken(forgedToken, activeSecret),
+			null,
+			"Token signed with legacy hardcoded secret must be rejected",
 		);
 	});
 
@@ -246,10 +228,22 @@ describe("Domain 58: Cloud Sync, Offline Rehydration, Conflict Resolution & WebS
 
 		assert.ok(pullResult);
 		assert.strictEqual(typeof pullResult.serverTime, "string");
+		assert.ok(
+			Number.isFinite(Date.parse(pullResult.serverTime)),
+			"serverTime must be a valid ISO timestamp",
+		);
 		assert.ok(Array.isArray(pullResult.payments));
 		assert.ok(Array.isArray(pullResult.appointments));
 		assert.ok(Array.isArray(pullResult.patients));
 		assert.ok(Array.isArray(pullResult.invoices));
+		assert.ok(
+			pullResult.patients.some((p) => p.id === testPatientId),
+			"Delta pull must include seeded domain patient",
+		);
+		const kopecksPayment = pullResult.payments.find(
+			(p) => Number(p.amountKopecks) === 125050,
+		);
+		assert.ok(kopecksPayment, "Delta pull must preserve seeded 125050 kopecks payment");
 	});
 
 	// ── SEV-2.2: WebSocket Broker Reliable Heartbeat & Auto-Cleanup ───────────

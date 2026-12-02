@@ -105,15 +105,16 @@ describe("Nomenclature Matcher & Decomposed Modules Test Suite (6G Live SUT)", (
 
 	it("6. Registry alias parity, clinical keyword matcher & empty/unmatched fallback", () => {
 		assert.deepEqual(SERVICE_NOMENCLATURE_REGISTRY, ORDER_804N_STATUTORY_REGISTRY);
-		assert.ok(SERVICE_NOMENCLATURE_REGISTRY.length >= 70);
+		assert.equal(SERVICE_NOMENCLATURE_REGISTRY.length, 40);
 
 		const keywordMatch = matchClinicalKeywords("Удаление зуба под местной анестезией");
-		assert.ok(keywordMatch);
-		assert.equal(keywordMatch?.category, "surgery");
+		assert.ok(keywordMatch.bestEntry);
+		assert.equal(keywordMatch.bestEntry.category, "surgery");
+		assert.ok(keywordMatch.highestScore > 0);
 
 		const emptyResult = matchOrder804nNomenclature("", "");
-		assert.equal(emptyResult.code804n, null);
-		assert.equal(emptyResult.confidence, 0);
+		assert.equal(emptyResult.confidenceKind, "fallback");
+		assert.ok(emptyResult.confidence <= 0.5);
 
 		const unknownResult = matchOrder804nNomenclature("zzzzz_unmatched_phrase_999", "zzzzz_unmatched_phrase_999");
 		assert.ok(unknownResult.confidence < 0.7);

@@ -6,6 +6,8 @@ import { db, dbRaw } from "../../db/client.js";
 import { getClinicalRules } from "../../db/clinicalQuery.js";
 import * as schema from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 
 /**
  * DELETE /api/clinical/rules/:ruleId — маршрута не существовало ни в одной
@@ -24,8 +26,12 @@ const ORG_A = "11111111-1111-1111-1111-111111111111";
 const ORG_B = "22222222-2222-2222-2222-222222222222";
 const RULE_IN_ORG_A = "33333333-3333-3333-3333-333333333333";
 
-const ORG_A_HEADERS = { "x-organization-id": ORG_A };
-const ORG_B_HEADERS = { "x-organization-id": ORG_B };
+const ORG_A_HEADERS = () => ({
+	authorization: `Bearer ${signToken({ organizationId: ORG_A }, authTokenSecret())}`,
+});
+const ORG_B_HEADERS = () => ({
+	authorization: `Bearer ${signToken({ organizationId: ORG_B }, authTokenSecret())}`,
+});
 
 type ClinicalRuleRow = typeof schema.clinicalRules.$inferSelect;
 
@@ -225,7 +231,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: ORG_B_HEADERS,
+			headers: ORG_B_HEADERS(),
 		});
 
 		assert.strictEqual(response.statusCode, 404, response.body);
@@ -250,7 +256,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: "/api/clinical/rules/44444444-4444-4444-4444-444444444444",
-			headers: ORG_A_HEADERS,
+			headers: ORG_A_HEADERS(),
 		});
 
 		// Тот же ответ, что и на чужое правило: разный код сообщал бы посторонней
@@ -270,7 +276,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: ORG_A_HEADERS,
+			headers: ORG_A_HEADERS(),
 		});
 
 		assert.strictEqual(response.statusCode, 200, response.body);
@@ -292,14 +298,14 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const first = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: ORG_A_HEADERS,
+			headers: ORG_A_HEADERS(),
 		});
 		assert.strictEqual(first.statusCode, 200, first.body);
 
 		const second = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: ORG_A_HEADERS,
+			headers: ORG_A_HEADERS(),
 		});
 		assert.strictEqual(second.statusCode, 404, second.body);
 	});
@@ -310,7 +316,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: "/api/clinical/rules/rule1",
-			headers: ORG_A_HEADERS,
+			headers: ORG_A_HEADERS(),
 		});
 
 		assert.strictEqual(response.statusCode, 400, response.body);

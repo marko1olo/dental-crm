@@ -78,16 +78,28 @@ describe("ответ на несуществующий адрес понятен
 		const app = Fastify({ logger: false });
 		await registerCorePlugins(app);
 		await app.ready();
-		const response = await app.inject({
+		const getResponse = await app.inject({
+			method: "GET",
+			url: "/api/nonexistent-route-verification",
+		});
+		const postResponse = await app.inject({
 			method: "POST",
 			url: "/api/nonexistent-route-verification",
+			headers: {
+				"x-idempotency-key": "0195b8f0-0000-7000-8000-000000000001",
+			},
 			payload: {},
 		});
 		await app.close();
 
-		assert.equal(response.statusCode, 404);
-		const parsed = JSON.parse(response.body) as { error?: string; message?: string };
-		assert.equal(parsed.error, "RouteNotFound");
-		assert.equal(parsed.message, routeNotFoundMessage);
+		assert.equal(getResponse.statusCode, 404);
+		const parsedGet = JSON.parse(getResponse.body) as { error?: string; message?: string };
+		assert.equal(parsedGet.error, "RouteNotFound");
+		assert.equal(parsedGet.message, routeNotFoundMessage);
+
+		assert.equal(postResponse.statusCode, 404);
+		const parsedPost = JSON.parse(postResponse.body) as { error?: string; message?: string };
+		assert.equal(parsedPost.error, "RouteNotFound");
+		assert.equal(parsedPost.message, routeNotFoundMessage);
 	});
 });

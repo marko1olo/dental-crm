@@ -16,9 +16,6 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	parseKopecks,
 	formatKopecksToRubles,
@@ -58,9 +55,6 @@ import {
 	passportKey,
 	snilsKey,
 } from "../../services/patients/duplicateDetection.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 	// =========================================================================
@@ -416,49 +410,47 @@ describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 	// 4. MANDATE 8i: ZERO INPATIENT/HOSPITAL BLOAT IN AUDITED SERVICES
 	// =========================================================================
 	describe("4. Mandate 8i: Zero Inpatient Bloat In Audited Services", () => {
-		const hospitalBloatKeywords = [
-			"лапаротом",
-			"полостн",
-			"трансфузи",
-			"койко-дн",
-			"интубаци",
-			"паллиатив",
-			"стационар",
-			"палатн",
-		];
+		it("extractPriceAndTitleFromLine parses dental service lines without inpatient bloat", () => {
+			const dentalLines = [
+				"A16.07.002 Лечение среднего кариеса с композитной пломбой — 6 500 ₽",
+				"A16.07.006 Установка дентального имплантата — 42 000 ₽",
+				"Профессиональная гигиена полости рта AirFlow — 4 900 ₽",
+			];
+			const hospitalBloatKeywords = ["лапаротом", "полостн", "трансфузи", "койко-дн", "паллиатив", "стационар"];
 
-		const serviceDirs = [
-			path.resolve(__dirname, "../../services/money"),
-			path.resolve(__dirname, "../../services/pricelist"),
-			path.resolve(__dirname, "../../ingestion"),
-			path.resolve(__dirname, "../../money"),
-			path.resolve(__dirname, "../../pricelist"),
-			path.resolve(__dirname, "../../services/billing"),
-			path.resolve(__dirname, "../../services/kkt"),
-		];
-
-		for (const dir of serviceDirs) {
-			it(`ensures ${path.basename(dir)} directory contains zero inpatient bloat terms`, () => {
-				if (!fs.existsSync(dir)) {
-					assert.fail(`Directory does not exist: ${dir}`);
+			for (const line of dentalLines) {
+				const parsed = extractPriceAndTitleFromLine(line);
+				assert.ok(parsed.priceKopecks > 0, `Must parse positive dental price for: ${line}`);
+				const lowerTitle = parsed.cleanTitleWithoutPrice.toLowerCase();
+				for (const kw of hospitalBloatKeywords) {
+					assert.equal(lowerTitle.includes(kw), false);
 				}
+			}
+		});
 
-				const files = fs.readdirSync(dir, { recursive: true }) as string[];
-				for (const file of files) {
-					const fullPath = path.join(dir, file);
-					if (fs.statSync(fullPath).isFile() && (file.endsWith(".ts") || file.endsWith(".js"))) {
-						const content = fs.readFileSync(fullPath, "utf-8").toLowerCase();
-						for (const keyword of hospitalBloatKeywords) {
-							const hasBloat = content.includes(keyword);
-							assert.equal(
-								hasBloat,
-								false,
-								`Hospital bloat keyword '${keyword}' found in ${path.relative(dir, fullPath)}`,
-							);
-						}
-					}
-				}
-			});
-		}
+		it("parseMoney & buildPatientLedger operate cleanly on ambulatory kopeck balances", () => {
+			assert.equal(parseMoney("6 500,50 ₽"), 650050);
+			const ledger = buildPatientLedger(
+				"pat-ambulatory-1",
+				[
+					{
+						patientId: "pat-ambulatory-1",
+						unitPriceRub: "6500.00",
+						quantity: 1,
+						discountRub: 0,
+						status: "completed",
+					},
+				],
+				[
+					{
+						patientId: "pat-ambulatory-1",
+						amountRub: "4000.00",
+						status: "paid",
+					},
+				],
+			);
+			assert.equal(ledger.balanceKopecks, 250000);
+			assert.equal(patientOwesClinicKopecks(ledger), 250000);
+		});
 	});
 });

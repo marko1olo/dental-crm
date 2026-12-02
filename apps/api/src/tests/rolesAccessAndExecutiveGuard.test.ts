@@ -212,9 +212,8 @@ describe("API 12-role Permission Matrix & Executive Access Guard", () => {
 		app.addHook("onRequest", async (request) => {
 			const role = request.headers["x-test-role"];
 			if (typeof role === "string" && role.length > 0) {
-				(request as typeof request & {
-					user?: { userId: string; organizationId: string; role: string };
-				}).user = {
+				request.user = {
+					id: "01900000-0000-7000-8000-000000000055",
 					userId: "01900000-0000-7000-8000-000000000055",
 					organizationId: "01900000-0000-7000-8000-000000000099",
 					role,
@@ -223,8 +222,7 @@ describe("API 12-role Permission Matrix & Executive Access Guard", () => {
 		});
 		await app.register(cacheHeadersPlugin);
 		app.get("/api/nomenclature", async (request) => {
-			const user = (request as typeof request & { user?: { role?: string } }).user;
-			return { role: user?.role ?? "anon" };
+			return { role: request.user?.role ?? "anon" };
 		});
 
 		try {

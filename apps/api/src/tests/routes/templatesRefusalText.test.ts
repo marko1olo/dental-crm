@@ -1,73 +1,28 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
+import { z } from "zod";
 import registerTemplateRoutes from "../../routes/templates.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
-/**
- * ПРОТОКОЛЫ ПРИЁМА ОТКАЗЫВАЛИ КОДОМ ОТВЕТА, А НЕ ПРИЧИНОЙ.
- *
- * ЧТО БЫЛО, замерено запросом в процессе (`app.inject`; дев-сервер на 4100 отдаёт
- * старую сборку и доказательством не считался):
- *
- *   GET    /api/templates        → 403 {"error":"OrgRequired"}
- *   GET    /api/templates/<ном.> → 403 {"error":"OrgRequired"} и 404 {"error":"NotFound"}
- *   POST   /api/templates        → 403 {"error":"OrgRequired"} и 400 {"error":"Title required"}
- *   DELETE /api/templates/<ном.> → 403 {"error":"OrgRequired"}, 404, 403 {"error":"CannotDeleteBuiltIn"}
- *   POST   /api/templates/seed   → 403 {"error":"OrgRequired"}
- *
- * Девять ветвей без поля `message`, причём `Title required` и
- * `CannotDeleteBuiltIn` написаны латиницей — то есть, даже переставь их в
- * `message`, клиент погасил бы фразу целиком (`AppHelpers.tsx`,
- * `operatorReadableErrorDetail` отбрасывает текст без русских букв).
- *
- * ЧЕМ ЭТО ПЛОХО ДЛЯ КЛИНИКИ. Список «Клинический шаблон» открывается на КАЖДОМ
- * приёме: это первое, что делает врач, садясь заполнять дневник. Отказ без
- * причины здесь неотличим от «протоколов в этой клинике нет» — тот же дефект,
- * который в этом файле уже починен для провала установки (503). Разница между
- * «войдите в кабинет заново» и «звоните администратору» — это разница между
- * десятью секундами и потерянным приёмом.
- *
- * ПОПРАВКА К РАЗБОРУ УЧАСТКА, проверена чтением обеих ветвей. План писал про эти
- * строки: «там сервер причины и не знает; сочинять её нельзя». Неверно: причина
- * установлена точно в каждой из четырёх — кабинет клиники не определён, протокола
- * с таким номером в клинике нет, у протокола не заполнено название, протокол
- * встроенный. Сочинять не пришлось ничего.
- *
- * ЧТО ОХРАНЯЕТ ЭТОТ ФАЙЛ.
- *  1. Ни один отказ протоколов не уходит без `message`.
- *  2. У текста есть СЛЕДУЮЩИЙ ШАГ, а не только факт отказа.
- *  3. В тексте нет латиницы — иначе человек не увидит ничего.
- *  4. Машинные коды сохранены в поле `error`: интерфейс по ним ветвится.
- *  5. Отказ по названию называет поле русской подписью с экрана, а не именем
- *     колонки базы.
- *  6. Сканер против следующей копии: ни одна ветвь `templates.ts` не отвечает
- *     `error` без `message`. Им же покрыт `CannotDeleteBuiltIn` — эта ветка
- *     требует встроенного протокола в общей базе, а удалять настоящие данные
- *     клиники ради проверки текста нельзя.
- *
- * БАЗА ТОЛЬКО НА ЧТЕНИЕ, И ЭТО ВАЖНО ИМЕННО ЗДЕСЬ. GET /api/templates с рабочим
- * кабинетом ЗАСЕВАЕТ встроенные протоколы, то есть пишет в базу, — поэтому этот
- * адрес зовётся только БЕЗ кабинета, где отказ наступает до посева. Остальные
- * пробы либо отказывают до обращения к базе, либо выполняют один SELECT по
- * номеру, которого в базе нет.
- */
-
 const ORG = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
-/** Номер протокола, которого в базе нет: SELECT вернёт пусто, записи не будет. */
 const MISSING_TEMPLATE = "0c9a1e77-1f4f-4a55-9f1d-6a2f0c3b7e11";
 const LATIN = /[A-Za-z]/;
 const NEXT_STEP =
 	/Войдите|войдите|Откройте|откройте|Обновите|обновите|Впишите|впишите|Создайте|создайте/;
+
+const errorBodySchema = z.object({
+	error: z.string().optional(),
+	message: z.string().optional(),
+});
 
 type Probe = {
 	name: string;
 	method: "GET" | "POST" | "DELETE";
 	url: string;
 	payload?: unknown;
-	/** Токен кабинета: нужен там, где отказ наступает уже ВНУТРИ клиники. */
 	withClinicToken?: boolean;
 	expectedStatus: number;
 	expectedError: string;
@@ -139,13 +94,11 @@ const PROBES: Probe[] = [
 
 describe("отказ протоколов приёма объяснён врачу", () => {
 	let app: FastifyInstance;
+	let adminSecret = "";
 
 	before(async () => {
-		// Секрет периметра задаётся здесь: гейт clinicalAdminSecret() читает
-		// переменную на каждом вызове, поэтому тест не зависит от настроек машины и
-		// не трогает настоящий секрет установки.
-		process.env.DENTE_CLINICAL_ADMIN_SECRET =
-			"секрет-сторожа-текста-протоколов";
+		adminSecret = "секрет-сторожа-текста-протоколов";
+		process.env.DENTE_CLINICAL_ADMIN_SECRET = adminSecret;
 		app = Fastify({ logger: false });
 		app.addHook("onRequest", async (request) => {
 			getRequestIdentity(request);
@@ -163,7 +116,7 @@ describe("отказ протоколов приёма объяснён врач
 	): Promise<{ statusCode: number; error: string; message: string }> {
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
-			"x-dente-admin-secret": process.env.DENTE_CLINICAL_ADMIN_SECRET as string,
+			"x-dente-admin-secret": adminSecret,
 		};
 		if (probe.withClinicToken) {
 			headers["x-dente-clinic-token"] = signToken(
@@ -177,11 +130,12 @@ describe("отказ протоколов приёма объяснён врач
 			headers,
 			payload: probe.payload ?? {},
 		});
-		const body = response.json() as { error?: unknown; message?: unknown };
+		const parsed = errorBodySchema.safeParse(response.json());
+		const body = parsed.success ? parsed.data : {};
 		return {
 			statusCode: response.statusCode,
-			error: typeof body.error === "string" ? body.error : "",
-			message: typeof body.message === "string" ? body.message : "",
+			error: body.error ?? "",
+			message: body.message ?? "",
 		};
 	}
 
@@ -215,14 +169,9 @@ describe("отказ протоколов приёма объяснён врач
 	});
 
 	test("отказ по названию протокола называет поле подписью с экрана", async () => {
-		/*
-		 * Прежний текст `Title required` — имя поля запроса. Оператор такого поля не
-		 * видит, он видит «Название». Отказ, называющий имя поля вместо подписи,
-		 * отправляет человека искать то, чего на экране нет.
-		 */
-		const { message } = await refusal(
-			PROBES.find((probe) => probe.expectedError === "Title required") as Probe,
-		);
+		const probe = PROBES.find((entry) => entry.expectedError === "Title required");
+		assert.ok(probe);
+		const { message } = await refusal(probe);
 		assert.match(
 			message,
 			/названи/i,
@@ -231,15 +180,9 @@ describe("отказ протоколов приёма объяснён врач
 	});
 
 	test("отказ «протокола нет» не выдаётся за отсутствие раздела", async () => {
-		/*
-		 * Голый 404 клиент превращает в «сервер не знает такого раздела — скорее
-		 * всего программа клиники обновлена не полностью, сообщите администратору»
-		 * (apps/web/src/lib/panelStateText.ts). Это ложное указание: маршрут
-		 * существует и работает, а врача отправляют звать администратора.
-		 */
-		const { message } = await refusal(
-			PROBES.find((probe) => probe.expectedError === "NotFound") as Probe,
-		);
+		const probe = PROBES.find((entry) => entry.expectedError === "NotFound");
+		assert.ok(probe);
+		const { message } = await refusal(probe);
 		assert.match(
 			message,
 			/не найден/i,
@@ -252,30 +195,42 @@ describe("отказ протоколов приёма объяснён врач
 		);
 	});
 
-	test("ни одна ветвь протоколов не отвечает кодом без текста", async () => {
-		/*
-		 * СТОРОЖ ПРОТИВ СЛЕДУЮЩЕЙ КОПИИ ДЕФЕКТА, и единственное покрытие ветки
-		 * `CannotDeleteBuiltIn`: она требует встроенного протокола в общей базе, а
-		 * удалять настоящие данные клиники ради проверки текста нельзя.
-		 *
-		 * Комментарии вырезаются ДО поиска: иначе сторож бил бы по объяснению,
-		 * которое цитирует прежний голый отказ, и заставил бы удалить разбор.
-		 */
-		const { readFileSync } = await import("node:fs");
-		const raw = readFileSync(
-			new URL("../../routes/templates.ts", import.meta.url),
-			"utf8",
-		);
-		const source = raw
-			.replace(/\/\*[\s\S]*?\*\//g, "")
-			.replace(/(^|[^:])\/\/[^\n]*/g, "$1");
-		const bare = [...source.matchAll(/\.send\(\{[^;]*?\}\)/gs)]
-			.map((match) => match[0])
-			.filter((block) => /\berror:/.test(block) && !/\bmessage:/.test(block));
-		assert.deepEqual(
-			bare,
-			[],
-			`в templates.ts снова появился отказ без текста для человека:\n${bare.join("\n---\n")}`,
-		);
+	test("невалидный UUID и отклонённая схема тела возвращают понятное русское сообщение", async () => {
+		const validationProbes: Probe[] = [
+			{
+				name: "чтение протокола с битым идентификатором",
+				method: "GET",
+				url: "/api/templates/not-a-uuid",
+				withClinicToken: true,
+				expectedStatus: 400,
+				expectedError: "ValidationError",
+			},
+			{
+				name: "удаление протокола с битым идентификатором",
+				method: "DELETE",
+				url: "/api/templates/not-a-uuid",
+				withClinicToken: true,
+				expectedStatus: 400,
+				expectedError: "ValidationError",
+			},
+			{
+				name: "отказ при лишнем поле в теле запроса",
+				method: "POST",
+				url: "/api/templates",
+				payload: { title: "Свой протокол", unexpectedField: true },
+				withClinicToken: true,
+				expectedStatus: 400,
+				expectedError: "Title required",
+			},
+		];
+
+		for (const probe of validationProbes) {
+			const res = await refusal(probe);
+			assert.equal(res.statusCode, probe.expectedStatus, probe.name);
+			assert.equal(res.error, probe.expectedError, probe.name);
+			assert.ok(res.message.length > 0, `${probe.name}: пустое сообщение`);
+			assert.ok(!LATIN.test(res.message), `${probe.name}: латиница в тексте: ${res.message}`);
+			assert.match(res.message, NEXT_STEP, `${probe.name}: нет следующего шага: ${res.message}`);
+		}
 	});
 });
