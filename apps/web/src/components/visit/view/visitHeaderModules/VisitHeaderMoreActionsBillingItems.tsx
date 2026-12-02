@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, Lock, Pill, Tablet } from "lucide-react";
 import type { VisitPatientEntity } from "../VisitViewProps";
+import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
 
 export interface VisitHeaderMoreActionsBillingItemsProps {
 	activePatient: VisitPatientEntity | null | undefined;
@@ -63,13 +64,10 @@ export function VisitHeaderMoreActionsBillingItems({
 				type="button"
 				onClick={() => {
 					onCloseMenu();
-					if (typeof window !== "undefined") {
-						window.dispatchEvent(
-							new CustomEvent("dente-open-treatment-plan-presenter", {
-								detail: { patientId: activePatient?.id },
-							}),
-						);
-					}
+					useModalOrchestratorStore.getState().open({
+						kind: "treatment_plan_presenter",
+						...(activePatient?.id ? { patientId: activePatient.id } : {}),
+					});
 				}}
 				data-testid="visit-more-action-treatment-presenter"
 				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"

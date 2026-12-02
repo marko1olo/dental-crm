@@ -53,6 +53,8 @@ import {
 	buildPresenterTiersFromTeeth,
 } from "../treatmentPlanCatalogData";
 import { type ClinicalBundleDefinition } from "../bundlesEngine";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export type StudioDepthMode = "express" | "expert";
 export type StudioTab = "tiers" | "installment" | "warranty" | "photo" | "bundles" | "curator";
@@ -320,17 +322,13 @@ export function useStudioPlanLifecycle({
 			void fetchPatientPlans();
 		};
 
-		if (typeof window !== "undefined") {
-			window.addEventListener("dente:plan-status-changed", handlePlanChanged);
-			window.addEventListener("dente:plan-updated", handlePlanChanged);
-		}
+		const unsubClinicEv_0 = onClinicEvent("treatment-plan:status-changed", () => { handlePlanChanged(); });
+		const unsubClinicEv_1 = onClinicEvent("treatment-plan:updated", () => { handlePlanChanged(); });
 
 		return () => {
 			isCancelled = true;
-			if (typeof window !== "undefined") {
-				window.removeEventListener("dente:plan-status-changed", handlePlanChanged);
-				window.removeEventListener("dente:plan-updated", handlePlanChanged);
-			}
+			unsubClinicEv_0();
+			unsubClinicEv_1();
 		};
 	}, [isOpen, patientId, isDemo]);
 
@@ -578,8 +576,8 @@ export function useStudioPlanLifecycle({
 
 			const rawJson = await safeReadPlanJson(res);
 			const resJson = rawJson.data ?? rawJson;
-			window.dispatchEvent(new CustomEvent("dente:invoice-created", { detail: { invoice: resJson, patientId } }));
-			window.dispatchEvent(new CustomEvent("dente:cashbox-updated", { detail: { patientId } }));
+			emitClinicEvent("invoice:created", { invoice: resJson, patientId });
+			emitClinicEvent("cashbox:updated", { patientId });
 
 			setApprovedSuccessMessage(`Счёт на «${stage.title}» (${stage.totalRub} ₽) успешно выставлен в кассу!`);
 			setTimeout(() => setApprovedSuccessMessage(null), 4000);
@@ -768,8 +766,8 @@ export function useStudioPlanLifecycle({
 						rootApprove?.invoice ||
 						rootApprove?.createdInvoice;
 					if (createdInv) {
-						window.dispatchEvent(new CustomEvent("dente:invoice-created", { detail: { invoice: createdInv, patientId } }));
-						window.dispatchEvent(new CustomEvent("dente:cashbox-updated", { detail: { patientId } }));
+						emitClinicEvent("invoice:created", { invoice: createdInv, patientId });
+						emitClinicEvent("cashbox:updated", { patientId });
 					}
 				}
 			} catch (networkErr) {
@@ -802,8 +800,8 @@ export function useStudioPlanLifecycle({
 				doctorFullName,
 			};
 
-			window.dispatchEvent(new CustomEvent("dente:plan-status-changed", { detail: detailPayload }));
-			window.dispatchEvent(new CustomEvent("dente:plan-approved", { detail: detailPayload }));
+			emitClinicEvent("treatment-plan:status-changed", detailPayload);
+			emitClinicEvent("treatment-plan:approved", detailPayload);
 
 			try {
 				if (patientId) {
@@ -844,16 +842,8 @@ export function useStudioPlanLifecycle({
 				});
 			}
 			if (!serverSaveError) {
-				window.dispatchEvent(
-					new CustomEvent("dente:plan-status-changed", {
-						detail: { planId: savedId || currentPlanId || "draft-saved", status: "Draft", selectedTier: selectedTierId, patientId },
-					})
-				);
-				window.dispatchEvent(
-					new CustomEvent("dente:plan-updated", {
-						detail: { planId: savedId || currentPlanId, patientId },
-					})
-				);
+				emitClinicEvent("treatment-plan:status-changed", { planId: savedId || currentPlanId || "draft-saved", status: "Draft", selectedTier: selectedTierId, patientId });
+				emitClinicEvent("treatment-plan:updated", { planId: savedId || currentPlanId, patientId });
 			}
 		}
 		if (serverSaveError) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { isActionTriggerSatisfied } from "../ClinicalQuestTourEngine";
 import type { QuestStep, QuestTrackId } from "../trainingTourModules/trainingTourTypes";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UseTourGlobalEventsParams {
 	readonly isOpen: boolean;
@@ -22,15 +23,19 @@ export function useTourGlobalEvents({
 	onBackdropNudge,
 }: UseTourGlobalEventsParams) {
 	useEffect(() => {
-		const handleStartTour = (e: Event) => {
-			const detail = (e as CustomEvent<{ trackId?: QuestTrackId }>).detail;
-			onStartTour(detail?.trackId);
-		};
-		window.addEventListener("dente:start-doctor-tour", handleStartTour);
-		window.addEventListener("dente:close-modals", onClose);
+		const unsubStart = onClinicEvent("ui:start-doctor-tour", (detail) => {
+			const trackId =
+				detail && typeof detail === "object" && "trackId" in detail && typeof detail.trackId === "string"
+					? (detail.trackId as QuestTrackId)
+					: undefined;
+			onStartTour(trackId);
+		});
+		const unsubClose = onClinicEvent("ui:close-modals", () => {
+			onClose();
+		});
 		return () => {
-			window.removeEventListener("dente:start-doctor-tour", handleStartTour);
-			window.removeEventListener("dente:close-modals", onClose);
+			unsubStart();
+			unsubClose();
 		};
 	}, [onStartTour, onClose]);
 
@@ -58,17 +63,19 @@ export function useTourGlobalEvents({
 				onStepAccomplished();
 			}
 		};
-		const handleCustomQuestEvent = (e: Event) => {
-			const custom = e as CustomEvent<{ stepId?: string }>;
-			if (custom.detail?.stepId === currentStep.id) onStepAccomplished();
-		};
+		const unsubQuestAction = onClinicEvent("ui:quest-action-completed", (detail) => {
+			const stepId =
+				detail && typeof detail === "object" && "stepId" in detail && typeof detail.stepId === "string"
+					? detail.stepId
+					: undefined;
+			if (stepId === currentStep.id) onStepAccomplished();
+		});
 		window.addEventListener("click", handleGlobalClick, true);
 		window.addEventListener("keydown", handleGlobalKeyDown, true);
-		window.addEventListener("dente:quest-action-completed", handleCustomQuestEvent);
 		return () => {
 			window.removeEventListener("click", handleGlobalClick, true);
 			window.removeEventListener("keydown", handleGlobalKeyDown, true);
-			window.removeEventListener("dente:quest-action-completed", handleCustomQuestEvent);
+			unsubQuestAction();
 		};
 	}, [isOpen, currentStep, onClose, onStepAccomplished]);
 

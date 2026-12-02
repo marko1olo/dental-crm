@@ -6,6 +6,8 @@ import { showToast } from "../../GlobalToast";
 import { printBlankMedicalConsent, printBlankMedicalContract } from "../blankContractPrint";
 import type { Patient } from "@dental/shared";
 import type { PatientHeaderRecord } from "./patientHeaderTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 
 export interface PatientHeaderActionsMenuProps {
 	readonly resolvedPatient: PatientHeaderRecord | Patient | null | undefined;
@@ -22,10 +24,10 @@ export const PatientHeaderActionsMenu: React.FC<PatientHeaderActionsMenuProps> =
 	resolvedPatient, fullName, phone, clinicLegalName, onOpenAnamnesis, onEditPatient, onOpenFamilyWallet, onClose,
 }) => {
 	const pid = resolvedPatient?.id;
-	const openPlan = () => { onClose(); window.dispatchEvent(new CustomEvent("dente:open-treatment-plan", { bubbles: true, detail: { patientId: pid } })); showToast(`План лечения: ${fullName}`, "info"); };
+	const openPlan = () => { onClose(); emitClinicEvent("desktop:open-treatment-plan", { patientId: pid }); showToast(`План лечения: ${fullName}`, "info"); };
 	const printCard = () => { onClose(); window.print(); showToast("Печать карты", "info"); };
-	const openCash = () => { onClose(); if (pid) usePatientStore.getState().setSelectedPatientId(pid); window.dispatchEvent(new CustomEvent("dente:open-cashbox", { detail: { mode: "checkout", patientId: pid, patientName: fullName, patientPhone: resolvedPatient?.phone } })); };
-	const mergeDuplicates = () => { onClose(); window.dispatchEvent(new CustomEvent("dente-open-duplicate-merge-modal", { detail: { patientId: pid } })); showToast("Проверка слияния дубликатов", "info"); };
+	const openCash = () => { onClose(); if (pid) usePatientStore.getState().setSelectedPatientId(pid); emitClinicEvent("cashbox:open", { mode: "checkout", patientId: pid, patientName: fullName, patientPhone: resolvedPatient?.phone }); };
+	const mergeDuplicates = () => { onClose(); useUiSurfaceStore.getState().openPrimaryModal("duplicate_merge", { patientId: pid }); showToast("Проверка слияния дубликатов", "info"); };
 	const sendWhatsApp = () => { onClose(); openWhatsAppChat(phone, `Здравствуйте, ${fullName}! Стоматологическая клиника DENTE приветствует вас.`); };
 
 	const items = [

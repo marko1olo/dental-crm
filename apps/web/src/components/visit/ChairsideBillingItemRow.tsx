@@ -10,6 +10,7 @@ import { ChairsideBomChips } from "./ChairsideBomChips.js";
 import { ChairsidePriceEditor } from "./ChairsidePriceEditor.js";
 import { ChairsideServiceHeader } from "./ChairsideServiceHeader.js";
 import type { VisitBillingServiceItem } from "./visitBillingTypes.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export * from "./chairsideBomMaterials.js";
 
@@ -45,9 +46,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 		setIsCollapsing(true);
 		if (onStornoService) onStornoService(item, bomMaterials);
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente-service-storno", {
-				detail: { serviceId: item.id, serviceTitle: item.title, code804n: item.code804n, toothCode: item.toothCode, quantity: item.quantity, materials: bomMaterials, timestamp: new Date().toISOString() },
-			}));
+			emitClinicEvent("service:storno", { serviceId: item.id, serviceTitle: item.title, code804n: item.code804n, toothCode: item.toothCode, quantity: item.quantity, materials: bomMaterials, timestamp: new Date().toISOString() });
 		}
 		setTimeout(() => onRemoveService(item.id), 180);
 	};

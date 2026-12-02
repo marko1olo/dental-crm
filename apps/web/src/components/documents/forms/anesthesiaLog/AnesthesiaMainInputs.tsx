@@ -1,5 +1,6 @@
 import React from "react";
 import { useDocumentStore } from "../../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export const AnesthesiaMainInputs: React.FC<{ zoneOfferedFromVisit?: string }> = React.memo(
 	function AnesthesiaMainInputs({ zoneOfferedFromVisit }) {
@@ -8,7 +9,7 @@ export const AnesthesiaMainInputs: React.FC<{ zoneOfferedFromVisit?: string }> =
 			anesthesiaAnesthetic, setAnesthesiaAnesthetic,
 			anesthesiaVasoconstrictor, setAnesthesiaVasoconstrictor,
 			anesthesiaZone, setAnesthesiaZone,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ anesthesiaMethod: s.anesthesiaMethod, setAnesthesiaMethod: s.setAnesthesiaMethod, anesthesiaAnesthetic: s.anesthesiaAnesthetic, setAnesthesiaAnesthetic: s.setAnesthesiaAnesthetic, anesthesiaVasoconstrictor: s.anesthesiaVasoconstrictor, setAnesthesiaVasoconstrictor: s.setAnesthesiaVasoconstrictor, anesthesiaZone: s.anesthesiaZone, setAnesthesiaZone: s.setAnesthesiaZone })));
 
 		return (
 			<>

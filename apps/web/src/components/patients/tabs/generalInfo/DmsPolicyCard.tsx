@@ -5,6 +5,7 @@ import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders.js
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { POPULAR_DMS_COMPANIES } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
+import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
 
 interface DmsPolicyCardProps {
 	patient?: PatientGeneralInfo | null | undefined;
@@ -90,7 +91,7 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 					type="button"
 					onClick={() => {
 						if (onOpenDmsLetters) onOpenDmsLetters();
-						else window.dispatchEvent(new CustomEvent("dente:open-dms-letters", { detail: { patientId: patient?.id, patientFullName: patient?.fullName } }));
+						else useModalOrchestratorStore.getState().openStudio({ kind: "dms" });
 					}}
 					className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 rounded-lg text-xs font-bold hover:opacity-90 cursor-pointer flex items-center gap-1.5 transition-colors shadow-2xs text-[var(--primary)] border border-[var(--primary)] bg-[var(--paper)]"
 					title="Открыть гарантийные письма и согласованные услуги по ДМС" data-testid="btn-open-dms-letters-tab"

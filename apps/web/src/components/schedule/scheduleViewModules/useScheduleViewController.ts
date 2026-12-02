@@ -20,6 +20,7 @@ import { useScheduleAppointmentDragDrop } from "./controller/useScheduleAppointm
 import { useScheduleModalStates } from "./controller/useScheduleModalStates";
 import { buildScheduleComponentProps } from "./controller/useSchedulePropsAssembler";
 import type { ScheduleViewProps } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>) {
   const logicContext = useAppLogicContext();
@@ -37,8 +38,8 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
   useScheduleRealtime(loadDashboard);
   const isMobile = useIsMobile(768);
 
-  const scheduleStore = useScheduleStore();
-  const settingsStore = useSettingsStore();
+  const scheduleStore = useScheduleStore(useShallow((s) => s));
+  const settingsStore = useSettingsStore(useShallow((s) => s));
   const modalStates = useScheduleModalStates();
 
   const todayScheduleDate = useCallback(() => {

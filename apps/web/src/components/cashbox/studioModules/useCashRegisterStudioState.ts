@@ -21,6 +21,7 @@ import {
 	generateFiscalTapeText,
 } from "../cashRegisterCatalogData.js";
 import type { CashRegisterStudioModalProps } from "../CashRegisterStudioModal.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import {
 	CashRegisterNetworkError,
 	isCashRegisterNetworkFailure,
@@ -193,9 +194,9 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const isSplitBalanced = splitDiffKopecks === 0n;
 
 	useEffect(() => {
-		const handleApplySplit = (e: Event) => {
-			if (!("detail" in e) || typeof e.detail !== "object" || e.detail === null) return;
-			const d = e.detail as {
+		return onClinicEvent("cashbox:apply-split", (rawDetail) => {
+			if (typeof rawDetail !== "object" || rawDetail === null) return;
+			const d = rawDetail as {
 				totalDueKopecks?: bigint | number | string | undefined;
 				dmsKopecks?: bigint | number | string | undefined;
 				patientKopecks?: bigint | number | string | undefined;
@@ -253,9 +254,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 			setSplitDepositKopecks(0n);
 			setActiveTab("checkout");
 			showToast(`Применен сплит ДМС: страховая ${formatKopecksToRub(dmsKop)}, к доплате ${formatKopecksToRub(copayKop)}`, "success");
-		};
-		window.addEventListener("dente:cashbox-apply-split", handleApplySplit);
-		return () => { window.removeEventListener("dente:cashbox-apply-split", handleApplySplit); };
+		});
 	}, []);
 
 	const splitCashChange = useMemo(() => {

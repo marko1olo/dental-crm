@@ -4,6 +4,7 @@ import type { ClinicalFormFieldTarget } from "@dental/shared";
 import { ClinicalStenographerBar } from "./ClinicalStenographerBar";
 import { useClinicalStenographer } from "./useClinicalStenographer";
 import type { DebouncedEmkTextareaProps } from "./EmkTypes";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 export type { DebouncedEmkTextareaProps };
 
 function inferTargetFieldFromKey(key: string): ClinicalFormFieldTarget {
@@ -137,19 +138,16 @@ export function DebouncedEmkTextarea({
 		window.addEventListener("beforeunload", flushCommit);
 		window.addEventListener("blur", flushCommit);
 		document.addEventListener("visibilitychange", handleVisibilityChange);
-		window.addEventListener("dente-telephony-incoming-call", handleTelephony);
-		window.addEventListener("dente:visit-tab-change", flushCommit);
+		const unsubClinicEv_0 = onClinicEvent("telephony:incoming-call", () => { handleTelephony(); });
+		const unsubVisitTab = onClinicEvent("visit:tab-change", () => { flushCommit(); });
 
 		return () => {
 			window.removeEventListener("pagehide", flushCommit);
 			window.removeEventListener("beforeunload", flushCommit);
 			window.removeEventListener("blur", flushCommit);
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
-			window.removeEventListener(
-				"dente-telephony-incoming-call",
-				handleTelephony,
-			);
-			window.removeEventListener("dente:visit-tab-change", flushCommit);
+			unsubClinicEv_0();
+			unsubVisitTab();
 			flushCommit();
 		};
 	}, [flushCommit]);

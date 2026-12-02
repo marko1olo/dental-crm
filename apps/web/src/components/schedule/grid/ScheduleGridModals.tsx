@@ -7,6 +7,7 @@ import type { TargetSlotInfo } from "../waitlist/WaitlistDrawer";
 import type { ChairDoctorShiftAssignment } from "./gridTypes";
 import type { ScheduleChairItem } from "./scheduleChairHeaderTypes";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface ScheduleGridModalsProps {
   assigningChairId: string | null;
@@ -61,9 +62,7 @@ export function ScheduleGridModals({
   // Forward waitlistDrawerSlot to central ScheduleViewModals (SSOT)
   React.useEffect(() => {
     if (waitlistDrawerSlot) {
-      window.dispatchEvent(
-        new CustomEvent("dente:open-waitlist-for-slot", { detail: waitlistDrawerSlot })
-      );
+      emitClinicEvent("schedule:open-waitlist-for-slot", waitlistDrawerSlot);
       setWaitlistDrawerSlot(null);
     }
   }, [waitlistDrawerSlot, setWaitlistDrawerSlot]);

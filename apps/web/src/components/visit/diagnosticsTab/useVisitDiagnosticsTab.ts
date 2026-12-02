@@ -22,6 +22,8 @@ import type {
 	PhotoStageType,
 	VisitDiagnosticsTabProps,
 } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 	const ctx = useAppLogicContext();
@@ -109,16 +111,12 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 			props.onInsertToProtocol(statement);
 		} else {
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente-apply-soap-protocol", {
-						detail: {
+				emitClinicEvent("soap:apply-protocol", {
 							soap: {
 								treatmentDescription: statement,
 							},
 							mode: "smart_append",
-						},
-					}),
-				);
+						});
 			} catch (err) {
 				clientLogger.debug("Failed to dispatch soap protocol attachment", err, {
 					module: "useVisitDiagnosticsTab",
@@ -133,25 +131,35 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 	};
 
 	useEffect(() => {
-		const handleAttachPastedPhoto = (e: Event) => {
-			const custom = e as CustomEvent<{
-				url: string;
-				name?: string;
-				toothNumber?: string;
-				photoType?: PhotoStageType;
-				width?: number;
-				height?: number;
-				studyId?: string;
-			}>;
-			if (!custom.detail?.url) return;
+		const unsubAttach = onClinicEvent("visit:attach-photo", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const detail = rawDetail as {
+				url?: unknown;
+				name?: unknown;
+				toothNumber?: unknown;
+				photoType?: unknown;
+				studyId?: unknown;
+			};
+			if (typeof detail.url !== "string" || !detail.url) return;
 
-			const targetTooth = (custom.detail.toothNumber ? Number(custom.detail.toothNumber) : selectedToothForPhoto) || undefined;
+			const targetTooth = (detail.toothNumber ? Number(detail.toothNumber) : selectedToothForPhoto) || undefined;
+			const studyId = typeof detail.studyId === "string" ? detail.studyId : undefined;
+			const photoType: PhotoStageType | undefined =
+				detail.photoType === "before" ||
+				detail.photoType === "after" ||
+				detail.photoType === "process" ||
+				detail.photoType === "intraoral_macro" ||
+				detail.photoType === "face_portrait"
+					? detail.photoType
+					: undefined;
+			const isXrayPhoto = detail.photoType === "xray";
+			const photoName = typeof detail.name === "string" ? detail.name : undefined;
 			const newPhoto: ClinicalPhotoAttachment = {
-				id: custom.detail.studyId || `photo-pasted-${Date.now()}`,
+				id: studyId || `photo-pasted-${Date.now()}`,
 				toothNumber: targetTooth,
-				photoType: custom.detail.photoType || selectedPhotoType || "before",
-				photoUrl: custom.detail.url,
-				description: custom.detail.name || "Снимок из буфера обмена (Ctrl+V)",
+				photoType: photoType || selectedPhotoType || "before",
+				photoUrl: detail.url,
+				description: photoName || "Снимок из буфера обмена (Ctrl+V)",
 				capturedAtIso: new Date().toISOString(),
 			};
 			setPhotoAttachments((prev) => {
@@ -160,14 +168,10 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 				if (props?.onInsertToProtocol) {
 					props.onInsertToProtocol(statement);
 				} else {
-					window.dispatchEvent(
-						new CustomEvent("dente-apply-soap-protocol", {
-							detail: {
+					emitClinicEvent("soap:apply-protocol", {
 								soap: { treatmentDescription: statement },
 								mode: "smart_append",
-							},
-						}),
-					);
+							});
 				}
 				return next;
 			});
@@ -176,10 +180,10 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 				(ctx?.dashboard?.activeVisit as { id?: string } | null | undefined)?.id ??
 				null;
 
-			if (custom.detail.studyId && activeVisitId) {
+			if (studyId && activeVisitId) {
 				const idempotencyKey = generateUuidV7();
 
-				void fetch(`/api/imaging/studies/${encodeURIComponent(custom.detail.studyId)}/bind-visit`, {
+				void fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/bind-visit`, {
 					method: "POST",
 					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
@@ -192,8 +196,8 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 				})
 					.then((res) => {
 						if (res.ok) {
-							window.dispatchEvent(new CustomEvent("dente-tooth-scan-bound"));
-							window.dispatchEvent(new CustomEvent("dente-rvg-scan-saved"));
+							emitClinicEvent("odontogram:scan-bound");
+							emitClinicEvent("radiology:rvg-scan-saved");
 						}
 					})
 					.catch((err) => {
@@ -201,16 +205,22 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 					});
 			}
 
-			const isXray = String(custom.detail?.photoType || "") === "xray" || (custom.detail?.name ? custom.detail.name.includes("Рентген") : false);
+			const isXray = isXrayPhoto || (photoName ? photoName.includes("Рентген") : false);
 			showToast(isXray ? "Рентген-снимок с визиографа успешно прикреплен к протоколу" : "Снимок из буфера успешно прикреплен к фотопротоколу", "success", 3000);
-		};
+		});
 
-		const handleOpenDirectRvg = (e: Event) => {
-			const custom = e as CustomEvent<{ imageUrl?: string; tooth?: string; toothFdiCode?: string; toothNumber?: number }>;
-			if (custom.detail?.imageUrl) {
-				setSelectedDicomImageSrc(custom.detail.imageUrl);
+		const unsubDirectRvg = onClinicEvent("radiology:open-rvg", (rawDetail) => {
+			const detail =
+				rawDetail && typeof rawDetail === "object"
+					? (rawDetail as { imageUrl?: unknown; tooth?: unknown; toothFdiCode?: unknown; toothNumber?: unknown })
+					: {};
+			if (typeof detail.imageUrl === "string" && detail.imageUrl) {
+				setSelectedDicomImageSrc(detail.imageUrl);
 			}
-			const t = custom.detail?.tooth || custom.detail?.toothFdiCode || (custom.detail?.toothNumber ? String(custom.detail.toothNumber) : undefined);
+			const t =
+				(typeof detail.tooth === "string" && detail.tooth) ||
+				(typeof detail.toothFdiCode === "string" && detail.toothFdiCode) ||
+				(typeof detail.toothNumber === "number" || typeof detail.toothNumber === "string" ? String(detail.toothNumber) : undefined);
 			if (t && Number(t)) {
 				try {
 					useVisitStore.getState().setActiveToothNumber(Number(t));
@@ -222,17 +232,11 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 				setSelectedToothForPhoto(Number(t));
 			}
 			setIsDirectRvgModalOpen(true);
-		};
+		});
 
-		window.addEventListener("dente:attach-photo-to-visit", handleAttachPastedPhoto);
-		window.addEventListener("dente:open-direct-rvg", handleOpenDirectRvg);
-		window.addEventListener("dente-open-rvg-capture", handleOpenDirectRvg);
-		window.addEventListener("dente-open-rvg-capture-modal", handleOpenDirectRvg);
 		return () => {
-			window.removeEventListener("dente:attach-photo-to-visit", handleAttachPastedPhoto);
-			window.removeEventListener("dente:open-direct-rvg", handleOpenDirectRvg);
-			window.removeEventListener("dente-open-rvg-capture", handleOpenDirectRvg);
-			window.removeEventListener("dente-open-rvg-capture-modal", handleOpenDirectRvg);
+			unsubAttach();
+			unsubDirectRvg();
 		};
 	}, [selectedToothForPhoto, selectedPhotoType, props?.onInsertToProtocol]);
 
@@ -327,16 +331,16 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 		const handleScanBound = () => {
 			loadAllPatientScans();
 		};
-		window.addEventListener("dente-tooth-scan-bound", handleScanBound);
-		window.addEventListener("dente-rvg-scan-saved", handleScanBound);
-		window.addEventListener("dente-xray-updated", handleScanBound);
+		const unsubClinicEv_0 = onClinicEvent("odontogram:scan-bound", () => { handleScanBound(); });
+		const unsubClinicEv_1 = onClinicEvent("radiology:rvg-scan-saved", () => { handleScanBound(); });
+		const unsubClinicEv_2 = onClinicEvent("radiology:xray-updated", () => { handleScanBound(); });
 
 		return () => {
 			cancelled = true;
 			activeController?.abort();
-			window.removeEventListener("dente-tooth-scan-bound", handleScanBound);
-			window.removeEventListener("dente-rvg-scan-saved", handleScanBound);
-			window.removeEventListener("dente-xray-updated", handleScanBound);
+			unsubClinicEv_0();
+			unsubClinicEv_1();
+			unsubClinicEv_2();
 		};
 	}, [effectiveTargetPatientId, visitPatientId]);
 
@@ -348,16 +352,12 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 				props.onInsertToProtocol(text);
 			} else {
 				try {
-					window.dispatchEvent(
-						new CustomEvent("dente-apply-soap-protocol", {
-							detail: {
+					emitClinicEvent("soap:apply-protocol", {
 								soap: {
 									treatmentDescription: text,
 								},
 								mode: "smart_append",
-							},
-						}),
-					);
+							});
 				} catch (err) {
 					clientLogger.debug("Failed to dispatch protocol text from CBCT sync", err, {
 						module: "useVisitDiagnosticsTab",

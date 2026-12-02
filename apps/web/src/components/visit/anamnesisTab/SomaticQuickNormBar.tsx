@@ -7,6 +7,7 @@
 import React from "react";
 import { Plus, ShieldAlert, ShieldCheck, Sparkles, Stethoscope } from "lucide-react";
 import { SomaticSafetyBanner } from "./SomaticSafetyBanner";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface SomaticQuickNormBarProps {
 	readonly activePat?: { fullName?: string | undefined; [key: string]: unknown } | null | undefined;
@@ -30,7 +31,7 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 	onApplyToDiary,
 }) => {
 	const openTemplates = onOpenClinicalTemplates ?? (() => {
-		window.dispatchEvent(new CustomEvent("dente-open-clinical-templates"));
+		useModalOrchestratorStore.getState().openStudio({ kind: "emr_record" });
 	});
 
 	const hasAlerts = selectedRisks.length > 0 || selectedAllergyCount > 0;

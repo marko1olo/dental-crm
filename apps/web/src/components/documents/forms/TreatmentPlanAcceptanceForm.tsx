@@ -2,6 +2,7 @@ import React from "react";
 import { Edit3 } from "lucide-react";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
+import { useShallow } from "zustand/react/shallow";
 
 export type TreatmentPlanAcceptanceVariant = "other" | "standard" | "urgent" | "optimal" | "staged" | "maintenance";
 
@@ -70,7 +71,7 @@ export const TreatmentPlanAcceptanceForm: React.FC<
 		setTreatmentAcceptanceCostChangeUnderstood,
 		treatmentAcceptanceRevisionAcknowledged,
 		setTreatmentAcceptanceRevisionAcknowledged,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ treatmentAcceptanceVariant: s.treatmentAcceptanceVariant, setTreatmentAcceptanceVariant: s.setTreatmentAcceptanceVariant, treatmentAcceptanceClinicalGoal: s.treatmentAcceptanceClinicalGoal, setTreatmentAcceptanceClinicalGoal: s.setTreatmentAcceptanceClinicalGoal, treatmentAcceptanceDiagnosisSummary: s.treatmentAcceptanceDiagnosisSummary, setTreatmentAcceptanceDiagnosisSummary: s.setTreatmentAcceptanceDiagnosisSummary, treatmentAcceptanceTeethOrArea: s.treatmentAcceptanceTeethOrArea, setTreatmentAcceptanceTeethOrArea: s.setTreatmentAcceptanceTeethOrArea, treatmentAcceptanceStages: s.treatmentAcceptanceStages, setTreatmentAcceptanceStages: s.setTreatmentAcceptanceStages, treatmentAcceptanceEstimatedTotalRub: s.treatmentAcceptanceEstimatedTotalRub, setTreatmentAcceptanceEstimatedTotalRub: s.setTreatmentAcceptanceEstimatedTotalRub, treatmentAcceptanceEstimateValidUntil: s.treatmentAcceptanceEstimateValidUntil, setTreatmentAcceptanceEstimateValidUntil: s.setTreatmentAcceptanceEstimateValidUntil, treatmentAcceptancePaymentTerms: s.treatmentAcceptancePaymentTerms, setTreatmentAcceptancePaymentTerms: s.setTreatmentAcceptancePaymentTerms, treatmentAcceptanceRejectedAlternatives: s.treatmentAcceptanceRejectedAlternatives, setTreatmentAcceptanceRejectedAlternatives: s.setTreatmentAcceptanceRejectedAlternatives, treatmentAcceptanceRisks: s.treatmentAcceptanceRisks, setTreatmentAcceptanceRisks: s.setTreatmentAcceptanceRisks, treatmentAcceptanceWarrantyTerms: s.treatmentAcceptanceWarrantyTerms, setTreatmentAcceptanceWarrantyTerms: s.setTreatmentAcceptanceWarrantyTerms, treatmentAcceptanceDoctorFullName: s.treatmentAcceptanceDoctorFullName, setTreatmentAcceptanceDoctorFullName: s.setTreatmentAcceptanceDoctorFullName, treatmentAcceptanceAcceptedAt: s.treatmentAcceptanceAcceptedAt, setTreatmentAcceptanceAcceptedAt: s.setTreatmentAcceptanceAcceptedAt, treatmentAcceptanceQuestionsAnswered: s.treatmentAcceptanceQuestionsAnswered, setTreatmentAcceptanceQuestionsAnswered: s.setTreatmentAcceptanceQuestionsAnswered, treatmentAcceptanceAlternativesUnderstood: s.treatmentAcceptanceAlternativesUnderstood, setTreatmentAcceptanceAlternativesUnderstood: s.setTreatmentAcceptanceAlternativesUnderstood, treatmentAcceptanceCostChangeUnderstood: s.treatmentAcceptanceCostChangeUnderstood, setTreatmentAcceptanceCostChangeUnderstood: s.setTreatmentAcceptanceCostChangeUnderstood, treatmentAcceptanceRevisionAcknowledged: s.treatmentAcceptanceRevisionAcknowledged, setTreatmentAcceptanceRevisionAcknowledged: s.setTreatmentAcceptanceRevisionAcknowledged })));
 
 	return (
 		<article className="document-payload-card">

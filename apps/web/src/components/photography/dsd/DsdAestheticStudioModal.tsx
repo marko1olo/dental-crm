@@ -28,6 +28,8 @@ import { DsdEmptyState } from './DsdEmptyState';
 import { showToast } from '../../GlobalToast';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 // Канонический экспорт константы фото-слота (без карикатурных моков)
 export const DEFAULT_CLINICAL_SMILE_PHOTO = '';
@@ -424,8 +426,8 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					dsdAnalysis: fullAnalysisPayload,
 				};
 
-				window.dispatchEvent(new CustomEvent('dente-open-lab-order-modal', { detail: labDetail }));
-				window.dispatchEvent(new CustomEvent('dente-apply-dsd-to-treatment-plan', { detail: labDetail }));
+				useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: labDetail });
+				emitClinicEvent("treatment-plan:apply-dsd", labDetail);
 			}
 
 			showToast('Параметры DSD успешно перенесены в заказ-наряд лаборатории и план лечения', 'success');

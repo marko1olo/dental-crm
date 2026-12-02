@@ -4,6 +4,7 @@ import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useOfflineStore } from "../../../store/offlineStore.js";
 import type { TabKind, DiagnosticDrawerProps } from "./diagnosticDrawerTypes";
 import { useDiagnosticFilterLogs } from "./useDiagnosticFilterLogs";
+import { useShallow } from "zustand/react/shallow";
 
 export function useDiagnosticDrawerState({
 	organizationId,
@@ -26,7 +27,7 @@ export function useDiagnosticDrawerState({
 	const [expandedLogIds, setExpandedLogIds] = useState<Set<string>>(new Set());
 	const [copiedCorrelationId, setCopiedCorrelationId] = useState<string | null>(null);
 
-	const offlineStore = useOfflineStore();
+	const offlineStore = useOfflineStore(useShallow((s) => s));
 	const logsContainerRef = useRef<HTMLDivElement>(null);
 	const errorCount = useMemo(() => logs.filter((l) => l.level === "ERROR").length, [logs]);
 

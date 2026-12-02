@@ -12,6 +12,7 @@ import { useImagingStore } from "../../../store/imagingStore";
 import type { AppView } from "../../../utils/routeUtils";
 import { useDicomWorkbenchModule } from "../../domains/useDicomWorkbenchModule";
 import type { DicomAuthContext } from "../../domains/dicomWorkbench/types";
+import { useShallow } from "zustand/react/shallow";
 
 export interface UseImagingAndDicomLogicProps {
 	auth: DicomAuthContext;
@@ -37,7 +38,7 @@ export function useImagingAndDicomLogic({
 		mprProjection,
 		mprAxisDeg,
 		mprSlabMm,
-	} = useImagingStore();
+	} = useImagingStore(useShallow((s) => ({ imagingKindFilter: s.imagingKindFilter, imagingToothFilter: s.imagingToothFilter, setImagingToothFilter: s.setImagingToothFilter, imagingViewerState: s.imagingViewerState, setImagingViewerState: s.setImagingViewerState, mprProjection: s.mprProjection, mprAxisDeg: s.mprAxisDeg, mprSlabMm: s.mprSlabMm })));
 
 	const activeImagingStudies = useMemo(() => {
 		if (!dashboard?.imagingStudies?.length) return [];

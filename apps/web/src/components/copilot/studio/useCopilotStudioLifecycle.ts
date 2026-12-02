@@ -10,6 +10,7 @@ import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { detectRuntimeEnvironment, type CopilotRuntimeEnvironment } from "../../../store/copilotStore";
 import { SHOWCASE_INITIAL_MESSAGES } from "../../../store/copilotShowcaseData";
 import { parseChatMsgs, type CopilotChatMessage } from "./copilotStudioHelpers";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useCopilotStudioLifecycle(params: {
   isOpen: boolean;
@@ -63,16 +64,17 @@ export function useCopilotStudioLifecycle(params: {
   }, [threadKey, patientId, hydrateSession, setAndTrackMessages, suppressNextHydrateThreadRef]);
 
   useEffect(() => {
-    const handleFill = (e: Event) => {
-      const prompt = (e as CustomEvent<{ prompt?: string }> | undefined)?.detail?.prompt;
-      if (typeof prompt === "string" && prompt.trim()) {
+    return onClinicEvent("copilot:fill-input", (detail) => {
+      const prompt =
+        detail && typeof detail === "object" && "prompt" in detail && typeof detail.prompt === "string"
+          ? detail.prompt
+          : undefined;
+      if (prompt && prompt.trim()) {
         const cleaned = prompt.trim();
         onPromptFill(cleaned);
         safeLocalStorageSetItem("dente_copilot_draft_text", cleaned);
       }
-    };
-    window.addEventListener("dente:fill-copilot-input", handleFill);
-    return () => window.removeEventListener("dente:fill-copilot-input", handleFill);
+    });
   }, [onPromptFill]);
 
   useEffect(() => {

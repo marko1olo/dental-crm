@@ -13,6 +13,7 @@ import type {
 	UseTelegramBotSettingsOptions,
 	UseTelegramBotSettingsResult,
 } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function useTelegramBotSettings({
 	settingsAdminSecretSession,
@@ -58,7 +59,7 @@ export function useTelegramBotSettings({
 		telegramSettingsDirty,
 		telegramStatus,
 		setTelegramHandoffNotice,
-	} = useSettingsStore();
+	} = useSettingsStore(useShallow((s) => ({ telegramBotConfigId: s.telegramBotConfigId, telegramModeDraft: s.telegramModeDraft, setTelegramModeDraft: s.setTelegramModeDraft, setTelegramBotUsernameDraft: s.setTelegramBotUsernameDraft, setTelegramOwnBotUsernameDraft: s.setTelegramOwnBotUsernameDraft, setTelegramWebhookBaseUrlDraft: s.setTelegramWebhookBaseUrlDraft, setTelegramPatientPortalBaseUrlDraft: s.setTelegramPatientPortalBaseUrlDraft, setTelegramWelcomeImageUrlDraft: s.setTelegramWelcomeImageUrlDraft, setTelegramVisualCardUrlDrafts: s.setTelegramVisualCardUrlDrafts, setTelegramReviewUrlDraft: s.setTelegramReviewUrlDraft, setTelegramMapsUrlDraft: s.setTelegramMapsUrlDraft, setTelegramEnabledFeaturesDraft: s.setTelegramEnabledFeaturesDraft, setTelegramTokenTtlDraft: s.setTelegramTokenTtlDraft, setTelegramReminderLeadTimesDraft: s.setTelegramReminderLeadTimesDraft, setTelegramReviewRequestDelayDraft: s.setTelegramReviewRequestDelayDraft, setTelegramPostVisitCheckupDelayDrafts: s.setTelegramPostVisitCheckupDelayDrafts, setTelegramAllowVoiceIntakeDraft: s.setTelegramAllowVoiceIntakeDraft, setTelegramStaffEscalationChannelDraft: s.setTelegramStaffEscalationChannelDraft, setTelegramPrivacyModeDraft: s.setTelegramPrivacyModeDraft, setTelegramSettingsSaveState: s.setTelegramSettingsSaveState, setTelegramSettingsSaveError: s.setTelegramSettingsSaveError, telegramSettingsDirty: s.telegramSettingsDirty, telegramStatus: s.telegramStatus, setTelegramHandoffNotice: s.setTelegramHandoffNotice })));
 
 	const internalTelegramSettingsModule = useTelegramSettings({
 		apiFetch: fetchWithHandling,

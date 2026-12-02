@@ -18,6 +18,7 @@ import { CampaignPanel } from "../components/communications/CampaignPanel.js";
 import { showToast } from "../components/GlobalToast.js";
 import { AppLogicProvider } from "../contexts/AppLogicContext.js";
 import { MarketingView } from "../MarketingView.js";
+import { onClinicEvent } from "../lib/clinicEventBus.js";
 
 // Mock minimal AppLogic value for context
 // biome-ignore lint/suspicious/noExplicitAny: mock AppLogic context for isolated unit testing
@@ -192,20 +193,21 @@ describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", 
 		};
 
 		let capturedToast: { text: string; type: string } | null = null;
-		const onToast = (event: any) => {
-			capturedToast = event.detail;
-		};
-		(globalThis as any).window.addEventListener("dente-toast", onToast);
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
+			capturedToast = detail;
+		});
 
-		// Trigger showToast
-		showToast("Выберите результат звонка", "info");
+		try {
+			// Trigger showToast
+			showToast("Выберите результат звонка", "info");
 
-		assert.ok(capturedToast, "Toast event must be dispatched");
-		assert.equal((capturedToast as any).text, "Выберите результат звонка");
-		assert.equal((capturedToast as any).type, "info");
-
-		(globalThis as any).window.removeEventListener("dente-toast", onToast);
-		(globalThis as any).window = originalWindow;
+			assert.ok(capturedToast, "Toast event must be dispatched");
+			assert.equal((capturedToast as { text: string }).text, "Выберите результат звонка");
+			assert.equal((capturedToast as { type: string }).type, "info");
+		} finally {
+			unsubToast();
+			(globalThis as any).window = originalWindow;
+		}
 	});
 });
 

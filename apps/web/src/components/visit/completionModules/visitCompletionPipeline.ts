@@ -41,6 +41,7 @@ import {
 	type ToothState,
 } from "../../odontogram/chart/toothChartTypes";
 import type { ClinicalVisitCompletionResult } from "../clinicalVisitWorkflow";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface CompletedPlanItemReference {
 	readonly id?: string | undefined;
@@ -394,16 +395,8 @@ export async function executeDiaryLockUponVisitCompletion(
 
 		// 4. Оповещение подсистем UI
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:diary-saved", {
-					detail: { visitId: ctx.effectiveVisitId, patientId: ctx.effectivePatientId },
-				}),
-			);
-			window.dispatchEvent(
-				new CustomEvent("dente:emk-updated", {
-					detail: { visitId: ctx.effectiveVisitId, patientId: ctx.effectivePatientId },
-				}),
-			);
+			emitClinicEvent("diary:saved", { visitId: ctx.effectiveVisitId, patientId: ctx.effectivePatientId });
+			emitClinicEvent("emk:updated", { visitId: ctx.effectiveVisitId, patientId: ctx.effectivePatientId });
 		}
 	} catch (diaryLockErr) {
 		logger.warn("[visitCompletionPipeline] Ошибка блокировки дневника при завершении визита:", diaryLockErr);
@@ -535,15 +528,11 @@ export async function executeTreatmentPlanItemCompletion(
 			});
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-treatment-plans-reload", {
-						detail: {
+				emitClinicEvent("treatment-plan:reload", {
 							patientId: ctx.effectivePatientId,
 							planId: targetPlanId,
 							visitId: ctx.effectiveVisitId,
-						},
-					}),
-				);
+						});
 			}
 		}
 	} catch (planLifecycleErr) {
@@ -664,15 +653,11 @@ export async function executeOdontogramToothHistorySync(
 			saveStoredTeethData(ctx.effectivePatientId, updatedTeeth, true);
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-odontogram-update", {
-						detail: {
+				emitClinicEvent("odontogram:update", {
 							patientId: ctx.effectivePatientId,
 							states: updatedTeeth,
 							teeth: updatedTeeth,
-						},
-					}),
-				);
+						});
 			}
 
 			// Фиксация перехода в PostgreSQL (tooth_state_history)

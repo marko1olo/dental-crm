@@ -7,12 +7,13 @@ import { generateSingleConsentTemplatePrintHtml, printHtmlViaWindowOrIframe } fr
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { InformedConsentFormProps } from "../InformedConsentForm";
+import { useShallow } from "zustand/react/shallow";
 
 export function useInformedConsentStore({
 	activeDoctorFullName, activeVisitComplaint, inferredTreatmentArea,
 	isVisitClosed, visitStatus,
 }: InformedConsentFormProps) {
-	const docStore = useDocumentStore();
+	const docStore = useDocumentStore(useShallow((s) => s));
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
 	const patientAdministrativeProfileDraft = usePatientStore((s) => s.patientAdministrativeProfileDraft);
 

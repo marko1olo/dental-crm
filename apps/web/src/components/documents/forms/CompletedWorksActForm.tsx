@@ -4,6 +4,7 @@ import type { GeneratedDocument } from "@dental/shared";
 import { kopecksToWordsRu, parseKopecks } from "@dental/shared";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
+import { useShallow } from "zustand/react/shallow";
 
 export interface CompletedWorksActFormProps {
 	activeDoctorFullName?: string | null | undefined;
@@ -63,7 +64,7 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 			completedActAccepted,
 			setCompletedActAccepted,
 			setCompletedActLinkedContractDocumentId,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ completedActNumber: s.completedActNumber, setCompletedActNumber: s.setCompletedActNumber, completedActDate: s.completedActDate, setCompletedActDate: s.setCompletedActDate, completedActContractNumber: s.completedActContractNumber, setCompletedActContractNumber: s.setCompletedActContractNumber, completedActServicePeriodStart: s.completedActServicePeriodStart, setCompletedActServicePeriodStart: s.setCompletedActServicePeriodStart, completedActServicePeriodEnd: s.completedActServicePeriodEnd, setCompletedActServicePeriodEnd: s.setCompletedActServicePeriodEnd, completedActDoctorFullName: s.completedActDoctorFullName, setCompletedActDoctorFullName: s.setCompletedActDoctorFullName, completedActServicesSummary: s.completedActServicesSummary, setCompletedActServicesSummary: s.setCompletedActServicesSummary, completedActTotalRub: s.completedActTotalRub, setCompletedActTotalRub: s.setCompletedActTotalRub, completedActPaidRub: s.completedActPaidRub, setCompletedActPaidRub: s.setCompletedActPaidRub, completedActFiscalReceipts: s.completedActFiscalReceipts, setCompletedActFiscalReceipts: s.setCompletedActFiscalReceipts, completedActPatientClaims: s.completedActPatientClaims, setCompletedActPatientClaims: s.setCompletedActPatientClaims, completedActLinkedContract: s.completedActLinkedContract, setCompletedActLinkedContract: s.setCompletedActLinkedContract, completedActFinalScopeConfirmed: s.completedActFinalScopeConfirmed, setCompletedActFinalScopeConfirmed: s.setCompletedActFinalScopeConfirmed, completedActFiscalReceiptsVerified: s.completedActFiscalReceiptsVerified, setCompletedActFiscalReceiptsVerified: s.setCompletedActFiscalReceiptsVerified, completedActAccepted: s.completedActAccepted, setCompletedActAccepted: s.setCompletedActAccepted, setCompletedActLinkedContractDocumentId: s.setCompletedActLinkedContractDocumentId })));
 
 		return (
 			<article className="document-payload-card">

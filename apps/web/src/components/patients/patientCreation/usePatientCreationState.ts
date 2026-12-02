@@ -4,6 +4,7 @@ import { usePatientStore } from "../../../store/patientStore";
 import { loadPatientFieldRequirements, type PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 import { DEFAULT_ADVERTISING_SOURCE } from "./constants";
 import type { UsePatientCreationFormOptions } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function usePatientCreationState({
 	isOpen,
@@ -12,7 +13,7 @@ export function usePatientCreationState({
 	initialBirthDate,
 	initialIsChild = false,
 }: UsePatientCreationFormOptions) {
-	const patientStore = usePatientStore();
+	const patientStore = usePatientStore(useShallow((s) => s));
 	const liveStore = usePatientStore.getState();
 
 	const newPatientName = patientStore.newPatientName || liveStore.newPatientName;

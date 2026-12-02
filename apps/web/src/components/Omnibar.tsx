@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { clientLogger } from "../services/logging/clientLogger";
+import { onClinicEvent } from "../lib/clinicEventBus";
 import {
 	Banknote,
 	BarChart3,
@@ -39,6 +40,9 @@ import { useUnifiedDictation } from "../hooks/useUnifiedDictation";
 import { searchPatientsQuick } from "./patients/patientSearchFuzzy";
 import { WorkspaceActionsSlot } from "./workspaceActions/WorkspaceActions";
 import { workspaceActionsLabels } from "./workspaceActions/workspaceActionsLabels";
+import { useShallow } from "zustand/react/shallow";
+import { emitClinicEvent } from "../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 
 export function Omnibar() {
 	const {
@@ -48,7 +52,7 @@ export function Omnibar() {
 		dashboard,
 		setActivePatientId,
 		selectedWorkspaceRole,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ isOmnibarOpen: s.isOmnibarOpen, setOmnibarOpen: s.setOmnibarOpen, setCurrentView: s.setCurrentView, dashboard: s.dashboard, setActivePatientId: s.setActivePatientId, selectedWorkspaceRole: s.selectedWorkspaceRole })));
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveClinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode) ?? clinicMode;
 	const featureFlags = useWorkspaceProfile();
@@ -79,18 +83,17 @@ export function Omnibar() {
 	});
 
 	useEffect(() => {
-		const handleOpenHud = (e: Event) => {
-			const customEvent = e as CustomEvent<{ query?: string }>;
+		const handleOpenHud = (detail: unknown) => {
 			setOmnibarOpen(true);
-			if (customEvent.detail?.query) {
-				setQuery(customEvent.detail.query);
+			if (detail && typeof detail === "object" && "query" in detail && typeof detail.query === "string") {
+				setQuery(detail.query);
 			}
 		};
-		window.addEventListener("dente:open-omnibar", handleOpenHud);
-		window.addEventListener("dente:open-command-hud", handleOpenHud);
+		const unsubOmnibar = onClinicEvent("ui:open-omnibar", handleOpenHud);
+		const unsubCommandHud = onClinicEvent("ui:open-command-hud", handleOpenHud);
 		return () => {
-			window.removeEventListener("dente:open-omnibar", handleOpenHud);
-			window.removeEventListener("dente:open-command-hud", handleOpenHud);
+			unsubOmnibar();
+			unsubCommandHud();
 		};
 	}, [setOmnibarOpen]);
 
@@ -369,7 +372,7 @@ export function Omnibar() {
 						if (window.__denteCopilot) {
 							window.__denteCopilot.open();
 						} else {
-							window.dispatchEvent(new CustomEvent("dente:toggle-copilot"));
+							emitClinicEvent("copilot:toggle");
 						}
 					}
 				},
@@ -381,7 +384,7 @@ export function Omnibar() {
 				category: "Быстрые действия",
 				action: () => {
 					if (typeof window !== "undefined") {
-						window.dispatchEvent(new CustomEvent("dente:toggle-chairside-hud"));
+						emitClinicEvent("copilot:toggle-chairside-hud");
 					}
 				},
 			},
@@ -392,7 +395,7 @@ export function Omnibar() {
 				category: "Быстрые действия",
 				action: () => {
 					if (typeof window !== "undefined") {
-						window.dispatchEvent(new CustomEvent("dente:open-cbct-tuner"));
+						useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
 					}
 				},
 			},
@@ -403,7 +406,7 @@ export function Omnibar() {
 				category: "Справка и обучение",
 				action: () => {
 					if (typeof window !== "undefined") {
-						window.dispatchEvent(new CustomEvent("dente:open-shortcuts-overlay"));
+						emitClinicEvent("ui:open-shortcuts");
 					}
 				},
 			},
@@ -414,7 +417,7 @@ export function Omnibar() {
 				category: "Справка и обучение",
 				action: () => {
 					if (typeof window !== "undefined") {
-						window.dispatchEvent(new CustomEvent("dente:open-help"));
+						emitClinicEvent("ui:open-help");
 					}
 				},
 			},
@@ -548,7 +551,7 @@ export function Omnibar() {
 					type="button"
 					onClick={() => {
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(new CustomEvent("dente:open-command-hud"));
+							emitClinicEvent("ui:open-command-hud");
 						}
 					}}
 					aria-expanded={isOmnibarOpen}

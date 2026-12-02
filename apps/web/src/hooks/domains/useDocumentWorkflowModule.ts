@@ -18,6 +18,7 @@ import { useDocumentTaxPayments } from "./documents/useDocumentTaxPayments";
 import { useDocumentAttestationState } from "./documents/workflow/useDocumentAttestationState";
 import { useDocumentFilteredLists } from "./documents/workflow/useDocumentFilteredLists";
 import { useDocumentPatientBillingSummary } from "./documents/workflow/useDocumentPatientBillingSummary";
+import { useShallow } from "zustand/react/shallow";
 
 export interface DocumentWorkflowModuleProps {
 	dashboard: Dashboard | null;
@@ -41,7 +42,7 @@ export function useDocumentWorkflowModule(props: DocumentWorkflowModuleProps) {
 		documentPatient, clinicProfileDraft, activeAppointment, visitNoteForm,
 		clinicalAdminSecretSession, setError, loadDashboard, setCurrentView,
 	} = props;
-	const documentState = useDocumentStore();
+	const documentState = useDocumentStore(useShallow((s) => s));
 
 	const documentPatientMatchesActiveVisit = dashboard?.activeVisit?.patientId === documentPatient?.id;
 

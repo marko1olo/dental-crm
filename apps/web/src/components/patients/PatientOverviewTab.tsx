@@ -16,7 +16,7 @@ export interface PatientOverviewTabProps {
 
 export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 	const appLogic = useAppLogicContext();
-	const { selectedPatientId } = usePatientStore();
+	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const { selectedPatient } = appLogic;
 
 	if (!selectedPatientId || !selectedPatient) return null;
@@ -31,7 +31,10 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 						patient={selectedPatient}
 						patientBalance={effectiveBalance}
 					/>
-					<PatientNoShowRisk patientId={selectedPatientId} />
+					<PatientNoShowRisk
+						patientId={selectedPatientId}
+						appointments={appLogic.dashboard?.appointments}
+					/>
 				</div>
 
 				<div className="flex flex-col gap-3">
@@ -47,7 +50,7 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 								<History size={15} className="text-[var(--teal)] shrink-0" aria-hidden="true" />
 								<span>История коммуникаций и CRM</span>
 							</span>
-							<span className="text-[11px] text-[var(--muted)] font-normal">Развернуть ▾</span>
+							<span className="text-xs text-[var(--muted)] font-normal">Развернуть ▾</span>
 						</summary>
 						<div className="pt-3 flex flex-col gap-2">
 							<PatientCommunicationTimelineWidget patientId={selectedPatientId} />

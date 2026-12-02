@@ -1,5 +1,9 @@
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { logger } from "../../../utils/logger";
 import type { DeviceRole } from "../lanQrEngine";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface DiscoveredServerOption {
 	readonly label: string;
@@ -7,14 +11,7 @@ export interface DiscoveredServerOption {
 }
 
 export function getClinicAuthHeaders(): Record<string, string> {
-	const h: Record<string, string> = { "Content-Type": "application/json" };
-	if (typeof window !== "undefined") {
-		const ct = localStorage.getItem("dente_clinic_token");
-		const st = localStorage.getItem("dente_staff_token");
-		if (ct) h["x-dente-clinic-token"] = ct;
-		if (st) h["x-dente-staff-token"] = st;
-	}
-	return h;
+	return denteClinicalReadHeaders({ "Content-Type": "application/json" });
 }
 
 export function formatSecondsToTimer(totalSeconds: number): string {
@@ -36,7 +33,8 @@ export async function copyTextSafely(text: string): Promise<boolean> {
 		document.execCommand("copy");
 		document.body.removeChild(ta);
 		return true;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[lanConnectionHelpers] Clipboard copy failed:", err);
 		return false;
 	}
 }
@@ -46,36 +44,48 @@ export async function discoverLanServerOptions(): Promise<DiscoveredServerOption
 	try {
 		const res = await fetch("/api/network/lan-mesh/discover", { method: "POST", headers: getClinicAuthHeaders() });
 		if (res.ok) {
-			const rawData = (await res.json()) as { data?: { mdnsServers?: Array<{ serverName?: string; address: string; apiPort: number }>; discoveredEndpoints?: string[] }; mdnsServers?: Array<{ serverName?: string; address: string; apiPort: number }>; discoveredEndpoints?: string[] };
-			const data = rawData?.data ?? rawData;
-			for (const s of data.mdnsServers || []) {
-				found.push({ label: `${s.serverName || "DENTE Сервер"} (${s.address}:${s.apiPort})`, origin: `http://${s.address}:${s.apiPort}` });
+			const rawJson: unknown = await res.json();
+			const rawData = isPlainRecord(rawJson) ? rawJson : {};
+			const data = isPlainRecord(rawData.data) ? rawData.data : rawData;
+			const mdnsServers = Array.isArray(data.mdnsServers) ? data.mdnsServers : [];
+			for (const s of mdnsServers) {
+				if (!isPlainRecord(s)) continue;
+				const address = typeof s.address === "string" ? s.address : "";
+				const apiPort = typeof s.apiPort === "number" ? s.apiPort : 0;
+				const serverName = typeof s.serverName === "string" && s.serverName ? s.serverName : "DENTE Сервер";
+				if (address && apiPort > 0) {
+					found.push({ label: `${serverName} (${address}:${apiPort})`, origin: `http://${address}:${apiPort}` });
+				}
 			}
-			for (const ep of data.discoveredEndpoints || []) {
+			const endpoints = Array.isArray(data.discoveredEndpoints) ? data.discoveredEndpoints : [];
+			for (const ep of endpoints) {
+				if (typeof ep !== "string" || !ep) continue;
 				const orig = `http://${ep}`;
 				if (!found.some((x) => x.origin === orig)) found.push({ label: `Найден в LAN (${ep})`, origin: orig });
 			}
 		}
-	} catch { /* fallback to discovery summary */ }
+	} catch (err: unknown) {
+		logger.debug("[lanConnectionHelpers] LAN mesh discover fallback to discovery summary:", err);
+	}
 	if (found.length === 0) {
 		try {
 			const h = await fetch("/api/health/discovery", { cache: "no-store" });
 			if (h.ok) {
-				const rawD = (await h.json()) as { data?: { serverName?: string; primaryIp?: string; apiPort?: number }; serverName?: string; primaryIp?: string; apiPort?: number };
-				const d = rawD?.data ?? rawD;
-				if (d.primaryIp && d.apiPort) found.push({ label: `${d.serverName || "Главный ПК"} (${d.primaryIp}:${d.apiPort})`, origin: `http://${d.primaryIp}:${d.apiPort}` });
+				const rawJson: unknown = await h.json();
+				const rawD = isPlainRecord(rawJson) ? rawJson : {};
+				const d = isPlainRecord(rawD.data) ? rawD.data : rawD;
+				const primaryIp = typeof d.primaryIp === "string" ? d.primaryIp : "";
+				const apiPort = typeof d.apiPort === "number" ? d.apiPort : 0;
+				const serverName = typeof d.serverName === "string" && d.serverName ? d.serverName : "Главный ПК";
+				if (primaryIp && apiPort > 0) {
+					found.push({ label: `${serverName} (${primaryIp}:${apiPort})`, origin: `http://${primaryIp}:${apiPort}` });
+				}
 			}
-		} catch { /* manual fallback stays active */ }
+		} catch (err: unknown) {
+			logger.debug("[lanConnectionHelpers] Health discovery probe failed, manual fallback stays active:", err);
+		}
 	}
 	return found;
-}
-
-interface AutoJoinVerifyResponse {
-	data?: { ok?: boolean; clinicToken?: string; message?: string; join?: { clinicToken?: string; meshToken?: string } };
-	ok?: boolean;
-	clinicToken?: string;
-	message?: string;
-	join?: { clinicToken?: string; meshToken?: string };
 }
 
 export async function submitAutoJoinPin(
@@ -93,25 +103,32 @@ export async function submitAutoJoinPin(
 			headers: { "Content-Type": "application/json", ...(idem ? { "Idempotency-Key": idem } : {}) },
 			body: JSON.stringify({ pin, role, clientName: role === "assistant" ? "Планшет ассистента" : "Планшет врача" }),
 		});
-		let rawData: AutoJoinVerifyResponse | null = null;
+		let rawJson: unknown = null;
 		let parseDetail = "";
 		try {
-			rawData = (await res.json()) as AutoJoinVerifyResponse;
-		} catch (parseErr) {
+			rawJson = await res.json();
+		} catch (parseErr: unknown) {
 			parseDetail = parseErr instanceof Error ? ` (${parseErr.message})` : "";
 		}
-		const data = rawData?.data ?? rawData;
-		const token = data?.clinicToken || data?.join?.clinicToken;
+		const rawRecord = isPlainRecord(rawJson) ? rawJson : null;
+		const data = rawRecord && isPlainRecord(rawRecord.data) ? rawRecord.data : rawRecord;
+		const joinObj = data && isPlainRecord(data.join) ? data.join : null;
+		const clinicToken = data && typeof data.clinicToken === "string" ? data.clinicToken : undefined;
+		const joinClinicToken = joinObj && typeof joinObj.clinicToken === "string" ? joinObj.clinicToken : undefined;
+		const meshToken = joinObj && typeof joinObj.meshToken === "string" ? joinObj.meshToken : undefined;
+		const message = data && typeof data.message === "string" ? data.message : undefined;
+		const token = clinicToken || joinClinicToken;
 		if (!res.ok || !token) {
-			return { ok: false, message: data?.message || `Ошибка сопряжения (${res.status})${parseDetail}. Проверьте PIN и брандмауэр Windows (порт 4100).` };
+			return { ok: false, message: message || `Ошибка сопряжения (${res.status})${parseDetail}. Проверьте PIN и брандмауэр Windows (порт 4100).` };
 		}
 		safeLocalStorageSetItem("dente_clinic_token", token, true);
-		if (data?.join?.meshToken) safeLocalStorageSetItem("dente_mesh_token", data.join.meshToken, true);
+		if (meshToken) safeLocalStorageSetItem("dente_mesh_token", meshToken, true);
 		safeLocalStorageSetItem("dente_lan_server_url", normalized, true);
 		safeLocalStorageSetItem("dente_active_api_base_url", `${normalized}/api`, true);
-		window.dispatchEvent(new CustomEvent("dente:lan-paired", { detail: { origin: normalized, role } }));
+		emitClinicEvent("lan:paired", { origin: normalized, role });
 		return { ok: true };
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[lanConnectionHelpers] Auto-join PIN verification failed:", err);
 		return { ok: false, message: "Сервер недоступен. Проверьте порт 4100/5173 в брандмауэре Windows или введите IP вручную." };
 	}
 }

@@ -13,6 +13,7 @@ import {
 import { useFinanceModalsNavigation } from "./hooks/useFinanceModalsNavigation.js";
 import { useFinanceCashShift } from "./hooks/useFinanceCashShift.js";
 import { useFinanceTransactionsData } from "./hooks/useFinanceTransactionsData.js";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export function clearPendingCheckoutStorage(
 	setPendingCheckout: (value: PendingCheckout | null) => void,
@@ -142,10 +143,10 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 			}
 		};
 		syncPendingCheckout();
-		window.addEventListener("dente:pending-checkout-ready", syncPendingCheckout);
+		const unsubClinicEv_0 = onClinicEvent("pending-checkout:ready", () => { syncPendingCheckout(); });
 		window.addEventListener("hashchange", syncPendingCheckout);
 		return () => {
-			window.removeEventListener("dente:pending-checkout-ready", syncPendingCheckout);
+			unsubClinicEv_0();
 			window.removeEventListener("hashchange", syncPendingCheckout);
 		};
 	}, [modals.setIsSplitPaymentOpen]);
@@ -250,15 +251,15 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		void loadUnpaidInvoicesFromDb();
 
 		const handleRefresh = () => void loadUnpaidInvoicesFromDb();
-		window.addEventListener("dente-invoice-created", handleRefresh);
-		window.addEventListener("dente-cashbox-refresh", handleRefresh);
-		window.addEventListener("dente-invoices-updated", handleRefresh);
+		const unsubClinicEv_1 = onClinicEvent("invoice:created", () => { handleRefresh(); });
+		const unsubClinicEv_2 = onClinicEvent("cashbox:refresh", () => { handleRefresh(); });
+		const unsubClinicEv_3 = onClinicEvent("invoices:updated", () => { handleRefresh(); });
 
 		return () => {
 			isMounted = false;
-			window.removeEventListener("dente-invoice-created", handleRefresh);
-			window.removeEventListener("dente-cashbox-refresh", handleRefresh);
-			window.removeEventListener("dente-invoices-updated", handleRefresh);
+			unsubClinicEv_1();
+			unsubClinicEv_2();
+			unsubClinicEv_3();
 		};
 	}, [effectivePatient?.id]);
 

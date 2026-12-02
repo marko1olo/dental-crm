@@ -1,0 +1,412 @@
+/**
+ * apps/web/src/store/modalOrchestratorStore.ts
+ *
+ * Единый глобальный стор оркестрации модальных окон и клинических студий (Wave F1-B).
+ * Заменяет 5 старых модальных хостов одним инвариантом:
+ * - Max Modal Depth = 1 (строго 1 активная поверхность в DOM в любой момент)
+ * - Типобезопасный LIFO backStack при переходе между студиями
+ * - Keyed Remount и принудительный сброс черновика (draftResetNonce) при закрытии или смене пациента
+ * - Синхронизация URL и data-ct-active без разрозненных useState и CustomEvent
+ */
+
+import { create } from "zustand";
+import type { WorkspaceOverlayStudio } from "@dental/shared";
+import { onClinicEvent, emitClinicEvent } from "../lib/clinicEventBus.js";
+import { clearStudioFromBrowserUrl, resolveClinicRoute } from "../router/routeResolver.js";
+import { hasLocationToken, isCbctDirectActive } from "../appModules/appRoutingHelpers.js";
+import { usePatientStore } from "./patientStore.js";
+import { useAppStore } from "./appStore.js";
+import { useUiSurfaceStore } from "./uiSurfaceStore.js";
+
+export interface LoyaltyModalContext {
+	readonly patientId?: string | undefined;
+	readonly patientName?: string | undefined;
+	readonly initialPointsBalance?: number | undefined;
+	readonly currentInvoiceAmountKop?: number | undefined;
+	readonly medicalCardNumber?: string | undefined;
+}
+
+export interface LabOrderModalPayload {
+	readonly orderId?: string | undefined;
+	readonly patientId?: string | undefined;
+	readonly patientName?: string | undefined;
+	readonly initialToothFdi?: string | undefined;
+	readonly treatmentPlanId?: string | undefined;
+	readonly stageNumber?: number | undefined;
+	readonly stageTitle?: string | undefined;
+	readonly initialTeeth?: readonly number[] | undefined;
+	readonly initialTab?: string | undefined;
+	readonly [key: string]: unknown;
+}
+
+export interface DicomViewerModalPayload {
+	readonly patientId?: string | undefined;
+	readonly studyId?: string | undefined;
+	readonly patientName?: string | undefined;
+	readonly [key: string]: unknown;
+}
+
+export interface DoctorPayrollVisitSummary {
+	readonly visitId?: string | undefined;
+	readonly orderNumber?: string | undefined;
+	readonly closedAt?: string | undefined;
+	readonly patientName?: string | undefined;
+	readonly patientCardNumber?: string | undefined;
+	readonly serviceName?: string | undefined;
+	readonly serviceCategory?: string | undefined;
+	readonly categoryLabelRu?: string | undefined;
+	readonly patientPaidKopecks?: number | undefined;
+	readonly grossRevenueKop?: number | undefined;
+	readonly patientPaidRub?: number | undefined;
+	readonly labCostKopecks?: number | undefined;
+	readonly labCostKop?: number | undefined;
+	readonly withheldLabRub?: number | undefined;
+	readonly materialCostKopecks?: number | undefined;
+	readonly materialCostKop?: number | undefined;
+	readonly withheldMaterialRub?: number | undefined;
+	readonly isPaid54Fz?: boolean | undefined;
+}
+
+export interface DoctorPayrollPayload {
+	readonly doctorId?: string | undefined;
+	readonly doctor?: {
+		readonly doctorUserId?: string | undefined;
+		readonly doctorName?: string | undefined;
+		readonly role?: string | undefined;
+		readonly specialtyId?: string | undefined;
+		readonly visits?: readonly DoctorPayrollVisitSummary[] | undefined;
+	} | undefined;
+	readonly orders?: readonly unknown[] | undefined;
+	readonly services?: readonly unknown[] | undefined;
+}
+
+export type OrchestratedModalSurface =
+	| WorkspaceOverlayStudio
+	| { readonly kind: "lab_order"; readonly payload?: LabOrderModalPayload | undefined }
+	| { readonly kind: "dicom_viewer"; readonly payload?: DicomViewerModalPayload | undefined }
+	| {
+			readonly kind: "visiograph_comparison";
+			readonly patientId?: string | undefined;
+			readonly toothFdi?: number | undefined;
+	  }
+	| {
+			readonly kind: "imaging_export";
+			readonly patientId?: string | undefined;
+			readonly toothFdi?: number | undefined;
+	  }
+	| {
+			readonly kind: "cbct_direct";
+			readonly patientId?: string | undefined;
+			readonly studyId?: string | undefined;
+	  }
+	| {
+			readonly kind: "egisz_remd";
+			readonly initialDocType?: string | undefined;
+			readonly initialTab?: string | undefined;
+	  }
+	| {
+			readonly kind: "egisz_certificates";
+			readonly section?: "queue" | "tax_deduction" | "extracts" | undefined;
+	  }
+	| { readonly kind: "rapid_onboarding" }
+	| { readonly kind: "onboarding_wizard" }
+	| { readonly kind: "emergency_rescue" }
+	| { readonly kind: "doctor_mobile_shift"; readonly doctorId?: string | undefined }
+	| { readonly kind: "clinical_tasks"; readonly patientId?: string | null | undefined }
+	| { readonly kind: "tooth_context"; readonly toothNumber?: number | undefined }
+	| { readonly kind: "ct_selector"; readonly patientId?: string | undefined }
+	| { readonly kind: "doctor_wallet" }
+	| {
+			readonly kind: "treatment_plan_presenter";
+			readonly patientId?: string | undefined;
+			readonly planId?: string | undefined;
+	  }
+	| {
+			readonly kind: "shift_studio";
+			readonly mode?: "current" | "journal" | "closing" | undefined;
+	  }
+	| {
+			readonly kind: "doctor_payroll_detail";
+			readonly detail?: DoctorPayrollPayload | undefined;
+	  };
+
+const CT_MODAL_KINDS = new Set<OrchestratedModalSurface["kind"]>([
+	"cbct_direct",
+	"dicom_viewer",
+	"ct_selector",
+	"rvg_capture",
+]);
+
+export const ORCHESTRATED_PRIMARY_MODAL_IDS = new Set<string>([
+	"loyalty",
+	"emergency_rescue",
+	"doctor_payroll",
+	"payroll",
+	"lab_order",
+	"dental_lab",
+	"lab",
+	"lab_hub",
+	"dicom_viewer",
+	"cbct_implant_studio",
+	"medical_record",
+]);
+
+const EXTRA_URL_PARAMS_TO_CLEAR = [
+	"consent",
+	"egisz",
+	"remd",
+	"semd",
+	"certificates",
+	"egisz-certificates",
+	"emergency",
+	"antishock",
+	"cbct",
+	"wallet",
+	"doctor_wallet",
+	"payout",
+] as const;
+
+function clearOrchestratedUrlParams(): void {
+	clearStudioFromBrowserUrl();
+	if (typeof window === "undefined" || !window.location?.href) return;
+	const url = new URL(window.location.href);
+	let changed = false;
+	for (const key of EXTRA_URL_PARAMS_TO_CLEAR) {
+		if (url.searchParams.has(key)) {
+			url.searchParams.delete(key);
+			changed = true;
+		}
+	}
+	if (changed && window.history?.replaceState) {
+		window.history.replaceState({}, "", url.pathname + (url.search || "") + url.hash);
+	}
+}
+
+function syncCtActiveAttribute(surface: OrchestratedModalSurface | null): void {
+	if (typeof document === "undefined") return;
+	const active = surface ? CT_MODAL_KINDS.has(surface.kind) : false;
+	document.documentElement.setAttribute("data-ct-active", active ? "true" : "false");
+}
+
+function captureOpenerElement(): HTMLElement | null {
+	if (typeof document === "undefined") return null;
+	const el = document.activeElement;
+	return el instanceof HTMLElement ? el : null;
+}
+
+function restoreOpenerFocus(el: HTMLElement | null): void {
+	if (!el || typeof document === "undefined") return;
+	if (!document.contains(el)) return;
+	if (typeof el.focus === "function") {
+		el.focus({ preventScroll: true });
+	}
+}
+
+export function resolveModalSurfaceFromLocation(
+	rawSearch: string,
+	rawHash: string,
+): OrchestratedModalSurface | null {
+	const studio = resolveClinicRoute(rawSearch, rawHash).studio;
+	if (studio) return studio;
+
+	if (isCbctDirectActive()) return { kind: "cbct_direct" };
+	if (hasLocationToken(rawSearch, rawHash, ["ct-selector", "ct_selector"])) {
+		return { kind: "ct_selector" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["egisz-certificates", "certificates"])) {
+		const params = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch);
+		const sec = params.get("section");
+		const section =
+			sec === "tax_deduction" || sec === "extracts" || sec === "queue" ? sec : "queue";
+		return { kind: "egisz_certificates", section };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["egisz", "remd"])) {
+		return { kind: "egisz_remd" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["visiograph", "rvg", "direct-rvg"])) {
+		return { kind: "rvg_capture" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["imaging-export"])) {
+		return { kind: "imaging_export" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["lab-create"])) {
+		return { kind: "lab_order" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["tooth-drawer", "tooth-card"])) {
+		return { kind: "tooth_context" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["tasks", "clinical-tasks"])) {
+		return { kind: "clinical_tasks" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["doctor-portal", "mobile-shift"])) {
+		return { kind: "doctor_mobile_shift" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["wallet", "doctor-wallet", "payout"])) {
+		return { kind: "doctor_wallet" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["rapid-onboarding"])) {
+		return { kind: "rapid_onboarding" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["shift-journal"])) {
+		return { kind: "shift_studio", mode: "journal" };
+	}
+	if (hasLocationToken(rawSearch, rawHash, ["shift-closing", "z-report", "zreport"])) {
+		return { kind: "shift_close" };
+	}
+	return null;
+}
+
+export interface OpenModalOptions {
+	readonly pushBack?: boolean | OrchestratedModalSurface | undefined;
+	readonly patientId?: string | null | undefined;
+}
+
+export interface ModalOrchestratorStore {
+	readonly active: OrchestratedModalSurface | null;
+	readonly backStack: readonly OrchestratedModalSurface[];
+	readonly boundPatientId: string | null;
+	readonly draftResetNonce: number;
+	readonly openerElement: HTMLElement | null;
+
+	readonly open: (surface: OrchestratedModalSurface, options?: OpenModalOptions) => void;
+	readonly openStudio: (
+		studio: WorkspaceOverlayStudio,
+		pushBackStack?: WorkspaceOverlayStudio,
+	) => void;
+	readonly back: () => void;
+	readonly close: (options?: { readonly clearStack?: boolean | undefined }) => void;
+	readonly closeAll: () => void;
+	readonly syncFromLocation: () => void;
+	readonly onPatientChanged: (nextPatientId: string | null) => void;
+}
+
+export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, get) => ({
+	active: null,
+	backStack: [],
+	boundPatientId: null,
+	draftResetNonce: 0,
+	openerElement: null,
+
+	open: (surface, options) => {
+		const prev = get();
+		const nextBackStack = [...prev.backStack];
+		if (options?.pushBack === true && prev.active) {
+			nextBackStack.push(prev.active);
+		} else if (options?.pushBack && typeof options.pushBack === "object") {
+			nextBackStack.push(options.pushBack);
+		}
+
+		const currentSurfaceModal = useUiSurfaceStore.getState().primaryModal;
+		if (currentSurfaceModal && ORCHESTRATED_PRIMARY_MODAL_IDS.has(currentSurfaceModal.id)) {
+			useUiSurfaceStore.getState().closePrimaryModal(currentSurfaceModal.id);
+		}
+
+		const resolvedPatientId =
+			options?.patientId !== undefined
+				? options.patientId
+				: "patientId" in surface && typeof surface.patientId === "string"
+					? surface.patientId
+					: usePatientStore.getState().selectedPatientId ??
+						useAppStore.getState().activePatientId ??
+						null;
+
+		const openerElement = prev.active ? prev.openerElement : captureOpenerElement();
+
+		set({
+			active: surface,
+			backStack: nextBackStack,
+			boundPatientId: resolvedPatientId,
+			openerElement,
+		});
+		syncCtActiveAttribute(surface);
+		emitClinicEvent("studio:opened", { kind: surface.kind });
+	},
+
+	openStudio: (studio, pushBackStack) => {
+		get().open(studio, pushBackStack ? { pushBack: pushBackStack } : undefined);
+	},
+
+	back: () => {
+		const prev = get();
+		if (prev.backStack.length > 0) {
+			const nextStack = prev.backStack.slice(0, -1);
+			const previousSurface = prev.backStack[prev.backStack.length - 1] ?? null;
+			set({
+				active: previousSurface,
+				backStack: nextStack,
+				draftResetNonce: prev.draftResetNonce + 1,
+			});
+			syncCtActiveAttribute(previousSurface);
+			return;
+		}
+		get().closeAll();
+	},
+
+	close: (options) => {
+		if (options?.clearStack) {
+			get().closeAll();
+			return;
+		}
+		get().back();
+	},
+
+	closeAll: () => {
+		const prev = get();
+		const closedKind = prev.active?.kind;
+		const opener = prev.openerElement;
+		set({
+			active: null,
+			backStack: [],
+			draftResetNonce: prev.draftResetNonce + 1,
+			openerElement: null,
+		});
+		syncCtActiveAttribute(null);
+		clearOrchestratedUrlParams();
+
+		const currentSurfaceModal = useUiSurfaceStore.getState().primaryModal;
+		if (currentSurfaceModal && ORCHESTRATED_PRIMARY_MODAL_IDS.has(currentSurfaceModal.id)) {
+			useUiSurfaceStore.getState().closePrimaryModal(currentSurfaceModal.id);
+		}
+
+		restoreOpenerFocus(opener);
+		emitClinicEvent("studio:closed", { kind: closedKind });
+	},
+
+	syncFromLocation: () => {
+		if (typeof window === "undefined") return;
+		const surface = resolveModalSurfaceFromLocation(window.location.search, window.location.hash);
+		if (surface) {
+			set((prev) => ({
+				active: surface,
+				backStack: [],
+				draftResetNonce: prev.draftResetNonce + 1,
+			}));
+			syncCtActiveAttribute(surface);
+		}
+	},
+
+	onPatientChanged: (nextPatientId) => {
+		const prev = get();
+		if (prev.boundPatientId === nextPatientId) return;
+		set({
+			boundPatientId: nextPatientId,
+			draftResetNonce: prev.draftResetNonce + 1,
+		});
+	},
+}));
+
+onClinicEvent("studio:open", ({ studio, pushBackStack }) => {
+	useModalOrchestratorStore.getState().openStudio(studio, pushBackStack);
+});
+
+onClinicEvent("studio:close", () => {
+	useModalOrchestratorStore.getState().closeAll();
+});
+
+onClinicEvent("ui:close-modals", () => {
+	useModalOrchestratorStore.getState().closeAll();
+});
+
+onClinicEvent("ui:close-all-surfaces", () => {
+	useModalOrchestratorStore.getState().closeAll();
+});

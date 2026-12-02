@@ -3,9 +3,11 @@
  * и отложенного пакетного сброса очередей записи на диск (Anti-HDD Thrashing).
  */
 
+import { onClinicEvent } from "../../lib/clinicEventBus.js";
 import {
 	getUnderlyingLocalStorage,
 	getUnderlyingSessionStorage,
+	logStorageFallback,
 	resetIdbFallbackConnection,
 	resetInMemoryAuthTokens,
 	saveIdbStorageFallback,
@@ -18,13 +20,15 @@ import {
 
 export function isQuotaExceededError(err: unknown): boolean {
 	if (!err || typeof err !== "object") return false;
-	const e = err as { name?: string; code?: number; message?: string };
+	const name = Reflect.get(err, "name");
+	const code = Reflect.get(err, "code");
+	const message = Reflect.get(err, "message");
 	return Boolean(
-		e.name === "QuotaExceededError" ||
-		e.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
-		e.code === 22 ||
-		e.code === 1014 ||
-		(typeof e.message === "string" && e.message.toLowerCase().includes("quota"))
+		name === "QuotaExceededError" ||
+		name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+		code === 22 ||
+		code === 1014 ||
+		(typeof message === "string" && message.toLowerCase().includes("quota"))
 	);
 }
 
@@ -59,8 +63,8 @@ export function evictDisposableLocalStorageKeys(): number {
 				storage.removeItem(k);
 				storageState.inMemoryStorageCache.delete(k);
 				evictedCount++;
-			} catch {
-				// ignore
+			} catch (err) {
+				logStorageFallback("evictKey", err);
 			}
 		}
 
@@ -71,12 +75,12 @@ export function evictDisposableLocalStorageKeys(): number {
 				storage.removeItem("dente_vault_snapshots_v1");
 				storageState.inMemoryStorageCache.delete("dente_vault_snapshots_v1");
 				evictedCount++;
-			} catch {
-				// ignore
+			} catch (err) {
+				logStorageFallback("evictVaultSnapshot", err);
 			}
 		}
-	} catch {
-		// ignore
+	} catch (err) {
+		logStorageFallback("evictDisposableKeys", err);
 	}
 	return evictedCount;
 }
@@ -98,8 +102,8 @@ export function flushPendingSessionStorageWrites(): void {
 		for (const [key, value] of storageState.pendingSessionDiskWrites.entries()) {
 			try {
 				storage.setItem(key, value);
-			} catch {
-				// Защита от QuotaExceededError или запрета хранения в Safari Private
+			} catch (err) {
+				logStorageFallback("flushSessionWrite", err);
 			}
 		}
 		storageState.pendingSessionDiskWrites.clear();
@@ -136,9 +140,11 @@ export function flushPendingStorageWrites(): void {
 						storage.setItem(key, value);
 						storageState.pendingDiskWrites.delete(key);
 						continue;
-					} catch {
-						// Item too large even after eviction
+					} catch (retryErr) {
+						logStorageFallback("flushRetryAfterEvict", retryErr);
 					}
+				} else {
+					logStorageFallback("flushStorageWrite", err);
 				}
 				// LocalStorage переполнен: спасаем в IndexedDB fallback, чтобы гарантировать Zero Keystroke Loss
 				void saveIdbStorageFallback(key, value);
@@ -169,6 +175,8 @@ export function clearInMemoryStorageCache(): void {
 	}
 	resetInMemoryAuthTokens();
 	resetIdbFallbackConnection();
+	storageState.lastLocalStorageRef = null;
+	storageState.lastSessionStorageRef = null;
 }
 
 export function ensureTokenStorageListener(): void {
@@ -204,7 +212,7 @@ export function ensureTokenStorageListener(): void {
 			}
 		});
 	}
-	window.addEventListener("dente-telephony-incoming-call", () => {
+	onClinicEvent("telephony:incoming-call", () => {
 		flushPendingStorageWrites();
 	});
 }

@@ -13,6 +13,7 @@ import { ScheduleCockpitLeftPanel } from "./ScheduleCockpitLeftPanel";
 import { ScheduleAppointmentInspector } from "../inspector";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
 import type { ScheduleGridDesktopLayoutProps } from "./scheduleGridDesktopLayoutTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export type { ScheduleGridDesktopLayoutProps };
 
@@ -137,9 +138,7 @@ export function ScheduleGridDesktopLayout({
         props.onDateChange(newDateKey);
       }
       if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("dente:schedule-date-change", { detail: newDateKey }),
-        );
+        emitClinicEvent("schedule:date-change", newDateKey);
       }
     },
     [props],

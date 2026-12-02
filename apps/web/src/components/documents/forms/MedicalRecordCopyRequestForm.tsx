@@ -7,6 +7,7 @@ import {
 	normalizedMedicalDocumentReleaseChannel,
 } from "../../../AppHelpers";
 import { useDocumentStore } from "../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export interface MedicalRecordCopyRequestFormProps {
 	documentPatient?: Patient | null | undefined;
@@ -44,7 +45,7 @@ export const MedicalRecordCopyRequestForm: React.FC<
 		setCopyRequestRequestedAt,
 		setCopyRequestSpecialInstructions,
 		setCopyRequestThirdPartyDataChecked,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ copyRequestContactForDelivery: s.copyRequestContactForDelivery, copyRequestDocumentTypes: s.copyRequestDocumentTypes, copyRequestFormat: s.copyRequestFormat, copyRequestIdentityVerified: s.copyRequestIdentityVerified, copyRequestIncludeDicomSourceData: s.copyRequestIncludeDicomSourceData, copyRequestPeriodEnd: s.copyRequestPeriodEnd, copyRequestPeriodStart: s.copyRequestPeriodStart, copyRequestRecipientAuthority: s.copyRequestRecipientAuthority, copyRequestRecipientFullName: s.copyRequestRecipientFullName, copyRequestRecipientIdentityDocument: s.copyRequestRecipientIdentityDocument, copyRequestRepresentativeAuthorityDocument: s.copyRequestRepresentativeAuthorityDocument, copyRequestRequestedAt: s.copyRequestRequestedAt, copyRequestSpecialInstructions: s.copyRequestSpecialInstructions, copyRequestThirdPartyDataChecked: s.copyRequestThirdPartyDataChecked, setCopyRequestContactForDelivery: s.setCopyRequestContactForDelivery, setCopyRequestDocumentTypes: s.setCopyRequestDocumentTypes, setCopyRequestFormat: s.setCopyRequestFormat, setCopyRequestIdentityVerified: s.setCopyRequestIdentityVerified, setCopyRequestIncludeDicomSourceData: s.setCopyRequestIncludeDicomSourceData, setCopyRequestPeriodEnd: s.setCopyRequestPeriodEnd, setCopyRequestPeriodStart: s.setCopyRequestPeriodStart, setCopyRequestRecipientAuthority: s.setCopyRequestRecipientAuthority, setCopyRequestRecipientFullName: s.setCopyRequestRecipientFullName, setCopyRequestRecipientIdentityDocument: s.setCopyRequestRecipientIdentityDocument, setCopyRequestRepresentativeAuthorityDocument: s.setCopyRequestRepresentativeAuthorityDocument, setCopyRequestRequestedAt: s.setCopyRequestRequestedAt, setCopyRequestSpecialInstructions: s.setCopyRequestSpecialInstructions, setCopyRequestThirdPartyDataChecked: s.setCopyRequestThirdPartyDataChecked })));
 
 	return (
 		<article className="document-payload-card">

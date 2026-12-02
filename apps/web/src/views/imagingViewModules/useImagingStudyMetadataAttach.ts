@@ -8,6 +8,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type { ImagingStudy } from "./imagingViewTypes";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 function isImagingStudyCandidate(val: unknown): val is ImagingStudy {
 	return (
@@ -52,12 +53,8 @@ export function useImagingStudyMetadataAttach(
 				const payload = isImagingStudyCandidate(rawData) ? rawData : null;
 				if (payload) props.onStudyUpdated?.(payload);
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-tooth-scan-bound", {
-							detail: { studyId: selectedImagingStudy.id, toothCode: toothCode || null },
-						}),
-					);
-					window.dispatchEvent(new CustomEvent("dente-xray-updated"));
+					emitClinicEvent("odontogram:scan-bound", { studyId: selectedImagingStudy.id, toothCode: toothCode || null });
+					emitClinicEvent("radiology:xray-updated");
 				}
 				if (appLogic?.loadDashboard) void appLogic.loadDashboard();
 				showToast(toothCode ? `Снимок привязан к зубу ${toothCode}` : "Привязка к зубу снята", "success");

@@ -9,6 +9,7 @@ import type { ClinicProfileDraft } from "../../components/onboarding/wizard/type
 import { useSettingsStore } from "../../store/settingsStore";
 import { logger } from "../../utils/logger";
 import type { AppView } from "../../utils/routeUtils";
+import { useShallow } from "zustand/react/shallow";
 
 export interface OnboardingLogicProps {
 	clinicProfileDraft?: ClinicProfileDraft | null | undefined;
@@ -78,7 +79,7 @@ export function useOnboardingLogic(props: OnboardingLogicProps) {
         onboardingStep, setOnboardingStep,
         onboardingDraftMode, setOnboardingDraftMode,
         onboardingGuideExpanded, setOnboardingGuideExpanded
-    } = useSettingsStore();
+    } = useSettingsStore(useShallow((s) => ({ onboardingDismissed: s.onboardingDismissed, setOnboardingDismissed: s.setOnboardingDismissed, onboardingDismissedAt: s.onboardingDismissedAt, setOnboardingDismissedAt: s.setOnboardingDismissedAt, onboardingStep: s.onboardingStep, setOnboardingStep: s.setOnboardingStep, onboardingDraftMode: s.onboardingDraftMode, setOnboardingDraftMode: s.setOnboardingDraftMode, onboardingGuideExpanded: s.onboardingGuideExpanded, setOnboardingGuideExpanded: s.setOnboardingGuideExpanded })));
     
     const onboardingDismissalHydratedOrganizationIdRef = useRef<string | null>(
 		null,

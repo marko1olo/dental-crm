@@ -6,6 +6,7 @@
 import React from "react";
 import { Database, HardDrive, QrCode, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import type { StatusBlockOfflineSyncProps } from "./headerStatusTypes.js";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSyncProps) {
 	const {
@@ -22,7 +23,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 	const handleOpenQr = () => {
 		onClose();
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:open-lan-qr"));
+			emitClinicEvent("ui:open-lan-qr");
 		}
 	};
 
@@ -66,7 +67,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 				</span>
 			</div>
 
-			<div className="text-[11px] text-[var(--ink-muted,var(--muted))] space-y-1 mb-2.5">
+			<div className="text-xs text-[var(--ink-muted,var(--muted))] space-y-1 mb-2.5">
 				<div className="flex items-center justify-between gap-2">
 					<span>Сервер клиники (API):</span>
 					<strong className="text-[var(--ink)] font-mono tabular-nums text-right">
@@ -87,10 +88,10 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 				</div>
 				<div className="flex items-center justify-between gap-2" data-testid="cc-l2-offline-buffer-row">
 					<span className="flex items-center gap-1.5">
-						<HardDrive size={11} className="text-[var(--primary)] shrink-0" />
+						<HardDrive size={12} className="text-current shrink-0" />
 						<span>Локальное хранилище карты:</span>
 					</span>
-					<strong className="text-[var(--ink)] font-mono tabular-nums text-[10px] flex items-center gap-1">
+					<strong className="text-[var(--ink)] font-mono tabular-nums text-xs flex items-center gap-1">
 						<span
 							className={`w-1.5 h-1.5 rounded-full inline-block ${
 								l2PatientSnapshotsCount > 0
@@ -98,9 +99,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 									: "bg-[var(--ink-muted,var(--muted))]"
 							}`}
 						/>
-						{l2PatientSnapshotsCount > 0
-							? `Сохранено карт: ${l2PatientSnapshotsCount}`
-							: "Кэш пуст (0 карт)"}
+						{`Локально: ${l2PatientSnapshotsCount} карт`}
 					</strong>
 				</div>
 				<div className="flex items-center justify-between gap-2">

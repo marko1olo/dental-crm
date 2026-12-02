@@ -15,6 +15,7 @@ import {
 	type QuestTrackProgress,
 } from "./trainingTourTypes";
 import { CLINICAL_QUEST_TRACKS, SOLO_DOCTOR_TRACK_STEPS } from "./questCatalogTracks";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function getDefaultQuestProgress(): QuestProgressState {
 	return {
@@ -114,7 +115,7 @@ export function saveQuestProgress(state: QuestProgressState): void {
 		}
 		if (typeof window.dispatchEvent === "function") {
 			if (typeof CustomEvent === "function") {
-				window.dispatchEvent(new CustomEvent("dente:quest-progress-updated", { detail: state }));
+				emitClinicEvent("ui:quest-progress-updated", state);
 			} else if (typeof Event === "function") {
 				window.dispatchEvent(Object.assign(new Event("dente:quest-progress-updated"), { detail: state }));
 			}
@@ -329,9 +330,5 @@ export function isActionTriggerSatisfied(
 
 export function dispatchQuestActionCompleted(stepId: string): void {
 	if (typeof window === "undefined") return;
-	window.dispatchEvent(
-		new CustomEvent("dente:quest-action-completed", {
-			detail: { stepId },
-		}),
-	);
+	emitClinicEvent("ui:quest-action-completed", { stepId });
 }

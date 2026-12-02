@@ -38,6 +38,7 @@ import {
   processCopilotSseEvent,
   executePrimaryProposalAction,
 } from "./studio/copilotStudioStreamHelpers";
+import { useShallow } from "zustand/react/shallow";
 
 export type { CopilotStudioTab, CopilotChatMessage };
 
@@ -90,7 +91,7 @@ export const CopilotStudioModal: React.FC<CopilotStudioModalProps> = ({
     applyActiveDiff,
     rejectActiveDiff,
     toolExecutionLogs,
-  } = useCopilotStore();
+  } = useCopilotStore(useShallow((s) => ({ settings: s.settings, memoryFacts: s.memoryFacts, activeThreadId: s.activeThreadId, threadMessages: s.threadMessages, saveThreadMessages: s.saveThreadMessages, setRuntimeMode: s.setRuntimeMode, isSettingsOpen: s.isSettingsOpen, setSettingsOpen: s.setSettingsOpen, isHistoryOpen: s.isHistoryOpen, setHistoryOpen: s.setHistoryOpen, threads: s.threads, selectThread: s.selectThread, addToolLog: s.addToolLog, activeDiff: s.activeDiff, setActiveDiff: s.setActiveDiff, applyActiveDiff: s.applyActiveDiff, rejectActiveDiff: s.rejectActiveDiff, toolExecutionLogs: s.toolExecutionLogs })));
   const { runtimeMode, speedMode, showThinkingProcess } = settings;
   const threadKey = activeThreadId || "default-thread";
   const ctxSnapshot = resolveStudioContextSnapshot({

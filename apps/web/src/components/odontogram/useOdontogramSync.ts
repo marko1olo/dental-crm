@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWebsocket } from "../../hooks/useWebsocket";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../lib/demoMode";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { resolveClinicWsUrl } from "../../lib/wsUrlResolver";
 import { showToast } from "../GlobalToast";
@@ -30,6 +31,7 @@ import {
 	sendToothStatesBatch,
 } from "./syncModules/odontogramApiBatchSync";
 import { attachOdontogramEventListeners } from "./syncModules/odontogramEventListeners";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface UseOdontogramSyncProps {
 	patientId: string;
@@ -102,9 +104,13 @@ export function useOdontogramSync({
 
 	useEffect(() => {
 		if (lastMessage?.type !== "UPDATE_ODONTOGRAM") return;
-		const payload = lastMessage.payload as { patientId?: string; states?: ToothData[] } | undefined;
+		const payload = isPlainRecord(lastMessage.payload) ? lastMessage.payload : null;
 		if (!payload || payload.patientId !== patientId) return;
-		const incoming = Array.isArray(payload.states) ? payload.states : [];
+		const rawStates = Array.isArray(payload.states) ? payload.states : [];
+		const incoming = rawStates.filter(
+			(item): item is ToothData =>
+				isPlainRecord(item) && typeof item.toothNumber === "number" && typeof item.state === "string",
+		);
 		if (!incoming.length) return;
 
 		setTeethData((prev) => {
@@ -138,14 +144,13 @@ export function useOdontogramSync({
 			persistTeethLocally(patientId, next);
 			setLastSavedAt(new Date().toLocaleTimeString("ru-RU"));
 
-			window.dispatchEvent(
-				new CustomEvent("dente-odontogram-update", { detail: { patientId, states: next } }),
-			);
+			emitClinicEvent("odontogram:update", { patientId, states: next });
 
 			if (typeof window !== "undefined") {
-				if (toothNumbers.length === 1 && state !== "Healthy") {
+				const singleToothNumber = toothNumbers.length === 1 ? toothNumbers[0] : undefined;
+				if (singleToothNumber !== undefined && state !== "Healthy") {
 					pendingSoapFindingsRef.current.push({
-						toothNumber: toothNumbers[0]!,
+						toothNumber: singleToothNumber,
 						state,
 						...(apiSurfaces ? { surfaces: apiSurfaces } : {}),
 					});
@@ -157,16 +162,12 @@ export function useOdontogramSync({
 						pendingSoapFindingsRef.current = [];
 						if (typeof window === "undefined" || batch.length === 0) return;
 						for (const finding of batch) {
-							window.dispatchEvent(
-								new CustomEvent("dente-apply-soap-protocol", {
-									detail: {
+							emitClinicEvent("soap:apply-protocol", {
 										patientId,
 										finding,
 										mode: "smart_append",
 										immediate: true,
-									},
-								}),
-							);
+									});
 						}
 					}, 250);
 				} else if (toothNumbers.length >= 20 && state === "Healthy") {
@@ -175,9 +176,7 @@ export function useOdontogramSync({
 						soapDebounceTimerRef.current = null;
 					}
 					pendingSoapFindingsRef.current = [];
-					window.dispatchEvent(
-						new CustomEvent("dente-apply-soap-protocol", {
-							detail: {
+					emitClinicEvent("soap:apply-protocol", {
 								patientId,
 								soap: {
 									objective:
@@ -188,9 +187,7 @@ export function useOdontogramSync({
 								},
 								mode: "smart_append",
 								immediate: true,
-							},
-						}),
-					);
+							});
 				}
 			}
 
@@ -198,7 +195,11 @@ export function useOdontogramSync({
 			setSelectedTeeth((prev) => (prev.length > 0 ? [] : prev));
 
 			if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-				try { navigator.vibrate([15, 30, 15]); } catch { /* ignore */ }
+				try {
+					navigator.vibrate([15, 30, 15]);
+				} catch (vibrateErr: unknown) {
+					logger.debug("[useOdontogramSync] Vibration skipped:", vibrateErr);
+				}
 			}
 
 			await sendToothStatesBatch(patientId, toothNumbers, state, apiSurfaces);
@@ -261,8 +262,9 @@ export function useOdontogramSync({
 				if (typeof navigator !== "undefined" && navigator.onLine) {
 					try {
 						await flushPendingOdontogramMutations(patientId);
-					} catch {
+					} catch (flushErr: unknown) {
 						// proceed with fetch even if flush encountered individual item error
+						logger.warn("[useOdontogramSync] Outbox flush failed before fetch:", flushErr);
 					}
 				}
 
@@ -279,10 +281,11 @@ export function useOdontogramSync({
 				setTeethData(finalTeeth);
 				persistTeethLocally(patientId, finalTeeth);
 				setTeethLoad({ phase: "ready" });
-			} catch (err) {
+			} catch (err: unknown) {
 				if (cancelled || (err instanceof Error && err.name === "AbortError")) return;
 				logger.error("[tooth states] запрос не выполнен", err);
-				applyFallback((err as { status?: number })?.status ?? null, true);
+				const rawStatus = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
+				applyFallback(typeof rawStatus === "number" ? rawStatus : null, true);
 			}
 		};
 		void loadTeeth();

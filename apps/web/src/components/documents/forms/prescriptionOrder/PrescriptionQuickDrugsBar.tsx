@@ -5,6 +5,7 @@ import {
 	DENTAL_STATUTORY_MNN_CATALOG,
 	type DentalMnnDefinition,
 } from "../../prescriptionPrintEngine";
+import { useShallow } from "zustand/react/shallow";
 
 export const PrescriptionQuickDrugsBar: React.FC = React.memo(function PrescriptionQuickDrugsBar() {
 	const {
@@ -13,7 +14,7 @@ export const PrescriptionQuickDrugsBar: React.FC = React.memo(function Prescript
 		setPrescriptionInstructions,
 		setPrescriptionDuration,
 		setPrescriptionSafetyNotes,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ setPrescriptionMedication: s.setPrescriptionMedication, setPrescriptionDosage: s.setPrescriptionDosage, setPrescriptionInstructions: s.setPrescriptionInstructions, setPrescriptionDuration: s.setPrescriptionDuration, setPrescriptionSafetyNotes: s.setPrescriptionSafetyNotes })));
 
 	const quickDrugs = useMemo(
 		() =>

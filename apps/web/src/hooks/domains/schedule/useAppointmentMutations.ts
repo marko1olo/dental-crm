@@ -120,7 +120,7 @@ export function useAppointmentMutations({
 		appointmentId?: string;
 	} | null>(null);
 
-	const { setScheduleAdminSecretDemand } = useSettingsStore();
+	const setScheduleAdminSecretDemand = useSettingsStore((s) => s.setScheduleAdminSecretDemand);
 
 	const {
 		setScheduleDefaultDoctorUserId,

@@ -8,6 +8,7 @@ import {
 import { showToast } from "../../../GlobalToast";
 import { useVisitStore } from "../../../../store/visitStore";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface UseVisitTherapyStateParams {
 	activeTooth?: number | null | undefined;
@@ -93,13 +94,11 @@ export function useVisitTherapyState({
 			clientLogger.error("Ошибка при обновлении visitNoteForm", err, { module: "useVisitTherapyState" });
 		}
 		try {
-			window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-				detail: {
+			emitClinicEvent("soap:apply-protocol", {
 					soap: { diagnosisIcd10: soapResult.diagnosisIcd10, treatmentDescription: soapResult.treatmentDescription, statusLocalis: soapResult.statusLocalis, anamnesis: soapResult.anamnesisMorbi, complaints: soapResult.subjectiveComplaints, recommendations: soapResult.recommendations },
 					finding: { toothNumber: effectiveTooth, state: "Filled", surfaces: [...selectedSurfaces] },
 					mode: "smart_append", immediate: true,
-				},
-			}));
+				});
 		} catch (err) {
 			clientLogger.error("Ошибка при отправке события dente-apply-soap-protocol", err, { module: "useVisitTherapyState" });
 		}
@@ -142,14 +141,12 @@ export function useVisitTherapyState({
 
 		onAddToInvoice?.(invoiceServices);
 		try {
-			window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-				detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 					idempotencyKey: generateUuidV7(),
 					toothNumber: effectiveTooth,
 					toothCode: String(effectiveTooth),
 					services: invoiceServices,
-				},
-			}));
+				});
 		} catch (err) {
 			clientLogger.error("Ошибка при отправке события dente-add-services-to-invoice", err, { module: "useVisitTherapyState" });
 		}

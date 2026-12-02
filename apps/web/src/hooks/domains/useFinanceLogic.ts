@@ -24,6 +24,7 @@ import { useDocumentStore } from "../../store/documentStore";
 import { StaffActionAuditService } from "../../services/audit/staffActionAuditService";
 import { fetchWithHandling } from "../../utils/networkUtils";
 import { enqueueOfflinePayment } from "../../offline/offlinePaymentQueue";
+import { useShallow } from "zustand/react/shallow";
 
 export type UseFinanceLogicOptions = {
 	auth: {
@@ -57,7 +58,7 @@ export function useFinanceLogic({
 }: UseFinanceLogicOptions) {
 	const paymentMutationIdRef = useRef<string | null>(null);
 
-	const { isPaymentSaving, setIsPaymentSaving } = useAppStore();
+	const { isPaymentSaving, setIsPaymentSaving } = useAppStore(useShallow((s) => ({ isPaymentSaving: s.isPaymentSaving, setIsPaymentSaving: s.setIsPaymentSaving })));
 
 	const {
 		paymentAmount,
@@ -92,7 +93,7 @@ export function useFinanceLogic({
 		setPaymentTaxDeductionCode,
 		paymentFeedback,
 		setPaymentFeedback,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ paymentAmount: s.paymentAmount, setPaymentAmount: s.setPaymentAmount, paymentMethod: s.paymentMethod, setPaymentMethod: s.setPaymentMethod, paymentFiscalReceiptNumber: s.paymentFiscalReceiptNumber, setPaymentFiscalReceiptNumber: s.setPaymentFiscalReceiptNumber, paymentFiscalReceiptIssuedAt: s.paymentFiscalReceiptIssuedAt, setPaymentFiscalReceiptIssuedAt: s.setPaymentFiscalReceiptIssuedAt, paymentFiscalFn: s.paymentFiscalFn, setPaymentFiscalFn: s.setPaymentFiscalFn, paymentFiscalFd: s.paymentFiscalFd, setPaymentFiscalFd: s.setPaymentFiscalFd, paymentFiscalFpd: s.paymentFiscalFpd, setPaymentFiscalFpd: s.setPaymentFiscalFpd, paymentFiscalCashierName: s.paymentFiscalCashierName, setPaymentFiscalCashierName: s.setPaymentFiscalCashierName, paymentFiscalReceiptUrl: s.paymentFiscalReceiptUrl, setPaymentFiscalReceiptUrl: s.setPaymentFiscalReceiptUrl, paymentPayerFullName: s.paymentPayerFullName, setPaymentPayerFullName: s.setPaymentPayerFullName, paymentPayerInn: s.paymentPayerInn, setPaymentPayerInn: s.setPaymentPayerInn, paymentPayerBirthDate: s.paymentPayerBirthDate, setPaymentPayerBirthDate: s.setPaymentPayerBirthDate, paymentPayerIdentityDocument: s.paymentPayerIdentityDocument, setPaymentPayerIdentityDocument: s.setPaymentPayerIdentityDocument, paymentPayerRelationship: s.paymentPayerRelationship, setPaymentPayerRelationship: s.setPaymentPayerRelationship, paymentTaxDeductionCode: s.paymentTaxDeductionCode, setPaymentTaxDeductionCode: s.setPaymentTaxDeductionCode, paymentFeedback: s.paymentFeedback, setPaymentFeedback: s.setPaymentFeedback })));
 
 	async function recordPayment() {
 		setPaymentFeedback("");

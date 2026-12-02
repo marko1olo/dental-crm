@@ -3,6 +3,7 @@ import { Edit3 } from "lucide-react";
 import { useDocumentStore } from "../../../store/documentStore";
 import { appendChipToText } from "../documentChipText";
 import type { DocumentPlannedServiceLine } from "../tabs/formSwitch/documentFormSwitchTypes";
+import { useShallow } from "zustand/react/shallow";
 
 export interface TreatmentCostEstimateFormProps {
 	treatmentEstimatePatientOrPayerFullNameValue?: (() => string) | undefined;
@@ -57,7 +58,7 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 			setTreatmentEstimateFiscalNoticeConfirmed,
 			treatmentEstimateChangeRulesConfirmed,
 			setTreatmentEstimateChangeRulesConfirmed,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ treatmentEstimateNumber: s.treatmentEstimateNumber, setTreatmentEstimateNumber: s.setTreatmentEstimateNumber, treatmentEstimateDate: s.treatmentEstimateDate, setTreatmentEstimateDate: s.setTreatmentEstimateDate, treatmentEstimatePatientOrPayerFullName: s.treatmentEstimatePatientOrPayerFullName, setTreatmentEstimatePatientOrPayerFullName: s.setTreatmentEstimatePatientOrPayerFullName, treatmentEstimateValidUntil: s.treatmentEstimateValidUntil, setTreatmentEstimateValidUntil: s.setTreatmentEstimateValidUntil, treatmentEstimateTreatmentBasis: s.treatmentEstimateTreatmentBasis, setTreatmentEstimateTreatmentBasis: s.setTreatmentEstimateTreatmentBasis, treatmentEstimateTotalRub: s.treatmentEstimateTotalRub, setTreatmentEstimateTotalRub: s.setTreatmentEstimateTotalRub, treatmentEstimateDoctorFullName: s.treatmentEstimateDoctorFullName, setTreatmentEstimateDoctorFullName: s.setTreatmentEstimateDoctorFullName, treatmentEstimatePriceChangeRules: s.treatmentEstimatePriceChangeRules, setTreatmentEstimatePriceChangeRules: s.setTreatmentEstimatePriceChangeRules, treatmentEstimateExcludedItems: s.treatmentEstimateExcludedItems, setTreatmentEstimateExcludedItems: s.setTreatmentEstimateExcludedItems, treatmentEstimatePaymentMilestoneNotes: s.treatmentEstimatePaymentMilestoneNotes, setTreatmentEstimatePaymentMilestoneNotes: s.setTreatmentEstimatePaymentMilestoneNotes, treatmentEstimateAdminFullName: s.treatmentEstimateAdminFullName, setTreatmentEstimateAdminFullName: s.setTreatmentEstimateAdminFullName, treatmentEstimateSignedAt: s.treatmentEstimateSignedAt, setTreatmentEstimateSignedAt: s.setTreatmentEstimateSignedAt, treatmentEstimatePreliminaryConfirmed: s.treatmentEstimatePreliminaryConfirmed, setTreatmentEstimatePreliminaryConfirmed: s.setTreatmentEstimatePreliminaryConfirmed, treatmentEstimateScopeConfirmed: s.treatmentEstimateScopeConfirmed, setTreatmentEstimateScopeConfirmed: s.setTreatmentEstimateScopeConfirmed, treatmentEstimateFiscalNoticeConfirmed: s.treatmentEstimateFiscalNoticeConfirmed, setTreatmentEstimateFiscalNoticeConfirmed: s.setTreatmentEstimateFiscalNoticeConfirmed, treatmentEstimateChangeRulesConfirmed: s.treatmentEstimateChangeRulesConfirmed, setTreatmentEstimateChangeRulesConfirmed: s.setTreatmentEstimateChangeRulesConfirmed })));
 
 		return (
 			<article className="document-payload-card">

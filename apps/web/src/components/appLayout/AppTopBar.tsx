@@ -10,11 +10,11 @@ import { preloadWorkspaceView } from "../../workspacePreload";
 import {
 	TopBarContinuitySection,
 	TopBarEmergencyBell,
-	TopBarModalsHost,
 	TopBarNotices,
 	TopBarOnboardingStrips,
 } from "./topBarModules";
 import { staffRoleLabels as defaultStaffRoleLabels } from "../../workspaceUiLabels";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import type { AppTopBarProps } from "./types";
 
 export function AppTopBar(props: AppTopBarProps) {
@@ -63,7 +63,7 @@ export function AppTopBar(props: AppTopBarProps) {
 							if (typeof window !== "undefined") {
 								const isSchedule = window.location.hash === "#schedule" || window.location.hash === "schedule";
 								if (isSchedule) {
-									window.dispatchEvent(new CustomEvent("dente-open-quick-booking"));
+									useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
 								} else {
 									window.location.hash = "schedule";
 								}
@@ -86,10 +86,15 @@ export function AppTopBar(props: AppTopBarProps) {
 						}
 						todayIso={dashboard?.todayIso || props.todayIso || ""}
 						onLockSession={handleLockSession ?? (() => {})}
-						onOpenDoctorShiftCockpit={openDoctorShiftCockpit ?? (() => {})}
+						onOpenDoctorShiftCockpit={
+							openDoctorShiftCockpit ??
+							(() => useModalOrchestratorStore.getState().open({ kind: "doctor_mobile_shift" }))
+						}
 						onOpenCbctDemo={() => {
 							if (typeof setIsCbctDirectModalOpen === "function") {
 								setIsCbctDirectModalOpen(true);
+							} else {
+								useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
 							}
 						}}
 						currentView={currentView}
@@ -106,8 +111,6 @@ export function AppTopBar(props: AppTopBarProps) {
 			</div>
 
 			<TopBarOnboardingStrips {...props} />
-
-			<TopBarModalsHost {...props} />
 		</>
 	);
 }

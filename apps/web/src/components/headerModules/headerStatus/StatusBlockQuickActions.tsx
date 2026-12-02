@@ -9,6 +9,8 @@ import { useAppStore } from "../../../store/appStore.js";
 import { useThemeStore } from "../../../store/themeStore.js";
 import { AccessibilityModeButton } from "../HeaderUserMenu.js";
 import type { StatusBlockQuickActionsProps } from "./headerStatusTypes.js";
+import { useShallow } from "zustand/react/shallow";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 const FONT_SIZES = [
 	{ size: "normal" as const, label: "A", title: "Стандартный шрифт (100%)" },
@@ -17,7 +19,7 @@ const FONT_SIZES = [
 ];
 
 export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQuickActionsProps) {
-	const theme = useThemeStore();
+	const theme = useThemeStore(useShallow((s) => s));
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
 	const isLight = theme.themeMode === "light" || theme.themeMode === "warm_sand" || theme.themeMode === "sakura";
 
@@ -85,7 +87,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 				<AccessibilityModeButton className="flex-1 !min-h-[44px]" onToggle={theme.toggleAccessibilityMode} />
 				<button
 					type="button"
-					onClick={() => { onClose(); window?.dispatchEvent?.(new CustomEvent("dente:open-theme-switcher")); }}
+					onClick={() => { onClose(); emitClinicEvent("ui:open-theme-switcher"); }}
 					className="dnt-cc-btn dnt-cc-btn--secondary flex-1 !min-h-[44px]"
 					data-testid="header-palette-picker-btn"
 				>

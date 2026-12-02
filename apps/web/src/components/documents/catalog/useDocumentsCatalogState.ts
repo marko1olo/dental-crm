@@ -30,7 +30,7 @@ export function useDocumentsCatalogState(props: DocumentsCatalogViewProps) {
 		useState<DocumentCatalogCategory>("all");
 
 	const modals = useDocumentsCatalogModals();
-	const { setSelectedDocumentKind } = useDocumentStore();
+	const setSelectedDocumentKind = useDocumentStore((s) => s.setSelectedDocumentKind);
 	const mappedTaxPayments = useTaxPaymentsMapper(eligibleTaxPayments);
 
 	const handleOpenKind = useCallback(

@@ -19,6 +19,7 @@ import {
 	getTourTrackForComponentId,
 	listAllComponents,
 } from "@dental/shared";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ComponentTourStep {
 	targetSelector: string;
@@ -239,11 +240,7 @@ export class KnowledgeService {
 				? componentIdOrTrack
 				: getTourTrackForComponentId(componentIdOrTrack);
 
-		window.dispatchEvent(
-			new CustomEvent("dente:start-doctor-tour", {
-				detail: { trackId, componentId: componentIdOrTrack },
-			}),
-		);
+		emitClinicEvent("ui:start-doctor-tour", { trackId, componentId: componentIdOrTrack });
 		return true;
 	}
 

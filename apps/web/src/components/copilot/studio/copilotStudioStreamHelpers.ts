@@ -10,6 +10,7 @@ import {
   type StudioContextSnapshot,
   extractSuggestions,
 } from "./copilotStudioHelpers";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface SseProcessState {
   accumulatedText: string;
@@ -187,9 +188,7 @@ export function dispatchAppliedProposalToClinicalEvents(params: {
     ctxSnapshot.activeVisitId || window.__useVisitStore?.getState()?.visitNoteForm,
   );
   if (isVisitOpen) {
-    window.dispatchEvent(
-      new CustomEvent("dente-apply-soap-protocol", {
-        detail: {
+    emitClinicEvent("soap:apply-protocol", {
           tooth: targetTooth,
           toothNumber: targetTooth,
           state: stateCode,
@@ -199,9 +198,7 @@ export function dispatchAppliedProposalToClinicalEvents(params: {
           finding: targetTooth
             ? { toothNumber: targetTooth, state: stateCode || "caries", icd10Override: icdCode }
             : undefined,
-        },
-      }),
-    );
+        });
     showToast("Клиническое действие применено в карту приёма", "success");
   } else {
     const toothSuffix = targetTooth ? ` (Зуб ${targetTooth})` : "";
@@ -209,15 +206,11 @@ export function dispatchAppliedProposalToClinicalEvents(params: {
     showToast("Визит не открыт: протокол сохранён в памяти ассистента.", "info");
   }
   if (targetTooth) {
-    window.dispatchEvent(
-      new CustomEvent("dente-odontogram-update", {
-        detail: {
+    emitClinicEvent("odontogram:update", {
           patientId: ctxSnapshot.patientId,
           toothNumber: targetTooth,
           status: stateCode || "caries",
-        },
-      }),
-    );
+        });
   }
 }
 

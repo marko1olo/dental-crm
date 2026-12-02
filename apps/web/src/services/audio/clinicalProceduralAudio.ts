@@ -11,6 +11,7 @@ import {
 } from "../../lib/safeLocalStorage.js";
 import { getSharedAudioContext, resetSharedAudioContext } from "./sharedAudioContext.js";
 import { logger } from "../../utils/logger.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 interface WindowWithWebkitAudio {
 	webkitAudioContext?: typeof AudioContext;
@@ -178,9 +179,7 @@ export class ClinicalProceduralAudioEngine {
 			}
 		}
 		if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-			window.dispatchEvent(
-				new CustomEvent("dente:procedural-audio-played", { detail: event }),
-			);
+			emitClinicEvent("desktop:procedural-audio-played", event);
 		}
 	}
 

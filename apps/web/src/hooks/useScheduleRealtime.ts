@@ -3,6 +3,8 @@ import { useWebsocket } from "./useWebsocket";
 import { playIntercomChime } from "../lib/intercomSound";
 import { showToast } from "../components/GlobalToast";
 import type { TargetSlotInfo } from "../components/schedule/waitlist/waitlistTypes";
+import { emitClinicEvent } from "../lib/clinicEventBus";
+import { onClinicEvent } from "../lib/clinicEventBus";
 
 /**
  * Подписка расписания на живые обновления.
@@ -92,12 +94,8 @@ export function useScheduleRealtime(
 					chairName: payload?.chairName ?? null,
 					freedBecause: `Освободился слот (${payload?.durationMinutes || 60} мин)`,
 				};
-				window.dispatchEvent(
-					new CustomEvent("dente:open-waitlist-for-slot", { detail: slotInfo })
-				);
-				window.dispatchEvent(
-					new CustomEvent("dente-open-waitlist-for-slot", { detail: slotInfo })
-				);
+				emitClinicEvent("schedule:open-waitlist-for-slot", slotInfo);
+				emitClinicEvent("schedule:open-waitlist-for-slot", slotInfo);
 			}
 		}
 
@@ -123,15 +121,15 @@ export function useScheduleRealtime(
 		const handleLabStatusSync = () => {
 			handlerRef.current?.();
 		};
-		window.addEventListener("dente:lab:order-status-changed", handleLabStatusSync);
-		window.addEventListener("dente:lab:order-created", handleLabStatusSync);
-		window.addEventListener("dente-lab-order-ready", handleLabStatusSync);
-		window.addEventListener("dente-lab-order-status-changed", handleLabStatusSync);
+		const unsubClinicEv_0 = onClinicEvent("lab:order-status-changed", () => { handleLabStatusSync(); });
+		const unsubClinicEv_1 = onClinicEvent("lab:order-created", () => { handleLabStatusSync(); });
+		const unsubClinicEv_2 = onClinicEvent("lab:order-ready", () => { handleLabStatusSync(); });
+		const unsubClinicEv_3 = onClinicEvent("lab:order-status-changed", () => { handleLabStatusSync(); });
 		return () => {
-			window.removeEventListener("dente:lab:order-status-changed", handleLabStatusSync);
-			window.removeEventListener("dente:lab:order-created", handleLabStatusSync);
-			window.removeEventListener("dente-lab-order-ready", handleLabStatusSync);
-			window.removeEventListener("dente-lab-order-status-changed", handleLabStatusSync);
+			unsubClinicEv_0();
+			unsubClinicEv_1();
+			unsubClinicEv_2();
+			unsubClinicEv_3();
 		};
 	}, []);
 

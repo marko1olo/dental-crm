@@ -14,6 +14,7 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { deleteOfflineDraft } from "../../../services/offline/storage/idbDraftOps";
 import type { MedicalRecordData } from "../types/recordDataTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 /** Канонический ключ черновика дневника приёма (Мандаты 8x/8ap) */
 export const RECORD_DIARY_DRAFT = "RECORD_DIARY_DRAFT";
@@ -154,13 +155,9 @@ export function useMedicalRecordSave({
 							void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 						}
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(
-								new CustomEvent("dente:diary-saved", {
-									detail: { visitId: effectiveVisitId, patientId: effectivePatientId },
-								}),
-							);
-							window.dispatchEvent(new CustomEvent("dente:emk-updated", { detail: formData }));
-							window.dispatchEvent(new CustomEvent("dente:visit-updated", { detail: { visitId: effectiveVisitId } }));
+							emitClinicEvent("diary:saved", { visitId: effectiveVisitId, patientId: effectivePatientId });
+							emitClinicEvent("emk:updated", formData);
+							emitClinicEvent("visit:updated", { visitId: effectiveVisitId });
 						}
 						showToast("Медицинская карта приёма сохранена в базу данных", "success", 4000);
 					}
@@ -230,12 +227,12 @@ export function useMedicalRecordSave({
 				}
 
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:emk-updated", { detail: formData }));
+					emitClinicEvent("emk:updated", formData);
 				}
 				showToast("Медицинская карта приёма сохранена в базу данных", "success", 3000);
 			} else {
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:emk-updated", { detail: formData }));
+					emitClinicEvent("emk:updated", formData);
 				}
 				showToast("Медицинская карта приёма сохранена (локально)", "info", 3000);
 			}

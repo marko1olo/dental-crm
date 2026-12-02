@@ -13,6 +13,8 @@ import { loadStoredTeethData, saveStoredTeethData } from "../odontogram/odontogr
 import type { ToothData } from "../odontogram/ToothChart";
 import { useCopilotStore } from "../../store/copilotStore";
 import "./CopilotVoiceStenographer.css";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useAppStore } from "../../store/appStore";
 
 export interface ParsedClinicalCommand {
   toothNumber: number | null;
@@ -147,17 +149,13 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
         saveStoredTeethData(patientId, updatedTeeth, true);
       }
       if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("dente-odontogram-update", {
-            detail: {
+        emitClinicEvent("odontogram:update", {
               patientId: patientId || undefined,
               toothNumber: lastToothCommand.toothNumber,
               status: lastToothCommand.toothState,
               toothState: lastToothCommand.toothState,
               diagnosis: lastToothCommand.diagnosis,
-            },
-          }),
-        );
+            });
       }
     }
 
@@ -183,7 +181,7 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
 
     if (onApplySoap) onApplySoap(soapPatch);
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", { detail: soapPatch }));
+      emitClinicEvent("soap:apply-protocol", soapPatch);
     }
 
     handleClear();
@@ -199,15 +197,15 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
   const handleSendToSearch = () => {
     const text = (isEditingManually ? manualDraft : (fullText || manualDraft)).trim();
     if (!text || typeof window === "undefined") return;
-    window.dispatchEvent(new CustomEvent("dente:open-command-palette", { detail: { query: text } }));
-    window.dispatchEvent(new CustomEvent("dente:open-command-hub", { detail: { query: text } }));
+    useAppStore.getState().setOmnibarOpen(true);
+    emitClinicEvent("ui:open-command-hub", { query: text });
   };
 
   const handleSendToChat = () => {
     const text = (isEditingManually ? manualDraft : (fullText || manualDraft)).trim();
     if (!text || typeof window === "undefined") return;
-    window.dispatchEvent(new CustomEvent("dente:fill-copilot-input", { detail: { prompt: text } }));
-    window.dispatchEvent(new CustomEvent("dente:open-copilot", { detail: { prompt: text } }));
+    emitClinicEvent("copilot:fill-input", { prompt: text });
+    emitClinicEvent("copilot:open", { prompt: text });
   };
 
   const displayDraft = isEditingManually ? manualDraft : (fullText || manualDraft);

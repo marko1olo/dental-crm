@@ -15,6 +15,7 @@ import {
 	type JawOrOcclusionTarget,
 	resolveJawTargetLabels,
 } from "./jawOcclusionTypes";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -63,9 +64,7 @@ export function useJawOcclusionModalLogic(
 				? `${preset.soapStatusLocalis} Примечание: ${customComment.trim()}.`
 				: preset.soapStatusLocalis;
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente-apply-soap-protocol", {
-						detail: {
+				emitClinicEvent("soap:apply-protocol", {
 							targetCode: activeTab,
 							targetNumber: JAW_CODE_TO_NUMBER[activeTab],
 							targetNameRu: targetShortTitle,
@@ -77,9 +76,7 @@ export function useJawOcclusionModalLogic(
 							},
 							mode: "smart_append",
 							immediate: true,
-						},
-					}),
-				);
+						});
 			} catch {
 				/* Fallback */
 			}

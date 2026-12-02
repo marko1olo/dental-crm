@@ -88,7 +88,7 @@
   gap: 8px;
 }
 .doctor-wallet-sheet-summary-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.doctor-wallet-sheet-summary-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.doctor-wallet-sheet-summary-lbl { font-size: 11px; color: var(--muted); letter-spacing: 0.01em; }
 .doctor-wallet-sheet-summary-val {
   font-size: 14px;
   font-weight: 700;

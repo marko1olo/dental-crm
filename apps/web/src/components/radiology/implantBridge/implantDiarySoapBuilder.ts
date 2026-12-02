@@ -13,6 +13,7 @@ import {
 	type QuickScheduleDraftPayload,
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 /**
  * 1. Формирует клинический протокол планирования и операции для медицинской карты (SOAP).
@@ -98,9 +99,7 @@ export function exportImplantToDiary(
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							statusLocalis: soap.statusLocalis,
 							treatmentDescription: soap.treatmentDescription,
@@ -109,9 +108,7 @@ export function exportImplantToDiary(
 						},
 						immediate: true,
 						mode: "smart_append",
-					},
-				}),
-			);
+					});
 		} catch {
 			// ignore
 		}
@@ -158,14 +155,10 @@ export function updateOdontogramToothToPlannedImplant(toothFdi: number): void {
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-update-tooth-state", {
-					detail: {
+			emitClinicEvent("odontogram:update-tooth", {
 						toothNumber: toothFdi,
 						state: "Planned_Implant",
-					},
-				}),
-			);
+					});
 		} catch {
 			// ignore
 		}
@@ -201,11 +194,7 @@ export function exportImplantToScheduleDraft(params: CtImplantBridgeParams): Qui
 	if (typeof window !== "undefined") {
 		try {
 			window.localStorage.setItem("dente_schedule_quick_booking_draft", JSON.stringify(draft));
-			window.dispatchEvent(
-				new CustomEvent("dente-quick-appointment-draft", {
-					detail: draft,
-				}),
-			);
+			emitClinicEvent("schedule:quick-appointment-draft", draft);
 		} catch {
 			// ignore
 		}

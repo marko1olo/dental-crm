@@ -22,6 +22,7 @@ import { useVisitEmkAutosave } from "../emkTab/useVisitEmkAutosave";
 import { useVisitCompletionWorkflow } from "../emkTab/useVisitCompletionWorkflow";
 import type { VisitNoteForm } from "../../../AppHelpers";
 import type { VisitEmkTabProps } from "./emkTabTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useVisitEmkTabController(props: VisitEmkTabProps) {
 	const {
@@ -72,14 +73,10 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 			}));
 			const serviceFromCatalog = inferProcedureServiceFromStamp(stamp, toothNum);
 			if (serviceFromCatalog && typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-add-services-to-invoice", {
-						detail: {
+				emitClinicEvent("billing:add-services-to-invoice", {
 							service: serviceFromCatalog,
 							toothNumber: toothNum,
-						},
-					}),
-				);
+						});
 			}
 		},
 		[],
@@ -148,9 +145,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		updateVisitNoteField("recommendations", normRecs);
 
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						complaint: normComplaint,
 						complaints: normComplaint,
 						anamnesis: normAnamnesis,
@@ -164,9 +159,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 						treatment: normPlan,
 						treatmentDone: normPlan,
 						recommendations: normRecs,
-					},
-				}),
-			);
+					});
 		}
 
 		triggerDebouncedAutosave();
@@ -226,18 +219,14 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 			);
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-apply-soap-protocol", {
-						detail: {
+				emitClinicEvent("soap:apply-protocol", {
 							complaints: `${toothPrefix}${preset.complaint || ""}`,
 							anamnesis: preset.anamnesis || "",
 							objective: `${toothPrefix}${statusLocalis}`,
 							diagnosis: targetTooth ? `Зуб ${targetTooth}: ${diagnosisText}` : diagnosisText,
 							treatmentDone: `${toothPrefix}${treatmentText}`,
 							recommendations: recommendationsText,
-						},
-					}),
-				);
+						});
 			}
 
 			triggerDebouncedAutosave();

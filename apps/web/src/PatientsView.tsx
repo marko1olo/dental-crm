@@ -42,6 +42,7 @@ import {
 	type TextFieldChangeEvent,
 	type WeekdayOption,
 } from "./components/patients/patientsViewModules";
+import { emitClinicEvent, onClinicEvent } from "./lib/clinicEventBus";
 
 const LoyaltyStudioModal = lazy(() =>
 	import("./components/loyalty/LoyaltyStudioModal").then((module) => ({
@@ -223,19 +224,12 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 	const [isPhotoProtocolOpen, setIsPhotoProtocolOpen] = useState(false);
 
 	useEffect(() => {
-		const handleOpenPhotoProtocol = (e: Event) => {
-			const detail = (e as CustomEvent).detail;
-			if (detail?.patientId) {
+		return onClinicEvent("patient:open-photo-protocol", (detail) => {
+			if (detail && typeof detail === "object" && "patientId" in detail && typeof detail.patientId === "string" && detail.patientId) {
 				handleSelectPatient(detail.patientId);
 			}
 			setIsPhotoProtocolOpen(true);
-		};
-		window.addEventListener("dente-open-photo-protocol", handleOpenPhotoProtocol);
-		window.addEventListener("dente:open-photo-protocol", handleOpenPhotoProtocol);
-		return () => {
-			window.removeEventListener("dente-open-photo-protocol", handleOpenPhotoProtocol);
-			window.removeEventListener("dente:open-photo-protocol", handleOpenPhotoProtocol);
-		};
+		});
 	}, [handleSelectPatient]);
 
 	useEffect(() => {
@@ -244,11 +238,11 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 				void logicContext.loadDashboard();
 			}
 		};
-		window.addEventListener("dente-patient-balance-changed", handleBalanceChange);
-		window.addEventListener("dente-family-data-changed", handleBalanceChange);
+		const unsubClinicEv_0 = onClinicEvent("patient:balance-changed", () => { handleBalanceChange(); });
+		const unsubClinicEv_1 = onClinicEvent("family:data-changed", () => { handleBalanceChange(); });
 		return () => {
-			window.removeEventListener("dente-patient-balance-changed", handleBalanceChange);
-			window.removeEventListener("dente-family-data-changed", handleBalanceChange);
+			unsubClinicEv_0();
+			unsubClinicEv_1();
 		};
 	}, [logicContext]);
 
@@ -305,7 +299,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 
 	return (
 		<div
-			className="patients-panel max-md:!bg-transparent max-md:!border-none max-md:!shadow-none max-md:!p-0 max-md:!rounded-none max-md:min-h-screen max-md:h-full max-md:flex-1 pb-6"
+			className="patients-panel min-h-screen h-full flex-1 pb-20 border-0 bg-transparent shadow-none p-0"
 			id="patients"
 		>
 			{/* Mobile Dedicated Apple Health Grouped Inset Experience (<768px) */}
@@ -356,7 +350,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 				searchInputRef={searchInputRef}
 				filteredPatients={props.filteredPatients}
 				onSelectPatient={(id) => setSelectedPatientId(id)}
-				onOpenRecallsHub={() => window.dispatchEvent(new CustomEvent("dente:open-recalls-hub"))}
+				onOpenRecallsHub={() => emitClinicEvent("patient:open-recalls-hub")}
 				onOpenTactileSearch={() => setShowTactileSearch(true)}
 				showLostPatientsOnly={showLostPatientsOnly}
 				onToggleLostPatients={toggleLostPatients}

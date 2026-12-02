@@ -3,8 +3,8 @@ import { money } from "../../../AppHelpers.js";
 import { MobileInventoryGroupedList, type MobileInventoryCategoryType } from "../MobileInventoryGroupedList.js";
 import { InventoryItemFormModal } from "../InventoryItemFormModal.js";
 import { InventoryConfirmDialog } from "../InventoryConfirmDialog.js";
-import { InboundWaybillModal } from "../InboundWaybillModal.js";
-import { ConsumablesBatchWriteoffModal } from "../ConsumablesBatchWriteoffModal.js";
+import { InboundWaybillModal } from "../InboundWaybillModal";
+import { ConsumablesBatchWriteoffModal } from "../ConsumablesBatchWriteoffModal";
 import { WarehouseInventoryAuditModal } from "../WarehouseInventoryAuditModal.js";
 
 const MdlpScanningModal = lazy(() => import("../../mdlp/MdlpScanningModal.js").then((m) => ({ default: m.MdlpScanningModal })));
@@ -53,7 +53,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 			<MobileInventoryGroupedList
 				items={items} organizationId={organizationId} searchQuery={searchQuery}
 				onSearchChange={setSearchQuery} onClearSearch={() => setSearchQuery("")}
-				hideTitleText={true}
+				hideTitleText={false}
 				selectedCategory={
 					selectedCategory === "therapy" || selectedCategory === "composite"
 						? "filling"

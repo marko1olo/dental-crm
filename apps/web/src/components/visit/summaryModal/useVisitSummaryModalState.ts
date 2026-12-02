@@ -23,6 +23,7 @@ import {
 } from "../../odontogram/treatmentEstimatorReconciler";
 import type { ChairsideSummaryServiceItem, VisitSummaryModalProps } from "./types";
 import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useVisitSummaryModalState(
 	props: VisitSummaryModalProps,
@@ -352,26 +353,18 @@ export function useVisitSummaryModalState(
 		);
 		onPaymentSuccess?.(paymentData);
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-payment-completed", {
-					detail: {
+			emitClinicEvent("payment:completed", {
 						visitId: appLogic?.activeVisitId,
 						patientId: patient?.id,
 						amountRub: effectiveTotalDueRub,
 						method: selectedPaymentMethod,
 						paymentData,
-					},
-				}),
-			);
-			window.dispatchEvent(
-				new CustomEvent("dente-treatment-plans-reload", {
-					detail: {
+					});
+			emitClinicEvent("treatment-plan:reload", {
 						patientId: patient?.id,
 						visitId: appLogic?.activeVisitId,
 						amountRub: effectiveTotalDueRub,
-					},
-				}),
-			);
+					});
 		}
 	};
 

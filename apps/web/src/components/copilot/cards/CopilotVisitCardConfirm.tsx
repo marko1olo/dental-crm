@@ -11,6 +11,7 @@ import { Edit3, FileText, Check, CheckCircle2, RotateCcw } from "lucide-react";
 import type { Protocol043Data } from "../copilotTypes";
 import type { CopilotSoapDiaryCardProps } from "./types";
 import { useVisitStore } from "../../../store/visitStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface CopilotVisitCardConfirmProps extends CopilotSoapDiaryCardProps {
   onEditToggle?: (isEditing: boolean) => void;
@@ -69,18 +70,14 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
     }
 
     if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("dente-apply-soap-protocol", {
-          detail: {
+      emitClinicEvent("soap:apply-protocol", {
             tooth: formData.tooth,
             complaint: formData.complaint || formData.complaints,
             anamnesis: formData.anamnesis,
             objectiveStatus: formData.objectiveStatus || formData.objective,
             diagnosis: formData.diagnosis,
             treatmentPlan: formData.treatmentPlan || formData.treatment,
-          },
-        })
-      );
+          });
     }
 
     onConfirm?.(formData);

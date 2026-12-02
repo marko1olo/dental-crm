@@ -8,6 +8,7 @@ import {
 import { useVisitStore } from "../../../store/visitStore.js";
 import { mergeTeethWithLocalCache } from "../../odontogram/syncModules/odontogramIndexedDbSync.js";
 import type { ToothData } from "../../odontogram/ToothChart.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 
 type EventListenerCallback = (e: unknown) => void;
 
@@ -47,14 +48,19 @@ describe("Pediatric & Hygiene Red Team Fix Verification Suite", () => {
 			"clinic-org-42",
 		);
 
-		// Safe non-hardcoded clinic fallback
+		// Safe fail-closed return without hardcoded dummy clinic fallback
 		const fallbackOrg = resolveHygieneOrganizationId(undefined);
 		assert.notEqual(
 			fallbackOrg,
 			"00000000-0000-0000-0000-000000000001",
 			"Must never fall back to hardcoded dummy org ID",
 		);
-		assert.ok(fallbackOrg.length > 0, "Must produce a valid tenant string");
+		assert.notEqual(
+			fallbackOrg,
+			"01a00000-0000-0000-0000-000000000000",
+			"Must never fall back to legacy hardcoded placeholder org ID",
+		);
+		assert.equal(fallbackOrg, null, "Must fail closed with null when no org context exists");
 	});
 
 	it("Defect 3: updateVisitNoteStore prevents duplicate text insertion into objectiveStatus", () => {
@@ -79,10 +85,9 @@ describe("Pediatric & Hygiene Red Team Fix Verification Suite", () => {
 
 	it("Defect 3: dispatchApplySoapProtocol deduplicates rapid identical dispatches (< 1200ms)", () => {
 		let dispatchCount = 0;
-		const listener: EventListenerCallback = () => {
+		const unsub = onClinicEvent("soap:apply-protocol", () => {
 			dispatchCount++;
-		};
-		window.addEventListener("dente-apply-soap-protocol", listener);
+		});
 
 		try {
 			const mockCalc = {
@@ -101,7 +106,7 @@ describe("Pediatric & Hygiene Red Team Fix Verification Suite", () => {
 			dispatchApplySoapProtocol(mockCalc, 54, ["O"]);
 			assert.equal(dispatchCount, 1, "Duplicate dispatch within window must be suppressed");
 		} finally {
-			window.removeEventListener("dente-apply-soap-protocol", listener);
+			unsub();
 		}
 	});
 

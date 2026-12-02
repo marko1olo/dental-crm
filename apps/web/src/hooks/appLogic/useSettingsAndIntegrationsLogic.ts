@@ -79,7 +79,7 @@ export function useSettingsAndIntegrationsLogic({
 	clinicalAdminSecretSession,
 	settingsAdminSecretSession,
 }: UseSettingsAndIntegrationsLogicProps): SettingsAndIntegrationsLogicSlice {
-	const { clinicProfileDraft } = useAppStore();
+	const clinicProfileDraft = useAppStore((s) => s.clinicProfileDraft);
 
 	const clinicProfileAndRules = useClinicProfileAndRulesLogic({
 		auth,

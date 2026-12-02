@@ -16,7 +16,7 @@ import {
 	resolveClinicRequisites,
 	applyMedicalCardPhysiologicalNorm,
 } from "../medicalCardCatalogData";
-import { StandaloneEmrMedicalRecordHost } from "../../appLayout/modalsContainerModules/standalone/clinical/StandaloneEmrMedicalRecordHost";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { MedicalRecordStudioModal } from "../MedicalRecordStudioModal";
 import { resolveClinicRoute } from "../../../router/routeResolver";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
@@ -85,16 +85,26 @@ describe("Medical Card & Clinical Diary SSOT (Mandates 8e, 8n, 8x, 8ap, 8am)", (
 		assert.strictEqual(reqs.clinicLegalName, "Клиника Доктора Тестова");
 	});
 
-	it("5. StandaloneEmrMedicalRecordHost renders canonical EMR studio root without disabled buttons", () => {
+	it("5. ModalOrchestrator opens emr_record studio cleanly and MedicalRecordStudioModal renders without disabled buttons", () => {
+		useModalOrchestratorStore.getState().openStudio({ kind: "emr_record", patientId: "pt-emr-5" });
+		assert.deepEqual(useModalOrchestratorStore.getState().active, {
+			kind: "emr_record",
+			patientId: "pt-emr-5",
+		});
+		useModalOrchestratorStore.getState().closeAll();
+
 		const html = renderToString(
 			React.createElement(
 				AppLogicProvider,
 				{ value: testAppLogicValue as AppLogicContextType },
-				React.createElement(StandaloneEmrMedicalRecordHost, { onClose: () => {} }),
+				React.createElement(MedicalRecordStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+					patientId: "pt-emr-5",
+				}),
 			),
 		);
 
-		assert.ok(html.includes("emr-medical-record-standalone-root"));
 		assert.ok(html.includes("emr-studio-modal"));
 		assert.ok(html.includes("Медицинская карта приёма"));
 		assert.ok(html.includes("emr-studio-bottom-bar"));

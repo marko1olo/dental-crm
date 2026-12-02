@@ -7,6 +7,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -140,15 +141,11 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 													});
 													showToast(`Снимок зуба #${toothNumber} сохранён в архив PACS`, "success", 2500);
 													if (typeof window !== "undefined") {
-														window.dispatchEvent(
-															new CustomEvent("dente-xray-updated", {
-																detail: {
+														emitClinicEvent("radiology:xray-updated", {
 																	patientId,
 																	toothCode: String(toothNumber),
 																	scanId: json?.id,
-																},
-															}),
-														);
+																});
 													}
 												}
 											} else {

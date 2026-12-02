@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { DentalChairUnit } from "../icons/DentalIcons";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { useShallow } from "zustand/react/shallow";
 
 export function Step2ChairsSchedule() {
 	const {
@@ -19,7 +20,7 @@ export function Step2ChairsSchedule() {
 		schedule,
 		updateSchedule,
 		toggleWorkingDay,
-	} = useOnboardingStore();
+	} = useOnboardingStore(useShallow((s) => ({ chairs: s.chairs, addChair: s.addChair, removeChair: s.removeChair, updateChair: s.updateChair, schedule: s.schedule, updateSchedule: s.updateSchedule, toggleWorkingDay: s.toggleWorkingDay })));
 
 	const [newChairInput, setNewChairInput] = useState("");
 

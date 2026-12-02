@@ -21,6 +21,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
 import { logger } from "../utils/logger";
+import { onClinicEvent } from "../lib/clinicEventBus";
 
 export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => void): AppSessionAuthState {
 	const isDemo = isDemoUrlActive();
@@ -36,16 +37,17 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 	);
 
 	useEffect(() => {
-		const handlePrivacy = (e: Event) => {
-			const active = (e as CustomEvent<{ active: boolean }>)?.detail?.active;
+		return onClinicEvent("ui:privacy-shield-toggled", (detail) => {
+			const active =
+				detail && typeof detail === "object" && "active" in detail && typeof detail.active === "boolean"
+					? detail.active
+					: undefined;
 			if (active !== undefined) {
 				setIsPrivacyShieldActive(active);
 				if (active) safeLocalStorageSetItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY, "true");
 				else safeLocalStorageRemoveItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
 			}
-		};
-		window.addEventListener("dente:privacy-shield-toggled", handlePrivacy);
-		return () => window.removeEventListener("dente:privacy-shield-toggled", handlePrivacy);
+		});
 	}, []);
 
 	useEffect(() => {

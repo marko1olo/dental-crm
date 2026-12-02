@@ -11,7 +11,7 @@
   max-width: 100vw;
   box-sizing: border-box;
   overflow-x: clip;
-  padding: 12px 14px 140px 14px;
+  padding: 12px 14px 16px 14px;
   gap: 16px;
 }
 
@@ -42,6 +42,6 @@
   .doctor-wallet-container {
     max-width: 860px;
     margin: 0 auto;
-    padding-bottom: 96px;
+    padding-bottom: 20px;
   }
 }

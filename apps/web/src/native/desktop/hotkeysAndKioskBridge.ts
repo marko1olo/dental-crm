@@ -12,6 +12,7 @@ import { logger } from "../../utils/logger";
 import { triggerHaptic } from "../mobile/hapticsAndAudio";
 import { getDesktopNativeApi } from "./platformDetection";
 import type { DesktopHotkeyHandlers, DesktopHotkeyOptions, DesktopWindowState } from "./types";
+import { emitClinicEvent, onClinicEvent } from "../../lib/clinicEventBus";
 
 /**
  * Регистрация слушателей закрытия окна или приложения
@@ -144,7 +145,7 @@ export function registerDesktopHotkeys(
 				if (handlers.onF5Refresh) {
 					handlers.onF5Refresh();
 				} else if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:soft-refresh", { bubbles: true }));
+					emitClinicEvent("soft-refresh");
 				}
 			}),
 		);
@@ -156,7 +157,7 @@ export function registerDesktopHotkeys(
 				if (handlers.onPrint) {
 					void handlers.onPrint();
 				} else if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:print-active-document", { bubbles: true }));
+					emitClinicEvent("ui:print-active-document");
 				}
 			}),
 		);
@@ -168,7 +169,7 @@ export function registerDesktopHotkeys(
 				if (handlers.onSave) {
 					void handlers.onSave();
 				} else if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:save-card", { bubbles: true }));
+					emitClinicEvent("ui:save-card");
 				}
 			}),
 		);
@@ -182,7 +183,7 @@ export function registerDesktopHotkeys(
 				} else if (handlers.onF2SearchPatient) {
 					handlers.onF2SearchPatient();
 				} else if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:search-patient", { bubbles: true }));
+					emitClinicEvent("ui:search-patient");
 				}
 			}),
 		);
@@ -193,7 +194,7 @@ export function registerDesktopHotkeys(
 				if (handlers.onEscape) {
 					handlers.onEscape();
 				} else if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:escape-pressed", { bubbles: true }));
+					emitClinicEvent("ui:escape-pressed");
 				}
 			}),
 		);
@@ -204,7 +205,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF5Refresh) {
 				handlers.onF5Refresh();
 			} else {
-				window.dispatchEvent(new CustomEvent("dente:soft-refresh", { bubbles: true }));
+				emitClinicEvent("soft-refresh");
 			}
 		};
 		const onPrintRequestEvent = () => {
@@ -212,7 +213,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onPrint) {
 				void handlers.onPrint();
 			} else {
-				window.dispatchEvent(new CustomEvent("dente:print-active-document", { bubbles: true }));
+				emitClinicEvent("ui:print-active-document");
 			}
 		};
 		const onSaveRequestEvent = () => {
@@ -220,7 +221,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onSave) {
 				void handlers.onSave();
 			} else {
-				window.dispatchEvent(new CustomEvent("dente:save-card", { bubbles: true }));
+				emitClinicEvent("ui:save-card");
 			}
 		};
 		const onSearchRequestEvent = () => {
@@ -230,29 +231,29 @@ export function registerDesktopHotkeys(
 			} else if (handlers.onF2SearchPatient) {
 				handlers.onF2SearchPatient();
 			} else {
-				window.dispatchEvent(new CustomEvent("dente:search-patient", { bubbles: true }));
+				emitClinicEvent("ui:search-patient");
 			}
 		};
 		const onEscapeRequestEvent = () => {
 			if (handlers.onEscape) {
 				handlers.onEscape();
 			} else {
-				window.dispatchEvent(new CustomEvent("dente:escape-pressed", { bubbles: true }));
+				emitClinicEvent("ui:escape-pressed");
 			}
 		};
 
-		window.addEventListener("dente:desktop-soft-refresh", onSoftRefreshEvent);
-		window.addEventListener("dente:desktop-print-request", onPrintRequestEvent);
-		window.addEventListener("dente:desktop-save-request", onSaveRequestEvent);
-		window.addEventListener("dente:desktop-search-request", onSearchRequestEvent);
-		window.addEventListener("dente:desktop-escape-request", onEscapeRequestEvent);
+		const unsubSoftRefresh = onClinicEvent("desktop:soft-refresh", onSoftRefreshEvent);
+		const unsubPrintReq = onClinicEvent("desktop:print-request", onPrintRequestEvent);
+		const unsubSaveReq = onClinicEvent("desktop:save-request", onSaveRequestEvent);
+		const unsubSearchReq = onClinicEvent("desktop:search-request", onSearchRequestEvent);
+		const unsubEscapeReq = onClinicEvent("desktop:escape-request", onEscapeRequestEvent);
 
 		unsubs.push(() => {
-			window.removeEventListener("dente:desktop-soft-refresh", onSoftRefreshEvent);
-			window.removeEventListener("dente:desktop-print-request", onPrintRequestEvent);
-			window.removeEventListener("dente:desktop-save-request", onSaveRequestEvent);
-			window.removeEventListener("dente:desktop-search-request", onSearchRequestEvent);
-			window.removeEventListener("dente:desktop-escape-request", onEscapeRequestEvent);
+			unsubSoftRefresh();
+			unsubPrintReq();
+			unsubSaveReq();
+			unsubSearchReq();
+			unsubEscapeReq();
 		});
 	}
 
@@ -270,7 +271,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF5Refresh) {
 				handlers.onF5Refresh();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:soft-refresh", { bubbles: true }));
+				emitClinicEvent("soft-refresh");
 			}
 			return;
 		}
@@ -283,7 +284,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onSave) {
 				void handlers.onSave();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:save-card", { bubbles: true }));
+				emitClinicEvent("ui:save-card");
 			}
 			return;
 		}
@@ -296,7 +297,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onPrint) {
 				void handlers.onPrint();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:print-active-document", { bubbles: true }));
+				emitClinicEvent("ui:print-active-document");
 			}
 			return;
 		}
@@ -316,7 +317,7 @@ export function registerDesktopHotkeys(
 			} else if (handlers.onF2SearchPatient) {
 				handlers.onF2SearchPatient();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:search-patient", { bubbles: true }));
+				emitClinicEvent("ui:search-patient");
 			}
 			return;
 		}
@@ -350,7 +351,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF1Help) {
 				handlers.onF1Help();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:open-help", { bubbles: true }));
+				emitClinicEvent("ui:open-help");
 			}
 			return;
 		}
@@ -360,7 +361,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF2SearchPatient) {
 				handlers.onF2SearchPatient();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:search-patient", { bubbles: true }));
+				emitClinicEvent("ui:search-patient");
 			}
 			return;
 		}
@@ -370,7 +371,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF3NewAppointment) {
 				handlers.onF3NewAppointment();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:new-appointment", { bubbles: true }));
+				emitClinicEvent("desktop:new-appointment");
 			}
 			return;
 		}
@@ -380,7 +381,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF4Odontogram) {
 				handlers.onF4Odontogram();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:open-odontogram", { bubbles: true }));
+				emitClinicEvent("desktop:open-odontogram");
 			}
 			return;
 		}
@@ -390,7 +391,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF6ClinicalRules) {
 				handlers.onF6ClinicalRules();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:clinical-rules", { bubbles: true }));
+				emitClinicEvent("desktop:clinical-rules");
 			}
 			return;
 		}
@@ -400,7 +401,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF7Visiograph) {
 				handlers.onF7Visiograph();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:open-visiograph", { bubbles: true }));
+				emitClinicEvent("desktop:open-visiograph");
 			}
 			return;
 		}
@@ -410,7 +411,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF8TreatmentPlan) {
 				handlers.onF8TreatmentPlan();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:open-treatment-plan", { bubbles: true }));
+				emitClinicEvent("desktop:open-treatment-plan");
 			}
 			return;
 		}
@@ -420,7 +421,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF9Checkout) {
 				handlers.onF9Checkout();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:open-checkout", { bubbles: true }));
+				emitClinicEvent("desktop:open-checkout");
 			}
 			return;
 		}
@@ -430,7 +431,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF10Documents) {
 				handlers.onF10Documents();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:open-documents", { bubbles: true }));
+				emitClinicEvent("desktop:open-documents");
 			}
 			return;
 		}
@@ -440,7 +441,7 @@ export function registerDesktopHotkeys(
 			if (handlers.onF12PrintDiary) {
 				handlers.onF12PrintDiary();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:print-active-diary", { bubbles: true }));
+				emitClinicEvent("desktop:print-active-diary");
 			}
 			return;
 		}

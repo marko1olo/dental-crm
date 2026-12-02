@@ -18,6 +18,7 @@ import type {
 	UseVisitDiaryPhotoUploadOptions,
 } from "./photoUploadTypes";
 import { savePhotoOfflineDraft } from "./savePhotoOfflineDraft";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export type {
 	Attachment,
@@ -84,17 +85,17 @@ export function useVisitDiaryPhotoUploadState({
 					setLoadState({ phase: "failed", status });
 					return;
 				}
-				let data: {
-					files?: Attachment[];
-				} | null = null;
+				let files: Attachment[] | null = null;
 				try {
-					data = (await res.json()) as {
-						files?: Attachment[];
-					} | null;
+					const rawJson: unknown = await res.json();
+					if (typeof rawJson === "object" && rawJson !== null && "files" in rawJson && Array.isArray(rawJson.files)) {
+						files = rawJson.files.filter(
+							(item): item is Attachment => typeof item === "object" && item !== null && "id" in item && typeof item.id === "string",
+						);
+					}
 				} catch (parseErr) {
 					logger.warn("[useVisitDiaryPhotoUploadState] Failed to parse attachments JSON:", parseErr);
 				}
-				const files = Array.isArray(data?.files) ? data?.files : null;
 				if (!files) {
 					setLoadState({ phase: "failed", status });
 					return;
@@ -149,8 +150,9 @@ export function useVisitDiaryPhotoUploadState({
 					}
 					createdPhotoObjectUrls.current.set(att.id, objectUrl);
 					setPhotoObjectUrls((prev) => ({ ...prev, [att.id]: objectUrl }));
-				} catch {
+				} catch (photoErr: unknown) {
 					if (cancelled) return;
+					logger.warn("[useVisitDiaryPhotoUploadState] Не удалось загрузить фото для предпросмотра", { photoId: att.id, photoErr });
 					setUnreadablePhotoIds((prev) =>
 						prev.includes(att.id) ? prev : [...prev, att.id],
 					);
@@ -217,9 +219,21 @@ export function useVisitDiaryPhotoUploadState({
 					return;
 				}
 
-				const parsed = rawBody.trim() ? JSON.parse(rawBody) : null;
-				const uploaded = parsed?.file as Attachment | undefined;
-				if (uploaded?.id) {
+				const parsed: unknown = rawBody.trim() ? JSON.parse(rawBody) : null;
+				const rawFile =
+					typeof parsed === "object" && parsed !== null && "file" in parsed ? parsed.file : null;
+				const uploaded: Attachment | undefined =
+					typeof rawFile === "object" &&
+					rawFile !== null &&
+					"id" in rawFile &&
+					typeof rawFile.id === "string" &&
+					"url" in rawFile &&
+					typeof rawFile.url === "string" &&
+					"name" in rawFile &&
+					typeof rawFile.name === "string"
+						? { id: rawFile.id, url: rawFile.url, name: rawFile.name }
+						: undefined;
+				if (uploaded) {
 					setAttachments((prev) => [...prev, uploaded]);
 					setSelectedPrintIds((prev) => new Set(prev).add(uploaded.id));
 					setLoadState({ phase: "ready" });
@@ -253,16 +267,17 @@ export function useVisitDiaryPhotoUploadState({
 	});
 
 	useEffect(() => {
-		const handleToothPhoto = (e: Event) => {
-			const detail = (e as CustomEvent<{ file?: Blob; fileName?: string; toothNumber?: string | number }>)?.detail;
-			if (detail?.file instanceof Blob) {
-				void uploadBlobAttachment(detail.file, detail.fileName, detail.toothNumber);
-			}
-		};
-		window.addEventListener("dente:tooth-photo-captured", handleToothPhoto);
-		return () => {
-			window.removeEventListener("dente:tooth-photo-captured", handleToothPhoto);
-		};
+		return onClinicEvent("odontogram:photo-captured", (detail) => {
+			if (!detail || typeof detail !== "object") return;
+			const file = "file" in detail && detail.file instanceof Blob ? detail.file : null;
+			if (!file) return;
+			const fileName = "fileName" in detail && typeof detail.fileName === "string" ? detail.fileName : undefined;
+			const toothNumber =
+				"toothNumber" in detail && (typeof detail.toothNumber === "string" || typeof detail.toothNumber === "number")
+					? detail.toothNumber
+					: undefined;
+			void uploadBlobAttachment(file, fileName, toothNumber);
+		});
 	}, [uploadBlobAttachment]);
 
 	const handlePhotoUpload = useCallback(

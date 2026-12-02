@@ -27,6 +27,7 @@ import {
 import { HygieneStudioModal } from "../HygieneStudioModal";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
 import { resolveClinicRoute } from "../../../router/routeResolver";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", () => {
 	const resolveExisting = (relPath: string) => {
@@ -38,10 +39,6 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 	};
 
 	const hygieneDir = resolveExisting("src/components/hygiene");
-	const appShellPath = resolveExisting("src/AppShell.tsx");
-	const standalonePath = resolveExisting(
-		"src/components/appLayout/modalsContainerModules/StandaloneLaunchers.tsx",
-	);
 
 	describe("1. Architectural Integrity & Component SSOT", () => {
 		it("hygiene catalog and studio modules exist with valid exports", () => {
@@ -115,16 +112,11 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.equal(ortho.recallMonths, 3);
 		});
 
-		it("commitHygieneVisitProtocol dispatches dente-apply-soap-protocol with objectiveStatus payload", () => {
-			const events: Array<{ type: string; detail: any }> = [];
-			const origDispatch = typeof window !== "undefined" ? window.dispatchEvent : undefined;
-
-			(globalThis as any).window = {
-				dispatchEvent: (event: any) => {
-					events.push({ type: event.type, detail: event.detail });
-					return true;
-				},
-			};
+		it("commitHygieneVisitProtocol emits soap:apply-protocol with objectiveStatus payload", () => {
+			const events: Array<{ type: string; detail: unknown }> = [];
+			const unsub = onClinicEvent("soap:apply-protocol", (detail) => {
+				events.push({ type: "soap:apply-protocol", detail });
+			});
 
 			try {
 				const sampleOhiS = {
@@ -136,56 +128,48 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				commitHygieneVisitProtocol({
 					patientId: "test-pat-1",
 					visitId: "test-vis-1",
-					ohiS: sampleOhiS as any,
+					ohiS: sampleOhiS as never,
 					cleaningProtocol: CLEANING_PROTOCOLS[0]!,
 					homeCarePlan: HOME_CARE_PLANS[0]!,
 					customNotes: "Контроль через 6 месяцев",
 				});
 
-				const soapEvents = events.filter((e) => e.type === "dente-apply-soap-protocol");
-				assert.equal(soapEvents.length, 1);
-				const payload = soapEvents[0]?.detail;
+				assert.equal(events.length, 1);
+				const payload = events[0]?.detail as { mode?: string; soap?: { objectiveStatus?: string } } | undefined;
 				assert.ok(payload);
 				assert.ok(payload.soap);
 				assert.ok(payload.soap.objectiveStatus);
 				assert.ok(payload.soap.objectiveStatus.includes("OHI-S: 0.8"));
 				assert.equal(payload.mode, "smart_append");
 			} finally {
-				if (origDispatch) {
-					(globalThis as any).window.dispatchEvent = origDispatch;
-				}
+				unsub();
 			}
 		});
 
 		it("dispatchHygieneInvoiceAndServices fires estimate and invoice events cleanly", () => {
-			const events: Array<{ type: string; detail: any }> = [];
-			const origDispatch = typeof window !== "undefined" ? window.dispatchEvent : undefined;
-
-			// Mock window dispatchEvent
-			(globalThis as any).window = {
-				dispatchEvent: (event: any) => {
-					events.push({ type: event.type, detail: event.detail });
-					return true;
-				},
-			};
+			const invoiceEvents: Array<unknown> = [];
+			const estimateEvents: Array<unknown> = [];
+			const unsubInvoice = onClinicEvent("billing:add-services-to-invoice", (detail) => {
+				invoiceEvents.push(detail);
+			});
+			const unsubEstimate = onClinicEvent("estimate:add-service", (detail) => {
+				estimateEvents.push(detail);
+			});
 
 			try {
 				const complex = CLEANING_PROTOCOLS[0];
 				assert.ok(complex, "Протокол complex должен быть определен");
 				dispatchHygieneInvoiceAndServices(complex);
 
-				const invoiceEvents = events.filter((e) => e.type === "dente-add-services-to-invoice");
-				const estimateEvents = events.filter((e) => e.type === "dente-add-estimate-service");
-
 				assert.equal(invoiceEvents.length, 1);
 				assert.equal(estimateEvents.length, 1);
-				assert.ok(invoiceEvents[0]);
-				assert.equal(invoiceEvents[0].detail.code, "A16.07.051");
-				assert.equal(invoiceEvents[0].detail.priceRub, 5500);
+				const firstInvoice = invoiceEvents[0] as { code?: string; priceRub?: number } | undefined;
+				assert.ok(firstInvoice);
+				assert.equal(firstInvoice.code, "A16.07.051");
+				assert.equal(firstInvoice.priceRub, 5500);
 			} finally {
-				if (origDispatch) {
-					(globalThis as any).window.dispatchEvent = origDispatch;
-				}
+				unsubInvoice();
+				unsubEstimate();
 			}
 		});
 	});
@@ -304,16 +288,15 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 	});
 
 	describe("4. Single-Shell Routing & Studio Integration (Mandate 8aq)", () => {
-		it("WorkspaceStudioOverlayHost mounts into AppModalsContainer.tsx and routes #hygiene", () => {
-			const modalsPath = path.join(path.dirname(appShellPath), "components/appLayout/AppModalsContainer.tsx");
-			assert.ok(fs.existsSync(modalsPath), "AppModalsContainer.tsx must exist");
-			const content = fs.readFileSync(modalsPath, "utf-8");
-			assert.ok(
-				content.includes("WorkspaceStudioOverlayHost"),
-				"AppModalsContainer must mount WorkspaceStudioOverlayHost",
-			);
-			assert.equal(resolveClinicRoute("?hygiene=1", "#hygiene").studio?.kind, "hygiene");
-			assert.equal(resolveClinicRoute("?cleaning=1", "#cleaning").studio?.kind, "hygiene");
+		it("WorkspaceStudioOverlayHost exports cleanly and resolveClinicRoute routes #hygiene and #cleaning", () => {
+			assert.equal(typeof WorkspaceStudioOverlayHost, "function", "WorkspaceStudioOverlayHost must be a valid React component");
+			const hygieneRoute = resolveClinicRoute("?hygiene=1", "#hygiene");
+			assert.equal(hygieneRoute.studio?.kind, "hygiene");
+			const cleaningRoute = resolveClinicRoute("?cleaning=1", "#cleaning");
+			assert.equal(cleaningRoute.studio?.kind, "hygiene");
+
+			const hostMarkup = renderToStaticMarkup(<WorkspaceStudioOverlayHost />);
+			assert.ok(typeof hostMarkup === "string", "WorkspaceStudioOverlayHost must render safely when idle");
 		});
 	});
 });

@@ -5,6 +5,7 @@ import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { useAppStore } from "../../../store/appStore";
 import { fetchWithHandling } from "../../../utils/networkUtils";
+import { useShallow } from "zustand/react/shallow";
 
 interface UseVisitSpeechGatewayParams {
 	auth: { denteClinicalReadHeaders: (extra?: Record<string, string>) => Record<string, string> };
@@ -16,7 +17,7 @@ interface UseVisitSpeechGatewayParams {
 }
 
 export function useVisitSpeechGateway({ auth, setError, dashboard, activeOrganizationId, isOnline, selectedSpecialty }: UseVisitSpeechGatewayParams) {
-	const appStore = useAppStore();
+	const appStore = useAppStore(useShallow((s) => s));
 	const { speechGatewayHealthReport, setSpeechGatewayHealthReport, speechGatewayStatus, setSpeechGatewayStatus, speechProviderRuntimeStatuses, setSpeechProviderRuntimeStatuses, setSpeechRecordingStrategy, setSpeechRecordingRecovery, setPendingSpeechChunkCount, setSpeechStatusNote } = appStore;
 
 	const speechProviderRuntimeById = useMemo(() => new Map((Array.isArray(speechProviderRuntimeStatuses) ? speechProviderRuntimeStatuses : []).map((p) => [p.providerId, p])), [speechProviderRuntimeStatuses]);

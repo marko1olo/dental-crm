@@ -11,6 +11,7 @@ import { getStratificationPreset } from '../lab/labShadesData';
 import { VitaStratificationPanel } from './VitaStratificationPanel';
 import { VitaShadeSwatches } from './VitaShadeSwatches';
 import { showToast } from '../GlobalToast';
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface VitaStratificationState {
 	cervical: string;
@@ -73,7 +74,7 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 	const handleTransferToLab = () => {
 		const payload = { beforeShade: beforeShadeCode, afterShade: afterShadeCode, stratification: activeStrat, date: new Date().toISOString() };
 		localStorage.setItem('dente_active_lab_shade_preset', JSON.stringify(payload));
-		window.dispatchEvent(new CustomEvent('dente-apply-lab-shade', { detail: payload }));
+		emitClinicEvent("lab:apply-shade", payload);
 		showToast(`Оттенок VITA ${afterShadeCode} передан в заказ ЗТЛ`, 'success', 3000);
 	};
 

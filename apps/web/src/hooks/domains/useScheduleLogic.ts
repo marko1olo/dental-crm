@@ -10,6 +10,7 @@ import { scheduleAdminSecretRefusal } from "./schedule/scheduleAdminSecretRefusa
 import { useAppointmentDrafts } from "./schedule/useAppointmentDrafts";
 import { useAppointmentMutations } from "./schedule/useAppointmentMutations";
 import { useStaffChairScheduleDrafts } from "./schedule/useStaffChairScheduleDrafts";
+import { useShallow } from "zustand/react/shallow";
 
 export { scheduleAdminSecretRefusal } from "./schedule/scheduleAdminSecretRefusal";
 
@@ -58,7 +59,7 @@ export function useScheduleLogic({
 	loadDashboard,
 	selectedSpecialty,
 }: UseScheduleLogicProps) {
-	const scheduleStore = useScheduleStore();
+	const scheduleStore = useScheduleStore(useShallow((s) => s));
 	const internalNewAppointmentDraftRef = {
 		current: scheduleStore.newAppointmentDraft,
 	};

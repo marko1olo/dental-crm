@@ -10,6 +10,7 @@
 import { generateUuidV7 } from "@dental/shared";
 import type {} from "../native/mobile/types";
 import { parseJsonEnvelope, type JsonValidator } from "./apiResponseHandler";
+import { onClinicEvent } from "./clinicEventBus";
 import { isDemoRuntimeContext } from "./denteRequestHeaders";
 import { createCombinedAbortSignal } from "./query/useClinicQuery";
 import { resilientFetch } from "./resilience/apiClientResilience";
@@ -105,9 +106,8 @@ function initAuthAndOriginCache(): void {
 		const onAuthOrLanChange = () => {
 			hydrateInMemoryAuthAndOriginCache();
 		};
-		window.addEventListener("dente:auth-changed", onAuthOrLanChange);
-		window.addEventListener("dente-auth-changed", onAuthOrLanChange);
-		window.addEventListener("dente:lan-changed", onAuthOrLanChange);
+		onClinicEvent("auth:changed", onAuthOrLanChange);
+		onClinicEvent("lan:changed", onAuthOrLanChange);
 	}
 }
 

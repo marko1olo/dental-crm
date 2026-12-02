@@ -13,6 +13,7 @@ import {
 import { appendClinicalText } from "../emk";
 import { useVisitStore } from "../../../store/visitStore";
 import { toVisitToothUiState } from "./toothStateConverters.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface UseSoapProtocolEventListenerParams {
 	patientId?: string | null | undefined;
@@ -28,19 +29,16 @@ export function useSoapProtocolEventListener({
 	updateVisitNoteFieldRef,
 }: UseSoapProtocolEventListenerParams): void {
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-
-		const handleExternalSoapProtocol = (e: Event) => {
-			const customEvt = e as CustomEvent<{
+		return onClinicEvent("soap:apply-protocol", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const detail = rawDetail as {
 				patientId?: string | undefined;
 				visitId?: string | undefined;
 				finding?: OdontogramFindingInput;
 				soap?: Partial<DiaryState> & { complaint?: string; complaints?: string; diagnosis?: string; objectiveStatus?: string; treatmentPlan?: string; recommendations?: string };
 				mode?: string; immediate?: boolean; complaint?: string; complaints?: string; anamnesis?: string; objectiveStatus?: string;
 				statusLocalis?: string; diagnosis?: string; diagnosisIcd10?: string; treatmentPlan?: string; treatmentDescription?: string; recommendations?: string;
-			}>;
-			if (!customEvt.detail) return;
-			const detail = customEvt.detail;
+			};
 
 			// Мандат 8d/8zq: Строгая изоляция шины событий от утечки протоколов чужого пациента
 			if (detail.patientId && patientId && String(detail.patientId).trim() !== String(patientId).trim()) {
@@ -100,9 +98,6 @@ export function useSoapProtocolEventListener({
 					...(cavity ? { cavity } : {}),
 				});
 			}
-		};
-
-		window.addEventListener("dente-apply-soap-protocol", handleExternalSoapProtocol);
-		return () => { window.removeEventListener("dente-apply-soap-protocol", handleExternalSoapProtocol); };
+		});
 	}, [visitNoteFormRef, updateVisitNoteFieldRef, patientId, visitId]);
 }

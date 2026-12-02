@@ -31,6 +31,8 @@ import type { WorkspaceTopBarActionsProps } from "./workspaceTopBarTypes";
 import { useTelephonyStore } from "../../store/telephonyStore";
 import { TelephonyHeaderCapsule } from "../../components/telephony/headerCapsule";
 import { ChairsideQuickSwitchModal } from "../../components/auth/ChairsideQuickSwitchModal";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 function toggleTheme(): void {
 	if (typeof document === "undefined") return;
@@ -94,11 +96,13 @@ export function WorkspaceTopBarActions({
 		return () => window.removeEventListener("mousedown", handleClickOutside);
 	}, [isProfileOpen]);
 
+	const isBookingPrimary = effectiveView === "schedule" || effectiveView === "shift";
+
 	return (
 		<div className="top-actions">
-			{/* 1. Единственный Primary CTA всей клиники — «+ Запись» (на мобилках иконка 44x44px, скрыта на экране расписания по Мандату 8am) */}
+			{/* 1. Главная кнопка записи: Primary CTA на «Смене», Secondary на остальных экранах, скрыта в расписании */}
 			<button
-				className="primary-button min-h-[44px] min-w-[44px] px-2.5 sm:px-3 flex items-center justify-center gap-1.5"
+				className={`${isBookingPrimary ? "primary-button" : "secondary-button"} min-h-[44px] min-w-[44px] px-2.5 sm:px-3 flex items-center justify-center gap-1.5`}
 				style={effectiveView === "schedule" ? { display: "none" } : undefined}
 				data-hidden={effectiveView === "schedule" ? "true" : undefined}
 				type="button"
@@ -148,29 +152,29 @@ export function WorkspaceTopBarActions({
 						if (window.__denteCopilot) {
 							window.__denteCopilot.toggle();
 						} else {
-							window.dispatchEvent(new CustomEvent("dente:toggle-copilot"));
+							emitClinicEvent("copilot:toggle");
 						}
-						window.dispatchEvent(new CustomEvent("dente:open-agent-cockpit"));
+						emitClinicEvent("copilot:open");
 					}
 				}}
 			>
-				<Sparkles className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" aria-hidden="true" />
+				<Sparkles className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 				<span className="hidden md:inline">{workspaceTopbarLabels.copilot.label}</span>
 			</button>
 
 			{/* 2.55. SOS Экстренная помощь у кресла (Ctrl+Alt+E) */}
 			<button
-				className="secondary-button compact-top-button hidden sm:inline-flex min-h-[44px] items-center gap-1.5 text-[var(--bad-fg)] border-[var(--bad-fg)]/40 hover:bg-[var(--bad-bg)] hover:border-[var(--bad-fg)] transition-colors cursor-pointer"
+				className="secondary-button compact-top-button hidden sm:inline-flex min-h-[44px] items-center gap-1.5 transition-colors cursor-pointer"
 				type="button"
 				id="topbar-emergency-rescue-btn"
 				data-testid="topbar-emergency-rescue-btn"
 				title="Экстренная помощь у кресла (Ctrl+Alt+E)"
 				onClick={() => {
-					window.dispatchEvent(new CustomEvent("dente:open-emergency-rescue"));
+					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}}
 			>
-				<AlertOctagon className="w-3.5 h-3.5 text-[var(--bad-fg)] shrink-0" aria-hidden="true" />
-				<span className="hidden md:inline font-bold">{workspaceTopbarLabels.emergency.label}</span>
+				<AlertOctagon className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
+				<span className="hidden md:inline">{workspaceTopbarLabels.emergency.label}</span>
 			</button>
 
 			{/* 2.58. Живой счётчик дневного заработка врача */}
@@ -185,7 +189,7 @@ export function WorkspaceTopBarActions({
 						onOpenDoctorShiftCockpit?.();
 					}}
 				>
-					<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<TrendingUp className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 					<span>
 						{workspaceTopbarLabels.todayEarnings.formatLabel(
 							formatKopecksToRub(doctorTodaySummary?.earnedTodayKopecks ?? 0),
@@ -212,7 +216,7 @@ export function WorkspaceTopBarActions({
 					onClick={() => setIsProfileOpen((v) => !v)}
 					aria-expanded={isProfileOpen}
 				>
-					<User className="w-4 h-4 text-[var(--teal)] shrink-0" aria-hidden="true" />
+					<User className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 					<span className="hidden md:inline">{workspaceTopbarLabels.profile.label}</span>
 					<ChevronDown className="w-3 h-3 opacity-60 hidden md:inline" aria-hidden="true" />
 				</button>
@@ -233,7 +237,7 @@ export function WorkspaceTopBarActions({
 									onOpenDoctorShiftCockpit?.();
 								}}
 							>
-								<Activity className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" aria-hidden="true" />
+								<Activity className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 								{workspaceTopbarLabels.doctorCockpit.label}
 							</button>
 						) : null}
@@ -264,7 +268,7 @@ export function WorkspaceTopBarActions({
 								onOpenLanQr();
 							}}
 						>
-							<QrCode className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" aria-hidden="true" />
+							<QrCode className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 							{workspaceTopbarLabels.lanQr.label}
 						</button>
 
@@ -307,7 +311,7 @@ export function WorkspaceTopBarActions({
 								setIsQuickSwitchOpen(true);
 							}}
 						>
-							<UserCheck className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" aria-hidden="true" />
+							<UserCheck className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 							{workspaceTopbarLabels.switchRole.label}
 						</button>
 

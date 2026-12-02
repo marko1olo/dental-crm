@@ -13,6 +13,7 @@ import { calculateDueDateStr, type OrthopedicsChairsidePanelProps } from "./orth
 import type { OrthopedicsChairsideState } from "./useOrthopedicsChairsideState";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { PARTNER_LABS } from "../../lab/dentalLabCatalogData";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useOrthopedicsChairsideActions(
 	state: OrthopedicsChairsideState,
@@ -102,7 +103,7 @@ export function useOrthopedicsChairsideActions(
 			warrantyLiabilityType: state.isWarrantyRework ? state.warrantyLiabilityType : undefined,
 		};
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente-lab-order-created", { detail: labOrderPayload }));
+			emitClinicEvent("lab:order-created", labOrderPayload);
 		}
 		try {
 			const res = await fetch("/api/lab/orders", {

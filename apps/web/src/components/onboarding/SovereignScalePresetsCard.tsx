@@ -27,6 +27,7 @@ import {
 import { SovereignPresetCardItem } from "./scalePresetsModules/SovereignPresetCardItem";
 import { SovereignPresetConfirmModal } from "./scalePresetsModules/SovereignPresetConfirmModal";
 import { applyScalePresetStores } from "./scalePresetsModules/scalePresetsStoreApplier";
+import { useShallow } from "zustand/react/shallow";
 
 export type { SovereignPresetDefinition, SovereignPresetId };
 export { SOVEREIGN_PRESETS };
@@ -44,7 +45,7 @@ export function SovereignScalePresetsCard({
 	hideHeader = false,
 }: SovereignScalePresetsCardProps) {
 	const { profile, setOperationalMode, updateProfile, updateSchedule } =
-		useOnboardingStore();
+		useOnboardingStore(useShallow((s) => ({ profile: s.profile, setOperationalMode: s.setOperationalMode, updateProfile: s.updateProfile, updateSchedule: s.updateSchedule })));
 	const [activeApplyingId, setActiveApplyingId] = useState<SovereignPresetId | null>(null);
 	const [confirmingPreset, setConfirmingPreset] = useState<SovereignPresetDefinition | null>(null);
 

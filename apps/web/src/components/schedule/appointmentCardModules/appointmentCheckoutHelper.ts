@@ -3,6 +3,7 @@ import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 interface ExtendedAppointment extends Appointment {
 	priceRub?: number | string | null;
@@ -68,7 +69,7 @@ export function triggerAppointmentCheckout(
 	useAppStore.getState().setCurrentView("finance");
 	if (typeof window !== "undefined") {
 		window.location.hash = "#finance";
-		window.dispatchEvent(new CustomEvent("dente:pending-checkout-ready"));
+		emitClinicEvent("pending-checkout:ready");
 	}
 	showToast(`Касса: оплата визита ${patientName}`, "info");
 }

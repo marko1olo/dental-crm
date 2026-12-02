@@ -1,5 +1,6 @@
 import { logger } from "../../../utils/logger";
 import { getPendingOfflineMutations } from "./syncStorageBridge";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export class SyncNetworkWatcher {
 	private autoDrainIntervalId: ReturnType<typeof setInterval> | null = null;
@@ -61,8 +62,8 @@ export class SyncNetworkWatcher {
 		if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
 			window.addEventListener("focus", trigger);
 			window.addEventListener("online", trigger);
-			window.addEventListener("dente:network-online", trigger);
 		}
+		const unsubNetworkOnline = onClinicEvent("desktop:network-online", trigger);
 		this.startHeartbeat(15000, onDrain, isDraining);
 
 		this.cleanupFn = () => {
@@ -74,8 +75,8 @@ export class SyncNetworkWatcher {
 			if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
 				window.removeEventListener("focus", trigger);
 				window.removeEventListener("online", trigger);
-				window.removeEventListener("dente:network-online", trigger);
 			}
+			unsubNetworkOnline();
 		};
 		return this.cleanupFn;
 	}

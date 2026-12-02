@@ -9,7 +9,8 @@
  */
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { denteAdminSecretRequestHeaders } from "../lib/denteRequestHeaders.js";
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders.js";
 import { logger } from "../utils/logger.js";
 import {
 	setupClipboardImagePaste,
@@ -20,6 +21,7 @@ import {
 	type PastedImageDetail,
 	type ScannedBarcodeDetail,
 } from "../lib/chairsideErgonomics";
+import { emitClinicEvent, onClinicEvent } from "../lib/clinicEventBus";
 
 export interface UseChairsideErgonomicsReturn {
 	readonly lastPastedImage: PastedImageDetail | null;
@@ -74,19 +76,14 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 	const attachPastedImageToVisit = useCallback(() => {
 		if (!lastPastedImage) return;
 
-		window.dispatchEvent(
-			new CustomEvent("dente:attach-photo-to-visit", {
-				detail: {
+		emitClinicEvent("visit:attach-photo", {
 					url: lastPastedImage.dataUrl,
 					name: lastPastedImage.name,
 					size: lastPastedImage.size,
 					type: lastPastedImage.type,
 					width: lastPastedImage.width,
 					height: lastPastedImage.height,
-				},
-				bubbles: true,
-			}),
-		);
+				});
 
 		setIsPastedToastOpen(false);
 	}, [lastPastedImage]);
@@ -99,7 +96,8 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 				return true;
 			}
 			return false;
-		} catch {
+		} catch (err: unknown) {
+			logger.warn("[Chairside] Failed to copy pasted image data URL:", err);
 			return false;
 		}
 	}, [lastPastedImage]);
@@ -120,12 +118,7 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 			// DataMatrix medication codes must be 100% invisible to the doctor at chairside.
 			// They route automatically in the background to the senior nurse disposal queue without popups.
 			if (detail.type === "datamatrix") {
-				window.dispatchEvent(
-					new CustomEvent("dente:mdlp-background-disposal-queued", {
-						detail,
-						bubbles: true,
-					}),
-				);
+				emitClinicEvent("mdlp:background-disposal-queued", detail);
 				return;
 			}
 			setIsBarcodeToastOpen(true);
@@ -144,65 +137,63 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 		// 3. Setup Privacy Shield hotkey
 		const cleanupPrivacyHotkey = setupPrivacyShieldHotkey();
 
-		// Listen to custom events for native & external triggers
-		const handlePasteEvent = (e: Event) => {
-			const custom = e as CustomEvent<PastedImageDetail>;
-			if (custom.detail) handlePastedDetail(custom.detail);
-		};
-		const handleBarcodeEvent = (e: Event) => {
-			const custom = e as CustomEvent<ScannedBarcodeDetail>;
-			if (custom.detail) handleScannedDetail(custom.detail);
-		};
-		const handlePrivacyEvent = (e: Event) => {
-			const custom = e as CustomEvent<{ active: boolean }>;
-			if (custom.detail) {
-				setIsPrivacyActive(custom.detail.active);
+		// Listen to bus events for native & external triggers
+		const unsubPaste = onClinicEvent("ui:clipboard-image-pasted", (detail) => {
+			if (detail && typeof detail === "object" && "dataUrl" in detail) {
+				handlePastedDetail(detail as PastedImageDetail);
+			}
+		});
+		const unsubBarcode = onClinicEvent("desktop:barcode-scanned", (detail) => {
+			if (detail && typeof detail === "object" && "raw" in detail) {
+				handleScannedDetail(detail as ScannedBarcodeDetail);
+			}
+		});
+		const unsubPrivacy = onClinicEvent("ui:privacy-shield-toggled", (detail) => {
+			if (detail && typeof detail === "object" && "active" in detail && typeof detail.active === "boolean") {
+				setIsPrivacyActive(detail.active);
 				setIsPrivacyToastOpen(true);
 				if (privacyToastTimerRef.current) clearTimeout(privacyToastTimerRef.current);
 				privacyToastTimerRef.current = setTimeout(() => {
 					setIsPrivacyToastOpen(false);
 				}, 4000);
 			}
-		};
+		});
 
 		// Mandate 8v: Silent background disposal queueing for MDLP DataMatrix scans
-		const handleMdlpBackgroundQueue = (e: Event) => {
-			const custom = e as CustomEvent<ScannedBarcodeDetail>;
-			const rawBarcode = custom.detail?.raw;
-			if (!rawBarcode || typeof rawBarcode !== "string" || !rawBarcode.trim()) return;
+		const unsubMdlp = onClinicEvent("mdlp:background-disposal-queued", (detail) => {
+			const rawBarcode =
+				detail && typeof detail === "object" && "raw" in detail && typeof detail.raw === "string"
+					? detail.raw
+					: undefined;
+			if (!rawBarcode || !rawBarcode.trim()) return;
 
 			void (async () => {
 				try {
 					const res = await fetch("/api/mdlp/queue/add", {
 						method: "POST",
-						headers: {
+						headers: denteClinicalMutationHeaders({
 							"Content-Type": "application/json",
-							...denteAdminSecretRequestHeaders(),
-						},
+							"Idempotency-Key": generateUuidV7(),
+						}),
 						body: JSON.stringify({ rawBarcode: rawBarcode.trim() }),
 					});
 					if (!res.ok) {
-						logger.debug("[Chairside] Background MDLP queueing returned HTTP", res.status);
+						logger.warn("[Chairside] Background MDLP queueing returned HTTP", res.status);
 					}
 				} catch (err: unknown) {
-					logger.debug("[Chairside] Background MDLP queueing failed silently:", err);
+					logger.warn("[Chairside] Background MDLP queueing failed:", err);
 				}
 			})();
-		};
-
-		window.addEventListener("dente:clipboard-image-pasted", handlePasteEvent);
-		window.addEventListener("dente:barcode-scanned", handleBarcodeEvent);
-		window.addEventListener("dente:privacy-shield-toggled", handlePrivacyEvent);
-		window.addEventListener("dente:mdlp-background-disposal-queued", handleMdlpBackgroundQueue);
+		});
 
 		return () => {
 			cleanupPaste();
 			cleanupBarcode();
 			cleanupPrivacyHotkey();
-			window.removeEventListener("dente:clipboard-image-pasted", handlePasteEvent);
-			window.removeEventListener("dente:barcode-scanned", handleBarcodeEvent);
-			window.removeEventListener("dente:privacy-shield-toggled", handlePrivacyEvent);
-			window.removeEventListener("dente:mdlp-background-disposal-queued", handleMdlpBackgroundQueue);
+			unsubPaste();
+			unsubBarcode();
+			unsubPrivacy();
+			unsubMdlp();
 			if (pasteToastTimerRef.current) clearTimeout(pasteToastTimerRef.current);
 			if (barcodeToastTimerRef.current) clearTimeout(barcodeToastTimerRef.current);
 			if (privacyToastTimerRef.current) clearTimeout(privacyToastTimerRef.current);

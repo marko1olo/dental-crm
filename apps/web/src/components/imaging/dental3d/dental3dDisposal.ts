@@ -5,6 +5,7 @@
  */
 
 import * as THREE from "three";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 interface DisposableResource {
 	dispose?: (() => void) | undefined;
@@ -74,7 +75,7 @@ export function teardownThreeScene(
 			} catch (err: unknown) {
 				// WebGL context might already be lost on unmount; swallow is unsafe silently only if re-thrown, so surface warning via DOM/diagnostic only if Error
 				if (err instanceof Error && typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:webgl-dispose-warn", { detail: err.message }));
+					emitClinicEvent("radiology:webgl-dispose-warn", err.message);
 				}
 			}
 		}

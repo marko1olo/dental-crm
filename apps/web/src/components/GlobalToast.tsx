@@ -7,13 +7,14 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { emitClinicEvent, onClinicEvent } from "../lib/clinicEventBus";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
 export interface ToastAction {
 	label: string;
 	onAction: () => void;
-	ariaLabel?: string;
+	ariaLabel?: string | undefined;
 }
 
 export interface ToastEventDetail {
@@ -30,16 +31,10 @@ export function showToast(
 	duration: number = 4000,
 	action?: ToastAction,
 ) {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.dispatchEvent === "function"
-	) {
-		const detail: ToastEventDetail = action
-			? { text, type, duration, action }
-			: { text, type, duration };
-		const event = new CustomEvent<ToastEventDetail>("dente-toast", { detail });
-		window.dispatchEvent(event);
-	}
+	const detail: ToastEventDetail = action
+		? { text, type, duration, action }
+		: { text, type, duration };
+	emitClinicEvent("toast:show", detail);
 }
 
 /**
@@ -92,9 +87,7 @@ export function GlobalToast() {
 		let dismissTimer: NodeJS.Timeout;
 		let countdownInterval: NodeJS.Timeout;
 
-		const handleToast = (e: Event) => {
-			const customEvent = e as CustomEvent<ToastEventDetail>;
-			const detail = customEvent.detail;
+		const unsubscribe = onClinicEvent("toast:show", (detail) => {
 			setToast(detail);
 
 			clearTimeout(dismissTimer);
@@ -118,11 +111,10 @@ export function GlobalToast() {
 			dismissTimer = setTimeout(() => {
 				setToast(null);
 			}, duration);
-		};
+		});
 
-		window.addEventListener("dente-toast", handleToast);
 		return () => {
-			window.removeEventListener("dente-toast", handleToast);
+			unsubscribe();
 			clearTimeout(dismissTimer);
 			clearInterval(countdownInterval);
 		};

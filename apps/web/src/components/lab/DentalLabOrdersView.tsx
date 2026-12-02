@@ -13,6 +13,7 @@ import { LabActionPromptModal } from "./LabActionPromptModal";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { generateUuidV7 } from "@dental/shared";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 if (typeof document !== "undefined") { void import("./dentalLab.css"); }
 
 export type { DentalLabOrdersViewProps } from "./ordersView/types";
@@ -37,9 +38,9 @@ export function DentalLabOrdersView({
 	});
 
 	React.useEffect(() => {
-		const handleOpenDrawer = () => logic.setIsOrderDrawerOpen(true);
-		window.addEventListener("dente-open-lab-order-drawer", handleOpenDrawer);
-		return () => window.removeEventListener("dente-open-lab-order-drawer", handleOpenDrawer);
+		return onClinicEvent("lab:open-order-drawer", () => {
+			logic.setIsOrderDrawerOpen(true);
+		});
 	}, [logic]);
 
 	const scanModelFormat = logic.view3DScanOrder?.attachedImageUrl && /\.ply($|[?#])/i.test(logic.view3DScanOrder.attachedImageUrl)

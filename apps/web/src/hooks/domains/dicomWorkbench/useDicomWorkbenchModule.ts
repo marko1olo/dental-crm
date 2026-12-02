@@ -10,13 +10,14 @@ import type { UseDicomWorkbenchParams } from "./types";
 import { useDicomPreviewLifecycle } from "./useDicomPreviewLifecycle";
 import { useDicomWorkbenchActions } from "./useDicomWorkbenchActions";
 import { useDicomWorkbenchState } from "./useDicomWorkbenchState";
+import { useShallow } from "zustand/react/shallow";
 
 export function useDicomWorkbenchModule({
 	auth,
 	currentView,
 	visibleImagingStudies,
 }: UseDicomWorkbenchParams) {
-	const { setError, ohifBaseUrl } = useAppStore();
+	const { setError, ohifBaseUrl } = useAppStore(useShallow((s) => ({ setError: s.setError, ohifBaseUrl: s.ohifBaseUrl })));
 
 	const state = useDicomWorkbenchState(currentView, visibleImagingStudies);
 	const lifecycle = useDicomPreviewLifecycle(state.imagingPreviewWorkset, auth);

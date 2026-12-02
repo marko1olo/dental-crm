@@ -9,6 +9,7 @@ import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import { TaxDeductionCertificateModal } from "../DocumentsStudioModal";
 import { taxApplicationGuidanceReview } from "../taxApplicationGuiding";
 import type { DocumentSelectOption } from "./documentFormTypes";
+import { useShallow } from "zustand/react/shallow";
 
 export interface TaxDeductionApplicationFormProps {
 	/** Родство заявителя и пациента. */
@@ -79,7 +80,7 @@ export function TaxDeductionApplicationForm({
 			setTaxApplicationTaxpayerIdentityDocument,
 			taxApplicationTaxpayerInn,
 			setTaxApplicationTaxpayerInn,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ taxApplicationAuthorityDocument: s.taxApplicationAuthorityDocument, setTaxApplicationAuthorityDocument: s.setTaxApplicationAuthorityDocument, taxApplicationContact: s.taxApplicationContact, setTaxApplicationContact: s.setTaxApplicationContact, taxApplicationDeliveryChannel: s.taxApplicationDeliveryChannel, setTaxApplicationDeliveryChannel: s.setTaxApplicationDeliveryChannel, taxApplicationDuplicateWarningAccepted: s.taxApplicationDuplicateWarningAccepted, setTaxApplicationDuplicateWarningAccepted: s.setTaxApplicationDuplicateWarningAccepted, taxApplicationForm: s.taxApplicationForm, setTaxApplicationForm: s.setTaxApplicationForm, taxApplicationRelationship: s.taxApplicationRelationship, setTaxApplicationRelationship: s.setTaxApplicationRelationship, taxApplicationRequestedAt: s.taxApplicationRequestedAt, setTaxApplicationRequestedAt: s.setTaxApplicationRequestedAt, taxApplicationTaxpayerBirthDate: s.taxApplicationTaxpayerBirthDate, setTaxApplicationTaxpayerBirthDate: s.setTaxApplicationTaxpayerBirthDate, taxApplicationTaxpayerFullName: s.taxApplicationTaxpayerFullName, setTaxApplicationTaxpayerFullName: s.setTaxApplicationTaxpayerFullName, taxApplicationTaxpayerIdentityDocument: s.taxApplicationTaxpayerIdentityDocument, setTaxApplicationTaxpayerIdentityDocument: s.setTaxApplicationTaxpayerIdentityDocument, taxApplicationTaxpayerInn: s.taxApplicationTaxpayerInn, setTaxApplicationTaxpayerInn: s.setTaxApplicationTaxpayerInn })));
 
 		const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
 

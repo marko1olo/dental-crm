@@ -10,6 +10,7 @@ import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface SaveOrReviseDiaryParams {
 	readonly effectiveVisitId: string;
@@ -196,21 +197,9 @@ export async function executeSaveOrReviseDiary(
 			void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente:diary-saved", {
-						detail: { visitId: effectiveVisitId, patientId: effectivePatientId },
-					}),
-				);
-				window.dispatchEvent(
-					new CustomEvent("dente:emk-updated", {
-						detail: { visitId: effectiveVisitId, patientId: effectivePatientId },
-					}),
-				);
-				window.dispatchEvent(
-					new CustomEvent("dente:visit-updated", {
-						detail: { visitId: effectiveVisitId },
-					}),
-				);
+				emitClinicEvent("diary:saved", { visitId: effectiveVisitId, patientId: effectivePatientId });
+				emitClinicEvent("emk:updated", { visitId: effectiveVisitId, patientId: effectivePatientId });
+				emitClinicEvent("visit:updated", { visitId: effectiveVisitId });
 			}
 
 			return true;
@@ -262,21 +251,9 @@ export async function executeSaveOrReviseDiary(
 		void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:diary-saved", {
-					detail: { visitId: effectiveVisitId, patientId: effectivePatientId },
-				}),
-			);
-			window.dispatchEvent(
-				new CustomEvent("dente:emk-updated", {
-					detail: { visitId: effectiveVisitId, patientId: effectivePatientId },
-				}),
-			);
-			window.dispatchEvent(
-				new CustomEvent("dente:visit-updated", {
-					detail: { visitId: effectiveVisitId },
-				}),
-			);
+			emitClinicEvent("diary:saved", { visitId: effectiveVisitId, patientId: effectivePatientId });
+			emitClinicEvent("emk:updated", { visitId: effectiveVisitId, patientId: effectivePatientId });
+			emitClinicEvent("visit:updated", { visitId: effectiveVisitId });
 		}
 
 		return true;

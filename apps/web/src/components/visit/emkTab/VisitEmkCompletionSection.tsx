@@ -3,6 +3,7 @@ import { formatKopecksToRub } from "@dental/shared";
 import { AlertTriangle, Check, ChevronRight, FileCheck, Loader2, QrCode, RefreshCw } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
 import type { VisitEmkCompletionSectionProps } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function VisitEmkCompletionSection({
 	isSignedVisit,
@@ -73,8 +74,8 @@ export function VisitEmkCompletionSection({
 							onClick={() => {
 								useAppStore.getState().setCurrentView("finance");
 								if (typeof window !== "undefined") {
-									window.dispatchEvent(new CustomEvent("dente:open-cashbox"));
-									window.dispatchEvent(new CustomEvent("dente:navigate-to-finance"));
+									emitClinicEvent("cashbox:open");
+									(useAppStore.getState().setCurrentView("finance"), (window.location.hash = "finance"));
 								}
 							}}
 							className="primary-button min-h-[38px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[var(--primary)] text-white hover:opacity-90 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
@@ -259,8 +260,8 @@ export function VisitEmkCompletionSection({
 							onClick={() => {
 								useAppStore.getState().setCurrentView("finance");
 								if (typeof window !== "undefined") {
-									window.dispatchEvent(new CustomEvent("dente:open-cashbox"));
-									window.dispatchEvent(new CustomEvent("dente:navigate-to-finance"));
+									emitClinicEvent("cashbox:open");
+									(useAppStore.getState().setCurrentView("finance"), (window.location.hash = "finance"));
 								}
 							}}
 							className="mobile-bottom-cta-primary min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"

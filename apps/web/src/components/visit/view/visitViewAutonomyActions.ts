@@ -6,6 +6,7 @@ import {
 	isNegativeAllergyStatement,
 } from "../../patients/safetyMath";
 import { formatSafetyProfileToDiaryText } from "../../patients/patientSafetyEvaluation";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface AutonomyVisitNoteForm {
 	complaint?: string | null | undefined;
@@ -110,18 +111,14 @@ export function executeApplySomaticNormAutonomy({
 	}
 	if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							anamnesis: normText,
 							statusLocalis: objNorm,
 						},
 						mode: "smart_append",
 						immediate: true,
-					},
-				}),
-			);
+					});
 		} catch (err) {
 			clientLogger.warn("Event dispatch skipped in non-browser context", err, { module: "executeApplySomaticNormAutonomy" });
 		}

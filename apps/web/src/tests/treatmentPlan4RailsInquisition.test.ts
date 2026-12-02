@@ -22,6 +22,7 @@ import {
 } from "../components/visit/visitPlanStageHandoff";
 import { parseSingleBillingItem } from "../components/visit/billing/billingEventItemParser";
 import { dispatchOpenLabOrderForStage } from "../components/visit/visitPlanStageHandoffEvents";
+import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 
 describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 	// Set up DOM event listener support in Node environment for custom events
@@ -244,25 +245,23 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 				],
 			};
 
-			let capturedEvent: any = null;
-			const handler = (e: any) => {
-				capturedEvent = e;
-			};
-			window.addEventListener("dente-open-lab-order-modal", handler);
-
+			useModalOrchestratorStore.getState().closeAll();
 			dispatchOpenLabOrderForStage(stagePayload, stagePayload.items, "plan-777", { id: "p1" });
 
-			expect(capturedEvent).not.toBeNull();
-			const detail = capturedEvent.detail;
-			expect(detail.stageNumber).toBe(3);
-			expect(detail.stageTitle).toBe("Ортопедический этап: циркониевые коронки");
-			expect(detail.priceRub).toBe(56000);
-			expect(detail.toothFdi).toBe("14, 15");
-			expect(detail.toothNumber).toBe(14);
-			expect(detail.selectedTeeth).toEqual([14, 15]);
-			expect(detail.items).toHaveLength(2);
-
-			window.removeEventListener("dente-open-lab-order-modal", handler);
+			const activeSurface = useModalOrchestratorStore.getState().active;
+			expect(activeSurface).not.toBeNull();
+			expect(activeSurface?.kind).toBe("lab_order");
+			if (activeSurface?.kind === "lab_order") {
+				const detail = activeSurface.payload;
+				expect(detail.stageNumber).toBe(3);
+				expect(detail.stageTitle).toBe("Ортопедический этап: циркониевые коронки");
+				expect(detail.priceRub).toBe(56000);
+				expect(detail.toothFdi).toBe("14, 15");
+				expect(detail.toothNumber).toBe(14);
+				expect(detail.selectedTeeth).toEqual([14, 15]);
+				expect(detail.items).toHaveLength(2);
+			}
+			useModalOrchestratorStore.getState().closeAll();
 		});
 	});
 

@@ -25,6 +25,7 @@ import {
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { useAppStore } from "../../../store/appStore";
+import { useShallow } from "zustand/react/shallow";
 
 export interface ClinicProfileAndRulesAuthContext {
 	settingsAccessHeaders: (headers?: Record<string, string>) => Record<string, string>;
@@ -82,7 +83,7 @@ export function useClinicProfileAndRulesLogic({
 		newRulePatientText,
 		isClinicalRuleSaving,
 		setIsClinicalRuleSaving,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ clinicProfileDraft: s.clinicProfileDraft, setClinicProfileDraft: s.setClinicProfileDraft, setClinicProfileSaveState: s.setClinicProfileSaveState, clinicProfileDirty: s.clinicProfileDirty, setClinicProfileDirty: s.setClinicProfileDirty, pricelistText: s.pricelistText, pricelistSourceKind: s.pricelistSourceKind, usePricelistAi: s.usePricelistAi, setPricelistAnalysis: s.setPricelistAnalysis, pricelistImageBase64: s.pricelistImageBase64, pricelistImageMimeType: s.pricelistImageMimeType, pricelistImageName: s.pricelistImageName, isPricelistAnalyzing: s.isPricelistAnalyzing, setIsPricelistAnalyzing: s.setIsPricelistAnalyzing, communicationSavingTaskId: s.communicationSavingTaskId, setCommunicationSavingTaskId: s.setCommunicationSavingTaskId, communicationNote: s.communicationNote, newRuleTitle: s.newRuleTitle, setNewRuleTitle: s.setNewRuleTitle, newRuleAction: s.newRuleAction, newRuleSeverity: s.newRuleSeverity, newRuleOwnerRole: s.newRuleOwnerRole, newRuleSpecialty: s.newRuleSpecialty, newRuleCategory: s.newRuleCategory, newRuleTriggerServiceId: s.newRuleTriggerServiceId, newRuleRequiredServiceId: s.newRuleRequiredServiceId, newRuleCompletedServiceId: s.newRuleCompletedServiceId, newRuleBlockedServiceId: s.newRuleBlockedServiceId, newRuleWarningText: s.newRuleWarningText, setNewRuleWarningText: s.setNewRuleWarningText, newRulePatientText: s.newRulePatientText, isClinicalRuleSaving: s.isClinicalRuleSaving, setIsClinicalRuleSaving: s.setIsClinicalRuleSaving })));
 
 	const clinicProfileDraftRef = useRef<ClinicProfileDraft>(
 		emptyClinicProfileDraft(),

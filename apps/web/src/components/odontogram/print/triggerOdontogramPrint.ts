@@ -1,3 +1,4 @@
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 /**
  * apps/web/src/components/odontogram/print/triggerOdontogramPrint.ts
  *
@@ -12,11 +13,7 @@ export function triggerOdontogramPrint(customPrintHandler?: (() => void) | undef
 	}
 
 	if (typeof window !== "undefined") {
-		window.dispatchEvent(
-			new CustomEvent("dente:desktop-print-request", {
-				detail: { target: "odontogram" },
-			}),
-		);
+		emitClinicEvent("desktop:print-request", { target: "odontogram" });
 		window.print();
 	}
 }

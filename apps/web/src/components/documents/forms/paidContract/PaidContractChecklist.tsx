@@ -1,5 +1,6 @@
 import React from "react";
 import { useDocumentStore } from "../../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export const PaidContractChecklist: React.FC = React.memo(function PaidContractChecklist() {
 	const {
@@ -7,7 +8,7 @@ export const PaidContractChecklist: React.FC = React.memo(function PaidContractC
 		paidContractServiceListConfirmed, setPaidContractServiceListConfirmed,
 		paidContractPaidBasisConfirmed, setPaidContractPaidBasisConfirmed,
 		paidContractWrittenChangesConfirmed, setPaidContractWrittenChangesConfirmed,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ paidContractClinicInfoConfirmed: s.paidContractClinicInfoConfirmed, setPaidContractClinicInfoConfirmed: s.setPaidContractClinicInfoConfirmed, paidContractServiceListConfirmed: s.paidContractServiceListConfirmed, setPaidContractServiceListConfirmed: s.setPaidContractServiceListConfirmed, paidContractPaidBasisConfirmed: s.paidContractPaidBasisConfirmed, setPaidContractPaidBasisConfirmed: s.setPaidContractPaidBasisConfirmed, paidContractWrittenChangesConfirmed: s.paidContractWrittenChangesConfirmed, setPaidContractWrittenChangesConfirmed: s.setPaidContractWrittenChangesConfirmed })));
 
 	return (
 		<>

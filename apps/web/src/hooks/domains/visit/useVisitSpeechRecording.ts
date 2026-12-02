@@ -20,6 +20,7 @@ import type {
 	UseVisitSpeechRecordingParams,
 	UseVisitSpeechRecordingReturn,
 } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function useVisitSpeechRecording({
 	dashboard,
@@ -38,8 +39,8 @@ export function useVisitSpeechRecording({
 	setImportPreview,
 	setImportCommit,
 }: UseVisitSpeechRecordingParams): UseVisitSpeechRecordingReturn {
-	const visitStore = useVisitStore();
-	const appStore = useAppStore();
+	const visitStore = useVisitStore(useShallow((s) => s));
+	const appStore = useAppStore(useShallow((s) => s));
 
 	const { isVisitDictating, setIsVisitDictating } = visitStore;
 	const { isImportDictating, setIsImportDictating } = appStore;

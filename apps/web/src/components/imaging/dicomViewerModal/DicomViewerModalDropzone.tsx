@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, FileText, FileUp, UploadCloud } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface DicomViewerModalDropzoneProps {
 	readonly isDragOver: boolean;
@@ -59,7 +60,7 @@ export const DicomViewerModalDropzone: React.FC<DicomViewerModalDropzoneProps> =
 					onClick={() => {
 						if (onConnectRvg) onConnectRvg();
 						else {
-							window.dispatchEvent(new CustomEvent("dente-open-rvg-capture", { detail: { toothFdiCode, patientName, patientId } }));
+							emitClinicEvent("radiology:open-rvg", { toothFdiCode, patientName, patientId });
 							showToast("Запуск прямого захвата с визиографа RVG...", "info");
 						}
 					}}
@@ -84,7 +85,7 @@ export const DicomViewerModalDropzone: React.FC<DicomViewerModalDropzoneProps> =
 					onClick={() => {
 						if (onReferToRadiology) onReferToRadiology();
 						else {
-							window.dispatchEvent(new CustomEvent("dente-open-radiology-referral", { detail: { toothFdiCode, patientName, patientId } }));
+							emitClinicEvent("clinical:open-radiology-referral", { toothFdiCode, patientName, patientId });
 							showToast("Открытие формы направления на рентген-диагностику", "info");
 						}
 					}}

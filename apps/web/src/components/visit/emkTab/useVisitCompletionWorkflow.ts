@@ -1,4 +1,5 @@
 import React from "react";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { ClinicalVisitCompletionResult } from "../clinicalVisitWorkflow";
@@ -180,24 +181,14 @@ export function useVisitCompletionWorkflow({
 	}, [visitNoteForm, openVisitId, activePatient, activeDoctor, dashboard, flushSoloPendingSave, acceptDraftToVisit, diagnosisTooth, completeVisit]);
 
 	React.useEffect(() => {
-		const handleExternalTrigger = (e: Event) => {
-			const detail = (
-				e as CustomEvent<{ promise?: Promise<boolean>; handled?: boolean }>
-			)?.detail;
+		return onClinicEvent("visit:trigger-complete", (rawDetail) => {
 			const completionPromise = handleCompleteVisitAndGenerateReceipt();
-			if (detail && typeof detail === "object") {
-				detail.handled = true;
-				detail.promise = completionPromise;
+			if (rawDetail && typeof rawDetail === "object") {
+				const mutableDetail = rawDetail as { promise?: Promise<boolean>; handled?: boolean };
+				mutableDetail.handled = true;
+				mutableDetail.promise = completionPromise;
 			}
-		};
-		if (typeof window !== "undefined") {
-			window.addEventListener("dente:trigger-complete-visit", handleExternalTrigger);
-		}
-		return () => {
-			if (typeof window !== "undefined") {
-				window.removeEventListener("dente:trigger-complete-visit", handleExternalTrigger);
-			}
-		};
+		});
 	}, [handleCompleteVisitAndGenerateReceipt]);
 
 	return {

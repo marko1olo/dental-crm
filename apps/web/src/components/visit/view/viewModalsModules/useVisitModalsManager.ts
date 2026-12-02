@@ -9,6 +9,7 @@
 
 import React from "react";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
+import { onClinicEvent } from "../../../../lib/clinicEventBus";
 
 interface VisitModalsManagerOptions {
 	isEmergencyModalOpen: boolean;
@@ -156,9 +157,9 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 			isInformedConsentModalOpenSetter(false);
 			setIsPrescriptionModalOpen?.(false);
 		};
-		window.addEventListener("dente:close-all-surfaces", handleCloseAll);
+		const unsubClinicEv_0 = onClinicEvent("ui:close-all-surfaces", () => { handleCloseAll(); });
 		return () => {
-			window.removeEventListener("dente:close-all-surfaces", handleCloseAll);
+			unsubClinicEv_0();
 		};
 	}, [
 		setIsLabOrderModalOpen,

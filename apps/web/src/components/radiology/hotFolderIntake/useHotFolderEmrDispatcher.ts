@@ -7,6 +7,7 @@ import type { RadiologyStudy } from "../types";
 import type { HotFolderItem } from "../hotFolderTypes";
 import { useVisitStore } from "../../../store/visitStore";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -184,22 +185,14 @@ export function useHotFolderEmrDispatcher({
 
 		// Dispatch global SOAP event & reactive scan event
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							objectiveStatus: `[Автозахват снимка ${activeItem.modalityLabel}] Зуб #${selectedTeeth.join(", ")}: доза ${doseMicrosv} мкЗв. ${protocolNote}`,
 						},
 						immediate: true,
 						mode: "smart_append",
-					},
-				}),
-			);
-			window.dispatchEvent(
-				new CustomEvent("dente-rvg-scan-saved", {
-					detail: { study, toothFdi: selectedTeeth[0] || "16", teethFdi: selectedTeeth },
-				}),
-			);
+					});
+			emitClinicEvent("radiology:rvg-scan-saved", { study, toothFdi: selectedTeeth[0] || "16", teethFdi: selectedTeeth });
 		} catch (eventErr) {
 			localDispatchFailed = true;
 			clientLogger.warn("[HotFolderEmrDispatcher] Ошибка при отправке клинического события", eventErr, {

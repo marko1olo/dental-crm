@@ -19,6 +19,9 @@ import { HelpDrawer } from "../common/HelpDrawer";
 import type { ClinicalGuideTab } from "../help";
 import { DoctorClinicalTrainingTour } from "../workspace/DoctorClinicalTrainingTour";
 import { ClinicalGuidanceModal } from "./ClinicalGuidanceModal";
+import { useShallow } from "zustand/react/shallow";
+import { onClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 	const {
@@ -28,7 +31,7 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		setHelpDrawerOpen,
 		activeHelpDrawerTab,
 		setActiveHelpDrawerTab,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ isShortcutsModalOpen: s.isShortcutsModalOpen, setShortcutsModalOpen: s.setShortcutsModalOpen, isHelpDrawerOpen: s.isHelpDrawerOpen, setHelpDrawerOpen: s.setHelpDrawerOpen, activeHelpDrawerTab: s.activeHelpDrawerTab, setActiveHelpDrawerTab: s.setActiveHelpDrawerTab })));
 
 	// Global event listeners (KnowledgeBaseHubModal is mounted once via DirectKnowledgeBaseLauncher in AppShell)
 	useEffect(() => {
@@ -37,10 +40,9 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 			setShortcutsModalOpen(true);
 		};
 
-		const handleOpenHelp = (e: Event) => {
-			const customEvent = e as CustomEvent<{ tab?: ClinicalGuideTab }>;
-			if (customEvent.detail?.tab) {
-				setActiveHelpDrawerTab(customEvent.detail.tab);
+		const handleOpenHelp = (detail: unknown) => {
+			if (detail && typeof detail === "object" && "tab" in detail && typeof detail.tab === "string") {
+				setActiveHelpDrawerTab(detail.tab as ClinicalGuideTab);
 			}
 			setShortcutsModalOpen(false);
 			setHelpDrawerOpen(true);
@@ -51,14 +53,14 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 			setHelpDrawerOpen(false);
 		};
 
-		window.addEventListener("dente:open-shortcuts-overlay", handleOpenShortcuts);
-		window.addEventListener("dente:open-help", handleOpenHelp);
-		window.addEventListener("dente:close-modals", handleCloseModals);
+		const unsubClinicEv_0 = onClinicEvent("ui:open-shortcuts", () => { handleOpenShortcuts(); });
+		const unsubClinicEv_help = onClinicEvent("ui:open-help", handleOpenHelp);
+		const unsubClinicEv_1 = onClinicEvent("ui:close-modals", () => { handleCloseModals(); });
 
 		return () => {
-			window.removeEventListener("dente:open-shortcuts-overlay", handleOpenShortcuts);
-			window.removeEventListener("dente:open-help", handleOpenHelp);
-			window.removeEventListener("dente:close-modals", handleCloseModals);
+			unsubClinicEv_0();
+			unsubClinicEv_help();
+			unsubClinicEv_1();
 		};
 	}, [setShortcutsModalOpen, setHelpDrawerOpen, setActiveHelpDrawerTab]);
 
@@ -86,11 +88,10 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 				}}
 				onOpenKnowledgeHub={() => {
 					setHelpDrawerOpen(false);
-					window.dispatchEvent(
-						new CustomEvent("dente:open-knowledge-hub", {
-							detail: { tab: (activeHelpDrawerTab as ClinicalGuideTab) || "schedule" },
-						}),
-					);
+					useModalOrchestratorStore.getState().openStudio({
+						kind: "knowledge_base",
+						initialTab: (activeHelpDrawerTab as ClinicalGuideTab) || "schedule",
+					});
 				}}
 			/>
 

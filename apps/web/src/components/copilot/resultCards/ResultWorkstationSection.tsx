@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ExternalLink,
 } from 'lucide-react';
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 type Obj = Record<string, unknown>;
 
@@ -97,9 +98,7 @@ export function renderWorkstationSection(
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
             onClick={() => {
               if (typeof window !== 'undefined') {
-                window.dispatchEvent(
-                  new CustomEvent('dente:open-radiology-viewer', { detail: { filePath } }),
-                );
+                emitClinicEvent("clinical:open-radiology-viewer", { filePath });
               }
             }}
           >
@@ -174,9 +173,7 @@ export function renderWorkstationSection(
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
             onClick={() => {
               if (typeof window !== 'undefined') {
-                window.dispatchEvent(
-                  new CustomEvent('dente:open-dropzone-folder', { detail: { folderPath } }),
-                );
+                emitClinicEvent("clinical:open-dropzone-folder", { folderPath });
               }
             }}
           >

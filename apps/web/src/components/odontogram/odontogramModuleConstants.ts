@@ -19,6 +19,8 @@ import {
 
 import { useVisitStore } from "../../store/visitStore";
 import { toVisitToothUiState } from "../visit/useVisitEmkToothSync";
+import { logger } from "../../utils/logger";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export function getClinicalBundleForToothState(
 	state: ToothState,
@@ -122,31 +124,25 @@ export function dispatchOdontogramSoapAndBundle(params: {
 				recommendations:
 					"Индивидуальная гигиена полости рта 2 раза в день. Профилактический осмотр через 6 месяцев.",
 			};
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						finding: { toothNumber: 0, state: "Healthy" },
 						soap: sanitizedSoap,
 						mode: "clean_replace",
 						immediate: true,
-					},
-				}),
-			);
+					});
 		} else {
+			const firstFinding = findings[0];
+			if (!firstFinding) return;
 			const soap =
 				findings.length > 1
 					? generateSoapFromOdontogramStates(findings)
-					: generateSoapFromOdontogramFinding(findings[0]!);
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
-						finding: findings[0],
+					: generateSoapFromOdontogramFinding(firstFinding);
+			emitClinicEvent("soap:apply-protocol", {
+						finding: firstFinding,
 						soap,
 						mode: "smart_append",
 						immediate: true,
-					},
-				}),
-			);
+					});
 		}
 
 		// [CLN-02]: Разделение ПЕРВИЧНЫЙ СТАТУС / АНАМНЕЗ (0 ₽) vs ВЫПОЛНЕННОЕ СЕГОДНЯ ЛЕЧЕНИЕ
@@ -175,9 +171,7 @@ export function dispatchOdontogramSoapAndBundle(params: {
 			targets.forEach((tNum) => {
 				const bundle = getClinicalBundleForToothState(state, tNum);
 				if (bundle) {
-					window.dispatchEvent(
-						new CustomEvent("dente-add-services-to-invoice", {
-							detail: {
+					emitClinicEvent("billing:add-services-to-invoice", {
 								bundleId: bundle.id,
 								bundleTitle: bundle.title,
 								toothNumber: tNum,
@@ -198,9 +192,7 @@ export function dispatchOdontogramSoapAndBundle(params: {
 									toothCode: String(tNum),
 									toothNumber: tNum,
 								})),
-							},
-						}),
-					);
+							});
 				}
 			});
 		}
@@ -224,8 +216,8 @@ export function dispatchOdontogramSoapAndBundle(params: {
 				if (typeof localStorage !== "undefined") {
 					localStorage.setItem("dente_chairside_ortho_order_draft", JSON.stringify(draft));
 				}
-			} catch {
-				// Non-blocking storage fallback
+			} catch (storageErr: unknown) {
+				logger.warn("[odontogramModuleConstants] Failed to persist chairside ortho draft:", storageErr);
 			}
 		}
 
@@ -235,21 +227,15 @@ export function dispatchOdontogramSoapAndBundle(params: {
 				toothNumber: tNum,
 				state,
 			};
-			window.dispatchEvent(
-				new CustomEvent("dente-update-tooth-state", {
-					detail: {
+			emitClinicEvent("odontogram:update-tooth", {
 						toothNumber: tNum,
 						state,
 						surfaces: toothFinding.surfaces ? [...toothFinding.surfaces] : undefined,
 						isTreatmentPerformedToday: shouldAddToInvoice,
-					},
-				}),
-			);
+					});
 		});
 
-		window.dispatchEvent(
-			new CustomEvent("dente-odontogram-update", {
-				detail: {
+		emitClinicEvent("odontogram:update", {
 					patientId,
 					states: targets.map((tNum) => {
 						const f = findings.find((finding) => finding.toothNumber === tNum);
@@ -259,9 +245,7 @@ export function dispatchOdontogramSoapAndBundle(params: {
 							surfaces: f?.surfaces ? [...f.surfaces] : undefined,
 						};
 					}),
-				},
-			}),
-		);
+				});
 
 		// 4. Мгновенное обновление useVisitStore (Tooth records & toothStateByCode)
 		try {
@@ -283,11 +267,11 @@ export function dispatchOdontogramSoapAndBundle(params: {
 					treatmentPlan: singleSoap.treatmentDescription,
 				});
 			});
-		} catch {
-			// fallback in test environment without active store
+		} catch (storeErr: unknown) {
+			logger.debug("[odontogramModuleConstants] Visit store sync skipped or unavailable:", storeErr);
 		}
-	} catch {
-		// Safe event dispatch fallback
+	} catch (dispatchErr: unknown) {
+		logger.warn("[odontogramModuleConstants] Failed to dispatch odontogram SOAP/bundle events:", dispatchErr);
 	}
 }
 

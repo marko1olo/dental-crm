@@ -1,3 +1,4 @@
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 /**
  * DENTE Dental CRM — Pediatric SOAP Protocol Dispatch Bridge
  * apps/web/src/components/pediatric/pediatricSoapBridge.ts
@@ -17,9 +18,7 @@ export interface PediatricSoapProtocolPayload {
 export function dispatchPediatricSoapProtocol(protocol: PediatricSoapProtocolPayload): boolean {
 	try {
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							diagnosisIcd10: protocol.diagnosisIcd10,
 							statusLocalis: protocol.statusLocalis,
@@ -27,9 +26,7 @@ export function dispatchPediatricSoapProtocol(protocol: PediatricSoapProtocolPay
 						},
 						immediate: true,
 						mode: "smart_append",
-					},
-				}),
-			);
+					});
 			return true;
 		}
 	} catch {

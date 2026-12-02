@@ -7,6 +7,7 @@ import { showToast } from "../../GlobalToast";
 import { ClinicalProtocolsCatalogModal } from "../clinicalCatalog/ClinicalProtocolsCatalogModal";
 import { appendClinicalText } from "../emk";
 import type { VisitEmkModalsProps } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function VisitEmkModals({
 	isSbpQrModalOpen,
@@ -132,18 +133,14 @@ export function VisitEmkModals({
 								onClick={() => {
 									setIsSbpQrModalOpen(false);
 									if (typeof window !== "undefined") {
-										window.dispatchEvent(
-											new CustomEvent("dente:open-cashbox", {
-												detail: {
+										emitClinicEvent("cashbox:open", {
 													mode: "checkout",
 													amountKopecks: totalNetKopecks,
 													amountRub: totalNetRub,
 													patientId: activePatient?.id,
 													patientName: patientName,
 													patientPhone: activePatient?.phone ?? undefined,
-												},
-											}),
-										);
+												});
 									}
 									showToast("Переход в кассовую студию для чекаута", "info", 3000);
 								}}

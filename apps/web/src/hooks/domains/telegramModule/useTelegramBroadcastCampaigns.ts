@@ -17,6 +17,7 @@ import type {
 	UseTelegramBroadcastCampaignsOptions,
 	UseTelegramBroadcastCampaignsResult,
 } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function useTelegramBroadcastCampaigns({
 	loadDashboard,
@@ -31,7 +32,7 @@ export function useTelegramBroadcastCampaigns({
 		setIsTelegramSendingDue,
 		isTelegramOutboxLoadingMore,
 		setIsTelegramOutboxLoadingMore,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ isTelegramSendingDue: s.isTelegramSendingDue, setIsTelegramSendingDue: s.setIsTelegramSendingDue, isTelegramOutboxLoadingMore: s.isTelegramOutboxLoadingMore, setIsTelegramOutboxLoadingMore: s.setIsTelegramOutboxLoadingMore })));
 
 	const {
 		telegramOutbox,
@@ -40,7 +41,7 @@ export function useTelegramBroadcastCampaigns({
 		setTelegramSendingItemId,
 		telegramAdminSecretSession,
 		telegramAdminSecretDraft,
-	} = useSettingsStore();
+	} = useSettingsStore(useShallow((s) => ({ telegramOutbox: s.telegramOutbox, setTelegramOutbox: s.setTelegramOutbox, telegramSendingItemId: s.telegramSendingItemId, setTelegramSendingItemId: s.setTelegramSendingItemId, telegramAdminSecretSession: s.telegramAdminSecretSession, telegramAdminSecretDraft: s.telegramAdminSecretDraft })));
 
 	async function loadMoreTelegramOutbox() {
 		if (!telegramOutbox?.nextCursor || isTelegramOutboxLoadingMore) return;

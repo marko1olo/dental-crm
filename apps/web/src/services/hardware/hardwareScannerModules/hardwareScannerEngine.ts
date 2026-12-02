@@ -20,6 +20,7 @@ import {
 } from "../../../native/mobileBridge.js";
 import { parseSanpinBarcode, parseUniversalBarcode } from "../usbBarcodeScanner.js";
 import { clinicalProceduralAudio } from "../../audio/clinicalProceduralAudio.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import type {
 	DeviceScanOptions,
 	HardwareDevice,
@@ -99,31 +100,38 @@ export class HardwareScanner {
 				}
 			};
 
-			const onUsbBarcode = (event: Event) => {
-				const customEv = event as CustomEvent<{ code?: string; rawCode?: string; format?: string }>;
-				const code = customEv.detail?.rawCode || customEv.detail?.code;
+			const onUsbBarcode = (detail: unknown) => {
+				if (!detail || typeof detail !== "object") return;
+				const rawCode = "rawCode" in detail && typeof detail.rawCode === "string" ? detail.rawCode : undefined;
+				const codeProp = "code" in detail && typeof detail.code === "string" ? detail.code : undefined;
+				const format = "format" in detail && typeof detail.format === "string" ? detail.format : undefined;
+				const code = rawCode || codeProp;
 				if (code) {
-					this.handleScannedCode(code, customEv.detail?.format as BarcodeFormat, "usb_hid_keyboard");
+					this.handleScannedCode(code, format as BarcodeFormat, "usb_hid_keyboard");
 				}
 			};
 
-			const onGenericBarcode = (event: Event) => {
-				const customEv = event as CustomEvent<{ code?: string; rawCode?: string; format?: string; source?: string }>;
-				const code = customEv.detail?.rawCode || customEv.detail?.code;
+			const onGenericBarcode = (detail: unknown) => {
+				if (!detail || typeof detail !== "object") return;
+				const rawCode = "rawCode" in detail && typeof detail.rawCode === "string" ? detail.rawCode : undefined;
+				const codeProp = "code" in detail && typeof detail.code === "string" ? detail.code : undefined;
+				const format = "format" in detail && typeof detail.format === "string" ? detail.format : undefined;
+				const sourceProp = "source" in detail && typeof detail.source === "string" ? detail.source : undefined;
+				const code = rawCode || codeProp;
 				if (code) {
-					const source = customEv.detail?.source === "usb_hid_scanner" ? "usb_hid_keyboard" : "camera_mlkit_native";
-					this.handleScannedCode(code, customEv.detail?.format as BarcodeFormat, source);
+					const source = sourceProp === "usb_hid_scanner" ? "usb_hid_keyboard" : "camera_mlkit_native";
+					this.handleScannedCode(code, format as BarcodeFormat, source);
 				}
 			};
 
 			window.addEventListener("NATIVE_BARCODE_SCANNED", onNativeBarcode);
-			window.addEventListener("dente:usb-barcode-scanned", onUsbBarcode);
-			window.addEventListener("dente:barcode-scanned", onGenericBarcode);
+			const unsubUsbBarcode = onClinicEvent("desktop:usb-barcode-scanned", onUsbBarcode);
+			const unsubGenericBarcode = onClinicEvent("desktop:barcode-scanned", onGenericBarcode);
 
 			this.cleanupCallbacks.push(() => {
 				window.removeEventListener("NATIVE_BARCODE_SCANNED", onNativeBarcode);
-				window.removeEventListener("dente:usb-barcode-scanned", onUsbBarcode);
-				window.removeEventListener("dente:barcode-scanned", onGenericBarcode);
+				unsubUsbBarcode();
+				unsubGenericBarcode();
 			});
 
 			// Subscribe to Web Serial & WebUSB lifecycle events

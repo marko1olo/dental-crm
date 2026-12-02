@@ -40,6 +40,7 @@ import type {
 	CephTabId,
 	CephMobileViewId,
 } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useCephLandmarks({
 	isOpen,
@@ -401,9 +402,7 @@ export function useCephLandmarks({
 
 		if (typeof window !== "undefined") {
 			try {
-				window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-					detail: { protocolText: currentEffectiveProtocolText, title: "Протокол ТРГ (Медицинская карта)", soap: { treatmentDescription: currentEffectiveProtocolText }, mode: "smart_append" },
-				}));
+				emitClinicEvent("soap:apply-protocol", { protocolText: currentEffectiveProtocolText, title: "Протокол ТРГ (Медицинская карта)", soap: { treatmentDescription: currentEffectiveProtocolText }, mode: "smart_append" });
 			} catch (eventErr) {
 				clientLogger.warn("[CephModal] Error dispatching SOAP protocol event", eventErr, {
 					module: "CephModal",

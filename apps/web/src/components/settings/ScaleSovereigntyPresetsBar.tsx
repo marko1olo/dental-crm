@@ -31,6 +31,7 @@ import {
 } from "../../hooks/useWorkspaceProfile";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { showToast } from "../GlobalToast";
+import { useShallow } from "zustand/react/shallow";
 
 export interface ScalePresetOption {
 	id: "solo_therapist" | "family_clinic" | "enterprise";
@@ -169,7 +170,7 @@ export const SCALE_PRESETS: ScalePresetOption[] = [
 ];
 
 export function ScaleSovereigntyPresetsBar() {
-	const store = useWorkspaceProfileStore();
+	const store = useWorkspaceProfileStore(useShallow((s) => s));
 	const [applyingId, setApplyingId] = useState<string | null>(null);
 
 	const activePresetId =

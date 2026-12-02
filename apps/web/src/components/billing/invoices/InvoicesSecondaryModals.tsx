@@ -9,7 +9,7 @@
 import React from "react";
 import { rubToKopecks, kopecksToRubles } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
-import { CashReceiptPrintModal } from "../../finance/CashReceiptPrintModal.js";
+import { CashReceiptPrintModal } from "../../finance/CashReceiptPrintModal";
 import { RefundServiceModal } from "../../finance/refunds/RefundServiceModal.js";
 import { BankInstallmentQrModal } from "../../payments/BankInstallmentQrModal.js";
 import type { BillingInvoice } from "../invoiceTypes.js";

@@ -19,6 +19,7 @@ import {
 	isFileSystemAccessSupported,
 } from "../visiographHotFolderEngine";
 import type { VisiographDetectedScan } from "../visiographHotFolderTypes";
+import { emitClinicEvent, onClinicEvent } from "../clinicEventBus";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -219,7 +220,7 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 	});
 
 	describe("Clinical Actions & Event Dispatching", () => {
-		it("dispatches dente:attach-photo-to-visit when attaching to visit", async () => {
+		it("dispatches visit:attach-photo when attaching to visit", async () => {
 			const scan = engine.simulateIncomingScan({
 				fileName: "Vatech_Tooth26.dcm",
 				imageUrl: "/radiology/sample_rvg_tooth26.jpg",
@@ -228,17 +229,25 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 
 			await sleep(50);
 
-			engine.attachScanToVisit(scan, "26");
+			let capturedDetail: unknown = null;
+			const unsub = onClinicEvent("visit:attach-photo", (detail) => {
+				capturedDetail = detail;
+			});
 
-			const calledEvent = dispatchedEvents.find((e) => e.type === "dente:attach-photo-to-visit") as CustomEvent;
-			assert.ok(calledEvent);
-			assert.equal(calledEvent.type, "dente:attach-photo-to-visit");
-			assert.equal(calledEvent.detail?.toothNumber, "26");
-			assert.equal(calledEvent.detail?.photoType, "xray");
-			assert.equal(calledEvent.detail?.url, "/radiology/sample_rvg_tooth26.jpg");
+			try {
+				engine.attachScanToVisit(scan, "26");
+
+				assert.ok(capturedDetail !== null && typeof capturedDetail === "object");
+				const detail = capturedDetail as { toothNumber?: string; photoType?: string; url?: string };
+				assert.equal(detail.toothNumber, "26");
+				assert.equal(detail.photoType, "xray");
+				assert.equal(detail.url, "/radiology/sample_rvg_tooth26.jpg");
+			} finally {
+				unsub();
+			}
 		});
 
-		it("dispatches dente:open-direct-rvg when opening in direct viewer", async () => {
+		it("dispatches radiology:open-rvg when opening in direct viewer", async () => {
 			const scan = engine.simulateIncomingScan({
 				fileName: "KaVo_Tooth37.dcm",
 				imageUrl: "/radiology/sample_rvg_tooth37.jpg",
@@ -247,33 +256,37 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 
 			await sleep(50);
 
-			engine.openScanInDirectViewer(scan, "37");
+			let capturedDetail: unknown = null;
+			const unsub = onClinicEvent("radiology:open-rvg", (detail) => {
+				capturedDetail = detail;
+			});
 
-			const calledEvent = dispatchedEvents.find((e) => e.type === "dente:open-direct-rvg") as CustomEvent;
-			assert.ok(calledEvent);
-			assert.equal(calledEvent.type, "dente:open-direct-rvg");
-			assert.equal(calledEvent.detail?.imageUrl, "/radiology/sample_rvg_tooth37.jpg");
-			assert.equal(calledEvent.detail?.tooth, "37");
-			assert.equal(calledEvent.detail?.fileName, "KaVo_Tooth37.dcm");
+			try {
+				engine.openScanInDirectViewer(scan, "37");
+
+				assert.ok(capturedDetail !== null && typeof capturedDetail === "object");
+				const detail = capturedDetail as { imageUrl?: string; tooth?: string; fileName?: string };
+				assert.equal(detail.imageUrl, "/radiology/sample_rvg_tooth37.jpg");
+				assert.equal(detail.tooth, "37");
+				assert.equal(detail.fileName, "KaVo_Tooth37.dcm");
+			} finally {
+				unsub();
+			}
 		});
 	});
 
 	describe("Hardware Event Listeners", () => {
-		it("ingests scans triggered by dente:hotfolder-scan-simulated custom event", async () => {
+		it("ingests scans triggered by radiology:hotfolder-scan-simulated bus event", async () => {
 			let receivedScan: VisiographDetectedScan | null = null;
 			engine.subscribe((scan) => {
 				receivedScan = scan;
 			});
 
-			globalThis.window.dispatchEvent(
-				new CustomEvent("dente:hotfolder-scan-simulated", {
-					detail: {
-						fileName: "Simulated_EzSensor_36.dcm",
-						folderPath: "C:\\EzSensor\\Capture",
-						tooth: "36",
-					},
-				}),
-			);
+			emitClinicEvent("radiology:hotfolder-scan-simulated", {
+				fileName: "Simulated_EzSensor_36.dcm",
+				folderPath: "C:\\EzSensor\\Capture",
+				tooth: "36",
+			});
 
 			await sleep(50);
 
@@ -283,7 +296,7 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 			assert.equal(scan?.detectedTooth, "36");
 		});
 
-		it("ingests files dropped via dente:sensor-file-dropped custom event", async () => {
+		it("ingests files dropped via radiology:sensor-file-dropped bus event", async () => {
 			let receivedScan: VisiographDetectedScan | null = null;
 			engine.subscribe((scan) => {
 				receivedScan = scan;
@@ -293,15 +306,11 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 				type: "application/dicom",
 			});
 
-			globalThis.window.dispatchEvent(
-				new CustomEvent("dente:sensor-file-dropped", {
-					detail: {
-						file: testFile,
-						folderPath: "C:\\Dexis\\Data",
-						tooth: "47",
-					},
-				}),
-			);
+			emitClinicEvent("radiology:sensor-file-dropped", {
+				file: testFile,
+				folderPath: "C:\\Dexis\\Data",
+				tooth: "47",
+			});
 
 			await sleep(50);
 

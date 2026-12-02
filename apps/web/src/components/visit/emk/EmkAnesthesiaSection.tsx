@@ -8,6 +8,7 @@ import { EmkAnesthesiaAlert } from "./EmkAnesthesiaAlert";
 import { EmkAnesthesiaPresetChips, ANESTHESIA_METHODS } from "./EmkAnesthesiaPresetChips";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
 import type { EmkAnesthesiaPreset } from "./emkAnesthesiaPresets";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function EmkAnesthesiaSection({
 	visitNoteForm,
@@ -43,9 +44,7 @@ export function EmkAnesthesiaSection({
 			);
 		}
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						service: {
 							id: `anes-${Date.now()}`,
 							title: `Анестезия ${methodLabel.toLowerCase()} (${preset.shortLabel})${count === 2 ? " (2 карпулы)" : ""}`,
@@ -53,9 +52,7 @@ export function EmkAnesthesiaSection({
 							priceRub: preset.priceRub * count,
 							quantity: count,
 						},
-					},
-				}),
-			);
+					});
 		}
 		showToast(
 			`Анестезия (${preset.shortLabel}, ${count} карп.) внесена в протокол и счёт`,

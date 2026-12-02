@@ -1,6 +1,7 @@
 import React from "react";
 import { FlaskConical, Sparkles, UserCheck } from "lucide-react";
 import type { VisitPatientEntity } from "../VisitViewProps";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface VisitHeaderQuickToolsProps {
 	activePatient: VisitPatientEntity | null | undefined;
@@ -44,7 +45,7 @@ export function VisitHeaderQuickTools({
 
 			<button
 				type="button"
-				onClick={() => window.dispatchEvent(new CustomEvent("dente:open-agent-cockpit", { detail: { patientId: activePatient?.id } }))}
+				onClick={() => emitClinicEvent("copilot:open", { patientId: activePatient?.id })}
 				id="btn-visit-ai-agent-cockpit"
 				data-testid="btn-visit-ai-agent-cockpit"
 				className="h-9 min-h-[36px] px-2.5 p-0 text-xs font-semibold text-[var(--ink)] bg-transparent hover:bg-[var(--paper-soft)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors whitespace-nowrap"

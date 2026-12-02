@@ -4,6 +4,7 @@ import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import type { AppointmentCardPrimaryActionsProps } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function CompletedActions({
 	appointment,
@@ -19,15 +20,11 @@ export function CompletedActions({
 					e.stopPropagation();
 					const pid = appointmentPatient?.id || appointment.patientId;
 					if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-					window.dispatchEvent(
-						new CustomEvent("dente:open-cashbox", {
-							detail: {
+					emitClinicEvent("cashbox:open", {
 								mode: "checkout",
 								patientId: pid,
 								patientName: appointmentPatientName,
-							},
-						}),
-					);
+							});
 				}}
 				className="primary-button h-8 px-2.5 rounded-lg bg-[var(--good-soft)] text-[var(--good-fg)] border border-[var(--good)]/40 hover:bg-[var(--good-surface)] active:scale-95 font-semibold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs whitespace-nowrap"
 				title="Принять оплату"

@@ -22,6 +22,7 @@ import { DentalLabStudioPrintTab } from "./printBlankModules/DentalLabStudioPrin
 import { DentalLabRegistryOrderCard } from "./ordersView/DentalLabRegistryOrderCard";
 import { DentalLabCreateOrderSection } from "./DentalLabCreateOrderSection";
 import { DentalLabReadyInClinicModal, type ReadyInClinicLabOrder } from "./DentalLabReadyInClinicModal";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import { IntraoralScan3DViewerModal } from "../radiology/IntraoralScan3DViewerModal";
 import { OrthopedicPassportA4Modal, type ProstheticWarrantyPassport } from "../orthopedics/OrthopedicPassportA4Modal";
 import { useAppStore } from "../../store/appStore";
@@ -64,6 +65,8 @@ import {
 	resolveOrderDueDate,
 	resolveOrderNotes,
 } from "./orderHelpers/dentalLabOrderMappers";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = ({
 	isOpen, onClose, initialToothFdi = "16", patientName, doctorName, patientId, doctorId, initialTab = "new_order",
@@ -300,13 +303,15 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = ({
 		} catch (err) {
 			clientLogger.warn("[DentalLabStudioModal] Ошибка разбора сохраненного пресета оттенка", err, { module: "DentalLab" });
 		}
-		const handleShadeEvent = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			const shade = detail?.shade || detail?.afterShade || detail?.shadeCode || detail?.color;
+		return onClinicEvent("lab:apply-shade", (detail) => {
+			if (!detail || typeof detail !== "object") return;
+			const shade =
+				("shade" in detail ? detail.shade : undefined) ||
+				("afterShade" in detail ? detail.afterShade : undefined) ||
+				("shadeCode" in detail ? detail.shadeCode : undefined) ||
+				("color" in detail ? detail.color : undefined);
 			if (shade) setSelectedShade(String(shade));
-		};
-		window.addEventListener("dente-apply-lab-shade", handleShadeEvent);
-		return () => window.removeEventListener("dente-apply-lab-shade", handleShadeEvent);
+		});
 	}, []);
 
 	const selectedMaterial = useMemo(() => getMaterialMeta(selectedMaterialId), [selectedMaterialId]);
@@ -608,7 +613,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = ({
 		showTimedFeedback(`Статус обновлен: ${CANONICAL_LAB_STAGES[nextIdx]?.labelRu ?? "Зафиксировано"}`, 2500);
 		if (typeof window !== "undefined") {
 			const evtDetail = { orderId, stage: nextStage, status: STAGE_TO_DB_STATUS[nextStage] || "in_progress" };
-			window.dispatchEvent(new CustomEvent("dente:lab:order-status-changed", { detail: evtDetail }));
+			emitClinicEvent("lab:order-status-changed", evtDetail);
 		}
 		try {
 			const res = await fetch(`${getLabApiBaseUrl()}/api/lab/orders/${orderId}/status`, {
@@ -635,7 +640,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = ({
 		showTimedFeedback("Заказ отмечен: готов в клинике", 2500);
 		if (typeof window !== "undefined") {
 			const evtDetail = { orderId, stage: "in_clinic", status: "received" };
-			window.dispatchEvent(new CustomEvent("dente:lab:order-status-changed", { detail: evtDetail }));
+			emitClinicEvent("lab:order-status-changed", evtDetail);
 		}
 		if (foundOrder) {
 			setReadyInClinicOrder({
@@ -673,7 +678,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = ({
 			isWarrantyRework: Boolean(order.isWarrantyRework || order.isWarranty),
 		});
 		setIsReadyInClinicOpen(true);
-		if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("dente-open-patient-card", { detail: { patientName: order.patientName } }));
+		if (typeof window !== "undefined") useModalOrchestratorStore.getState().openStudio({ kind: "patient_card" });
 		showTimedFeedback(`Открыто уведомление пациента: ${order.patientName}`, 2500);
 	}, [showTimedFeedback]);
 

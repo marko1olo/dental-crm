@@ -30,6 +30,7 @@ import { AppointmentStatusMarker } from "./appointmentCardModules/AppointmentSta
 import { AppointmentProcedureBadge } from "./appointmentCardModules/AppointmentProcedureBadge";
 import { AppointmentQuickActionsMenu } from "./appointmentCardModules/AppointmentQuickActionsMenu";
 import { AppointmentCardWaitlistRecovery } from "./appointmentCardModules/AppointmentCardWaitlistRecovery";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export * from "./appointmentCardHelpers";
 export * from "./appointmentCardModules/appointmentCardTypes";
@@ -154,11 +155,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		} else if (a.status === "completed") {
 			const pid = patObj?.id || a.patientId;
 			if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-			window.dispatchEvent(
-				new CustomEvent("dente:open-cashbox", {
-					detail: { mode: "checkout", patientId: pid, patientName: pName },
-				}),
-			);
+			emitClinicEvent("cashbox:open", { mode: "checkout", patientId: pid, patientName: pName });
 		} else {
 			onQuickStatusChange?.(a.id, "in_treatment");
 			showToast(`Пациент «${pName}» в кресле`, "success");

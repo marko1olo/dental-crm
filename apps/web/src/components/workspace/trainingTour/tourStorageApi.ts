@@ -9,6 +9,7 @@ import {
 	resetQuestProgress,
 	startQuestTrack,
 } from "../ClinicalQuestTourEngine";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export { DENTE_TOUR_STORAGE_KEY };
 export { pauseQuestTour as pauseDoctorTour };
@@ -33,5 +34,5 @@ export function resetDoctorTour(): void {
 export function startDoctorTour(trackId: QuestTrackId = "solo_doctor"): void {
 	if (typeof window === "undefined") return;
 	startQuestTrack(trackId);
-	window.dispatchEvent(new CustomEvent("dente:start-doctor-tour", { detail: { trackId } }));
+	emitClinicEvent("ui:start-doctor-tour", { trackId });
 }

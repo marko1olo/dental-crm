@@ -6,7 +6,7 @@
 
 import React from "react";
 import { CashRegisterStudioModal } from "../cashbox/CashRegisterStudioModal.js";
-import { ConsumablesBatchWriteoffModal } from "../inventory/ConsumablesBatchWriteoffModal.js";
+import { ConsumablesBatchWriteoffModal } from "../inventory/ConsumablesBatchWriteoffModal";
 import { DmsStudioModal } from "../insurance/DmsStudioModal.js";
 import { PricelistStudioModal } from "../catalog/PricelistStudioModal.js";
 import type { PricelistClinicalBundle, PricelistStudioItem } from "../catalog/pricelistCatalogData.js";
@@ -14,6 +14,7 @@ import { showToast } from "../GlobalToast.js";
 import type { VisitBillingServiceItem, VisitBillingTotals } from "./visitBillingTypes.js";
 import { rublesToKopecks, type DmsGuaranteeLetter, type PatientPaymentMethod } from "@dental/shared";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface VisitBillingModalsProps {
 	isPaymentModalOpen: boolean;
@@ -121,16 +122,8 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 						showToast("Оплата успешно принята в кассу!", "success", 3000);
 						onPaymentSuccess?.(res);
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(
-								new CustomEvent("dente:payment-completed", {
-									detail: { visitId, patientId, result: res },
-								})
-							);
-							window.dispatchEvent(
-								new CustomEvent("dente:refresh-billing", {
-									detail: { visitId, patientId },
-								})
-							);
+							emitClinicEvent("payment:completed", { visitId, patientId, result: res });
+							emitClinicEvent("billing:refresh", { visitId, patientId });
 						}
 					}}
 				/>
@@ -180,11 +173,7 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 						onCloseDmsModal();
 						showToast("ДМС-сплит передан в кассу визита", "success", 2500);
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(
-								new CustomEvent("dente:dms-split-applied", {
-									detail: { visitId, patientId, splitData },
-								})
-							);
+							emitClinicEvent("treatment-plan:dms-split-applied", { visitId, patientId, splitData });
 						}
 					}}
 				/>

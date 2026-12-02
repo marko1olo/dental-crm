@@ -27,6 +27,7 @@ import { executeCopilotAgentRequest } from "./chairside/chairsideAgentExecutor";
 import { useCopilotStore } from "../../store/copilotStore";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import "./ChairsideCopilotHUD.css";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export {
   type ChairsideCopilotHUDProps, type ChairsideThoughtStep, type ChairsideToothProposal,
@@ -187,9 +188,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     if (onApplyToothState) onApplyToothState(toothProposal.toothNumber, canonicalState, toothProposal.surfaces);
     if (onUpdateToothStatus) onUpdateToothStatus(toothProposal.toothNumber, canonicalState, toothProposal.surfaces);
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("dente-odontogram-update", {
-        detail: { toothNumber: toothProposal.toothNumber, status: canonicalState, surfaces: toothProposal.surfaces },
-      }));
+      emitClinicEvent("odontogram:update", { toothNumber: toothProposal.toothNumber, status: canonicalState, surfaces: toothProposal.surfaces });
     }
     // Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)
     useCopilotStore.getState().savePendingDictationDraft({
@@ -203,15 +202,11 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     if (onApplyServices) onApplyServices(servicesProposal);
     if (onAddBillingItem) onAddBillingItem(servicesProposal);
     if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("dente-add-billing-item", {
-          detail: {
+      emitClinicEvent("billing:add-item", {
             items: servicesProposal,
             totalKopecks: servicesTotalKopecks,
             totalRub: servicesTotalPrice,
-          },
-        })
-      );
+          });
     }
     // Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)
     useCopilotStore.getState().savePendingDictationDraft({
@@ -241,7 +236,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     if (onApplySoapNotes) onApplySoapNotes(patch);
     if (onApplySoapDiary) onApplySoapDiary(patch);
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", { detail: patch }));
+      emitClinicEvent("soap:apply-protocol", patch);
     }
     // Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)
     useCopilotStore.getState().savePendingDictationDraft({

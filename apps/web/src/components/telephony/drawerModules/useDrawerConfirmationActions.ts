@@ -6,6 +6,7 @@ import type { UseIncomingCallDataResult } from "../useIncomingCallData";
 import { generateAppointmentConfirmationMessage, openWhatsAppChat } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useDrawerConfirmationActions(params: {
 	currentCall: IncomingCallPayload | null;
@@ -34,18 +35,22 @@ export function useDrawerConfirmationActions(params: {
 				body: JSON.stringify({ status: "confirmed" }),
 			});
 			if (!res.ok) {
-				let errJson: {
-					data?: { message?: string; error?: string };
-					message?: string;
-					error?: string;
-				} | null = null;
+				let errJson: unknown = null;
 				try {
-					errJson = (await res.json()) as typeof errJson;
+					errJson = await res.json();
 				} catch (parseErr) {
 					clientLogger.warn("[useDrawerConfirmationActions] Failed to parse error JSON:", parseErr);
 				}
-				const errBody = errJson?.data ?? errJson;
-				const errMsg = errBody?.message || errBody?.error || "Не удалось подтвердить приём в расписании";
+				const root = typeof errJson === "object" && errJson !== null ? errJson : null;
+				const errBody =
+					root && "data" in root && typeof root.data === "object" && root.data !== null
+						? root.data
+						: root;
+				const bodyMessage =
+					errBody && "message" in errBody && typeof errBody.message === "string" && errBody.message ? errBody.message : undefined;
+				const bodyError =
+					errBody && "error" in errBody && typeof errBody.error === "string" && errBody.error ? errBody.error : undefined;
+				const errMsg = bodyMessage || bodyError || "Не удалось подтвердить приём в расписании";
 				showToast(errMsg, "error");
 				return;
 			}
@@ -54,11 +59,7 @@ export function useDrawerConfirmationActions(params: {
 				`Приём подтверждён в расписании (${upcoming.formattedTime}, ${upcoming.doctorName ?? "врач клиники"})`,
 				"success",
 			);
-			window.dispatchEvent(
-				new CustomEvent("dente:appointment-status-updated", {
-					detail: { appointmentId: upcoming.appointmentId, status: "confirmed" },
-				}),
-			);
+			emitClinicEvent("schedule:appointment-status-updated", { appointmentId: upcoming.appointmentId, status: "confirmed" });
 		} catch (err: unknown) {
 			const errMsg = err instanceof Error ? err.message : "Ошибка сети при подтверждении приёма";
 			showToast(errMsg, "error");

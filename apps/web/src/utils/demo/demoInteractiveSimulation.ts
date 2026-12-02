@@ -590,7 +590,7 @@ export function switchDemoRole(
 				window.location.hash = `#${profile.targetView}`;
 			}
 
-			if (typeof window !== "undefined" && window.dispatchEvent) {
+			if (typeof window !== "undefined") {
 				emitClinicEvent("desktop:demo-role-switched", {
 							roleKey,
 							profile,

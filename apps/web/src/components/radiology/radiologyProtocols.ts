@@ -23,6 +23,7 @@
 
 import { showToast } from "../GlobalToast.js";
 import { useVisitStore } from "../../store/visitStore.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export * from "./radiologyCatalogData.js";
 
@@ -128,18 +129,14 @@ export function applyRadiologyProtocolToDiary(
 	// 1. Диспетчеризация глобального события для useVisitDiaryLogic
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							statusLocalis: statement,
 							treatmentDescription: statement,
 						},
 						mode: "smart_append",
 						immediate: true,
-					},
-				}),
-			);
+					});
 		} catch {
 			// ignore in testing environments without CustomEvent
 		}

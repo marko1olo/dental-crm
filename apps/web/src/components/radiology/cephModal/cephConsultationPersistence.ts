@@ -10,6 +10,7 @@ import {
 	type CephalometricAnalysisResult,
 	type LandmarkMap,
 } from "../../orthodontics/cephalometricMath";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface SaveConsultationParams {
 	patientId?: string | undefined;
@@ -86,16 +87,12 @@ export function executeSaveConsultationWithoutCeph(params: SaveConsultationParam
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						protocolText: consultationText,
 						title: "Ортодонтическая консультация (без полного ТРГ-расчета)",
 						soap: { treatmentDescription: consultationText },
 						mode: "smart_append",
-					},
-				}),
-			);
+					});
 		} catch (eventErr) {
 			clientLogger.warn("[CephModal] Error dispatching SOAP protocol event", eventErr, {
 				module: "CephModal",

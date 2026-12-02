@@ -32,6 +32,7 @@ import {
 	PSR_SEXTANTS_CATALOG, type PerioTreatmentProtocol, type PsrCode, type PsrScreeningMap, type PsrSextantId, type SiteKey,
 } from "./perioCatalogData";
 import { usePerioKeyboardNavigation } from "./usePerioKeyboardNavigation";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface UsePerioStudioStateProps {
 	readonly isOpen?: boolean | undefined;
@@ -354,11 +355,7 @@ export function usePerioStudioState({
 			});
 		} catch { /* safe */ }
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: { statusLocalis: text, objectiveStatus: text, mode: "smart_append" },
-				}),
-			);
+			emitClinicEvent("soap:apply-protocol", { statusLocalis: text, objectiveStatus: text, mode: "smart_append" });
 		}
 	}, [onInsertToProtocol, summary, doctorName, psrSummary]);
 
@@ -368,11 +365,7 @@ export function usePerioStudioState({
 
 		const emitSnapshot = () => {
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente:perio-snapshot-saved", {
-						detail: { patientId, visitId, summary, psrSummary, teeth, screeningMap },
-					}),
-				);
+				emitClinicEvent("perio:snapshot-saved", { patientId, visitId, summary, psrSummary, teeth, screeningMap });
 			}
 		};
 
@@ -392,7 +385,7 @@ export function usePerioStudioState({
 			void denteQueryClient.invalidateQueries({ queryKey: ["odontogram", patientId] });
 			void denteQueryClient.invalidateQueries({ queryKey: ["odontogram"] });
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente-odontogram-update", { detail: { patientId, teeth } }));
+				emitClinicEvent("odontogram:update", { patientId, teeth });
 			}
 		};
 

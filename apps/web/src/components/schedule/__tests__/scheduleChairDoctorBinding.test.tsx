@@ -16,6 +16,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it, beforeEach } from "node:test";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 type MockFn = {
 	(...args: any[]): any;
@@ -1344,25 +1345,27 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		expect(overrideNote).toBeNull();
 
 		// Now switch chair to chair-2
-		let toastDetail: any = null;
-		const toastListener = (e: any) => {
-			toastDetail = e?.detail;
-		};
-		window.addEventListener("dente-toast", toastListener);
+		let toastDetail: { text?: string } | null = null;
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
+			toastDetail = detail;
+		});
 
-		await changeNode(chairSelect, "chair-2");
+		try {
+			await changeNode(chairSelect, "chair-2");
 
-		// Doctor must automatically switch to doc-2 (Petrov on duty on chair-2)
-		expect(docSelect?.value).toBe("doc-2");
-		dutyBadge = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-badge");
-		expect(dutyBadge?.textContent).toContain("Петров П.С.");
+			// Doctor must automatically switch to doc-2 (Petrov on duty on chair-2)
+			expect(docSelect?.value).toBe("doc-2");
+			dutyBadge = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-badge");
+			expect(dutyBadge?.textContent).toContain("Петров П.С.");
 
-		// Soft toast must be triggered with duty doctor info
-		expect(toastDetail).not.toBeNull();
-		expect(toastDetail?.text).toContain("Дежурный врач: Петров П.С.");
-		expect(toastDetail?.text).toContain("Кабинет 2");
-		expect(toastDetail?.text).toContain("08:00–14:00");
-		window.removeEventListener("dente-toast", toastListener);
+			// Soft toast must be triggered with duty doctor info
+			expect(toastDetail).not.toBeNull();
+			expect(toastDetail?.text).toContain("Дежурный врач: Петров П.С.");
+			expect(toastDetail?.text).toContain("Кабинет 2");
+			expect(toastDetail?.text).toContain("08:00–14:00");
+		} finally {
+			unsubToast();
+		}
 
 		// No false override note because doc-2 is on duty on chair-2
 		overrideNote = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-override-note");
@@ -1627,17 +1630,16 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		expect(chairSelect?.value).toBe("chair-2");
 
 		// 2. Simulate switching chair to chair-1
-		let toastDetail: any = null;
-		const toastListener = (e: any) => {
-			toastDetail = e?.detail;
-		};
-		window.addEventListener("dente-toast", toastListener);
+		const unsubToast = onClinicEvent("toast:show", () => {});
 
-		await changeNode(chairSelect, "chair-1");
+		try {
+			await changeNode(chairSelect, "chair-1");
 
-		// Verify that chairId changed to chair-1
-		expect(chairSelect?.value).toBe("chair-1");
-		window.removeEventListener("dente-toast", toastListener);
+			// Verify that chairId changed to chair-1
+			expect(chairSelect?.value).toBe("chair-1");
+		} finally {
+			unsubToast();
+		}
 	});
 
 	it("20. ScheduleGrid renders single-shift header with vector Sun/Moon icons for morning and evening shifts (zero raw emojis)", () => {

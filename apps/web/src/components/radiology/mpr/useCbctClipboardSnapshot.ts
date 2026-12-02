@@ -14,6 +14,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctViewportType } from "../cbctMprMath";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UseCbctClipboardSnapshotProps {
 	readonly activeViewport?: CbctViewportType | undefined;
@@ -286,15 +287,15 @@ export function useCbctClipboardSnapshot({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [isEnabled, copySnapshotToClipboard]);
 
-	// Custom Event Listener for Toolbar / Menu triggers: "dente:copy-cbct-snapshot"
+	// Event Bus Listener for Toolbar / Menu triggers: "radiology:copy-cbct-snapshot"
 	useEffect(() => {
-		const handleCustomEvent = (e: Event) => {
-			const customEvent = e as CustomEvent<{ viewport?: CbctViewportType }>;
-			void copySnapshotToClipboard(customEvent.detail?.viewport);
-		};
-
-		window.addEventListener("dente:copy-cbct-snapshot", handleCustomEvent);
-		return () => window.removeEventListener("dente:copy-cbct-snapshot", handleCustomEvent);
+		return onClinicEvent("radiology:copy-cbct-snapshot", (detail) => {
+			const viewport =
+				detail && typeof detail === "object" && "viewport" in detail
+					? (detail.viewport as CbctViewportType | undefined)
+					: undefined;
+			void copySnapshotToClipboard(viewport);
+		});
 	}, [copySnapshotToClipboard]);
 
 	return {

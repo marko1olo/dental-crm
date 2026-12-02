@@ -19,6 +19,7 @@ import {
 	OCCLUSION_PRESETS,
 } from "../JawOcclusionModal";
 import { CopilotVoiceStenographer } from "../../copilot/CopilotVoiceStenographer";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface MockDomNode {
 	nodeType: number;
@@ -514,40 +515,43 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 			});
 		});
 
-		it("dispatches 'dente-apply-soap-protocol' event with Form 043/u SOAP text upon applying norm", async () => {
+		it("dispatches 'soap:apply-protocol' event with clinical protocol text upon applying norm", async () => {
 			const container = mockDom.doc.createElement("div");
 			mockDom.body.appendChild(container);
 
 			let dispatchedEvent: unknown = null;
-			mockDom.win.addEventListener("dente-apply-soap-protocol", (e: any) => {
-				dispatchedEvent = (e as CustomEvent).detail;
+			const unsub = onClinicEvent("soap:apply-protocol", (detail) => {
+				dispatchedEvent = detail;
 			});
 
 			let root: Root | null = null;
-			await act(async () => {
-				root = createRoot(container as unknown as HTMLElement);
-				root.render(
-					<JawOcclusionModal
-						isOpen={true}
-						onClose={() => {}}
-						initialTarget="JU"
-					/>,
-				);
-			});
+			try {
+				await act(async () => {
+					root = createRoot(container as unknown as HTMLElement);
+					root.render(
+						<JawOcclusionModal
+							isOpen={true}
+							onClose={() => {}}
+							initialTarget="JU"
+						/>,
+					);
+				});
 
-			const normBtn = findNodeByTestId(mockDom.body, "jaw-1click-norm-btn");
-			assert.ok(normBtn);
+				const normBtn = findNodeByTestId(mockDom.body, "jaw-1click-norm-btn");
+				assert.ok(normBtn);
 
-			await clickNode(normBtn);
+				await clickNode(normBtn);
 
-			assert.ok(dispatchedEvent, "Событие dente-apply-soap-protocol должно быть отправлено в окно");
-			const detail = dispatchedEvent as { targetCode: string; soap: { statusLocalis: string } };
-			assert.equal(detail.targetCode, "JU");
-			assert.match(detail.soap.statusLocalis, /Верхняя челюсть/);
-
-			await act(async () => {
-				root?.unmount();
-			});
+				assert.ok(dispatchedEvent, "Событие soap:apply-protocol должно быть отправлено в шину");
+				const detail = dispatchedEvent as { targetCode: string; soap: { statusLocalis: string } };
+				assert.equal(detail.targetCode, "JU");
+				assert.match(detail.soap.statusLocalis, /Верхняя челюсть/);
+			} finally {
+				unsub();
+				await act(async () => {
+					root?.unmount();
+				});
+			}
 		});
 	});
 

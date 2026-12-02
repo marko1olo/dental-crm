@@ -26,6 +26,7 @@ import {
 	PrescriptionFooterActions,
 } from "./studio";
 import "./prescriptionStudio.css";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface PrescriptionStudioModalProps {
 	readonly isOpen: boolean;
@@ -143,11 +144,7 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 	const handleCopyPatientMemo = useCallback(() => {
 		if (selectedDrugs.length === 0) {
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-toast", {
-						detail: { text: "Выберите хотя бы один препарат", type: "warning" },
-					}),
-				);
+				emitClinicEvent("toast:show", { text: "Выберите хотя бы один препарат", type: "warning" });
 			}
 			return;
 		}
@@ -169,14 +166,17 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 		});
 
 		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(text).catch(() => {});
+			navigator.clipboard.writeText(text).catch((err: unknown) => {
+				if (typeof window !== "undefined") {
+					emitClinicEvent("toast:show", {
+								text: `Не удалось скопировать в буфер обмена: ${err instanceof Error ? err.message : "ошибка доступа"}`,
+								type: "error",
+							});
+				}
+			});
 		}
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-toast", {
-					detail: { text: "Схема приёма лекарств скопирована для отправки пациенту в мессенджер", type: "success" },
-				}),
-			);
+			emitClinicEvent("toast:show", { text: "Схема приёма лекарств скопирована для отправки пациенту в мессенджер", type: "success" });
 		}
 		setIsMemoCopied(true);
 		setTimeout(() => setIsMemoCopied(false), 2500);
@@ -184,7 +184,16 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 
 	const handleCopySoap = useCallback(() => {
 		const text = formatSoapPrescriptionText(selectedDrugs);
-		if (typeof navigator !== "undefined" && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+		if (typeof navigator !== "undefined" && navigator.clipboard) {
+			navigator.clipboard.writeText(text).catch((err: unknown) => {
+				if (typeof window !== "undefined") {
+					emitClinicEvent("toast:show", {
+								text: `Не удалось скопировать назначение: ${err instanceof Error ? err.message : "ошибка буфера"}`,
+								type: "error",
+							});
+				}
+			});
+		}
 		if (onInsertToDiary) onInsertToDiary(text);
 		setIsSoapCopied(true);
 		setTimeout(() => setIsSoapCopied(false), 2500);
@@ -225,9 +234,9 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 				<header className="rx-header-bar" title="Медицинская документация: Рецептурный бланк">
 					<div className="rx-header-row-1">
 						<div className="rx-header-title">
-							<HeartPulse className="w-5 h-5 text-[var(--rx-teal)] shrink-0" />
+							<HeartPulse className="w-5 h-5 text-[var(--primary)] shrink-0" />
 							<span>Рецептурный бланк</span>
-							<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--rx-teal-subtle)] text-[var(--rx-teal)] font-mono font-medium shrink-0">
+							<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--ink)] border border-[var(--line)] font-mono font-medium shrink-0">
 								{patientCard}
 							</span>
 							<span className="text-xs font-normal text-[var(--rx-ink-muted)] hidden md:inline">
@@ -359,7 +368,7 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 
 						<div className="flex-1 min-h-0">
 							<div className="flex items-center justify-between mb-2">
-								<span className="text-xs font-bold uppercase tracking-wider text-[var(--rx-ink-muted)]">
+								<span className="text-xs font-bold text-[var(--rx-ink-muted)]">
 									Предпросмотр бланка А5
 								</span>
 								<span className="text-[11px] text-[var(--rx-ink-muted)] flex items-center gap-1 font-mono">

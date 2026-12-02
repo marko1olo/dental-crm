@@ -3,6 +3,7 @@ import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useVisitStore } from "../../../store/visitStore";
 import type { VisitSpecialtyFocusProps } from "../VisitSpecialtyFocus";
 import { SPECIALTY_DICTIONARY, computePatientAgeYears, formatInvoiceServices } from "./specialtyFocusHelpers";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 	const { isDrawerOpen: propIsDrawerOpen, onToggleDrawer: propOnToggleDrawer, activePatient: propActivePatient, activeDoctor: propActiveDoctor, selectedSpecialty: propSelectedSpecialty, setSelectedSpecialty: propSetSelectedSpecialty } = props;
@@ -61,7 +62,7 @@ export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 	const handleApplyProtocolText = (text: string) => {
 		if (typeof context?.appendToTranscript === "function") context.appendToTranscript(`\n\n${text}`);
 		try {
-			window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", { detail: { soap: { treatmentDescription: text }, mode: "smart_append" } }));
+			emitClinicEvent("soap:apply-protocol", { soap: { treatmentDescription: text }, mode: "smart_append" });
 		} catch { /* ignore */ }
 	};
 
@@ -70,9 +71,7 @@ export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 			if (typeof window === "undefined") return;
 			const formatted = formatInvoiceServices(services, activeTooth);
 			if (formatted.length > 0) {
-				window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-					detail: { toothNumber: activeTooth ? Number(activeTooth) || activeTooth : undefined, toothCode: activeTooth ? String(activeTooth) : undefined, services: formatted },
-				}));
+				emitClinicEvent("billing:add-services-to-invoice", { toothNumber: activeTooth ? Number(activeTooth) || activeTooth : undefined, toothCode: activeTooth ? String(activeTooth) : undefined, services: formatted });
 			}
 		} catch { /* ignore */ }
 	};

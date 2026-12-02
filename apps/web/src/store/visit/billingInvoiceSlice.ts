@@ -10,6 +10,7 @@ import { useAppStore } from "../appStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { mapVisitUiStateToToothDataState } from "./odontogramSlice.js";
 import type { ToothState, VisitStore, VisitStoreSet } from "./types.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 /**
  * Автоматическое сопоставление услуги Номенклатуры 804н / клинической манипуляции
@@ -283,15 +284,11 @@ export function createBillingInvoiceSlice(
 						saveStoredTeethData(effectivePatientId, updatedTeeth, true);
 
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(
-								new CustomEvent("dente-odontogram-update", {
-									detail: {
+							emitClinicEvent("odontogram:update", {
 										patientId: effectivePatientId,
 										states: updatedTeeth,
 										teeth: updatedTeeth,
-									},
-								}),
-							);
+									});
 						}
 					} catch (storageErr) {
 						clientLogger.warn("[billingInvoiceSlice] Ошибка локального обновления одонтограммы", storageErr, {

@@ -31,6 +31,7 @@ import { useDocumentStore } from "../store/documentStore";
 import type { Egisz043uPayload } from "../components/egisz/egiszRemdEngine";
 import type { DocumentModalsContainerProps } from "../components/documents/tabs/modals/types";
 import type { DocumentsViewControllerResult, DocumentsViewProps } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export const _catalogComponentReference = DocumentsTemplateGridContainer;
 
@@ -103,14 +104,14 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 		setSelectedDocumentKind,
 		taxDocumentYear,
 		setTaxDocumentYear,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ documentAuditFacts: s.documentAuditFacts, documentAuditFactsLoadingId: s.documentAuditFactsLoadingId, documentIssueClinicSigned: s.documentIssueClinicSigned, documentIssueDocumentOpenedAndChecked: s.documentIssueDocumentOpenedAndChecked, documentIssueIdentityChecked: s.documentIssueIdentityChecked, documentIssueNote: s.documentIssueNote, documentIssueRecipientFullName: s.documentIssueRecipientFullName, documentIssueRecipientRole: s.documentIssueRecipientRole, documentIssueRecipientSigned: s.documentIssueRecipientSigned, documentIssueSignatureMode: s.documentIssueSignatureMode, documentIssueSignedAt: s.documentIssueSignedAt, documentIssueStaffFullName: s.documentIssueStaffFullName, documentIssueStaffRole: s.documentIssueStaffRole, documentVoidArchivePreserved: s.documentVoidArchivePreserved, documentVoidCorrectionDocumentId: s.documentVoidCorrectionDocumentId, documentVoidPatientOrPayerNotified: s.documentVoidPatientOrPayerNotified, documentVoidReasonCode: s.documentVoidReasonCode, documentVoidReasonText: s.documentVoidReasonText, documentVoidReplacementRequired: s.documentVoidReplacementRequired, documentVoidStaffFullName: s.documentVoidStaffFullName, documentVoidStaffRole: s.documentVoidStaffRole, documentVoidStatusReviewed: s.documentVoidStatusReviewed, selectedDocumentKind: s.selectedDocumentKind, setDocumentAuditFacts: s.setDocumentAuditFacts, setDocumentIssueClinicSigned: s.setDocumentIssueClinicSigned, setDocumentIssueConfirmationId: s.setDocumentIssueConfirmationId, setDocumentIssueDocumentOpenedAndChecked: s.setDocumentIssueDocumentOpenedAndChecked, setDocumentIssueIdentityChecked: s.setDocumentIssueIdentityChecked, setDocumentIssueNote: s.setDocumentIssueNote, setDocumentIssueRecipientFullName: s.setDocumentIssueRecipientFullName, setDocumentIssueRecipientRole: s.setDocumentIssueRecipientRole, setDocumentIssueRecipientSigned: s.setDocumentIssueRecipientSigned, setDocumentIssueSignatureMode: s.setDocumentIssueSignatureMode, setDocumentIssueSignedAt: s.setDocumentIssueSignedAt, setDocumentIssueStaffFullName: s.setDocumentIssueStaffFullName, setDocumentIssueStaffRole: s.setDocumentIssueStaffRole, setDocumentVoidArchivePreserved: s.setDocumentVoidArchivePreserved, setDocumentVoidConfirmationId: s.setDocumentVoidConfirmationId, setDocumentVoidCorrectionDocumentId: s.setDocumentVoidCorrectionDocumentId, setDocumentVoidPatientOrPayerNotified: s.setDocumentVoidPatientOrPayerNotified, setDocumentVoidReasonCode: s.setDocumentVoidReasonCode, setDocumentVoidReasonText: s.setDocumentVoidReasonText, setDocumentVoidReplacementRequired: s.setDocumentVoidReplacementRequired, setDocumentVoidStaffFullName: s.setDocumentVoidStaffFullName, setDocumentVoidStaffRole: s.setDocumentVoidStaffRole, setDocumentVoidStatusReviewed: s.setDocumentVoidStatusReviewed, setSelectedDocumentKind: s.setSelectedDocumentKind, taxDocumentYear: s.taxDocumentYear, setTaxDocumentYear: s.setTaxDocumentYear })));
 
 	// Store Block 2: Secondary document store bindings
 	const {
 		documentCreateSavingKind,
 		documentStatusSavingId,
 		setTaxDocumentPayerInn,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ documentCreateSavingKind: s.documentCreateSavingKind, documentStatusSavingId: s.documentStatusSavingId, setTaxDocumentPayerInn: s.setTaxDocumentPayerInn })));
 
 	const [activeCategoryTab, setActiveCategoryTab] = useState<DocumentCategoryTab>("all");
 	const [registrySearchQuery, setRegistrySearchQuery] = useState("");

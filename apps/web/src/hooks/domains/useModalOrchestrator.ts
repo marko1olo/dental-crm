@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useAppStore } from "../../store/appStore";
 
 export type ModalDialogKind =
 	| "patient_editor"
@@ -138,17 +139,17 @@ export function useModalOrchestrator(options: ModalOrchestratorOptions = {}) {
 
 	const openCommandPalette = useCallback(() => {
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:open-command-palette"));
+			useAppStore.getState().setOmnibarOpen(true);
 		}
 	}, []);
 	const closeCommandPalette = useCallback(() => {
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:close-command-palette"));
+			useAppStore.getState().setOmnibarOpen(false);
 		}
 	}, []);
 	const toggleCommandPalette = useCallback(() => {
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:open-command-palette"));
+			useAppStore.getState().setOmnibarOpen(true);
 		}
 	}, []);
 

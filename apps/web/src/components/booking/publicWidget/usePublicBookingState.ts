@@ -10,6 +10,7 @@ import { useBookingSmsState } from "../hooks/useBookingSmsState";
 import { submitBookingRequest, submitWaitlistRequest } from "../engine/bookingSubmissionEngine";
 import type { BookingCategoryOption, BookingConfirmationData, BookingDoctorData, ClinicBranch } from "../contracts/bookingContracts";
 import type { PublicBookingWidgetProps } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const { organizationId = null, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
@@ -132,8 +133,8 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 				setConfirmationData(finalData);
 				setIsSubmitting(false);
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:booking_completed", { detail: finalData }));
-					window.dispatchEvent(new CustomEvent("dente:schedule_refresh"));
+					emitClinicEvent("schedule:booking-completed", finalData);
+					emitClinicEvent("schedule:refresh");
 					if (window.parent) window.parent.postMessage({ type: "DENTE_BOOKING_SUCCESS", booking: finalData }, "*");
 				}
 				handleStepChange(5);
@@ -185,8 +186,8 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			setConfirmationData(finalData);
 			setIsSubmitting(false);
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:booking_completed", { detail: finalData }));
-				window.dispatchEvent(new CustomEvent("dente:schedule_refresh"));
+				emitClinicEvent("schedule:booking-completed", finalData);
+				emitClinicEvent("schedule:refresh");
 				if (window.parent) window.parent.postMessage({ type: "DENTE_BOOKING_SUCCESS", booking: finalData }, "*");
 			}
 			handleStepChange(5);

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UsePatientsRouteAndEventsOptions {
 	setIsRecallsHubOpen?: ((open: boolean) => void) | undefined;
@@ -28,58 +29,42 @@ export function usePatientsRouteAndEvents({
 		};
 		checkRoute();
 		window.addEventListener("hashchange", checkRoute);
-		const onOpen = () => setIsRecallsHubOpen?.(true);
-		window.addEventListener("dente:open-recalls-hub", onOpen);
-		window.addEventListener("dente-open-recalls-hub", onOpen);
+		const unsubRecalls = onClinicEvent("patient:open-recalls-hub", () => {
+			setIsRecallsHubOpen?.(true);
+		});
 		return () => {
 			window.removeEventListener("hashchange", checkRoute);
-			window.removeEventListener("dente:open-recalls-hub", onOpen);
-			window.removeEventListener("dente-open-recalls-hub", onOpen);
+			unsubRecalls();
 		};
 	}, [setIsRecallsHubOpen]);
 
 	useEffect(() => {
-		const handleOpenCard = (e: Event) => {
-			const detail = (e as CustomEvent).detail;
-			if (detail?.patientId) {
-				handleSelectPatient(detail.patientId);
-			}
+		const extractPatientId = (detail: unknown): string | undefined =>
+			detail && typeof detail === "object" && "patientId" in detail && typeof detail.patientId === "string"
+				? detail.patientId
+				: undefined;
+
+		const unsubOpenCard = onClinicEvent("patient:open-card-modal", (detail) => {
+			const pid = extractPatientId(detail);
+			if (pid) handleSelectPatient(pid);
 			setIsPatientCardModalOpen(true);
-		};
-		const handleBackofficeModal = (e: Event) => {
-			const detail = (e as CustomEvent).detail;
-			if (detail?.modalId === "patient_card") {
-				if (detail?.patientId) {
-					handleSelectPatient(detail.patientId);
-				}
+		});
+		const unsubBackoffice = onClinicEvent("radiology:open-backoffice-modal", (detail) => {
+			if (detail && typeof detail === "object" && "modalId" in detail && detail.modalId === "patient_card") {
+				const pid = extractPatientId(detail);
+				if (pid) handleSelectPatient(pid);
 				setIsPatientCardModalOpen(true);
 			}
-		};
-		const handleOpenFamily = (e: Event) => {
-			const detail = (e as CustomEvent).detail;
-			if (detail?.patientId) {
-				handleSelectPatient(detail.patientId);
-			}
+		});
+		const unsubOpenFamily = onClinicEvent("patient:open-family-wallet", (detail) => {
+			const pid = extractPatientId(detail);
+			if (pid) handleSelectPatient(pid);
 			setIsFamilyWalletModalOpen?.(true);
-		};
-		window.addEventListener("dente-open-patient-card-modal", handleOpenCard);
-		window.addEventListener(
-			"dente-open-backoffice-modal",
-			handleBackofficeModal,
-		);
-		window.addEventListener("dente-open-family-wallet", handleOpenFamily);
-		window.addEventListener("dente:open-family-wallet", handleOpenFamily);
+		});
 		return () => {
-			window.removeEventListener(
-				"dente-open-patient-card-modal",
-				handleOpenCard,
-			);
-			window.removeEventListener(
-				"dente-open-backoffice-modal",
-				handleBackofficeModal,
-			);
-			window.removeEventListener("dente-open-family-wallet", handleOpenFamily);
-			window.removeEventListener("dente:open-family-wallet", handleOpenFamily);
+			unsubOpenCard();
+			unsubBackoffice();
+			unsubOpenFamily();
 		};
 	}, [handleSelectPatient, setIsPatientCardModalOpen, setIsFamilyWalletModalOpen]);
 }

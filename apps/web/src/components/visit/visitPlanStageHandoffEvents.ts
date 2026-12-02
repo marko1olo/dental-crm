@@ -1,5 +1,7 @@
 import { kopecksToRubles } from "@dental/shared";
 import { resolvePlanStageItemKopecks, type PlanStageItem } from "./visitPlanStageHandoff";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export interface StageHandoffPayload {
 	readonly title: string;
@@ -13,15 +15,11 @@ export function dispatchTakeStageToVisit(
 	patientId?: string | undefined,
 ): void {
 	if (typeof window !== "undefined") {
-		window.dispatchEvent(
-			new CustomEvent("dente-take-stage-to-visit", {
-				detail: {
+		emitClinicEvent("treatment-plan:take-stage-to-visit", {
 					stage: stagePayload,
 					items,
 					patientId,
-				},
-			}),
-		);
+				});
 	}
 }
 
@@ -63,13 +61,8 @@ export function dispatchOpenLabOrderForStage(
 			priceKopecks: totalPriceKopecks > 0 ? totalPriceKopecks : undefined,
 			priceRub: totalPriceRub > 0 ? totalPriceRub : undefined,
 			patientId: patient?.id,
-			patientName: patient?.fullName || patient?.name,
+			patientName: patient?.fullName || patient?.name || undefined,
 		};
-		window.dispatchEvent(
-			new CustomEvent("dente-open-lab-order-modal", { detail: detailPayload }),
-		);
-		window.dispatchEvent(
-			new CustomEvent("dente-open-create-lab-order", { detail: detailPayload }),
-		);
+		useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: detailPayload });
 	}
 }

@@ -36,6 +36,7 @@ import { useVisitStore } from "../../store/visitStore";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { savePersistedCustomPlanItem } from "./ctImplantIntegrationBridge";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface EndoClinicalExportParams {
 	readonly patientId?: string | undefined;
@@ -376,16 +377,12 @@ export function exportEndoToDiary(
 			window.localStorage.setItem(storageKey, JSON.stringify(endoCanals));
 
 			// Notify other listeners (e.g., EmkEndoSection or EndoCanalLogModal)
-			window.dispatchEvent(
-				new CustomEvent("dente-endo-canals-updated", {
-					detail: {
+			emitClinicEvent("endo:canals-updated", {
 						toothFdi: params.toothFdi,
 						canals: endoCanals,
 						patientId: effectivePatientId,
 						vertucci: params.clinicalData.vertucciType,
-					},
-				}),
-			);
+					});
 			// [END-07] Persist structured canal measurements into PostgreSQL 18 via Fastify API
 			if (params.patientId && params.patientId !== "cbct-patient") {
 				const origin = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
@@ -501,9 +498,7 @@ export function exportEndoToDiary(
 	// 3. Dispatch global SOAP event for useVisitDiaryLogic
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							statusLocalis: soap.statusLocalis,
 							treatmentDescription: soap.treatmentDescription,
@@ -512,9 +507,7 @@ export function exportEndoToDiary(
 						},
 						immediate: true,
 						mode: "smart_append",
-					},
-				}),
-			);
+					});
 		} catch (soapEventErr) {
 			clientLogger.warn("[endoClinicalIntegrationBridge] Ошибка отправки события SOAP", soapEventErr, {
 				module: "endoClinicalIntegrationBridge",
@@ -529,14 +522,10 @@ export function exportEndoToDiary(
 			if (typeof setToothState === "function") {
 				setToothState(String(params.toothFdi), "done");
 			}
-			window.dispatchEvent(
-				new CustomEvent("dente-update-tooth-state", {
-					detail: {
+			emitClinicEvent("odontogram:update-tooth", {
 						toothNumber: params.toothFdi,
 						state: "Endo_Treated",
-					},
-				}),
-			);
+					});
 		} catch (toothStateErr) {
 			clientLogger.warn("[endoClinicalIntegrationBridge] Ошибка обновления статуса зуба", toothStateErr, {
 				module: "endoClinicalIntegrationBridge",
@@ -637,9 +626,7 @@ export function exportEndoToTreatmentPlan(
 			const existingAttaches = existingAttachRaw ? JSON.parse(existingAttachRaw) : [];
 			existingAttaches.push(planAttachment);
 			window.localStorage.setItem(attachKey, JSON.stringify(existingAttaches));
-			window.dispatchEvent(
-				new CustomEvent("dente-treatment-plan-attachment-added", { detail: planAttachment }),
-			);
+			emitClinicEvent("treatment-plan:attachment-added", planAttachment);
 		} catch (attachErr) {
 			clientLogger.warn("[endoClinicalIntegrationBridge] Ошибка добавления вложения в план", attachErr, {
 				module: "endoClinicalIntegrationBridge",
@@ -654,14 +641,10 @@ export function exportEndoToTreatmentPlan(
 			if (typeof setToothState === "function") {
 				setToothState(String(params.toothFdi), "planned");
 			}
-			window.dispatchEvent(
-				new CustomEvent("dente-update-tooth-state", {
-					detail: {
+			emitClinicEvent("odontogram:update-tooth", {
 						toothNumber: params.toothFdi,
 						state: "Endo_InProgress",
-					},
-				}),
-			);
+					});
 		} catch (stateErr) {
 			clientLogger.warn("[endoClinicalIntegrationBridge] Ошибка обновления статуса зуба", stateErr, {
 				module: "endoClinicalIntegrationBridge",
@@ -673,16 +656,12 @@ export function exportEndoToTreatmentPlan(
 	if (typeof window !== "undefined") {
 		for (const item of suite.items) {
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente-add-treatment-plan-item", {
-						detail: {
+				emitClinicEvent("treatment-plan:add-item", {
 							item,
 							toothNumber: params.toothFdi,
 							patientId: effectivePatientId,
 							sliceDataUrl: params.sliceDataUrl,
-						},
-					}),
-				);
+						});
 			} catch (eventErr) {
 				clientLogger.warn("[endoClinicalIntegrationBridge] Ошибка диспатча элемента плана", eventErr, {
 					module: "endoClinicalIntegrationBridge",

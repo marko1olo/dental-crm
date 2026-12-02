@@ -260,7 +260,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 						onClick={(e) => {
 							e.stopPropagation();
 							if (typeof window !== "undefined") {
-								(useAppStore.getState().setCurrentView("treatment_plans"), (window.location.hash = "treatment-plans"));
+								(useAppStore.getState().setCurrentView("pipeline"), (window.location.hash = "treatment-plans"));
 							}
 							onOpenPlan?.(card);
 						}}

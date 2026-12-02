@@ -17,6 +17,7 @@ import {
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { enqueueOfflineMutation } from "../../../utils/offlineMutationQueue";
 import { useVisitStore } from "../../../store/visitStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 interface PatientToothStateDto {
 	toothNumber: number;
@@ -122,11 +123,7 @@ export function broadcastToothEvents(
 ): void {
 	if (typeof window === "undefined") return;
 
-	window.dispatchEvent(
-		new CustomEvent("dente-odontogram-update", {
-			detail: { patientId, teethData: updated, updatedToothNumbers: targets, state: nextState, surfaces: nextSurfaces },
-		}),
-	);
+	emitClinicEvent("odontogram:update", { patientId, teethData: updated, updatedToothNumbers: targets, state: nextState, surfaces: nextSurfaces });
 
 	const normState = String(nextState || "").toLowerCase();
 	if (normState !== "healthy" && normState !== "" && normState !== "0") {
@@ -137,11 +134,7 @@ export function broadcastToothEvents(
 				surfaces: nextSurfaces && nextSurfaces.length > 0 ? nextSurfaces : undefined,
 			};
 			const soap = generateSoapFromOdontogramFinding(finding);
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: { finding, soap, mode: "smart_append", immediate: true },
-				}),
-			);
+			emitClinicEvent("soap:apply-protocol", { finding, soap, mode: "smart_append", immediate: true });
 			const uiState = normState.includes("missing") || normState.includes("extract") ? "missing" : "treatment";
 			useVisitStore.getState().setVisitToothRecord(String(num), {
 				toothNumber: num,

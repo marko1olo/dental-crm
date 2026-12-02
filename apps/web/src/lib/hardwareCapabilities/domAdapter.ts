@@ -9,12 +9,14 @@
  */
 
 import type { HardwareProfile } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
 import type {
 	CtActiveListener,
 	PerfState,
 	PerfStateListener,
 } from "./types";
 import { getHardwareProfile } from "./profileEvaluator";
+import { emitClinicEvent } from "../clinicEventBus";
 
 let currentPerfState: PerfState = "healthy";
 let isCtScanActive = false;
@@ -41,19 +43,15 @@ export function setDynamicPerfState(state: PerfState): void {
 	for (const listener of perfStateListeners) {
 		try {
 			listener(state);
-		} catch {
-			// ignore subscriber errors
+		} catch (err: unknown) {
+			clientLogger.warn("[domAdapter] PerfState listener error", err, { module: "Hardware" });
 		}
 	}
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente:perf-state-changed", {
-					detail: { perfState: state },
-				}),
-			);
-		} catch {
-			// ignore dispatch errors
+			emitClinicEvent("ui:perf-state-changed", { perfState: state });
+		} catch (err: unknown) {
+			clientLogger.warn("[domAdapter] Failed to dispatch perf-state-changed", err, { module: "Hardware" });
 		}
 	}
 }
@@ -77,19 +75,15 @@ export function setCtScanActive(active: boolean): void {
 	for (const listener of ctActiveListeners) {
 		try {
 			listener(active);
-		} catch {
-			// ignore subscriber errors
+		} catch (err: unknown) {
+			clientLogger.warn("[domAdapter] CtActive listener error", err, { module: "Hardware" });
 		}
 	}
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente:ct-active-changed", {
-					detail: { isCtActive: active },
-				}),
-			);
-		} catch {
-			// ignore dispatch errors
+			emitClinicEvent("radiology:ct-active-changed", { isCtActive: active });
+		} catch (err: unknown) {
+			clientLogger.warn("[domAdapter] Failed to dispatch ct-active-changed", err, { module: "Hardware" });
 		}
 	}
 }

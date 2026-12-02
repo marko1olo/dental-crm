@@ -11,6 +11,7 @@ import type {
 } from "../../AppHelpers";
 import type { ClinicProfileDraft } from "../../AppConstants";
 import type { ScheduleLogicSlice } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 interface UseScheduleLogicProps {
 	dashboard: Dashboard | null;
@@ -67,12 +68,12 @@ export function useScheduleLogic({
 		setClinicProfileDraft,
 		setClinicProfileDirty,
 		setClinicProfileSaveState,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ query: s.query, setQuery: s.setQuery, editingAppointmentId: s.editingAppointmentId, setEditingAppointmentId: s.setEditingAppointmentId, newAppointmentError: s.newAppointmentError, setNewAppointmentError: s.setNewAppointmentError, newChairName: s.newChairName, setNewChairName: s.setNewChairName, newChairHasXraySensor: s.newChairHasXraySensor, setNewChairHasXraySensor: s.setNewChairHasXraySensor, newChairHasMicroscope: s.newChairHasMicroscope, setNewChairHasMicroscope: s.setNewChairHasMicroscope, newChairHasSurgeryKit: s.newChairHasSurgeryKit, setNewChairHasSurgeryKit: s.setNewChairHasSurgeryKit, newStaffName: s.newStaffName, setNewStaffName: s.setNewStaffName, newStaffRole: s.newStaffRole, setNewStaffRole: s.setNewStaffRole, newStaffSpecialty: s.newStaffSpecialty, setNewStaffSpecialty: s.setNewStaffSpecialty, setClinicProfileDraft: s.setClinicProfileDraft, setClinicProfileDirty: s.setClinicProfileDirty, setClinicProfileSaveState: s.setClinicProfileSaveState })));
 
 	const {
 		scheduleAdminSecretDraft,
 		scheduleAdminSecretSession,
-	} = useSettingsStore();
+	} = useSettingsStore(useShallow((s) => ({ scheduleAdminSecretDraft: s.scheduleAdminSecretDraft, scheduleAdminSecretSession: s.scheduleAdminSecretSession })));
 
 	const newAppointmentDraftUserEditedRef = useRef<boolean>(false);
 	const staffScheduleDraftsRef = useRef<Record<string, StaffScheduleDraft>>({});

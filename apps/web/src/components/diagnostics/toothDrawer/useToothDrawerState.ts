@@ -9,6 +9,8 @@ import {
 	type WarmAccordionSection,
 	type ToothContextDrawerProps,
 } from "./toothDrawerTypes";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface OdontogramEventDetailItem {
 	readonly toothNumber?: number | string | undefined;
@@ -44,12 +46,16 @@ export function useToothDrawerState({
 	}, [toothData?.state]);
 
 	useEffect(() => {
-		const handleOdontogramEvent = (e: Event) => {
-			if (!(e instanceof CustomEvent) || isHandlingExternalEventRef.current) return;
-			const detail = e.detail as OdontogramEventDetail | undefined;
-			if (!detail) return;
-			const states: readonly OdontogramEventDetailItem[] = detail.states ?? [detail];
-			const match = states.find((s) => Number(s.toothNumber) === toothNumber);
+		return onClinicEvent("odontogram:update", (rawDetail) => {
+			if (isHandlingExternalEventRef.current || !rawDetail || typeof rawDetail !== "object") return;
+			const statesRaw =
+				"states" in rawDetail && Array.isArray(rawDetail.states)
+					? rawDetail.states
+					: [rawDetail];
+			const match = statesRaw.find(
+				(s): s is OdontogramEventDetailItem =>
+					Boolean(s && typeof s === "object" && "toothNumber" in s && Number(s.toothNumber) === toothNumber),
+			);
 			if (match?.state && match.state !== currentStateRef.current) {
 				isHandlingExternalEventRef.current = true;
 				try {
@@ -60,9 +66,7 @@ export function useToothDrawerState({
 					isHandlingExternalEventRef.current = false;
 				}
 			}
-		};
-		window.addEventListener("dente-odontogram-update", handleOdontogramEvent);
-		return () => window.removeEventListener("dente-odontogram-update", handleOdontogramEvent);
+		});
 	}, [toothNumber, onUpdateTooth, onUpdateToothStatus]);
 
 	const suggestedRecall = useMemo(() => getSuggestedRecallForToothState(currentState), [currentState]);
@@ -71,11 +75,7 @@ export function useToothDrawerState({
 		if (onSetRecall) {
 			onSetRecall(toothNumber, suggestedRecall.cycle, suggestedRecall.months);
 		} else if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-open-recall-modal", {
-					detail: { toothNumber, cycleType: suggestedRecall.cycle, monthsOffset: suggestedRecall.months },
-				}),
-			);
+			useModalOrchestratorStore.getState().openStudio({ kind: "recalls" });
 		}
 		showToast(`Назначен вызов по зубу #${toothNumber}: ${suggestedRecall.label}`, "success", 3000);
 		SoundFeedbackService.getInstance().playActionSuccess();

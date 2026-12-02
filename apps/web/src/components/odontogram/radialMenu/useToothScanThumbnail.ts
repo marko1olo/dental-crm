@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { useVisitStore } from "../../../store/visitStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: string | null) {
 	const [toothScanThumbnail, setToothScanThumbnail] = useState<{ id: string; url: string; title: string } | null>(null);
@@ -59,15 +61,15 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 		const handleUpdate = () => {
 			fetchThumbnail();
 		};
-		window.addEventListener("dente-xray-updated", handleUpdate);
-		window.addEventListener("dente-rvg-scan-saved", handleUpdate);
-		window.addEventListener("dente-tooth-scan-bound", handleUpdate);
+		const unsubClinicEv_0 = onClinicEvent("radiology:xray-updated", () => { handleUpdate(); });
+		const unsubClinicEv_1 = onClinicEvent("radiology:rvg-scan-saved", () => { handleUpdate(); });
+		const unsubClinicEv_2 = onClinicEvent("odontogram:scan-bound", () => { handleUpdate(); });
 
 		return () => {
 			active = false;
-			window.removeEventListener("dente-xray-updated", handleUpdate);
-			window.removeEventListener("dente-rvg-scan-saved", handleUpdate);
-			window.removeEventListener("dente-tooth-scan-bound", handleUpdate);
+			unsubClinicEv_0();
+			unsubClinicEv_1();
+			unsubClinicEv_2();
 		};
 	}, [toothNumber, selectedPatientId]);
 
@@ -85,7 +87,7 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 				patientId: selectedPatientId,
 				scanId: toothScanThumbnail?.id,
 			};
-			window.dispatchEvent(new CustomEvent("dente:open-direct-rvg", { detail }));
+			emitClinicEvent("radiology:open-rvg", detail);
 		}
 		onClose();
 	};

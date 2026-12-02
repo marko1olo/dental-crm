@@ -13,6 +13,7 @@ import {
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
 import { updateOdontogramToothToPlannedImplant } from "./implantDiarySoapBuilder";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 /**
  * 1. Формирует официальную позицию сметы / плана лечения по Номенклатуре МЗ РФ 804н.
@@ -102,15 +103,11 @@ export function exportImplantToTreatmentPlan(params: CtImplantBridgeParams): Tre
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-treatment-plan-item", {
-					detail: {
+			emitClinicEvent("treatment-plan:add-item", {
 						item,
 						toothNumber: params.toothFdi,
 						patientId: params.patientId,
-					},
-				}),
-			);
+					});
 		} catch {
 			// ignore
 		}

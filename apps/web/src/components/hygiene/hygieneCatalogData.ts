@@ -11,6 +11,7 @@ import { useVisitStore } from "../../store/visitStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { calculateOhiSScore, generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export type OhiSLevel = "ideal" | "fair" | "poor" | "severe";
 
@@ -328,9 +329,7 @@ export async function deductWarehouseHygieneConsumables(options: {
 			const data = await response.json();
 			const count = data.deductedItems?.length ?? 5;
 			if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente-inventory-updated", {
-					detail: { type: "quick-writeoff-visit-bundle", visitType: "hygiene", deductedItems: data.deductedItems },
-				}));
+				emitClinicEvent("inventory:updated", { type: "quick-writeoff-visit-bundle", visitType: "hygiene", deductedItems: data.deductedItems });
 			}
 			showToast(`Склад: списан комплект профгигиены (${count} поз., мягкий овердрафт активен)`, "success", 3000);
 			return true;
@@ -359,10 +358,8 @@ export function dispatchHygieneInvoiceAndServices(protocol: CleaningProtocol): v
 		quantity: 1,
 		category: "hygiene",
 	};
-	window.dispatchEvent(new CustomEvent("dente-add-estimate-service", { detail: primaryService }));
-	window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-		detail: { ...primaryService, service: primaryService, services: [primaryService] },
-	}));
+	emitClinicEvent("estimate:add-service", primaryService);
+	emitClinicEvent("billing:add-services-to-invoice", { ...primaryService, service: primaryService, services: [primaryService] });
 
 	if (protocol.additionalServices) {
 		for (const addSvc of protocol.additionalServices) {
@@ -378,10 +375,8 @@ export function dispatchHygieneInvoiceAndServices(protocol: CleaningProtocol): v
 				quantity: 1,
 				category: "hygiene",
 			};
-			window.dispatchEvent(new CustomEvent("dente-add-estimate-service", { detail: extra }));
-			window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-				detail: { ...extra, service: extra, services: [extra] },
-			}));
+			emitClinicEvent("estimate:add-service", extra);
+			emitClinicEvent("billing:add-services-to-invoice", { ...extra, service: extra, services: [extra] });
 		}
 	}
 }
@@ -423,13 +418,11 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 		objectiveStatus: prev.objectiveStatus ? `${prev.objectiveStatus}\n\n${fullSoapText}` : fullSoapText,
 		hygieneIndices: ohiSData,
 	}));
-	window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-		detail: {
+	emitClinicEvent("soap:apply-protocol", {
 			soap: { objectiveStatus: fullSoapText },
 			objectiveStatus: fullSoapText,
 			mode: "smart_append",
-		},
-	}));
+		});
 
 	dispatchHygieneInvoiceAndServices(activeProtocol);
 	void deductWarehouseHygieneConsumables({

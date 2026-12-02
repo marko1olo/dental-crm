@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { showToast } from "../../../GlobalToast.js";
 import type { RoadmapStageData } from "../types.js";
 import { dispatchRoadmapBooking } from "./roadmapBookingHelper.js";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 interface UseHandoffParams {
 	readonly stage: RoadmapStageData;
@@ -51,11 +52,7 @@ export function useRoadmapStageHandoff({
 		try {
 			const services = mapServices();
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-add-services-to-invoice", {
-						detail: { services, items: services, stageNumber: stage.stageNumber, stageTitle: stage.titleRu, patientId, patientName: effectivePatientName, target: "visit" },
-					}),
-				);
+				emitClinicEvent("billing:add-services-to-invoice", { services, items: services, stageNumber: stage.stageNumber, stageTitle: stage.titleRu, patientId, patientName: effectivePatientName, target: "visit" });
 			}
 			onSendStageToVisit?.(stage);
 			showToast(`Этап ${stage.stageNumber} («${stage.titleRu}») передан в приём врача`, "success");
@@ -70,11 +67,7 @@ export function useRoadmapStageHandoff({
 		try {
 			const services = mapServices();
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-add-services-to-invoice", {
-						detail: { services, items: services, stageNumber: stage.stageNumber, stageTitle: stage.titleRu, patientId, patientName: effectivePatientName, target: "invoice" },
-					}),
-				);
+				emitClinicEvent("billing:add-services-to-invoice", { services, items: services, stageNumber: stage.stageNumber, stageTitle: stage.titleRu, patientId, patientName: effectivePatientName, target: "invoice" });
 			}
 			onSendStageToInvoice?.(stage);
 			showToast(`Этап ${stage.stageNumber} («${stage.titleRu}») передан в кассовый счёт`, "success");

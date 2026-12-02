@@ -7,9 +7,18 @@ import {
 } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
 import { actionFailureToast } from "../../lib/panelStateText";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
+
+function extractErrorStatus(err: unknown): number | null {
+	if (typeof err === "object" && err !== null && "status" in err && typeof err.status === "number") {
+		return err.status;
+	}
+	return null;
+}
 import { useVisitStore } from "../../store/visitStore";
 import { fetchWithHandling } from "../../utils/networkUtils";
+import { useShallow } from "zustand/react/shallow";
 
 export type UseStaffSettingsLogicOptions = {
 	auth: {
@@ -49,9 +58,9 @@ export function useStaffSettingsLogic({
 		newChairHasSurgeryKit,
 		setNewChairHasSurgeryKit,
 		clinicProfileDraft,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ dashboard: s.dashboard, newStaffName: s.newStaffName, setNewStaffName: s.setNewStaffName, setNewStaffRole: s.setNewStaffRole, newStaffSpecialty: s.newStaffSpecialty, setNewStaffSpecialty: s.setNewStaffSpecialty, newChairName: s.newChairName, setNewChairName: s.setNewChairName, newChairHasXraySensor: s.newChairHasXraySensor, setNewChairHasXraySensor: s.setNewChairHasXraySensor, newChairHasMicroscope: s.newChairHasMicroscope, setNewChairHasMicroscope: s.setNewChairHasMicroscope, newChairHasSurgeryKit: s.newChairHasSurgeryKit, setNewChairHasSurgeryKit: s.setNewChairHasSurgeryKit, clinicProfileDraft: s.clinicProfileDraft })));
 
-	const { selectedSpecialty } = useVisitStore();
+	const selectedSpecialty = useVisitStore((s) => s.selectedSpecialty);
 
 	async function createStaffMember(data: Record<string, unknown>) {
 		try {
@@ -76,7 +85,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Сетевая ошибка при добавлении сотрудника",
-					(_error as { status?: number })?.status ?? null,
+					extractErrorStatus(_error),
 				),
 				"error",
 			);
@@ -110,7 +119,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Не удалось обновить профиль сотрудника",
-					(error as { status?: number })?.status ?? null,
+					extractErrorStatus(error),
 				),
 				"error",
 			);
@@ -147,7 +156,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Не удалось сменить режим клиники",
-					(error as { status?: number })?.status ?? null,
+					extractErrorStatus(error),
 				),
 				"error",
 			);
@@ -170,8 +179,9 @@ export function useStaffSettingsLogic({
 		staffCreateInFlightRef.current = true;
 		try {
 			await saveClinicProfileIfDirty();
-		} catch {
+		} catch (profileErr: unknown) {
 			// Ошибка сохранения профиля не должна блокировать добавление сотрудника
+			clientLogger.warn("[useStaffSettingsLogic] Не удалось автосохранить профиль перед добавлением сотрудника", { profileErr });
 		}
 		try {
 			const response = await fetchWithHandling("/api/settings/staff", {
@@ -205,7 +215,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Сотрудник не добавлен",
-					(staffError as { status?: number })?.status ?? null,
+					extractErrorStatus(staffError),
 				),
 				"error",
 			);
@@ -230,8 +240,9 @@ export function useStaffSettingsLogic({
 		chairCreateInFlightRef.current = true;
 		try {
 			await saveClinicProfileIfDirty();
-		} catch {
+		} catch (profileErr: unknown) {
 			// Ошибка сохранения профиля не должна блокировать добавление кресла
+			clientLogger.warn("[useStaffSettingsLogic] Не удалось автосохранить профиль перед добавлением кресла", { profileErr });
 		}
 		try {
 			const response = await fetchWithHandling("/api/settings/chairs", {
@@ -266,7 +277,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Кресло не добавлено",
-					(chairError as { status?: number })?.status ?? null,
+					extractErrorStatus(chairError),
 				),
 				"error",
 			);
@@ -290,20 +301,23 @@ export function useStaffSettingsLogic({
 			);
 
 			if (!response.ok) {
-				let errorData: { message?: string } = {};
+				let errorMessage: string | undefined;
 				try {
-					errorData = (await response.json()) as { message?: string };
+					const rawBody: unknown = await response.json();
+					if (typeof rawBody === "object" && rawBody !== null && "message" in rawBody && typeof rawBody.message === "string") {
+						errorMessage = rawBody.message;
+					}
 				} catch (err) {
 					showToast(
 						actionFailureToast(
 							"Ошибка чтения ответа",
-							(err as { status?: number })?.status ?? response.status,
+							extractErrorStatus(err) ?? response.status,
 						),
 						"error",
 					);
 				}
 				setError(
-					errorData.message ||
+					errorMessage ||
 						"Не удалось удалить кресло. Возможно, к нему привязаны приёмы.",
 				);
 				return;
@@ -314,7 +328,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Ошибка при удалении кресла",
-					(error as { status?: number })?.status ?? null,
+					extractErrorStatus(error),
 				),
 				"error",
 			);

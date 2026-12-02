@@ -5,6 +5,7 @@
 
 import type { DebouncedBatchFlusherOptions, DebouncedFunction } from "./types.js";
 import { getOptimizedTiming } from "./timingConfig.js";
+import { onClinicEvent } from "../../lib/clinicEventBus.js";
 
 /**
  * Очередь пакетной отложенной записи (Debounced Batch Flusher).
@@ -47,16 +48,15 @@ export class DebouncedBatchFlusher<T> {
 					void this.flushNow();
 				}
 			};
-			this.telephonyListener = () => {
+			this.telephonyListener = onClinicEvent("telephony:incoming-call", () => {
 				void this.flushNow();
-			};
+			});
 
 			window.addEventListener("beforeunload", this.unloadListener);
 			window.addEventListener("pagehide", this.unloadListener);
 			if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
 				document.addEventListener("visibilitychange", this.visibilityListener);
 			}
-			window.addEventListener("dente-telephony-incoming-call", this.telephonyListener);
 		}
 	}
 
@@ -174,7 +174,7 @@ export class DebouncedBatchFlusher<T> {
 				this.visibilityListener = null;
 			}
 			if (this.telephonyListener) {
-				window.removeEventListener("dente-telephony-incoming-call", this.telephonyListener);
+				this.telephonyListener();
 				this.telephonyListener = null;
 			}
 		}

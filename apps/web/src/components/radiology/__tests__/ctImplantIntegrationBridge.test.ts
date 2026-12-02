@@ -10,6 +10,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 // Mock window for Node.js test runner
 if (typeof (globalThis as any).window === "undefined") {
@@ -198,21 +199,23 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 	});
 
 	describe("4. Reactive Event Dispatching (Plan, EMR, Odontogram & Schedule)", () => {
-		it("exportImplantToTreatmentPlan dispatches dente-add-treatment-plan-item", () => {
-			let receivedEvent: CustomEvent | null = null;
-			const handler = (e: Event) => {
-				receivedEvent = e as CustomEvent;
-			};
-			window.addEventListener("dente-add-treatment-plan-item", handler);
+		it("exportImplantToTreatmentPlan dispatches treatment-plan:add-item", () => {
+			let receivedDetail: unknown = null;
+			const unsub = onClinicEvent("treatment-plan:add-item", (detail) => {
+				receivedDetail = detail;
+			});
 
-			const item = exportImplantToTreatmentPlan(MOCK_IMPLANT_PARAMS);
-			assert.ok(item);
-			assert.equal(item.toothNumber, 46);
+			try {
+				const item = exportImplantToTreatmentPlan(MOCK_IMPLANT_PARAMS);
+				assert.ok(item);
+				assert.equal(item.toothNumber, 46);
 
-			window.removeEventListener("dente-add-treatment-plan-item", handler);
-			if (receivedEvent) {
-				assert.equal((receivedEvent as any).detail.toothNumber, 46);
-				assert.equal((receivedEvent as any).detail.item.code804n, "A16.07.054");
+				assert.ok(receivedDetail !== null && typeof receivedDetail === "object");
+				const detail = receivedDetail as { toothNumber: number; item: { code804n: string } };
+				assert.equal(detail.toothNumber, 46);
+				assert.equal(detail.item.code804n, "A16.07.054");
+			} finally {
+				unsub();
 			}
 		});
 
@@ -228,39 +231,44 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 			assert.match(capturedText, /Osstem TS III/);
 		});
 
-		it("updateOdontogramToothToPlannedImplant dispatches dente-update-tooth-state", () => {
+		it("updateOdontogramToothToPlannedImplant dispatches odontogram:update-tooth", () => {
 			let updatedTooth: number | null = null;
 			let updatedState: string | null = null;
-			const handler = (e: Event) => {
-				const detail = (e as CustomEvent).detail;
-				updatedTooth = detail.toothNumber;
-				updatedState = detail.state;
-			};
-			window.addEventListener("dente-update-tooth-state", handler);
+			const unsub = onClinicEvent("odontogram:update-tooth", (detail) => {
+				if (detail && typeof detail === "object") {
+					const payload = detail as { toothNumber?: number; state?: string };
+					updatedTooth = payload.toothNumber ?? null;
+					updatedState = payload.state ?? null;
+				}
+			});
 
-			updateOdontogramToothToPlannedImplant(46);
-			window.removeEventListener("dente-update-tooth-state", handler);
-
-			assert.equal(updatedTooth, 46);
-			assert.equal(updatedState, "Planned_Implant");
+			try {
+				updateOdontogramToothToPlannedImplant(46);
+				assert.equal(updatedTooth, 46);
+				assert.equal(updatedState, "Planned_Implant");
+			} finally {
+				unsub();
+			}
 		});
 
-		it("exportImplantToScheduleDraft dispatches dente-quick-appointment-draft", () => {
-			let scheduledDraft: any = null;
-			const handler = (e: Event) => {
-				scheduledDraft = (e as CustomEvent).detail;
-			};
-			window.addEventListener("dente-quick-appointment-draft", handler);
+		it("exportImplantToScheduleDraft dispatches schedule:quick-appointment-draft", () => {
+			let scheduledDraft: unknown = null;
+			const unsub = onClinicEvent("schedule:quick-appointment-draft", (detail) => {
+				scheduledDraft = detail;
+			});
 
-			const draft = exportImplantToScheduleDraft(MOCK_IMPLANT_PARAMS);
-			window.removeEventListener("dente-quick-appointment-draft", handler);
-
-			assert.ok(draft);
-			assert.equal(draft.toothNumber, 46);
-			assert.equal(draft.durationMinutes, 60);
-			assert.equal(draft.stageKind, "stage_2_surgery");
-			assert.match(draft.title, /Имплантация #46/);
-			assert.match(draft.notes, /H=14\.5 мм/);
+			try {
+				const draft = exportImplantToScheduleDraft(MOCK_IMPLANT_PARAMS);
+				assert.ok(draft);
+				assert.equal(draft.toothNumber, 46);
+				assert.equal(draft.durationMinutes, 60);
+				assert.equal(draft.stageKind, "stage_2_surgery");
+				assert.match(draft.title, /Имплантация #46/);
+				assert.match(draft.notes, /H=14\.5 мм/);
+				assert.ok(scheduledDraft !== null);
+			} finally {
+				unsub();
+			}
 		});
 	});
 
@@ -277,41 +285,43 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 	describe("6. Statutory CBCT Finance Integration (A06.07.012)", () => {
 		it("addCbctServiceToVisitFinanceAct dispatches invoice event with 804n code A06.07.012", async () => {
 			const { addCbctServiceToVisitFinanceAct, STATUTORY_CBCT_804N } = await import("../ctImplantIntegrationBridge");
-			let capturedInvoiceEvent: any = null;
-			const handler = (e: Event) => {
-				capturedInvoiceEvent = (e as CustomEvent).detail;
-			};
-			window.addEventListener("dente-add-services-to-invoice", handler);
+			let capturedInvoiceEvent: unknown = null;
+			const unsub = onClinicEvent("billing:add-services-to-invoice", (detail) => {
+				capturedInvoiceEvent = detail;
+			});
 
-			const result = addCbctServiceToVisitFinanceAct({ toothFdi: 36, priceRub: 4200 });
-			window.removeEventListener("dente-add-services-to-invoice", handler);
-
-			assert.equal(result.code, STATUTORY_CBCT_804N.code804n);
-			assert.equal(result.priceRub, 4200);
-			assert.match(result.title, /36/);
-			if (capturedInvoiceEvent) {
-				assert.equal(capturedInvoiceEvent.services[0].code, STATUTORY_CBCT_804N.code804n);
-				assert.equal(capturedInvoiceEvent.services[0].priceRub, 4200);
+			try {
+				const result = addCbctServiceToVisitFinanceAct({ toothFdi: 36, priceRub: 4200 });
+				assert.equal(result.code, STATUTORY_CBCT_804N.code804n);
+				assert.equal(result.priceRub, 4200);
+				assert.match(result.title, /36/);
+				assert.ok(capturedInvoiceEvent !== null && typeof capturedInvoiceEvent === "object");
+				const detail = capturedInvoiceEvent as { services: Array<{ code: string; priceRub: number }> };
+				assert.equal(detail.services[0].code, STATUTORY_CBCT_804N.code804n);
+				assert.equal(detail.services[0].priceRub, 4200);
+			} finally {
+				unsub();
 			}
 		});
 
 		it("addCbctServiceToTreatmentPlan creates Diagnostic stage item with A06.07.013", async () => {
 			const { addCbctServiceToTreatmentPlan, STATUTORY_CBCT_804N } = await import("../ctImplantIntegrationBridge");
-			let capturedPlanEvent: any = null;
-			const handler = (e: Event) => {
-				capturedPlanEvent = (e as CustomEvent).detail;
-			};
-			window.addEventListener("dente-add-treatment-plan-item", handler);
+			let capturedPlanEvent: unknown = null;
+			const unsub = onClinicEvent("treatment-plan:add-item", (detail) => {
+				capturedPlanEvent = detail;
+			});
 
-			const planItem = addCbctServiceToTreatmentPlan({ toothFdi: 21 });
-			window.removeEventListener("dente-add-treatment-plan-item", handler);
-
-			assert.equal(planItem.code804n, STATUTORY_CBCT_804N.code804n);
-			assert.equal(planItem.category, "Диагностика");
-			assert.equal(planItem.stageKind, "stage_1_therapy");
-			assert.equal(planItem.phase, 1);
-			if (capturedPlanEvent) {
-				assert.equal(capturedPlanEvent.item.code804n, STATUTORY_CBCT_804N.code804n);
+			try {
+				const planItem = addCbctServiceToTreatmentPlan({ toothFdi: 21 });
+				assert.equal(planItem.code804n, STATUTORY_CBCT_804N.code804n);
+				assert.equal(planItem.category, "Диагностика");
+				assert.equal(planItem.stageKind, "stage_1_therapy");
+				assert.equal(planItem.phase, 1);
+				assert.ok(capturedPlanEvent !== null && typeof capturedPlanEvent === "object");
+				const detail = capturedPlanEvent as { item: { code804n: string } };
+				assert.equal(detail.item.code804n, STATUTORY_CBCT_804N.code804n);
+			} finally {
+				unsub();
 			}
 		});
 	});

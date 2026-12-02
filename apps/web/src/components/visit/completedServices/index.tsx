@@ -21,6 +21,7 @@ import {
 	type CompletedServicesChecklistProps,
 } from "./types";
 import { useCompletedServicesChecklist } from "./useCompletedServicesChecklist";
+import { useAppStore } from "../../../store/appStore";
 
 export {
 	CLINICAL_SERVICE_BUNDLES,
@@ -58,7 +59,7 @@ export const CompletedServicesChecklist: React.FC<
 					type="button"
 					onClick={() => {
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(new CustomEvent("dente-open-pricelist"));
+							(useAppStore.getState().setCurrentView("settings"), useAppStore.getState().setSettingsTab("prices"), (window.location.hash = "pricelist"));
 						}
 					}}
 					className="text-[11px] text-teal-600 dark:text-teal-400 hover:underline bg-transparent border-none p-0 cursor-pointer font-medium"

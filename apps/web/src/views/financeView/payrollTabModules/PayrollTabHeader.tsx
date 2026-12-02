@@ -1,6 +1,7 @@
 import React from "react";
 import { User, Calendar, Download, Printer, Calculator } from "lucide-react";
 import type { PayrollDoctorOption } from "./types";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface PayrollTabHeaderProps {
 	readonly doctorsList: readonly PayrollDoctorOption[];
@@ -104,11 +105,7 @@ export function PayrollTabHeader({
 					type="button"
 					data-testid="btn-open-doctor-payroll-studio"
 					onClick={() => {
-						window.dispatchEvent(
-							new CustomEvent("dente:open-doctor-payroll", {
-								detail: { doctor: { id: selectedDoctorId } },
-							}),
-						);
+						useModalOrchestratorStore.getState().openStudio({ kind: "doctor_payroll" });
 					}}
 					className="primary-button min-h-[44px] sm:min-h-0 sm:h-9 px-3 rounded-lg bg-[var(--primary)] text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-[var(--primary-hover)] active:scale-95 transition-all cursor-pointer shadow-xs flex-1 sm:flex-initial shrink-0"
 					title="Открыть Студию расчета зарплат и закрытия периода"

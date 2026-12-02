@@ -1,6 +1,7 @@
 import React from "react";
 import type { XrayCbctReferralPregnancyStatus, XrayCbctReferralPriority, XrayCbctReferralStudyType } from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export interface XrayReferralFieldsProps {
 	renderClinicalToothRowsEditor?: (() => React.ReactNode) | undefined;
@@ -37,7 +38,7 @@ export const XrayReferralFields: React.FC<XrayReferralFieldsProps> = React.memo(
 			xrayRequestedBy, setXrayRequestedBy,
 			xrayRecipientClinic, setXrayRecipientClinic,
 			xrayDueDate, setXrayDueDate,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ xrayStudyType: s.xrayStudyType, setXrayStudyType: s.setXrayStudyType, xrayArea: s.xrayArea, setXrayArea: s.setXrayArea, xrayClinicalQuestion: s.xrayClinicalQuestion, setXrayClinicalQuestion: s.setXrayClinicalQuestion, xrayIndication: s.xrayIndication, setXrayIndication: s.setXrayIndication, xrayPriority: s.xrayPriority, setXrayPriority: s.setXrayPriority, xrayPregnancyStatus: s.xrayPregnancyStatus, setXrayPregnancyStatus: s.setXrayPregnancyStatus, xraySafetyNotes: s.xraySafetyNotes, setXraySafetyNotes: s.setXraySafetyNotes, xrayIncludeDicomExport: s.xrayIncludeDicomExport, setXrayIncludeDicomExport: s.setXrayIncludeDicomExport, xrayIncludeRadiologistReport: s.xrayIncludeRadiologistReport, setXrayIncludeRadiologistReport: s.setXrayIncludeRadiologistReport, xrayRequestedBy: s.xrayRequestedBy, setXrayRequestedBy: s.setXrayRequestedBy, xrayRecipientClinic: s.xrayRecipientClinic, setXrayRecipientClinic: s.setXrayRecipientClinic, xrayDueDate: s.xrayDueDate, setXrayDueDate: s.setXrayDueDate })));
 
 		return (
 			<div className="document-payload-collapsed-content" style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "16px" }}>

@@ -7,6 +7,7 @@ import type {
 	VisitToothTreatmentRecord,
 	VisitToothUiState,
 } from "./types.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 /**
  * Преобразование UI-статуса приёма в клинический статус зуба одонтограммы ToothChart
@@ -181,11 +182,7 @@ export function createOdontogramSlice(set: VisitStoreSet): OdontogramSlice {
 				const nextRedo = [...state.redoStack, currentSnapshot];
 				restored = true;
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-visit-undo-restored", {
-							detail: { snapshot: targetSnapshot, type: "undo" },
-						}),
-					);
+					emitClinicEvent("visit:undo-restored", { snapshot: targetSnapshot, type: "undo" });
 				}
 				return {
 					undoStack: nextUndo,
@@ -228,11 +225,7 @@ export function createOdontogramSlice(set: VisitStoreSet): OdontogramSlice {
 				const nextUndo = [...state.undoStack, currentSnapshot];
 				restored = true;
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-visit-undo-restored", {
-							detail: { snapshot: targetSnapshot, type: "redo" },
-						}),
-					);
+					emitClinicEvent("visit:undo-restored", { snapshot: targetSnapshot, type: "redo" });
 				}
 				return {
 					undoStack: nextUndo,

@@ -24,6 +24,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { useDocumentStore } from "../../../store/documentStore";
 import { validateTreatmentPlanStarProtocols } from "../../treatment-plans/starProtocolValidationEngine";
 import type { TreatmentPlanStage, TreatmentPlanItem } from "../../treatment-plans/types";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 const normalizeSpaces = (s: string) => (s || "").replace(/[\u00a0\u202f]/g, " ");
 
@@ -77,11 +78,10 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 	});
 
 	it("2. addCbctServiceToVisitFinanceAct updates stores and dispatches invoice event", () => {
-		let capturedInvoiceEvent: CustomEvent | null = null;
-		const handler = (e: Event) => {
-			capturedInvoiceEvent = e as CustomEvent;
-		};
-		window.addEventListener("dente-add-services-to-invoice", handler);
+		let capturedInvoiceDetail: unknown = null;
+		const unsub = onClinicEvent("billing:add-services-to-invoice", (detail) => {
+			capturedInvoiceDetail = detail;
+		});
 
 		try {
 			const res = addCbctServiceToVisitFinanceAct({
@@ -105,17 +105,20 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			assert.ok(docState.completedActServicesSummary.includes("A06.07.013"));
 			assert.strictEqual(docState.completedActTotalRub, "3800");
 
-			// Проверка CustomEvent
-			assert.ok(capturedInvoiceEvent !== null);
-			// biome-ignore lint/suspicious/noExplicitAny: event assertion
-			const detail = (capturedInvoiceEvent as any).detail;
+			// Проверка события шины
+			assert.ok(capturedInvoiceDetail !== null && typeof capturedInvoiceDetail === "object");
+			const detail = capturedInvoiceDetail as {
+				toothNumber: number;
+				source: string;
+				services: Array<{ code: string; priceRub: number }>;
+			};
 			assert.strictEqual(detail.toothNumber, 46);
 			assert.strictEqual(detail.source, "cbct_studio");
 			assert.strictEqual(detail.services.length, 1);
 			assert.strictEqual(detail.services[0].code, "A06.07.013");
 			assert.strictEqual(detail.services[0].priceRub, 3800);
 		} finally {
-			window.removeEventListener("dente-add-services-to-invoice", handler);
+			unsub();
 		}
 	});
 
@@ -132,11 +135,10 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 	});
 
 	it("4. addCbctServiceToTreatmentPlan updates document store, persists item and dispatches plan event", () => {
-		let capturedPlanEvent: CustomEvent | null = null;
-		const handler = (e: Event) => {
-			capturedPlanEvent = e as CustomEvent;
-		};
-		window.addEventListener("dente-add-treatment-plan-item", handler);
+		let capturedPlanDetail: unknown = null;
+		const unsub = onClinicEvent("treatment-plan:add-item", (detail) => {
+			capturedPlanDetail = detail;
+		});
 
 		try {
 			const item = addCbctServiceToTreatmentPlan({
@@ -160,24 +162,26 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			assert.ok(docState.treatmentPlanStages.includes("A06.07.013"));
 			assert.strictEqual(docState.treatmentPlanEstimatedTotalRub, "3800");
 
-			// Проверка CustomEvent
-			assert.ok(capturedPlanEvent !== null);
-			// biome-ignore lint/suspicious/noExplicitAny: event assertion
-			const detail = (capturedPlanEvent as any).detail;
+			// Проверка события шины
+			assert.ok(capturedPlanDetail !== null && typeof capturedPlanDetail === "object");
+			const detail = capturedPlanDetail as {
+				toothNumber: number;
+				patientId: string;
+				item: { code804n: string };
+			};
 			assert.strictEqual(detail.toothNumber, 16);
 			assert.strictEqual(detail.patientId, "PAT-TEST-99");
 			assert.strictEqual(detail.item.code804n, "A06.07.013");
 		} finally {
-			window.removeEventListener("dente-add-treatment-plan-item", handler);
+			unsub();
 		}
 	});
 
 	it("5. addCbctToFinanceAndPlan performs atomic 1-click execution and shows toast", () => {
 		let toastDetail: { text: string; type: string; duration?: number } | null = null;
-		const toastHandler = (e: Event) => {
-			toastDetail = (e as CustomEvent).detail;
-		};
-		window.addEventListener("dente-toast", toastHandler);
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
+			toastDetail = detail;
+		});
 
 		try {
 			const res = addCbctToFinanceAndPlan({
@@ -191,7 +195,7 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 
 			// Toast оповещение
 			assert.ok(toastDetail !== null);
-			const td = toastDetail as unknown as { text: string; type: string };
+			const td = toastDetail as { text: string; type: string };
 			assert.strictEqual(td.type, "success");
 			assert.ok(td.text.includes("A06.07.013"));
 			assert.ok(normalizeSpaces(td.text).includes("3 800 ₽"));
@@ -201,7 +205,7 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			assert.strictEqual(docState.completedActTotalRub, "3800");
 			assert.strictEqual(docState.treatmentPlanEstimatedTotalRub, "3800");
 		} finally {
-			window.removeEventListener("dente-toast", toastHandler);
+			unsubToast();
 		}
 	});
 

@@ -18,6 +18,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { useShallow } from "zustand/react/shallow";
 
 export function Step3StarterPricelist() {
 	const {
@@ -28,7 +29,7 @@ export function Step3StarterPricelist() {
 		seedStarterPricelist,
 		seedStatus,
 		seedCount,
-	} = useOnboardingStore();
+	} = useOnboardingStore(useShallow((s) => ({ selectedServiceCodes: s.selectedServiceCodes, toggleServiceCode: s.toggleServiceCode, selectAllServices: s.selectAllServices, deselectAllServices: s.deselectAllServices, seedStarterPricelist: s.seedStarterPricelist, seedStatus: s.seedStatus, seedCount: s.seedCount })));
 
 	const categoryLabels: Record<string, { label: string; className: string }> = {
 		consultation: { label: "Консультация", className: "cat-consultation" },

@@ -25,6 +25,7 @@ import {
 	updateOdontogramToothToPlannedImplant,
 } from "../../ctImplantIntegrationBridge";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface CbctTreatmentPlanExportParams {
 	readonly patientId?: string | undefined;
@@ -133,9 +134,7 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 				const existingAttaches = existingAttachRaw ? JSON.parse(existingAttachRaw) : [];
 				existingAttaches.push(planAttachment);
 				window.localStorage.setItem(attachKey, JSON.stringify(existingAttaches));
-				window.dispatchEvent(
-					new CustomEvent("dente-treatment-plan-attachment-added", { detail: planAttachment }),
-				);
+				emitClinicEvent("treatment-plan:attachment-added", planAttachment);
 			} catch {
 				// Ignore localStorage write failures
 			}
@@ -147,16 +146,12 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 	if (typeof window !== "undefined") {
 		for (const pItem of planItems) {
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente-add-treatment-plan-item", {
-						detail: {
+				emitClinicEvent("treatment-plan:add-item", {
 							item: pItem,
 							toothNumber: targetTooth,
 							patientId,
 							sliceDataUrl,
-						},
-					}),
-				);
+						});
 			} catch {
 				// Ignore custom event dispatch errors
 			}
@@ -255,8 +250,8 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 			existingStudies.push(emrAttachment);
 			window.localStorage.setItem("dente_imaging_studies", JSON.stringify(existingStudies));
 
-			window.dispatchEvent(new CustomEvent("dente-add-imaging-study", { detail: emrAttachment }));
-			window.dispatchEvent(new CustomEvent("dente-emr-attachment", { detail: emrAttachment }));
+			emitClinicEvent("radiology:add-imaging-study", emrAttachment);
+			emitClinicEvent("emk:attachment", emrAttachment);
 		} catch {
 			// Ignore localStorage write failures
 		}

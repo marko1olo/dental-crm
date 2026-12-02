@@ -2,6 +2,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ClinicalCalculationResult } from "./protocolCalculation";
 import type { PediatricServiceItem } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 let lastDispatchedSoapSignature = "";
 let lastDispatchedSoapTimestamp = 0;
@@ -41,9 +42,7 @@ export function dispatchApplySoapProtocol(
 		lastDispatchedSoapSignature = signature;
 		lastDispatchedSoapTimestamp = now;
 
-		window.dispatchEvent(
-			new CustomEvent("dente-apply-soap-protocol", {
-				detail: {
+		emitClinicEvent("soap:apply-protocol", {
 					soap: {
 						diagnosisIcd10: clinicalCalculation.diagnosisIcd10,
 						treatmentDescription: clinicalCalculation.treatmentDescription,
@@ -58,9 +57,7 @@ export function dispatchApplySoapProtocol(
 					mode: "smart_append",
 					immediate: true,
 					origin: "pediatric-protocol-widget",
-				},
-			}),
-		);
+				});
 	} catch (err) {
 		clientLogger.warn("dente-apply-soap-protocol dispatch fallback", err, { module: "pediatricWidgetDispatch" });
 	}
@@ -71,11 +68,7 @@ export function dispatchAddServicesToInvoice(
 	services: readonly PediatricServiceItem[],
 ) {
 	try {
-		window.dispatchEvent(
-			new CustomEvent("dente-add-services-to-invoice", {
-				detail: { toothNumber: currentTooth, services },
-			}),
-		);
+		emitClinicEvent("billing:add-services-to-invoice", { toothNumber: currentTooth, services });
 	} catch (err) {
 		clientLogger.warn("dente-add-services-to-invoice dispatch fallback", err, { module: "pediatricWidgetDispatch" });
 	}

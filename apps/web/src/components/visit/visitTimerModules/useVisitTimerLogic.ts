@@ -7,6 +7,7 @@ import {
 	computeChairElapsed,
 	computeDoctorElapsed,
 } from "./visitTimerClockEngine";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UseVisitTimerLogicParams {
 	readonly createdAt?: string | null | undefined;
@@ -102,14 +103,10 @@ export function useVisitTimerLogic(params: UseVisitTimerLogicParams) {
 		setIsDoctorHere(nextState);
 		onToggleDoctorPresence?.(nextState);
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-toggle-doctor-presence", {
-					detail: {
+			emitClinicEvent("schedule:toggle-doctor-presence", {
 						chairId: chairId || chairSession?.chairId,
 						isDoctorPresent: nextState,
-					},
-				}),
-			);
+					});
 		}
 	}, [isDoctorHere, onToggleDoctorPresence, chairId, chairSession]);
 

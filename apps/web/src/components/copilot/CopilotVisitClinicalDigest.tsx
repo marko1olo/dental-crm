@@ -19,6 +19,8 @@ import {
 	normalizeToothStateKey,
 	TOOTH_STATE_NAMES,
 } from "./clinicalDigestConstants";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export { normalizeToothStateKey, TOOTH_STATE_NAMES };
 export type { FindingItem };
@@ -61,11 +63,11 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 	useEffect(() => {
 		if (typeof window === "undefined") return;
 		const onUpdate = () => setDigestVersion((v) => v + 1);
-		window.addEventListener("dente-odontogram-update", onUpdate);
-		window.addEventListener("dente-update-tooth-state", onUpdate);
+		const unsubClinicEv_0 = onClinicEvent("odontogram:update", () => { onUpdate(); });
+		const unsubClinicEv_1 = onClinicEvent("odontogram:update-tooth", () => { onUpdate(); });
 		return () => {
-			window.removeEventListener("dente-odontogram-update", onUpdate);
-			window.removeEventListener("dente-update-tooth-state", onUpdate);
+			unsubClinicEv_0();
+			unsubClinicEv_1();
 		};
 	}, []);
 
@@ -143,9 +145,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 
 		// 1. Диспатчим события SOAP для каждого зуба
 		for (const f of findings) {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						tooth: f.tooth,
 						toothNumber: f.tooth,
 						state: f.state,
@@ -157,9 +157,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							state: f.state,
 							icd10Override: f.icd10,
 						},
-					},
-				}),
-			);
+					});
 		}
 
 		// 2. Диспатчим добавление услуг в смету / кассу по всем зубам с ценой > 0
@@ -175,16 +173,12 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 			}));
 
 		if (billableServices.length > 0) {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						patientId: patientId || undefined,
 						toothNumber: findings[0]?.tooth,
 						services: billableServices,
 						items: billableServices,
-					},
-				}),
-			);
+					});
 		}
 
 		// 3. Отправляем в чат Копайлота структурированный отчет
@@ -196,18 +190,14 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 	// Вставка протокола в дневник приёма
 	const handleApplySoapOnly = () => {
 		for (const f of findings) {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						tooth: f.tooth,
 						toothNumber: f.tooth,
 						state: f.state,
 						diagnosis: f.diagnosisLabel,
 						diagnosisIcd10: f.icd10,
 						treatmentPlan: f.treatmentSummary,
-					},
-				}),
-			);
+					});
 		}
 		showToast(`Дневник приёма обновлён по ${findings.length} зубам`, "success");
 	};
@@ -226,16 +216,12 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 			}));
 
 		if (billableServices.length > 0) {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						patientId: patientId || undefined,
 						toothNumber: findings[0]?.tooth,
 						services: billableServices,
 						items: billableServices,
-					},
-				}),
-			);
+					});
 			showToast(`Смета пополнена на ${billableServices.length} услуг`, "success");
 		}
 	};
@@ -346,27 +332,19 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 					<button
 						type="button"
 						onClick={() => {
-							window.dispatchEvent(
-								new CustomEvent("dente-apply-soap-protocol", {
-									detail: {
+							emitClinicEvent("soap:apply-protocol", {
 										tooth: f.tooth,
 										toothNumber: f.tooth,
 										state: f.state,
 										diagnosis: f.diagnosisLabel,
 										diagnosisIcd10: f.icd10,
 										treatmentPlan: f.treatmentSummary,
-									},
-								}),
-							);
-							window.dispatchEvent(
-								new CustomEvent("dente-add-services-to-invoice", {
-									detail: {
+									});
+							emitClinicEvent("billing:add-services-to-invoice", {
 										patientId: patientId || undefined,
 										toothNumber: f.tooth,
 										services: [{ code: `srv-${f.tooth}`, name: `Лечение зуба ${f.tooth}: ${f.stateTitle}`, toothNumber: f.tooth, price: kopecksToRubles(f.priceKopecks) }],
-									},
-								}),
-							);
+									});
 							onSendMessage(`Оформлено лечение зуба ${f.tooth}: ${f.stateTitle} (${f.icd10}). Протокол и смета добавлены.`);
 							showToast(`Зуб ${f.tooth}: протокол и смета применены`, "success");
 						}}

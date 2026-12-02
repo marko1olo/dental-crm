@@ -23,7 +23,9 @@ import type { VisitViewProps } from "../types";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { logger } from "../../../../utils/logger";
 import { toCanonicalDbToothState } from "../../../../utils/dentalFormulaFdi";
+import { onClinicEvent } from "../../../../lib/clinicEventBus";
 import { triggerHaptic } from "../../../../native/mobileBridge";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 function createMutationIdempotencyKey(): string {
 	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -95,16 +97,15 @@ export function useVisitToothHandlers({
 	}, [updateVisitNoteField, visitNoteForm]);
 
 	useEffect(() => {
-		const handleInsert = (e: Event) => {
-			const detail = e instanceof CustomEvent && typeof e.detail === "object" && e.detail !== null ? e.detail : null;
-			const text = detail && "text" in detail && typeof detail.text === "string" ? detail.text : "";
+		return onClinicEvent("prescription:insert-to-diary", (detail) => {
+			const text =
+				detail && typeof detail === "object" && "text" in detail && typeof detail.text === "string"
+					? detail.text
+					: "";
 			if (text) {
 				appendToEMKField("recommendations", text);
 			}
-		};
-		window.addEventListener("dente:insert-prescription-to-diary", handleInsert);
-		return () =>
-			window.removeEventListener("dente:insert-prescription-to-diary", handleInsert);
+		});
 	}, [appendToEMKField]);
 
 	const handleToothClick = useCallback((code: string, currentState: string) => {
@@ -140,35 +141,31 @@ export function useVisitToothHandlers({
 	}, [activeStamp, setToothState, setSelectedToothForMenu, activePatient]);
 
 	useEffect(() => {
-		const handleToothStateUpdate = (e: Event) => {
-			if (!(e instanceof CustomEvent) || typeof e.detail !== "object" || e.detail === null) return;
-			const detail: Record<string, unknown> = e.detail;
-			const toothNumber = detail.toothNumber;
-			const state = detail.state;
+		const unsubState = onClinicEvent("odontogram:update-tooth", (detail) => {
+			if (!detail || typeof detail !== "object") return;
+			const toothNumber = "toothNumber" in detail ? detail.toothNumber : undefined;
+			const state = "state" in detail ? detail.state : undefined;
 			if ((typeof toothNumber === "string" || typeof toothNumber === "number") && typeof state === "string" && typeof setToothState === "function") {
 				setToothState(String(toothNumber), state);
 			}
-		};
-		const handleOpenToothClinicalModal = (e: Event) => {
-			if (!(e instanceof CustomEvent) || typeof e.detail !== "object" || e.detail === null) return;
-			const detail: Record<string, unknown> = e.detail;
-			const rawCode = detail.code ?? detail.toothNumber;
+		});
+		const unsubModal = onClinicEvent("odontogram:open-tooth-clinical-modal", (detail) => {
+			if (!detail || typeof detail !== "object") return;
+			const rawCode = ("code" in detail ? detail.code : undefined) ?? ("toothNumber" in detail ? detail.toothNumber : undefined);
 			const code = typeof rawCode === "string" || typeof rawCode === "number" ? String(rawCode) : "";
 			if (code) {
 				const num = Number(code) || null;
 				useVisitStore.getState().setActiveToothNumber(num);
-				const stateStr = typeof detail.state === "string" ? detail.state : undefined;
+				const stateStr = "state" in detail && typeof detail.state === "string" ? detail.state : undefined;
 				setSelectedToothForMenu({
 					code,
 					state: stateStr || toothStateByCode?.[code] || "Healthy",
 				});
 			}
-		};
-		window.addEventListener("dente-update-tooth-state", handleToothStateUpdate);
-		window.addEventListener("dente-open-tooth-clinical-modal", handleOpenToothClinicalModal);
+		});
 		return () => {
-			window.removeEventListener("dente-update-tooth-state", handleToothStateUpdate);
-			window.removeEventListener("dente-open-tooth-clinical-modal", handleOpenToothClinicalModal);
+			unsubState();
+			unsubModal();
 		};
 	}, [setToothState, toothStateByCode, setSelectedToothForMenu]);
 
@@ -202,11 +199,7 @@ export function useVisitToothHandlers({
 				saveStoredTeethData(activePatient.id, updatedTeeth, true);
 
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-odontogram-update", {
-							detail: { patientId: activePatient.id, states: updatedTeeth, teeth: updatedTeeth },
-						}),
-					);
+					emitClinicEvent("odontogram:update", { patientId: activePatient.id, states: updatedTeeth, teeth: updatedTeeth });
 				}
 
 				dispatchOdontogramSoapAndBundle({

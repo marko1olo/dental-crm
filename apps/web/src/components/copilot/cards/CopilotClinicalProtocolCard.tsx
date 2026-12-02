@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { ClinicalProtocolCardData, CopilotClinicalProtocolCardProps } from "./types";
 import { useVisitStore } from "../../../store/visitStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export const CopilotClinicalProtocolCard: React.FC<
 	CopilotClinicalProtocolCardProps
@@ -84,14 +85,10 @@ export const CopilotClinicalProtocolCard: React.FC<
 		if (onOpenCatalog) {
 			onOpenCatalog();
 		} else if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:open-protocols-catalog", {
-					detail: {
+			emitClinicEvent("copilot:open-protocols-catalog", {
 						tooth: targetTooth,
 						query: data.procedureName,
-					},
-				}),
-			);
+					});
 		}
 	};
 

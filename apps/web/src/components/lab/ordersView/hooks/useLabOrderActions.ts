@@ -5,6 +5,7 @@ import { showToast } from "../../../GlobalToast";
 import type { DentalLabOrderData } from "../../labMath";
 import { is3DScanUrl } from "../../LabAttachScanModal";
 import { copyLabPortalLink, executeLabPayFromCashbox } from "./labOrderActionHelpers";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export function useLabOrderActions(
 	fetchOrders: () => Promise<void>,
@@ -35,11 +36,11 @@ export function useLabOrderActions(
 			showToast("Статус наряда ЗТЛ успешно обновлен", "success");
 			void fetchOrders();
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente-lab-order-status-changed", { detail: { orderId, status: newStatus } }));
+				emitClinicEvent("lab:order-status-changed", { orderId, status: newStatus });
 			}
 			if (["ready", "ready_in_clinic", "shipped", "delivered", "received"].includes(newStatus)) {
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente-lab-order-ready", { detail: { orderId, status: newStatus } }));
+					emitClinicEvent("lab:order-ready", { orderId, status: newStatus });
 				}
 				onOpenReadyPrompt({ id: orderId, status: newStatus });
 			}
@@ -84,7 +85,7 @@ export function useLabOrderActions(
 			if (typeof window !== "undefined") {
 				const teeth = order.selectedTeeth?.length ? order.selectedTeeth : String(order.toothFdi || "").split(/[\s,;-]+/).map(Number).filter((n) => n >= 11 && n <= 85);
 				for (const t of teeth) {
-					window.dispatchEvent(new CustomEvent("dente-quick-tooth-apply", { detail: { toothNumber: t, state: "Crown", patientId: order.patientId } }));
+					emitClinicEvent("odontogram:quick-tooth-apply", { toothNumber: t, state: "Crown", patientId: order.patientId });
 				}
 			}
 			void fetchOrders();
@@ -146,7 +147,7 @@ export function useLabOrderActions(
 			showToast(`Сдано курьеру нарядов: ${data.updatedCount ?? orderIds.length}`, "success");
 			void fetchOrders();
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente-lab-orders-batch-updated", { detail: { orderIds, status: newStatus } }));
+				emitClinicEvent("lab:orders-batch-updated", { orderIds, status: newStatus });
 			}
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Ошибка пакетного обновления", "error");

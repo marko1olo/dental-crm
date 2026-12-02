@@ -774,9 +774,9 @@ export function buildClinicHashUrl(route: {
 }
 
 export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "shift"): void {
-	if (typeof window === "undefined") return;
-	const current = resolveClinicRoute(window.location.search, window.location.hash);
+	if (typeof window === "undefined" || !window.location || !window.history?.replaceState) return;
+	const current = resolveClinicRoute(window.location.search ?? "", window.location.hash ?? "");
 	const nextView = current.view || fallbackView;
-	const cleanUrl = `${window.location.pathname}#${nextView.replace(/_/g, "-")}`;
+	const cleanUrl = `${window.location.pathname ?? "/"}#${nextView.replace(/_/g, "-")}`;
 	window.history.replaceState(null, "", cleanUrl);
 }

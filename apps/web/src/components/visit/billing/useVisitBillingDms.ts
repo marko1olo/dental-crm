@@ -8,6 +8,7 @@ import { useState, useEffect } from "react";
 import { kopecksToRubles } from "@dental/shared";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders.js";
 import { logger } from "../../../utils/logger.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 
 export interface ActiveDmsLetterInfo {
 	id: string;
@@ -54,9 +55,9 @@ export function useVisitBillingDms({
 			return;
 		}
 
-		const handleLetterAttached = (e: Event) => {
-			const customEvent = e as CustomEvent<{ letter?: DmsLetterPayloadLike; patientId?: string }>;
-			const attached = customEvent.detail?.letter;
+		return onClinicEvent("ui:dms-letter-attached", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const attached = "letter" in rawDetail ? (rawDetail.letter as DmsLetterPayloadLike | undefined) : undefined;
 			// Strict patient matching: never accept pat-1 or pat-walkin or other patients' letters
 			if (attached && attached.patientId === patientId) {
 				let available = 0;
@@ -79,12 +80,7 @@ export function useVisitBillingDms({
 					availableCoverageRub: available,
 				});
 			}
-		};
-
-		window.addEventListener("dente:dms-letter-attached", handleLetterAttached);
-		return () => {
-			window.removeEventListener("dente:dms-letter-attached", handleLetterAttached);
-		};
+		});
 	}, [patientId]);
 
 	useEffect(() => {

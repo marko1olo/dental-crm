@@ -24,7 +24,7 @@ import "../../../../testCssStub.mjs";
 import { CashShiftClosingModal } from "../CashShiftClosingModal";
 import { CashShiftJournalView } from "../CashShiftJournalView";
 import { CashRegisterStudioModal } from "../../cashbox/CashRegisterStudioModal";
-const { DirectShiftLauncher } = await import("../DirectShiftLauncher");
+import { ModalOrchestrator } from "../../../app/ModalOrchestrator";
 const { ShiftStudioModal } = await import("../ShiftStudioModal");
 import {
 	type TenderRevenueKopecks,
@@ -243,8 +243,8 @@ describe("Shift Studio & Fiscal Z-Report SSOT Suite", () => {
 	// 4. DIRECT SHIFT LAUNCHER & LIVE UI MOUNTING (MANDATE 8aq)
 	// =========================================================================
 	describe("4. 3-Shell Shift Routing & Live Studio Integration (Mandate 8aq)", () => {
-		it("renders null on SSR when no URL hash or search parameter is present", () => {
-			const html = renderToString(<DirectShiftLauncher />);
+		it("renders null on SSR in ModalOrchestrator when no shift surface is open", () => {
+			const html = renderToString(<ModalOrchestrator />);
 			assert.equal(html, "");
 		});
 

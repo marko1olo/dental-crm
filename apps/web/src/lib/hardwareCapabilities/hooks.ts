@@ -8,6 +8,7 @@
 
 import { useState, useEffect } from "react";
 import { clientLogger } from "../../utils/logger";
+import { onClinicEvent } from "../clinicEventBus";
 import type {
 	HardwareProfile,
 	HardwareTier,
@@ -166,20 +167,14 @@ export function usePerfState(): PerfState {
 
 	useEffect(() => {
 		const unsub = onPerfStateChange((s) => setState(s));
-		const onEvent = (e: Event) => {
-			const detail = (e as CustomEvent<{ perfState?: PerfState }>).detail;
-			if (detail?.perfState) {
-				setState(detail.perfState);
+		const unsubBus = onClinicEvent("ui:perf-state-changed", (detail) => {
+			if (detail && typeof detail === "object" && "perfState" in detail && detail.perfState) {
+				setState(detail.perfState as PerfState);
 			}
-		};
-		if (typeof window !== "undefined") {
-			window.addEventListener("dente:perf-state-changed", onEvent);
-		}
+		});
 		return () => {
 			unsub();
-			if (typeof window !== "undefined") {
-				window.removeEventListener("dente:perf-state-changed", onEvent);
-			}
+			unsubBus();
 		};
 	}, []);
 
@@ -202,20 +197,14 @@ export function useIsCtActive(): boolean {
 
 	useEffect(() => {
 		const unsub = onCtActiveChange((a) => setActive(a));
-		const onEvent = (e: Event) => {
-			const detail = (e as CustomEvent<{ isCtActive?: boolean }>).detail;
-			if (typeof detail?.isCtActive === "boolean") {
+		const unsubBus = onClinicEvent("radiology:ct-active-changed", (detail) => {
+			if (detail && typeof detail === "object" && "isCtActive" in detail && typeof detail.isCtActive === "boolean") {
 				setActive(detail.isCtActive);
 			}
-		};
-		if (typeof window !== "undefined") {
-			window.addEventListener("dente:ct-active-changed", onEvent);
-		}
+		});
 		return () => {
 			unsub();
-			if (typeof window !== "undefined") {
-				window.removeEventListener("dente:ct-active-changed", onEvent);
-			}
+			unsubBus();
 		};
 	}, []);
 
@@ -243,13 +232,11 @@ export function initHardwareCapabilities(): HardwareProfile {
 
 	// Dynamic listener for CT 3D scans and performance telemetry events
 	if (typeof window !== "undefined") {
-		const handleCtChange = (e: Event) => {
-			const detail = (e as CustomEvent<{ isCtActive?: boolean }>).detail;
-			if (typeof detail?.isCtActive === "boolean") {
+		onClinicEvent("radiology:ct-active-changed", (detail) => {
+			if (detail && typeof detail === "object" && "isCtActive" in detail && typeof detail.isCtActive === "boolean") {
 				setCtScanActive(detail.isCtActive);
 			}
-		};
-		window.addEventListener("dente:ct-active-changed", handleCtChange);
+		});
 
 		// Synchronize with runtimePerformanceMonitor telemetry
 		import("../../utils/telemetry/runtimePerformanceMonitor.js")

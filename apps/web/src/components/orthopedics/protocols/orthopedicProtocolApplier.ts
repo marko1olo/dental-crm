@@ -4,6 +4,7 @@ import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useVisitStore } from "../../../store/visitStore.js";
 import type { ApplyOrthopedicProtocolParams, OrthopedicServiceItem, Order804nServiceItem } from "./orthopedicProtocolTypes.js";
 import { formatOrthopedicProtocolStatement } from "./orthopedicProtocolFormatter.js";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 function dispatchOrthopedicEvents(
 	formatted: ReturnType<typeof formatOrthopedicProtocolStatement>,
@@ -14,25 +15,19 @@ function dispatchOrthopedicEvents(
 	if (typeof window === "undefined") return true;
 	try {
 		const protocolServices = protocol.clinicalServices ?? protocol.services ?? protocol.order804nServices;
-		window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-			detail: {
+		emitClinicEvent("soap:apply-protocol", {
 				soap: {
 					anamnesis: formatted.anamnesis, objective: formatted.objective, statusLocalis: formatted.objective,
 					treatment: formatted.treatment, treatmentDescription: formatted.treatment,
 					recommendations: formatted.recommendations, icd10: protocol.defaultIcd10,
 				},
 				mode: "smart_append", immediate: true,
-			},
-		}));
+			});
 		if (teethNumbers.length > 0) {
-			window.dispatchEvent(new CustomEvent("dente-odontogram-update", {
-				detail: { states: teethNumbers.map((t) => ({ toothNumber: t, state: "Crown" })) },
-			}));
+			emitClinicEvent("odontogram:update", { states: teethNumbers.map((t) => ({ toothNumber: t, state: "Crown" })) });
 		}
 		const primaryTooth = teethNumbers.length > 0 ? teethNumbers[0] : undefined;
-		window.dispatchEvent(new CustomEvent("dente-estimate-stage-add", {
-			detail: { stageKind: "stage_3_orthopedics", toothFdi: primaryTooth, teethFdi: teethNumbers, protocolId: protocol.id, services: protocolServices },
-		}));
+		emitClinicEvent("estimate:stage-add", { stageKind: "stage_3_orthopedics", toothFdi: primaryTooth, teethFdi: teethNumbers, protocolId: protocol.id, services: protocolServices });
 		const invoiceServices = protocolServices.map((s) => {
 			const priceRub = s.priceRub ?? s.suggestedPriceRub ?? 0;
 			const priceKopecks = rublesToKopecks(priceRub);
@@ -48,8 +43,7 @@ function dispatchOrthopedicEvents(
 			};
 		});
 		const totalKopecks = invoiceServices.reduce((sum, s) => sum + s.amountKopecks, 0n);
-		window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-			detail: {
+		emitClinicEvent("billing:add-services-to-invoice", {
 				toothNumber: primaryTooth,
 				teethNumbers,
 				services: invoiceServices,
@@ -61,8 +55,7 @@ function dispatchOrthopedicEvents(
 				technicianName: options?.technicianName,
 				material: options?.material,
 				warrantyPassport: options?.warrantyPassport,
-			},
-		}));
+			});
 		return true;
 	} catch (err) {
 		clientLogger.warn("Failed to dispatch orthopedic DOM events", err, { module: "orthopedicProtocolApplier" });
@@ -114,9 +107,7 @@ export function applyOrthopedicProtocolToVisit(params: ApplyOrthopedicProtocolPa
 
 	if (protocol.warehouseBundleType && typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(new CustomEvent("dente-inventory-writeoff", {
-				detail: { protocolId: protocol.id, bundleType: protocol.warehouseBundleType, toothNumber: teethNumbers[0], teethNumbers, consumables: protocol.consumables },
-			}));
+			emitClinicEvent("inventory:writeoff", { protocolId: protocol.id, bundleType: protocol.warehouseBundleType, toothNumber: teethNumbers[0], teethNumbers, consumables: protocol.consumables });
 		} catch (err) {
 			clientLogger.warn("Failed to dispatch inventory writeoff event", err, { module: "orthopedicProtocolApplier" });
 		}

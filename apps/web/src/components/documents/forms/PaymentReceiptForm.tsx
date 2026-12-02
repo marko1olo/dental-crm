@@ -3,6 +3,7 @@ import { Edit3 } from "lucide-react";
 import type { Payment } from "@dental/shared";
 import { useDocumentStore } from "../../../store/documentStore";
 import { EmptyState } from "../../EmptyState";
+import { useShallow } from "zustand/react/shallow";
 
 export interface PaymentReceiptFormProps {
 	typedEligiblePaymentReceiptPayments?: Payment[] | undefined;
@@ -65,7 +66,7 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 			setPaymentReceiptPayerVerified,
 			paymentReceiptFiscalNoticeConfirmed,
 			setPaymentReceiptFiscalNoticeConfirmed,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ paymentReceiptNumber: s.paymentReceiptNumber, setPaymentReceiptNumber: s.setPaymentReceiptNumber, paymentReceiptDate: s.paymentReceiptDate, setPaymentReceiptDate: s.setPaymentReceiptDate, selectedPaymentReceiptIds: s.selectedPaymentReceiptIds, setSelectedPaymentReceiptIds: s.setSelectedPaymentReceiptIds, paymentReceiptPayerFullName: s.paymentReceiptPayerFullName, setPaymentReceiptPayerFullName: s.setPaymentReceiptPayerFullName, paymentReceiptTaxSupportRequested: s.paymentReceiptTaxSupportRequested, setPaymentReceiptTaxSupportRequested: s.setPaymentReceiptTaxSupportRequested, paymentReceiptPayerBirthDate: s.paymentReceiptPayerBirthDate, setPaymentReceiptPayerBirthDate: s.setPaymentReceiptPayerBirthDate, paymentReceiptPayerInn: s.paymentReceiptPayerInn, setPaymentReceiptPayerInn: s.setPaymentReceiptPayerInn, paymentReceiptPayerRelationship: s.paymentReceiptPayerRelationship, setPaymentReceiptPayerRelationship: s.setPaymentReceiptPayerRelationship, paymentReceiptPayerIdentityDocument: s.paymentReceiptPayerIdentityDocument, setPaymentReceiptPayerIdentityDocument: s.setPaymentReceiptPayerIdentityDocument, paymentReceiptPurpose: s.paymentReceiptPurpose, setPaymentReceiptPurpose: s.setPaymentReceiptPurpose, paymentReceiptIssuedBy: s.paymentReceiptIssuedBy, setPaymentReceiptIssuedBy: s.setPaymentReceiptIssuedBy, paymentReceiptPaymentsVerified: s.paymentReceiptPaymentsVerified, setPaymentReceiptPaymentsVerified: s.setPaymentReceiptPaymentsVerified, paymentReceiptPayerVerified: s.paymentReceiptPayerVerified, setPaymentReceiptPayerVerified: s.setPaymentReceiptPayerVerified, paymentReceiptFiscalNoticeConfirmed: s.paymentReceiptFiscalNoticeConfirmed, setPaymentReceiptFiscalNoticeConfirmed: s.setPaymentReceiptFiscalNoticeConfirmed })));
 
 		const selectedPaymentReceiptIdSet = React.useMemo(
 			() => new Set(selectedPaymentReceiptIds),

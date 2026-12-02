@@ -3,6 +3,7 @@ import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import type { ClinicalVisitCompletionResult, ClinicalEstimateItem } from "../clinicalVisitWorkflow";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface CreateVisitInvoiceParams {
 	readonly effectiveVisitId: string;
@@ -93,16 +94,12 @@ export async function createVisitInvoiceInApi(
 			const realInvoiceNumber = inv.invoiceNumber || inv.number || `СЧ-${inv.id.slice(0, 8).toUpperCase()}`;
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-invoice-created", {
-						detail: {
+				emitClinicEvent("invoice:created", {
 							invoiceId: inv.id,
 							patientId: effectivePatientId,
 							visitId: effectiveVisitId,
 							totalAmountRub: inv.totalAmountRub,
-						},
-					}),
-				);
+						});
 			}
 
 			return {

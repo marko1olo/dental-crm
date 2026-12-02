@@ -15,6 +15,7 @@ import type { RadiologyStudy } from "../../types";
 import { exportPdfImplantReport } from "../../ctImplantIntegrationBridge";
 import { exportCleanViewportSnapshot } from "../../cbctSnapshotExportMath";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface CbctReportGeneratorParams {
 	readonly patientId?: string | undefined;
@@ -106,7 +107,7 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
 	if (typeof window !== "undefined") {
 		try {
 			window.localStorage.setItem("dente_pending_lab_order_draft", JSON.stringify(labDraft));
-			window.dispatchEvent(new CustomEvent("dente-open-lab-order", { detail: labDraft }));
+			emitClinicEvent("lab:open-order", labDraft);
 		} catch {
 			// Ignore localStorage write error
 		}

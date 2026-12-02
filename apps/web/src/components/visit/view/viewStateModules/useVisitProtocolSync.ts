@@ -17,6 +17,8 @@ import {
 	buildStageMedicalDiaryText,
 } from "../../visitPlanStageHandoff";
 import type { VisitLoadedTreatmentPlan, VisitViewProps } from "../types";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { onClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface UseVisitProtocolSyncParams {
 	activePatient: VisitViewProps["activePatient"];
@@ -72,18 +74,21 @@ export function useVisitProtocolSync({
 		}
 		fetchPatientTreatmentPlan();
 		const handleReload = () => fetchPatientTreatmentPlan();
-		window.addEventListener("dente-treatment-plans-reload", handleReload);
+		const unsubClinicEv_0 = onClinicEvent("treatment-plan:reload", () => { handleReload(); });
 		return () => {
 			cancelled = true;
-			window.removeEventListener("dente-treatment-plans-reload", handleReload);
+			unsubClinicEv_0();
 		};
 	}, [activePatient?.id]);
 
 	// Сквозная связка: приём события «Взять этап в работу визита»
 	useEffect(() => {
-		const handleTakeStage = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			if (!detail) return;
+		return onClinicEvent("treatment-plan:take-stage-to-visit", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const detail = rawDetail as {
+				stage?: { title?: string; stageNumber?: number; items?: Array<Record<string, unknown>> };
+				items?: Array<Record<string, unknown>>;
+			};
 			const { stage, items } = detail;
 			const stageItems = items || stage?.items || [];
 			if (stageItems.length > 0) {
@@ -121,13 +126,9 @@ export function useVisitProtocolSync({
 							...(toothNum !== undefined ? { toothNumber: toothNum } : {}),
 							...(billingItem.toothCode ? { toothCode: String(billingItem.toothCode) } : {}),
 						});
-						window.dispatchEvent(
-							new CustomEvent("dente-add-billing-item", {
-								detail: {
+						emitClinicEvent("billing:add-item", {
 									item: billingItem,
-								},
-							}),
-						);
+								});
 					}
 				}
 				store.applyServicesToToothState({
@@ -146,10 +147,7 @@ export function useVisitProtocolSync({
 					4000,
 				);
 			}
-		};
-
-		window.addEventListener("dente-take-stage-to-visit", handleTakeStage);
-		return () => window.removeEventListener("dente-take-stage-to-visit", handleTakeStage);
+		});
 	}, [updateVisitNoteField, activePatient?.id]);
 
 	// Автоподхват активного приёма смены (Continuity Intake)

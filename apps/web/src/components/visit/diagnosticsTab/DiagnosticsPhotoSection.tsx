@@ -3,6 +3,7 @@ import React from "react";
 import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
 import { DiagnosticsPhotoCard } from "./DiagnosticsStudyCard";
 import type { PhotoStageType } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface DiagnosticsPhotoSectionProps {
 	isVisible: boolean;
@@ -64,7 +65,7 @@ export function DiagnosticsPhotoSection({
 							type="button"
 							onClick={() => {
 								if (typeof window !== "undefined") {
-									window.dispatchEvent(new CustomEvent("dente:open-lan-qr"));
+									emitClinicEvent("ui:open-lan-qr");
 								}
 								onOpenLanQr?.();
 							}}

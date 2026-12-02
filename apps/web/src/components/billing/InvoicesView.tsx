@@ -18,6 +18,7 @@ import { useInvoicesData } from "./useInvoicesData.js";
 import { useInvoicesViewLogic, InvoicesToolbar, InvoicesList, InvoicesEmptyState } from "./invoices/index.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export { INVOICES_STORAGE_KEY, loadStoredInvoices, saveStoredInvoices };
 export type { InvoiceLineItem, BillingInvoice, InvoicesViewProps, InvoiceFilterTab };
@@ -171,7 +172,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 			return updated;
 		});
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente-invoices-updated", { detail: newInv }));
+			emitClinicEvent("invoices:updated", newInv);
 		}
 		setIsCreateModalOpen(false);
 		showToast(`Счет ${generatedNumber} успешно сформирован`, "success");

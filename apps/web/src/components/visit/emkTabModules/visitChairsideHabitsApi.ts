@@ -12,6 +12,7 @@ import { denteQueryClient } from "../../../lib/queryClient";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { appendClinicalText } from "../emk";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface NextFreeSlotCandidate {
 	readonly offsetDays: number;
@@ -82,12 +83,12 @@ export async function fetchNextFreeSlots(
 	if (!res.ok) {
 		throw new Error(`Не удалось загрузить свободные окна врача (${res.status})`);
 	}
-	const raw = (await res.json()) as {
-		data?: NextFreeSlotCandidate[];
-		slots?: NextFreeSlotCandidate[];
-	};
-	const list = Array.isArray(raw?.data) ? raw.data : Array.isArray(raw?.slots) ? raw.slots : [];
-	return list;
+	const raw: unknown = await res.json();
+	if (typeof raw === "object" && raw !== null) {
+		if ("data" in raw && Array.isArray(raw.data)) return raw.data as NextFreeSlotCandidate[];
+		if ("slots" in raw && Array.isArray(raw.slots)) return raw.slots as NextFreeSlotCandidate[];
+	}
+	return [];
 }
 
 export async function bookFollowupSlot(params: {
@@ -122,23 +123,25 @@ export async function bookFollowupSlot(params: {
 		}),
 		body: JSON.stringify(body),
 	});
-	let raw: {
-		id?: string;
-		data?: { id?: string };
-		appointment?: { id?: string };
-		message?: string;
-		error?: string;
-	} | null = null;
+	let raw: unknown = null;
 	try {
-		raw = (await res.json()) as typeof raw;
+		raw = await res.json();
 	} catch (parseErr) {
 		clientLogger.warn("[visitChairsideHabitsApi] Failed to parse appointment response JSON:", parseErr);
 	}
+	const root = typeof raw === "object" && raw !== null ? raw : null;
+	const rawMessage = root && "message" in root && typeof root.message === "string" ? root.message : undefined;
+	const rawError = root && "error" in root && typeof root.error === "string" ? root.error : undefined;
 	if (!res.ok) {
-		const msg = raw?.message || raw?.error || `Ошибка записи на повторный визит (${res.status})`;
+		const msg = rawMessage || rawError || `Ошибка записи на повторный визит (${res.status})`;
 		throw new Error(msg);
 	}
-	const createdId = raw?.data?.id ?? raw?.appointment?.id ?? raw?.id;
+	const dataObj = root && "data" in root && typeof root.data === "object" && root.data !== null ? root.data : null;
+	const apptObj = root && "appointment" in root && typeof root.appointment === "object" && root.appointment !== null ? root.appointment : null;
+	const createdId =
+		(dataObj && "id" in dataObj && typeof dataObj.id === "string" ? dataObj.id : undefined) ??
+		(apptObj && "id" in apptObj && typeof apptObj.id === "string" ? apptObj.id : undefined) ??
+		(root && "id" in root && typeof root.id === "string" ? root.id : undefined);
 	return { ...(createdId ? { appointmentId: createdId } : {}) };
 }
 
@@ -157,11 +160,12 @@ export async function fetchRecentVisitSummaries(
 	if (!res.ok) {
 		throw new Error(`Ошибка загрузки прошлых визитов (${res.status})`);
 	}
-	const raw = (await res.json()) as {
-		data?: RecentVisitSummaryItem[];
-		visits?: RecentVisitSummaryItem[];
-	};
-	return Array.isArray(raw?.data) ? raw.data : Array.isArray(raw?.visits) ? raw.visits : [];
+	const raw: unknown = await res.json();
+	if (typeof raw === "object" && raw !== null) {
+		if ("data" in raw && Array.isArray(raw.data)) return raw.data as RecentVisitSummaryItem[];
+		if ("visits" in raw && Array.isArray(raw.visits)) return raw.visits as RecentVisitSummaryItem[];
+	}
+	return [];
 }
 
 export interface UseVisitChairsideHabitsParams {
@@ -293,9 +297,7 @@ export function useVisitChairsideHabits({
 			if (visit.treatmentPlan) updateVisitNoteField("treatmentPlan", visit.treatmentPlan);
 			if (visit.recommendations) updateVisitNoteField("recommendations", visit.recommendations);
 			if (visit.services.length > 0 && typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-add-services-to-invoice", {
-						detail: {
+				emitClinicEvent("billing:add-services-to-invoice", {
 							services: visit.services.map((srv) => ({
 								id: srv.id,
 								code: srv.serviceCode ?? undefined,
@@ -304,9 +306,7 @@ export function useVisitChairsideHabits({
 								quantity: srv.quantity,
 								priceKopecks: srv.unitPriceKopecks,
 							})),
-						},
-					}),
-				);
+						});
 			}
 			triggerDebouncedAutosave();
 			showToast("Данные прошлого визита перенесены в текущий приём", "success", 3000);

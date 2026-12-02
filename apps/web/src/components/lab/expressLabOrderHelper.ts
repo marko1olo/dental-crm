@@ -15,6 +15,7 @@ import {
 	addWorkingDays,
 	calculateMaterialTotalCostKopecks,
 } from "./labMath";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ExpressLabOrderRequest {
 	readonly patientId: string;
@@ -109,11 +110,7 @@ export async function submitExpressLabOrder({
 			6000,
 		);
 
-		window.dispatchEvent(
-			new CustomEvent("dente-lab-order-created", {
-				detail: { ...savedOrder, order: savedOrder },
-			}),
-		);
+		emitClinicEvent("lab:order-created", { ...savedOrder, order: savedOrder });
 
 		return { success: true, order: savedOrder };
 	} catch (err: unknown) {

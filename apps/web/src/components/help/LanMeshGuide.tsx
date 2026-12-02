@@ -24,6 +24,7 @@ import {
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
 import { getClinicAuthHeaders } from "../network/lanQrModal/lanConnectionHelpers";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 interface LiveMeshPeer {
 	readonly nodeId: string;
@@ -100,7 +101,7 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 
 	const handleOpenWizard = () => {
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:open-lan-qr"));
+			emitClinicEvent("ui:open-lan-qr");
 		}
 	};
 

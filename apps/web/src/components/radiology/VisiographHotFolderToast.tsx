@@ -12,6 +12,7 @@
 import React, { useState } from "react";
 import { Check, Eye, HardDrive, X, Zap, CreditCard } from "lucide-react";
 import { useVisiographHotFolder } from "../../hooks/useVisiographHotFolder";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface VisiographHotFolderToastProps {
 	readonly className?: string;
@@ -55,17 +56,13 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 	const handleAddToInvoice = () => {
 		setIsBilled(true);
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:add-service-to-cashbox", {
-					detail: {
+			emitClinicEvent("cashbox:add-service", {
 						title: `Прицельный снимок визиографа (зуб ${targetTooth})`,
 						amountRub: 450,
 						amountKopecks: 45000,
 						tooth: targetTooth,
 						modality: "rvg",
-					},
-				}),
-			);
+					});
 		}
 	};
 
@@ -150,7 +147,7 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 						<HardDrive className="h-6 w-6 text-slate-400" />
 					)}
 					<span
-						className="absolute bottom-0.5 right-0.5 rounded px-1 py-0.2 text-[9px] font-mono font-bold uppercase tracking-wider text-white"
+						className="absolute bottom-0.5 right-0.5 rounded px-1 py-0.2 text-[9px] font-mono font-bold text-white"
 						style={{ background: "rgba(0, 0, 0, 0.65)" }}
 					>
 						{currentScan.fileType.replace(".", "") || "RVG"}
@@ -179,12 +176,10 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 					type="button"
 					onClick={handleConfirmLink}
 					data-testid="btn-link-to-tooth"
-					className="flex flex-1 items-center justify-center gap-1 rounded-lg font-semibold text-[11px] sm:text-[12px] px-2 sm:px-3 whitespace-nowrap text-white hover:brightness-105 active:scale-95 transition-all shadow-xs"
+					className="flex flex-1 items-center justify-center gap-1 rounded-lg font-semibold text-[11px] sm:text-[12px] px-2 sm:px-3 whitespace-nowrap bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white active:scale-95 transition-all shadow-xs"
 					style={{
 						height: "32px",
 						minHeight: "32px",
-						background: "var(--teal)",
-						color: "#ffffff",
 					}}
 				>
 					<Check className="h-3.5 w-3.5 stroke-[2.5]" />

@@ -10,6 +10,7 @@ import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext.js
 import { logger } from "../../../utils/logger.js";
 import type { ToothUpdate } from "./types.js";
 import { mapFindingToToothState, parseFdiToothNumber } from "./helpers.js";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 interface Options {
 	updates: ToothUpdate[];
@@ -75,11 +76,7 @@ export function useClinicalXrayApply({
 			const diaryText = diaryLines.join("\n");
 
 			if (onInsertToDiary) onInsertToDiary(diaryText);
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-findings-to-diary", {
-					detail: { text: diaryText, toothUpdates: updates, summary },
-				}),
-			);
+			emitClinicEvent("radiology:apply-findings-to-diary", { text: diaryText, toothUpdates: updates, summary });
 
 			if (onApplyToChart) await onApplyToChart(appliedCount);
 

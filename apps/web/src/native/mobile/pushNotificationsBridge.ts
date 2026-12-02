@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { isNativePlatform, getMobileNativeApi } from "./platform";
 import { triggerHaptic, playClinicalAudioFeedback } from "./hapticsAndAudio";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { saveSecureToken } from "./offlineStorageBridge";
 import { logger } from "../../utils/logger";
 
@@ -127,16 +128,8 @@ export function triggerBackgroundWakeUp(payload: MobilePushNotificationPayload):
 		playClinicalAudioFeedback("click");
 	}
 
-	// Dispatch custom DOM event for active UI screens (e.g. ScheduleView, PatientCard, TelephonyModal)
-	try {
-		const customEv = new CustomEvent("dente:fcm-wake-up", {
-			detail: payload,
-			bubbles: true,
-		});
-		window.dispatchEvent(customEv);
-	} catch (err: unknown) {
-		logger.warn("[mobileBridge] dispatchEvent dente:fcm-wake-up failed:", err);
-	}
+	// Notify active UI screens (e.g. ScheduleView, PatientCard, TelephonyModal) via typed bus
+	emitClinicEvent("desktop:fcm-wake-up", payload);
 }
 
 /**

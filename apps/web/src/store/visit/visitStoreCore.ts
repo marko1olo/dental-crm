@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { onClinicEvent } from "../../lib/clinicEventBus.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { emptyVisitNoteForm } from "../../utils/draftDefaults.js";
 import { createBillingInvoiceSlice } from "./billingInvoiceSlice.js";
@@ -56,19 +57,19 @@ declare global {
 
 if (typeof window !== "undefined") {
 	window.__useVisitStore = useVisitStore;
+}
 
-	// Сквозная реактивность одонтограммы: автоматическое обновление статуса зуба при начислении услуг
-	if (typeof window.addEventListener === "function") {
-		window.addEventListener("dente-add-services-to-invoice", (event: Event) => {
-			try {
-				if (event instanceof CustomEvent && event.detail) {
-					useVisitStore.getState().applyServicesToToothState(event.detail);
-				}
-			} catch (err) {
-				clientLogger.warn("Failed to apply services to tooth state from event", err, {
-					module: "visitStoreCore",
-				});
-			}
+// Сквозная реактивность одонтограммы: автоматическое обновление статуса зуба при начислении услуг
+onClinicEvent("billing:add-services-to-invoice", (detail) => {
+	try {
+		if (detail && typeof detail === "object") {
+			useVisitStore.getState().applyServicesToToothState(
+				detail as Parameters<ReturnType<typeof useVisitStore.getState>["applyServicesToToothState"]>[0],
+			);
+		}
+	} catch (err) {
+		clientLogger.warn("Failed to apply services to tooth state from event", err, {
+			module: "visitStoreCore",
 		});
 	}
-}
+});

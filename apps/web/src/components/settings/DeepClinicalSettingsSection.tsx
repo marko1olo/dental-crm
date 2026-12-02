@@ -28,10 +28,11 @@ import { showToast } from "../GlobalToast";
 import { ClinicalProtocolDefaultsCard } from "./deepClinicalModules/ClinicalProtocolDefaultsCard";
 import { ClinicalSafetyRulesCard } from "./deepClinicalModules/ClinicalSafetyRulesCard";
 import type { DeepClinicalSubTab } from "./deepClinicalModules/deepClinicalTypes";
+import { useShallow } from "zustand/react/shallow";
 
 export function DeepClinicalSettingsSection() {
 	const { settings, isSaving, updateSettings, applyPreset, saveToServer, resetToDefaults } =
-		useDeepClinicalSettingsStore();
+		useDeepClinicalSettingsStore(useShallow((s) => ({ settings: s.settings, isSaving: s.isSaving, updateSettings: s.updateSettings, applyPreset: s.applyPreset, saveToServer: s.saveToServer, resetToDefaults: s.resetToDefaults })));
 
 	const [activeSubTab, setActiveSubTab] = useState<DeepClinicalSubTab>("protocols");
 

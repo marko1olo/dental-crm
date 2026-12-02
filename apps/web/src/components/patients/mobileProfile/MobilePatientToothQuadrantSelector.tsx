@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import type { ToothData } from "../../odontogram/ToothChart";
 import { TOOTH_STATE_LABELS } from "../../odontogram/chart/types/toothStateLabels";
 import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
+import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface MobilePatientToothQuadrantSelectorProps {
 	readonly patientId?: string | undefined;
@@ -36,19 +37,15 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 	}, [propTeethData, patientId]);
 
 	useEffect(() => {
-		if (typeof window === "undefined" || !patientId) return;
-		const handleOdontogramUpdate = (e: Event) => {
-			const customEvt = e as CustomEvent<{
-				patientId?: string;
-				teethData?: ToothData[];
-				teeth?: ToothData[];
-				toothNumber?: number;
-				status?: string;
-			}>;
-			if (!customEvt.detail) return;
-			if (customEvt.detail.patientId && customEvt.detail.patientId !== patientId) return;
-			const incoming = customEvt.detail.teethData || customEvt.detail.teeth;
-			if (incoming && Array.isArray(incoming) && incoming.length > 0) {
+		if (!patientId) return;
+		return onClinicEvent("odontogram:update", (detail) => {
+			if (!detail || typeof detail !== "object") return;
+			const detailPatientId = "patientId" in detail && typeof detail.patientId === "string" ? detail.patientId : undefined;
+			if (detailPatientId && detailPatientId !== patientId) return;
+			const teethDataField = "teethData" in detail && Array.isArray(detail.teethData) ? (detail.teethData as ToothData[]) : undefined;
+			const teethField = "teeth" in detail && Array.isArray(detail.teeth) ? (detail.teeth as ToothData[]) : undefined;
+			const incoming = teethDataField || teethField;
+			if (incoming && incoming.length > 0) {
 				setLiveTeeth(incoming);
 			} else {
 				const stored = loadStoredTeethData(patientId);
@@ -56,11 +53,7 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 					setLiveTeeth(stored);
 				}
 			}
-		};
-		window.addEventListener("dente-odontogram-update", handleOdontogramUpdate);
-		return () => {
-			window.removeEventListener("dente-odontogram-update", handleOdontogramUpdate);
-		};
+		});
 	}, [patientId]);
 
 	const teethMap = useMemo(() => {
@@ -85,11 +78,7 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 			onSelectTooth(tooth);
 		}
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-select-tooth", {
-					detail: { toothNumber: tooth, patientId },
-				}),
-			);
+			emitClinicEvent("odontogram:select-tooth", { toothNumber: tooth, patientId });
 		}
 	};
 

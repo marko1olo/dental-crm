@@ -10,6 +10,7 @@ import { useAppStore } from "../../../../store/appStore";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { fromDateTimeLocalValue as canonicalFromDateTimeLocalValue } from "../../../../utils/dateTimeUtils";
 import type { ScheduleViewModalsProps } from "./scheduleModalsTypes";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export function ScheduleActionModals(props: ScheduleViewModalsProps) {
   const {
@@ -135,11 +136,7 @@ export function ScheduleActionModals(props: ScheduleViewModalsProps) {
             });
           } else if (quickBookingOpen) {
             if (typeof window !== "undefined") {
-              window.dispatchEvent(
-                new CustomEvent("dente-quick-booking-overbook", {
-                  detail: { overbookOverride: true },
-                }),
-              );
+              emitClinicEvent("schedule:quick-booking-overbook", { overbookOverride: true });
             }
           } else {
             void createAppointmentFromDraft({

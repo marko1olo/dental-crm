@@ -19,6 +19,7 @@ import {
 } from "../../native/desktopBridge.js";
 import type { RadiographyScanEvent, VisiographWatchConfig } from "./hardwareTypes.js";
 import { logger } from "../../utils/logger.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 type RadiographyScanListener = (event: RadiographyScanEvent) => void;
 
@@ -211,17 +212,13 @@ export class VisiographPacsWatcherService {
 
 		if (typeof window !== "undefined" && (thumbnailDataUri || rawEvent.studyId)) {
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente:attach-photo-to-visit", {
-						detail: {
+				emitClinicEvent("visit:attach-photo", {
 							url: thumbnailDataUri || rawEvent.filePath,
 							name: targetToothCode ? `Рентген RVG: зуб ${targetToothCode}` : "Рентген RVG (без привязки к зубу)",
 							toothNumber: targetToothCode || undefined,
 							photoType: "xray",
 							studyId: rawEvent.studyId,
-						},
-					}),
-				);
+						});
 			} catch (dispatchErr) {
 				logger.debug("[VisiographPacsWatcherService] Failed to dispatch attach-photo event", dispatchErr);
 			}

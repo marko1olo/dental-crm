@@ -19,6 +19,7 @@ import {
 	CheckoutSplitPaymentPanel,
 	CheckoutFiscalReceiptOptions,
 } from "./checkout/index.js";
+import { useAppStore } from "../../../store/appStore";
 
 export interface CashRegisterCheckoutSectionProps {
 	readonly patientName?: string | undefined;
@@ -212,7 +213,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 						type="button"
 						onClick={() => {
 							if (typeof window !== "undefined") {
-								window.dispatchEvent(new CustomEvent("dente:open-patient-search"));
+								useAppStore.getState().setOmnibarOpen(true);
 							}
 						}}
 						className="dente-btn dente-btn-secondary h-9 min-h-[36px] px-3 rounded-lg text-xs font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer whitespace-nowrap shrink-0"

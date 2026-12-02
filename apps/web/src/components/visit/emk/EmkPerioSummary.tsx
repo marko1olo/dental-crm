@@ -4,6 +4,7 @@ import { showToast } from "../../GlobalToast";
 import { useVisitStore } from "../../../store/visitStore";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
 import { deductPeriodontalConsumablesSoftOverdraft } from "../../perio/perioCatalogData";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface EmkPerioSummaryProps extends EmkSectionProps {
 	readonly perioStatus: "healthy" | "gingivitis" | "periodontitis_mild" | "periodontitis_moderate" | "periodontitis_severe" | "custom";
@@ -51,15 +52,11 @@ export function EmkPerioSummary({
 		}
 
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						objectiveStatus: normStatusRu,
 						diagnosis: "Z01.2 Пародонт интактен",
 						mode: "merge",
-					},
-				}),
-			);
+					});
 		}
 
 		showToast("✓ Пародонт в норме: физиологический статус внесён в дневник приёма", "success", 2500);
@@ -83,9 +80,7 @@ export function EmkPerioSummary({
 		useVisitStore.getState().addCompletedService(prophyService);
 
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						services: [
 							{
 								serviceId: prophyService.serviceId,
@@ -101,9 +96,7 @@ export function EmkPerioSummary({
 								stageKind: "hygiene",
 							},
 						],
-					},
-				}),
-			);
+					});
 			void deductPeriodontalConsumablesSoftOverdraft("hygiene");
 		}
 

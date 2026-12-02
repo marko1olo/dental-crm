@@ -10,6 +10,9 @@
  * Constitution: THE_HAMMER_MASTER_PROMPT.md, AGENTS.md, DESIGNER_VISUAL_INQUISITION_BIBLE.md
  */
 
+import { clientLogger } from "../services/logging/clientLogger";
+import { emitClinicEvent } from "./clinicEventBus";
+
 // ============================================================================
 // 1. TACTILE ACOUSTIC EARCONS (Web Audio API Synthesizer)
 // ============================================================================
@@ -38,11 +41,16 @@ function getErgonomicsAudioContext(): AudioContext | null {
 		audioCtx = activeCtx;
 		if (activeCtx.state === "suspended") {
 			void activeCtx.resume().catch((err: unknown) => {
-				console.warn("[chairsideErgonomics] Failed to resume AudioContext", err);
+				clientLogger.warn("chairsideErgonomics", "Failed to resume AudioContext", {
+					error: err instanceof Error ? err.message : String(err),
+				});
 			});
 		}
 		return activeCtx;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("chairsideErgonomics", "AudioContext unavailable", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return null;
 	}
 }
@@ -184,8 +192,11 @@ export function playTactileEarcon(type: TactileEarconType): void {
 				break;
 			}
 		}
-	} catch {
-		// Silent catch for autoplay policy
+	} catch (err: unknown) {
+		clientLogger.warn("chairsideErgonomics", "Earcon playback blocked or unsupported", {
+			type,
+			error: err instanceof Error ? err.message : String(err),
+		});
 	}
 }
 
@@ -208,7 +219,10 @@ export function isPatientPrivacyShieldActive(): boolean {
 	if (isAttrActive) return true;
 	try {
 		return typeof localStorage !== "undefined" && localStorage.getItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY) === "true";
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("chairsideErgonomics", "Failed to read privacy shield storage", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return false;
 	}
 }
@@ -240,8 +254,10 @@ export function togglePatientPrivacyShield(forceState?: boolean): boolean {
 					node.setAttribute("data-privacy-auto-masked", "true");
 				}
 			});
-		} catch {
-			// ignore quota
+		} catch (err: unknown) {
+			clientLogger.warn("chairsideErgonomics", "Failed to persist privacy shield active state", {
+				error: err instanceof Error ? err.message : String(err),
+			});
 		}
 	} else {
 		document.documentElement.removeAttribute(DENTE_PRIVACY_SHIELD_ATTR);
@@ -252,20 +268,17 @@ export function togglePatientPrivacyShield(forceState?: boolean): boolean {
 			document.querySelectorAll('[data-privacy-auto-masked="true"]').forEach((node) => {
 				node.removeAttribute("data-privacy-auto-masked");
 			});
-		} catch {
-			// ignore quota
+		} catch (err: unknown) {
+			clientLogger.warn("chairsideErgonomics", "Failed to clear privacy shield storage state", {
+				error: err instanceof Error ? err.message : String(err),
+			});
 		}
 	}
 
 	playTactileEarcon("privacy");
 
 	if (typeof window !== "undefined") {
-		window.dispatchEvent(
-			new CustomEvent<{ active: boolean; timestamp: number }>("dente:privacy-shield-toggled", {
-				detail: { active: nextState, timestamp: Date.now() },
-				bubbles: true,
-			}),
-		);
+		emitClinicEvent("ui:privacy-shield-toggled", { active: nextState, timestamp: Date.now() });
 	}
 
 	return nextState;

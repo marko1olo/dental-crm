@@ -34,6 +34,7 @@ import {
 	fetchTelegramControlPlaneBundle,
 	putTelegramSettingsRequest,
 } from "./telegram/useTelegramWebhookState.js";
+import { useShallow } from "zustand/react/shallow";
 
 export function useTelegramSettings(options: {
 	serverBaseUrl?: string | undefined;
@@ -42,7 +43,7 @@ export function useTelegramSettings(options: {
 	settingsAdminSecretSession?: string | null | undefined;
 	loadDashboard?: (() => Promise<void>) | undefined;
 }) {
-	const appStore = useAppStore();
+	const appStore = useAppStore(useShallow((s) => s));
 	const { setError, settingsAdminSecretSession } = options;
 	const {
 		dashboard,
@@ -62,7 +63,7 @@ export function useTelegramSettings(options: {
 		setIsTelegramChatLinksLoadingMore,
 	} = appStore;
 
-	const settingsStore = useSettingsStore();
+	const settingsStore = useSettingsStore(useShallow((s) => s));
 	const {
 		setTelegramOutbox,
 		setTelegramLinkCodeLedger,

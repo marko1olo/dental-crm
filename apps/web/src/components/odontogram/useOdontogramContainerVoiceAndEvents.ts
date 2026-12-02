@@ -2,6 +2,7 @@ import type React from "react";
 import { useEffect } from "react";
 import type { OdontogramQuadrantId, ToothState } from "./ToothChart";
 import { useGlobalVoiceListener } from "./useGlobalVoiceListener";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export interface UseOdontogramContainerVoiceAndEventsParams {
 	readonly activeStampTool: ToothState | null;
@@ -56,20 +57,12 @@ export function useOdontogramContainerVoiceAndEvents(
 	}, [activeStampTool, isMoreMenuOpen, setActiveStampTool, setIsMoreMenuOpen]);
 
 	useEffect(() => {
-		const handleOpenOrtho = (e: Event) => {
-			const detail = (e as CustomEvent<{ toothNumber?: number | string }>)
-				.detail;
-			const tooth = detail?.toothNumber
-				? Number(detail.toothNumber)
-				: selectedTeeth[0] || 16;
+		return onClinicEvent("odontogram:open-orthopedics-panel", (detail) => {
+			const toothNum =
+				detail && typeof detail === "object" && "toothNumber" in detail ? detail.toothNumber : undefined;
+			const tooth = toothNum ? Number(toothNum) : selectedTeeth[0] || 16;
 			setOrthoDrawerTooth(tooth);
-		};
-		window.addEventListener("dente-open-orthopedics-panel", handleOpenOrtho);
-		return () =>
-			window.removeEventListener(
-				"dente-open-orthopedics-panel",
-				handleOpenOrtho,
-			);
+		});
 	}, [selectedTeeth, setOrthoDrawerTooth]);
 
 	useGlobalVoiceListener(params);

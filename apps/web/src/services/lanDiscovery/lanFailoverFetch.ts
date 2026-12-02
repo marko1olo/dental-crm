@@ -11,6 +11,7 @@ import {
 } from "./lanStorageState";
 import { discoverLocalClinicServer } from "./lanProbeCore";
 import { lanHeartbeatManager } from "./lanHeartbeatEngine";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export function getActiveApiBaseUrl(): string {
 	return activeApiBaseUrl;
@@ -31,7 +32,7 @@ export function setActiveApiBaseUrl(url: string): void {
 	}
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(new CustomEvent("dente:api-base-url-changed", { detail: { url } }));
+			emitClinicEvent("desktop:api-base-url-changed", { url });
 		} catch (err: unknown) {
 			logger.warn("[LanDiscovery] Failed to dispatch api-base-url-changed event:", err);
 		}

@@ -8,6 +8,7 @@ import {
 	buildPeriodontalTreatmentPlanJustification,
 	deductPeriodontalConsumablesSoftOverdraft,
 } from "../../perio/perioCatalogData";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface EmkPerioMeasurementsProps extends EmkSectionProps {
 	readonly activeTooth?: number | null | undefined;
@@ -139,10 +140,8 @@ export function EmkPerioMeasurements({
 				})),
 			];
 
-			window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", { detail: { services: allServices } }));
-			window.dispatchEvent(new CustomEvent("dente:perio-measurements-applied", {
-				detail: { affectedRecords, pocketDepthMm, hasBop, mobilityLevel },
-			}));
+			emitClinicEvent("billing:add-services-to-invoice", { services: allServices });
+			emitClinicEvent("perio:measurements-applied", { affectedRecords, pocketDepthMm, hasBop, mobilityLevel });
 			void deductPeriodontalConsumablesSoftOverdraft("curettage");
 		}
 

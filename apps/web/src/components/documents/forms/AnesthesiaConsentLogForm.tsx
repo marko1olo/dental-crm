@@ -7,6 +7,7 @@ import type { DocumentVisitHints } from "./documentFormTypes";
 import { AnesthesiaMainInputs } from "./anesthesiaLog/AnesthesiaMainInputs";
 import { AnesthesiaVitalsAndBatchFields } from "./anesthesiaLog/AnesthesiaVitalsAndBatchFields";
 import { AnesthesiaCheckboxes } from "./anesthesiaLog/AnesthesiaCheckboxes";
+import { useShallow } from "zustand/react/shallow";
 
 export const AnesthesiaConsentLogForm = React.memo(
 	function AnesthesiaConsentLogForm({
@@ -19,7 +20,7 @@ export const AnesthesiaConsentLogForm = React.memo(
 			anesthesiaMethod, anesthesiaReaction, setAnesthesiaReaction,
 			anesthesiaRestrictionNotes, setAnesthesiaRestrictionNotes,
 			anesthesiaVasoconstrictor, anesthesiaZone,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ anesthesiaAllergyStatus: s.anesthesiaAllergyStatus, setAnesthesiaAllergyStatus: s.setAnesthesiaAllergyStatus, anesthesiaAnesthetic: s.anesthesiaAnesthetic, anesthesiaDoseMl: s.anesthesiaDoseMl, setAnesthesiaDoseMl: s.setAnesthesiaDoseMl, anesthesiaDoseTime: s.anesthesiaDoseTime, setAnesthesiaDoseTime: s.setAnesthesiaDoseTime, anesthesiaMethod: s.anesthesiaMethod, anesthesiaReaction: s.anesthesiaReaction, setAnesthesiaReaction: s.setAnesthesiaReaction, anesthesiaRestrictionNotes: s.anesthesiaRestrictionNotes, setAnesthesiaRestrictionNotes: s.setAnesthesiaRestrictionNotes, anesthesiaVasoconstrictor: s.anesthesiaVasoconstrictor, anesthesiaZone: s.anesthesiaZone })));
 
 		const zoneOfferedFromVisit =
 			anesthesiaZone.trim() === "" ? (inferredTreatmentArea ?? "").trim() : "";

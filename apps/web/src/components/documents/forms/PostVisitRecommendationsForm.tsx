@@ -3,6 +3,7 @@ import { Edit3 } from "lucide-react";
 import type { PostVisitCareTopic } from "@dental/shared";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
+import { useShallow } from "zustand/react/shallow";
 
 export interface PostVisitRecommendationsFormProps {
 	typedPostVisitCareTopicOptions?: Array<{
@@ -90,7 +91,7 @@ export const PostVisitRecommendationsForm: React.FC<
 		setPostVisitUrgentSignsUnderstood,
 		postVisitTelegramSafe,
 		setPostVisitTelegramSafe,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ postVisitCareTopic: s.postVisitCareTopic, postVisitDoctorFullName: s.postVisitDoctorFullName, setPostVisitDoctorFullName: s.setPostVisitDoctorFullName, postVisitProcedureName: s.postVisitProcedureName, setPostVisitProcedureName: s.setPostVisitProcedureName, postVisitToothOrArea: s.postVisitToothOrArea, setPostVisitToothOrArea: s.setPostVisitToothOrArea, postVisitPerformedAt: s.postVisitPerformedAt, setPostVisitPerformedAt: s.setPostVisitPerformedAt, postVisitAllowedAfter: s.postVisitAllowedAfter, setPostVisitAllowedAfter: s.setPostVisitAllowedAfter, postVisitRestrictions: s.postVisitRestrictions, setPostVisitRestrictions: s.setPostVisitRestrictions, postVisitMedicationAndRinsePlan: s.postVisitMedicationAndRinsePlan, setPostVisitMedicationAndRinsePlan: s.setPostVisitMedicationAndRinsePlan, postVisitHygieneInstructions: s.postVisitHygieneInstructions, setPostVisitHygieneInstructions: s.setPostVisitHygieneInstructions, postVisitNutritionInstructions: s.postVisitNutritionInstructions, setPostVisitNutritionInstructions: s.setPostVisitNutritionInstructions, postVisitUrgentWarningSigns: s.postVisitUrgentWarningSigns, setPostVisitUrgentWarningSigns: s.setPostVisitUrgentWarningSigns, postVisitFollowUpAt: s.postVisitFollowUpAt, setPostVisitFollowUpAt: s.setPostVisitFollowUpAt, postVisitClinicContactInstruction: s.postVisitClinicContactInstruction, setPostVisitClinicContactInstruction: s.setPostVisitClinicContactInstruction, postVisitTelegramSummary: s.postVisitTelegramSummary, setPostVisitTelegramSummary: s.setPostVisitTelegramSummary, postVisitPrintedCopyReceived: s.postVisitPrintedCopyReceived, setPostVisitPrintedCopyReceived: s.setPostVisitPrintedCopyReceived, postVisitUrgentSignsUnderstood: s.postVisitUrgentSignsUnderstood, setPostVisitUrgentSignsUnderstood: s.setPostVisitUrgentSignsUnderstood, postVisitTelegramSafe: s.postVisitTelegramSafe, setPostVisitTelegramSafe: s.setPostVisitTelegramSafe })));
 
 	return (
 		<article className="document-payload-card">

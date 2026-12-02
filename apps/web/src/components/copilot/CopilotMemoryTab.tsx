@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { Brain, Check, Edit3, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useCopilotStore, type AiMemoryFact } from "../../store/copilotStore";
 import { showToast } from "../GlobalToast";
+import { useShallow } from "zustand/react/shallow";
 
 const CATEGORY_LABELS: Record<AiMemoryFact["category"], { label: string; badgeClass: string }> = {
 	materials: { label: "Материалы", badgeClass: "bg-[var(--teal-soft)] text-[var(--teal)] border-[var(--teal)]/25" },
@@ -26,7 +27,7 @@ export const MEMORY_QUICK_PRESETS: Array<{ category: AiMemoryFact["category"]; c
 ];
 
 export function CopilotMemoryTab() {
-	const { memoryFacts, addMemoryFact, updateMemoryFact, removeMemoryFact, clearMemory } = useCopilotStore();
+	const { memoryFacts, addMemoryFact, updateMemoryFact, removeMemoryFact, clearMemory } = useCopilotStore(useShallow((s) => ({ memoryFacts: s.memoryFacts, addMemoryFact: s.addMemoryFact, updateMemoryFact: s.updateMemoryFact, removeMemoryFact: s.removeMemoryFact, clearMemory: s.clearMemory })));
 	const [activeCategory, setActiveCategory] = useState<string>("all");
 	const [newFactText, setNewFactText] = useState<string>("");
 	const [newFactCategory, setNewFactCategory] = useState<AiMemoryFact["category"]>("materials");

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { emitClinicEvent, onClinicEvent } from "../lib/clinicEventBus";
 import { useTelephonyStore } from "./telephonyStore";
 
 /**
@@ -197,13 +198,11 @@ export const useUiSurfaceStore = create<UiSurfaceStore>((set, get) => ({
 			document.documentElement.setAttribute("data-ct-active", isCt ? "true" : "false");
 		}
 
-		if (isStudio && typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:close-all-drawers"));
-			window.dispatchEvent(new CustomEvent("dente:studio-opened", { detail: { id } }));
+		if (isStudio) {
+			emitClinicEvent("ui:close-drawers");
+			emitClinicEvent("studio:opened", { id });
 		}
-		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:ct-active-changed", { detail: { isCtActive: isCt, id } }));
-		}
+		emitClinicEvent("radiology:ct-active-changed", { isCtActive: isCt, id });
 	},
 
 	closePrimaryModal: (id) => {
@@ -222,11 +221,11 @@ export const useUiSurfaceStore = create<UiSurfaceStore>((set, get) => ({
 			if (typeof document !== "undefined") {
 				document.documentElement.setAttribute("data-ct-active", "false");
 			}
-			if (wasStudio && typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:studio-closed", { detail: { id: current?.id } }));
+			if (wasStudio) {
+				emitClinicEvent("studio:closed", { id: current?.id });
 			}
-			if (wasCt && typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:ct-active-changed", { detail: { isCtActive: false, id: current?.id } }));
+			if (wasCt) {
+				emitClinicEvent("radiology:ct-active-changed", { isCtActive: false, id: current?.id });
 			}
 		}
 	},
@@ -311,11 +310,11 @@ export const useUiSurfaceStore = create<UiSurfaceStore>((set, get) => ({
 		if (typeof document !== "undefined") {
 			document.documentElement.setAttribute("data-ct-active", "false");
 		}
-		if (wasStudio && typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:studio-closed", { detail: { id: current?.id } }));
+		if (wasStudio) {
+			emitClinicEvent("studio:closed", { id: current?.id });
 		}
-		if (wasCt && typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:ct-active-changed", { detail: { isCtActive: false } }));
+		if (wasCt) {
+			emitClinicEvent("radiology:ct-active-changed", { isCtActive: false });
 		}
 	},
 }));
@@ -324,11 +323,12 @@ export const useUiSurfaceStore = create<UiSurfaceStore>((set, get) => ({
 if (typeof window !== "undefined") {
 	const surfaceWindow: Window & { __useUiSurfaceStore?: typeof useUiSurfaceStore } = window;
 	surfaceWindow.__useUiSurfaceStore = useUiSurfaceStore;
-	window.addEventListener("dente:close-all-surfaces", () => {
-		useUiSurfaceStore.getState().closeAllSurfaces();
-	});
-	window.addEventListener("dente:close-drawer", (e: Event) => {
-		const custom = e as CustomEvent<{ id?: DrawerSurfaceId }>;
-		useUiSurfaceStore.getState().closeDrawer(custom.detail?.id);
-	});
 }
+
+onClinicEvent("ui:close-all-surfaces", () => {
+	useUiSurfaceStore.getState().closeAllSurfaces();
+});
+onClinicEvent("ui:close-drawer", (detail) => {
+	const id = detail && typeof detail === "object" && "id" in detail ? (detail as { id?: DrawerSurfaceId }).id : undefined;
+	useUiSurfaceStore.getState().closeDrawer(id);
+});

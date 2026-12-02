@@ -1,5 +1,7 @@
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import type { RoadmapStageData } from "../types.js";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
 
 export interface RoadmapBookingParams {
 	readonly stage: RoadmapStageData;
@@ -59,8 +61,8 @@ export function dispatchRoadmapBooking(params: RoadmapBookingParams) {
 		clientLogger.warn("[RoadmapBooking] Ошибка сохранения черновика быстрой записи в localStorage", e, { module: "TreatmentPlans" });
 	}
 
-	window.dispatchEvent(new CustomEvent("dente-book-stage-appointment", { detail: bookingDetail }));
-	window.dispatchEvent(new CustomEvent("dente-quick-appointment-draft", { detail: bookingDetail }));
-	window.dispatchEvent(new CustomEvent("dente-open-quick-booking", { detail: bookingDetail }));
+	emitClinicEvent("schedule:book-stage-appointment", bookingDetail);
+	emitClinicEvent("schedule:quick-appointment-draft", bookingDetail);
+	useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
 	window.location.hash = "#schedule";
 }

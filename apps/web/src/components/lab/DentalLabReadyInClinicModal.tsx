@@ -4,6 +4,8 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { openWhatsAppChat, generateOrthopedicReadyMessage } from "../../store/telephonyClinical";
 import type { PartialDeliveryResult } from "./dentalLabOrderEngine";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export interface ReadyInClinicLabOrder {
 	readonly id?: string | undefined;
@@ -120,8 +122,8 @@ export function DentalLabReadyInClinicModal({
 		if (typeof window !== "undefined") {
 			try {
 				window.localStorage.setItem("dente_schedule_quick_booking_draft", JSON.stringify(draft));
-				window.dispatchEvent(new CustomEvent("dente-quick-appointment-draft", { detail: draft }));
-				window.dispatchEvent(new CustomEvent("dente-open-quick-booking", { detail: draft }));
+				emitClinicEvent("schedule:quick-appointment-draft", draft);
+				useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
 			} catch (err) {
 				clientLogger.warn("[DentalLabReadyInClinicModal] Failed to dispatch quick booking draft", err, { module: "DentalLab" });
 			}

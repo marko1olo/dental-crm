@@ -19,6 +19,7 @@ import { TOOTH_STATUS_OPTIONS, type ToothStatusOptionItem } from "./types";
 import { getToothFolkAndAnatomicalNameRu } from "../../../lib/clinicalProtocols";
 import { compressChairsidePhoto } from "../../photography/chairsidePhotoCompressor";
 import { showToast } from "../../GlobalToast";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface ToothQuickStatusSheetProps {
   readonly toothNumber: string | null;
@@ -69,15 +70,11 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
       }
 
       if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("dente:tooth-photo-captured", {
-            detail: {
+        emitClinicEvent("odontogram:photo-captured", {
               toothNumber,
               file: compressed,
               fileName: targetName,
-            },
-          }),
-        );
+            });
       }
       showToast(`Снимок зуба ${toothNumber} сохранён в протокол`, "success");
     } catch {

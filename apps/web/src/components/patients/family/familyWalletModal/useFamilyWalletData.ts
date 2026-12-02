@@ -13,6 +13,7 @@ import type {
 	FamilyTransactionItem,
 	FamilyWalletModalProps,
 } from "./types";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 interface RelationshipRecord {
 	id: string;
@@ -80,8 +81,17 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			}
 
 			if (famRes.ok) {
-				const rawFam = await famRes.json();
-				const data: FamilyGroupDetails = rawFam?.data ?? rawFam;
+				const rawFam: unknown = await famRes.json();
+				const unwrapped =
+					rawFam && typeof rawFam === "object" && "data" in rawFam
+						? (rawFam as { data?: unknown }).data
+						: rawFam;
+				if (!unwrapped || typeof unwrapped !== "object" || !("id" in unwrapped)) {
+					setFamilyData(null);
+					setSpendingPermissions({});
+					return;
+				}
+				const data = unwrapped as FamilyGroupDetails;
 				setFamilyData(data);
 				if (data.id) loadFamilyHistory(data.id);
 				setSpendingPermissions((prev) => {
@@ -266,11 +276,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				await loadFamilyDetails();
 				props.onFamilyDataChanged?.();
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-family-data-changed", {
-							detail: { patientId },
-						}),
-					);
+					emitClinicEvent("family:data-changed", { patientId });
 				}
 			} catch (err: unknown) {
 				logger.error("Failed to create family group", err);
@@ -328,11 +334,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				await loadFamilyDetails();
 				props.onFamilyDataChanged?.();
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-family-data-changed", {
-							detail: { patientId, familyGroupId: familyData.id },
-						}),
-					);
+					emitClinicEvent("family:data-changed", { patientId, familyGroupId: familyData.id });
 				}
 			} catch (err: unknown) {
 				logger.error("Failed to add family member", err);
@@ -381,11 +383,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				await loadFamilyDetails();
 				props.onFamilyDataChanged?.();
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-family-data-changed", {
-							detail: { patientId, familyGroupId: familyData.id },
-						}),
-					);
+					emitClinicEvent("family:data-changed", { patientId, familyGroupId: familyData.id });
 				}
 			} catch (err: unknown) {
 				logger.error("Failed to remove family member", err);

@@ -3,6 +3,7 @@ import { useAppStore } from '../../../store/appStore';
 import { useCopilotStore } from '../../../store/copilotStore';
 import type { CopilotUiMessage, PendingConfirmation } from '../copilotTypes';
 import type { SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsCatalog';
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 function matchesConfiguredHotkey(e: KeyboardEvent, rawCombo: string): boolean {
   const combo = rawCombo.trim().toLowerCase();
@@ -155,25 +156,35 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
       }
     };
 
-    const handleOpenCopilot = (e?: Event) => {
-      const customEvent = e as CustomEvent<{
-        messages?: CopilotUiMessage[];
-        pending?: PendingConfirmation | null;
-        activeTab?: 'chat' | 'pending';
-        tooth?: number | null;
-        activeTooth?: number | null;
-        patientId?: string | null;
-        patientName?: string | null;
-      }>;
-      if (customEvent?.detail) {
-        if (customEvent.detail.messages) optsRef.current.setCustomMessages(customEvent.detail.messages);
-        if (customEvent.detail.pending !== undefined) optsRef.current.setCustomPending(customEvent.detail.pending);
-        if (customEvent.detail.activeTab) optsRef.current.setActiveTab(customEvent.detail.activeTab);
-        const tooth = customEvent.detail.activeTooth ?? customEvent.detail.tooth;
-        if (tooth !== undefined || customEvent.detail.patientId !== undefined || customEvent.detail.patientName !== undefined) {
+    const handleOpenCopilot = (detail?: unknown) => {
+      if (detail && typeof detail === "object") {
+        if ("messages" in detail && Array.isArray(detail.messages)) {
+          optsRef.current.setCustomMessages(detail.messages as CopilotUiMessage[]);
+        }
+        if ("pending" in detail && detail.pending !== undefined) {
+          optsRef.current.setCustomPending(detail.pending as PendingConfirmation | null);
+        }
+        if ("activeTab" in detail && (detail.activeTab === "chat" || detail.activeTab === "pending")) {
+          optsRef.current.setActiveTab(detail.activeTab);
+        }
+        const tooth =
+          "activeTooth" in detail && (typeof detail.activeTooth === "number" || detail.activeTooth === null)
+            ? detail.activeTooth
+            : "tooth" in detail && (typeof detail.tooth === "number" || detail.tooth === null)
+              ? detail.tooth
+              : undefined;
+        const patientIdVal =
+          "patientId" in detail && (typeof detail.patientId === "string" || detail.patientId === null)
+            ? detail.patientId
+            : undefined;
+        const patientNameVal =
+          "patientName" in detail && (typeof detail.patientName === "string" || detail.patientName === null)
+            ? detail.patientName
+            : undefined;
+        if (tooth !== undefined || patientIdVal !== undefined || patientNameVal !== undefined) {
           optsRef.current.setCustomContext?.({
-            ...(customEvent.detail.patientName !== undefined ? { patientName: customEvent.detail.patientName } : {}),
-            ...(customEvent.detail.patientId !== undefined ? { patientId: customEvent.detail.patientId } : {}),
+            ...(patientNameVal !== undefined ? { patientName: patientNameVal } : {}),
+            ...(patientIdVal !== undefined ? { patientId: patientIdVal } : {}),
             ...(tooth !== undefined ? { activeTooth: tooth } : {}),
           });
         }
@@ -199,41 +210,41 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
     window.addEventListener('hashchange', checkAndTrigger);
     window.addEventListener('popstate', checkAndTrigger);
 
-    window.addEventListener('dente:toggle-copilot', handleCustomToggle);
-    window.addEventListener('dente:open-copilot', handleOpenCopilot);
-    window.addEventListener('dente-open-copilot', handleOpenCopilot);
-    window.addEventListener('dente:close-copilot', handleCloseDrawer);
-    window.addEventListener('dente-close-copilot', handleCloseDrawer);
-    window.addEventListener('dente:open-agent-cockpit', handleOpenCopilot);
-    window.addEventListener('dente:toggle-chairside-hud', handleToggleHud);
-    window.addEventListener('dente:open-chairside-hud', handleOpenHud);
-    window.addEventListener('dente:close-chairside-hud', handleCloseHud);
-    window.addEventListener('dente:open-voice-dictation', handleOpenVoiceModal);
-    window.addEventListener('dente:close-voice-dictation', handleCloseVoiceModal);
-    window.addEventListener('dente:toggle-voice-dictation', handleToggleVoiceModal);
-    window.addEventListener('dente:open-treatment-plan-copilot', handleOpenTreatmentPlan);
-    window.addEventListener('dente:close-treatment-plan-copilot', handleCloseTreatmentPlan);
-    window.addEventListener('dente:open-protocols-catalog', handleOpenCatalog);
+    const unsubClinicEv_0 = onClinicEvent("copilot:toggle", () => { handleCustomToggle(); });
+    const unsubClinicEv_open = onClinicEvent("copilot:open", (detail) => { handleOpenCopilot(detail); });
+    const unsubClinicEv_1 = onClinicEvent("copilot:close", () => { handleCloseDrawer(); });
+    const unsubClinicEv_3 = onClinicEvent("copilot:toggle-chairside-hud", () => { handleToggleHud(); });
+    const unsubClinicEv_4 = onClinicEvent("copilot:open-chairside-hud", () => { handleOpenHud(); });
+    const unsubClinicEv_5 = onClinicEvent("copilot:close-chairside-hud", () => { handleCloseHud(); });
+    const unsubClinicEv_6 = onClinicEvent("voice:open", () => { handleOpenVoiceModal(); });
+    const unsubClinicEv_7 = onClinicEvent("voice:close", () => { handleCloseVoiceModal(); });
+    const unsubClinicEv_8 = onClinicEvent("voice:toggle", () => { handleToggleVoiceModal(); });
+    const unsubClinicEv_9 = onClinicEvent("copilot:open-tp", () => { handleOpenTreatmentPlan(); });
+    const unsubClinicEv_10 = onClinicEvent("copilot:close-tp", () => { handleCloseTreatmentPlan(); });
+    const unsubClinicEv_catalog = onClinicEvent("copilot:open-protocols-catalog", (detail) => {
+      const cat =
+        detail && typeof detail === "object" && "category" in detail && typeof detail.category === "string"
+          ? (detail.category as SpecialtyCategoryKey)
+          : undefined;
+      optsRef.current.onOpenCatalog?.(undefined, cat);
+    });
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       window.removeEventListener('hashchange', checkAndTrigger);
       window.removeEventListener('popstate', checkAndTrigger);
-      window.removeEventListener('dente:toggle-copilot', handleCustomToggle);
-      window.removeEventListener('dente:open-copilot', handleOpenCopilot);
-      window.removeEventListener('dente-open-copilot', handleOpenCopilot);
-      window.removeEventListener('dente:close-copilot', handleCloseDrawer);
-      window.removeEventListener('dente-close-copilot', handleCloseDrawer);
-      window.removeEventListener('dente:open-agent-cockpit', handleOpenCopilot);
-      window.removeEventListener('dente:toggle-chairside-hud', handleToggleHud);
-      window.removeEventListener('dente:open-chairside-hud', handleOpenHud);
-      window.removeEventListener('dente:close-chairside-hud', handleCloseHud);
-      window.removeEventListener('dente:open-voice-dictation', handleOpenVoiceModal);
-      window.removeEventListener('dente:close-voice-dictation', handleCloseVoiceModal);
-      window.removeEventListener('dente:toggle-voice-dictation', handleToggleVoiceModal);
-      window.removeEventListener('dente:open-treatment-plan-copilot', handleOpenTreatmentPlan);
-      window.removeEventListener('dente:close-treatment-plan-copilot', handleCloseTreatmentPlan);
-      window.removeEventListener('dente:open-protocols-catalog', handleOpenCatalog);
+      unsubClinicEv_0();
+      unsubClinicEv_open();
+      unsubClinicEv_1();
+      unsubClinicEv_3();
+      unsubClinicEv_4();
+      unsubClinicEv_5();
+      unsubClinicEv_6();
+      unsubClinicEv_7();
+      unsubClinicEv_8();
+      unsubClinicEv_9();
+      unsubClinicEv_10();
+      unsubClinicEv_catalog();
       window.removeEventListener('keydown', handleKeyDown);
       delete window.__denteCopilot;
     };

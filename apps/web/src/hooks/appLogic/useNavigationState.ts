@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { Dashboard, StaffRole } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { useNavigationRouter } from "../domains/useNavigationRouter";
 import type { AppView } from "../../utils/routeUtils";
 import type { NavigationStateSlice } from "./types";
@@ -18,7 +20,16 @@ export function useNavigationState(props?: UseNavigationStateProps): NavigationS
 		setSettingsTab,
 		selectedWorkspaceRole,
 		setSelectedWorkspaceRole,
-	} = useAppStore();
+	} = useAppStore(
+		useShallow((s) => ({
+			currentView: s.currentView,
+			setCurrentView: s.setCurrentView,
+			settingsTab: s.settingsTab,
+			setSettingsTab: s.setSettingsTab,
+			selectedWorkspaceRole: s.selectedWorkspaceRole,
+			setSelectedWorkspaceRole: s.setSelectedWorkspaceRole,
+		})),
+	);
 
 	const currentView = requestedWorkspaceView as AppView;
 
@@ -124,18 +135,27 @@ export function useNavigationState(props?: UseNavigationStateProps): NavigationS
 	const showDoctorVisitShortcut =
 		selectedWorkspaceRole === "doctor" && currentView !== "visit";
 
-	const [isDoctorShiftCockpitOpen, setIsDoctorShiftCockpitOpen] = useState(false);
+	const isDoctorShiftCockpitOpen = useModalOrchestratorStore(
+		(s) => s.active?.kind === "doctor_mobile_shift",
+	);
 
 	const openDoctorShiftCockpit = useCallback(() => {
-		setIsDoctorShiftCockpitOpen(true);
+		useModalOrchestratorStore.getState().open({ kind: "doctor_mobile_shift" });
 	}, []);
 
 	const closeDoctorShiftCockpit = useCallback(() => {
-		setIsDoctorShiftCockpitOpen(false);
+		if (useModalOrchestratorStore.getState().active?.kind === "doctor_mobile_shift") {
+			useModalOrchestratorStore.getState().close();
+		}
 	}, []);
 
 	const toggleDoctorShiftCockpit = useCallback(() => {
-		setIsDoctorShiftCockpitOpen((prev) => !prev);
+		const store = useModalOrchestratorStore.getState();
+		if (store.active?.kind === "doctor_mobile_shift") {
+			store.close();
+		} else {
+			store.open({ kind: "doctor_mobile_shift" });
+		}
 	}, []);
 
 	return {

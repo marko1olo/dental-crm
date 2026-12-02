@@ -8,6 +8,7 @@ import {
 	resolveTelephonyWsUrl,
 	useTelephonyStore,
 } from "../store/telephonyStore";
+import { onClinicEvent } from "../lib/clinicEventBus";
 
 /**
  * useTelephonyRealtime: Connects the application to `/api/ws/telephony`
@@ -95,13 +96,12 @@ export function useTelephonyRealtime() {
 		if (process.env.NODE_ENV === "production" && !isDemoShowcaseMode()) {
 			return;
 		}
-		const handleMock = (e: Event) => {
+		return onClinicEvent("telephony:mock-incoming", (detail) => {
 			if (process.env.NODE_ENV === "production" && !isDemoShowcaseMode()) return;
-			const custom = e as CustomEvent<IncomingCallPayload>;
-			if (custom.detail) triggerIncomingCall(custom.detail);
-		};
-		window.addEventListener("dente:telephony-mock-incoming", handleMock);
-		return () => window.removeEventListener("dente:telephony-mock-incoming", handleMock);
+			if (detail && typeof detail === "object" && "phone" in detail) {
+				triggerIncomingCall(detail as IncomingCallPayload);
+			}
+		});
 	}, [triggerIncomingCall]);
 
 	return { isConnected };

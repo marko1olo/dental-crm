@@ -5,6 +5,7 @@ import {
 	type LastVisitSoapSnapshot,
 	getUnfinishedEndoSnapshot,
 } from "../../../lib/clinicalProtocols";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface EmkSoapVisitNoteLike extends Partial<VisitNoteForm> {
 	readonly treatmentDescription?: string;
@@ -63,11 +64,7 @@ export const EmkSoapVisibilityTracker: React.FC<
 		if (onContinueEndoStage) {
 			onContinueEndoStage(effectiveSnapshot);
 		} else {
-			window.dispatchEvent(
-				new CustomEvent("dente-continue-endo-stage", {
-					detail: { snapshot: effectiveSnapshot },
-				}),
-			);
+			emitClinicEvent("endo:continue-stage", { snapshot: effectiveSnapshot });
 		}
 	};
 

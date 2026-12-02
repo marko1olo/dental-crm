@@ -25,6 +25,7 @@ import type {
 	VisitDashboardEntity,
 } from "../VisitViewProps";
 import type { Dashboard } from "@dental/shared";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface LabSectionPatient {
 	readonly id?: string | null | undefined;
@@ -188,15 +189,11 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 				useVisitStore.getState().setToothState(toothStr, "Planned_Crown");
 
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-quick-tooth-apply", {
-							detail: {
+					emitClinicEvent("odontogram:quick-tooth-apply", {
 								toothNumber: tooth,
 								state: "Planned_Crown",
 								patientId: activePatient?.id || undefined,
-							},
-						}),
-					);
+							});
 				}
 
 				const serviceTitle = `Восстановление зуба коронкой (${order.constructionType || "ортопедия"}, ${order.material || "ZrO2"}, зуб ${toothStr})`;
@@ -215,9 +212,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 				});
 
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-add-billing-item", {
-							detail: {
+					emitClinicEvent("billing:add-item", {
 								item: {
 									code804n: "A16.07.004",
 									title: serviceTitle,
@@ -230,9 +225,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 									labCostKopecks: toothLabCostKopecks,
 									labOrderId: order.id,
 								},
-							},
-						}),
-					);
+							});
 				}
 			}
 
@@ -282,9 +275,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 				});
 
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-add-billing-item", {
-							detail: {
+					emitClinicEvent("billing:add-item", {
 								item: {
 									code804n: "A02.07.010",
 									title: impressionTitle,
@@ -293,9 +284,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 									unitPriceRub: impressionPriceRub,
 									discountRub: 0,
 								},
-							},
-						}),
-					);
+							});
 				}
 
 				appendToEMKField(
@@ -311,9 +300,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 			const targetStageIdentifier = order.stageId || effectiveStageId;
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente-treatment-plan-stage-status", {
-						detail: {
+				emitClinicEvent("treatment-plan:stage-status", {
 							treatmentPlanId: targetPlanId,
 							planId: targetPlanId,
 							stageNumber: targetStageNum,
@@ -324,20 +311,14 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 							orderId: order.id,
 							orderNumber: order.orderNumber,
 							timestamp: new Date().toISOString(),
-						},
-					}),
-				);
+						});
 
 				if (targetPlanId) {
-					window.dispatchEvent(
-						new CustomEvent("dente-treatment-plans-reload", {
-							detail: {
+					emitClinicEvent("treatment-plan:reload", {
 								patientId: activePatient?.id,
 								planId: targetPlanId,
 								status: "in_lab",
-							},
-						}),
-					);
+							});
 				}
 			}
 

@@ -15,6 +15,7 @@ import {
 	formatWhatsAppUrl,
 } from "@dental/shared";
 import type { CallStatus, SpeechTranscriptUtterance } from "../../store/telephonyTypes";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export { normalizePhoneRu, formatPhoneRu, maskPhoneRu, formatWhatsAppUrl };
 
@@ -137,7 +138,7 @@ export function playSafeWebAudioTone(_frequency = 520, _durationMs = 250): void 
  */
 export function triggerOpenPatientCard(patientId: string): void {
 	if (typeof window === "undefined") return;
-	window.dispatchEvent(new CustomEvent("dente:open-patient-card", { detail: { patientId } }));
+	useModalOrchestratorStore.getState().openStudio({ kind: "patient_card" });
 	if (patientId) {
 		window.location.hash = `#patient-card?id=${encodeURIComponent(patientId)}`;
 	}
@@ -145,18 +146,14 @@ export function triggerOpenPatientCard(patientId: string): void {
 
 export function triggerBookAppointment(patientId?: string, phone?: string, patientName?: string): void {
 	if (typeof window === "undefined") return;
-	window.dispatchEvent(
-		new CustomEvent("dente:open-booking", {
-			detail: { patientId, phone, patientName },
-		}),
-	);
+	useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
 	const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : "";
 	window.location.hash = `#schedule${query}`;
 }
 
 export function triggerCreatePatient(phone?: string): void {
 	if (typeof window === "undefined") return;
-	window.dispatchEvent(new CustomEvent("dente:create-patient", { detail: { phone } }));
+	useModalOrchestratorStore.getState().openStudio({ kind: "patient_card", mode: "create" });
 	const query = phone ? `?phone=${encodeURIComponent(phone)}` : "";
 	window.location.hash = `#new-patient${query}`;
 }

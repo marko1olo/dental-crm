@@ -8,6 +8,7 @@ import {
 	denteClinicalReadHeaders,
 } from '../../../lib/denteRequestHeaders';
 import { clientLogger } from '../../../services/logging/clientLogger';
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UsePhotoProtocolUploadProps {
 	patientId?: string | undefined;
@@ -243,9 +244,7 @@ export function usePhotoProtocolUpload(
 				savedAt: new Date().toISOString(),
 				persistedInDb,
 			}));
-			window.dispatchEvent(new CustomEvent('dente-photo-protocol-saved', {
-				detail: { patientId, visitId, slots: sanitizedSlots, presetId: activePreset.id, persistedInDb },
-			}));
+			emitClinicEvent("photo-protocol:saved", { patientId, visitId, slots: sanitizedSlots, presetId: activePreset.id, persistedInDb });
 		} catch (e) {
 			clientLogger.warn('Failed to persist photo protocol to localStorage', e, { module: 'usePhotoProtocolUpload' });
 		}

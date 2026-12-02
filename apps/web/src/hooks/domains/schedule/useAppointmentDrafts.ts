@@ -15,6 +15,7 @@ import {
 } from "../../../AppHelpers";
 import type { ScheduleStore } from "../../../store/scheduleStore";
 import { useWorkspaceProfileStore } from "../../useWorkspaceProfile";
+import { useShallow } from "zustand/react/shallow";
 
 export interface UseAppointmentDraftsProps {
 	dashboard: Dashboard | null | undefined;
@@ -45,7 +46,7 @@ export function useAppointmentDrafts({
 	newAppointmentDraftUserEditedRef,
 	scheduleStore,
 }: UseAppointmentDraftsProps) {
-	const workspaceProfile = useWorkspaceProfileStore();
+	const workspaceProfile = useWorkspaceProfileStore(useShallow((s) => s));
 	const {
 		scheduleDefaultDoctorUserId,
 		setScheduleDefaultDoctorUserId,

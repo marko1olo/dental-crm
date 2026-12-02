@@ -20,6 +20,7 @@ import type {
 	VisitNoteFormExtended,
 	VisitPatientEntity,
 } from "./types";
+import { useAppStore } from "../../../store/appStore";
 
 export interface VisitTabContentProps {
 	visitSubViewTab: string;
@@ -121,14 +122,7 @@ export function VisitTabContent({
 								type="button"
 								onClick={() => {
 									if (typeof window !== "undefined") {
-										window.dispatchEvent(
-											new CustomEvent("dente-open-treatment-plan-presenter", {
-												detail: {
-													patientId: activePatient?.id,
-													planId: loadedTreatmentPlan?.id,
-												},
-											}),
-										);
+										(useAppStore.getState().setCurrentView("pipeline"), (window.location.hash = "treatment-plans"));
 									}
 									setIsPresenterModalOpen(true);
 								}}

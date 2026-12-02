@@ -17,6 +17,7 @@ import { submitExpressLabOrder } from "../lab/expressLabOrderHelper";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { showToast } from "../GlobalToast";
 import { generateSoapFromOdontogramStates } from "../../lib/clinicalProtocols";
+import { emitClinicEvent, onClinicEvent } from "../../lib/clinicEventBus";
 
 export interface QuickActionDoctor {
 	id?: string | null | undefined;
@@ -51,18 +52,16 @@ export function useOdontogramQuickActions({
 	updateToothState,
 }: UseOdontogramQuickActionsProps) {
 	useEffect(() => {
-		const handleQuickApply = (e: Event) => {
-			const detail = (e as CustomEvent).detail as
-				| { toothNumber?: number; state?: ToothState; surfaces?: string[]; patientId?: string }
-				| undefined;
-			if (!detail?.toothNumber || !detail.state) return;
-			if (detail.patientId && patientId && detail.patientId !== patientId) return;
-			void updateToothState([detail.toothNumber], detail.state, detail.surfaces);
-		};
-		window.addEventListener("dente-quick-tooth-apply", handleQuickApply);
-		return () => {
-			window.removeEventListener("dente-quick-tooth-apply", handleQuickApply);
-		};
+		return onClinicEvent("odontogram:quick-tooth-apply", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const toothNumber = "toothNumber" in rawDetail && typeof rawDetail.toothNumber === "number" ? rawDetail.toothNumber : undefined;
+			const state = "state" in rawDetail && typeof rawDetail.state === "string" ? (rawDetail.state as ToothState) : undefined;
+			const surfaces = "surfaces" in rawDetail && Array.isArray(rawDetail.surfaces) ? (rawDetail.surfaces as string[]) : undefined;
+			const detailPatientId = "patientId" in rawDetail && typeof rawDetail.patientId === "string" ? rawDetail.patientId : undefined;
+			if (!toothNumber || !state) return;
+			if (detailPatientId && patientId && detailPatientId !== patientId) return;
+			void updateToothState([toothNumber], state, surfaces);
+		});
 	}, [updateToothState, patientId]);
 
 	const handleMarkAllHealthy = useCallback(() => {
@@ -166,15 +165,11 @@ export function useOdontogramQuickActions({
 			});
 		}
 
-		window.dispatchEvent(
-			new CustomEvent("dente-apply-soap-protocol", {
-				detail: {
+		emitClinicEvent("soap:apply-protocol", {
 					soap,
 					mode: "smart_append",
 					immediate: true,
-				},
-			}),
-		);
+				});
 
 		SoundFeedbackService.getInstance().playActionSuccess();
 		showToast("Клинический статус зубной формулы внесен в дневник приёма", "success", 4000);

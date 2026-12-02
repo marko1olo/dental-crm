@@ -11,6 +11,7 @@ import { RvgSensorVectorVisualizer } from "./viewport/RvgSensorVectorVisualizer"
 import { CbctStudyActiveCard } from "./viewport/CbctStudyActiveCard";
 import type { ImagingViewportProps } from "./viewport/types";
 import type { ImagingViewerState } from "./types";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export { RvgSensorVectorVisualizer };
 export type { RvgSensorVectorVisualizerProps } from "./viewport/RvgSensorVectorVisualizer";
@@ -44,7 +45,7 @@ export function ImagingViewport({
 					showToast(msg, "error");
 				}
 			}
-			window.dispatchEvent(new CustomEvent("dente-radiology-file-dropped", { detail: { file, toothCode: selectedImagingStudy?.toothCode } }));
+			emitClinicEvent("radiology:file-dropped", { file, toothCode: selectedImagingStudy?.toothCode });
 		}
 	};
 

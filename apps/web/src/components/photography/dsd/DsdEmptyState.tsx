@@ -1,5 +1,6 @@
 import React from 'react';
 import { Camera, Upload } from 'lucide-react';
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 interface DsdEmptyStateProps {
 	onUploadClick: () => void;
@@ -14,9 +15,7 @@ export const DsdEmptyState: React.FC<DsdEmptyStateProps> = ({
 		if (onOpenQrClick) {
 			onOpenQrClick();
 		} else if (typeof window !== 'undefined') {
-			window.dispatchEvent(
-				new CustomEvent('dente:open-photo-qr', { detail: { qrOnly: true } }),
-			);
+			useModalOrchestratorStore.getState().openStudio({ kind: "photo_protocol", mode: "qr" });
 		}
 	};
 

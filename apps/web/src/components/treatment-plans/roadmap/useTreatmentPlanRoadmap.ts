@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo } from "react";
 import { calculatePlanTaxDeductionBreakdown } from "@dental/shared";
 import type { TreatmentPlanRoadmapProps, RoadmapStageData } from "./types.js";
 import { buildCanonicalRoadmapStages } from "./buildCanonicalRoadmapStages.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 
 export function useTreatmentPlanRoadmap(props: TreatmentPlanRoadmapProps) {
 	const {
@@ -39,17 +40,16 @@ export function useTreatmentPlanRoadmap(props: TreatmentPlanRoadmapProps) {
 	const [paidStageNumbers, setPaidStageNumbers] = useState<Set<number>>(new Set());
 
 	useEffect(() => {
-		const handleEvent = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			if (detail?.stageNumber) {
+		const handleEvent = (detail: unknown) => {
+			if (detail && typeof detail === "object" && "stageNumber" in detail && detail.stageNumber) {
 				setPaidStageNumbers((prev) => new Set(prev).add(Number(detail.stageNumber)));
 			}
 		};
-		window.addEventListener("dente-treatment-plans-reload", handleEvent);
-		window.addEventListener("dente-payment-completed", handleEvent);
+		const unsubReload = onClinicEvent("treatment-plan:reload", handleEvent);
+		const unsubPaid = onClinicEvent("payment:completed", handleEvent);
 		return () => {
-			window.removeEventListener("dente-treatment-plans-reload", handleEvent);
-			window.removeEventListener("dente-payment-completed", handleEvent);
+			unsubReload();
+			unsubPaid();
 		};
 	}, []);
 

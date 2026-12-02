@@ -17,6 +17,7 @@ import {
 	type CanonicalDiagnosisBundle,
 	type Cashier54FzBundleExport,
 } from "@dental/shared";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface DiagnosisPackageCatalogItem {
 	id?: string | null | undefined;
@@ -136,7 +137,7 @@ export function useDiagnosisPackage(
 			})),
 		};
 		if (onApplyPackageToPlan) onApplyPackageToPlan(lines, invoicePayload);
-		else if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", { detail: invoicePayload }));
+		else if (typeof window !== "undefined") emitClinicEvent("billing:add-services-to-invoice", invoicePayload);
 		const toothMsg = selectedTooth ? ` для зуба ${selectedTooth}` : "";
 		showToast(`Пакет «${activeBundle.title}»${toothMsg} (${countLabel(activeItems.length, "услуга", "услуги", "услуг")} на ${money(customized.totalRub)}) внесен в карту и счёт`, "success", 3500);
 	};

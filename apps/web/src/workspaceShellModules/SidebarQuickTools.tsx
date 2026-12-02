@@ -1,5 +1,7 @@
 import { ClipboardCheck, PhoneCall } from "lucide-react";
 import React from "react";
+import { emitClinicEvent } from "../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 
 export interface SidebarQuickToolsProps {
 	readonly collapsed?: boolean;
@@ -13,11 +15,11 @@ export function SidebarQuickTools({
 	recallsCount = 0,
 }: SidebarQuickToolsProps) {
 	const handleOpenTasks = () => {
-		window.dispatchEvent(new CustomEvent("dente:open-clinical-tasks"));
+		useModalOrchestratorStore.getState().open({ kind: "clinical_tasks" });
 	};
 
 	const handleOpenRecalls = () => {
-		window.dispatchEvent(new CustomEvent("dente:open-recalls-hub"));
+		emitClinicEvent("patient:open-recalls-hub");
 	};
 
 	const navSlotClass = collapsed

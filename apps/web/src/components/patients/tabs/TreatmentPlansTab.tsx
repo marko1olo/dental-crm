@@ -45,6 +45,7 @@ import {
 import { TreatmentPlansDoctorDiscountModal } from "./treatmentPlans/TreatmentPlansDoctorDiscountModal";
 import { TreatmentPlansSavedListSelector } from "./treatmentPlans/TreatmentPlansSavedListSelector";
 import { useTreatmentPlansHydration } from "./treatmentPlans/useTreatmentPlansHydration";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 // Re-export constants and types for complete backward compatibility
 export {
@@ -145,17 +146,12 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 				} else if (typeof window !== "undefined") {
 					const targetId = planId ?? activePlan?.id;
 					const targetTier = tier ?? selectedTier;
-					window.dispatchEvent(
-						new CustomEvent("dente:open-treatment-plan", {
-							bubbles: true,
-							detail: {
+					emitClinicEvent("desktop:open-treatment-plan", {
 								planId: targetId,
 								patientId: effectivePatientId,
 								patientName: patient?.fullName,
 								tier: targetTier,
-							},
-						}),
-					);
+							});
 				}
 			},
 			[onOpenPlanPresenter, activePlan?.id, selectedTier, effectivePatientId, patient?.fullName],

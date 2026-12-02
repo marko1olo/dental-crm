@@ -1,5 +1,6 @@
 import React from "react";
 import { formatCompletedServiceLine } from "../completedServicesPlan";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface ExternalListenerParams {
 	readonly planText: string;
@@ -13,9 +14,16 @@ export function useCompletedServicesExternalListener({
 	updateVisitNoteField,
 }: ExternalListenerParams): void {
 	React.useEffect(() => {
-		const handleExternal = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			if (!detail || !updateVisitNoteField) return;
+		return onClinicEvent("billing:add-services-to-invoice", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object" || !updateVisitNoteField) return;
+			const detail = rawDetail as {
+				source?: unknown;
+				services?: unknown;
+				items?: unknown;
+				service?: unknown;
+				toothCode?: unknown;
+				toothNumber?: unknown;
+			};
 			const s = detail.source;
 			if (
 				s === "chairside_express" ||
@@ -37,15 +45,28 @@ export function useCompletedServicesExternalListener({
 			if (rawList.length === 0) return;
 
 			const newLines: string[] = [];
-			for (const item of rawList) {
+			for (const rawItem of rawList) {
+				if (!rawItem || typeof rawItem !== "object") continue;
+				const item = rawItem as {
+					toothCode?: unknown;
+					toothNumber?: unknown;
+					code804n?: unknown;
+					code?: unknown;
+					title?: unknown;
+					name?: unknown;
+					nameRu?: unknown;
+					priceRub?: unknown;
+					unitPriceRub?: unknown;
+					price?: unknown;
+				};
 				const tooth =
 					item.toothCode ??
 					item.toothNumber ??
 					detail.toothCode ??
 					detail.toothNumber;
 				const formatted = formatCompletedServiceLine({
-					code804n: item.code804n || item.code || "A16.07.001",
-					title: item.title || item.name || item.nameRu || "Стоматологическая услуга",
+					code804n: String(item.code804n || item.code || "A16.07.001"),
+					title: String(item.title || item.name || item.nameRu || "Стоматологическая услуга"),
 					priceRub: Number(item.priceRub ?? item.unitPriceRub ?? item.price ?? 0),
 					toothCode: tooth ? String(tooth) : null,
 				});
@@ -58,11 +79,6 @@ export function useCompletedServicesExternalListener({
 				const updated = base ? `${base}\n${newLines.join("\n")}` : newLines.join("\n");
 				updateVisitNoteField("treatmentPlan", updated);
 			}
-		};
-
-		window.addEventListener("dente-add-services-to-invoice", handleExternal);
-		return () => {
-			window.removeEventListener("dente-add-services-to-invoice", handleExternal);
-		};
+		});
 	}, [planText, planLines, updateVisitNoteField]);
 }

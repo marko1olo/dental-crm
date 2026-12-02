@@ -7,6 +7,7 @@
 import React, { useState } from "react";
 import { ArrowRight, CheckCircle2, Clock, FileSignature, Gauge, Layers, ShieldCheck } from "lucide-react";
 import { generateSystemSurgeryLot } from "../../surgery/surgeryCatalogData";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface CopilotSurgeryPassportData {
 	toothNumber: number | string;
@@ -69,8 +70,8 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 				osteointegrationMonths: osteoMonths,
 				idempotencyKey,
 			};
-			window.dispatchEvent(new CustomEvent("dente:open-surgery-hub", { detail: detailPayload }));
-			window.dispatchEvent(new CustomEvent("dente:open-surgery", { detail: detailPayload }));
+			useModalOrchestratorStore.getState().openStudio({ kind: "surgery" });
+			useModalOrchestratorStore.getState().openStudio({ kind: "surgery", scenario: "implant" });
 		}
 	};
 
@@ -114,7 +115,7 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 				<div>
 					<span className="text-[10px] text-[var(--muted)] block">Имплант</span>
 					<span className="font-semibold text-[var(--ink)]">
-						{data.implantSystem || "Nobel / Straumann"} {data.implantSize || "4.0x10 мм"}
+						{data.implantSystem || "Система имплантации"} {data.implantSize || "4.0×10 мм"}
 					</span>
 				</div>
 				<div>
@@ -134,13 +135,13 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 
 			<div className="pt-2.5 flex items-center justify-between gap-2">
 				<div className="text-[10px] text-[var(--muted)] flex items-center gap-1">
-					<ShieldCheck size={11} className="text-[var(--teal,#0d9488)]" />
-					<span>Списание со склада в фоне (Soft Stock)</span>
+					<ShieldCheck size={11} className="text-[var(--primary)]" />
+					<span>Списание материалов со склада</span>
 				</div>
 				<button
 					type="button"
 					onClick={handleApply}
-					className="h-8 px-3 rounded-lg bg-[var(--teal,#0d9488)] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:opacity-95 cursor-pointer"
+					className="h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
 					data-testid="copilot-apply-surgery-primary-btn"
 				>
 					<span>{applied ? "Открыть протокол" : "Внести в протокол"}</span>

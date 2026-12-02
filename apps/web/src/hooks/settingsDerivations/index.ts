@@ -6,10 +6,11 @@ import { deriveMigrationSettings } from "./migrationDerivations";
 import { deriveScheduleSettings } from "./scheduleDerivations";
 import { deriveStaffSettings } from "./staffDerivations";
 import { deriveTelegramSettings } from "./telegramDerivations";
+import { useShallow } from "zustand/react/shallow";
 
 export function useSettingsDerivations() {
 	const appLogic = useAppLogicContext();
-	const settingsStore = useSettingsStore();
+	const settingsStore = useSettingsStore(useShallow((s) => s));
 
 	const {
 		activeWorkspaceProfile,

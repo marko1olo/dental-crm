@@ -10,6 +10,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface SaveOrthoProtocolOptions {
 	readonly protocol: OrthoProtocolState;
@@ -191,28 +192,16 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 		}
 
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:emr-entry-added", {
-					detail: {
+			emitClinicEvent("emk:entry-added", {
 						patientId,
 						visitId,
 						type: "orthodontic_protocol",
 						text: soapSummary,
 						savedAt: new Date().toISOString(),
-					},
-				}),
-			);
-			window.dispatchEvent(
-				new CustomEvent("dente:patient-updated", {
-					detail: { patientId },
-				}),
-			);
+					});
+			emitClinicEvent("patient:updated", { patientId });
 			if (visitId) {
-				window.dispatchEvent(
-					new CustomEvent("dente:visit-updated", {
-						detail: { visitId, patientId },
-					}),
-				);
+				emitClinicEvent("visit:updated", { visitId, patientId });
 			}
 		}
 		showToast("✓ Активация этапа успешно зафиксирована в ЭМК", "success");

@@ -18,6 +18,7 @@ import { buildSettingsProps } from "../../components/settings/settingsPropsBuild
 import { type SettingsRoleMode, type SettingsViewProps, type SettingsTabItem, type SettingsViewLogicBag } from "./types.js";
 import { SettingsDesktopLayout } from "./SettingsDesktopLayout.js";
 import { buildSettingsViewLogicBag, useSettingsRoleModeSync, selectSettingsTabHelper, handleSettingsTabKeyboardNav } from "./useSettingsViewLogic.js";
+import { useShallow } from "zustand/react/shallow";
 
 export function SettingsView({ activeStaffUser }: SettingsViewProps) {
 	const appLogic = useAppLogicContext();
@@ -26,7 +27,7 @@ export function SettingsView({ activeStaffUser }: SettingsViewProps) {
 	const setSettingsTab = appLogic.setSettingsTab;
 	const settingsTab = appLogic.settingsTab;
 	const rawSettingsTabs = appLogic.settingsTabs;
-	const settingsStore = useSettingsStore();
+	const settingsStore = useSettingsStore(useShallow((s) => s));
 	const derivations = useSettingsDerivations();
 	const logic = buildSettingsViewLogicBag(appLogic);
 	const settingsProps = buildSettingsProps(logic, settingsStore, derivations, activeStaffUser);

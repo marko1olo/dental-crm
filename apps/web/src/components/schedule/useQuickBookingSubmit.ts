@@ -11,6 +11,7 @@ import type { UseQuickBookingSubmitParams } from "./QuickBookingDrawerTypes";
 import { executeCopyConfirmationFlow } from "./quickBookingConfirmationText";
 import { resolveOrAutoCreateSubmitPatient } from "./quickBookingInlinePatient";
 import { buildQuickBookingPayload, handleBookingError } from "./quickBookingSubmitPayload";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
   const {
@@ -140,7 +141,7 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
           } as Appointment);
         if (typeof onAppointmentCreated === "function") onAppointmentCreated(createdAppt);
         if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("dente-stage-appointment-booked", { detail: { appointmentId: result?.appointment?.id || createdAppt?.id || null, startsAt: startsAtIso } }));
+          emitClinicEvent("schedule:stage-appointment-booked", { appointmentId: result?.appointment?.id || createdAppt?.id || null, startsAt: startsAtIso });
         }
       }
 

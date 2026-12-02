@@ -20,6 +20,7 @@ import {
 	updateMediaSyncStatus,
 	MEDIA_ITEMS_STORE,
 } from "./offlineMediaVault";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface MediaQueueDrainOptions {
 	organizationId?: string | undefined;
@@ -80,7 +81,8 @@ export async function getPendingMediaItems(
 		}
 
 		return filtered.sort((a, b) => a.capturedAtMs - b.capturedAtMs);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[MediaSyncQueue] Failed to read pending media items from local offline storage:", err);
 		// Fallback для in-memory / тестовой среды
 		return [];
 	}
@@ -154,11 +156,10 @@ export async function uploadSingleMediaItem(
 		formData.append("photoType", item.photoType);
 		if (item.organizationId) formData.append("organizationId", item.organizationId);
 
-		const headers = denteClinicalMutationHeaders({
+		const { "Content-Type": _omittedContentType, ...headers } = denteClinicalMutationHeaders({
 			"Idempotency-Key": generateUuidV7(),
 			"x-dente-media-sync": "1",
 		});
-		delete (headers as Record<string, string>)["Content-Type"];
 
 		const response = await fetchFn(uploadUrl, {
 			method: "POST",
@@ -167,32 +168,38 @@ export async function uploadSingleMediaItem(
 		});
 
 		if (!response.ok) {
-			const errorText = await response.text().catch(() => "");
+			let errorText = "";
+			try {
+				errorText = await response.text();
+			} catch (readErr: unknown) {
+				logger.warn("[MediaSyncQueue] Failed to read error response text:", readErr);
+			}
 			throw new Error(`HTTP ${response.status}: ${errorText || response.statusText}`);
 		}
 
-		let rawJson:
-			| { data?: { url?: string; remoteUrl?: string }; url?: string; remoteUrl?: string }
-			| null = null;
+		let rawJson: unknown = null;
 		try {
-			rawJson = (await response.json()) as typeof rawJson;
+			rawJson = await response.json();
 		} catch (parseErr: unknown) {
 			logger.warn("[MediaSyncQueue] Failed to parse media upload JSON response:", parseErr);
 		}
-		const data =
-			rawJson && typeof rawJson === "object" && "data" in rawJson && rawJson.data
-				? rawJson.data
-				: rawJson;
-		const remoteUrl = data?.remoteUrl || data?.url || `/media/patients/${item.patientId}/${item.fileName}`;
+		const rootObj = typeof rawJson === "object" && rawJson !== null ? rawJson : null;
+		const nestedData =
+			rootObj && "data" in rootObj && typeof rootObj.data === "object" && rootObj.data !== null
+				? rootObj.data
+				: rootObj;
+		const remoteUrlRaw =
+			nestedData && "remoteUrl" in nestedData && typeof nestedData.remoteUrl === "string"
+				? nestedData.remoteUrl
+				: nestedData && "url" in nestedData && typeof nestedData.url === "string"
+					? nestedData.url
+					: "";
+		const remoteUrl = remoteUrlRaw || `/media/patients/${item.patientId}/${item.fileName}`;
 
 		await updateMediaSyncStatus(mediaId, "synced", { remoteUrl });
 
 		if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-			window.dispatchEvent(
-				new CustomEvent("dente:media-synced", {
-					detail: { mediaId, patientId: item.patientId, toothNumber: item.toothNumber, remoteUrl },
-				}),
-			);
+			emitClinicEvent("desktop:media-synced", { mediaId, patientId: item.patientId, toothNumber: item.toothNumber, remoteUrl });
 		}
 
 		return { success: true, remoteUrl };

@@ -10,6 +10,7 @@
 import { parseGs1DataMatrix } from "../mobile/gs1Scanner";
 import { triggerHaptic } from "../mobile/hapticsAndAudio";
 import type { UsbHidScanEvent, UsbHidScannerOptions } from "./types";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 /**
  * Validates whether a stream of recorded keystrokes represents a high-speed hardware scanner burst.
@@ -87,9 +88,7 @@ export function createUsbHidScannerDetector(options: UsbHidScannerOptions = {}) 
 
 				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 					try {
-						window.dispatchEvent(
-							new CustomEvent("dente:usb-barcode-scanned", {
-								detail: {
+						emitClinicEvent("desktop:usb-barcode-scanned", {
 									code: rawCode,
 									rawCode,
 									format: parsedGs1.isValidMdlp || Boolean(parsedGs1.gtin) ? "gs1_datamatrix" : "code128",
@@ -97,20 +96,14 @@ export function createUsbHidScannerDetector(options: UsbHidScannerOptions = {}) 
 									timestamp,
 									durationMs,
 									source: "usb_hid_scanner",
-								},
-							}),
-						);
-						window.dispatchEvent(
-							new CustomEvent("dente:barcode-scanned", {
-								detail: {
+								});
+						emitClinicEvent("desktop:barcode-scanned", {
 									code: rawCode,
 									rawCode,
 									format: parsedGs1.isValidMdlp || Boolean(parsedGs1.gtin) ? "gs1_datamatrix" : "code128",
 									parsedGs1,
 									source: "usb_hid_scanner",
-								},
-							}),
-						);
+								});
 					} catch {
 						// Ignore event dispatch failure in non-browser envs
 					}

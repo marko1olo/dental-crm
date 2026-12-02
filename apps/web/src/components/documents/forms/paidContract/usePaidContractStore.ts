@@ -4,6 +4,7 @@ import { useDocumentStore } from "../../../../store/documentStore";
 import { parseRublesToKopecks, createDefaultPaidContract, generatePaidContractNumber, generatePaidContractText, printPaidContract736 } from "../../paidContractEngine";
 import { type PaidContractRequiredFieldsReview, paidContractRequiredFieldsReview } from "../../paidContractRequiredFields";
 import { showToast } from "../../../GlobalToast";
+import { useShallow } from "zustand/react/shallow";
 
 export function usePaidContractStore(props: {
 	documentPatientFullName?: string | null | undefined;
@@ -19,7 +20,7 @@ export function usePaidContractStore(props: {
 	activeDoctorFullName?: string | null | undefined;
 	totalRubValue?: number | undefined;
 }) {
-	const store = useDocumentStore();
+	const store = useDocumentStore(useShallow((s) => s));
 	const totalRubVal = props.totalRubValue ?? 0;
 
 	const effectiveTotalRub = useMemo(() => {

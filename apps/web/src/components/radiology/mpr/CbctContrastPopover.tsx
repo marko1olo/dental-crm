@@ -4,6 +4,7 @@ import {
 	CLINICAL_RADIOLOGY_PRESETS,
 	type SlabProjectionMode,
 } from "../cbctMprMath";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface CbctContrastPopoverProps {
 	readonly isOpen?: boolean | undefined;
@@ -62,7 +63,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							const url = new URL(window.location.href);
 							url.searchParams.set("cbct", "tuner");
 							window.history.pushState({}, "", url.toString());
-							window.dispatchEvent(new CustomEvent("dente:open-cbct-tuner"));
+							useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
 						}}
 						className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold underline cursor-pointer"
 						title="Открыть интерактивный тюнер КЛКТ (?cbct=tuner)"

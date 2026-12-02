@@ -24,6 +24,7 @@ import { cacheActiveStaffUser, getCachedStaffList } from "../../lib/offlineStora
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { staffRoleLabels } from "../../workspaceUiLabels";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ChairsideStaffMember {
 	readonly id: string;
@@ -244,11 +245,7 @@ export function ChairsideQuickSwitchModal({
 
 			// Диспатч события для мгновенного обновления UI
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente:staff-switched", {
-						detail: result.user || selectedStaff,
-					}),
-				);
+				emitClinicEvent("staff:switched", result.user || selectedStaff);
 			}
 
 			onSuccess?.(result.user || selectedStaff);

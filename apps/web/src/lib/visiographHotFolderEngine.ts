@@ -23,6 +23,7 @@ import {
 import { VisiographPacsWatcherService } from "../services/hardware/visiographPacsWatcher";
 import { isDemoPatientId } from "./demoMode";
 import { logger } from "../utils/logger";
+import { onClinicEvent } from "./clinicEventBus";
 import type {
 	VisiographDetectedScan,
 	HotFolderWatcherConfig,
@@ -30,6 +31,7 @@ import type {
 	SensorFileDroppedDetail,
 	VisiographScanListener,
 } from "./visiographHotFolderTypes";
+import { emitClinicEvent } from "./clinicEventBus";
 
 export * from "./visiographHotFolderTypes";
 
@@ -108,9 +110,9 @@ export class VisiographHotFolderEngine {
 		this.createdObjectUrls.clear();
 	}
 
-	// Event listener references for safe unbinding
-	private handleSimulatedEventBound = (e: Event) => this.handleSimulatedEvent(e);
-	private handleFileDroppedEventBound = (e: Event) => this.handleFileDroppedEvent(e);
+	// Event bus unsubscribers for safe cleanup
+	private unsubSimulatedEvent: (() => void) | null = null;
+	private unsubFileDroppedEvent: (() => void) | null = null;
 
 	public constructor(config?: HotFolderWatcherConfig) {
 		this.config = {
@@ -120,10 +122,17 @@ export class VisiographHotFolderEngine {
 			defaultBrand: config?.defaultBrand ?? "vatech",
 		};
 
-		if (typeof window !== "undefined") {
-			window.addEventListener("dente:hotfolder-scan-simulated", this.handleSimulatedEventBound);
-			window.addEventListener("dente:sensor-file-dropped", this.handleFileDroppedEventBound);
-		}
+		this.unsubSimulatedEvent = onClinicEvent("radiology:hotfolder-scan-simulated", (detail) => {
+			if (detail && typeof detail === "object" && "fileName" in detail && typeof detail.fileName === "string") {
+				this.simulateIncomingScan(detail as HotFolderScanSimulatedDetail);
+			}
+		});
+		this.unsubFileDroppedEvent = onClinicEvent("radiology:sensor-file-dropped", (detail) => {
+			if (detail && typeof detail === "object" && "file" in detail && detail.file instanceof File) {
+				const sensorDetail = detail as SensorFileDroppedDetail;
+				void this.handleDroppedFile(sensorDetail.file, sensorDetail.folderPath, sensorDetail.tooth);
+			}
+		});
 	}
 
 	public static getInstance(config?: HotFolderWatcherConfig): VisiographHotFolderEngine {
@@ -188,17 +197,13 @@ export class VisiographHotFolderEngine {
 		const scanName = targetTooth ? `Рентген RVG: зуб ${targetTooth} (${scan.brandName})` : `Рентген RVG (${scan.brandName})`;
 
 		// Native event intercepted in useVisitDiagnosticsTab.ts
-		window.dispatchEvent(
-			new CustomEvent("dente:attach-photo-to-visit", {
-				detail: {
+		emitClinicEvent("visit:attach-photo", {
 					url: imageUrl,
 					name: scanName,
 					toothNumber: targetTooth,
 					photoType: "xray",
 					studyId: scan.studyId,
-				},
-			}),
-		);
+				});
 
 		this.dismissCurrentScan();
 	}
@@ -214,17 +219,13 @@ export class VisiographHotFolderEngine {
 				: "");
 
 		// Direct event to launch DirectRvgCaptureModal with preloaded image
-		window.dispatchEvent(
-			new CustomEvent("dente:open-direct-rvg", {
-				detail: {
+		emitClinicEvent("radiology:open-rvg", {
 					imageUrl,
 					tooth: targetTooth,
 					brandName: scan.brandName,
 					fileName: scan.fileName,
 					studyId: scan.studyId,
-				},
-			}),
-		);
+				});
 
 		this.dismissCurrentScan();
 	}
@@ -455,9 +456,13 @@ export class VisiographHotFolderEngine {
 			clearTimeout(this.debounceTimer);
 			this.debounceTimer = null;
 		}
-		if (typeof window !== "undefined") {
-			window.removeEventListener("dente:hotfolder-scan-simulated", this.handleSimulatedEventBound);
-			window.removeEventListener("dente:sensor-file-dropped", this.handleFileDroppedEventBound);
+		if (this.unsubSimulatedEvent) {
+			this.unsubSimulatedEvent();
+			this.unsubSimulatedEvent = null;
+		}
+		if (this.unsubFileDroppedEvent) {
+			this.unsubFileDroppedEvent();
+			this.unsubFileDroppedEvent = null;
 		}
 		this.listeners.clear();
 		this.scanQueue = [];

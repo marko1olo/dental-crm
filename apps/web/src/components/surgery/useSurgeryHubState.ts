@@ -28,6 +28,7 @@ import {
 	buildSurgeryDiaryText, buildSurgeryPassportData,
 	type ChairsideSurgerySavedProtocolData, type UseSurgeryHubStateParams,
 } from "./surgeryProtocolHelpers";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export {
 	buildImplantBatchPayload,
@@ -479,12 +480,8 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 			onSaveProtocol?.({ activeScenario, toothFdi, passportData, diaryText, selectedTeeth: teethToProcess });
 			onInsertIntoDiary?.(diaryText);
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:cart-add-items", {
-					detail: { items: teethToProcess.map((t) => ({ code: scenarioConfig.serviceCode, name: `${scenarioConfig.serviceNameRu} (#${t})`, priceRub: liveScenarioEntry?.priceRub ?? scenarioConfig.defaultPriceRub, quantity: 1 })) },
-				}));
-				window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-					detail: { soap: { treatmentDescription: diaryText }, text: diaryText, protocolText: diaryText, mode: "smart_append", tooth: toothFdi, teeth: teethToProcess, scenario: activeScenario },
-				}));
+				emitClinicEvent("cart:add-items", { items: teethToProcess.map((t) => ({ code: scenarioConfig.serviceCode, name: `${scenarioConfig.serviceNameRu} (#${t})`, priceRub: liveScenarioEntry?.priceRub ?? scenarioConfig.defaultPriceRub, quantity: 1 })) });
+				emitClinicEvent("soap:apply-protocol", { soap: { treatmentDescription: diaryText }, text: diaryText, protocolText: diaryText, mode: "smart_append", tooth: toothFdi, teeth: teethToProcess, scenario: activeScenario });
 			}
 			showToast(`✓ Операция «${scenarioConfig.titleRu} #${teethToProcess.join(", #")}» зафиксирована в карте приёма`, "success");
 			handleClose();

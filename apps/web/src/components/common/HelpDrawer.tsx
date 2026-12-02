@@ -58,6 +58,8 @@ import {
 } from "../help";
 import { GuidanceCheatSheet } from "../guidance/GuidanceCheatSheet";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export interface HelpDrawerProps {
 	readonly isOpen: boolean;
@@ -153,7 +155,7 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 		if (onOpenKnowledgeHub) {
 			onOpenKnowledgeHub();
 		} else {
-			window.dispatchEvent(new CustomEvent("dente:open-knowledge-hub"));
+			useModalOrchestratorStore.getState().openStudio({ kind: "knowledge_base" });
 		}
 	};
 
@@ -270,7 +272,7 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 							type="button"
 							onClick={() => {
 								onClose();
-								window.dispatchEvent(new CustomEvent("dente:start-doctor-tour"));
+								emitClinicEvent("ui:start-doctor-tour");
 							}}
 							className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-medium text-[var(--ink)] hover:border-teal-500 hover:text-teal-500 transition-colors cursor-pointer shrink-0"
 							title="Запустить интерактивное обучение с подсветкой кнопок"
@@ -397,7 +399,7 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 							type="button"
 							onClick={() => {
 								onClose();
-								window.dispatchEvent(new CustomEvent("dente:start-doctor-tour"));
+								emitClinicEvent("ui:start-doctor-tour");
 							}}
 							className="text-[var(--teal,#0d9488)] hover:underline font-semibold cursor-pointer inline-flex items-center gap-1"
 						>

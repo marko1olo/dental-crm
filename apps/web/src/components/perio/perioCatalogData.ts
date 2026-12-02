@@ -16,6 +16,7 @@ import { useVisitStore } from "../../store/visitStore";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export {
 	ALL_PERIO_TEETH, calculateClinicalAttachmentLevel, calculatePerioIndices, calculatePsrSextants,
@@ -432,17 +433,15 @@ export function dispatchPresetSideEffects(result: PresetApplyResult, onInsertToP
 		} catch { /* safe */ }
 	}
 	if (typeof window !== "undefined") {
-		window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", { detail: { soap: protocolText, mode: "smart_append" } }));
+		emitClinicEvent("soap:apply-protocol", { soap: protocolText, mode: "smart_append" });
 		if (service) {
 			const priceKopecks = service.priceKopecks || rublesToKopecks(service.price || 0);
-			window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-				detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 					services: [{ code: service.serviceCode || service.code, name: service.name, nameRu: service.name, priceKopecks, amountKopecks: priceKopecks, quantity: 1, category: service.category || "Пародонтология", stageKind: "hygiene", isPrimary: true }],
 					toothNumber: affectedTeethNumbers[0] ?? undefined,
 					teethNumbers: affectedTeethNumbers,
 					stageKind: "hygiene",
-				},
-			}));
+				});
 		}
 		if (result.title.toLowerCase().includes("гигиен")) void deductPeriodontalConsumablesSoftOverdraft("hygiene");
 		else if (result.title.toLowerCase().includes("пародонтит")) void deductPeriodontalConsumablesSoftOverdraft("curettage");

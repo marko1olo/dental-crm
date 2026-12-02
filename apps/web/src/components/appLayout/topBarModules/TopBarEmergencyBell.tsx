@@ -7,6 +7,7 @@ import React from "react";
 import { AlertOctagon } from "lucide-react";
 import { LanCitoEmergencyBanner } from "../../sync/LanCitoEmergencyBanner";
 import type { ActiveCitoAlert } from "../../../hooks/useLanP2P";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface TopBarEmergencyBellProps {
 	activeCitoAlerts?: ActiveCitoAlert[] | undefined;
@@ -24,8 +25,8 @@ export function TopBarEmergencyBell({
 	const handleSos = () => {
 		if (onEmergencyClick) {
 			onEmergencyClick();
-		} else if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:open-emergency-rescue"));
+		} else {
+			useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 		}
 	};
 

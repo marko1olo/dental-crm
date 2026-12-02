@@ -16,6 +16,7 @@ import type {
   MobileChairsideStep,
   MobileChairsideVisitWorkspaceProps,
 } from "./types";
+import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useChairsideVisitWorkspace({
   visitNoteForm = {},
@@ -140,17 +141,17 @@ export function useChairsideVisitWorkspace({
 
   // Listen to external billing items added from catalog, tooth protocol or Copilot HUD
   useEffect(() => {
-    const handleAddBillingEvent = (e: Event) => {
-      const detail = (e as CustomEvent)?.detail;
-      if (!detail) return;
+    return onClinicEvent("billing:add-item", (rawDetail) => {
+      if (!rawDetail || typeof rawDetail !== "object") return;
+      const detail = rawDetail as { items?: unknown; item?: unknown };
 
       const rawItems: unknown[] = Array.isArray(detail.items)
         ? detail.items
-        : Array.isArray(detail)
-          ? detail
+        : Array.isArray(rawDetail)
+          ? rawDetail
           : detail.item
             ? [detail.item]
-            : [detail];
+            : [rawDetail];
 
       const parsedNewItems: MobileChairsideBillingItem[] = [];
 
@@ -238,12 +239,7 @@ export function useChairsideVisitWorkspace({
         }
         return next;
       });
-    };
-
-    window.addEventListener("dente-add-billing-item", handleAddBillingEvent);
-    return () => {
-      window.removeEventListener("dente-add-billing-item", handleAddBillingEvent);
-    };
+    });
   }, []);
 
   // Mandate 8bm: Exact integer kopecks arithmetic without floating point drift
@@ -316,9 +312,7 @@ export function useChairsideVisitWorkspace({
           clientLogger.error("Failed to add stage service to visit store", err, { module: "useChairsideVisitWorkspace" });
         }
 
-        window.dispatchEvent(
-          new CustomEvent("dente-add-billing-item", {
-            detail: {
+        emitClinicEvent("billing:add-item", {
               item: {
                 id: serviceId,
                 code804n,
@@ -331,9 +325,7 @@ export function useChairsideVisitWorkspace({
                 discountRub: 0,
                 toothNumber,
               },
-            },
-          }),
-        );
+            });
       }
 
       if (hasStageError) {
@@ -378,11 +370,7 @@ export function useChairsideVisitWorkspace({
         setToothState(t, "Healthy");
       }
       if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("dente-batch-update-tooth-state", {
-            detail: { state: "Healthy", teeth: allTeeth },
-          }),
-        );
+        emitClinicEvent("odontogram:batch-update-tooth", { state: "Healthy", teeth: allTeeth });
       }
     }
     if (handleApplySomaticNormQuick) {
@@ -526,9 +514,7 @@ export function useChairsideVisitWorkspace({
 
     if (typeof window !== "undefined") {
       try {
-        window.dispatchEvent(
-          new CustomEvent("dente-add-billing-item", {
-            detail: {
+        emitClinicEvent("billing:add-item", {
               item: {
                 id: serviceId,
                 code804n: item.code804n,
@@ -541,9 +527,7 @@ export function useChairsideVisitWorkspace({
                 discountRub: 0,
                 toothNumber: item.toothCode,
               },
-            },
-          }),
-        );
+            });
       } catch (err) {
         clientLogger.error("Failed to dispatch billing event", err, { module: "useChairsideVisitWorkspace" });
       }

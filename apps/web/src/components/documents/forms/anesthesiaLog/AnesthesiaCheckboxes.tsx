@@ -1,5 +1,6 @@
 import React from "react";
 import { useDocumentStore } from "../../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export const AnesthesiaCheckboxes: React.FC = React.memo(
 	function AnesthesiaCheckboxes() {
@@ -7,7 +8,7 @@ export const AnesthesiaCheckboxes: React.FC = React.memo(
 			anesthesiaRisksExplained, setAnesthesiaRisksExplained,
 			anesthesiaAllergyRestrictionsChecked, setAnesthesiaAllergyRestrictionsChecked,
 			anesthesiaConsentConfirmed, setAnesthesiaConsentConfirmed,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ anesthesiaRisksExplained: s.anesthesiaRisksExplained, setAnesthesiaRisksExplained: s.setAnesthesiaRisksExplained, anesthesiaAllergyRestrictionsChecked: s.anesthesiaAllergyRestrictionsChecked, setAnesthesiaAllergyRestrictionsChecked: s.setAnesthesiaAllergyRestrictionsChecked, anesthesiaConsentConfirmed: s.anesthesiaConsentConfirmed, setAnesthesiaConsentConfirmed: s.setAnesthesiaConsentConfirmed })));
 
 		return (
 			<>

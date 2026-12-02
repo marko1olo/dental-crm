@@ -11,6 +11,7 @@ import { resolveClinicalServiceBundlesAgainstCatalog } from "../clinicalServiceB
 import { VisitServiceBillingWidget } from "../VisitServiceBillingWidget";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
 import { showToast } from "../../GlobalToast";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 type LiveCatalogItemLike = ServiceCatalogItem & {
 	code804n?: string;
@@ -105,9 +106,7 @@ export function EmkServicesSection({
 
 		// Мгновенная передача в кассовый счёт визита без блокирующих диалогов (Мандаты 8e, 8n, 8v)
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						services: [
 							{
 								serviceId: srv.id,
@@ -118,9 +117,7 @@ export function EmkServicesSection({
 								toothCode: activeTooth ? String(activeTooth) : undefined,
 							},
 						],
-					},
-				}),
-			);
+					});
 		}
 
 		showToast(`Услуга «${srv.shortLabel}» добавлена в протокол и счёт`, "success", 2000);
@@ -136,9 +133,7 @@ export function EmkServicesSection({
 
 		// Мгновенная передача пакета услуг в кассовый счёт визита (Мандаты 8e, 8n, 8v)
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						services: bundle.services.map((s) => ({
 							serviceId: s.code804n,
 							title: s.title,
@@ -147,9 +142,7 @@ export function EmkServicesSection({
 							code804n: s.code804n,
 							toothCode: activeTooth ? String(activeTooth) : undefined,
 						})),
-					},
-				}),
-			);
+					});
 		}
 
 		showToast(`Пакет «${bundle.shortLabel}» добавлен в протокол и счёт`, "success", 2000);

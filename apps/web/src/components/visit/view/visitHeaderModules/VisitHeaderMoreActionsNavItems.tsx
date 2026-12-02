@@ -1,5 +1,6 @@
 import { AlertTriangle, Columns2, FlaskConical, UserCheck } from "lucide-react";
 import type { VisitPatientEntity } from "../VisitViewProps";
+import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
 
 export interface VisitHeaderMoreActionsNavItemsProps {
 	activePatient: VisitPatientEntity | null | undefined;
@@ -83,7 +84,7 @@ export function VisitHeaderMoreActionsNavItems({
 					onCloseMenu();
 					if (onOpenVisiographComparison) onOpenVisiographComparison();
 					else if (setIsVisiographComparisonModalOpen) setIsVisiographComparisonModalOpen(true);
-					else if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("dente-open-visiograph-comparison"));
+					else if (typeof window !== "undefined") useModalOrchestratorStore.getState().open({ kind: "visiograph_comparison" });
 				}}
 				data-testid="visit-more-action-compare-visiograph"
 				className="group w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer text-[var(--ink)] transition-colors"

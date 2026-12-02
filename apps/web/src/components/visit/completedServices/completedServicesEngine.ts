@@ -1,13 +1,10 @@
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function dispatchAddServicesToInvoice(payload: unknown): void {
 	try {
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: payload,
-				}),
-			);
+			emitClinicEvent("billing:add-services-to-invoice", payload);
 		}
 	} catch (err) {
 		clientLogger.warn("dente-add-services-to-invoice dispatch error", err, { module: "completedServicesEngine" });

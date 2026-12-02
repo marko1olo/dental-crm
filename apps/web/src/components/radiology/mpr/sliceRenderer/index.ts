@@ -13,6 +13,7 @@
  */
 
 import React, { useEffect, useRef } from "react";
+import { onClinicEvent } from "../../../../lib/clinicEventBus";
 import {
 	loadDoctorCbctSettings,
 	type DoctorCbctDefaultSettings,
@@ -167,23 +168,14 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 
 	// Synchronize with doctor defaults changes (interpolation method, thicknesses)
 	useEffect(() => {
-		const handleDefaultsUpdate = (e: Event) => {
-			const detail = (e as CustomEvent<DoctorCbctDefaultSettings>).detail;
-			if (detail) {
-				setDoctorCbctDefaults(detail);
+		return onClinicEvent("radiology:cbct-defaults-updated", (detail) => {
+			if (detail && typeof detail === "object" && "windowWidth" in detail) {
+				setDoctorCbctDefaults(detail as DoctorCbctDefaultSettings);
 			} else {
 				setDoctorCbctDefaults(loadDoctorCbctSettings());
 			}
 			setForceSliceRenderTick((t) => t + 1);
-		};
-		if (typeof window !== "undefined") {
-			window.addEventListener("dente:cbct-defaults-updated", handleDefaultsUpdate);
-		}
-		return () => {
-			if (typeof window !== "undefined") {
-				window.removeEventListener("dente:cbct-defaults-updated", handleDefaultsUpdate);
-			}
-		};
+		});
 	}, []);
 
 	// Tab Visibility Hibernation: cancel ongoing render loops when tab is hidden

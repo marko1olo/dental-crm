@@ -6,8 +6,12 @@
 
 import React, { useEffect } from "react";
 import { ClinicalErrorBoundary } from "./components/common/ClinicalErrorBoundary";
+import { DoctorPrivacyShield } from "./components/auth/DoctorPrivacyShield";
+import type { StaffUser } from "./components/auth/staffPinPad/staffPinPadTypes";
+import { safeLocalStorageRemoveItem } from "./lib/safeLocalStorage";
 import { useAppLogic } from "./useAppLogic";
 import { useAppStore } from "./store/appStore";
+import { useModalOrchestratorStore } from "./store/modalOrchestratorStore";
 import { primaryViewToAppView, resolveClinicRoute } from "./router/routeResolver";
 import {
 	scheduleClinicalHotModulesWarmup,
@@ -15,20 +19,14 @@ import {
 } from "./workspacePreload";
 import {
 	AppBootScreens,
-	AppModalsContainer,
 	AppNavigationShell,
 	AppSessionProviders,
-	useAppHashRouting,
 	useAppSessionAuth,
 } from "./appModules";
 
 export function App() {
 	const appLogicValue = useAppLogic();
 	const sessionAuth = useAppSessionAuth(appLogicValue.setSelectedWorkspaceRole);
-	const routing = useAppHashRouting(
-		appLogicValue.openDoctorShiftCockpit,
-		sessionAuth.setShowStaffPinPad,
-	);
 
 	const { currentView, dashboard, loadDashboard, setCurrentView, setSettingsTab } = appLogicValue;
 
@@ -40,6 +38,17 @@ export function App() {
 			void loadDashboard();
 		}
 	}, [sessionAuth.clinicAuthed, sessionAuth.staffAuthed, dashboard, loadDashboard]);
+
+	useEffect(() => {
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.altKey && (e.key === "i" || e.key === "ш")) {
+				e.preventDefault();
+				useModalOrchestratorStore.getState().open({ kind: "consents" });
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
 
 	useEffect(() => {
 		const syncFromLocation = () => {
@@ -69,13 +78,23 @@ export function App() {
 	}
 
 	return (
-		<AppSessionProviders appLogic={appLogicValue}>
+		<AppSessionProviders appLogic={appLogicValue} sessionAuth={sessionAuth}>
 			<ClinicalErrorBoundary workspaceName="Навигация приложения" workspaceKey="navigation">
-				<AppNavigationShell appLogic={appLogicValue} sessionAuth={sessionAuth} routing={routing} />
+				<AppNavigationShell appLogic={appLogicValue} sessionAuth={sessionAuth} />
 			</ClinicalErrorBoundary>
-			<ClinicalErrorBoundary workspaceName="Модальные окна и студии" workspaceKey="modals">
-				<AppModalsContainer routing={routing} sessionAuth={sessionAuth} appLogic={appLogicValue} />
-			</ClinicalErrorBoundary>
+			<DoctorPrivacyShield
+				isOpen={Boolean(sessionAuth.isSessionLocked)}
+				doctor={sessionAuth.activeStaffUser}
+				onUnlock={(unlockedUser) => {
+					if (unlockedUser && typeof unlockedUser === "object") {
+						sessionAuth.setActiveStaffUser(unlockedUser as StaffUser);
+					}
+					sessionAuth.setIsSessionLocked(false);
+					safeLocalStorageRemoveItem("dente_session_locked");
+				}}
+				onClinicLogout={sessionAuth.handleClinicLogout}
+				onFullLock={sessionAuth.handleFullStaffLock}
+			/>
 		</AppSessionProviders>
 	);
 }

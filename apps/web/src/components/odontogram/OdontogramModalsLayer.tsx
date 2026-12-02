@@ -22,6 +22,7 @@ import type {
 	CashboxTenderType,
 	CheckoutPaymentMethodType,
 } from "../cashbox/cashRegisterCatalogData";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface OdontogramActivePatientContext {
 	readonly id?: string | undefined;
@@ -268,7 +269,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 							isOpen={true}
 							onClose={() => {
 								if (typeof window !== "undefined") {
-									window.dispatchEvent(new CustomEvent("dente:toggle-estimator", { detail: { open: false } }));
+									emitClinicEvent("estimator:toggle", { open: false });
 								}
 							}}
 							patientId={patientId}
@@ -292,9 +293,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 							doctorName={activeDoctor?.name}
 							onClose={() => {
 								if (typeof window !== "undefined") {
-									window.dispatchEvent(
-										new CustomEvent("dente:toggle-perio", { detail: { open: false } }),
-									);
+									emitClinicEvent("perio:toggle", { open: false });
 								}
 							}}
 							initialTeeth={teethData.map((t) => {
@@ -311,14 +310,10 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 							})}
 							onInsertToProtocol={(protocolText) => {
 								try {
-									window.dispatchEvent(
-										new CustomEvent("dente-apply-soap-protocol", {
-											detail: {
+									emitClinicEvent("soap:apply-protocol", {
 												soap: protocolText,
 												mode: "smart_append",
-											},
-										}),
-									);
+											});
 									showToast("Протокол пародонтограммы добавлен в дневник приёма", "success", 4000);
 								} catch {
 									// Safe fallback
@@ -388,9 +383,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 										emkUpdates.objectiveStatus)
 								) {
 									try {
-										window.dispatchEvent(
-											new CustomEvent("dente-apply-soap-protocol", {
-												detail: {
+										emitClinicEvent("soap:apply-protocol", {
 													mode: "smart_append",
 													immediate: true,
 													soap: {
@@ -402,9 +395,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 														treatmentDescription: emkUpdates.treatmentPlan,
 														recommendations: emkUpdates.recommendations,
 													},
-												},
-											}),
-										);
+												});
 									} catch (err) {
 										logger.warn("[dictation parse] error dispatching soap protocol", err);
 									}
@@ -509,11 +500,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 								}
 								persistTeethLocally(patientId, next, true);
 								if (typeof window !== "undefined") {
-									window.dispatchEvent(
-										new CustomEvent("dente-odontogram-update", {
-											detail: { patientId, states: next, teeth: next },
-										}),
-									);
+									emitClinicEvent("odontogram:update", { patientId, states: next, teeth: next });
 								}
 								return next;
 							});
@@ -555,11 +542,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 								}
 								persistTeethLocally(patientId, next, true);
 								if (typeof window !== "undefined") {
-									window.dispatchEvent(
-										new CustomEvent("dente-odontogram-update", {
-											detail: { patientId, states: next, teeth: next },
-										}),
-									);
+									emitClinicEvent("odontogram:update", { patientId, states: next, teeth: next });
 								}
 								return next;
 							});

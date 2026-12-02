@@ -20,6 +20,7 @@ import {
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
 import { savePersistedCustomPlanItem } from "./implantPlanBuilder";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 /**
  * 1. Добавление услуги КЛКТ (A06.07.013) в финансовый акт визита (1-клик):
@@ -80,9 +81,7 @@ export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams =
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						toothNumber: params.toothFdi,
 						toothCode,
 						services: [
@@ -99,9 +98,7 @@ export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams =
 							},
 						],
 						source: "cbct_studio",
-					},
-				}),
-			);
+					});
 		} catch (error) {
 			hasFailure = true;
 			clientLogger.error("[implantFinanceBridge] Failed to dispatch invoice service event", error, {
@@ -178,15 +175,11 @@ export function addCbctServiceToTreatmentPlan(params: AddCbctToFinanceParams = {
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-treatment-plan-item", {
-					detail: {
+			emitClinicEvent("treatment-plan:add-item", {
 						item: planItem,
 						toothNumber: params.toothFdi,
 						patientId: params.patientId,
-					},
-				}),
-			);
+					});
 		} catch (error) {
 			hasFailure = true;
 			clientLogger.error("[implantFinanceBridge] Failed to dispatch treatment plan item event", error, {
@@ -334,9 +327,7 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						toothNumber: params.toothFdi,
 						toothCode,
 						source: "cbct_studio_surgery",
@@ -351,9 +342,7 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 							toothCode,
 							category: "surgery",
 						})),
-					},
-				}),
-			);
+					});
 		} catch (error) {
 			hasFailure = true;
 			clientLogger.error("[implantFinanceBridge] Failed to dispatch surgical invoice services", error, {
@@ -368,18 +357,14 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 			if (typeof setToothState === "function") {
 				setToothState(toothCode, "planned");
 			}
-			window.dispatchEvent(
-				new CustomEvent("dente-update-tooth-state", {
-					detail: {
+			emitClinicEvent("odontogram:update-tooth", {
 						toothNumber: params.toothFdi,
 						toothCode,
 						state: "Implant",
 						brand: params.implantSpec.brand,
 						diameterMm: params.implantSpec.diameterMm,
 						lengthMm: params.implantSpec.lengthMm,
-					},
-				}),
-			);
+					});
 		} catch (error) {
 			hasFailure = true;
 			clientLogger.error("[implantFinanceBridge] Failed to update tooth state", error, {

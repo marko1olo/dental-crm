@@ -1,4 +1,5 @@
 import React from "react";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UseVisitEmkAutosaveParams {
 	readonly flushSoloPendingSave: () => Promise<boolean | void>;
@@ -38,9 +39,9 @@ export function useVisitEmkAutosave({
 			window.addEventListener("pagehide", flushPending);
 			window.addEventListener("beforeunload", flushPending);
 			window.addEventListener("blur", flushPending);
-			window.addEventListener("dente-telephony-incoming-call", flushPending);
-			window.addEventListener("dente:visit-tab-change", flushPending);
 		}
+		const unsubClinicEv_0 = onClinicEvent("telephony:incoming-call", () => { flushPending(); });
+		const unsubClinicEv_1 = onClinicEvent("visit:tab-change", () => { flushPending(); });
 
 		return () => {
 			if (debouncedDraftTimerRef.current) {
@@ -54,9 +55,9 @@ export function useVisitEmkAutosave({
 				window.removeEventListener("pagehide", flushPending);
 				window.removeEventListener("beforeunload", flushPending);
 				window.removeEventListener("blur", flushPending);
-				window.removeEventListener("dente-telephony-incoming-call", flushPending);
-				window.removeEventListener("dente:visit-tab-change", flushPending);
 			}
+			unsubClinicEv_0();
+			unsubClinicEv_1();
 		};
 	}, [flushSoloPendingSave]);
 

@@ -14,6 +14,7 @@ import type {
 } from "./scheduleViewControllerTypes";
 
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
+import { onClinicEvent } from "../../../../lib/clinicEventBus";
 
 export function useScheduleAppointmentDragDrop({
   pendingStageBooking,
@@ -36,42 +37,27 @@ export function useScheduleAppointmentDragDrop({
 
   // Слушатель событий бронирования этапа в активном расписании
   useEffect(() => {
-    const handleBookStageEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<QuickBookingSlotInfo>;
-      if (customEvent.detail) {
-        setQuickBookingSlot(customEvent.detail);
+    return onClinicEvent("schedule:book-stage-appointment", (detail) => {
+      if (detail && typeof detail === "object") {
+        setQuickBookingSlot(detail as QuickBookingSlotInfo);
         setQuickBookingOpen(true);
       }
-    };
-    window.addEventListener("dente-book-stage-appointment", handleBookStageEvent);
-    window.addEventListener("dente:book-stage-appointment", handleBookStageEvent);
-    return () => {
-      window.removeEventListener("dente-book-stage-appointment", handleBookStageEvent);
-      window.removeEventListener("dente:book-stage-appointment", handleBookStageEvent);
-    };
+    });
   }, []);
 
   // Слушатель событий открытия листа ожидания под освободившийся слот (десктоп и мобильный)
   useEffect(() => {
-    const handleOpenWaitlist = (e: Event) => {
-      const customEvent = e as CustomEvent<{ slotInfo?: TargetSlotInfo } | TargetSlotInfo>;
-      const detail = customEvent.detail;
+    return onClinicEvent("schedule:open-waitlist-for-slot", (detail) => {
       const slot =
         detail && typeof detail === "object" && "slotInfo" in detail
-          ? detail.slotInfo
+          ? (detail.slotInfo as TargetSlotInfo | undefined)
           : (detail as TargetSlotInfo | undefined);
       if (slot && typeof slot === "object" && ("appointmentId" in slot || "startsAt" in slot)) {
         setWaitlistQuickFillSlot(slot);
       }
       setWaitlistOpen(true);
       useUiSurfaceStore.getState().openDrawer("waitlist");
-    };
-    window.addEventListener("dente:open-waitlist-for-slot", handleOpenWaitlist);
-    window.addEventListener("dente-open-waitlist-for-slot", handleOpenWaitlist);
-    return () => {
-      window.removeEventListener("dente:open-waitlist-for-slot", handleOpenWaitlist);
-      window.removeEventListener("dente-open-waitlist-for-slot", handleOpenWaitlist);
-    };
+    });
   }, []);
 
   const handleOpenWaitlistForSlot = useCallback((slot: TargetSlotInfo) => {

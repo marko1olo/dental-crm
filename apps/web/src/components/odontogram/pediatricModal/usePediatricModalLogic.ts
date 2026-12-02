@@ -14,6 +14,7 @@ import {
 	isPrimaryTooth,
 } from "@dental/shared";
 import { dispatchPediatricSoapProtocol } from "../../pediatric/pediatricSoapBridge";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ToothData } from "../ToothChart";
 import { showToast } from "../../GlobalToast";
 import {
@@ -21,6 +22,7 @@ import {
 	UPPER_PRIMARY_TEETH,
 	LOWER_PRIMARY_TEETH,
 } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UsePediatricModalLogicProps {
 	isOpen: boolean;
@@ -187,25 +189,24 @@ export function usePediatricModalLogic({
 			franklRating,
 		});
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							diagnosisIcd10: "Z01.2",
 							statusLocalis: text,
 							treatmentDescription: `• Индивидуальный план профилактики кариеса (Шанс избежать: ${cariogramResult.chanceOfAvoidingCariesPercent}%, Риск: ${cariogramResult.riskCategoryNameRu}).\n• Поведение по Франклу: Рейтинг ${franklRating}.\n• ${cariogramResult.preventiveProgram.professionalHygieneRu}\n• ${cariogramResult.preventiveProgram.fluorideVarnishProtocolRu}\n• ${cariogramResult.preventiveProgram.homeCareProtocolRu}\n• ${cariogramResult.preventiveProgram.dietaryGuidanceRu}`,
 						},
 						mode: "smart_append",
-					},
-				}),
+					});
+			showToast(
+				"Протокол Cariogram и шкала Франкла успешно перенесены в медицинскую карту!",
+				"success",
 			);
-		} catch {
-			// ignore event dispatch error
+		} catch (err: unknown) {
+			clientLogger.warn("[usePediatricModalLogic] Failed to dispatch cariogram protocol", err, {
+				module: "Pediatric",
+			});
+			showToast("Не удалось перенести протокол в карту — попробуйте ещё раз", "warning");
 		}
-		showToast(
-			"Протокол Cariogram и шкала Франкла успешно перенесены в медицинскую карту!",
-			"success",
-		);
 	};
 
 	const handleInsertCariogramToMedicalCard = handleInsertCariogramToClinicalNote;
@@ -368,14 +369,14 @@ export function usePediatricModalLogic({
 				"3": 75,
 				"4": 100,
 			};
-			if (resorptionMap[e.key] !== undefined) {
-				const stage = resorptionMap[e.key]!;
+			const mappedStage = resorptionMap[e.key];
+			if (mappedStage !== undefined) {
 				e.preventDefault();
-				setSelectedResorptionStage(stage);
+				setSelectedResorptionStage(mappedStage);
 				if (onUpdateToothResorption) {
-					onUpdateToothResorption(selectedPrimaryTooth, stage);
+					onUpdateToothResorption(selectedPrimaryTooth, mappedStage);
 					showToast(
-						`Зуб ${selectedPrimaryTooth}: установлена резорбция ${stage}% (${RESORPTION_STAGE_DEFINITIONS[stage].nameRu})`,
+						`Зуб ${selectedPrimaryTooth}: установлена резорбция ${mappedStage}% (${RESORPTION_STAGE_DEFINITIONS[mappedStage].nameRu})`,
 						"info",
 						2000,
 					);
@@ -390,31 +391,37 @@ export function usePediatricModalLogic({
 
 				if (e.key === "Tab") {
 					const all: readonly number[] = ALL_PRIMARY_TEETH;
+					const firstTooth = all[0] ?? selectedPrimaryTooth;
+					const lastTooth = all[all.length - 1] ?? firstTooth;
 					const idx = all.indexOf(selectedPrimaryTooth);
 					if (e.shiftKey) {
-						nextTooth = idx > 0 ? (all[idx - 1] ?? all[0]!) : all[all.length - 1]!;
+						nextTooth = idx > 0 ? (all[idx - 1] ?? firstTooth) : lastTooth;
 					} else {
-						nextTooth = idx >= 0 && idx < all.length - 1 ? (all[idx + 1] ?? all[0]!) : all[0]!;
+						nextTooth = idx >= 0 && idx < all.length - 1 ? (all[idx + 1] ?? firstTooth) : firstTooth;
 					}
 				} else if (e.key === "ArrowLeft") {
 					const isUpper = (UPPER_PRIMARY_TEETH as readonly number[]).includes(selectedPrimaryTooth);
 					const arch = isUpper ? UPPER_PRIMARY_TEETH : LOWER_PRIMARY_TEETH;
 					const idx = (arch as readonly number[]).indexOf(selectedPrimaryTooth);
-					if (idx > 0 && arch[idx - 1] !== undefined) nextTooth = arch[idx - 1]!;
+					const prevTooth = idx > 0 ? arch[idx - 1] : undefined;
+					if (prevTooth !== undefined) nextTooth = prevTooth;
 				} else if (e.key === "ArrowRight") {
 					const isUpper = (UPPER_PRIMARY_TEETH as readonly number[]).includes(selectedPrimaryTooth);
 					const arch = isUpper ? UPPER_PRIMARY_TEETH : LOWER_PRIMARY_TEETH;
 					const idx = (arch as readonly number[]).indexOf(selectedPrimaryTooth);
-					if (idx >= 0 && idx < arch.length - 1 && arch[idx + 1] !== undefined) nextTooth = arch[idx + 1]!;
+					const rightTooth = idx >= 0 && idx < arch.length - 1 ? arch[idx + 1] : undefined;
+					if (rightTooth !== undefined) nextTooth = rightTooth;
 				} else if (e.key === "ArrowDown") {
 					const idx = (UPPER_PRIMARY_TEETH as readonly number[]).indexOf(selectedPrimaryTooth);
-					if (idx >= 0 && LOWER_PRIMARY_TEETH[idx] !== undefined) {
-						nextTooth = LOWER_PRIMARY_TEETH[idx]!;
+					const lowerTooth = idx >= 0 ? LOWER_PRIMARY_TEETH[idx] : undefined;
+					if (lowerTooth !== undefined) {
+						nextTooth = lowerTooth;
 					}
 				} else if (e.key === "ArrowUp") {
 					const idx = (LOWER_PRIMARY_TEETH as readonly number[]).indexOf(selectedPrimaryTooth);
-					if (idx >= 0 && UPPER_PRIMARY_TEETH[idx] !== undefined) {
-						nextTooth = UPPER_PRIMARY_TEETH[idx]!;
+					const upperTooth = idx >= 0 ? UPPER_PRIMARY_TEETH[idx] : undefined;
+					if (upperTooth !== undefined) {
+						nextTooth = upperTooth;
 					}
 				}
 

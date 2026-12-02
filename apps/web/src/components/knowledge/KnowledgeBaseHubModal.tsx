@@ -40,6 +40,7 @@ import {
 	getGuideById,
 	searchClinicalGuides,
 } from "../help";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface KnowledgeBaseHubModalProps {
 	readonly isOpen: boolean;
@@ -126,11 +127,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		if (onStartTour) {
 			onStartTour(trackId);
 		} else {
-			window.dispatchEvent(
-				new CustomEvent("dente:start-doctor-tour", {
-					detail: trackId ? { trackId } : undefined,
-				}),
-			);
+			emitClinicEvent("ui:start-doctor-tour", trackId ? { trackId } : undefined);
 		}
 	};
 
@@ -139,7 +136,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		if (onOpenShortcuts) {
 			onOpenShortcuts();
 		} else {
-			window.dispatchEvent(new CustomEvent("dente:open-shortcuts-overlay"));
+			emitClinicEvent("ui:open-shortcuts");
 		}
 	};
 

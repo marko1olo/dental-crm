@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 /**
  * useFinanceModalsNavigation — Управление состоянием всех модальных окон экрана финансов.
@@ -53,10 +54,10 @@ export function useFinanceModalsNavigation() {
 		const handleOpenCashboxEvent = () => setIsCashboxOpen(true);
 		handleHash();
 		window.addEventListener("hashchange", handleHash);
-		window.addEventListener("dente:open-cashbox", handleOpenCashboxEvent);
+		const unsubClinicEv_0 = onClinicEvent("cashbox:open", () => { handleOpenCashboxEvent(); });
 		return () => {
 			window.removeEventListener("hashchange", handleHash);
-			window.removeEventListener("dente:open-cashbox", handleOpenCashboxEvent);
+			unsubClinicEv_0();
 		};
 	}, []);
 

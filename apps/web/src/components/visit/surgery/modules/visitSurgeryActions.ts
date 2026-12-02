@@ -11,6 +11,7 @@ import { useVisitStore } from "../../../../store/visitStore";
 import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { useVisitSurgeryState } from "./useVisitSurgeryState";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface PrintProtocolParams {
 	readonly patientName: string;
@@ -126,11 +127,7 @@ export function executeApplyToVisitDiary(
 	}
 	onApplyToDiary?.(protocolText);
 	try {
-		window.dispatchEvent(
-			new CustomEvent("dente-apply-soap-protocol", {
-				detail: { soap: { treatmentDescription: protocolText }, mode: "smart_append" },
-			}),
-		);
+		emitClinicEvent("soap:apply-protocol", { soap: { treatmentDescription: protocolText }, mode: "smart_append" });
 	} catch (err) {
 		hasLocalError = true;
 		clientLogger.warn("Не удалось отправить событие dente-apply-soap-protocol", err, { module: "visitSurgeryActions" });

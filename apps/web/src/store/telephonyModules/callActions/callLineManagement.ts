@@ -11,6 +11,7 @@ import {
 	initialLine2,
 	initialTransferState,
 } from "../telephonyStoreTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 let telephonyCallSeq = 0;
 const ringingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -160,9 +161,7 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 
 			if (typeof window !== "undefined") {
 				try {
-					window.dispatchEvent(
-						new CustomEvent("dente-telephony-incoming-call", { detail: historyItem }),
-					);
+					emitClinicEvent("telephony:incoming-call", historyItem);
 				} catch {
 					// ignore in non-browser environments
 				}

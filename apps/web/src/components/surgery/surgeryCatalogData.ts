@@ -20,6 +20,7 @@ import {
 	type SurgicalMaterialDeductionItem,
 	type SurgicalMaterialDeductionResult,
 } from "./surgeryMaterialDeductionService";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export type {
 	SurgicalServiceItem,
@@ -820,8 +821,8 @@ export function dispatchSurgicalServicesToInvoice(params: {
 	params.onAddToInvoice?.(services);
 	if (typeof window !== "undefined" && services.length > 0) {
 		const idempotencyKey = crypto.randomUUID();
-		window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", { detail: { services, toothFdi: effectiveTooth, idempotencyKey } }));
-		window.dispatchEvent(new CustomEvent("dente:cart-add-items", { detail: { items: services.map((s) => ({ code: s.code, name: s.nameRu || s.name, priceRub: s.priceRub, quantity: s.quantity || 1, toothNumber: effectiveTooth })), idempotencyKey } }));
+		emitClinicEvent("billing:add-services-to-invoice", { services, toothFdi: effectiveTooth, idempotencyKey });
+		emitClinicEvent("cart:add-items", { items: services.map((s) => ({ code: s.code, name: s.nameRu || s.name, priceRub: s.priceRub, quantity: s.quantity || 1, toothNumber: effectiveTooth })), idempotencyKey });
 	}
 	return services;
 }

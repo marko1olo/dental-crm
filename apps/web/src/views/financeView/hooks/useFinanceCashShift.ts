@@ -10,6 +10,7 @@ import {
 	safeLocalStorageRemoveItem,
 } from "../../../lib/safeLocalStorage";
 import { localDayKey, summarizeCashDay } from "../../../components/finance/cashDaySummary";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface ServerCashBoxItem {
 	readonly id: string;
@@ -200,9 +201,9 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		const handleRefresh = () => {
 			void fetchServerCashBoxBalance();
 		};
-		window.addEventListener("dente-cashbox-refresh", handleRefresh);
+		const unsubClinicEv_0 = onClinicEvent("cashbox:refresh", () => { handleRefresh(); });
 		return () => {
-			window.removeEventListener("dente-cashbox-refresh", handleRefresh);
+			unsubClinicEv_0();
 		};
 	}, [fetchServerCashBoxBalance]);
 

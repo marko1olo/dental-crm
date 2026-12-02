@@ -25,6 +25,7 @@ import {
 	searchShortcuts,
 	triggerClinicalShortcutEvent,
 } from "../../lib/keyboardShortcuts";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ClinicalGuidanceModalProps {
 	readonly isOpen: boolean;
@@ -259,7 +260,7 @@ export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React
 							type="button"
 							onClick={() => {
 								onClose();
-								window.dispatchEvent(new CustomEvent("dente:start-doctor-tour"));
+								emitClinicEvent("ui:start-doctor-tour");
 							}}
 							className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500/10 border border-teal-500/30 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:bg-teal-500 hover:text-white transition-colors cursor-pointer shadow-2xs"
 							title="Запустить интерактивное пошаговое обучение ключевым операциям клиники"

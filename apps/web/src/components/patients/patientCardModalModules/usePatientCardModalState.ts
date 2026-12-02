@@ -12,6 +12,7 @@ import { DEMO_PATIENT_CATALOG } from "../patientCatalogData";
 import { DEMO_SHOWCASE_MODAL_PATIENT, DEMO_SHOWCASE_MODAL_SAFETY, type PatientCardTab, type PatientCardModalProps } from "./patientCardModalTypes";
 import { usePatientCardDraftSync } from "./usePatientCardDraftSync";
 import { savePatientCardModal } from "./patientCardSaveAction";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export function usePatientCardModalState(props: PatientCardModalProps) {
 	const {
@@ -82,15 +83,17 @@ export function usePatientCardModalState(props: PatientCardModalProps) {
 	}, [initP, initPAlias, storePatient, effS]);
 
 	useEffect(() => {
-		const handleBalanceChange = (e: Event) => {
-			const detail = (e as CustomEvent<{ patientId?: string; newBalanceKopecks?: number; newBalanceRub?: number }>)?.detail;
-			if (!detail) return;
-			if (!detail.patientId || detail.patientId === patientData.id) {
+		return onClinicEvent("patient:balance-changed", (detail) => {
+			if (!detail || typeof detail !== "object") return;
+			const detailPatientId = "patientId" in detail && typeof detail.patientId === "string" ? detail.patientId : undefined;
+			if (!detailPatientId || detailPatientId === patientData.id) {
+				const rawKop = "newBalanceKopecks" in detail ? detail.newBalanceKopecks : undefined;
+				const rawRub = "newBalanceRub" in detail ? detail.newBalanceRub : undefined;
 				const nextKopecks =
-					typeof detail.newBalanceKopecks === "number"
-						? detail.newBalanceKopecks
-						: typeof detail.newBalanceRub === "number"
-							? rublesToKopecks(detail.newBalanceRub)
+					typeof rawKop === "number"
+						? rawKop
+						: typeof rawRub === "number"
+							? rublesToKopecks(rawRub)
 							: undefined;
 				if (typeof nextKopecks === "number") {
 					setPatientData((prev) => ({
@@ -100,9 +103,7 @@ export function usePatientCardModalState(props: PatientCardModalProps) {
 					}));
 				}
 			}
-		};
-		window.addEventListener("dente-patient-balance-changed", handleBalanceChange);
-		return () => window.removeEventListener("dente-patient-balance-changed", handleBalanceChange);
+		});
 	}, [patientData.id]);
 
 	const safetyEvaluation = useMemo(() => evaluatePatientSafetyFlags(safetyProfile), [safetyProfile]);

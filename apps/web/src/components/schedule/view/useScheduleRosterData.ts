@@ -19,6 +19,7 @@ import {
 } from "../roster/doctorShiftRosterPresets";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { buildChairDoctorAssignmentsByDate } from "./scheduleViewShifts";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UseScheduleRosterDataParams {
   dashboard: Dashboard | null | undefined;
@@ -43,8 +44,8 @@ export function useScheduleRosterData({
             return parsed;
           }
         }
-      } catch {
-        /* ignore parse error */
+      } catch (storageReadErr: unknown) {
+        logger.warn("[ScheduleView] Failed to parse local dente_doctor_shifts:", storageReadErr);
       }
       return [];
     },
@@ -61,40 +62,43 @@ export function useScheduleRosterData({
             ? auth.denteClinicalMutationHeaders()
             : {}),
         };
-        const res = await fetch("/api/schedule/shifts", { headers }).catch(
-          () => null,
-        );
-        if (res && res.ok) {
-          const data = await res.json().catch(() => null);
-          if (
-            isMounted &&
-            data &&
-            Array.isArray(data.shifts)
-          ) {
-            if (data.shifts.length > 0) {
-              try {
-                safeLocalStorageSetItem(
-                  "dente_doctor_shifts",
-                  JSON.stringify(data.shifts),
-                );
-              } catch (storageErr: unknown) {
-                logger.warn(
-                  "[ScheduleView] Error saving dente_doctor_shifts to storage:",
-                  storageErr,
-                );
-              }
-              setSavedDoctorShifts(data.shifts);
-            } else {
-              try {
-                safeLocalStorageRemoveItem("dente_doctor_shifts");
-              } catch (storageErr: unknown) {
-                logger.warn(
-                  "[ScheduleView] Error removing dente_doctor_shifts from storage:",
-                  storageErr,
-                );
-              }
-              setSavedDoctorShifts([]);
+        const res = await fetch("/api/schedule/shifts", { headers });
+        if (!res.ok) {
+          logger.warn("[ScheduleView] /api/schedule/shifts returned non-OK status:", res.status);
+          return;
+        }
+        const data: unknown = await res.json();
+        if (
+          isMounted &&
+          data &&
+          typeof data === "object" &&
+          "shifts" in data &&
+          Array.isArray((data as { shifts?: unknown }).shifts)
+        ) {
+          const shifts = (data as { shifts: DoctorShift[] }).shifts;
+          if (shifts.length > 0) {
+            try {
+              safeLocalStorageSetItem(
+                "dente_doctor_shifts",
+                JSON.stringify(shifts),
+              );
+            } catch (storageErr: unknown) {
+              logger.warn(
+                "[ScheduleView] Error saving dente_doctor_shifts to storage:",
+                storageErr,
+              );
             }
+            setSavedDoctorShifts(shifts);
+          } else {
+            try {
+              safeLocalStorageRemoveItem("dente_doctor_shifts");
+            } catch (storageErr: unknown) {
+              logger.warn(
+                "[ScheduleView] Error removing dente_doctor_shifts from storage:",
+                storageErr,
+              );
+            }
+            setSavedDoctorShifts([]);
           }
         }
       } catch (fetchErr: unknown) {
@@ -127,11 +131,7 @@ export function useScheduleRosterData({
         );
       }
       if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("dente_chair_doctor_assignments_updated", {
-            detail: { shifts },
-          }),
-        );
+        emitClinicEvent("schedule:chair-doctor-assignments-updated", { shifts });
       }
     } catch (storageErr: unknown) {
       logger.warn(

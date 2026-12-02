@@ -27,13 +27,14 @@ import { useImagingStore } from "../../../store/imagingStore";
 import { buildLocalImagingFolderRecoveryDraft } from "./dicomStudyLoader";
 import { clampMprSlice } from "./dicomSyncCoordinator";
 import type { DicomFirstFramePreviewRequestContext } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function useDicomWorkbenchState(
 	currentView: string,
 	visibleImagingStudies: Dashboard["imagingStudies"],
 ) {
-	const imagingStore = useImagingStore();
-	const { dashboard } = useAppStore();
+	const imagingStore = useImagingStore(useShallow((s) => s));
+	const dashboard = useAppStore((s) => s.dashboard);
 
 	const [dicomFirstFramePreviewRequest, setDicomFirstFramePreviewRequest] =
 		useState<DicomFirstFramePreviewRequestContext | null>(null);

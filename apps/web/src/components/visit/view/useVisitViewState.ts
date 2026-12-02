@@ -22,6 +22,7 @@ import { useVisitFastPrintState } from "./viewStateModules/useVisitFastPrintStat
 import { useVisitBillingState } from "./viewStateModules/useVisitBillingState";
 import { useVisitToothHandlers } from "./viewStateModules/useVisitToothHandlers";
 import { useVisitModalsState } from "./viewStateModules/useVisitModalsState";
+import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 	const appLogic = useOptionalAppLogicContext();
@@ -172,21 +173,19 @@ export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 	const handleTabChange = useCallback((newTab: string) => {
 		flushAll();
 		setVisitSubViewTab(newTab);
-		window.dispatchEvent(
-			new CustomEvent("dente:visit-tab-change", { detail: { tab: newTab, source: "visit-view" } }),
-		);
+		emitClinicEvent("visit:tab-change", { tab: newTab, source: "visit-view" });
 	}, [flushAll]);
 
 	useEffect(() => {
-		const handleExternalTabChange = (e: Event) => {
-			const detail = (e as CustomEvent<{ tab?: string; source?: string }>).detail;
-			if (detail?.tab && detail.source !== "visit-view") {
+		return onClinicEvent("visit:tab-change", (detail) => {
+			if (!detail || typeof detail !== "object") return;
+			const tab = "tab" in detail && typeof detail.tab === "string" ? detail.tab : undefined;
+			const source = "source" in detail && typeof detail.source === "string" ? detail.source : undefined;
+			if (tab && source !== "visit-view") {
 				flushAll();
-				setVisitSubViewTab(detail.tab);
+				setVisitSubViewTab(tab);
 			}
-		};
-		window.addEventListener("dente:visit-tab-change", handleExternalTabChange);
-		return () => window.removeEventListener("dente:visit-tab-change", handleExternalTabChange);
+		});
 	}, [flushAll]);
 
 	const safeVisitPrimaryAction = visitPrimaryAction || {

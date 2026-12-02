@@ -24,6 +24,7 @@ import {
 	type StatusTheme,
 	type TimelineItem,
 } from "./scheduleMobileAgendaTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface ScheduleMobileTimelineRowProps {
 	item: TimelineItem;
@@ -148,11 +149,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 		e.stopPropagation();
 		const pid = pat?.id || appt.patientId;
 		if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-		window.dispatchEvent(
-			new CustomEvent("dente:open-cashbox", {
-				detail: { mode: "checkout", patientId: pid, patientName: pName },
-			}),
-		);
+		emitClinicEvent("cashbox:open", { mode: "checkout", patientId: pid, patientName: pName });
 	};
 
 	return (

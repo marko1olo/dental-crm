@@ -8,6 +8,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Building2, Check, ChevronDown, Plus } from "lucide-react";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface BranchItem {
 	id: string;
@@ -65,7 +67,7 @@ export function BranchSelector({
 					});
 				}
 			} catch (fetchErr: unknown) {
-				void String(fetchErr);
+				clientLogger.warn("[BranchSelector] Failed to load branches:", fetchErr);
 			}
 		}
 
@@ -137,7 +139,7 @@ export function BranchSelector({
 					role="menu"
 					data-testid="menu-branch-selector-dropdown"
 				>
-					<div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+					<div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[var(--ink-muted)]">
 						Отделения сети ({branches.length})
 					</div>
 
@@ -152,9 +154,7 @@ export function BranchSelector({
 										setActiveBranchId(branch.id);
 										if (typeof window !== "undefined") {
 											localStorage.setItem(STORAGE_KEY, branch.id);
-											window.dispatchEvent(
-												new CustomEvent("dente:branch-changed", { detail: branch }),
-											);
+											emitClinicEvent("branch:changed", branch);
 										}
 										setIsOpen(false);
 									}}

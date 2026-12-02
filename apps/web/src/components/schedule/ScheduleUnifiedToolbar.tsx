@@ -34,6 +34,7 @@ import { DateNavigator } from "./toolbarModules/DateNavigator";
 import { ScheduleFilterChips } from "./toolbarModules/ScheduleFilterChips";
 import { ScheduleViewModeSwitch } from "./toolbarModules/ScheduleViewModeSwitch";
 import { ScheduleOptionsMenu } from "./toolbarModules/ScheduleOptionsMenu";
+import { useShallow } from "zustand/react/shallow";
 
 export interface ScheduleUnifiedToolbarProps extends Partial<ScheduleFilterStripProps> {
 	className?: string | undefined;
@@ -43,7 +44,7 @@ export interface ScheduleUnifiedToolbarProps extends Partial<ScheduleFilterStrip
 
 export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): ReactElement {
 	// 1. Direct integration with useScheduleStore for SSOT state (eliminates prop-drilling)
-	const store = useScheduleStore();
+	const store = useScheduleStore(useShallow((s) => s));
 
 	const dateFilter = props.scheduleDateFilter !== undefined ? props.scheduleDateFilter : (store.scheduleDateFilter ?? "");
 	const setDateFilter = props.setScheduleDateFilter ?? store.setScheduleDateFilter;

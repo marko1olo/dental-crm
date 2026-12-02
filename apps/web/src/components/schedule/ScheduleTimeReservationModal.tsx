@@ -10,6 +10,7 @@ import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fromDateTimeLocalValue } from "../../utils/dateTimeUtils";
 import { showToast } from "../GlobalToast";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export type ScheduleTimeReservationItem = {
 	id: string;
@@ -256,7 +257,7 @@ export function ScheduleTimeReservationModal({
 				setDayReservations((prev) => [...prev, created]);
 			}
 			showToast(`Резерв «${normalizedNote}» добавлен в сетку`, "success");
-			window.dispatchEvent(new CustomEvent("dente:schedule-reservations-updated"));
+			emitClinicEvent("schedule:reservations-updated");
 			await fetchReservationsForDate(dateKey);
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : "Не удалось сохранить резерв";
@@ -282,7 +283,7 @@ export function ScheduleTimeReservationModal({
 			}
 			showToast("Резерв времени снят", "info");
 			setDayReservations((prev) => prev.filter((item) => item.id !== id));
-			window.dispatchEvent(new CustomEvent("dente:schedule-reservations-updated"));
+			emitClinicEvent("schedule:reservations-updated");
 		} catch (err) {
 			void err;
 			showToast("Ошибка сети при снятии резерва", "error");

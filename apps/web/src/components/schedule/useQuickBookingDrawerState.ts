@@ -8,6 +8,7 @@ import { useQuickBookingDraft } from "./useQuickBookingDraft";
 import { useQuickBookingSubmit } from "./useQuickBookingSubmit";
 import { useQuickBookingStaff } from "./useQuickBookingStaff";
 import { useQuickBookingDateTime } from "./useQuickBookingDateTime";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
   const {
@@ -91,9 +92,9 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
     const handleOverbook = () => {
       void submit.handleSubmitBooking(undefined, { overbookOverride: true });
     };
-    window.addEventListener("dente-quick-booking-overbook", handleOverbook);
+    const unsubClinicEv_0 = onClinicEvent("schedule:quick-booking-overbook", () => { handleOverbook(); });
     return () => {
-      window.removeEventListener("dente-quick-booking-overbook", handleOverbook);
+      unsubClinicEv_0();
     };
   }, [isOpen, submit.handleSubmitBooking]);
 

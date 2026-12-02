@@ -1,39 +1,32 @@
-import { describe, it } from "node:test";
+import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { renderSpecializedClinicalLaunchers } from "../modalsContainerModules/standalone/SpecializedClinicalLaunchers";
-import { renderSpecializedAdministrativeLaunchers } from "../modalsContainerModules/standalone/SpecializedAdministrativeLaunchers";
-import type { StandaloneLaunchersProps } from "../modalsContainerModules/modalsContainerTypes";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ModalOrchestrator } from "../../../app/ModalOrchestrator";
+import {
+	resolveModalSurfaceFromLocation,
+	useModalOrchestratorStore,
+} from "../../../store/modalOrchestratorStore";
 
 /**
- * Лаунчеры — тонкие URL-роутеры: пациент и данные приходят из ?patientId= и API,
- * а не из пропсов (старые patientId/patientName-пропсы выжжены как фейки).
- * Дефолтный роут без токенов обязан возвращать null и не ронять рендер.
+ * Единый ModalOrchestrator + URL-резолвер студий (Wave F1-B).
+ * Дефолтный роут без студийных параметров обязан рендериться в пустоту
+ * без запуска сиротских Standalone-лаунчеров.
  */
-const baseProps: StandaloneLaunchersProps = {
-	isCbctTunerOpen: false,
-	setIsCbctTunerOpen: () => {},
-	isCbctDirectModalOpen: false,
-	setIsCbctDirectModalOpen: () => {},
-	isConsentDirectModalOpen: false,
-	setIsConsentDirectModalOpen: () => {},
-	isCephDirectModalOpen: false,
-	setIsCephDirectModalOpen: () => {},
-	isEgiszRemdModalOpen: false,
-	setIsEgiszRemdModalOpen: () => {},
-};
-
-describe("Specialized Launchers Unit Tests", () => {
-	it("renderSpecializedClinicalLaunchers executes cleanly in default route", () => {
-		const result = renderSpecializedClinicalLaunchers({ ...baseProps });
-		assert.equal(result, null);
+describe("ModalOrchestrator & Route Studio Resolution Unit Tests", () => {
+	afterEach(() => {
+		useModalOrchestratorStore.getState().closeAll();
 	});
 
-	it("renderSpecializedAdministrativeLaunchers executes cleanly in default route", () => {
-		const result = renderSpecializedAdministrativeLaunchers({
-			...baseProps,
-			isSbpDirectModalOpen: false,
-			setIsSbpDirectModalOpen: () => {},
-		});
-		assert.equal(result, null);
+	it("ModalOrchestrator renders empty markup when no surface is active", () => {
+		useModalOrchestratorStore.getState().closeAll();
+		const html = renderToStaticMarkup(React.createElement(ModalOrchestrator));
+		assert.equal(html, "");
+	});
+
+	it("resolveModalSurfaceFromLocation resolves default empty route to null and studio URL to typed surface", () => {
+		assert.equal(resolveModalSurfaceFromLocation("", ""), null);
+		assert.equal(resolveModalSurfaceFromLocation("?stand=cashbox", "")?.kind, "cashbox");
+		assert.equal(resolveModalSurfaceFromLocation("", "#consents")?.kind, "consents");
 	});
 });

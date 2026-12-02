@@ -23,6 +23,9 @@ import {
 	type QuestTrackId,
 	loadQuestProgress,
 } from "./ClinicalQuestTourEngine";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { onClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export interface DoctorQuestHeaderChipProps {
 	readonly className?: string;
@@ -46,11 +49,7 @@ export function isDoctorFirstVisit(): boolean {
  */
 export function launchDoctorQuest(trackId: QuestTrackId = "solo_doctor"): void {
 	if (typeof window === "undefined") return;
-	window.dispatchEvent(
-		new CustomEvent("dente:start-doctor-tour", {
-			detail: { trackId },
-		}),
-	);
+	emitClinicEvent("ui:start-doctor-tour", { trackId });
 }
 
 /**
@@ -58,11 +57,10 @@ export function launchDoctorQuest(trackId: QuestTrackId = "solo_doctor"): void {
  */
 export function openKnowledgeHub(tab?: string): void {
 	if (typeof window === "undefined") return;
-	window.dispatchEvent(
-		new CustomEvent("dente:open-knowledge-hub", {
-			detail: tab ? { tab } : undefined,
-		}),
-	);
+	useModalOrchestratorStore.getState().openStudio({
+		kind: "knowledge_base",
+		...(tab ? { initialTab: tab } : {}),
+	});
 }
 
 /**
@@ -81,13 +79,13 @@ export const DoctorQuestHeaderChip: React.FC<DoctorQuestHeaderChipProps> = React
 			setProgress(loadQuestProgress());
 		};
 
-		window.addEventListener("dente:quest-progress-updated", handleProgressSync);
-		window.addEventListener("dente:start-doctor-tour", handleProgressSync);
+		const unsubClinicEv_0 = onClinicEvent("ui:quest-progress-updated", () => { handleProgressSync(); });
+		const unsubClinicEv_1 = onClinicEvent("ui:start-doctor-tour", () => { handleProgressSync(); });
 		window.addEventListener("storage", handleProgressSync);
 
 		return () => {
-			window.removeEventListener("dente:quest-progress-updated", handleProgressSync);
-			window.removeEventListener("dente:start-doctor-tour", handleProgressSync);
+			unsubClinicEv_0();
+			unsubClinicEv_1();
 			window.removeEventListener("storage", handleProgressSync);
 		};
 	}, []);

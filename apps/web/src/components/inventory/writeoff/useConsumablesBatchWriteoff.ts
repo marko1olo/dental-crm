@@ -18,6 +18,7 @@ import {
 import { showToast } from "../../GlobalToast.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useInventoryStore } from "../../../store/inventoryStore.js";
+import { useShallow } from "zustand/react/shallow";
 
 async function safeReadWriteoffErrorMessage(res: Response, fallback: string): Promise<string> {
 	try {
@@ -145,7 +146,7 @@ export function useConsumablesBatchWriteoff({
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-	const inventoryStore = useInventoryStore();
+	const inventoryStore = useInventoryStore(useShallow((s) => s));
 
 	useEffect(() => {
 		if (!isOpen) return;

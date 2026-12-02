@@ -4,6 +4,7 @@ import { countLabel } from "../../AppHelpers.js";
 import { EmptyState } from "../EmptyState.js";
 import { KIND_LABELS } from "./imagingStudyListConstants.js";
 import type { ImagingStudy } from "./types.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ImagingStudyListEmptyStateProps {
 	activePatient?: { fullName?: string; name?: string } | null | undefined;
@@ -48,11 +49,7 @@ export const ImagingStudyListEmptyState: React.FC<
 							className="primary-button h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
 							type="button"
 							onClick={() => {
-								window.dispatchEvent(
-									new CustomEvent("dente-open-rvg-capture-modal", {
-										detail: { toothCode: effectiveToothFilter },
-									}),
-								);
+								emitClinicEvent("radiology:open-rvg", { toothCode: effectiveToothFilter });
 							}}
 						>
 							<span>Сделать снимок зуба #{effectiveToothFilter}</span>

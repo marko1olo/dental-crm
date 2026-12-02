@@ -7,9 +7,10 @@ import { FEATURE_TOGGLES } from "./featureToggleDefs";
 import { FeatureToggleCard } from "./FeatureToggleCard";
 import { ClinicalRoleSelectorBar } from "./ClinicalRoleSelectorBar";
 import { ClinicalRoleSpotlightCard } from "./ClinicalRoleSpotlightCard";
+import { useShallow } from "zustand/react/shallow";
 
 export function WorkspaceFeaturesSelector() {
-	const store = useWorkspaceProfileStore();
+	const store = useWorkspaceProfileStore(useShallow((s) => s));
 	const doctorSpecialty = useDoctorPreferencesStore((s) => s.preferences.specialty);
 	const [selectedRoleKey, setSelectedRoleKey] = useState<DoctorSpecialtyKey>(() =>
 		doctorSpecialty && CLINICAL_ROLE_PRESETS.some((p) => p.key === doctorSpecialty) ? doctorSpecialty : "therapist",
@@ -20,7 +21,8 @@ export function WorkspaceFeaturesSelector() {
 	const [saved, setSaved] = useState<string | null>(null);
 	const [failure, setFailure] = useState<{ key: string; text: string } | null>(null);
 
-	const activePreset = CLINICAL_ROLE_PRESETS.find((p) => p.key === selectedRoleKey) ?? CLINICAL_ROLE_PRESETS[0]!;
+	const activePreset = CLINICAL_ROLE_PRESETS.find((p) => p.key === selectedRoleKey) ?? CLINICAL_ROLE_PRESETS[0];
+	if (!activePreset) return null;
 
 	async function handleApplyRolePreset(preset: ClinicalRolePreset) {
 		setApplyingPreset(true);
@@ -80,8 +82,8 @@ export function WorkspaceFeaturesSelector() {
 
 			<div className="flex flex-col gap-2.5">
 				<div className="flex items-center justify-between">
-					<h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 m-0">Приоритетные модули для роли «{activePreset.shortTitle}»</h4>
-					<span className="text-[11px] text-slate-400">{priorityToggles.length} модуля</span>
+					<h4 className="text-xs font-bold text-[var(--ink-muted)] m-0">Приоритетные модули для роли «{activePreset.shortTitle}»</h4>
+					<span className="text-[11px] text-[var(--ink-muted)]">{priorityToggles.length} модуля</span>
 				</div>
 				<div className="flex flex-col gap-2.5">
 					{priorityToggles.map((def) => (
@@ -90,26 +92,26 @@ export function WorkspaceFeaturesSelector() {
 				</div>
 			</div>
 
-			<details data-testid="all-system-features-details" className="group border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900/60 overflow-hidden">
-				<summary className="flex items-center justify-between p-3.5 sm:p-4 cursor-pointer font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 select-none hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors min-h-[44px]">
+			<details data-testid="all-system-features-details" className="group border border-[var(--line)] rounded-xl bg-[var(--paper)] overflow-hidden">
+				<summary className="flex items-center justify-between p-3.5 sm:p-4 cursor-pointer font-semibold text-xs sm:text-sm text-[var(--ink)] select-none hover:bg-[var(--paper-soft)] transition-colors min-h-[44px]">
 					<div className="flex items-center gap-2">
-						<LayoutGrid size={16} className="text-slate-400 group-open:text-teal-500 transition-colors" />
+						<LayoutGrid size={16} className="text-[var(--ink-muted)] group-open:text-[var(--primary)] transition-colors" />
 						<span>Все системные модули ({FEATURE_TOGGLES.length})</span>
 					</div>
-					<div className="flex items-center gap-2 text-xs text-slate-500">
+					<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
 						<span className="hidden sm:inline">Полный каталог флагов</span>
 						<ChevronDown size={16} className="transition-transform duration-200 group-open:rotate-180" />
 					</div>
 				</summary>
-				<div className="p-3.5 sm:p-4 pt-2 flex flex-col gap-3 border-t border-slate-100 dark:border-slate-800/60">
+				<div className="p-3.5 sm:p-4 pt-2 flex flex-col gap-3 border-t border-[var(--line)]">
 					{FEATURE_TOGGLES.map((def) => (
 						<FeatureToggleCard key={def.key} def={def} isOn={Boolean(store[def.key])} isSaving={saving === def.key} isSaved={saved === def.key} failureText={failure?.key === def.key ? failure.text : null} onToggle={(v) => handleToggle(def.key, v)} />
 					))}
 				</div>
 			</details>
 
-			<div className="mt-1 p-2.5 px-4 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
-				<Stethoscope size={14} className="text-teal-500 shrink-0" />
+			<div className="mt-1 p-2.5 px-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-muted)] flex items-center gap-2">
+				<Stethoscope size={14} className="text-[var(--primary)] shrink-0" />
 				<span>Изменения применяются мгновенно и сохраняются в базе данных клиники.</span>
 			</div>
 		</div>

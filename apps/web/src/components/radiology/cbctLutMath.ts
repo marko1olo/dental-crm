@@ -1,3 +1,4 @@
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 /**
  * DENTE CRM — CBCT 16-Bit Look-Up Table (LUT) & HU Windowing Engine
  * Standards: DICOM Part 3 PS 3.3 (C.11.2.1.2 VOI LUT Windowing)
@@ -525,7 +526,7 @@ export function saveDoctorCbctSettings(
 	if (typeof window !== "undefined") {
 		try {
 			window.localStorage?.setItem(DOCTOR_CBCT_SETTINGS_STORAGE_KEY, JSON.stringify(merged));
-			window.dispatchEvent(new CustomEvent("dente:cbct-defaults-updated", { detail: merged }));
+			emitClinicEvent("radiology:cbct-defaults-updated", merged);
 		} catch {
 			// ignore storage quota errors
 		}
@@ -540,7 +541,7 @@ export function resetDoctorCbctSettings(): DoctorCbctDefaultSettings {
 	if (typeof window !== "undefined") {
 		try {
 			window.localStorage?.removeItem(DOCTOR_CBCT_SETTINGS_STORAGE_KEY);
-			window.dispatchEvent(new CustomEvent("dente:cbct-defaults-updated", { detail: CANONICAL_CBCT_SETTINGS }));
+			emitClinicEvent("radiology:cbct-defaults-updated", CANONICAL_CBCT_SETTINGS);
 		} catch {
 			// ignore
 		}

@@ -1,18 +1,17 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
-import { GlobalToast } from "./components/GlobalToast";
 import { Omnibar } from "./components/Omnibar";
 import { CopilotGlobalHost } from "./components/copilot/CopilotGlobalHost";
 import { ThemeBackground } from "./components/theme";
 import { applyThemeToRoot, resolveTheme } from "./lib/themeClasses";
 import { useAppStore } from "./store/appStore";
 import { useThemeStore } from "./store/themeStore";
+import { ModalOrchestrator } from "./app/ModalOrchestrator";
 import {
 	extractHashRouteToken,
 	isStandaloneActive,
 	isStandalonePatientCardActive,
 } from "./appModules/appRoutingHelpers";
-import "./theme.css";
 
 export { extractHashRouteToken, isStandaloneActive, isStandalonePatientCardActive };
 
@@ -23,6 +22,24 @@ const DentalWorkspace = lazyWithRetry(() =>
 const DiagnosticDrawer = lazyWithRetry(() =>
 	import("./components/diagnostics/DiagnosticDrawer").then((m) => ({
 		default: m.DiagnosticDrawer,
+	})),
+);
+
+const ClinicalGuidanceHost = lazyWithRetry(() =>
+	import("./components/guidance/ClinicalGuidanceHost").then((m) => ({
+		default: m.ClinicalGuidanceHost,
+	})),
+);
+
+const A2hsPromptModal = lazyWithRetry(() =>
+	import("./pwa/A2hsPromptModal").then((m) => ({
+		default: m.A2hsPromptModal,
+	})),
+);
+
+const VisiographIncomingToast = lazyWithRetry(() =>
+	import("./components/radiology/VisiographIncomingToast").then((m) => ({
+		default: m.VisiographIncomingToast,
 	})),
 );
 
@@ -93,11 +110,14 @@ export function AppShell() {
 			>
 				<DentalWorkspace />
 			</Suspense>
-			<GlobalToast />
+			<ModalOrchestrator />
 			<CopilotGlobalHost />
 			<Omnibar />
 			<Suspense fallback={null}>
 				<DiagnosticDrawer />
+				<ClinicalGuidanceHost />
+				<A2hsPromptModal />
+				<VisiographIncomingToast />
 			</Suspense>
 		</>
 	);

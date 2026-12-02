@@ -4,6 +4,7 @@ import { speechQualityLabels } from "../../../AppHelpers";
 import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { speechChunkApplyKey, speechTranscriptionMatchesActiveVisit } from "./helpers";
+import { useShallow } from "zustand/react/shallow";
 
 interface UseVisitSpeechTextInsertionParams {
 	appendVisitDictationText: (value: string) => void;
@@ -14,8 +15,8 @@ export function useVisitSpeechTextInsertion({
 	appendVisitDictationText,
 	loadSpeechRecordingRecovery,
 }: UseVisitSpeechTextInsertionParams) {
-	const { setSpeechLastQuality } = useVisitStore();
-	const { setSpeechGatewayStatus, setSpeechStatusNote } = useAppStore();
+	const setSpeechLastQuality = useVisitStore((s) => s.setSpeechLastQuality);
+	const { setSpeechGatewayStatus, setSpeechStatusNote } = useAppStore(useShallow((s) => ({ setSpeechGatewayStatus: s.setSpeechGatewayStatus, setSpeechStatusNote: s.setSpeechStatusNote })));
 	const appliedSpeechChunkKeysRef = useRef<Set<string>>(new Set());
 
 	const applySpeechTranscription = useCallback(

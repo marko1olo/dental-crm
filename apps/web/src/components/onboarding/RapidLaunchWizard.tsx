@@ -15,6 +15,7 @@ import { useOnboardingStore } from "../../store/onboardingStore";
 import { Step1ClinicProfile } from "./Step1ClinicProfile";
 import { Step2ChairsSchedule } from "./Step2ChairsSchedule";
 import { Step3StarterPricelist } from "./Step3StarterPricelist";
+import { useShallow } from "zustand/react/shallow";
 
 export interface RapidLaunchWizardProps {
 	onClose?: () => void;
@@ -40,7 +41,7 @@ export function RapidLaunchWizard({
 		skipWizard,
 		isSubmitting,
 		profile,
-	} = useOnboardingStore();
+	} = useOnboardingStore(useShallow((s) => ({ step: s.step, currentStepIndex: s.currentStepIndex, totalSteps: s.totalSteps, setStep: s.setStep, goToNextStep: s.goToNextStep, goToPreviousStep: s.goToPreviousStep, finishWizard: s.finishWizard, skipWizard: s.skipWizard, isSubmitting: s.isSubmitting, profile: s.profile })));
 
 	const handleSkip = useCallback(async () => {
 		const state = useOnboardingStore.getState();

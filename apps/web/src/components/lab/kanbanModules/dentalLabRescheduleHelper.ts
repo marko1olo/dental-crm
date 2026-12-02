@@ -1,5 +1,6 @@
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { DentalLabWorkflowOrder } from "../dentalLabWorkflowEngine";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export function triggerLabOrderReschedule(
 	order: DentalLabWorkflowOrder,
@@ -20,11 +21,7 @@ export function triggerLabOrderReschedule(
 				"dente_schedule_quick_booking_draft",
 				JSON.stringify(rescheduleDraft),
 			);
-			window.dispatchEvent(
-				new CustomEvent("dente-open-quick-booking", {
-					detail: rescheduleDraft,
-				}),
-			);
+			useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
 			window.location.hash = "#schedule";
 		} catch (err) {
 			clientLogger.warn("[dentalLabRescheduleHelper] Failed to trigger lab order reschedule draft", err, { module: "DentalLab" });

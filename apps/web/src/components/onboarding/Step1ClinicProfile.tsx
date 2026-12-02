@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useOnboardingStore } from "../../store/onboardingStore";
 import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
+import { useShallow } from "zustand/react/shallow";
 
 /**
  * Нормализует телефонный номер (устраняет пробелы, тире, скобки) в читаемый формат
@@ -60,7 +61,7 @@ export function getDoctorDefaultClinicName(currentName: string, mode: ClinicOper
 }
 
 export function Step1ClinicProfile() {
-	const { profile, updateProfile, setOperationalMode } = useOnboardingStore();
+	const { profile, updateProfile, setOperationalMode } = useOnboardingStore(useShallow((s) => ({ profile: s.profile, updateProfile: s.updateProfile, setOperationalMode: s.setOperationalMode })));
 
 	const handleModeChange = (modeId: ClinicOperationalMode) => {
 		setOperationalMode(modeId);

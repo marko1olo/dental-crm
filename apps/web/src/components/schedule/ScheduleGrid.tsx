@@ -23,6 +23,7 @@ import { ScheduleGridDesktopLayout } from "./grid/ScheduleGridDesktopLayout";
 import { useScheduleGridController } from "./grid/useScheduleGridController";
 import type { ScheduleGridProps } from "./grid/gridTypes";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export const ScheduleGrid = React.memo(function ScheduleGrid(props: ScheduleGridProps) {
   const ctrl = useScheduleGridController(props);
@@ -50,7 +51,7 @@ export const ScheduleGrid = React.memo(function ScheduleGrid(props: ScheduleGrid
         dateKey={props.dateKey}
         appointments={props.appointments || []}
         onDateChange={(newDateKey) => {
-          window.dispatchEvent(new CustomEvent("dente:schedule-date-change", { detail: newDateKey }));
+          emitClinicEvent("schedule:date-change", newDateKey);
         }}
         onSlotClick={props.onSlotClick}
         onAppointmentClick={props.onAppointmentClick}

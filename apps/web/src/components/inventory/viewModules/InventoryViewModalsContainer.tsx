@@ -2,8 +2,8 @@ import React from "react";
 import { InventoryItemFormModal } from "../InventoryItemFormModal.js";
 import { InventoryStockAdjustModal } from "../InventoryStockAdjustModal.js";
 import { InventoryConfirmDialog } from "../InventoryConfirmDialog.js";
-import { InboundWaybillModal } from "../InboundWaybillModal.js";
-import { ConsumablesBatchWriteoffModal } from "../ConsumablesBatchWriteoffModal.js";
+import { InboundWaybillModal } from "../InboundWaybillModal";
+import { ConsumablesBatchWriteoffModal } from "../ConsumablesBatchWriteoffModal";
 import { WarehouseInventoryAuditModal } from "../WarehouseInventoryAuditModal.js";
 import { InventoryExternalModals } from "../InventoryExternalModals.js";
 import {

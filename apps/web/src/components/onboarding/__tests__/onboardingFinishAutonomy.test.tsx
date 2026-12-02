@@ -23,6 +23,7 @@ import {
 	renderOnboardingWizardTree,
 	type OnboardingWizardModalProps,
 } from "../OnboardingWizardModal";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 function expect(actual: any) {
 	return {
@@ -335,10 +336,9 @@ describe("Onboarding Wizard Finish Autonomy (Mandates 8e, 8n)", () => {
 		const mockWindow = new EventTarget();
 		(globalThis as any).window = mockWindow;
 
-		const handleToast = (e: any) => {
-			toastReceived = e.detail;
-		};
-		mockWindow.addEventListener("dente-toast", handleToast);
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
+			toastReceived = detail;
+		});
 
 		try {
 			const props = createTestOnboardingProps({
@@ -374,7 +374,7 @@ describe("Onboarding Wizard Finish Autonomy (Mandates 8e, 8n)", () => {
 			expect(toastReceived.type).toBe("success");
 			expect(toastReceived.text).toContain("Настройки сохранены в черновике");
 		} finally {
-			mockWindow.removeEventListener("dente-toast", handleToast);
+			unsubToast();
 			if (originalWindow !== undefined) {
 				(globalThis as any).window = originalWindow;
 			} else {

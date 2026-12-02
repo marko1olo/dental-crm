@@ -11,6 +11,7 @@ import { useL2StorageStatus } from "../../../services/storage/clinicalIndexedDbL
 import { showToast } from "../../GlobalToast.js";
 import { executeCloseShiftDbTransaction, executeOpenShiftDbTransaction } from "../../shift/cashShiftService.js";
 import type { AgentTelephonyState, ClinicSystemStatus } from "./headerStatusTypes.js";
+import { useShallow } from "zustand/react/shallow";
 
 const SHIFT_STORAGE_KEY = "dente_active_shift";
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -33,7 +34,7 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 	const syncOutbox = useOfflineStore((s) => s.syncOutbox);
 	const refreshQueue = useOfflineStore((s) => s.refreshQueue);
 	const l2Status = useL2StorageStatus();
-	const tel = useTelephonyStore();
+	const tel = useTelephonyStore(useShallow((s) => s));
 
 	const measureLatency = useCallback(async () => {
 		if (typeof navigator !== "undefined" && navigator.onLine === false) {

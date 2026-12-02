@@ -2,6 +2,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { useCallback, useMemo } from "react";
 import { toDateTimeLocalValue } from "../../AppHelpers";
 import { useScheduleStore } from "../../store/scheduleStore";
+import { useShallow } from "zustand/react/shallow";
 
 export interface ScheduleFilterControllerOptions {
 	dashboard: Dashboard | null;
@@ -27,7 +28,7 @@ export function useScheduleFilterController({
 		setScheduleStatusFilter,
 		scheduleDateFilter,
 		setScheduleDateFilter,
-	} = useScheduleStore();
+	} = useScheduleStore(useShallow((s) => ({ scheduleDoctorFilterId: s.scheduleDoctorFilterId, setScheduleDoctorFilterId: s.setScheduleDoctorFilterId, scheduleAssistantFilterId: s.scheduleAssistantFilterId, setScheduleAssistantFilterId: s.setScheduleAssistantFilterId, scheduleChairFilterId: s.scheduleChairFilterId, setScheduleChairFilterId: s.setScheduleChairFilterId, scheduleDefaultDoctorUserId: s.scheduleDefaultDoctorUserId, setScheduleDefaultDoctorUserId: s.setScheduleDefaultDoctorUserId, scheduleDefaultAssistantUserId: s.scheduleDefaultAssistantUserId, setScheduleDefaultAssistantUserId: s.setScheduleDefaultAssistantUserId, scheduleDefaultChairId: s.scheduleDefaultChairId, setScheduleDefaultChairId: s.setScheduleDefaultChairId, scheduleStatusFilter: s.scheduleStatusFilter, setScheduleStatusFilter: s.setScheduleStatusFilter, scheduleDateFilter: s.scheduleDateFilter, setScheduleDateFilter: s.setScheduleDateFilter })));
 
 	const sortedAppointments = useMemo(() => {
 		const rawAppointments: Appointment[] = dashboard?.appointments ?? [];

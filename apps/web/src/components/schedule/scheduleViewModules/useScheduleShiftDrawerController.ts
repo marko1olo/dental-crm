@@ -18,6 +18,7 @@ import {
   type MedicalStaffRole,
 } from "../roster/doctorShiftRosterPresets";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export type ScheduleShiftDrawerControllerProps = {
   currentDateKey: string;
@@ -234,24 +235,18 @@ export function useScheduleShiftDrawerController(props: ScheduleShiftDrawerContr
   ]);
 
   useEffect(() => {
-    const handleOpenShiftDrawerEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<Partial<DoctorShift> | undefined>;
-      handleOpenDoctorShiftDrawer(customEvent.detail || null);
-    };
-    const handleOpenChairRangeModalEvent = () => {
+    const unsubShift = onClinicEvent("schedule:open-doctor-shift-drawer", (detail) => {
+      const shiftDetail =
+        detail && typeof detail === "object" ? (detail as Partial<DoctorShift>) : null;
+      handleOpenDoctorShiftDrawer(shiftDetail);
+    });
+    const unsubChairRange = onClinicEvent("schedule:open-chair-range-modal", () => {
       handleOpenChairDateRangeModal();
-    };
-
-    window.addEventListener("dente:open-doctor-shift-drawer", handleOpenShiftDrawerEvent);
-    window.addEventListener("dente-open-doctor-shift-drawer", handleOpenShiftDrawerEvent);
-    window.addEventListener("dente:open-chair-range-modal", handleOpenChairRangeModalEvent);
-    window.addEventListener("dente-open-chair-range-modal", handleOpenChairRangeModalEvent);
+    });
 
     return () => {
-      window.removeEventListener("dente:open-doctor-shift-drawer", handleOpenShiftDrawerEvent);
-      window.removeEventListener("dente-open-doctor-shift-drawer", handleOpenShiftDrawerEvent);
-      window.removeEventListener("dente:open-chair-range-modal", handleOpenChairRangeModalEvent);
-      window.removeEventListener("dente-open-chair-range-modal", handleOpenChairRangeModalEvent);
+      unsubShift();
+      unsubChairRange();
     };
   }, [handleOpenDoctorShiftDrawer, handleOpenChairDateRangeModal]);
 

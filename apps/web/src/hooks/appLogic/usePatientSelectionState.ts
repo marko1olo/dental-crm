@@ -8,6 +8,7 @@ import type { PatientMutationAuthContext } from "../domains/patientLogicModules/
 import { logger } from "../../utils/logger";
 import type { PatientSelectionStateSlice } from "./types";
 import type { VisitNoteForm } from "../../AppHelpers";
+import { useShallow } from "zustand/react/shallow";
 
 interface UsePatientSelectionStateProps {
 	dashboard: Dashboard | null;
@@ -26,7 +27,7 @@ export function usePatientSelectionState({
 	clinicProfileDraft,
 	activeOrganizationId,
 }: UsePatientSelectionStateProps): PatientSelectionStateSlice {
-	const { query, setQuery } = useAppStore();
+	const { query, setQuery } = useAppStore(useShallow((s) => ({ query: s.query, setQuery: s.setQuery })));
 	const recordedPatientViewRef = useRef<string | null>(null);
 	const [_recentPatientViewsVersion, setRecentPatientViewsVersion] = useState<number>(0);
 

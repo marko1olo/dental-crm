@@ -19,6 +19,7 @@ import { CtSelectorModal } from "../../radiology/CtSelectorModal";
 import { IntraoralScan3DViewerModal } from "../../radiology/IntraoralScan3DViewerModal";
 import { RadiologyConsultationSplit } from "../../radiology/RadiologyConsultationSplit";
 import type { RadiologyFilmstripItem } from "../../radiology/filmstrip/filmstripTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface DiagnosticsPatientContext {
 	readonly id?: string | undefined;
@@ -173,16 +174,12 @@ export function DiagnosticsModalsHost({
 								onInsertToProtocol(statement);
 							} else {
 								try {
-									window.dispatchEvent(
-										new CustomEvent("dente-apply-soap-protocol", {
-											detail: {
+									emitClinicEvent("soap:apply-protocol", {
 												soap: {
 													treatmentDescription: statement,
 												},
 												mode: "smart_append",
-											},
-										}),
-									);
+											});
 								} catch {
 									// ignore
 								}

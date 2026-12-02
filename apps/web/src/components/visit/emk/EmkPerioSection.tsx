@@ -4,6 +4,8 @@ import type { EmkSectionProps } from "./EmkTypes";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { EmkPerioSummary } from "./EmkPerioSummary";
 import { EmkPerioMeasurements } from "./EmkPerioMeasurements";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface EmkPerioSectionProps extends EmkSectionProps {
 	readonly onOpenPerioModal?: (() => void) | undefined;
@@ -137,19 +139,19 @@ export function EmkPerioSection({
 
 	// Слушатель сохранения в подробной модалке (PerioStudioModal)
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const handleSnapshotSaved = (e: Event) => {
-			const ce = e as CustomEvent<{
-				patientId?: string;
-				summary?: { bleedingSitesCount?: number; deepPocketsCount?: number };
+		return onClinicEvent("perio:snapshot-saved", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const detail = rawDetail as {
+				patientId?: unknown;
+				summary?: { bleedingSitesCount?: unknown; deepPocketsCount?: unknown };
 				teeth?: unknown[];
-			}>;
-			if (!ce.detail) return;
-			const { patientId: savedPatientId, summary, teeth } = ce.detail;
+			};
+			const savedPatientId = typeof detail.patientId === "string" ? detail.patientId : undefined;
 			if (savedPatientId && effectivePatientId && savedPatientId !== effectivePatientId) return;
+			const teeth = Array.isArray(detail.teeth) ? detail.teeth : undefined;
 			const { maxDepth, anyBop } = extractPerioTeethStats(teeth);
-			const deepPockets = Number(summary?.deepPocketsCount ?? 0);
-			const bopVal = Number(summary?.bleedingSitesCount ?? 0);
+			const deepPockets = Number(detail.summary?.deepPocketsCount ?? 0);
+			const bopVal = Number(detail.summary?.bleedingSitesCount ?? 0);
 			if (deepPockets > 0 || maxDepth >= 5) setPerioStatus("periodontitis_moderate");
 			else if (maxDepth >= 4) setPerioStatus("periodontitis_mild");
 			else if (bopVal > 0 || anyBop) setPerioStatus("gingivitis");
@@ -158,22 +160,19 @@ export function EmkPerioSection({
 				setPocketDepthMm(maxDepth);
 				setHasBop(anyBop);
 			}
-		};
-		window.addEventListener("dente:perio-snapshot-saved", handleSnapshotSaved);
-		return () => { window.removeEventListener("dente:perio-snapshot-saved", handleSnapshotSaved); };
+		});
 	}, [effectivePatientId]);
 
 	// Слушатель применения скрининга из EmkPerioMeasurements
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const handleMeasurementsApplied = (e: Event) => {
-			const ce = e as CustomEvent<{
+		return onClinicEvent("perio:measurements-applied", (rawDetail) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const detail = rawDetail as {
 				affectedRecords?: Array<{ toothNumber: number; depthMm: number; bop: boolean }>;
 				pocketDepthMm?: number;
 				hasBop?: boolean;
-			}>;
-			if (!ce.detail) return;
-			const { affectedRecords, pocketDepthMm: depth, hasBop: bop } = ce.detail;
+			};
+			const { affectedRecords, pocketDepthMm: depth, hasBop: bop } = detail;
 			if (depth !== undefined) setPocketDepthMm(depth);
 			if (bop !== undefined) setHasBop(bop);
 			if (effectivePatientId) {
@@ -186,25 +185,14 @@ export function EmkPerioSection({
 					clientLogger.warn("Failed to persist periodontal screening to localStorage", storageErr, { module: "EmkPerioSection" });
 				}
 			}
-		};
-		window.addEventListener("dente:perio-measurements-applied", handleMeasurementsApplied);
-		return () => { window.removeEventListener("dente:perio-measurements-applied", handleMeasurementsApplied); };
+		});
 	}, [effectivePatientId, effectiveVisitId]);
 
 	const handleOpenModal = useCallback(() => {
 		if (onOpenPerioModal) {
 			onOpenPerioModal();
 		} else if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:open-perio-modal", {
-					detail: {
-						patientId: effectivePatientId,
-						patientName: effectivePatientName,
-						visitId: effectiveVisitId,
-						activeTooth: defaultActiveTooth,
-					},
-				}),
-			);
+			useModalOrchestratorStore.getState().openStudio({ kind: "perio" });
 		}
 	}, [onOpenPerioModal, effectivePatientId, effectivePatientName, effectiveVisitId, defaultActiveTooth]);
 

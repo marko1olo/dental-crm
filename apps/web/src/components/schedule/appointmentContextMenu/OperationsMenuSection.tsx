@@ -5,6 +5,7 @@ import { showToast } from "../../GlobalToast";
 import { printBlankMedicalContract } from "../../patients/blankContractPrint";
 import { AppointmentScheduleOpsButtons } from "./AppointmentScheduleOpsButtons";
 import type { AppointmentCardContextMenuProps } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 interface OpsProps extends AppointmentCardContextMenuProps {
 	readonly onClose: () => void;
@@ -44,15 +45,11 @@ export function OperationsMenuSection({
 		onClose();
 		if (appointmentPatient?.id)
 			usePatientStore.getState().setSelectedPatientId(appointmentPatient.id);
-		window.dispatchEvent(
-			new CustomEvent("dente:open-cashbox", {
-				detail: {
+		emitClinicEvent("cashbox:open", {
 					mode: "checkout",
 					patientId: appointmentPatient?.id || appointment.patientId,
 					patientName: appointmentPatientName,
-				},
-			}),
-		);
+				});
 	};
 
 	return (

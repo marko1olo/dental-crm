@@ -17,6 +17,7 @@ import {
 	saveDoctorCbctSettings,
 } from "../radiology/cbctLutMath";
 import { DoctorCbctSettingsModal } from "./DoctorCbctSettingsModal";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import {
 	useHardwareProfile,
 	useHardwareAdaptiveSettings,
@@ -64,12 +65,13 @@ export function DoctorCbctPreferencesCard() {
 	}, []);
 
 	useEffect(() => {
-		const handleUpdated = (e: Event) => {
-			const detail = (e as CustomEvent<DoctorCbctDefaultSettings>).detail;
-			setSettings(detail ?? loadDoctorCbctSettings());
-		};
-		window.addEventListener("dente:cbct-defaults-updated", handleUpdated);
-		return () => window.removeEventListener("dente:cbct-defaults-updated", handleUpdated);
+		return onClinicEvent("radiology:cbct-defaults-updated", (detail) => {
+			if (detail && typeof detail === "object" && "windowWidth" in detail) {
+				setSettings(detail as DoctorCbctDefaultSettings);
+			} else {
+				setSettings(loadDoctorCbctSettings());
+			}
+		});
 	}, []);
 
 	const activeInterpolation = settings.interpolationMethod ?? "bilinear";

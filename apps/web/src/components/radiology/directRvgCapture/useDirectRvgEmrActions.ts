@@ -5,6 +5,7 @@ import { SENSOR_MODELS } from "../directRvgTypes";
 import type { RadiologyStudy } from "../types";
 import { exportDirectRvgImageOrDicom, persistRvgScanToServer } from "../directRvgFileValidation";
 import { useVisitStore } from "../../../store/visitStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface DirectRvgLabSendData {
 	readonly study: RadiologyStudy;
@@ -151,17 +152,13 @@ export function useDirectRvgEmrActions({
 			}
 
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente-apply-soap-protocol", {
-						detail: {
+				emitClinicEvent("soap:apply-protocol", {
 							soap: {
 								objectiveStatus: `[Прицельный снимок] Зуб #${selectedTeeth.join(", ")}: доза ${calculatedDoseMicrosv} мкЗв. ${clinicalNotes}`,
 							},
 							immediate: true,
 							mode: "smart_append",
-						},
-					}),
-				);
+						});
 			} catch (soapErr) {
 				clientLogger.warn("[DirectRvgCaptureModal] Failed to dispatch SOAP protocol event", soapErr, {
 					module: "DirectRvgCaptureModal",
@@ -169,15 +166,11 @@ export function useDirectRvgEmrActions({
 			}
 
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente-rvg-scan-saved", {
-						detail: {
+				emitClinicEvent("radiology:rvg-scan-saved", {
 							study: studyRecord,
 							toothFdi: selectedTeeth[0] || initialToothFdi || "16",
 							teethFdi: selectedTeeth,
-						},
-					}),
-				);
+						});
 			} catch (scanEventErr) {
 				clientLogger.warn("[DirectRvgCaptureModal] Failed to dispatch rvg-scan-saved event", scanEventErr, {
 					module: "DirectRvgCaptureModal",

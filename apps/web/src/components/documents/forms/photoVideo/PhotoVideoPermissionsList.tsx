@@ -1,5 +1,6 @@
 import React from "react";
 import { useDocumentStore } from "../../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export const PhotoVideoPermissionsList: React.FC = React.memo(function PhotoVideoPermissionsList() {
 	const {
@@ -10,7 +11,7 @@ export const PhotoVideoPermissionsList: React.FC = React.memo(function PhotoVide
 		photoVideoEducationUseAllowed, setPhotoVideoEducationUseAllowed,
 		photoVideoMarketingUseAllowed, setPhotoVideoMarketingUseAllowed,
 		photoVideoRecognizablePublicationAllowed, setPhotoVideoRecognizablePublicationAllowed,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ photoVideoClinicalRecordUseConfirmed: s.photoVideoClinicalRecordUseConfirmed, setPhotoVideoClinicalRecordUseConfirmed: s.setPhotoVideoClinicalRecordUseConfirmed, photoVideoAnonymizationConfirmed: s.photoVideoAnonymizationConfirmed, setPhotoVideoAnonymizationConfirmed: s.setPhotoVideoAnonymizationConfirmed, photoVideoLabTransferAllowed: s.photoVideoLabTransferAllowed, setPhotoVideoLabTransferAllowed: s.setPhotoVideoLabTransferAllowed, photoVideoColleagueConsultationAllowed: s.photoVideoColleagueConsultationAllowed, setPhotoVideoColleagueConsultationAllowed: s.setPhotoVideoColleagueConsultationAllowed, photoVideoEducationUseAllowed: s.photoVideoEducationUseAllowed, setPhotoVideoEducationUseAllowed: s.setPhotoVideoEducationUseAllowed, photoVideoMarketingUseAllowed: s.photoVideoMarketingUseAllowed, setPhotoVideoMarketingUseAllowed: s.setPhotoVideoMarketingUseAllowed, photoVideoRecognizablePublicationAllowed: s.photoVideoRecognizablePublicationAllowed, setPhotoVideoRecognizablePublicationAllowed: s.setPhotoVideoRecognizablePublicationAllowed })));
 
 	return (
 		<>

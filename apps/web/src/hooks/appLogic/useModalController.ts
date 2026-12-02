@@ -1,7 +1,9 @@
 import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { Dashboard } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { useModalOrchestrator } from "../domains/useModalOrchestrator";
 import {
 	onboardingSteps,
@@ -35,7 +37,14 @@ export function useModalController({
 		setAccessUnlockRequired,
 		accessUnlockMessage,
 		setAccessUnlockMessage,
-	} = useAppStore();
+	} = useAppStore(
+		useShallow((s) => ({
+			accessUnlockRequired: s.accessUnlockRequired,
+			setAccessUnlockRequired: s.setAccessUnlockRequired,
+			accessUnlockMessage: s.accessUnlockMessage,
+			setAccessUnlockMessage: s.setAccessUnlockMessage,
+		})),
+	);
 
 	const {
 		clinicalAdminSecretDraft,
@@ -53,7 +62,25 @@ export function useModalController({
 		setOnboardingDraftMode,
 		onboardingGuideExpanded,
 		setOnboardingGuideExpanded,
-	} = useSettingsStore();
+	} = useSettingsStore(
+		useShallow((s) => ({
+			clinicalAdminSecretDraft: s.clinicalAdminSecretDraft,
+			setClinicalAdminSecretDraft: s.setClinicalAdminSecretDraft,
+			settingsAdminSecretDraft: s.settingsAdminSecretDraft,
+			setSettingsAdminSecretDraft: s.setSettingsAdminSecretDraft,
+			settingsAdminSecretSession: s.settingsAdminSecretSession,
+			onboardingDismissed: s.onboardingDismissed,
+			setOnboardingDismissed: s.setOnboardingDismissed,
+			onboardingDismissedAt: s.onboardingDismissedAt,
+			setOnboardingDismissedAt: s.setOnboardingDismissedAt,
+			onboardingStep: s.onboardingStep,
+			setOnboardingStep: s.setOnboardingStep,
+			onboardingDraftMode: s.onboardingDraftMode,
+			setOnboardingDraftMode: s.setOnboardingDraftMode,
+			onboardingGuideExpanded: s.onboardingGuideExpanded,
+			setOnboardingGuideExpanded: s.setOnboardingGuideExpanded,
+		})),
+	);
 
 	const modalOrchestrator = useModalOrchestrator();
 
@@ -99,6 +126,9 @@ export function useModalController({
 		setOnboardingDismissed(true);
 		setOnboardingDismissedAt(dismissalSavedAt);
 		setOnboardingDraftMode(false);
+		if (useModalOrchestratorStore.getState().active?.kind === "onboarding_wizard") {
+			useModalOrchestratorStore.getState().close();
+		}
 	}
 
 	async function continueOnboardingInDraftMode(targetView?: AppView | undefined) {
@@ -112,6 +142,9 @@ export function useModalController({
 		setOnboardingDismissed(true);
 		setOnboardingDismissedAt(dismissalSavedAt);
 		setOnboardingDraftMode(true);
+		if (useModalOrchestratorStore.getState().active?.kind === "onboarding_wizard") {
+			useModalOrchestratorStore.getState().close();
+		}
 		if (targetView && typeof window !== "undefined") {
 			window.location.hash = targetView;
 		}
@@ -135,6 +168,7 @@ export function useModalController({
 		setOnboardingGuideExpanded(true);
 		setCurrentView("settings");
 		setSettingsTab("clinic");
+		useModalOrchestratorStore.getState().open({ kind: "onboarding_wizard" });
 		if (typeof window !== "undefined") {
 			window.location.hash = "settings/clinic";
 		}
@@ -145,6 +179,7 @@ export function useModalController({
 		setOnboardingGuideExpanded(true);
 		setCurrentView("settings");
 		setSettingsTab("clinic");
+		useModalOrchestratorStore.getState().open({ kind: "onboarding_wizard" });
 		if (typeof window !== "undefined") {
 			window.location.hash = "settings/clinic";
 		}

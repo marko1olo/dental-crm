@@ -12,6 +12,7 @@ import type { ToothState } from "../odontogram/ToothChart";
 import { showRollbackToast } from "../GlobalToast";
 import { useCopilotStore, type AiTrustLevel } from "../../store/copilotStore";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface DictationPendingAction {
 	id: string;
@@ -48,7 +49,7 @@ function restoreVisitAndOdontogram(
 	}
 	if (patientId && prevStored && typeof window !== "undefined") {
 		saveStoredTeethData(patientId, prevStored, true);
-		window.dispatchEvent(new CustomEvent("dente-odontogram-update", { detail: { patientId, states: prevStored, teeth: prevStored } }));
+		emitClinicEvent("odontogram:update", { patientId, states: prevStored, teeth: prevStored });
 	}
 }
 
@@ -87,14 +88,12 @@ export function handleClinicalSpeechOrText(
 				const sanitizedTeeth = ADULT_TEETH.map((tNum) => ({ toothNumber: tNum, state: "Healthy" as ToothState, updatedAt: nowIso }));
 				saveStoredTeethData(patientId, sanitizedTeeth, true);
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente-odontogram-update", { detail: { patientId, states: sanitizedTeeth, teeth: sanitizedTeeth } }));
+					emitClinicEvent("odontogram:update", { patientId, states: sanitizedTeeth, teeth: sanitizedTeeth });
 				}
 			}
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-					detail: { tooth: 11, toothNumber: 11, state: "idle", diagnosis: "Полость рта санирована, зубы интактны (Z01.2)", diagnosisIcd10: "Z01.2", treatmentPlan: "Профилактический осмотр. Полость рта санирована, патологий не выявлено. Контрольный осмотр через 6 месяцев." },
-				}));
+				emitClinicEvent("soap:apply-protocol", { tooth: 11, toothNumber: 11, state: "idle", diagnosis: "Полость рта санирована, зубы интактны (Z01.2)", diagnosisIcd10: "Z01.2", treatmentPlan: "Профилактический осмотр. Полость рта санирована, патологий не выявлено. Контрольный осмотр через 6 месяцев." });
 			}
 
 			// Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)
@@ -177,31 +176,27 @@ export function handleClinicalSpeechOrText(
 				}
 				saveStoredTeethData(patientId, updatedTeeth, true);
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente-odontogram-update", { detail: { patientId, states: updatedTeeth, teeth: updatedTeeth } }));
+					emitClinicEvent("odontogram:update", { patientId, states: updatedTeeth, teeth: updatedTeeth });
 				}
 			}
 
 			if (typeof window !== "undefined") {
 				for (const tNum of targetNumbers) {
 					const u = intent.teethUpdates.find((tu) => tu.toothNumber === tNum);
-					window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-						detail: {
+					emitClinicEvent("soap:apply-protocol", {
 							tooth: tNum, toothNumber: tNum, state: u?.state || "caries",
 							diagnosis: u?.icd10Title || "Кариес дентина (K02.1)", diagnosisIcd10: u?.icd10Code || "K02.1",
 							treatmentPlan: intent.summary || "Лечение по стандартам СтАР", soapNotes: intent.soapNotes, anesthesia: intent.anesthesia,
-						},
-					}));
+						});
 				}
 				if (targetNumbers.length === 0) {
 					const fallbackTooth = typeof activeTooth === "number" ? activeTooth : null;
-					window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-						detail: {
+					emitClinicEvent("soap:apply-protocol", {
 							...(fallbackTooth !== null ? { tooth: fallbackTooth, toothNumber: fallbackTooth } : {}),
 							state: intent.teethUpdates[0]?.state || "caries",
 							diagnosis: intent.teethUpdates[0]?.icd10Title || "Кариес дентина (K02.1)", diagnosisIcd10: intent.teethUpdates[0]?.icd10Code || "K02.1",
 							treatmentPlan: intent.summary || "Лечение по стандартам СтАР", soapNotes: intent.soapNotes, anesthesia: intent.anesthesia,
-						},
-					}));
+						});
 				}
 
 				const firstTooth = targetNumbers[0] || (typeof activeTooth === "number" ? activeTooth : undefined);
@@ -258,9 +253,7 @@ export function handleClinicalSpeechOrText(
 					});
 				}
 				if (billableServices.length > 0) {
-					window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-						detail: { patientId: patientId || undefined, services: billableServices, items: billableServices },
-					}));
+					emitClinicEvent("billing:add-services-to-invoice", { patientId: patientId || undefined, services: billableServices, items: billableServices });
 				}
 
 				// Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)

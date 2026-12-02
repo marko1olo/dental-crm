@@ -5,6 +5,7 @@ import { showToast } from '../GlobalToast';
 import { exportCollageAsPng, exportCollageAsPdf } from './photoProtocolEngine';
 import { VitaShadeSelector } from './VitaShadeSelector';
 import { clientLogger } from '../../services/logging/clientLogger';
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface LabPhotoExportDrawerProps {
 	preset: PhotoProtocolPreset;
@@ -30,7 +31,7 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 	const handleTransferToLab = () => {
 		const payload = { shade: selectedShade, comment: labComment, date: new Date().toISOString() };
 		localStorage.setItem('dente_active_lab_shade_preset', JSON.stringify(payload));
-		window.dispatchEvent(new CustomEvent('dente-apply-lab-shade', { detail: payload }));
+		emitClinicEvent("lab:apply-shade", payload);
 		showToast(`Оттенок VITA ${selectedShade} передан в заказ-наряд ЗТЛ`, 'success', 3000);
 	};
 

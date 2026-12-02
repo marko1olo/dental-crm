@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 import { showToast } from "../../GlobalToast.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
 	type VisitBillingServiceItem,
@@ -30,10 +31,36 @@ export function useVisitBillingExternalEvents({
 	onAddBillingItem,
 }: UseVisitBillingExternalEventsParams) {
 	useEffect(() => {
-		const handleAddServicesToInvoice = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			if (!detail) return;
-			const rawList: RawBillingEventItem[] = Array.isArray(detail) ? detail : Array.isArray(detail.services) ? detail.services : Array.isArray(detail.items) ? detail.items : detail.service ? [detail.service] : [];
+		const handleAddServicesToInvoice = (rawDetail: unknown) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const detailObj = rawDetail as {
+				services?: RawBillingEventItem[];
+				items?: RawBillingEventItem[];
+				service?: RawBillingEventItem;
+				replaceExisting?: boolean;
+				toothCode?: unknown;
+				toothNumber?: unknown;
+			};
+			const detail = {
+				...detailObj,
+				toothCode:
+					typeof detailObj.toothCode === "string" || typeof detailObj.toothCode === "number"
+						? detailObj.toothCode
+						: undefined,
+				toothNumber:
+					typeof detailObj.toothNumber === "string" || typeof detailObj.toothNumber === "number"
+						? detailObj.toothNumber
+						: undefined,
+			};
+			const rawList: RawBillingEventItem[] = Array.isArray(rawDetail)
+				? (rawDetail as RawBillingEventItem[])
+				: Array.isArray(detail.services)
+					? detail.services
+					: Array.isArray(detail.items)
+						? detail.items
+						: detail.service
+							? [detail.service]
+							: [];
 			if (rawList.length === 0) return;
 
 			const newItems = parseBillingServicesList(rawList, detail);
@@ -69,10 +96,13 @@ export function useVisitBillingExternalEvents({
 			showToast(`Услуги (${newItems.length}) на сумму ${totalSum.toLocaleString("ru-RU")} ₽ добавлены в счёт`, "success", 3000);
 		};
 
-		const handleAddBillingEvent = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			if (!detail) return;
-			const item = (detail.item || detail) as RawBillingEventItem;
+		const handleAddBillingEvent = (rawDetail: unknown) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const item = (
+				"item" in rawDetail && rawDetail.item && typeof rawDetail.item === "object"
+					? rawDetail.item
+					: rawDetail
+			) as RawBillingEventItem;
 			const newItem = parseSingleBillingItem(item);
 			setServices((prev) => {
 				const isPlaceholder = prev.length === 0 || (prev.length === DEFAULT_CHAIRSIDE_SERVICES.length && prev.every((p, i) => p.id === DEFAULT_CHAIRSIDE_SERVICES[i]?.id));
@@ -97,10 +127,10 @@ export function useVisitBillingExternalEvents({
 			}
 		};
 
-		const handleRemoveBillingEvent = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			if (!detail) return;
-			const targets: Array<RawBillingEventItem | string> = detail.items || [detail.item || detail];
+		const handleRemoveBillingEvent = (rawDetail: unknown) => {
+			if (!rawDetail || typeof rawDetail !== "object") return;
+			const detail = rawDetail as { items?: Array<RawBillingEventItem | string>; item?: RawBillingEventItem | string };
+			const targets: Array<RawBillingEventItem | string> = detail.items || [detail.item || (rawDetail as RawBillingEventItem)];
 			setServices((prev) => {
 				const next = prev.filter((s) => !targets.some((t) => typeof t === "string" ? s.code804n === t || s.title === t : (t.code804n && s.code804n === t.code804n) || (t.title && s.title === t.title)));
 				queueMicrotask(() => {
@@ -111,13 +141,13 @@ export function useVisitBillingExternalEvents({
 			});
 		};
 
-		window.addEventListener("dente-add-services-to-invoice", handleAddServicesToInvoice);
-		window.addEventListener("dente-add-billing-item", handleAddBillingEvent);
-		window.addEventListener("dente-remove-billing-items", handleRemoveBillingEvent);
+		const unsubInvoiceServices = onClinicEvent("billing:add-services-to-invoice", handleAddServicesToInvoice);
+		const unsubAddItem = onClinicEvent("billing:add-item", handleAddBillingEvent);
+		const unsubRemoveItems = onClinicEvent("billing:remove-items", handleRemoveBillingEvent);
 		return () => {
-			window.removeEventListener("dente-add-services-to-invoice", handleAddServicesToInvoice);
-			window.removeEventListener("dente-add-billing-item", handleAddBillingEvent);
-			window.removeEventListener("dente-remove-billing-items", handleRemoveBillingEvent);
+			unsubInvoiceServices();
+			unsubAddItem();
+			unsubRemoveItems();
 		};
 	}, [setServices, onServicesChange, onAddBillingItem]);
 }

@@ -5,6 +5,7 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { DentalLabOrderData } from "../../labMath";
 import { useAppStore } from "../../../../store/appStore";
 import { CANONICAL_DEMO_LAB_ORDERS } from "../constants";
+import { onClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface UseLabOrdersDataParams {
 	readonly initialOrders?: readonly DentalLabOrderData[] | undefined;
@@ -74,36 +75,39 @@ export function useLabOrdersData({ initialOrders, onOrdersChanged, onOpenOrderFr
 	}, [fetchOrders, initialOrders, labOrderStatuses]);
 
 	useEffect(() => {
-		const handleOpenFromEvent = (e: Event) => {
-			const detail = (e as CustomEvent<DentalLabOrderData>).detail;
-			let draft = detail;
+		return onClinicEvent("lab:open-order", (detail) => {
+			let draft: DentalLabOrderData | undefined =
+				detail && typeof detail === "object" && "id" in detail
+					? (detail as DentalLabOrderData)
+					: undefined;
 			if (!draft && typeof window !== "undefined") {
 				try {
 					const raw = window.localStorage.getItem("dente_pending_lab_order_draft");
-					if (raw) draft = JSON.parse(raw);
+					if (raw) {
+						const parsed: unknown = JSON.parse(raw);
+						if (parsed && typeof parsed === "object") {
+							draft = parsed as DentalLabOrderData;
+						}
+					}
 				} catch (err) {
 					clientLogger.warn("[useLabOrdersData] Failed to parse pending lab order draft", err, { module: "DentalLab" });
 				}
 			}
 			if (draft) onOpenOrderFromEvent?.(draft);
-		};
-		window.addEventListener("dente-open-lab-order", handleOpenFromEvent);
-		return () => window.removeEventListener("dente-open-lab-order", handleOpenFromEvent);
+		});
 	}, [onOpenOrderFromEvent]);
 
 	useEffect(() => {
-		const handleOrderCreated = (e: Event) => {
-			const rawDetail = (e as CustomEvent<unknown>).detail;
+		return onClinicEvent("lab:order-created", (rawDetail) => {
 			let candidate: unknown = rawDetail;
 			if (rawDetail && typeof rawDetail === "object") {
-				const rec = rawDetail as Record<string, unknown>;
-				if (rec.data && typeof rec.data === "object") {
-					candidate = rec.data;
-				} else if (rec.order && typeof rec.order === "object") {
-					candidate = rec.order;
+				if ("data" in rawDetail && rawDetail.data && typeof rawDetail.data === "object") {
+					candidate = rawDetail.data;
+				} else if ("order" in rawDetail && rawDetail.order && typeof rawDetail.order === "object") {
+					candidate = rawDetail.order;
 				}
 			}
-			if (candidate && typeof candidate === "object" && "id" in candidate && typeof (candidate as { id?: unknown }).id === "string") {
+			if (candidate && typeof candidate === "object" && "id" in candidate && typeof candidate.id === "string") {
 				const orderObj = candidate as Partial<DentalLabOrderData> & { id: string };
 				setOrders((prev) => {
 					const idx = prev.findIndex((o) => o.id === orderObj.id || (orderObj.secureToken && o.secureToken === orderObj.secureToken));
@@ -122,14 +126,7 @@ export function useLabOrdersData({ initialOrders, onOrdersChanged, onOpenOrderFr
 				});
 			}
 			void fetchOrders();
-		};
-		// Каноническое событие ЗТЛ + обратная совместимость
-		window.addEventListener("dente:lab:order-created", handleOrderCreated);
-		window.addEventListener("dente-lab-order-created", handleOrderCreated);
-		return () => {
-			window.removeEventListener("dente:lab:order-created", handleOrderCreated);
-			window.removeEventListener("dente-lab-order-created", handleOrderCreated);
-		};
+		});
 	}, [fetchOrders]);
 
 	return { orders, setOrders, isLoading, error, fetchOrders };

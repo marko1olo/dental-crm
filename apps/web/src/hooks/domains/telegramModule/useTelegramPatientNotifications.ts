@@ -17,6 +17,7 @@ import type {
 	UseTelegramPatientNotificationsOptions,
 	UseTelegramPatientNotificationsResult,
 } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function useTelegramPatientNotifications({
 	dashboard,
@@ -39,7 +40,7 @@ export function useTelegramPatientNotifications({
 		setIsTelegramLinkCodesLoadingMore,
 		isTelegramChatLinksLoadingMore,
 		setIsTelegramChatLinksLoadingMore,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ setIsTelegramLoading: s.setIsTelegramLoading, isTelegramLinkCreating: s.isTelegramLinkCreating, setIsTelegramLinkCreating: s.setIsTelegramLinkCreating, isTelegramLinkCodesLoadingMore: s.isTelegramLinkCodesLoadingMore, setIsTelegramLinkCodesLoadingMore: s.setIsTelegramLinkCodesLoadingMore, isTelegramChatLinksLoadingMore: s.isTelegramChatLinksLoadingMore, setIsTelegramChatLinksLoadingMore: s.setIsTelegramChatLinksLoadingMore })));
 
 	const {
 		telegramBotConfigId,
@@ -62,7 +63,7 @@ export function useTelegramPatientNotifications({
 		setTelegramPreview,
 		telegramAdminSecretSession,
 		telegramAdminSecretDraft,
-	} = useSettingsStore();
+	} = useSettingsStore(useShallow((s) => ({ telegramBotConfigId: s.telegramBotConfigId, telegramModeDraft: s.telegramModeDraft, telegramLinkCodeLedger: s.telegramLinkCodeLedger, setTelegramLinkCodeLedger: s.setTelegramLinkCodeLedger, telegramLinkCodes: s.telegramLinkCodes, setTelegramLinkCodes: s.setTelegramLinkCodes, telegramChatLinkLedger: s.telegramChatLinkLedger, setTelegramChatLinkLedger: s.setTelegramChatLinkLedger, telegramChatLinks: s.telegramChatLinks, setTelegramChatLinks: s.setTelegramChatLinks, telegramLinkSubjectType: s.telegramLinkSubjectType, telegramLinkStaffId: s.telegramLinkStaffId, setTelegramLinkActionState: s.setTelegramLinkActionState, telegramLinkCode: s.telegramLinkCode, setTelegramLinkCode: s.setTelegramLinkCode, telegramRevokingLinkId: s.telegramRevokingLinkId, setTelegramRevokingLinkId: s.setTelegramRevokingLinkId, setTelegramPreview: s.setTelegramPreview, telegramAdminSecretSession: s.telegramAdminSecretSession, telegramAdminSecretDraft: s.telegramAdminSecretDraft })));
 
 	const telegramLinkStaffOptions = dashboard?.clinicSettings?.staff ?? [];
 

@@ -13,6 +13,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { playTactileEarcon } from "../../../lib/intercomSound";
 import { VisitEmkSomaticSummaryBar } from "./canvasModules/VisitEmkSomaticSummaryBar";
 import { VisitEmkInteractiveStage } from "./canvasModules/VisitEmkInteractiveStage";
+import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
 
 export type { VisitEmkCanvasProps };
 export * from "./canvasModules/visitEmkCanvasTypes";
@@ -108,26 +109,18 @@ export function VisitEmkCanvas({
 			updateVisitNoteField("recommendations", result.soap.recommendations);
 
 			// 2. Прейскурант услуг: замена услуги 1-го этапа на услуги 2-го этапа в счёте
-			window.dispatchEvent(
-				new CustomEvent("dente-remove-billing-items", {
-					detail: {
+			emitClinicEvent("billing:remove-items", {
 						items: result.servicesToRemove.map((s) => s.code804n),
 						serviceCodes: result.servicesToRemove.map((s) => s.code804n),
-					},
-				}),
-			);
+					});
 
-			window.dispatchEvent(
-				new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+			emitClinicEvent("billing:add-services-to-invoice", {
 						services: result.servicesToAdd.map((s) => ({
 							...s,
 							serviceCode: s.code804n,
 							code: s.code804n,
 						})),
-					},
-				}),
-			);
+					});
 
 			// 3. Реактивное обновление одонтограммы в useVisitStore
 			useVisitStore.getState().setVisitToothRecord(String(result.toothNumber), {
@@ -155,18 +148,13 @@ export function VisitEmkCanvas({
 	);
 
 	React.useEffect(() => {
-		const handleEvent = (e: Event) => {
-			const detail = (e as CustomEvent)?.detail;
-			if (detail?.snapshot) {
-				handleContinueEndoStage(detail.snapshot);
+		return onClinicEvent("endo:continue-stage", (detail) => {
+			if (detail && typeof detail === "object" && "snapshot" in detail && detail.snapshot) {
+				handleContinueEndoStage(detail.snapshot as LastVisitSoapSnapshot);
 			} else if (activeToothEndoSnapshot) {
 				handleContinueEndoStage(activeToothEndoSnapshot);
 			}
-		};
-		window.addEventListener("dente-continue-endo-stage", handleEvent);
-		return () => {
-			window.removeEventListener("dente-continue-endo-stage", handleEvent);
-		};
+		});
 	}, [handleContinueEndoStage, activeToothEndoSnapshot]);
 
 	return (

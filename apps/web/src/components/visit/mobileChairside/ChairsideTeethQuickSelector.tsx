@@ -9,6 +9,7 @@ import { triggerHaptic } from "../../../native/mobileBridge";
 import { showToast } from "../../GlobalToast";
 import { ToothQuickStatusSheet } from "./ToothQuickStatusSheet";
 import type { ChairsideTeethQuickSelectorProps } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorProps> = ({
   activeQuadrant,
@@ -83,11 +84,7 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
       }
     }
     if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("dente-batch-update-tooth-state", {
-          detail: { state: "Healthy", teeth: allTeeth },
-        }),
-      );
+      emitClinicEvent("odontogram:batch-update-tooth", { state: "Healthy", teeth: allTeeth });
     }
     showToast("✓ Все зубы интактны (Физиологическая норма)", "success");
   };
@@ -207,11 +204,7 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
           if (selectedToothModal && setToothState) {
             setToothState(selectedToothModal, statusId);
             if (typeof window !== "undefined") {
-              window.dispatchEvent(
-                new CustomEvent("dente-update-tooth-state", {
-                  detail: { toothNumber: selectedToothModal, state: statusId },
-                }),
-              );
+              emitClinicEvent("odontogram:update-tooth", { toothNumber: selectedToothModal, state: statusId });
             }
             showToast(`Зуб ${selectedToothModal}: ${item.label}`, "info");
           }

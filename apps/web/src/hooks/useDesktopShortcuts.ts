@@ -10,6 +10,8 @@
  */
 
 import { useEffect, useRef } from "react";
+import { emitClinicEvent } from "../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 import { logger } from "../utils/logger";
 
 export interface UseDesktopShortcutsOptions {
@@ -153,12 +155,7 @@ export function isTypingInInputElement(target: EventTarget | null): boolean {
 export function dispatchDesktopShortcut(
 	shortcut: "f1" | "f2" | "f3" | "f4" | "f5" | "f6" | "f7" | "f8" | "f9" | "f10" | "f11" | "f12" | "escape" | "save" | "print" | "ctrl_f" | "tab_1" | "tab_2" | "tab_3" | "tab_4" | "tab_5" | "shortcuts_overlay" | "help_drawer" | "emergency_rescue",
 ): void {
-	if (typeof window === "undefined" || !window.dispatchEvent) return;
-	try {
-		window.dispatchEvent(new CustomEvent(`dente:shortcut:${shortcut}`, { bubbles: true }));
-	} catch (err: unknown) {
-		logger.warn("[useDesktopShortcuts] Failed to dispatch shortcut event:", err);
-	}
+	emitClinicEvent("desktop:shortcut", { shortcut });
 }
 
 export function useDesktopShortcuts(options: UseDesktopShortcutsOptions = {}): void {
@@ -410,8 +407,8 @@ export function useDesktopShortcuts(options: UseDesktopShortcutsOptions = {}): v
 				e.stopPropagation();
 				if (optionsRef.current.onEmergencyRescue) {
 					optionsRef.current.onEmergencyRescue();
-				} else if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente:open-emergency-rescue"));
+				} else {
+					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}
 				dispatchDesktopShortcut("emergency_rescue");
 				return;

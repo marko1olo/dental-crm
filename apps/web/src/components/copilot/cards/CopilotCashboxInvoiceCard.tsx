@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { ArrowRight, CheckCircle2, CreditCard, QrCode, Receipt, ShieldCheck } from "lucide-react";
 import { formatKopecksToRub } from "@dental/shared";
 import { formatMoney } from "../useCopilotFormat";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface InvoiceCardItem {
 	id?: string | undefined;
@@ -42,15 +43,11 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 		if (onOpenCashbox) {
 			onOpenCashbox(data);
 		} else if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:open-cashbox", {
-					detail: {
+			emitClinicEvent("cashbox:open", {
 						patientId: data.patientId,
 						amountKopecks: data.totalKopecks,
 						items: data.items,
-					},
-				}),
-			);
+					});
 		}
 	};
 
@@ -126,7 +123,7 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 					<button
 						type="button"
 						onClick={handleQuickFiscalize}
-						className="h-8 px-3 rounded-lg bg-[var(--teal,#0d9488)] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:opacity-95 cursor-pointer"
+						className="h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
 						data-testid="copilot-open-cashbox-primary-btn"
 					>
 						<span>{paid ? "Просмотр чека" : "Оплатить в кассе"}</span>

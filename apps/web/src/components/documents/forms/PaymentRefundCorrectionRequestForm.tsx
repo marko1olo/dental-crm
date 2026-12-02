@@ -8,6 +8,7 @@ import {
 } from "../../../AppHelpers";
 import { paymentFiscalReceiptLabelForUi } from "../../../workspaceUiLabels";
 import { useDocumentStore } from "../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export interface PaymentRefundCorrectionRequestFormProps {
 	activePatient?: Patient | null | undefined;
@@ -52,7 +53,7 @@ export const PaymentRefundCorrectionRequestForm: React.FC<
 		setRefundReason,
 		setRefundRecipientFullName,
 		setRefundRecipientIdentityDocument,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ refundAccountantDecision: s.refundAccountantDecision, refundAction: s.refundAction, refundAmountRub: s.refundAmountRub, refundBankDetails: s.refundBankDetails, refundCorrectionFiscalReceiptNumber: s.refundCorrectionFiscalReceiptNumber, refundMethod: s.refundMethod, refundOriginalFiscalReceiptNumber: s.refundOriginalFiscalReceiptNumber, refundReason: s.refundReason, refundRecipientFullName: s.refundRecipientFullName, refundRecipientIdentityDocument: s.refundRecipientIdentityDocument, refundSelectedPaymentId: s.refundSelectedPaymentId, setRefundAccountantDecision: s.setRefundAccountantDecision, setRefundAction: s.setRefundAction, setRefundAmountRub: s.setRefundAmountRub, setRefundBankDetails: s.setRefundBankDetails, setRefundCorrectionFiscalReceiptNumber: s.setRefundCorrectionFiscalReceiptNumber, setRefundMethod: s.setRefundMethod, setRefundOriginalFiscalReceiptNumber: s.setRefundOriginalFiscalReceiptNumber, setRefundReason: s.setRefundReason, setRefundRecipientFullName: s.setRefundRecipientFullName, setRefundRecipientIdentityDocument: s.setRefundRecipientIdentityDocument })));
 
 	return (
 		<article className="document-payload-card">

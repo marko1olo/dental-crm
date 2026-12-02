@@ -6,6 +6,7 @@ import {
 	useCommunicationsViewController,
 } from "./components/communications/communicationsViewModules";
 import type { CommunicationsViewProps } from "./components/communications/communicationsViewModules";
+import { emitClinicEvent } from "./lib/clinicEventBus";
 
 const OmnichannelOperatorDesk = lazy(() =>
 	import("./components/chat/OmnichannelOperatorDesk").then((module) => ({
@@ -56,7 +57,7 @@ export function CommunicationsView(
 				onSelectSection={ctrl.setActiveSection}
 				onOpenRecallsHub={() => {
 					ctrl.setIsOmnichannelHubOpen(false);
-					window.dispatchEvent(new CustomEvent("dente:open-recalls-hub"));
+					emitClinicEvent("patient:open-recalls-hub");
 				}}
 				onOpenOmnichannelHub={() => {
 					ctrl.setIsRecallsHubOpen(false);

@@ -7,6 +7,7 @@ import {
 	resolveEffectiveBillingSummary,
 	resolveEffectivePatient,
 } from "../useFinanceView.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UseFinancePendingCheckoutAndPaymentParams {
 	readonly billingSummary: Dashboard["billingSummary"] | null;
@@ -75,10 +76,10 @@ export function useFinancePendingCheckoutAndPayment(params: UseFinancePendingChe
 			}
 		};
 		syncPendingCheckout();
-		window.addEventListener("dente:pending-checkout-ready", syncPendingCheckout);
+		const unsubClinicEv_0 = onClinicEvent("pending-checkout:ready", () => { syncPendingCheckout(); });
 		window.addEventListener("hashchange", syncPendingCheckout);
 		return () => {
-			window.removeEventListener("dente:pending-checkout-ready", syncPendingCheckout);
+			unsubClinicEv_0();
 			window.removeEventListener("hashchange", syncPendingCheckout);
 		};
 	}, [onOpenSplitPayment]);

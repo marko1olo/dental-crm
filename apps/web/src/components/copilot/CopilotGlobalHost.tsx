@@ -1,5 +1,4 @@
 import React, { useState, useCallback } from 'react';
-import { Sparkles } from 'lucide-react';
 import { useCopilot } from './useCopilot';
 import { CopilotStudioModal } from './CopilotStudioModal';
 import { useCopilotContextSync } from './CopilotContextSync';
@@ -9,7 +8,8 @@ import { useVisitStore } from '../../store/visitStore';
 import { useCopilotStore } from '../../store/copilotStore';
 import { useCopilotGlobalEvents } from './host/useCopilotGlobalEvents';
 import { CopilotGlobalModals } from './host/CopilotGlobalModals';
-import './styles/copilotTrigger.css';
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useAppStore } from "../../store/appStore";
 
 export const CopilotGlobalHost: React.FC = () => {
   const copilot = useCopilot();
@@ -20,7 +20,7 @@ export const CopilotGlobalHost: React.FC = () => {
   const expandToStudio = useCopilotStore((s) => s.expandToStudio), collapseToHud = useCopilotStore((s) => s.collapseToHud);
 
   const [customMessages, setCustomMessages] = useState<CopilotUiMessage[] | null>(null);
-  const [customPending, setCustomPending] = useState<PendingConfirmation | null>(null);
+  const [, setCustomPending] = useState<PendingConfirmation | null>(null);
   const [customBusy, setCustomBusy] = useState<boolean>(false), [customPhase, setCustomPhase] = useState<string | null>(null);
   const [customContext, setCustomContext] = useState<{ patientName?: string | null; patientId?: string | null; activeTooth?: number | null } | null>(null);
   const [isCatalogModalOpen, setIsCatalogModalOpen] = useState(false), [catalogTooth, setCatalogTooth] = useState<number | null>(null);
@@ -39,7 +39,7 @@ export const CopilotGlobalHost: React.FC = () => {
   const openVoiceModal = useCallback(() => setIsVoiceModalOpen(true), []);
   const closeVoiceModal = useCallback(() => setIsVoiceModalOpen(false), []);
   const toggleVoiceModal = useCallback(() => setIsVoiceModalOpen((prev) => !prev), []);
-  const openTreatmentPlanCopilot = useCallback(() => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dente:open-treatment-plans')); }, []);
+  const openTreatmentPlanCopilot = useCallback(() => { if (typeof window !== 'undefined') (useAppStore.getState().setCurrentView("pipeline"), (window.location.hash = "treatment-plans")); }, []);
   const closeTreatmentPlanCopilot = useCallback(() => {}, []);
 
   const handleOpenCatalog = useCallback((tooth?: number, category?: SpecialtyCategoryKey) => {
@@ -58,7 +58,7 @@ export const CopilotGlobalHost: React.FC = () => {
       recommendations: patch.recommendations || prev.recommendations || '',
       diagnosis: patch.diagnosis || prev.diagnosis || '',
     }));
-    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dente-apply-soap-protocol', { detail: patch }));
+    if (typeof window !== 'undefined') emitClinicEvent("soap:apply-protocol", patch);
     setIsCatalogModalOpen(false);
   }, []);
 
@@ -84,7 +84,6 @@ export const CopilotGlobalHost: React.FC = () => {
   });
 
   const effectiveMessages = customMessages !== null ? customMessages : copilot.messages;
-  const effectivePending = customPending !== null ? customPending : copilot.pending;
   const numericActiveTooth = typeof uiContext.activeTooth === 'number'
     ? uiContext.activeTooth
     : uiContext.activeTooth && !Number.isNaN(Number(uiContext.activeTooth))
@@ -100,12 +99,6 @@ export const CopilotGlobalHost: React.FC = () => {
   const effectivePatientName = customContext?.patientName !== undefined
     ? customContext.patientName
     : uiContext.patientName;
-
-  const isLeadsView =
-    uiContext.view?.toLowerCase() === 'leads' ||
-    (typeof window !== 'undefined' &&
-      (window.location.hash.toLowerCase().includes('leads') ||
-        window.location.pathname.toLowerCase().includes('leads')));
 
   return (
     <>
@@ -135,22 +128,6 @@ export const CopilotGlobalHost: React.FC = () => {
         patientAllergies={uiContext.allergies}
         activeTooth={numericActiveTooth}
       />
-      {!isStudioActive && !isHudActive && !isLeadsView && (
-        <button
-          type="button"
-          onClick={handleOpenStudio}
-          className="copilot-trigger-btn"
-          aria-label="Открыть ИИ-Ассистент ДЕНТА"
-          title="ИИ-Ассистент ДЕНТА (Голос / Команды)"
-          data-testid="copilot-floating-trigger"
-        >
-          <Sparkles size={18} className="shrink-0" />
-          <span className="hidden sm:inline font-semibold">ИИ Ассистент</span>
-          {effectivePending && (
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--warn,#f59e0b)] animate-pulse" />
-          )}
-        </button>
-      )}
     </>
   );
 };

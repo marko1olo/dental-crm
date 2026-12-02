@@ -17,6 +17,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { calculateEndoBillingAndMaterialsEstimate, getChairsideDefaultCanals, getAnatomicalWorkingLength, type EndoStageStamp, type QuickCanalState } from "./endodonticsCatalogData";
 import { generateSoapEndoProtocol } from "./chairsideEndoSoapBuilder";
 import { ChairsideCanalRow } from "./ChairsideCanalRow";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 export { getChairsideDefaultCanals, generateSoapEndoProtocol, type QuickCanalState, type EndoStageStamp };
 
 export interface ChairsideEndoQuickBarProps {
@@ -95,8 +96,7 @@ export function executeChairsideTransferToDiary({
 			}
 
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-					detail: {
+				emitClinicEvent("billing:add-services-to-invoice", {
 						toothNumber: activeTooth, teethNumbers: [activeTooth],
 						services: billing.services804n.map((s) => ({
 							code: s.code804n,
@@ -110,13 +110,10 @@ export function executeChairsideTransferToDiary({
 							toothNumber: activeTooth,
 							category: "Эндодонтия",
 						})),
-					},
-				}));
+					});
 
 				if (billing.materials.length > 0) {
-					window.dispatchEvent(new CustomEvent("dente-inventory-writeoff-batch", {
-						detail: { toothNumber: activeTooth, stageStamp, materials: billing.materials, allowSoftOverdraft: true, reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})` },
-					}));
+					emitClinicEvent("inventory:writeoff-batch", { toothNumber: activeTooth, stageStamp, materials: billing.materials, allowSoftOverdraft: true, reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})` });
 
 					const baseUrl = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" ? window.location.origin : "";
 					if (baseUrl) {

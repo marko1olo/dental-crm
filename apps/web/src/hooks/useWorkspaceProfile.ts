@@ -22,6 +22,7 @@ import {
 import { actionFailureToast } from "../lib/panelStateText";
 import { useSettingsStore } from "../store/settingsStore";
 import { logger } from "../utils/logger";
+import { useShallow } from "zustand/react/shallow";
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Types
@@ -193,7 +194,7 @@ export const useWorkspaceProfileStore = create<WorkspaceProfileStore>()(
  * режим и как результат кэшируется.
  */
 export function useWorkspaceProfile() {
-	const store = useWorkspaceProfileStore();
+	const store = useWorkspaceProfileStore(useShallow((s) => s));
 	// clinicMode comes from settingsStore (set by useAppLogic after dashboard load).
 	// Reading it here avoids the AppLogicContext → useAppLogic → useScheduleLogic
 	// → useWorkspaceProfile → AppLogicContext circular dependency.

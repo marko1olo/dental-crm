@@ -1,6 +1,7 @@
 import { Activity, ChevronRight, FileText, Receipt, Tag } from "lucide-react";
 import React from "react";
 import type { VisitEmkSomaticSummaryBarProps } from "./visitEmkCanvasTypes";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export function VisitEmkSomaticSummaryBar({
 	handleCompleteVisitAndGenerateReceipt,
@@ -17,11 +18,7 @@ export function VisitEmkSomaticSummaryBar({
 					<button
 						type="button"
 						onClick={() => {
-							window.dispatchEvent(
-								new CustomEvent("dente:visit-tab-change", {
-									detail: { tab: "odontogram" },
-								}),
-							);
+							emitClinicEvent("visit:tab-change", { tab: "odontogram" });
 						}}
 						data-testid="stepper-step-1"
 						className="inline-flex items-center gap-1 text-[var(--primary)] font-semibold shrink-0 hover:underline cursor-pointer px-1 py-0.5 rounded hover:bg-[var(--paper-soft)] transition-colors"

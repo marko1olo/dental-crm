@@ -15,6 +15,7 @@ import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import type { PatientGeneralInfo } from "../tabs/PatientGeneralInfoTab";
 import type { PatientModalMode } from "./patientCardModalTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface PatientCardModalHeaderProps {
 	readonly isCreateMode: boolean;
@@ -234,9 +235,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 											data-testid="btn-patient-recalls-hub"
 											onClick={() => {
 												setIsMoreOpen(false);
-												window.dispatchEvent(
-													new CustomEvent("dente:open-recalls-hub", { detail: { patientId: patientData.id } }),
-												);
+												emitClinicEvent("patient:open-recalls-hub", { patientId: patientData.id });
 											}}
 											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 text-left hover:bg-[var(--paper-soft)] flex items-center gap-2.5 cursor-pointer"
 										>

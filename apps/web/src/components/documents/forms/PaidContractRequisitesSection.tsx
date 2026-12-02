@@ -1,6 +1,7 @@
 import React from "react";
 import { useDocumentStore } from "../../../store/documentStore";
 import { money } from "../../../utils/financeUtils";
+import { useShallow } from "zustand/react/shallow";
 
 export interface PaidContractRequisitesSectionProps {
 	documentPatientFullName?: string | null | undefined;
@@ -25,7 +26,7 @@ export const PaidContractRequisitesSection = React.memo(
 			paidContractRepresentativeFullName, setPaidContractRepresentativeFullName,
 			paidContractTotalRub, setPaidContractTotalRub,
 			paidContractDoctorFullName, setPaidContractDoctorFullName,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ paidContractNumber: s.paidContractNumber, setPaidContractNumber: s.setPaidContractNumber, paidContractDate: s.paidContractDate, setPaidContractDate: s.setPaidContractDate, paidContractServiceStart: s.paidContractServiceStart, setPaidContractServiceStart: s.setPaidContractServiceStart, paidContractServiceEnd: s.paidContractServiceEnd, setPaidContractServiceEnd: s.setPaidContractServiceEnd, paidContractCustomerFullName: s.paidContractCustomerFullName, setPaidContractCustomerFullName: s.setPaidContractCustomerFullName, paidContractRepresentativeFullName: s.paidContractRepresentativeFullName, setPaidContractRepresentativeFullName: s.setPaidContractRepresentativeFullName, paidContractTotalRub: s.paidContractTotalRub, setPaidContractTotalRub: s.setPaidContractTotalRub, paidContractDoctorFullName: s.paidContractDoctorFullName, setPaidContractDoctorFullName: s.setPaidContractDoctorFullName })));
 
 		const totalPlaceholder = totalRubFormatted || (totalRubValue ? money(totalRubValue) : "сумма цифрами, копейки после запятой");
 

@@ -9,6 +9,7 @@
  */
 
 import { playTactileEarcon } from "./chairsideErgonomics";
+import { emitClinicEvent } from "./clinicEventBus";
 
 // ============================================================================
 // 1. GLOBAL CLIPBOARD IMAGE INTERCEPTION ("Ctrl+V Paste Anywhere")
@@ -118,12 +119,7 @@ export function setupClipboardImagePaste(options: ClipboardPasteOptions = {}): (
 				playTactileEarcon("save");
 
 				// Dispatch global DOM custom event
-				window.dispatchEvent(
-					new CustomEvent<PastedImageDetail>("dente:clipboard-image-pasted", {
-						detail,
-						bubbles: true,
-					}),
-				);
+				emitClinicEvent("ui:clipboard-image-pasted", detail);
 
 				if (options.onPaste) {
 					options.onPaste(detail);
@@ -143,12 +139,7 @@ export function setupClipboardImagePaste(options: ClipboardPasteOptions = {}): (
 					timestamp: Date.now(),
 				};
 				playTactileEarcon("save");
-				window.dispatchEvent(
-					new CustomEvent<PastedImageDetail>("dente:clipboard-image-pasted", {
-						detail,
-						bubbles: true,
-					}),
-				);
+				emitClinicEvent("ui:clipboard-image-pasted", detail);
 				if (options.onPaste) options.onPaste(detail);
 			};
 
@@ -249,12 +240,7 @@ export function setupHardwareBarcodeSniffer(options: BarcodeSnifferOptions = {})
 
 		playTactileEarcon("scan");
 
-		window.dispatchEvent(
-			new CustomEvent<ScannedBarcodeDetail>("dente:barcode-scanned", {
-				detail,
-				bubbles: true,
-			}),
-		);
+		emitClinicEvent("desktop:barcode-scanned", detail);
 
 		if (options.onScan) {
 			options.onScan(detail);

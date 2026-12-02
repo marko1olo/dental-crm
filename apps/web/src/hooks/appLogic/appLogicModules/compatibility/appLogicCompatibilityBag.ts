@@ -199,7 +199,9 @@ export function buildAppLogicCompatibilityBag(
 		recommendedActionPriorityLabels: appLogicBag.recommendedActionPriorityLabels ?? {},
 		recordPayment: typeof finance.recordPayment === "function" ? (finance.recordPayment as () => Promise<void>) : (async () => {}),
 		resetNewAppointmentDraft: scheduleRecord.resetNewAppointmentDraft ?? innerSchedule.resetNewAppointmentDraft ?? (() => {}),
-		roleFocusOrder: appLogicBag.roleFocusOrder ?? [],
+		roleFocusOrder: Array.isArray(appLogicBag.roleFocusOrder)
+			? appLogicBag.roleFocusOrder.filter((r): r is StaffRole => typeof r === "string")
+			: [],
 		saveAppointmentSchedule: scheduleRecord.saveAppointmentSchedule ?? innerSchedule.saveAppointmentSchedule ?? (async () => {}),
 		saveChairSchedule: scheduleRecord.saveChairSchedule ?? innerSchedule.saveChairSchedule ?? (async () => {}),
 		saveClinicProfileFromDraft: settingsAndIntegrations.saveClinicProfileFromDraft,

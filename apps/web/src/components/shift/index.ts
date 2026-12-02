@@ -7,7 +7,6 @@
  */
 
 // Canonical SSOT Cash Shift Closing, Journal & Fiscal Z-Report
-export { DirectShiftLauncher } from "./DirectShiftLauncher";
 export {
 	ShiftStudioModal,
 	type ShiftStudioModalProps,

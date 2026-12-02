@@ -18,6 +18,7 @@ import { PerioDetailedProbeSection } from "./PerioDetailedProbeSection";
 import { PerioIndicesPanel } from "./PerioIndicesPanel";
 import { PerioPrintFooter } from "./PerioPrintFooter";
 import { usePerioStudioState, type UsePerioStudioStateProps } from "./usePerioStudioState";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export type PerioStudioModalProps = UsePerioStudioStateProps;
 
@@ -108,11 +109,7 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 					try {
 						useVisitStore.getState().setVisitNoteForm((prev) => ({ ...prev, diagnosisIcd10: icd, diagnosis: diag }));
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(
-								new CustomEvent("dente-apply-soap-protocol", {
-									detail: { diagnosisIcd10: icd, diagnosis: diag, mode: "smart_append" },
-								}),
-							);
+							emitClinicEvent("soap:apply-protocol", { diagnosisIcd10: icd, diagnosis: diag, mode: "smart_append" });
 						}
 						showToast(`✓ Диагноз ${icd} (${diag}) внесён в приём`, "success");
 					} catch {

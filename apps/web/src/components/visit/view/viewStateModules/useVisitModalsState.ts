@@ -9,6 +9,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useVisitStore } from "../../../../store/visitStore";
+import { onClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface UseVisitModalsStateParams {
 	onOpenLabOrderModal?: (() => void) | undefined;
@@ -33,36 +34,14 @@ export function useVisitModalsState({
 	const [isInformedConsentModalOpen, setIsInformedConsentModalOpen] = useState(false);
 
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const handler = () => setIsInformedConsentModalOpen(true);
-		window.addEventListener("dente:open-informed-consent-modal", handler);
-		return () => window.removeEventListener("dente:open-informed-consent-modal", handler);
+		return onClinicEvent("visit:open-informed-consent-modal", () => {
+			setIsInformedConsentModalOpen(true);
+		});
 	}, []);
-	const [isPrescriptionModalOpen, setIsPrescriptionModalOpenState] = useState(() => {
-		if (typeof window === "undefined") return false;
-		const s = window.location.search || "";
-		const h = window.location.hash || "";
-		return s.includes("prescription") || s.includes("rx") || h.includes("prescription") || h.includes("rx");
-	});
-
-	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const handler = () => setIsPrescriptionModalOpenState(true);
-		window.addEventListener("dente:open-prescriptions", handler);
-		window.addEventListener("dente-open-prescriptions", handler);
-		window.addEventListener("dente-open-prescription", handler);
-		return () => {
-			window.removeEventListener("dente:open-prescriptions", handler);
-			window.removeEventListener("dente-open-prescriptions", handler);
-			window.removeEventListener("dente-open-prescription", handler);
-		};
-	}, []);
+	const [isPrescriptionModalOpen, setIsPrescriptionModalOpenState] = useState(false);
 
 	const setIsPrescriptionModalOpen = useCallback((open: boolean) => {
 		setIsPrescriptionModalOpenState(open);
-		if (open && typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("dente:open-prescriptions"));
-		}
 	}, []);
 	const [isVisiographComparisonModalOpen, setIsVisiographComparisonModalOpen] = useState(false);
 	const [isHeaderMoreMenuOpen, setIsHeaderMoreMenuOpen] = useState(false);
@@ -88,24 +67,25 @@ export function useVisitModalsState({
 	}, [onOpenLabOrderModal, selectedToothForMenu]);
 
 	useEffect(() => {
-		// Улика №5: Дублирующий локальный слушатель "dente-open-lab-order-modal" устранён.
-		// Единый канонический SSOT вызова модалки ЗТЛ сосредоточен в AppModalsContainer (useAppModalsEventBridge).
-		const handleEndoEvent = (e: Event) => {
-			const ce = e as CustomEvent<{ toothNumber?: number | string; toothState?: string }>;
-			setEndoModalToothNumber(ce?.detail?.toothNumber ?? 16);
-			if (ce?.detail?.toothState) setEndoModalToothState(ce.detail.toothState);
+		const unsubEndo = onClinicEvent("visit:open-endo-modal", (detail) => {
+			const toothNumber =
+				detail && typeof detail === "object" && "toothNumber" in detail && (typeof detail.toothNumber === "number" || typeof detail.toothNumber === "string")
+					? detail.toothNumber
+					: 16;
+			const toothState =
+				detail && typeof detail === "object" && "toothState" in detail && typeof detail.toothState === "string"
+					? detail.toothState
+					: undefined;
+			setEndoModalToothNumber(toothNumber);
+			if (toothState) setEndoModalToothState(toothState);
 			setIsEndoModalOpen(true);
-		};
-		const handleWarrantyEvent = () => {
+		});
+		const unsubWarranty = onClinicEvent("visit:open-warranty-passport", () => {
 			setIsWarrantyModalOpen(true);
-		};
-		window.addEventListener("dente-open-endo-modal", handleEndoEvent);
-		window.addEventListener("dente-open-warranty-passport", handleWarrantyEvent);
-		window.addEventListener("dente:open-warranty-passport", handleWarrantyEvent);
+		});
 		return () => {
-			window.removeEventListener("dente-open-endo-modal", handleEndoEvent);
-			window.removeEventListener("dente-open-warranty-passport", handleWarrantyEvent);
-			window.removeEventListener("dente:open-warranty-passport", handleWarrantyEvent);
+			unsubEndo();
+			unsubWarranty();
 		};
 	}, []);
 

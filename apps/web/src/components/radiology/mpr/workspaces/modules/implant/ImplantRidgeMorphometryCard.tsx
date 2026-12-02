@@ -3,6 +3,7 @@ import { Activity, FileText } from "lucide-react";
 import { showToast } from "../../../../../GlobalToast.js";
 import { clientLogger } from "../../../../../../services/logging/clientLogger.js";
 import { exportAlveolarRidgeToEmr, type EdentulousToothFdi, type AlveolarRidgeMeasurement } from "../../../../alveolarRidgeMorphometry.js";
+import { emitClinicEvent } from "../../../../../../lib/clinicEventBus";
 
 export interface ImplantRidgeMorphometryCardProps {
 	readonly ridgeWidths: {
@@ -31,9 +32,7 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 		exportAlveolarRidgeToEmr(edentulousData, resolvedPatient, handleExportToEmr);
 		if (isEditing043 && edited043Text) {
 			try {
-				window.dispatchEvent(new CustomEvent("dente-apply-soap-protocol", {
-					detail: { soap: { statusLocalis: edited043Text, treatmentDescription: "", diagnosisIcd10: "K08.1", diagnosisTooth: String(edentulousTooth) }, immediate: true, mode: "smart_append" },
-				}));
+				emitClinicEvent("soap:apply-protocol", { soap: { statusLocalis: edited043Text, treatmentDescription: "", diagnosisIcd10: "K08.1", diagnosisTooth: String(edentulousTooth) }, immediate: true, mode: "smart_append" });
 			} catch (error) {
 				clientLogger.error("[ImplantRidgeMorphometryCard] Failed to dispatch SOAP protocol event", error, {
 					module: "ImplantRidgeMorphometryCard",

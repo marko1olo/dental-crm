@@ -13,6 +13,7 @@ import { isValidFdiToothNumber } from "@dental/shared";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import { TOOTH_STATE_LABELS, type ToothData, type ToothState } from "../ToothChart";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface AttachOdontogramEventListenersOptions {
 	patientId: string;
@@ -50,10 +51,12 @@ export function attachOdontogramEventListeners({
 		void onUpdateToothState([toothNumber], "Planned_Implant");
 	};
 
-	const handleWsUpdate = (e: Event) => {
-		const detail = (e as CustomEvent).detail as { patientId?: unknown; states?: unknown } | undefined;
-		if ((detail?.patientId && patientId && detail.patientId !== patientId) || !Array.isArray(detail?.states)) return;
-		const incoming = detail.states as ToothData[];
+	const handleWsUpdate = (detail: unknown) => {
+		if (!detail || typeof detail !== "object") return;
+		const detailPatientId = "patientId" in detail ? detail.patientId : undefined;
+		const states = "states" in detail ? detail.states : undefined;
+		if ((detailPatientId && patientId && detailPatientId !== patientId) || !Array.isArray(states)) return;
+		const incoming = states as ToothData[];
 		if (incoming.length === 0) return;
 		onSetTeethData((prev) => {
 			const merged = [...prev];
@@ -104,14 +107,14 @@ export function attachOdontogramEventListeners({
 	};
 
 	window.addEventListener("clinical-implant-placed", handleClinicalCollision);
-	window.addEventListener("dente-odontogram-update", handleWsUpdate);
+	const unsubOdontogramUpdate = onClinicEvent("odontogram:update", handleWsUpdate);
 	window.addEventListener("clinical-finding-detected", handleFinding);
 	window.addEventListener("keydown", handleKeyDown);
 	window.addEventListener("keyup", handleKeyUp);
 
 	return () => {
 		window.removeEventListener("clinical-implant-placed", handleClinicalCollision);
-		window.removeEventListener("dente-odontogram-update", handleWsUpdate);
+		unsubOdontogramUpdate();
 		window.removeEventListener("clinical-finding-detected", handleFinding);
 		window.removeEventListener("keydown", handleKeyDown);
 		window.removeEventListener("keyup", handleKeyUp);

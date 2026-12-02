@@ -11,6 +11,8 @@ import { useVisitStore } from "../../../store/visitStore";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { WarmAccordionSection } from "./toothDrawerTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface ToothDrawerPerioAccordionProps {
 	readonly toothNumber: number;
@@ -273,11 +275,7 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 			// safe
 		}
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: { statusLocalis: clinicalNoteText, objectiveStatus: clinicalNoteText, mode: "smart_append" },
-				}),
-			);
+			emitClinicEvent("soap:apply-protocol", { statusLocalis: clinicalNoteText, objectiveStatus: clinicalNoteText, mode: "smart_append" });
 		}
 		showToast(`✓ Пародонтальный статус зуба #${toothNumber} перенесён в дневник`, "success");
 	}, [clinicalNoteText, onInsertToProtocol, toothNumber]);
@@ -286,11 +284,7 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 		if (onOpenPerio) {
 			onOpenPerio(toothNumber);
 		} else if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:open-perio-modal", {
-					detail: { patientId, patientName, initialSelectedTooth: toothNumber },
-				}),
-			);
+			useModalOrchestratorStore.getState().openStudio({ kind: "perio" });
 		}
 	}, [onOpenPerio, toothNumber, patientId, patientName]);
 

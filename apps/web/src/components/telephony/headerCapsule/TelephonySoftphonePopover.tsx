@@ -7,6 +7,7 @@ import { TelephonyPopoverHistory } from "./TelephonyPopoverHistory";
 import { initiateOutboundCall } from "../initiateOutboundCall";
 import { LiveCallAudioVisualizer } from "../LiveCallAudioVisualizer";
 import { getSharedTelephonyAudioStreamManager } from "../../../store/telephonyModules/telephonyAudioStreamManager";
+import { useShallow } from "zustand/react/shallow";
 
 const AGENT_STATES = [
 	{ id: "online" as const, label: "Онлайн", dot: "bg-emerald-500", active: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40" },
@@ -22,7 +23,7 @@ export interface TelephonySoftphonePopoverProps {
 }
 
 export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, className }: TelephonySoftphonePopoverProps): React.JSX.Element {
-	const tel = useTelephonyStore();
+	const tel = useTelephonyStore(useShallow((s) => s));
 	const [activeTab, setActiveTab] = useState<"dialer" | "history">("dialer");
 	const [dialNumber, setDialNumber] = useState("");
 	const dialInputRef = useRef<HTMLInputElement | null>(null);

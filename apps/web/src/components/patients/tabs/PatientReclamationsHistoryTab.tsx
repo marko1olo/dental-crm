@@ -8,6 +8,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, Sh
 import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface PatientReclamationRecord {
 	readonly id: string;
@@ -174,11 +175,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 			if (onOpenWarrantyPassport) {
 				onOpenWarrantyPassport();
 			} else if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente:open-warranty-passport", {
-						detail: { patientId, patientName },
-					}),
-				);
+				emitClinicEvent("visit:open-warranty-passport", { patientId, patientName });
 			}
 		};
 

@@ -26,6 +26,7 @@ import type {
 	PatientBalanceChangedPayload,
 	VisitStatusChangedPayload,
 } from "./storageTypes";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export const CROSS_TAB_CHANNEL_NAME = "dente_cross_tab_sync_v1";
 export const LOCAL_STORAGE_CROSS_TAB_KEY = "dente_crosstab_sync_event_v1";
@@ -120,11 +121,7 @@ function handleIncomingCrossTabEvent(rawEvent: unknown): void {
 				});
 
 				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-					window.dispatchEvent(
-						new CustomEvent("dente-cross-tab-visit-status-changed", {
-							detail: payload,
-						}),
-					);
+					emitClinicEvent("cross-tab:visit-status-changed", payload);
 				}
 				break;
 			}
@@ -139,11 +136,7 @@ function handleIncomingCrossTabEvent(rawEvent: unknown): void {
 				});
 
 				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-					window.dispatchEvent(
-						new CustomEvent("dente-cross-tab-patient-balance-changed", {
-							detail: payload,
-						}),
-					);
+					emitClinicEvent("cross-tab:patient-balance-changed", payload);
 				}
 				break;
 			}
@@ -158,11 +151,7 @@ function handleIncomingCrossTabEvent(rawEvent: unknown): void {
 				});
 
 				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-					window.dispatchEvent(
-						new CustomEvent("dente-cross-tab-clinical-entity-changed", {
-							detail: payload,
-						}),
-					);
+					emitClinicEvent("cross-tab:clinical-entity-changed", payload);
 				}
 				break;
 			}

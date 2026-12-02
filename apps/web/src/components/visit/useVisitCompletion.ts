@@ -32,6 +32,7 @@ import { executeVisitPostCompletionPipeline } from "./completionModules/visitCom
 import { createVisitInvoiceInApi } from "./completionModules/visitInvoiceCreationService";
 import { staffTelemetryService } from "../../services/logging/staffTelemetryService";
 import type { VisitPlanItemLike } from "./completedServicesPlan";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export { assembleVisitStoreCompletedServices } from "./completionModules/visitCompletionServicesAssembler";
 
@@ -292,35 +293,23 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 					}
 
 					if (typeof window !== "undefined") {
-						window.dispatchEvent(
-							new CustomEvent("dente-invoice-created", {
-								detail: {
+						emitClinicEvent("invoice:created", {
 									invoiceId: createdInvoice.invoiceId,
 									patientId: effectivePatientId,
 									visitId: effectiveVisitId,
 									totalAmountRub: createdInvoice.totalAmountRub,
-								},
-							}),
-						);
-						window.dispatchEvent(
-							new CustomEvent("dente:pending-checkout-ready", {
-								detail: pendingCheckout,
-							}),
-						);
+								});
+						emitClinicEvent("pending-checkout:ready", pendingCheckout);
 					}
 				}
 
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente:visit-completed", {
-							detail: {
+					emitClinicEvent("visit:completed", {
 								visitId: effectiveVisitId,
 								patientId: effectivePatientId,
 								doctorEarningsDeltaKopecks,
 								doctorTodayTotalKopecks,
-							},
-						}),
-					);
+							});
 				}
 
 				setCompletionResult(finalResult);

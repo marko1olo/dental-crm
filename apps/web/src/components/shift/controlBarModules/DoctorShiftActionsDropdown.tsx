@@ -1,5 +1,7 @@
 import React from "react";
 import { Bell, Calendar, ClipboardCheck, Printer, RotateCcw } from "lucide-react";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface DoctorShiftActionsDropdownProps {
 	readonly onPrintPreliminaryReport?: (() => void) | undefined;
@@ -73,7 +75,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			role="menuitem"
 			onClick={() => {
 				onClose();
-				window.dispatchEvent(new CustomEvent("dente:open-clinical-tasks"));
+				useModalOrchestratorStore.getState().open({ kind: "clinical_tasks" });
 			}}
 			style={itemStyle}
 			className="hover:bg-[var(--paper-soft)]"
@@ -87,7 +89,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			role="menuitem"
 			onClick={() => {
 				onClose();
-				window.dispatchEvent(new CustomEvent("dente:open-recalls-hub"));
+				emitClinicEvent("patient:open-recalls-hub");
 			}}
 			style={itemStyle}
 			className="hover:bg-[var(--paper-soft)]"

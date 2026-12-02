@@ -13,6 +13,7 @@ import {
 	type InventoryItem,
 	inventoryItemFromServer,
 } from "./inventoryDataMappers.js";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export function useInventoryStockFetcher(
 	effectiveOrgId: string,
@@ -114,12 +115,9 @@ export function useInventoryStockFetcher(
 	}, [effectiveOrgId, fetchItems]);
 
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const handleReload = () => {
+		return onClinicEvent("inventory:reload", () => {
 			void fetchItems();
-		};
-		window.addEventListener("dente-inventory-reload", handleReload);
-		return () => window.removeEventListener("dente-inventory-reload", handleReload);
+		});
 	}, [fetchItems]);
 
 	return { items, setItems, isLoading, loadError, fetchItems };

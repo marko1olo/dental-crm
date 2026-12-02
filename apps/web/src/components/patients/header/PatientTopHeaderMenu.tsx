@@ -3,6 +3,7 @@ import { CalendarCheck, Check, Edit3, FileText, Gift, Save, ShieldCheck, Users }
 import type { Patient } from "@dental/shared";
 import { printBlankMedicalConsent, printBlankMedicalContract } from "../blankContractPrint";
 import type { PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface PatientTopHeaderMenuProps {
 	readonly selectedPatient: PatientHeaderRecord | Patient | null | undefined;
@@ -34,9 +35,7 @@ export function PatientTopHeaderMenu({
 	const handleOpenFamily = () => {
 		onClose();
 		if (selectedPatient?.id) {
-			window.dispatchEvent(
-				new CustomEvent("dente-open-family-wallet", { detail: { patientId: selectedPatient.id } }),
-			);
+			emitClinicEvent("patient:open-family-wallet", { patientId: selectedPatient.id });
 		}
 	};
 
@@ -72,9 +71,7 @@ export function PatientTopHeaderMenu({
 				type="button"
 				onClick={() => {
 					onClose();
-					window.dispatchEvent(
-						new CustomEvent("dente:open-recalls-hub", { detail: { patientId: selectedPatient?.id } }),
-					);
+					emitClinicEvent("patient:open-recalls-hub", { patientId: selectedPatient?.id });
 				}}
 				className={itemCls}
 				data-testid="header-open-recalls-btn"

@@ -19,6 +19,7 @@ import {
   extractTeethList,
   resolveAppointmentLabStatus,
 } from "./appointmentCardHelpers";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ActiveLabOrderInput extends MinimalLabOrderForSchedule {
   readonly title?: string | null | undefined;
@@ -172,8 +173,8 @@ export function AppointmentModalLabSection({
         construction: item.construction,
         timestamp: new Date().toISOString(),
       };
-      window.dispatchEvent(new CustomEvent("dente:lab:order-fitting-confirmed", { detail }));
-      window.dispatchEvent(new CustomEvent("dente-lab-order-fitting-confirmed", { detail }));
+      emitClinicEvent("lab:order-fitting-confirmed", detail);
+      emitClinicEvent("lab:order-fitting-confirmed", detail);
     }
     if (item.id && !item.id.startsWith("appt-lab-")) {
       try {

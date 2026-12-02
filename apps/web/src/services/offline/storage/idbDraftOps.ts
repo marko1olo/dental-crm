@@ -1,3 +1,4 @@
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { logger } from "../../../utils/logger";
 import { getOptimizedTiming } from "../../../utils/lowSpecHddOptimizer";
 import {
@@ -100,7 +101,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 			}
 		});
 	}
-	window.addEventListener("dente-telephony-incoming-call", emergencyDraftFlush);
+	onClinicEvent("telephony:incoming-call", emergencyDraftFlush);
 }
 
 /**

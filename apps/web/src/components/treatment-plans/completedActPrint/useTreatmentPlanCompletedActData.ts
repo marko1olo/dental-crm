@@ -17,10 +17,11 @@ import { resolveActRequisites } from "./actRequisitesResolver";
 import { calculateActFinancials } from "./actFinancialCalculations";
 import { useActVerificationHash } from "./actVerificationHash";
 import { useVisibleActProcedures } from "./useVisibleActProcedures";
+import { useShallow } from "zustand/react/shallow";
 
 export function useTreatmentPlanCompletedActData(props: TreatmentPlanCompletedActPrintProps) {
 	const { isOpen, actData, onClose, onConfirmExecuteWriteOff, isExecuting = false } = props;
-	const branding = useDocumentBrandingStore();
+	const branding = useDocumentBrandingStore(useShallow((s) => s));
 
 	React.useEffect(() => {
 		if (!isOpen) return;

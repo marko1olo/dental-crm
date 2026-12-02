@@ -25,6 +25,7 @@ import type {
 	MutationEntityType,
 	OfflineDraft,
 } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export class ClinicalDraftAutosaveManager {
 	private static instance: ClinicalDraftAutosaveManager | null = null;
@@ -284,11 +285,7 @@ export function emergencyFlushAllOfflineData(): { draftsSaved: number; mutations
 		// 3. Отправка аварийного события для локальных форм
 		if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 			try {
-				window.dispatchEvent(
-					new CustomEvent("dente:emergency-flush", {
-						detail: { draftsSaved, mutationsSaved, timestamp: Date.now() },
-					}),
-				);
+				emitClinicEvent("desktop:emergency-flush", { draftsSaved, mutationsSaved, timestamp: Date.now() });
 			} catch {
 				// Event dispatching during teardown may be restricted
 			}

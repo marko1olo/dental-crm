@@ -11,6 +11,7 @@ import {
 	normalizedMedicalDocumentReleaseChannel,
 } from "../../../AppHelpers";
 import { useDocumentStore } from "../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export type MedicalCopyRequestSourceDocument = GeneratedDocument & {
 	chainSummary?: {
@@ -82,7 +83,7 @@ export const MedicalDocumentReleaseReceiptForm: React.FC<
 		setReleaseRecipientIdentityDocument,
 		setReleaseSourceRequestDocumentId,
 		setReleaseThirdPartyDataChecked,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ releaseAccessExpiresAt: s.releaseAccessExpiresAt, releaseChannel: s.releaseChannel, releaseDeliveredAt: s.releaseDeliveredAt, releaseDocumentTypes: s.releaseDocumentTypes, releasePeriodEnd: s.releasePeriodEnd, releasePeriodStart: s.releasePeriodStart, releaseRecipientAuthority: s.releaseRecipientAuthority, releaseRecipientFullName: s.releaseRecipientFullName, releaseRecipientIdentityDocument: s.releaseRecipientIdentityDocument, releaseThirdPartyDataChecked: s.releaseThirdPartyDataChecked, releaseSourceRequestDocumentId: s.releaseSourceRequestDocumentId, setReleaseAccessExpiresAt: s.setReleaseAccessExpiresAt, setReleaseChannel: s.setReleaseChannel, setReleaseDeliveredAt: s.setReleaseDeliveredAt, setReleaseDocumentTypes: s.setReleaseDocumentTypes, setReleasePeriodEnd: s.setReleasePeriodEnd, setReleasePeriodStart: s.setReleasePeriodStart, setReleaseRecipientAuthority: s.setReleaseRecipientAuthority, setReleaseRecipientFullName: s.setReleaseRecipientFullName, setReleaseRecipientIdentityDocument: s.setReleaseRecipientIdentityDocument, setReleaseSourceRequestDocumentId: s.setReleaseSourceRequestDocumentId, setReleaseThirdPartyDataChecked: s.setReleaseThirdPartyDataChecked })));
 
 	return (
 		<article className="document-payload-card">

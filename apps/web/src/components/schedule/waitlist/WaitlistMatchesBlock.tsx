@@ -16,6 +16,7 @@ import {
   openWhatsAppChat,
   filterWaitlistCandidates,
 } from "./waitlistTypes";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface WaitlistMatchesBlockProps {
   appointmentId?: string;
@@ -91,9 +92,7 @@ export function WaitlistMatchesBlock({
     if (onOpenWaitlist) {
       onOpenWaitlist(targetSlot);
     }
-    window.dispatchEvent(
-      new CustomEvent("dente:open-waitlist-for-slot", { detail: targetSlot }),
-    );
+    emitClinicEvent("schedule:open-waitlist-for-slot", targetSlot);
   }, [onOpenWaitlist, targetSlot]);
 
   useEffect(() => {
@@ -323,11 +322,7 @@ export function WaitlistMatchesBlock({
                           loadDashboard: ctx?.loadDashboard,
                           showToast,
                           onSuccess: () => {
-                            window.dispatchEvent(
-                              new CustomEvent("dente:book-waitlist-candidate", {
-                                detail: { candidate, slot: targetSlot },
-                              }),
-                            );
+                            emitClinicEvent("schedule:book-waitlist-candidate", { candidate, slot: targetSlot });
                           },
                         });
                       } catch (bookingErr: unknown) {

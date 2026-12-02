@@ -14,6 +14,7 @@ import { showToast } from "../../GlobalToast";
 import type { useCbctStudioModalState } from "./useCbctStudioModalState";
 import type { RadiologyStudy } from "../types";
 import { autoDetectDentalArch, findOcclusalZPlane } from "../dentalCurveEngine";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface CbctWindowVolumeExtensions {
 	__cbctDemoVolume?: CbctVoxelVolume | undefined;
@@ -136,19 +137,16 @@ export function useCbctStudioLifecycle({
 		if (initialVolume && !state.volume) {
 			applyVol(initialVolume);
 			return undefined;
-		} else if (typeof window !== "undefined") {
+		}
+		if (typeof window !== "undefined") {
 			const win = window as typeof window & CbctWindowVolumeExtensions;
 			if (win.__cbctDemoVolume && !state.volume) applyVol(win.__cbctDemoVolume);
-			const handleCustomLoad = (e: Event) => {
-				const customEvent = e as CustomEvent<CbctVoxelVolume>;
-				if (customEvent.detail) applyVol(customEvent.detail);
-			};
-			window.addEventListener("dente-load-cbct-volume", handleCustomLoad);
-			return () => {
-				window.removeEventListener("dente-load-cbct-volume", handleCustomLoad);
-			};
 		}
-		return undefined;
+		return onClinicEvent("radiology:load-cbct-volume", (detail) => {
+			if (detail && typeof detail === "object" && "data" in detail) {
+				applyVol(detail as CbctVoxelVolume);
+			}
+		});
 	}, [initialVolume, state.volume, state.jawType, patientId, patientName]);
 
 	const autoLoadDemoAttemptedRef = useRef(false);

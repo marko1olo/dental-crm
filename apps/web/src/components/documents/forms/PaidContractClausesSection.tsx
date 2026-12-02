@@ -1,6 +1,7 @@
 import React from "react";
 import { useDocumentStore } from "../../../store/documentStore";
 import { PaidContractChecklist } from "./paidContract/PaidContractChecklist";
+import { useShallow } from "zustand/react/shallow";
 
 export const PaidContractClausesSection = React.memo(
 	function PaidContractClausesSection() {
@@ -12,7 +13,7 @@ export const PaidContractClausesSection = React.memo(
 			paidContractRefundTerms, setPaidContractRefundTerms,
 			paidContractWarrantyTerms, setPaidContractWarrantyTerms,
 			paidContractSignedAt, setPaidContractSignedAt,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ paidContractPaymentTerms: s.paidContractPaymentTerms, setPaidContractPaymentTerms: s.setPaidContractPaymentTerms, paidContractPriceChangeRules: s.paidContractPriceChangeRules, setPaidContractPriceChangeRules: s.setPaidContractPriceChangeRules, paidContractFreeCareNotice: s.paidContractFreeCareNotice, setPaidContractFreeCareNotice: s.setPaidContractFreeCareNotice, paidContractRecommendationWarning: s.paidContractRecommendationWarning, setPaidContractRecommendationWarning: s.setPaidContractRecommendationWarning, paidContractRefundTerms: s.paidContractRefundTerms, setPaidContractRefundTerms: s.setPaidContractRefundTerms, paidContractWarrantyTerms: s.paidContractWarrantyTerms, setPaidContractWarrantyTerms: s.setPaidContractWarrantyTerms, paidContractSignedAt: s.paidContractSignedAt, setPaidContractSignedAt: s.setPaidContractSignedAt })));
 
 		return (
 			<>

@@ -1,38 +1,33 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { rublesToKopecks } from "@dental/shared";
 import { useVisitStore } from "../../store/visitStore";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import {
 	showRollbackToast,
-	showToast,
 	type ToastEventDetail,
 } from "../GlobalToast";
 import { removeItemFromStages } from "../treatment-plans/stageMutations/index.js";
 import type { TreatmentPlanStage } from "../treatment-plans/types";
 
 describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", () => {
-	let dispatchedEvents: CustomEvent<ToastEventDetail>[] = [];
+	let dispatchedEvents: ToastEventDetail[] = [];
+	let unsubToast: (() => void) | null = null;
 
 	beforeEach(() => {
 		dispatchedEvents = [];
-		// Мок window.dispatchEvent для перехвата тостов
-		if (typeof window === "undefined") {
-			// @ts-expect-error minimal mock for node test runner
-			globalThis.window = {
-				dispatchEvent: (event: Event) => {
-					dispatchedEvents.push(event as CustomEvent<ToastEventDetail>);
-					return true;
-				},
-			};
-		} else {
-			window.dispatchEvent = (event: Event) => {
-				dispatchedEvents.push(event as CustomEvent<ToastEventDetail>);
-				return true;
-			};
-		}
+		unsubToast = onClinicEvent("toast:show", (payload) => {
+			dispatchedEvents.push(payload);
+		});
+	});
+
+	afterEach(() => {
+		unsubToast?.();
+		unsubToast = null;
 	});
 
 	describe("1. Contract: showRollbackToast & Undo Event Dispatch", () => {
-		it("dispatches 'dente-toast' with non-blocking info type, 5000ms duration, and undo action", () => {
+		it("emits 'toast:show' with non-blocking info type, 5000ms duration, and undo action", () => {
 			let undoTriggered = false;
 			showRollbackToast("Услуга «Кариес дентина» удалена", () => {
 				undoTriggered = true;
@@ -43,23 +38,23 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 				1,
 				"Exactly 1 toast event must be dispatched",
 			);
-			const event = dispatchedEvents[0]!;
-			assert.equal(event.type, "dente-toast");
-			assert.equal(event.detail.type, "info");
-			assert.equal(event.detail.text, "Услуга «Кариес дентина» удалена");
+			const detail = dispatchedEvents[0];
+			assert.ok(detail, "Dispatched toast event must exist");
+			assert.equal(detail.type, "info");
+			assert.equal(detail.text, "Услуга «Кариес дентина» удалена");
 			assert.equal(
-				event.detail.duration,
+				detail.duration,
 				5000,
 				"Default rollback duration must be 5000ms",
 			);
 			assert.ok(
-				event.detail.action,
+				detail.action,
 				"Action must be defined for rollback toast",
 			);
-			assert.equal(event.detail.action?.label, "Отменить");
+			assert.equal(detail.action?.label, "Отменить");
 
 			// Trigger Undo action
-			event.detail.action?.onAction();
+			detail.action?.onAction();
 			assert.equal(
 				undoTriggered,
 				true,
@@ -78,10 +73,11 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 				"Вернуть",
 			);
 
-			const event = dispatchedEvents[0]!;
-			assert.equal(event.detail.duration, 7000);
-			assert.equal(event.detail.action?.label, "Вернуть");
-			event.detail.action?.onAction();
+			const detail = dispatchedEvents[0];
+			assert.ok(detail, "Custom toast event must exist");
+			assert.equal(detail.duration, 7000);
+			assert.equal(detail.action?.label, "Вернуть");
+			detail.action?.onAction();
 			assert.equal(undoTriggered, true);
 		});
 	});
@@ -116,15 +112,15 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 				},
 			];
 
-			// Имитация removeItem(1) в TreatmentEstimator
 			const targetIdx = 1;
-			const removed = items[targetIdx]!;
+			const removed = items[targetIdx];
+			assert.ok(removed, "Target item must exist at targetIdx");
 
 			// 1. Instant optimistic removal (0 ms delay)
 			items = items.filter((_, i) => i !== targetIdx);
 			assert.equal(items.length, 2);
-			assert.equal(items[0]!.id, "1");
-			assert.equal(items[1]!.id, "3");
+			assert.equal(items[0]?.id, "1");
+			assert.equal(items[1]?.id, "3");
 
 			// 2. Dispatch toast with rollback
 			showRollbackToast(`Услуга «${removed.name}» удалена из сметы`, () => {
@@ -134,21 +130,23 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 			});
 
 			assert.equal(dispatchedEvents.length, 1);
+			const toastDetail = dispatchedEvents[0];
+			assert.ok(toastDetail, "Rollback toast event must be dispatched");
 			assert.ok(
-				dispatchedEvents[0]!.detail.text.includes("Препарирование полости"),
+				toastDetail.text.includes("Препарирование полости"),
 			);
 
 			// 3. User clicks Undo within 5 seconds
-			dispatchedEvents[0]!.detail.action?.onAction();
+			toastDetail.action?.onAction();
 
 			assert.equal(items.length, 3, "All 3 items must be restored");
-			assert.equal(items[0]!.id, "1");
+			assert.equal(items[0]?.id, "1");
 			assert.equal(
-				items[1]!.id,
+				items[1]?.id,
 				"2",
 				"Restored item must be back at original index 1",
 			);
-			assert.equal(items[2]!.id, "3");
+			assert.equal(items[2]?.id, "3");
 		});
 	});
 
@@ -163,7 +161,7 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 						toothCode: "16",
 						priceRub: 4000,
 						quantity: 1,
-					} as any,
+					},
 				],
 				visitToothStateByCode: {
 					"16": "treatment",
@@ -184,7 +182,7 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 
 			const removedService = useVisitStore.getState().completedServices[0];
 			const previousToothState =
-				useVisitStore.getState().visitToothStateByCode?.["16"] || "idle";
+				useVisitStore.getState().visitToothStateByCode?.["16"] ?? "idle";
 
 			useVisitStore.getState().removeCompletedService(0);
 			useVisitStore.getState().setToothState("16", "idle");
@@ -206,17 +204,19 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 					}
 					useVisitStore
 						.getState()
-						.setToothState("16", previousToothState as any);
+						.setToothState("16", previousToothState);
 				},
 			);
 
 			// Doctor clicks Undo
-			dispatchedEvents[0]!.detail.action?.onAction();
+			const undoDetail = dispatchedEvents[0];
+			assert.ok(undoDetail, "Undo toast event must exist");
+			undoDetail.action?.onAction();
 
 			assert.equal(planText, oldPlanText, "Plan text must be restored");
 			assert.equal(useVisitStore.getState().completedServices.length, 1);
 			assert.equal(
-				useVisitStore.getState().completedServices[0]!.code804n,
+				useVisitStore.getState().completedServices[0]?.code804n,
 				"A16.07.002",
 			);
 			assert.equal(
@@ -231,14 +231,23 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 			const initialStages: TreatmentPlanStage[] = [
 				{
 					stageNumber: 1,
+					stageKind: "stage_1_therapy",
 					title: "Терапевтический этап",
+					subtitle: "Санация полости рта",
+					clinicalGoal: "Устранение кариеса",
+					totalRub: 8000,
+					totalKopecks: rublesToKopecks(8000),
+					estimatedVisits: 1,
+					estimatedWeeks: 1,
 					items: [
 						{
 							id: "proc_101",
 							name: "Лечение кариеса",
 							code804n: "A16.07.002",
 							priceRub: 3500,
+							discountRub: 0,
 							quantity: 1,
+							stageKind: "stage_1_therapy",
 							toothNumber: 15,
 						},
 						{
@@ -246,10 +255,12 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 							name: "Профессиональная гигиена",
 							code804n: "A16.07.051",
 							priceRub: 4500,
+							discountRub: 0,
 							quantity: 1,
+							stageKind: "stage_1_therapy",
 						},
-					] as any,
-				} as any,
+					],
+				},
 			];
 
 			let currentStages = initialStages;
@@ -257,35 +268,96 @@ describe("Red Team Inquisition: Toast Rollback & Modalless Speed Architecture", 
 
 			// Instant optimistic removal
 			currentStages = removeItemFromStages(currentStages, "proc_101");
-			assert.equal(currentStages[0]!.items.length, 1);
-			assert.equal(currentStages[0]!.items[0]!.id, "proc_102");
+			assert.equal(currentStages[0]?.items.length, 1);
+			assert.equal(currentStages[0]?.items[0]?.id, "proc_102");
 
 			showRollbackToast("Процедура «Лечение кариеса» удалена из плана", () => {
 				currentStages = prevStages;
 			});
 
 			// Click Undo
-			dispatchedEvents[0]!.detail.action?.onAction();
+			const undoStageDetail = dispatchedEvents[0];
+			assert.ok(undoStageDetail, "Stage rollback toast event must exist");
+			undoStageDetail.action?.onAction();
 
-			assert.equal(currentStages[0]!.items.length, 2);
-			assert.equal(currentStages[0]!.items[0]!.id, "proc_101");
-			assert.equal(currentStages[0]!.items[1]!.id, "proc_102");
+			assert.equal(currentStages[0]?.items.length, 2);
+			assert.equal(currentStages[0]?.items[0]?.id, "proc_101");
+			assert.equal(currentStages[0]?.items[1]?.id, "proc_102");
 		});
 	});
 
 	describe("5. Low-End Hardware Performance & Zero Blocking Dialogs Invariants", () => {
 		it("guarantees zero window.confirm calls and zero modal-blocking popups for item deletions", () => {
-			// Verify that no confirm dialogs are exposed on global window
-			assert.equal(
-				(window as any).confirm,
-				undefined,
-				"window.confirm must never be invoked",
-			);
+			let confirmCalls = 0;
+			const hadWindow = typeof window !== "undefined";
+			const winObj = hadWindow ? window : ({} as Record<string, unknown>);
+			if (!hadWindow) {
+				Object.defineProperty(globalThis, "window", {
+					configurable: true,
+					writable: true,
+					value: winObj,
+				});
+			}
+			const hadOwnConfirm = Object.prototype.hasOwnProperty.call(winObj, "confirm");
+			const originalConfirmDescriptor = hadOwnConfirm
+				? Object.getOwnPropertyDescriptor(winObj, "confirm")
+				: undefined;
+
+			Object.defineProperty(winObj, "confirm", {
+				configurable: true,
+				writable: true,
+				value: () => {
+					confirmCalls++;
+					return true;
+				},
+			});
+
+			try {
+				const stages: TreatmentPlanStage[] = [
+					{
+						stageNumber: 1,
+						stageKind: "stage_1_therapy",
+						title: "Терапия",
+						subtitle: "Базовый этап",
+						clinicalGoal: "Санация",
+						totalRub: 3500,
+						totalKopecks: rublesToKopecks(3500),
+						estimatedVisits: 1,
+						estimatedWeeks: 1,
+						items: [
+							{
+								id: "proc_del_1",
+								name: "Пломбирование",
+								priceRub: 3500,
+								discountRub: 0,
+								quantity: 1,
+								stageKind: "stage_1_therapy",
+							},
+						],
+					},
+				];
+				const updated = removeItemFromStages(stages, "proc_del_1");
+				showRollbackToast("Удалено без модального подтверждения", () => {});
+
+				assert.equal(updated[0]?.items.length, 0);
+				assert.equal(confirmCalls, 0, "window.confirm must never be invoked");
+				assert.equal(dispatchedEvents.length, 1);
+				assert.equal(dispatchedEvents[0]?.action?.label, "Отменить");
+			} finally {
+				if (!hadWindow) {
+					Reflect.deleteProperty(globalThis, "window");
+				} else if (originalConfirmDescriptor) {
+					Object.defineProperty(winObj, "confirm", originalConfirmDescriptor);
+				} else {
+					Reflect.deleteProperty(winObj, "confirm");
+				}
+			}
 		});
 
 		it("verifies rollback toast details are lightweight and JSON-serializable", () => {
 			showRollbackToast("Услуга удалена", () => {});
-			const detail = dispatchedEvents[0]!.detail;
+			const detail = dispatchedEvents[0];
+			assert.ok(detail, "Rollback toast event must be captured");
 
 			// Check memory footprint: no circular references or heavy DOM nodes
 			const serialized = JSON.stringify({

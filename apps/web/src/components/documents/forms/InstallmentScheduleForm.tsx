@@ -2,6 +2,7 @@ import React from "react";
 import { Edit3 } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { useDocumentStore } from "../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export interface InstallmentScheduleRowItem {
 	readonly stage?: string | undefined;
@@ -61,7 +62,7 @@ export const InstallmentScheduleForm: React.FC<InstallmentScheduleFormProps> =
 			setInstallmentScheduleFiscalNoticeConfirmed,
 			installmentScheduleWrittenChangesConfirmed,
 			setInstallmentScheduleWrittenChangesConfirmed,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ installmentScheduleNumber: s.installmentScheduleNumber, setInstallmentScheduleNumber: s.setInstallmentScheduleNumber, installmentScheduleDate: s.installmentScheduleDate, setInstallmentScheduleDate: s.setInstallmentScheduleDate, installmentScheduleBaseDocumentTitle: s.installmentScheduleBaseDocumentTitle, setInstallmentScheduleBaseDocumentTitle: s.setInstallmentScheduleBaseDocumentTitle, installmentSchedulePayerFullName: s.installmentSchedulePayerFullName, setInstallmentSchedulePayerFullName: s.setInstallmentSchedulePayerFullName, installmentScheduleResponsibleFullName: s.installmentScheduleResponsibleFullName, setInstallmentScheduleResponsibleFullName: s.setInstallmentScheduleResponsibleFullName, installmentScheduleTotalRub: s.installmentScheduleTotalRub, setInstallmentScheduleTotalRub: s.setInstallmentScheduleTotalRub, installmentSchedulePrepaidRub: s.installmentSchedulePrepaidRub, setInstallmentSchedulePrepaidRub: s.setInstallmentSchedulePrepaidRub, installmentScheduleRows: s.installmentScheduleRows, setInstallmentScheduleRows: s.setInstallmentScheduleRows, installmentScheduleLatePolicy: s.installmentScheduleLatePolicy, setInstallmentScheduleLatePolicy: s.setInstallmentScheduleLatePolicy, installmentSchedulePaymentMethodNotes: s.installmentSchedulePaymentMethodNotes, setInstallmentSchedulePaymentMethodNotes: s.setInstallmentSchedulePaymentMethodNotes, installmentScheduleAccepted: s.installmentScheduleAccepted, setInstallmentScheduleAccepted: s.setInstallmentScheduleAccepted, installmentScheduleFiscalNoticeConfirmed: s.installmentScheduleFiscalNoticeConfirmed, setInstallmentScheduleFiscalNoticeConfirmed: s.setInstallmentScheduleFiscalNoticeConfirmed, installmentScheduleWrittenChangesConfirmed: s.installmentScheduleWrittenChangesConfirmed, setInstallmentScheduleWrittenChangesConfirmed: s.setInstallmentScheduleWrittenChangesConfirmed })));
 
 		return (
 			<article className="document-payload-card">

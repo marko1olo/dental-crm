@@ -23,6 +23,7 @@ import { calculateArchTangentsAndNormals, type DentalArchCurve } from "./cbctArc
 import type { AlveolarRidgeCaliperMeasurement } from "./cbctCaliperMeasureMath.js";
 import { showToast } from "../GlobalToast.js";
 import { useVisitStore } from "../../store/visitStore.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export type EdentulousToothFdi = 26 | 27 | 16 | 17 | 36 | 37 | 46 | 47 | number;
 
@@ -343,9 +344,7 @@ export function exportAlveolarRidgeToEmr(
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-apply-soap-protocol", {
-					detail: {
+			emitClinicEvent("soap:apply-protocol", {
 						soap: {
 							statusLocalis: soap.statusLocalis,
 							treatmentDescription: soap.treatmentDescription,
@@ -354,23 +353,17 @@ export function exportAlveolarRidgeToEmr(
 						},
 						immediate: true,
 						mode: "smart_append",
-					},
-				}),
-			);
+					});
 		} catch {
 			// ignore
 		}
 
 		try {
-			window.dispatchEvent(
-				new CustomEvent("dente-export-emr-snapshot", {
-					detail: {
+			emitClinicEvent("emk:export-snapshot", {
 						toothFdi: measurement.toothFdi,
 						title: `Замеры гребня зуба ${measurement.toothFdi} (H: ${measurement.crestHeightH_Mm}, W2: ${measurement.crestWidthW2_Mm}, W6: ${measurement.basalWidthW6_Mm} мм)`,
 						caliper: measurement.caliperData,
-					},
-				}),
-			);
+					});
 		} catch {
 			// ignore
 		}

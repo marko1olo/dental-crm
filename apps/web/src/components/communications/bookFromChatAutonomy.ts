@@ -10,6 +10,7 @@ import { useScheduleStore } from "../../store/scheduleStore";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ChatPatientBookingInfo {
 	id?: string | null | undefined;
@@ -73,7 +74,7 @@ export function executeBookAppointmentFromChat(
 
 	if (typeof window !== "undefined") {
 		try {
-			window.dispatchEvent(new CustomEvent("dente-book-stage-appointment", { detail: slotInfo }));
+			emitClinicEvent("schedule:book-stage-appointment", slotInfo);
 		} catch (dispatchErr) {
 			clientLogger.warn("[BookFromChat] Ошибка отправки события dente-book-stage-appointment:", dispatchErr);
 		}

@@ -1,0 +1,187 @@
+/**
+ * apps/web/src/app/__tests__/ModalOrchestrator.test.tsx
+ *
+ * Behavioral 6Г Test Suite for Wave F1-B:
+ * - Max Modal Depth = 1 (in-place replacement + LIFO backStack)
+ * - Draft reset nonce & boundPatientId isolation across patient switches & closes
+ * - Typed clinicEventBus integration (studio:open, studio:close, ui:close-modals, toast:show)
+ * - URL studio surface resolution & ModalOrchestrator honest SSR rendering
+ */
+
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import "../../../testCssStub.mjs";
+import { HonestStudioPatientPicker, ModalOrchestrator } from "../ModalOrchestrator";
+import { WorkspaceStudioOverlayHost } from "../../components/appLayout/WorkspaceStudioOverlayHost";
+import {
+	emitClinicEvent,
+	navigateToStudio,
+	onClinicEvent,
+} from "../../lib/clinicEventBus";
+import { showToast, type ToastEventDetail } from "../../components/GlobalToast";
+import {
+	resolveModalSurfaceFromLocation,
+	useModalOrchestratorStore,
+} from "../../store/modalOrchestratorStore";
+import { useAppStore } from "../../store/appStore";
+import { usePatientStore } from "../../store/patientStore";
+import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
+
+describe("ModalOrchestrator & clinicEventBus Behavioral Suite (Wave F1-B)", () => {
+	beforeEach(() => {
+		useModalOrchestratorStore.getState().closeAll();
+		useUiSurfaceStore.getState().closeAllSurfaces();
+		usePatientStore.getState().resetPatientSession();
+		useAppStore.getState().setActivePatientId(null);
+	});
+
+	afterEach(() => {
+		useModalOrchestratorStore.getState().closeAll();
+		useUiSurfaceStore.getState().closeAllSurfaces();
+		usePatientStore.getState().resetPatientSession();
+		useAppStore.getState().setActivePatientId(null);
+	});
+
+	it("1. Enforces Max Modal Depth = 1 and supports LIFO backStack navigation", () => {
+		const store = useModalOrchestratorStore.getState();
+
+		store.open({ kind: "cashbox" });
+		assert.deepEqual(useModalOrchestratorStore.getState().active, { kind: "cashbox" });
+		assert.equal(useModalOrchestratorStore.getState().backStack.length, 0);
+
+		// Replacing without pushBack keeps backStack empty (Depth = 1)
+		store.open({ kind: "loyalty", patientId: "pat-1" });
+		assert.deepEqual(useModalOrchestratorStore.getState().active, {
+			kind: "loyalty",
+			patientId: "pat-1",
+		});
+		assert.equal(useModalOrchestratorStore.getState().backStack.length, 0);
+
+		// Opening with pushBack records LIFO return target
+		store.open({ kind: "doctor_wallet" });
+		store.open({ kind: "doctor_payroll_detail", detail: { doctorId: "doc-7" } }, { pushBack: true });
+		assert.equal(useModalOrchestratorStore.getState().active?.kind, "doctor_payroll_detail");
+		assert.equal(useModalOrchestratorStore.getState().backStack.length, 1);
+		assert.equal(useModalOrchestratorStore.getState().backStack[0]?.kind, "doctor_wallet");
+
+		const nonceBeforeBack = useModalOrchestratorStore.getState().draftResetNonce;
+		store.back();
+		assert.equal(useModalOrchestratorStore.getState().active?.kind, "doctor_wallet");
+		assert.equal(useModalOrchestratorStore.getState().backStack.length, 0);
+		assert.equal(useModalOrchestratorStore.getState().draftResetNonce, nonceBeforeBack + 1);
+
+		// Second back() closes completely
+		store.back();
+		assert.equal(useModalOrchestratorStore.getState().active, null);
+		assert.equal(useModalOrchestratorStore.getState().backStack.length, 0);
+	});
+
+	it("2. Increments draftResetNonce on patient switch and modal close (Zero-Leak Draft)", () => {
+		const store = useModalOrchestratorStore.getState();
+		store.open({ kind: "emr_record", patientId: "pat-A" });
+		assert.equal(useModalOrchestratorStore.getState().boundPatientId, "pat-A");
+
+		const nonceInitial = useModalOrchestratorStore.getState().draftResetNonce;
+
+		// Same patient should be idempotent
+		store.onPatientChanged("pat-A");
+		assert.equal(useModalOrchestratorStore.getState().draftResetNonce, nonceInitial);
+
+		// Switching patient forces remount key bump
+		store.onPatientChanged("pat-B");
+		assert.equal(useModalOrchestratorStore.getState().boundPatientId, "pat-B");
+		assert.equal(useModalOrchestratorStore.getState().draftResetNonce, nonceInitial + 1);
+
+		// Closing modal also bumps draftResetNonce and clears orchestrated primary modal
+		useUiSurfaceStore.getState().openPrimaryModal("loyalty");
+		store.closeAll();
+		assert.equal(useModalOrchestratorStore.getState().active, null);
+		assert.equal(useModalOrchestratorStore.getState().draftResetNonce, nonceInitial + 2);
+		assert.equal(useUiSurfaceStore.getState().primaryModal, null);
+	});
+
+	it("3. Coordinates studio navigation and toast events through typed clinicEventBus", () => {
+		const openedKinds: Array<string | undefined> = [];
+		const closedKinds: Array<string | undefined> = [];
+		const toasts: ToastEventDetail[] = [];
+
+		const unsubOpened = onClinicEvent("studio:opened", (p) => {
+			if (p && typeof p === "object" && "kind" in p && typeof p.kind === "string") {
+				openedKinds.push(p.kind);
+			}
+		});
+		const unsubClosed = onClinicEvent("studio:closed", (p) => {
+			if (p && typeof p === "object" && "kind" in p && typeof p.kind === "string") {
+				closedKinds.push(p.kind);
+			}
+		});
+		const unsubToast = onClinicEvent("toast:show", (payload) => {
+			toasts.push(payload);
+		});
+
+		try {
+			navigateToStudio(
+				{ kind: "consents", patientId: "pat-9" },
+				{ kind: "patient_card", patientId: "pat-9" },
+			);
+			assert.deepEqual(useModalOrchestratorStore.getState().active, {
+				kind: "consents",
+				patientId: "pat-9",
+			});
+			assert.deepEqual(useModalOrchestratorStore.getState().backStack, [
+				{ kind: "patient_card", patientId: "pat-9" },
+			]);
+			assert.deepEqual(openedKinds, ["consents"]);
+
+			emitClinicEvent("ui:close-modals");
+			assert.equal(useModalOrchestratorStore.getState().active, null);
+			assert.deepEqual(closedKinds, ["consents"]);
+
+			showToast("Черновик карты сохранён", "success", 2500);
+			assert.equal(toasts.length, 1);
+			assert.equal(toasts[0]?.text, "Черновик карты сохранён");
+			assert.equal(toasts[0]?.type, "success");
+		} finally {
+			unsubOpened();
+			unsubClosed();
+			unsubToast();
+		}
+	});
+
+	it("4. Resolves deep-link modal surfaces cleanly without false-positives on normal URLs", () => {
+		assert.equal(resolveModalSurfaceFromLocation("?patientId=pat-123", ""), null);
+
+		const cashbox = resolveModalSurfaceFromLocation("?stand=cashbox", "");
+		assert.equal(cashbox?.kind, "cashbox");
+		if (cashbox?.kind === "cashbox") {
+			assert.equal(cashbox.mode, "studio");
+		}
+
+		assert.equal(resolveModalSurfaceFromLocation("", "#consents")?.kind, "consents");
+		assert.equal(resolveModalSurfaceFromLocation("?wallet=1", "")?.kind, "doctor_wallet");
+		assert.equal(resolveModalSurfaceFromLocation("", "#shift-closing")?.kind, "shift_close");
+
+		const cert = resolveModalSurfaceFromLocation("?section=tax_deduction", "#egisz-certificates");
+		assert.equal(cert?.kind, "egisz_certificates");
+		if (cert?.kind === "egisz_certificates") {
+			assert.equal(cert.section, "tax_deduction");
+		}
+	});
+
+	it("5. Renders zero markup when idle and honest patient picker without disabled buttons when patient-bound studio has no patient", () => {
+		assert.equal(renderToStaticMarkup(<ModalOrchestrator />), "");
+		assert.equal(renderToStaticMarkup(<WorkspaceStudioOverlayHost />), "");
+
+		const pickerHtml = renderToStaticMarkup(
+			<HonestStudioPatientPicker onClose={() => {}} onSelectPatient={() => {}} />,
+		);
+
+		assert.ok(pickerHtml.includes('data-testid="orchestrator-patient-picker"'));
+		assert.ok(pickerHtml.includes("Выберите пациента"));
+		assert.ok(pickerHtml.includes("Открыть пациентов"));
+		assert.ok(pickerHtml.includes("Отмена"));
+		assert.equal(/<button[^>]*\sdisabled(?=[\s>=])/i.test(pickerHtml), false);
+	});
+});

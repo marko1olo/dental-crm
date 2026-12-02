@@ -19,6 +19,8 @@ import { DEFAULT_DSD_LANDMARKS, DEFAULT_DSD_CALIBRATION } from './dsd/DsdAesthet
 import { type DsdAnalysisData, matchPhotoProtocolSlot, isSlotMatching } from '@dental/shared';
 
 import './clinicalPhotography.css';
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export interface ClinicalPhotoProtocolModalProps {
 	isOpen: boolean;
@@ -105,8 +107,8 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 					notes: `[DSD Эстетика из фотопротокола]: Цвет ${analysis.recommendedVitaShade}, дуга ${analysis.smileArcCurvature}. ${analysis.doctorNotes || ''}`,
 					dsdAnalysis: analysis,
 				};
-				window.dispatchEvent(new CustomEvent('dente-open-lab-order-modal', { detail: labDetail }));
-				window.dispatchEvent(new CustomEvent('dente-apply-dsd-to-treatment-plan', { detail: labDetail }));
+				useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: labDetail });
+				emitClinicEvent("treatment-plan:apply-dsd", labDetail);
 			}
 			showToast('Параметры DSD успешно перенесены в заказ-наряд лаборатории и план лечения!', 'success');
 		},

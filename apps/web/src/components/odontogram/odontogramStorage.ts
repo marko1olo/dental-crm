@@ -20,6 +20,7 @@ import {
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetJson,
 } from "../../lib/safeLocalStorage";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export const ODONTOGRAM_STORAGE_PREFIX = "dente_odontogram_states_";
 
@@ -33,6 +34,23 @@ const pendingSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** Debounce interval for disk persistence (250ms protects 5400 RPM HDDs from thrashing) */
 export const ODONTOGRAM_STORAGE_DEBOUNCE_MS = 250;
+
+let immediateOdontogramFlush = false;
+
+export function configureOdontogramStorage(options: { immediateFlush?: boolean }): void {
+	if (options.immediateFlush !== undefined) {
+		immediateOdontogramFlush = options.immediateFlush;
+	}
+}
+
+function maybeUnrefOdontogramTimer(timer: ReturnType<typeof setTimeout>): void {
+	if (typeof timer === "object" && timer !== null && "unref" in timer) {
+		const unref = Reflect.get(timer, "unref");
+		if (typeof unref === "function") {
+			Reflect.apply(unref, timer, []);
+		}
+	}
+}
 
 /**
  * Loads cached odontogram teeth states.
@@ -120,11 +138,7 @@ export function saveStoredTeethData(
 ): void {
 	setBoundedInMemoryMap(inMemoryTeethCache, patientId, data);
 
-	const isTestEnv =
-		typeof process !== "undefined" &&
-		(process.env?.NODE_ENV === "test" || Boolean(process.env?.VITEST));
-
-	if (immediate || isTestEnv) {
+	if (immediate || immediateOdontogramFlush) {
 		const existingTimer = pendingSaveTimers.get(patientId);
 		if (existingTimer) {
 			clearTimeout(existingTimer);
@@ -143,6 +157,7 @@ export function saveStoredTeethData(
 		pendingSaveTimers.delete(patientId);
 		safeLocalStorageSetJson(getOdontogramStorageKey(patientId), data);
 	}, ODONTOGRAM_STORAGE_DEBOUNCE_MS);
+	maybeUnrefOdontogramTimer(timer);
 
 	pendingSaveTimers.set(patientId, timer);
 }
@@ -212,15 +227,11 @@ export function applyServicesToToothState(
 	saveStoredTeethData(patientId, updated, true);
 
 	if (typeof window !== "undefined") {
-		window.dispatchEvent(
-			new CustomEvent("dente-odontogram-update", {
-				detail: {
+		emitClinicEvent("odontogram:update", {
 					patientId,
 					states: updated,
 					teeth: updated,
-				},
-			}),
-		);
+				});
 	}
 
 	return updated;

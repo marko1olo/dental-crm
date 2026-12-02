@@ -11,6 +11,7 @@ import type { ToothData, ToothState } from "./ToothChart";
 import { EndodonticStudioModal } from "../endo/EndodonticStudioModal";
 import { ToothRadialMenu } from "./ToothRadialMenu";
 import { showToast } from "../GlobalToast";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface OpgToothSlot {
 	fdi?: number;
@@ -174,11 +175,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 							if (onOpenFullRadiology) {
 								onOpenFullRadiology(num);
 							} else {
-								window.dispatchEvent(
-									new CustomEvent("dente:open-radiology", {
-										detail: { toothNumber: num, patientId },
-									}),
-								);
+								emitClinicEvent("clinical:open-radiology", { toothNumber: num, patientId });
 							}
 							onCloseContextDrawer();
 						}}

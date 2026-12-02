@@ -27,6 +27,7 @@ import {
 	type EndoProtocolPresetId, type EndoStageStamp, type QuickCanalState,
 } from "./endodonticsCatalogData";
 import { EndoStudioToolbar, EndoCanalsTableSection, generateEndoCardPrintHtml } from "./studioModules";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export { generateEndoCardPrintHtml } from "./studioModules";
 
@@ -413,16 +414,14 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 				});
 
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(new CustomEvent("dente-add-services-to-invoice", {
-						detail: {
+					emitClinicEvent("billing:add-services-to-invoice", {
 							toothNumber: activeTooth, teethNumbers: [activeTooth],
 							services: costEstimate.services.map((s) => ({
 								code: s.code, code804n: s.code, name: s.title, nameRu: s.title,
 								price: kopecksToRubles(s.priceKopecks), priceRub: kopecksToRubles(s.priceKopecks),
 								amountKopecks: Number(s.priceKopecks), quantity: s.quantity || 1, toothNumber: activeTooth, category: "Эндодонтия",
 							})),
-						},
-					}));
+						});
 				}
 			}
 		} catch (err) {
@@ -440,24 +439,20 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 
 		try {
 			if (typeof window !== "undefined" && materialsEstimate.materials.length > 0) {
-				window.dispatchEvent(new CustomEvent("dente-warehouse-material-deducted", {
-					detail: {
+				emitClinicEvent("warehouse:material-deducted", {
 						toothNumber: activeTooth,
 						stageStamp,
 						materials: materialsEstimate.materials,
 						allowSoftOverdraft: true,
 						reason: `Обтурация каналов зуба #${activeTooth} (Мандат 8aa Soft Negative Stock)`,
-					},
-				}));
-				window.dispatchEvent(new CustomEvent("dente-inventory-writeoff-batch", {
-					detail: {
+					});
+				emitClinicEvent("inventory:writeoff-batch", {
 						toothNumber: activeTooth,
 						stageStamp,
 						materials: materialsEstimate.materials,
 						allowSoftOverdraft: true,
 						reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-					},
-				}));
+					});
 			}
 		} catch (err) {
 			clientLogger.warn("Ошибка отправки складского события списания", err, { module: "EndodonticStudioModal" });

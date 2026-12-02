@@ -6,6 +6,7 @@ import { photoVideoConsentGuidanceReview } from "../photoVideoConsentGuiding";
 import type { DocumentSelectOption } from "./documentFormTypes";
 import { PhotoVideoPermissionsList } from "./photoVideo/PhotoVideoPermissionsList";
 import { PhotoVideoBlockersNotice } from "./photoVideo/PhotoVideoBlockersNotice";
+import { useShallow } from "zustand/react/shallow";
 
 export interface PhotoVideoConsentFormProps {
 	materialOptions: readonly DocumentSelectOption<PhotoVideoConsentMaterial>[];
@@ -25,7 +26,7 @@ export const PhotoVideoConsentForm = React.memo(function PhotoVideoConsentForm({
 		photoVideoRecognizablePublicationAllowed,
 		photoVideoRevocationChannel, setPhotoVideoRevocationChannel,
 		photoVideoScopeNotes, setPhotoVideoScopeNotes,
-	} = useDocumentStore();
+	} = useDocumentStore(useShallow((s) => ({ photoVideoAnonymizationConfirmed: s.photoVideoAnonymizationConfirmed, photoVideoClinicalRecordUseConfirmed: s.photoVideoClinicalRecordUseConfirmed, photoVideoEducationUseAllowed: s.photoVideoEducationUseAllowed, photoVideoMarketingUseAllowed: s.photoVideoMarketingUseAllowed, photoVideoMaterials: s.photoVideoMaterials, photoVideoRecognizablePublicationAllowed: s.photoVideoRecognizablePublicationAllowed, photoVideoRevocationChannel: s.photoVideoRevocationChannel, setPhotoVideoRevocationChannel: s.setPhotoVideoRevocationChannel, photoVideoScopeNotes: s.photoVideoScopeNotes, setPhotoVideoScopeNotes: s.setPhotoVideoScopeNotes })));
 
 	const review = useMemo(
 		() =>

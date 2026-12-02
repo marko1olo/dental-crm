@@ -11,6 +11,7 @@ import { showToast } from "../../GlobalToast";
 import { deriveClinicWorkingHours } from "../freeSlotsModules";
 import { mapReservationsToMaintenanceBlocks } from "../grid/useScheduleTimeReservations";
 import type { ScheduleTimeReservationItem } from "../ScheduleTimeReservationModal";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface SlotFinderParams {
   dashboard?: Dashboard | null | undefined;
@@ -51,12 +52,9 @@ export function useQuickBookingSlotFinder({
 
   useEffect(() => {
     void loadReservations();
-    if (typeof window === "undefined") return;
-    const onUpdated = () => {
+    return onClinicEvent("schedule:reservations-updated", () => {
       void loadReservations();
-    };
-    window.addEventListener("dente:schedule-reservations-updated", onUpdated);
-    return () => window.removeEventListener("dente:schedule-reservations-updated", onUpdated);
+    });
   }, [loadReservations]);
 
   const handleFindFreeSlots = async () => {

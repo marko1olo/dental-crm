@@ -14,6 +14,7 @@
 
 import assert from "node:assert/strict";
 import test, { describe, it } from "node:test";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 if (typeof globalThis.window === "undefined") {
 	const listeners = new Map<string, Function[]>();
@@ -99,11 +100,12 @@ describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 		const testPatientId = "pat-test-lifecycle-001";
 		clearStoredTeethData(testPatientId);
 
-		const eventsCaught: any[] = [];
-		const listener = (e: Event) => {
-			eventsCaught.push((e as CustomEvent).detail);
-		};
-		globalThis.window.addEventListener("dente-odontogram-update", listener);
+		const eventsCaught: Array<{ patientId?: unknown; states?: unknown }> = [];
+		const unsub = onClinicEvent("odontogram:update", (detail) => {
+			if (detail && typeof detail === "object") {
+				eventsCaught.push(detail as { patientId?: unknown; states?: unknown });
+			}
+		});
 
 		try {
 			useVisitStore.getState().resetVisitToothState();
@@ -157,7 +159,7 @@ describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 			assert.equal(lastEvent.patientId, testPatientId);
 			assert.ok(Array.isArray(lastEvent.states));
 		} finally {
-			globalThis.window.removeEventListener("dente-odontogram-update", listener);
+			unsub();
 			clearStoredTeethData(testPatientId);
 		}
 	});

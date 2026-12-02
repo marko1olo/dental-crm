@@ -465,15 +465,11 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 											target: "notes",
 										});
 										if (typeof window !== "undefined") {
-											window.dispatchEvent(
-												new CustomEvent("dente-apply-soap-protocol", {
-													detail: {
+											emitClinicEvent("soap:apply-protocol", {
 														patientId: patientData.id,
 														anamnesis: diarySnippet,
 														soap: { anamnesis: diarySnippet },
-													},
-												}),
-											);
+													});
 										}
 									}}
 								/>

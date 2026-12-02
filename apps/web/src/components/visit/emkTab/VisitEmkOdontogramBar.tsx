@@ -31,6 +31,8 @@ import {
 	buildOdontogramFormulaSummary,
 } from "./visitEmkOdontogramBarHelpers";
 import type { VisitEmkOdontogramBarProps } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export function VisitEmkOdontogramBar({
 	activePatient,
@@ -133,11 +135,7 @@ export function VisitEmkOdontogramBar({
 					saveStoredTeethData(patId, nextTeeth, true);
 
 					// Dispatch unified event bus to immediately update OdontogramModule in VisitOdontogramTab
-					window.dispatchEvent(
-						new CustomEvent("dente-odontogram-update", {
-							detail: { patientId: patId, states: nextTeeth },
-						}),
-					);
+					emitClinicEvent("odontogram:update", { patientId: patId, states: nextTeeth });
 
 					// Async background persist to PostgreSQL
 					void (async () => {
@@ -218,9 +216,7 @@ export function VisitEmkOdontogramBar({
 				});
 
 				// Dispatch dente-apply-soap-protocol
-				window.dispatchEvent(
-					new CustomEvent("dente-apply-soap-protocol", {
-						detail: {
+				emitClinicEvent("soap:apply-protocol", {
 							finding: { toothNumber: num, state: canonicalState },
 							soap: {
 								diagnosis: diagText,
@@ -230,9 +226,7 @@ export function VisitEmkOdontogramBar({
 							},
 							mode: "merge",
 							immediate: true,
-						},
-					}),
-				);
+						});
 
 				// 3. Автоматическая привязка услуг прейскуранта к зубу и счёту визита
 				const matchingService = infer804nServiceFromStamp(stamp, num);
@@ -249,9 +243,7 @@ export function VisitEmkOdontogramBar({
 					});
 
 					// Dispatch to billing widget
-					window.dispatchEvent(
-						new CustomEvent("dente-add-services-to-invoice", {
-							detail: {
+					emitClinicEvent("billing:add-services-to-invoice", {
 								services: [
 									{
 										serviceId: matchingService.id,
@@ -263,9 +255,7 @@ export function VisitEmkOdontogramBar({
 										toothCode: code,
 									},
 								],
-							},
-						}),
-					);
+							});
 				}
 
 				const stampObj = PATHOLOGY_STAMPS.find((s) => s.id === stamp);
@@ -311,11 +301,7 @@ export function VisitEmkOdontogramBar({
 			}));
 			saveStoredTeethData(patId, intactTeeth as ToothData[], true);
 
-			window.dispatchEvent(
-				new CustomEvent("dente-odontogram-update", {
-					detail: { patientId: patId, states: intactTeeth },
-				}),
-			);
+			emitClinicEvent("odontogram:update", { patientId: patId, states: intactTeeth });
 
 			void (async () => {
 				try {
@@ -354,9 +340,7 @@ export function VisitEmkOdontogramBar({
 			updateVisitNoteField("complaint", normComp);
 		}
 
-		window.dispatchEvent(
-			new CustomEvent("dente-apply-soap-protocol", {
-				detail: {
+		emitClinicEvent("soap:apply-protocol", {
 					finding: { toothNumber: 0, state: "Healthy" },
 					soap: {
 						diagnosis: normDiag,
@@ -366,9 +350,7 @@ export function VisitEmkOdontogramBar({
 					},
 					mode: "replace",
 					immediate: true,
-				},
-			}),
-		);
+				});
 
 		showToast("Все зубы отмечены интактными. Дневник приёма заполнен протоколом санации", "success", 3000);
 	}, [activePatient?.id, dentitionMode, updateVisitNoteField, visitNoteForm]);
@@ -414,9 +396,7 @@ export function VisitEmkOdontogramBar({
 					<button
 						type="button"
 						onClick={() => {
-							window.dispatchEvent(
-								new CustomEvent("dente:visit-tab-change", { detail: { tab: "odontogram" } }),
-							);
+							emitClinicEvent("visit:tab-change", { tab: "odontogram" });
 						}}
 						data-testid="btn-open-odontogram-tab"
 						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
@@ -428,7 +408,7 @@ export function VisitEmkOdontogramBar({
 					<button
 						type="button"
 						onClick={() => {
-							window.dispatchEvent(new CustomEvent("dente:open-perio-modal"));
+							useModalOrchestratorStore.getState().openStudio({ kind: "perio" });
 						}}
 						data-testid="btn-open-perio-modal"
 						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
@@ -440,15 +420,7 @@ export function VisitEmkOdontogramBar({
 					<button
 						type="button"
 						onClick={() => {
-							window.dispatchEvent(
-								new CustomEvent("dente:open-hygiene", {
-									detail: {
-										patientId: activePatient?.id,
-										visitId: (draft as { id?: string } | null | undefined)?.id,
-										patientName: activePatient?.fullName,
-									},
-								}),
-							);
+							useModalOrchestratorStore.getState().openStudio({ kind: "hygiene" });
 						}}
 						data-testid="btn-open-hygiene-studio"
 						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2 sm:px-2.5 py-1 text-xs shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"

@@ -15,6 +15,7 @@ import type { RadiologyStudy } from "../types.js";
 import type { ConsultationSlot, ViewportState } from "../consultationCanvasRenderers.js";
 import { useVisitStore } from "../../../store/visitStore.js";
 import type { VisitToothUiState } from "../../../store/visit/types.js";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface UseRadiologyDiagnosticSyncControllerProps {
 	readonly activeToothFdi?: string | number | undefined;
@@ -209,9 +210,7 @@ export function useRadiologyDiagnosticSyncController({
 
 				// Диспетчеризуем глобальное событие SOAP-протокола для мгновенного обновления любых открытых вкладок
 				if (typeof window !== "undefined") {
-					window.dispatchEvent(
-						new CustomEvent("dente-apply-soap-protocol", {
-							detail: {
+					emitClinicEvent("soap:apply-protocol", {
 								soap: {
 									statusLocalis: objectiveNote,
 									diagnosis: diagnosisLine,
@@ -219,9 +218,7 @@ export function useRadiologyDiagnosticSyncController({
 								},
 								mode: "smart_append",
 								immediate: true,
-							},
-						}),
-					);
+							});
 				}
 			} catch {
 				// Outside active visit store context

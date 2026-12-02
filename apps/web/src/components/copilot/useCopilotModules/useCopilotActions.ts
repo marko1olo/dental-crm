@@ -23,6 +23,7 @@ import type {
 	TextUiMessage,
 	WhatsAppApprovalCard,
 } from "./types";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 interface UseCopilotActionsParams {
 	apiBaseUrl: string;
@@ -130,16 +131,12 @@ export async function executeCopilotConfirmationWithResult({
 
 			const resultPayload = payload.result ?? json.result ?? payload;
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent("dente:agent-action-confirmed", {
-						detail: {
+				emitClinicEvent("copilot:agent-action-confirmed", {
 							callId,
 							actionName,
 							decision,
 							result: resultPayload,
-						},
-					}),
-				);
+						});
 			}
 			return { ok: true, status: res.status, result: resultPayload };
 		}

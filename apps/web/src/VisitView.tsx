@@ -16,6 +16,7 @@ import {
 } from "./components/visit/view";
 import { VisitViewMobileLayout } from "./components/visit/view/VisitViewMobileLayout";
 import { VisitViewDesktopLayout } from "./components/visit/view/VisitViewDesktopLayout";
+import { emitClinicEvent } from "./lib/clinicEventBus";
 
 export type { VisitViewProps };
 export {
@@ -53,11 +54,7 @@ export function VisitView(rawProps?: Partial<VisitViewProps>) {
 		if (!visitKey || autoMicTriggeredVisitRef.current === visitKey) return;
 		if (!useCopilotStore.getState().settings.autoMicOnAppointmentOpen) return;
 		autoMicTriggeredVisitRef.current = visitKey;
-		window.dispatchEvent(
-			new CustomEvent("dente:open-voice-dictation", {
-				detail: { source: "auto_mic_appointment", visitKey },
-			}),
-		);
+		emitClinicEvent("voice:open", { source: "auto_mic_appointment", visitKey });
 	}, [s.activePatient, s.activeAppointment?.id, s.isQueueCockpitForced]);
 
 	if (!s.activePatient || s.isQueueCockpitForced) {

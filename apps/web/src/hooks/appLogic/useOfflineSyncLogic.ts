@@ -26,6 +26,8 @@ import type { ClinicalEntityChangedPayload } from "../../services/storage/storag
 import { invalidateApiCache } from "../../lib/apiCacheEngine";
 import { logger } from "../../utils/logger";
 import type { OfflineSyncLogicSlice } from "./types";
+import { useShallow } from "zustand/react/shallow";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 const ENTITY_CACHE_INVALIDATION_PATTERNS: Readonly<Record<string, readonly RegExp[]>> = {
 	visit: [/^\/api\/(?:visits|appointments|schedule)/i],
@@ -119,7 +121,7 @@ export function useOfflineSyncLogic({
 		setPersistenceIntegrity,
 		isPersistenceExporting,
 		setIsPersistenceExporting,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ localAutosaveReady: s.localAutosaveReady, setLocalAutosaveReady: s.setLocalAutosaveReady, lastLocalSavedAt: s.lastLocalSavedAt, setLastLocalSavedAt: s.setLastLocalSavedAt, isOnline: s.isOnline, setIsOnline: s.setIsOnline, browserContinuity: s.browserContinuity, setBrowserContinuity: s.setBrowserContinuity, localBridgeReadiness: s.localBridgeReadiness, setLocalBridgeReadiness: s.setLocalBridgeReadiness, localBridgeUsePlans: s.localBridgeUsePlans, setLocalBridgeUsePlans: s.setLocalBridgeUsePlans, persistenceHealth: s.persistenceHealth, setPersistenceHealth: s.setPersistenceHealth, persistenceIntegrity: s.persistenceIntegrity, setPersistenceIntegrity: s.setPersistenceIntegrity, isPersistenceExporting: s.isPersistenceExporting, setIsPersistenceExporting: s.setIsPersistenceExporting })));
 
 	const loadPersistenceHealth = useCallback(
 		async function loadPersistenceHealth(
@@ -364,25 +366,20 @@ export function useOfflineSyncLogic({
 		ensureCrossTabSyncInitialized();
 		const unSubVisit = onCrossTabVisitStatusChange((payload) => {
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:visit-status-changed", { detail: payload }));
-				window.dispatchEvent(new CustomEvent("dente:refresh-appointments", { detail: payload }));
+				emitClinicEvent("visit:status-changed", payload);
+				emitClinicEvent("schedule:refresh-appointments", payload);
 			}
 		});
 		const unSubBal = onCrossTabPatientBalanceChange((payload) => {
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(new CustomEvent("dente:patient-balance-changed", { detail: payload }));
-				window.dispatchEvent(new CustomEvent("dente:refresh-billing", { detail: payload }));
+				emitClinicEvent("patient:balance-changed", payload);
+				emitClinicEvent("billing:refresh", payload);
 			}
 		});
 		const unSubEntity = onCrossTabClinicalEntityChange((event) => {
 			invalidateCacheForClinicalEntity(event);
 			if (typeof window !== "undefined") {
-				window.dispatchEvent(
-					new CustomEvent<ClinicalEntityChangedPayload>(
-						"dente:clinical-entity-sync",
-						{ detail: event },
-					),
-				);
+				emitClinicEvent("clinical:entity-sync", event);
 			}
 		});
 		return () => {

@@ -11,6 +11,7 @@ import type {
 } from "./types";
 import { useFamilySpendMutation } from "./useFamilySpendMutation";
 import { useFamilyTopupMutation } from "./useFamilyTopupMutation";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 
 export interface FamilyWalletMutationArgs {
 	readonly patientId: string;
@@ -38,8 +39,8 @@ export function useFamilyWalletMutations({
 		onFamilyDataChanged?.();
 		if (typeof window !== "undefined") {
 			const detail = { patientId, familyGroupId: familyData?.id, newBalanceRub };
-			window.dispatchEvent(new CustomEvent("dente-family-data-changed", { detail }));
-			window.dispatchEvent(new CustomEvent("dente-patient-balance-changed", { detail }));
+			emitClinicEvent("family:data-changed", detail);
+			emitClinicEvent("patient:balance-changed", detail);
 		}
 		setActiveTab("info");
 	}, [familyData?.id, loadFamilyDetails, onFamilyDataChanged, patientId, setActiveTab]);

@@ -14,6 +14,7 @@ import {
   type DayConfirmations,
   dayConfirmationsRequestPath,
 } from "./dayConfirmationsTypes";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export function useDayConfirmationsState() {
   const appLogic = useAppLogicContext();
@@ -99,9 +100,7 @@ export function useDayConfirmationsState() {
       } else {
         showToast("Приём отменён. Слот освобождён под лист ожидания", "info");
         if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("dente:open-waitlist-for-slot", {
-            detail: { appointmentId: row.appointmentId, startsAt: row.startsAt, patientName: row.patientName, doctorName: row.doctorName },
-          }));
+          emitClinicEvent("schedule:open-waitlist-for-slot", { appointmentId: row.appointmentId, startsAt: row.startsAt, patientName: row.patientName, doctorName: row.doctorName });
         }
       }
     } catch (err) {

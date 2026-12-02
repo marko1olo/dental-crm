@@ -23,6 +23,7 @@ import { isDemoPatientId, isDemoShowcaseMode } from "../../lib/demoMode";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { PanelLoadFailure } from "../PanelLoadFailure";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import {
 	type ToothHistoryEvent,
 	toothHistoryAuthorLabel,
@@ -150,18 +151,16 @@ export function ToothHistoryChronicle({
 		};
 		void fetchHistory();
 
-		const handleScanBound = (e: Event) => {
-			const custom = e as CustomEvent<{ patientId?: string; toothCode?: string }>;
-			if (!custom.detail?.toothCode) return;
-			if (String(custom.detail.toothCode).trim() === String(toothNumber).trim()) {
+		const unsubScanBound = onClinicEvent("odontogram:scan-bound", (detail) => {
+			if (!detail || typeof detail !== "object" || !("toothCode" in detail) || !detail.toothCode) return;
+			if (String(detail.toothCode).trim() === String(toothNumber).trim()) {
 				setReloadToken((t) => t + 1);
 			}
-		};
-		window.addEventListener("dente-tooth-scan-bound", handleScanBound);
+		});
 
 		return () => {
 			active = false;
-			window.removeEventListener("dente-tooth-scan-bound", handleScanBound);
+			unsubScanBound();
 		};
 	}, [patientId, toothNumber, reloadToken]);
 

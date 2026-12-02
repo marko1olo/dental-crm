@@ -2,6 +2,7 @@ import React from "react";
 import type { Appointment, StaffMember } from "@dental/shared";
 import { formatDateTime } from "../../../../AppHelpers";
 import { useDocumentStore } from "../../../../store/documentStore";
+import { useShallow } from "zustand/react/shallow";
 
 export interface VisitAttendanceFieldsProps {
 	activeAppointment?: Appointment | null | undefined;
@@ -17,7 +18,7 @@ export const VisitAttendanceFields: React.FC<VisitAttendanceFieldsProps> = React
 			setAttendanceDiagnosisDisclosureExcluded, setAttendanceEndedAt, setAttendanceIssuedAt,
 			setAttendanceNotSickLeaveAcknowledged, setAttendancePurpose, setAttendanceRecipientOrganization,
 			setAttendanceSignedByFullName, setAttendanceSignedByRole, setAttendanceStartedAt,
-		} = useDocumentStore();
+		} = useDocumentStore(useShallow((s) => ({ attendanceDiagnosisDisclosureExcluded: s.attendanceDiagnosisDisclosureExcluded, attendanceEndedAt: s.attendanceEndedAt, attendanceIssuedAt: s.attendanceIssuedAt, attendanceNotSickLeaveAcknowledged: s.attendanceNotSickLeaveAcknowledged, attendancePurpose: s.attendancePurpose, attendanceRecipientOrganization: s.attendanceRecipientOrganization, attendanceSignedByFullName: s.attendanceSignedByFullName, attendanceSignedByRole: s.attendanceSignedByRole, attendanceStartedAt: s.attendanceStartedAt, setAttendanceDiagnosisDisclosureExcluded: s.setAttendanceDiagnosisDisclosureExcluded, setAttendanceEndedAt: s.setAttendanceEndedAt, setAttendanceIssuedAt: s.setAttendanceIssuedAt, setAttendanceNotSickLeaveAcknowledged: s.setAttendanceNotSickLeaveAcknowledged, setAttendancePurpose: s.setAttendancePurpose, setAttendanceRecipientOrganization: s.setAttendanceRecipientOrganization, setAttendanceSignedByFullName: s.setAttendanceSignedByFullName, setAttendanceSignedByRole: s.setAttendanceSignedByRole, setAttendanceStartedAt: s.setAttendanceStartedAt })));
 
 		return (
 			<div className="document-payload-collapsed-content" style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "16px" }}>

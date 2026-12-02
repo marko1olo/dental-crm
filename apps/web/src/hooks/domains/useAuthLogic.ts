@@ -8,6 +8,7 @@ import { showToast } from "../../components/GlobalToast";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
+import { useShallow } from "zustand/react/shallow";
 
 export function determineAdminSecretUnlockDomain(
 	accessUnlockRequired: boolean,
@@ -49,7 +50,7 @@ export function useAuthLogic({
 		setAccessUnlockRequired,
 		setAccessUnlockMessage,
 		setDashboard,
-	} = useAppStore();
+	} = useAppStore(useShallow((s) => ({ dashboard: s.dashboard, currentView: s.currentView, settingsTab: s.settingsTab, accessUnlockRequired: s.accessUnlockRequired, setAccessUnlockRequired: s.setAccessUnlockRequired, setAccessUnlockMessage: s.setAccessUnlockMessage, setDashboard: s.setDashboard })));
 
 	const {
 		onboardingStep,
@@ -68,7 +69,7 @@ export function useAuthLogic({
 		scheduleAdminSecretSession,
 		setScheduleAdminSecretSession,
 		setTelegramAdminSecretSession,
-	} = useSettingsStore();
+	} = useSettingsStore(useShallow((s) => ({ onboardingStep: s.onboardingStep, clinicalAdminSecretDraft: s.clinicalAdminSecretDraft, setClinicalAdminSecretDraft: s.setClinicalAdminSecretDraft, settingsAdminSecretDraft: s.settingsAdminSecretDraft, setSettingsAdminSecretDraft: s.setSettingsAdminSecretDraft, scheduleAdminSecretDraft: s.scheduleAdminSecretDraft, setScheduleAdminSecretDraft: s.setScheduleAdminSecretDraft, telegramAdminSecretDraft: s.telegramAdminSecretDraft, setTelegramAdminSecretDraft: s.setTelegramAdminSecretDraft, clinicalAdminSecretSession: s.clinicalAdminSecretSession, setClinicalAdminSecretSession: s.setClinicalAdminSecretSession, settingsAdminSecretSession: s.settingsAdminSecretSession, setSettingsAdminSecretSession: s.setSettingsAdminSecretSession, scheduleAdminSecretSession: s.scheduleAdminSecretSession, setScheduleAdminSecretSession: s.setScheduleAdminSecretSession, setTelegramAdminSecretSession: s.setTelegramAdminSecretSession })));
 
 	const rememberAdminSecret = useCallback(
 		function rememberAdminSecret(

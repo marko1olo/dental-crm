@@ -6,6 +6,7 @@
 
 import type { ModalBackHandlerEntry } from "./types";
 import { triggerHaptic } from "./hapticsAndAudio";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import { logger } from "../../utils/logger";
 
 const modalBackStack: ModalBackHandlerEntry[] = [];
@@ -144,13 +145,15 @@ export function initHardwareBackButtonListener(): () => void {
 		}
 	};
 	window.addEventListener("ionBackButton", customBackHandler, true);
-	window.addEventListener("dente:hardware-back", customBackHandler, true);
+	const unsubHardwareBack = onClinicEvent("desktop:hardware-back", () => {
+		handleHardwareBackAction();
+	});
 
 	return () => {
 		isHardwareBackListenerInitialized = false;
 		if (capacitorListener?.remove) capacitorListener.remove();
 		window.removeEventListener("keydown", keydownHandler, true);
 		window.removeEventListener("ionBackButton", customBackHandler, true);
-		window.removeEventListener("dente:hardware-back", customBackHandler, true);
+		unsubHardwareBack();
 	};
 }

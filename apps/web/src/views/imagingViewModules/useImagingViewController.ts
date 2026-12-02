@@ -4,6 +4,7 @@ import { processCameraPhotoCapture } from "../../components/imaging";
 import { routeOpenCbctPopout } from "../../utils/runtimeRouter";
 import type { ImagingModalId, ImagingStudy, ImagingViewProps } from "./imagingViewTypes";
 import { useImagingStudyMetadataAttach } from "./useImagingStudyMetadataAttach";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export function useImagingViewController(
 	props: ImagingViewProps,
@@ -47,39 +48,32 @@ export function useImagingViewController(
 	}, []);
 
 	useEffect(() => {
-		const getEventDetail = (e: Event): Record<string, unknown> | null => {
-			if (!(e instanceof CustomEvent)) return null;
-			const raw: unknown = e.detail;
-			if (typeof raw !== "object" || raw === null) return null;
-			const out: Record<string, unknown> = {};
-			for (const [k, v] of Object.entries(raw)) out[k] = v;
-			return out;
-		};
-		const handleOpen = (e: Event) => {
-			const detail = getEventDetail(e);
-			const modalId = typeof detail?.modalId === "string" ? detail.modalId : null;
+		const handleOpen = (rawDetail: unknown) => {
+			const modalId =
+				rawDetail && typeof rawDetail === "object" && "modalId" in rawDetail && typeof rawDetail.modalId === "string"
+					? rawDetail.modalId
+					: null;
 			if (modalId === "cbct_mpr_workspace" || modalId === "cbct_implant_studio") openPopoutStudio();
 			else if (modalId === "panoramic_recon_window") handleOpenPanoramic();
 			else if (modalId === "rvg_capture") setActiveModal("rvg_capture");
 		};
-		const handleOpenRvg = (e: Event) => {
-			const detail = getEventDetail(e);
+		const handleOpenRvg = (rawDetail: unknown) => {
+			const detail =
+				rawDetail && typeof rawDetail === "object"
+					? (rawDetail as { tooth?: unknown; toothFdiCode?: unknown; toothNumber?: unknown })
+					: {};
 			const tooth =
-				(typeof detail?.tooth === "string" && detail.tooth) ||
-				(typeof detail?.toothFdiCode === "string" && detail.toothFdiCode) ||
-				(typeof detail?.toothNumber === "number" ? String(detail.toothNumber) : null);
+				(typeof detail.tooth === "string" && detail.tooth) ||
+				(typeof detail.toothFdiCode === "string" && detail.toothFdiCode) ||
+				(typeof detail.toothNumber === "number" ? String(detail.toothNumber) : null);
 			setRvgInitialTooth(tooth && tooth !== "all" ? tooth : null);
 			setActiveModal("rvg_capture");
 		};
-		window.addEventListener("dente-open-backoffice-modal", handleOpen);
-		window.addEventListener("dente-open-rvg-capture-modal", handleOpenRvg);
-		window.addEventListener("dente-open-rvg-capture", handleOpenRvg);
-		window.addEventListener("dente:open-direct-rvg", handleOpenRvg);
+		const unsubBackoffice = onClinicEvent("radiology:open-backoffice-modal", handleOpen);
+		const unsubRvg = onClinicEvent("radiology:open-rvg", handleOpenRvg);
 		return () => {
-			window.removeEventListener("dente-open-backoffice-modal", handleOpen);
-			window.removeEventListener("dente-open-rvg-capture-modal", handleOpenRvg);
-			window.removeEventListener("dente-open-rvg-capture", handleOpenRvg);
-			window.removeEventListener("dente:open-direct-rvg", handleOpenRvg);
+			unsubBackoffice();
+			unsubRvg();
 		};
 	}, [openPopoutStudio, handleOpenPanoramic]);
 

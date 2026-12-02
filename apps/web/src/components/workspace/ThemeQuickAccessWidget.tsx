@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { type ThemeMode, useThemeStore } from "../../store/themeStore";
 import { ThemeSwitcherModal } from "../theme/ThemeSwitcherModal";
 import { DENTE_THEMES, type ThemeMetadata } from "../theme/themeData";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 const THEME_ICONS: Record<
 	ThemeMode,
@@ -58,10 +59,9 @@ export function ThemeQuickAccessWidget({
 
 	// Listen for global custom event to open theme switcher from any part of the app
 	useEffect(() => {
-		const handleOpen = () => setIsModalOpen(true);
-		window.addEventListener("dente:open-theme-switcher", handleOpen);
-		return () =>
-			window.removeEventListener("dente:open-theme-switcher", handleOpen);
+		return onClinicEvent("ui:open-theme-switcher", () => {
+			setIsModalOpen(true);
+		});
 	}, []);
 
 	const currentMeta = DENTE_THEMES.find(

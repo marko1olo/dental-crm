@@ -27,6 +27,7 @@ import {
 	WorkspaceTopBarStatusAndSearch,
 	type WorkspaceTopbarProps,
 } from "./topBarModules";
+import { onClinicEvent } from "../lib/clinicEventBus";
 
 export {
 	BranchSelector,
@@ -86,9 +87,9 @@ export function WorkspaceTopbar({
 	const { activeCitoAlerts, dismissCitoAlert } = useLanP2P();
 
 	useEffect(() => {
-		const handleOpen = () => setIsLanQrOpen(true);
-		window.addEventListener("dente:open-lan-qr", handleOpen);
-		return () => window.removeEventListener("dente:open-lan-qr", handleOpen);
+		return onClinicEvent("ui:open-lan-qr", () => {
+			setIsLanQrOpen(true);
+		});
 	}, []);
 
 	const hash = typeof window !== "undefined" ? window.location.hash : "";

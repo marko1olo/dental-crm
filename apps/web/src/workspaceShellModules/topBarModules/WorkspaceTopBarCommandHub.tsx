@@ -11,16 +11,13 @@ import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { useAppStore } from "../../store/appStore";
 import type { AppView } from "../../utils/routeUtils";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export function WorkspaceTopBarCommandHub() {
 	const handleOpenCommandHud = useCallback((initialQuery?: string) => {
 		useAppStore.getState().setOmnibarOpen(true);
 		if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente:open-command-hud", {
-					detail: initialQuery ? { query: initialQuery } : undefined,
-				}),
-			);
+			emitClinicEvent("ui:open-command-hud", initialQuery ? { query: initialQuery } : undefined);
 		}
 	}, []);
 

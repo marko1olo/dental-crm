@@ -34,8 +34,7 @@
 .doctor-wallet-card-brand {
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
 .doctor-wallet-card-status {
@@ -101,8 +100,7 @@
 .doctor-wallet-card-stat-label {
   font-size: 11px;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
 }
 .doctor-wallet-card-stat-val {
   font-size: 14px;

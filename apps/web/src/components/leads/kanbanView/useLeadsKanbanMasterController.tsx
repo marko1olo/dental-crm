@@ -15,6 +15,7 @@ import { useLeadFormState } from "./useLeadFormState";
 import { useLeadPatientCreator } from "./useLeadPatientCreator";
 import { useLeadStaffChairs } from "./useLeadStaffChairs";
 import { useLeadsKanbanViewState } from "./useLeadsKanbanViewState";
+import { useShallow } from "zustand/react/shallow";
 
 export function useLeadsKanbanMasterController() {
 	const {
@@ -29,7 +30,7 @@ export function useLeadsKanbanMasterController() {
 		createPatientFromLead,
 		isLoading,
 		error: loadError,
-	} = useLeadsStore();
+	} = useLeadsStore(useShallow((s) => ({ leads: s.leads, fetchLeads: s.fetchLeads, updateLeadStatus: s.updateLeadStatus, batchUpdateStage: s.batchUpdateStage, updateLeadDetails: s.updateLeadDetails, addLead: s.addLead, deleteLead: s.deleteLead, convertLeadToAppointment: s.convertLeadToAppointment, createPatientFromLead: s.createPatientFromLead, isLoading: s.isLoading, error: s.error })));
 	const appLogic = useOptionalAppLogicContext();
 	const dashboard = appLogic?.dashboard;
 	const isMobile = useIsMobile(768);

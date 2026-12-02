@@ -9,12 +9,13 @@ import { logger } from "../../../utils/logger";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { speechTranscriptionMatchesActiveVisit } from "./helpers";
 import type { UseVisitSpeechTranscriptionParams } from "./types";
+import { useShallow } from "zustand/react/shallow";
 
 export function useVisitSpeechTranscription({
 	auth, setError, dashboard, activeOrganizationId, isOnline, loadSpeechGatewayStatus, loadSpeechRecordingRecovery, applySpeechTranscription, refreshPendingSpeechChunkState,
 }: UseVisitSpeechTranscriptionParams) {
-	const { setTranscript, visitDraftUserEditedRef } = useVisitStore();
-	const { speechGatewayStatus, setSpeechStatusNote } = useAppStore();
+	const { setTranscript, visitDraftUserEditedRef } = useVisitStore(useShallow((s) => ({ setTranscript: s.setTranscript, visitDraftUserEditedRef: s.visitDraftUserEditedRef })));
+	const { speechGatewayStatus, setSpeechStatusNote } = useAppStore(useShallow((s) => ({ speechGatewayStatus: s.speechGatewayStatus, setSpeechStatusNote: s.setSpeechStatusNote })));
 	const speechUploadPromisesRef = useRef<Set<Promise<void>>>(new Set());
 
 	const submitSpeechChunk = useCallback(async (input: SpeechChunkUploadInput): Promise<SpeechTranscriptionResponse> => {

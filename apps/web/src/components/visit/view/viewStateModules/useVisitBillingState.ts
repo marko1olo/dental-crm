@@ -8,6 +8,7 @@
  */
 
 import { useCallback } from "react";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useVisitStore } from "../../../../store/visitStore";
@@ -48,9 +49,7 @@ export function useVisitBillingState({
 
 		if (typeof window !== "undefined") {
 			const triggerDetail: { promise?: Promise<boolean>; handled?: boolean } = {};
-			window.dispatchEvent(
-				new CustomEvent("dente:trigger-complete-visit", { detail: triggerDetail }),
-			);
+			emitClinicEvent("visit:trigger-complete", triggerDetail);
 
 			if (triggerDetail.handled && triggerDetail.promise) {
 				const ok = await triggerDetail.promise;
@@ -101,9 +100,7 @@ export function useVisitBillingState({
 					clientLogger.warn("Failed to write pending checkout to storage", err, { module: "useVisitBillingState" });
 				}
 
-				window.dispatchEvent(
-					new CustomEvent("dente:pending-checkout-ready", { detail: pendingCheckout }),
-				);
+				emitClinicEvent("pending-checkout:ready", pendingCheckout);
 				if (window.location.hash !== "#finance") {
 					window.location.hash = "finance";
 				}

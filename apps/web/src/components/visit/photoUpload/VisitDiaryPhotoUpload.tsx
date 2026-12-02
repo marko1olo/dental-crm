@@ -4,6 +4,7 @@ import { useVisitDiaryPhotoUploadState } from "./useVisitDiaryPhotoUploadState";
 import { VisitDiaryPhotoActionsToolbar } from "./VisitDiaryPhotoActionsToolbar";
 import { VisitDiaryPhotoThumbnailGrid } from "./VisitDiaryPhotoThumbnailGrid";
 import { VisitDiaryPhotoModals } from "./VisitDiaryPhotoModals";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export type { DiaryPrintPhoto };
 
@@ -56,15 +57,12 @@ export function VisitDiaryPhotoUpload({
 
 	// Слушаем глобальное событие открытия DSD студии из тулбара или других вкладок
 	useEffect(() => {
-		const handleDsdOpen = (e: Event) => {
-			const detail = (e as CustomEvent<{ photoUrl?: string }>).detail;
-			if (detail?.photoUrl) {
+		return onClinicEvent("visit:open-dsd", (detail) => {
+			if (detail && typeof detail === "object" && "photoUrl" in detail && typeof detail.photoUrl === "string" && detail.photoUrl) {
 				setActiveDsdPhotoUrl(detail.photoUrl);
 			}
 			setIsDsdModalOpen(true);
-		};
-		window.addEventListener("dente:open-dsd", handleDsdOpen);
-		return () => window.removeEventListener("dente:open-dsd", handleDsdOpen);
+		});
 	}, []);
 
 	// Список доступных фотографий пациента для DSD студии

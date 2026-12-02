@@ -3,6 +3,7 @@ import type React from "react";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DentalHandpiece, DentalImplant, EndoFileCanal } from "../../icons/DentalIcons";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export interface ToothRadialFooterActionsProps {
 	readonly toothNumber?: number | undefined;
@@ -34,16 +35,12 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 		if (onOrderLab) {
 			onOrderLab(num);
 		} else if (typeof window !== "undefined") {
-			window.dispatchEvent(
-				new CustomEvent("dente-open-lab-order-modal", {
-					detail: {
+			useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: {
 						toothFdi: String(num),
 						toothNumber: String(num),
 						material: "Katana STML",
 						colorVita: "A2",
-					},
-				}),
-			);
+					} });
 		}
 		onClose();
 	};
@@ -88,15 +85,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					type="button"
 					onClick={() => {
 						if (typeof window !== "undefined") {
-							window.dispatchEvent(
-								new CustomEvent("dente:open-surgery", {
-									detail: {
-										scenario: "implant",
-										toothFdi: toothNumber || 46,
-										tab: "passport",
-									},
-								}),
-							);
+							useModalOrchestratorStore.getState().openStudio({ kind: "surgery", scenario: "implant" });
 						}
 						onClose();
 					}}

@@ -61,10 +61,10 @@ export function DoctorWalletBalanceHeader({
 			{/* ── Apple Wallet Hero Card ── */}
 			<article className="doctor-wallet-card" aria-label="Карточка начислений врача">
 				<div className="doctor-wallet-card-top">
-					<span className="doctor-wallet-card-brand">DENTE • PAYOUT</span>
+					<span className="doctor-wallet-card-brand">Начисления врача</span>
 					<span className="doctor-wallet-card-status">
 						<Sparkles size={12} />
-						<span>К ВЫПЛАТЕ</span>
+						<span>К выплате</span>
 					</span>
 				</div>
 

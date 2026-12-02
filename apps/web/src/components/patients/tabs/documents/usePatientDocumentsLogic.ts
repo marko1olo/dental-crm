@@ -3,6 +3,7 @@ import type { DocumentIssueSignatureMode, GeneratedDocument, Patient } from "@de
 import { useOptionalAppLogicContext } from "../../../../contexts/AppLogicContext";
 import { useDocumentStore } from "../../../../store/documentStore";
 import type { FastPrintDocType } from "../../../documents/FastClinicalPrintEngine";
+import { useShallow } from "zustand/react/shallow";
 
 export interface TabletSignatureData {
 	readonly signedAt?: string | undefined;
@@ -27,7 +28,7 @@ function extractActiveDocuments(store: unknown): GeneratedDocument[] | null {
 
 export function usePatientDocumentsLogic(patient: Patient) {
 	const appLogic = useOptionalAppLogicContext();
-	const docStore = useDocumentStore();
+	const docStore = useDocumentStore(useShallow((s) => s));
 
 	const [isFastPrintOpen, setIsFastPrintOpen] = useState(false);
 	const [fastPrintDocType, setFastPrintDocType] = useState<FastPrintDocType>("medical_card");
