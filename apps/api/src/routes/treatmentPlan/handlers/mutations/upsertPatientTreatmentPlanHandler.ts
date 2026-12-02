@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
+import { requireResolvedStaffOrAdminOrganizationId } from "../../../../security/tenantContext.js";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
 	auditEvents,

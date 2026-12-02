@@ -233,7 +233,7 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical-ai/reports/:patientId",
-		permission: { anyOf: ["clinical.read", "imaging.read"] },
+		permission: { anyOf: ["clinical.read", "workstation.read"] },
 		authOptions: DIAGNOCAT_READ_AUTH,
 		handler: reportsHandler,
 	});
@@ -247,7 +247,7 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/integrations/diagnocat/reports/:patientId",
-		permission: { anyOf: ["clinical.read", "imaging.read"] },
+		permission: { anyOf: ["clinical.read", "workstation.read"] },
 		authOptions: DIAGNOCAT_READ_AUTH,
 		handler: reportsHandler,
 	});

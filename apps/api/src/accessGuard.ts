@@ -3,13 +3,16 @@ import { authTokenSecret, clinicalAdminSecret } from "./security/authSecret.js";
 import { requireClinicalReadAccess } from "./security/clinicalReadGuard.js";
 import {
 	getRequestIdentity,
-	identityRejectionOf,
 	ORGANIZATION_HEADER,
-	requireOrganizationId as requireVerifiedOrganizationId,
-	UNVERIFIED_MUTATION_REJECTION,
 	verifyActiveStaffSession,
 } from "./security/identity.js";
-import { timingSafeSecretEqual } from "./utils/timingSafeSecretEqual.js";
+import {
+	requireClinicalMutationAccess,
+	requireClinicalMutationContext,
+	requireClinicalReadContext,
+	requireResolvedOrganizationId,
+	requireResolvedStaffOrAdminOrganizationId,
+} from "./security/tenantContext.js";
 
 export const denteAdminSecretHeader = "x-dente-admin-secret";
 
@@ -22,9 +25,7 @@ export function configuredClinicalMutationSecret(): string | null {
 }
 
 import {
-	isDevelopmentDemoClinicToken,
 	isDevelopmentDemoShowcaseAllowed,
-	isDevelopmentDemoStaffToken,
 	namedDevelopmentModeActive,
 	unguardedBypassAllowed,
 } from "./security/bypass.js";
@@ -35,94 +36,18 @@ export function isDemoShowcaseMode(): boolean {
 	return isDevelopmentDemoShowcaseAllowed();
 }
 
-function clinicalMutationsUnguardedAllowed(): boolean {
-	return unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS");
-}
-
-function isDemoShowcaseTokenRequest(request: FastifyRequest): boolean {
-	const clinicHeader = request.headers["x-dente-clinic-token"];
-	const clinicToken = Array.isArray(clinicHeader)
-		? clinicHeader[0]
-		: clinicHeader;
-	if (isDevelopmentDemoClinicToken(clinicToken)) {
-		return true;
-	}
-
-	const staffHeader = request.headers["x-dente-staff-token"];
-	const staffToken = Array.isArray(staffHeader)
-		? staffHeader[0]
-		: staffHeader;
-	return isDevelopmentDemoStaffToken(staffToken);
-}
-
-export async function requireClinicalMutationAccess(
-	request: FastifyRequest,
-	reply: FastifyReply,
-	protectedArea = "clinical mutation",
-): Promise<boolean> {
-	if (isDemoShowcaseTokenRequest(request)) {
-		return true;
-	}
-
-	const identity = getRequestIdentity(request);
-	if (
-		identity.verified &&
-		identity.organizationId &&
-		(identity.userId || identity.role)
-	) {
-		if (identity.userId) {
-			return await verifyActiveStaffSession(
-				request,
-				reply,
-				identity.organizationId,
-				identity.userId,
-				identity.sessionId,
-			);
-		}
-		return true;
-	}
-
-	const adminSecret = configuredClinicalMutationSecret();
-	if (!adminSecret) {
-		if (clinicalMutationsUnguardedAllowed()) return true;
-		reply.code(503).send({
-			error: "ClinicalAdminSecretMissing",
-			message:
-				"На сервере не задан секрет администратора клиники для изменения защищенных данных.",
-			protectedArea,
-		});
-		return false;
-	}
-
-	const providedSecret = request.headers[denteAdminSecretHeader];
-	const normalizedProvidedSecret = Array.isArray(providedSecret)
-		? providedSecret[0]
-		: providedSecret;
-	if (
-		timingSafeSecretEqual(
-			typeof normalizedProvidedSecret === "string"
-				? normalizedProvidedSecret
-				: null,
-			adminSecret,
-		)
-	) {
-		return true;
-	}
-
-	reply.code(403).send({
-		error: "ClinicalAdminSecretRequired",
-		message:
-			"Нужен действующий секрет администратора клиники для изменения защищенных данных.",
-		protectedArea,
-	});
-	return false;
-}
-
 export {
 	configuredSuperadminSecret,
 	requireSuperadmin,
 } from "./security/superadminGuard.js";
-export { requireClinicalReadAccess };
+export {
+	requireClinicalMutationAccess,
+	requireClinicalMutationContext,
+	requireClinicalReadAccess,
+	requireClinicalReadContext,
+	requireResolvedOrganizationId,
+	requireResolvedStaffOrAdminOrganizationId,
+};
 
 /**
  * Определяет организацию запроса.
@@ -138,88 +63,6 @@ export async function resolveOrganizationId(
 	request: FastifyRequest,
 ): Promise<string | null> {
 	return getRequestIdentity(request).organizationId;
-}
-
-/**
- * Возвращает organizationId из проверенного токена либо отправляет 401.
- */
-export async function requireResolvedOrganizationId(
-	request: FastifyRequest,
-	reply: FastifyReply,
-	_protectedArea?: string,
-): Promise<string | null> {
-	const orgId = requireVerifiedOrganizationId(request, reply);
-	if (!orgId) return null;
-
-	const identity = getRequestIdentity(request);
-	if (identity.verified && identity.userId) {
-		const sessionOk = await verifyActiveStaffSession(
-			request,
-			reply,
-			orgId,
-			identity.userId,
-			identity.sessionId,
-		);
-		if (!sessionOk) return null;
-	}
-	return orgId;
-}
-
-/**
- * requireResolvedStaffOrAdminOrganizationId — как requireResolvedOrganizationId,
- * но дополнительно требует авторизованного сотрудника (не только токен кабинета).
- */
-export async function requireResolvedStaffOrAdminOrganizationId(
-	request: FastifyRequest,
-	reply: FastifyReply,
-	_protectedArea?: string,
-): Promise<string | null> {
-	const { organizationId, userId, sessionId, verified } =
-		getRequestIdentity(request);
-	if (!organizationId) {
-		if (identityRejectionOf(request) === UNVERIFIED_MUTATION_REJECTION) {
-			reply.code(401).send({
-				error: "UnverifiedOrganizationCannotMutate",
-				message:
-					`Заголовок ${ORGANIZATION_HEADER} определяет клинику только для чтения и только в локальной разработке. ` +
-					"Для изменения данных нужен подписанный токен рабочего кабинета.",
-			});
-			return null;
-		}
-		reply.code(401).send({
-			error: "AuthRequired",
-			message: "Требуется авторизация рабочего кабинета клиники.",
-		});
-		return null;
-	}
-	if (!verified) {
-		reply.code(401).send({
-			error: "UnverifiedOrganizationCannotMutate",
-			message:
-				`Заголовок ${ORGANIZATION_HEADER} не подтверждён подписанным токеном клиники.`,
-		});
-		return null;
-	}
-	if (!userId) {
-		reply.code(401).send({
-			error: "StaffAuthRequired",
-			message: "Требуется вход сотрудника.",
-		});
-		return null;
-	}
-
-	const sessionOk = await verifyActiveStaffSession(
-		request,
-		reply,
-		organizationId,
-		userId,
-		sessionId,
-	);
-	if (!sessionOk) {
-		return null;
-	}
-
-	return organizationId;
 }
 
 /**
@@ -261,11 +104,6 @@ async function _requireResolvedStaffUserId(
 
 	return userId;
 }
-
-export {
-	requireClinicalReadContext,
-	requireClinicalMutationContext,
-} from "./security/tenantContext.js";
 
 /**
  * requireNonDoctorAccess — allows any authenticated non-doctor (admin, staff)

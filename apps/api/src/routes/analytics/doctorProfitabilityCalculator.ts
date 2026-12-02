@@ -9,7 +9,7 @@ import {
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
 import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	paymentSignedExactFlowKopecksSql,
 	paymentSignedLegacyFlowRubSql,
@@ -442,5 +442,5 @@ export async function calculateDoctorProfitability(
 	if (executor) {
 		return runQuery(executor);
 	}
-	return withTenantCtx(orgId, runQuery);
+	return withTenantReadCtx(orgId, runQuery);
 }

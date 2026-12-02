@@ -8,7 +8,7 @@ import {
 	kopecksToRubles,
 } from "@dental/shared";
 import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { paymentSignedFlowKopecksSql } from "../../db/paymentRefundSql.js";
 import {
 	appointments,
@@ -421,5 +421,5 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		};
 	};
 
-	return executor ? runQuery(executor) : withTenantCtx(orgId, runQuery);
+	return executor ? runQuery(executor) : withTenantReadCtx(orgId, runQuery);
 }

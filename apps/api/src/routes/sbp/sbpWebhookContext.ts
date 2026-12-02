@@ -1,6 +1,6 @@
 import { rublesToKopecks } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
 import { patientInvoices, patients, payments, sberbankTransactions } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import type { SbpWebhookTargetContext } from "./types.js";
@@ -97,7 +97,7 @@ export async function locateSbpWebhookContext(
 		if (rawVisitId && !isValidUuid(rawVisitId)) return null;
 		if (rawDocumentId && !isValidUuid(rawDocumentId)) return null;
 
-		const verified = await withTenantCtx(orgId, async (tx) => {
+		const verified = await withTenantReadCtx(orgId, async (tx) => {
 			let verifiedPatientId: string | null = rawPatientId;
 			if (rawInvoiceId) {
 				const [inv] = await tx

@@ -1,5 +1,5 @@
-import { and, eq, or } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { and, asc, eq, or } from "drizzle-orm";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { payments, sberbankTransactions } from "../../db/schema.js";
 import { acquireSberTxAdvisoryLock } from "../sberbankRoutes/sberbankUtils.js";
 import { handleSbpWebhookRefund } from "./sbpWebhookRefund.js";
@@ -18,7 +18,7 @@ export async function processSbpWebhookTransaction(params: {
 	const { orgId, operationId, targetContext, payload, logWarn } = params;
 	const mutationId = `sbp:${operationId}`;
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, String(operationId));
 		let lockedSberTx: typeof sberbankTransactions.$inferSelect | undefined;
 		if (targetContext.source === "sberbankTransactions") {
@@ -26,6 +26,7 @@ export async function processSbpWebhookTransaction(params: {
 				.select()
 				.from(sberbankTransactions)
 				.where(and(eq(sberbankTransactions.orderId, String(operationId)), eq(sberbankTransactions.organizationId, orgId)))
+				.orderBy(asc(sberbankTransactions.id))
 				.for("update")
 				.limit(1);
 			lockedSberTx = locked;

@@ -4,7 +4,7 @@
  */
 
 import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
 	doctorPayrollStatements,
@@ -575,5 +575,5 @@ export async function fetchDoctorPayrollDataset(params: {
 	if (tx) {
 		return run(tx);
 	}
-	return withTenantCtx(orgId, run);
+	return withTenantReadCtx(orgId, run);
 }

@@ -1,7 +1,7 @@
 import { kopecksToNumericString, kopecksToRub, parseKopecks } from "@dental/shared";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { familyGroups, patients, payments } from "../../db/schema.js";
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -11,7 +11,7 @@ export async function familyGroupForOrganization(
 	familyGroupId: string,
 	organizationId: string,
 ) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [family] = await tx
 			.select()
 			.from(familyGroups)
@@ -30,7 +30,7 @@ export async function familyMembersForOrganization(
 	familyGroupId: string,
 	organizationId: string,
 ) {
-	return withTenantCtx(organizationId, async (tx) =>
+	return withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				id: patients.id,
@@ -51,7 +51,7 @@ export async function getFamilyHistoryRecords(
 	familyGroupId: string,
 	organizationId: string,
 ) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [family] = await tx
 			.select()
 			.from(familyGroups)

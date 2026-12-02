@@ -4,7 +4,7 @@
  */
 
 import { and, eq, or, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	clinics,
 	doctorCommissions,
@@ -503,7 +503,7 @@ export async function fetchActiveDoctorProfiles(
 	if (tx) {
 		return run(tx);
 	}
-	return withTenantCtx(orgId, run);
+	return withTenantReadCtx(orgId, run);
 }
 
 /**
@@ -629,5 +629,5 @@ export async function fetchClosedPayrollStatements(
 	if (tx) {
 		return run(tx);
 	}
-	return withTenantCtx(orgId, run);
+	return withTenantReadCtx(orgId, run);
 }

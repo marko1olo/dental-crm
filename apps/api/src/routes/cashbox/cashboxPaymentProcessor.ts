@@ -12,7 +12,7 @@
  */
 
 import type { FastifyBaseLogger } from "fastify";
-import { withSavepoint, withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { assertAccountingPeriodOpen } from "../../services/finance/accountingPeriodsService.js";
 import {
 	acquireLockAndResolvePatient,
@@ -162,5 +162,5 @@ export async function processCashboxPayment(
 		}
 	};
 
-	return txClient ? runInTx(txClient) : withTenantCtx(orgId, runInTx);
+	return txClient ? runInTx(txClient) : withTenantWriteCtx(orgId, runInTx);
 }

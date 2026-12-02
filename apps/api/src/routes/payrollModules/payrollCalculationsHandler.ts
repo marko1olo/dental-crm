@@ -6,7 +6,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { calculateDoctorPeriodPayroll, rublesToKopecks } from "@dental/shared";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { roleHasPermission } from "../../security/permissions.js";
@@ -109,7 +109,7 @@ export async function getPayrollCalculationsHandler(
 	const manualCarryOverKop = q.carryOverDebtKopecks !== undefined ? Math.max(0, Number(q.carryOverDebtKopecks) || 0) : undefined;
 
 	if (rawDocId === "all") {
-		const consolidated = await withTenantCtx(orgId, async (tx) => {
+		const consolidated = await withTenantReadCtx(orgId, async (tx) => {
 			const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 			const fromStr =
 				q.from ||
@@ -271,7 +271,7 @@ export async function getPayrollCalculationsHandler(
 		return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден" });
 	}
 
-	const singleDoctorPayload = await withTenantCtx(orgId, async (tx) => {
+	const singleDoctorPayload = await withTenantReadCtx(orgId, async (tx) => {
 		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 		const fromStr =
 			q.from ||

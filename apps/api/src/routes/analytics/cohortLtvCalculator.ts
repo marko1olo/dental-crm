@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	paymentSignedExactFlowKopecksSql,
 	paymentSignedLegacyFlowRubSql,
@@ -87,7 +87,7 @@ export async function calculateCohortLtv(
 
 	const { cohortZone, cohortPatientsRaw, cohortPaymentsRaw } = executor
 		? await runInTx(executor)
-		: await withTenantCtx(orgId, runInTx);
+		: await withTenantReadCtx(orgId, runInTx);
 
 	const paymentsMap = new Map<string, number>();
 	for (const row of cohortPaymentsRaw) {

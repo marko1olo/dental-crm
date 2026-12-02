@@ -7,7 +7,7 @@
 
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
+import { requireResolvedStaffOrAdminOrganizationId } from "../../security/tenantContext.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
 import { cashRefundBodySchema } from "./cashboxSchemas.js";
@@ -192,14 +192,16 @@ export async function registerCashboxRefundRoutes(app: FastifyInstance): Promise
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/cash/refund",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
 		schema: cashRefundRouteSchema,
 		handler: async ({ request, reply }) => handleCashRefund(request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/cashbox/refund",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
 		schema: cashRefundRouteSchema,
 		handler: async ({ request, reply }) => handleCashRefund(request, reply),
 	});

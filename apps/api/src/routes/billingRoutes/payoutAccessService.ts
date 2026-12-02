@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadAccess } from "../../accessGuard.js";
+import { requireClinicalReadAccess } from "../../security/clinicalReadGuard.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import {
 	permissionRefusalMessage,

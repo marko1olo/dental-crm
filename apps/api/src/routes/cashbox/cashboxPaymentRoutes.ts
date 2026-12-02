@@ -10,7 +10,7 @@ import { z } from "zod";
 import {
 	requireResolvedOrganizationId,
 	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
+} from "../../security/tenantContext.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -54,7 +54,11 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/cash/cash-box",
-		permission: "public",
+		permission: "finance.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request, reply }) => {
 			const orgId = await requireResolvedOrganizationId(request, reply, "cash boxes read");
 			if (reply.sent) return reply;
@@ -84,7 +88,8 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/cash/cash-box/:id",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
 		handler: async ({ request, reply }) => {
 			// Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
 			const orgId = await requireResolvedStaffOrAdminOrganizationId(
@@ -184,7 +189,11 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/cash/expense-reasons",
-		permission: "public",
+		permission: "finance.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: handleGetExpenseReasons,
 	});
 
@@ -204,7 +213,11 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/cash/operation-list",
-		permission: "public",
+		permission: "finance.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request, reply }) => {
 			const orgId = await requireResolvedOrganizationId(
 				request,
@@ -301,7 +314,8 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/cashbox/transactions/:id/retry-fiscalize",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
 		handler: handleRetryFiscalize,
 	});
 
@@ -359,7 +373,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			typeof result.body.data === "object" &&
 			result.body.data !== null &&
 			"isReplay" in result.body.data &&
-			Boolean((result.body.data as { isReplay?: unknown }).isReplay)
+			Boolean(Reflect.get(result.body.data, "isReplay"))
 		) {
 			reply.header("idempotency-replayed", "true");
 			reply.header("x-idempotency-replayed", "true");
@@ -388,7 +402,8 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		defineStreamRoute(app, {
 			method: "POST",
 			path,
-			permission: "public",
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
 			schema: cashboxPaymentRouteSchema,
 			handler: handleCashboxPayment,
 		});

@@ -5,7 +5,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadContext } from "../../accessGuard.js";
+import { requireClinicalReadContext } from "../../security/tenantContext.js";
 import { replyBadRequest } from "../routeErrors.js";
 import { enforcePermissionWhenStaffKnown } from "../../security/permissions.js";
 import { requireExecutiveAccess } from "../analytics/executiveAccessGuard.js";
@@ -256,7 +256,7 @@ export async function withTenantReportScope<T>(
 		resolved: ReportScopeContext,
 		tx: import("../../db/rls.js").TenantDb,
 	) => Promise<T>,
-	options?: { executivePnl?: boolean },
+	options?: { executivePnl?: boolean; tx?: import("../../db/rls.js").TenantDb },
 ): Promise<T | undefined> {
 	let organizationId: string | null = null;
 	if (options?.executivePnl) {
@@ -279,8 +279,7 @@ export async function withTenantReportScope<T>(
 		return undefined;
 	}
 
-	const { withTenantReadCtx } = await import("../../db/rls.js");
-	return withTenantReadCtx(organizationId, async (tx) => {
+	const executeWithTx = async (tx: import("../../db/rls.js").TenantDb): Promise<T | undefined> => {
 		const timeZone = await clinicTimeZone(organizationId, tx);
 		const period = resolvePeriod(parsed.data, timeZone);
 		if (!period.ok) {
@@ -301,5 +300,11 @@ export async function withTenantReportScope<T>(
 			},
 			tx,
 		);
-	});
+	};
+
+	if (options?.tx) {
+		return executeWithTx(options.tx);
+	}
+	const { withTenantReadCtx } = await import("../../db/rls.js");
+	return withTenantReadCtx(organizationId, executeWithTx);
 }

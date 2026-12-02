@@ -12,11 +12,17 @@ export {
 	handleGetInvoiceById,
 };
 
+const INVOICE_CRUD_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<void> {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/invoices/pending",
-		permission: "public",
+		permission: { anyOf: ["finance.read", "clinical.read"] },
+		authOptions: INVOICE_CRUD_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handlePendingInvoices(request, reply),
 	});
 
@@ -24,7 +30,8 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		defineStreamRoute(app, {
 			method: "GET",
 			path,
-			permission: "public",
+			permission: { anyOf: ["finance.read", "clinical.read"] },
+			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
 			handler: async ({ request, reply }) => handleListInvoices(request, reply),
 		});
 	}
@@ -38,7 +45,8 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		defineStreamRoute(app, {
 			method: "POST",
 			path,
-			permission: "public",
+			permission: { anyOf: ["finance.write", "clinical.write"] },
+			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
 			handler: async ({ request, reply }) => handleCreateInvoice(request, reply),
 		});
 	}
@@ -51,7 +59,8 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		defineStreamRoute(app, {
 			method: "GET",
 			path,
-			permission: "public",
+			permission: { anyOf: ["finance.read", "clinical.read"] },
+			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
 			handler: async ({ request, reply }) => handleGetInvoiceById(request, reply),
 		});
 	}

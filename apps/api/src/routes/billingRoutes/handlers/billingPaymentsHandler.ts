@@ -2,7 +2,7 @@ import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { payments } from "../../../db/schema.js";
 import {

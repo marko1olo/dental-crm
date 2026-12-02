@@ -6,8 +6,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { users } from "../../db/schema.js";
 import {
 	assistantPayrollReport,
@@ -34,27 +33,34 @@ export const doctorPayrollReportQuerySchema = periodQuerySchema.extend({
 }).strict();
 export type DoctorPayrollReportQuery = z.infer<typeof doctorPayrollReportQuerySchema>;
 
+const REPORT_ANALYTICS_AUTH_OPTIONS = {
+	allowAdminSecretBypass: true,
+	allowClinicTokenWithoutStaff: true,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
 export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstance) {
 	/**
 	 * Выработка и результативность врачей клиники за выбранный период.
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/doctors",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "analytics.read",
+		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report doctors",
-				async (resolved, tx) => {
-					const report = await doctorPerformance(resolved.scope, tx);
+				async (resolved, scopedTx) => {
+					const report = await doctorPerformance(resolved.scope, scopedTx);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						doctors: report.rows,
 						...report,
 					};
 				},
+				{ tx },
 			);
 		},
 	});
@@ -67,11 +73,11 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 	 * DEF-PAYROLL-02: Права доступа переведены на requirePayoutAccess (payroll.read / payroll.read.own),
 	 * для врачей с payroll.read.own ведомость фильтруется строго по их doctorId.
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/doctor-payroll",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: async ({ tx, request, reply }) => {
 			const payoutAccess = await requirePayoutAccess(request, reply);
 			if (!payoutAccess) return;
 
@@ -90,56 +96,54 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 				to: parsed.data.to ?? parsed.data.endDate,
 			};
 
-			return withTenantReadCtx(payoutAccess.organizationId, async (tx) => {
-				const timeZone = await clinicTimeZone(payoutAccess.organizationId, tx);
-				const period = resolvePeriod(queryData, timeZone);
-				if (!period.ok) {
-					badRequest(reply, period.message);
-					return;
-				}
+			const timeZone = await clinicTimeZone(payoutAccess.organizationId, tx);
+			const period = resolvePeriod(queryData, timeZone);
+			if (!period.ok) {
+				badRequest(reply, period.message);
+				return;
+			}
 
-				const scope = {
-					organizationId: payoutAccess.organizationId,
-					from: period.from,
-					to: period.to,
-					timeZone,
-				};
+			const scope = {
+				organizationId: payoutAccess.organizationId,
+				from: period.from,
+				to: period.to,
+				timeZone,
+			};
 
-				let filterDoctorId: string | undefined;
-				if (payoutAccess.scope === "own") {
-					filterDoctorId = payoutAccess.userId;
-				} else {
-					const queryDoctorId = parsed.data.doctorId;
-					if (queryDoctorId && queryDoctorId !== "all") {
-						const [existingDoctor] = await tx
-							.select({ id: users.id })
-							.from(users)
-							.where(
-								and(
-									eq(users.id, queryDoctorId),
-									eq(users.organizationId, payoutAccess.organizationId),
-								),
-							)
-							.limit(1);
+			let filterDoctorId: string | undefined;
+			if (payoutAccess.scope === "own") {
+				filterDoctorId = payoutAccess.userId;
+			} else {
+				const queryDoctorId = parsed.data.doctorId;
+				if (queryDoctorId && queryDoctorId !== "all") {
+					const [existingDoctor] = await tx
+						.select({ id: users.id })
+						.from(users)
+						.where(
+							and(
+								eq(users.id, queryDoctorId),
+								eq(users.organizationId, payoutAccess.organizationId),
+							),
+						)
+						.limit(1);
 
-						if (!existingDoctor) {
-							request.log.warn(
-								{ queryDoctorId, organizationId: payoutAccess.organizationId },
-								"Security probe: doctor not found or does not belong to organization",
-							);
-							return reply.code(404).send({
-								error: "DoctorNotFound",
-								message: "Врач не найден в штате текущей клиники",
-							});
-						}
-						filterDoctorId = existingDoctor.id;
+					if (!existingDoctor) {
+						request.log.warn(
+							{ queryDoctorId, organizationId: payoutAccess.organizationId },
+							"Security probe: doctor not found or does not belong to organization",
+						);
+						return reply.code(404).send({
+							error: "DoctorNotFound",
+							message: "Врач не найден в штате текущей клиники",
+						});
 					}
+					filterDoctorId = existingDoctor.id;
 				}
+			}
 
-				return await doctorPayrollReport(scope, filterDoctorId, request.log, tx, {
-					identSalaryModel: parsed.data.identSalaryModel,
-					cashAdvancePolicy: parsed.data.cashAdvancePolicy,
-				});
+			return await doctorPayrollReport(scope, filterDoctorId, request.log, tx, {
+				identSalaryModel: parsed.data.identSalaryModel,
+				cashAdvancePolicy: parsed.data.cashAdvancePolicy,
 			});
 		},
 	});
@@ -150,11 +154,11 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 	 * базовая ставка за смену, доплаты, НДФЛ 13% и чистая выплата на руки.
 	 * Требует полномочие payroll.read (requirePayoutAccess с проверкой scope === "all").
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/assistant-payroll",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "payroll.read",
+		authOptions: { requireStaffToken: true },
+		handler: async ({ tx, request, reply }) => {
 			const payoutAccess = await requirePayoutAccess(request, reply);
 			if (!payoutAccess) return;
 
@@ -177,50 +181,49 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 				return;
 			}
 
-			return withTenantReadCtx(payoutAccess.organizationId, async (tx) => {
-				const timeZone = await clinicTimeZone(payoutAccess.organizationId, tx);
-				const period = resolvePeriod(parsed.data, timeZone);
-				if (!period.ok) {
-					badRequest(reply, period.message);
-					return;
-				}
+			const timeZone = await clinicTimeZone(payoutAccess.organizationId, tx);
+			const period = resolvePeriod(parsed.data, timeZone);
+			if (!period.ok) {
+				badRequest(reply, period.message);
+				return;
+			}
 
-				const scope = {
-					organizationId: payoutAccess.organizationId,
-					from: period.from,
-					to: period.to,
-					timeZone,
-					logger: request.log,
-				};
+			const scope = {
+				organizationId: payoutAccess.organizationId,
+				from: period.from,
+				to: period.to,
+				timeZone,
+				logger: request.log,
+			};
 
-				return await assistantPayrollReport(scope, tx);
-			});
+			return await assistantPayrollReport(scope, tx);
 		},
 	});
 
 	/**
 	 * Продажи медицинских услуг по прейскуранту клиники с ранжированием по выручке.
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/services",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "analytics.read",
+		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report services",
-				async (resolved, tx) => {
+				async (resolved, scopedTx) => {
 					const report = await serviceSales(
 						resolved.scope,
 						resolved.query.limit ?? 50,
-						tx,
+						scopedTx,
 					);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						...report,
 					};
 				},
+				{ tx },
 			);
 		},
 	});

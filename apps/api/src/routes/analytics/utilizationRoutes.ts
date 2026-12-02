@@ -4,10 +4,10 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	appointments,
 	cashOperations,
@@ -230,33 +230,35 @@ function sumExpenseCategoryKopecks(
 }
 
 export async function registerUtilizationRoutes(app: FastifyInstance) {
-	const getUtilization = async ({
-		request,
-		reply,
-	}: {
-		request: FastifyRequest;
-		reply: FastifyReply;
-	}) => {
-		const orgId = await requireExecutiveAccess(request, reply);
-		if (!orgId) return;
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/analytics/utilization",
+		permission: {
+			customCheck: async (_principal, req, rep) =>
+				Boolean(await requireExecutiveAccess(req, rep)),
+		},
+		authOptions: {
+			allowAdminSecretBypass: true,
+			allowClinicTokenWithoutStaff: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsedQuery = utilizationQuerySchema.safeParse(request.query ?? {});
+			if (!parsedQuery.success) {
+				return reply.code(400).send({
+					success: false,
+					error: "ValidationError",
+					message:
+						parsedQuery.error.issues.map((i) => i.message).join(", ") ||
+						"Некорректные параметры запроса загрузки кресел",
+				});
+			}
 
-		const parsedQuery = utilizationQuerySchema.safeParse(request.query ?? {});
-		if (!parsedQuery.success) {
-			return reply.code(400).send({
-				success: false,
-				error: "ValidationError",
-				message:
-					parsedQuery.error.issues.map((i) => i.message).join(", ") ||
-					"Некорректные параметры запроса загрузки кресел",
-			});
-		}
+			try {
+				const query: UtilizationQuery = parsedQuery.data;
+				const { range } = query;
+				const now = new Date();
 
-		try {
-			const query: UtilizationQuery = parsedQuery.data;
-			const { range } = query;
-			const now = new Date();
-
-			const data = await withTenantReadCtx(orgId, async (tx) => {
 				const timeZone = (await clinicTimeZone(orgId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 				let mappedExecPeriod = "month";
 				if (range === "today" || range === "day") mappedExecPeriod = "day";
@@ -343,7 +345,7 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 					monthlyMarketingAndOtherRub: marketingRub,
 				});
 
-				return {
+				const data = {
 					chairUtilizationJson: chairData.chairUtilizationJson,
 					chairOccupancyRatePercent: chairData.chairOccupancyRate,
 					doctorProfitabilityJson: doctorProfitability,
@@ -351,26 +353,19 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 					chairHourlyNominalCostRub: hourlyEconomics.hourlyCostNominalRub,
 					chairHourlyCostKopecks: hourlyEconomics.hourlyCostRealOccupiedKopecks,
 				};
-			});
 
-			return {
-				success: true,
-				data,
-			};
-		} catch (e) {
-			request.log.error({ err: e }, "Не удалось рассчитать загрузку кресел");
-			return reply.code(503).send({
-				success: false,
-				error: "UtilizationAnalyticsUnavailable",
-				message: "Не удалось рассчитать загрузку кресел. Повторите позже.",
-			});
-		}
-	};
-
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/analytics/utilization",
-		permission: "public",
-		handler: getUtilization,
+				return {
+					success: true,
+					data,
+				};
+			} catch (e) {
+				request.log.error({ err: e }, "Не удалось рассчитать загрузку кресел");
+				return reply.code(503).send({
+					success: false,
+					error: "UtilizationAnalyticsUnavailable",
+					message: "Не удалось рассчитать загрузку кресел. Повторите позже.",
+				});
+			}
+		},
 	});
 }

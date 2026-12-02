@@ -1,13 +1,94 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	getRequestIdentity,
+	identityRejectionOf,
+	ORGANIZATION_HEADER,
 	requireOrganizationId as requireVerifiedOrganizationId,
+	UNVERIFIED_MUTATION_REJECTION,
+	verifyActiveStaffSession,
 } from "./identity.js";
 import { evaluateClinicalAccess } from "./medicalSecrecyWarden.js";
 import {
 	requireClinicalMutationAccess,
 	requireClinicalReadAccess,
-} from "../accessGuard.js";
+} from "./clinicalReadGuard.js";
+
+export { requireClinicalMutationAccess, requireClinicalReadAccess };
+
+export async function requireResolvedOrganizationId(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	_protectedArea?: string,
+): Promise<string | null> {
+	const orgId = requireVerifiedOrganizationId(request, reply);
+	if (!orgId) return null;
+
+	const identity = getRequestIdentity(request);
+	if (identity.verified && identity.userId) {
+		const sessionOk = await verifyActiveStaffSession(
+			request,
+			reply,
+			orgId,
+			identity.userId,
+			identity.sessionId,
+		);
+		if (!sessionOk) return null;
+	}
+	return orgId;
+}
+
+export async function requireResolvedStaffOrAdminOrganizationId(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	_protectedArea?: string,
+): Promise<string | null> {
+	const { organizationId, userId, sessionId, verified } =
+		getRequestIdentity(request);
+	if (!organizationId) {
+		if (identityRejectionOf(request) === UNVERIFIED_MUTATION_REJECTION) {
+			reply.code(401).send({
+				error: "UnverifiedOrganizationCannotMutate",
+				message:
+					`Заголовок ${ORGANIZATION_HEADER} определяет клинику только для чтения и только в локальной разработке. ` +
+					"Для изменения данных нужен подписанный токен рабочего кабинета.",
+			});
+			return null;
+		}
+		reply.code(401).send({
+			error: "AuthRequired",
+			message: "Требуется авторизация рабочего кабинета клиники.",
+		});
+		return null;
+	}
+	if (!verified) {
+		reply.code(401).send({
+			error: "UnverifiedOrganizationCannotMutate",
+			message:
+				`Заголовок ${ORGANIZATION_HEADER} не подтверждён подписанным токеном клиники.`,
+		});
+		return null;
+	}
+	if (!userId) {
+		reply.code(401).send({
+			error: "StaffAuthRequired",
+			message: "Требуется вход сотрудника.",
+		});
+		return null;
+	}
+
+	const sessionOk = await verifyActiveStaffSession(
+		request,
+		reply,
+		organizationId,
+		userId,
+		sessionId,
+	);
+	if (!sessionOk) {
+		return null;
+	}
+
+	return organizationId;
+}
 
 /**
  * tenantContext.ts — SSOT Контекста тенанта (организации)

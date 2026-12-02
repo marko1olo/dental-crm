@@ -28,13 +28,6 @@ import {
 	type VerifiedPrincipal,
 } from "../security/unifiedAuthPerimeter.js";
 
-/**
- * @deprecated Legacy escape hatch для 651 недомигрированных вызовов `defineStreamRoute`.
- * В новых маршрутах запрещено: используйте `definePublicRoute`, `defineWebhookRoute`
- * либо конкретный `TenantPermissionRequirement`. Контролируется `check:route-factories --strict`.
- */
-export type LegacyPublicStreamPermission = "public";
-
 type InferOrUndefined<TSchema extends ZodTypeAny | undefined> =
 	TSchema extends ZodTypeAny ? z.infer<TSchema> : undefined;
 
@@ -162,22 +155,6 @@ export type TenantStreamHandlerContext<
 	TBody extends ZodTypeAny | undefined = undefined,
 > = StreamRouteContext<TParams, TQuery, TBody>;
 
-export interface PublicStreamRouteContext<
-	TParams extends ZodTypeAny | undefined = undefined,
-	TQuery extends ZodTypeAny | undefined = undefined,
-	TBody extends ZodTypeAny | undefined = undefined,
-> {
-	principal: VerifiedPrincipal | null;
-	organizationId: string | null;
-	runReadTx: TenantTxRunner;
-	runWriteTx: TenantTxRunner;
-	params: InferOrUndefined<TParams>;
-	query: InferOrUndefined<TQuery>;
-	body: InferOrUndefined<TBody>;
-	request: FastifyRequest;
-	reply: FastifyReply;
-}
-
 export interface TenantStreamRouteSpec<
 	TParams extends ZodTypeAny | undefined = undefined,
 	TQuery extends ZodTypeAny | undefined = undefined,
@@ -197,28 +174,6 @@ export interface TenantStreamRouteSpec<
 	validationErrorMessage?: string | undefined;
 	handler: (
 		ctx: StreamRouteContext<TParams, TQuery, TBody>,
-	) => Promise<TResult>;
-}
-
-export interface StreamRouteSpec<
-	TParams extends ZodTypeAny | undefined = undefined,
-	TQuery extends ZodTypeAny | undefined = undefined,
-	TBody extends ZodTypeAny | undefined = undefined,
-	TResult = unknown,
-> {
-	method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-	path: string;
-	permission: LegacyPublicStreamPermission;
-	authOptions?: PrincipalAuthOptions | undefined;
-	bodyLimit?: number | undefined;
-	schema?: Record<string, unknown> | undefined;
-	paramsSchema?: TParams | undefined;
-	querySchema?: TQuery | undefined;
-	bodySchema?: TBody | undefined;
-	validationErrorCode?: string | undefined;
-	validationErrorMessage?: string | undefined;
-	handler: (
-		ctx: PublicStreamRouteContext<TParams, TQuery, TBody>,
 	) => Promise<TResult>;
 }
 
@@ -548,26 +503,6 @@ export function defineStreamRoute<
 >(
 	app: FastifyInstance,
 	spec: TenantStreamRouteSpec<TParams, TQuery, TBody, TResult>,
-): void;
-export function defineStreamRoute<
-	TParams extends ZodTypeAny | undefined = undefined,
-	TQuery extends ZodTypeAny | undefined = undefined,
-	TBody extends ZodTypeAny | undefined = undefined,
-	TResult = unknown,
->(
-	app: FastifyInstance,
-	spec: StreamRouteSpec<TParams, TQuery, TBody, TResult>,
-): void;
-export function defineStreamRoute<
-	TParams extends ZodTypeAny | undefined = undefined,
-	TQuery extends ZodTypeAny | undefined = undefined,
-	TBody extends ZodTypeAny | undefined = undefined,
-	TResult = unknown,
->(
-	app: FastifyInstance,
-	spec:
-		| TenantStreamRouteSpec<TParams, TQuery, TBody, TResult>
-		| StreamRouteSpec<TParams, TQuery, TBody, TResult>,
 ): void {
 	app.route({
 		method: spec.method,
@@ -613,38 +548,6 @@ export function defineStreamRoute<
 					spec.validationErrorMessage,
 				);
 				if (!bodyRes.ok) return reply;
-
-				if (spec.permission === "public") {
-					const requireOrg = (): string => {
-						throw new Error(
-							`Public stream route ${spec.path} attempted tenant DB transaction without verified organizationId`,
-						);
-					};
-					const result = await runWithStrictUnscopedDbTrap(() =>
-						spec.handler({
-							principal: null,
-							organizationId: null,
-							runReadTx: (fn) =>
-								runScopedTxWithBufferedReply(
-									reply,
-									(wrapped) => withTenantReadCtx(requireOrg(), wrapped),
-									fn,
-								),
-							runWriteTx: (fn) =>
-								runScopedTxWithBufferedReply(
-									reply,
-									(wrapped) => withTenantWriteCtx(requireOrg(), wrapped),
-									fn,
-								),
-							params: paramsRes.data,
-							query: queryRes.data,
-							body: bodyRes.data,
-							request,
-							reply,
-						}),
-					);
-					return finalizeFactoryResponse(reply, result, sendCalled);
-				}
 
 				const principal = await requireVerifiedPrincipal(
 					request,

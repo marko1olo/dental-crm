@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { formatDiscountPercent } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { and, asc, eq } from "drizzle-orm";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices } from "../../../db/schema/billing.js";
 import { treatmentItems, treatmentPlans } from "../../../db/schema/clinical.js";
 import { buildTreatmentItemsToInsert } from "../invoiceCalculationHelpers.js";
@@ -34,7 +34,7 @@ export async function executeGenerateInvoiceTransaction(params: {
 	const finalInvoiceId: string = randomUUID();
 	const createdItemIds: string[] = [];
 
-	await withTenantCtx(orgId, async (tx) => {
+	await withTenantWriteCtx(orgId, async (tx) => {
 		if (data.planId) {
 			await tx
 				.select()
@@ -45,6 +45,7 @@ export async function executeGenerateInvoiceTransaction(params: {
 						eq(treatmentPlans.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(treatmentPlans.id))
 				.for("update")
 				.limit(1);
 		}

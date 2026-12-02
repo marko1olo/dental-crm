@@ -14,7 +14,7 @@ import {
 } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../../services/kkt/FiscalReceiptFactory.js";
@@ -55,7 +55,7 @@ export async function validateAndPrepareFiscalData(
 	const rawBody = (request.body ?? {}) as Record<string, unknown>;
 	if (rawBody.taxationSystem === undefined) {
 		try {
-			const [orgRow] = await withTenantCtx(orgId, async (tx) => {
+			const [orgRow] = await withTenantReadCtx(orgId, async (tx) => {
 				return tx
 					.select({ flags: organizations.workspaceFeatureFlags })
 					.from(organizations)

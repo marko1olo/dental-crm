@@ -9,7 +9,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	requireClinicalMutationAccess,
 	requireResolvedOrganizationId,
-} from "../../../accessGuard.js";
+} from "../../../security/tenantContext.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import { findPaymentByClientMutationIdInDb } from "../../../db/billingQuery.js";
 import { narrowTaxDeductionCode } from "../../../db/billing/types.js";

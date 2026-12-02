@@ -25,14 +25,58 @@ import {
 export { payrollCalculationsQuerySchema, type PayrollCalculationsQuery };
 
 export async function registerPayrollRoutes(app: FastifyInstance): Promise<void> {
-	defineStreamRoute(app, { method: "GET", path: "/api/v1/doctors", permission: "public", handler: ({ request, reply }) => handleGetDoctorsList(request, reply) });
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/doctors",
+		permission: { anyOf: ["payroll.read", "payroll.read.own", "schedule.read", "clinical.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			missingOrgStatusCode: 401,
+			missingOrgPayload: {
+				error: "AuthRequired",
+				message: "Не указан идентификатор организации",
+			},
+		},
+		handler: ({ request, reply }) => handleGetDoctorsList(request, reply),
+	});
 
-	defineStreamRoute(app, { method: "GET", path: "/api/v1/payroll/calculations", permission: "public", handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/payroll/calculations", permission: "public", handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply) });
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/payroll/calculations",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/payroll/calculations",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply),
+	});
 
-	defineStreamRoute(app, { method: "POST", path: "/api/v1/payroll/close-settlement", permission: "public", handler: ({ request, reply }) => closeSettlementHandler(request, reply) });
-	defineStreamRoute(app, { method: "POST", path: "/api/payroll/close-settlement", permission: "public", handler: ({ request, reply }) => closeSettlementHandler(request, reply) });
-	defineStreamRoute(app, { method: "POST", path: "/api/doctor/close-settlement-period", permission: "public", handler: ({ request, reply }) => closeSettlementHandler(request, reply) });
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/v1/payroll/close-settlement",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/payroll/close-settlement",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/doctor/close-settlement-period",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
+	});
 
 	const reopenPaths = [
 		"/api/v1/payroll/reopen-settlement",
@@ -44,7 +88,8 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		defineStreamRoute(app, {
 			method: "POST",
 			path: routePath,
-			permission: "public",
+			permission: "payroll.read",
+			authOptions: { requireStaffToken: true },
 			handler: async ({ request, reply }) => {
 				const rawKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"];
 				const idempotencyKey = typeof rawKey === "string" ? rawKey.trim() : null;
@@ -66,13 +111,49 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 	}
 
 	// Мобильный кошелек начислений врача (SSOT)
-	defineStreamRoute(app, { method: "GET", path: "/api/doctor/my-earnings", permission: "public", handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/v1/doctor/my-earnings", permission: "public", handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/my-earnings", permission: "public", handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply) });
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/doctor/my-earnings",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/doctor/my-earnings",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/my-earnings",
+		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
+		authOptions: { requireStaffToken: true },
+		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
+	});
 
 	// Живой счётчик заработка врача за смену (Doctor Today Earnings Hook)
-	defineStreamRoute(app, { method: "GET", path: "/api/doctor-portal/today-summary", permission: "public", handler: ({ request, reply }) => handleGetDoctorTodaySummary(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/v1/doctor-portal/today-summary", permission: "public", handler: ({ request, reply }) => handleGetDoctorTodaySummary(request, reply) });
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/doctor-portal/today-summary",
+		permission: { anyOf: ["payroll.read", "payroll.read.own", "clinical.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: ({ request, reply }) => handleGetDoctorTodaySummary(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/v1/doctor-portal/today-summary",
+		permission: { anyOf: ["payroll.read", "payroll.read.own", "clinical.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: ({ request, reply }) => handleGetDoctorTodaySummary(request, reply),
+	});
 }
 
 export default registerPayrollRoutes;

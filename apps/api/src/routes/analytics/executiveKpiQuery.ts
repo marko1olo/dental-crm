@@ -10,7 +10,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	isIncomePaymentRowSql,
 	isPaymentInPlaceRefundedSql,
@@ -535,5 +535,5 @@ export async function queryExecutiveKpiAndFunnel(
 		};
 	};
 
-	return executor ? runQuery(executor) : withTenantCtx(orgId, runQuery);
+	return executor ? runQuery(executor) : withTenantReadCtx(orgId, runQuery);
 }

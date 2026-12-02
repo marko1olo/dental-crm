@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { inspectRouteFactorySource } from "../../../../../scripts/check-route-factories.mjs";
 import { requireSuperadmin } from "../../accessGuard.js";
 import {
+	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
@@ -79,6 +80,13 @@ function _verifyCompileTimeTenantFactoryPublicBan(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/compile-check-mutation",
 		// @ts-expect-error permission: "public" is forbidden in defineTenantMutation
+		permission: "public",
+		handler: async () => ({ ok: true }),
+	});
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/compile-check-stream",
+		// @ts-expect-error permission: "public" is forbidden in defineStreamRoute
 		permission: "public",
 		handler: async () => ({ ok: true }),
 	});

@@ -2,7 +2,7 @@ import { kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { installmentContracts, patientInvoices, payments } from "../../../db/schema.js";
 import { handleCreatePayment } from "./paymentCreateHandler.js";
@@ -13,8 +13,10 @@ const invoicePayParamsSchema = z
 	})
 	.strict();
 
+const invoicePayBodySchema = z.record(z.unknown());
+
 export async function invoicePayHandler(
-	request: FastifyRequest<{ Params: { id: string }; Body: Record<string, unknown> }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
 	const paramsParsed = invoicePayParamsSchema.safeParse(request.params);
@@ -25,19 +27,20 @@ export async function invoicePayHandler(
 		});
 	}
 	const invoiceId = paramsParsed.data.id;
-	const body =
-		request.body && typeof request.body === "object"
-			? (request.body as Record<string, unknown>)
-			: {};
+	const parsedBody =
+		request.body && typeof request.body === "object" && !Array.isArray(request.body)
+			? invoicePayBodySchema.safeParse(request.body)
+			: null;
+	const body: Record<string, unknown> = parsedBody?.success ? parsedBody.data : {};
+	const idemHeader = request.headers["idempotency-key"];
+	const xIdemHeader = request.headers["x-idempotency-key"];
 	const rawMutationId =
 		typeof body.clientMutationId === "string" && body.clientMutationId.trim()
 			? body.clientMutationId.trim()
-			: typeof request.headers["idempotency-key"] === "string" &&
-				  (request.headers["idempotency-key"] as string).trim()
-				? (request.headers["idempotency-key"] as string).trim()
-				: typeof request.headers["x-idempotency-key"] === "string" &&
-					  (request.headers["x-idempotency-key"] as string).trim()
-					? (request.headers["x-idempotency-key"] as string).trim()
+			: typeof idemHeader === "string" && idemHeader.trim()
+				? idemHeader.trim()
+				: typeof xIdemHeader === "string" && xIdemHeader.trim()
+					? xIdemHeader.trim()
 					: null;
 
 	if (!rawMutationId) {

@@ -3,10 +3,10 @@
  * Mandate 8wy: 100% реальный PostgreSQL без моков и без raw SQL float.
  */
 
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import {
 	appointments,
 	cashBoxes,
@@ -91,7 +91,7 @@ export async function resolveDoctorUserUuid(
 	}
 
 	try {
-		const docUser = await withTenantCtx(orgId, async (tx) => {
+		const docUser = await withTenantReadCtx(orgId, async (tx) => {
 			return await tx
 				.select({ id: users.id })
 				.from(users)
@@ -118,7 +118,7 @@ export async function findPayrollStatement(
 	logger?: FastifyBaseLogger,
 ) {
 	try {
-		return await withTenantCtx(orgId, async (tx) => {
+		return await withTenantReadCtx(orgId, async (tx) => {
 			const rows = await tx
 				.select()
 				.from(doctorPayrollStatements)
@@ -408,11 +408,11 @@ export async function closeSettlementPeriodInDb(
 	if (externalTx) {
 		return await executeWithTx(externalTx);
 	}
-	return await withTenantCtx(organizationId, executeWithTx);
+	return await withTenantWriteCtx(organizationId, executeWithTx);
 }
 
 export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string, periodKey: string) {
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		await assertAccountingPeriodOpen(tx, orgId, periodKey);
 
 		// Защита от гонок и параллельного переоткрытия: атомарная блокировка FOR UPDATE (Мандат 8bo)
@@ -426,6 +426,7 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 					eq(doctorPayrollStatements.period, periodKey),
 				),
 			)
+			.orderBy(asc(doctorPayrollStatements.id))
 			.for("update");
 
 		if (existingStatements.length === 0) {

@@ -20,9 +20,8 @@ import {
 import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
+import { defineTenantQuery } from "../core/routeFactories.js";
 import { requireExecutiveAccess } from "./analytics/executiveAccessGuard.js";
-import { withTenantReadCtx } from "../db/rls.js";
 import { reconcileOrganizationLedgerIntegrityInTx } from "../services/finance/ledgerIntegrityReconciler.js";
 import {
 	clinicTimeZone,
@@ -113,14 +112,19 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/reports/pnl — Управленческий отчет о прибылях и убытках (P&L)
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/reports/pnl",
-		permission: "public",
-		handler: async ({ request: req, reply }) => {
-			const orgId = await requireExecutiveAccess(req, reply);
-			if (!orgId) return;
-
+		permission: {
+			customCheck: async (_principal, request, reply) =>
+				Boolean(await requireExecutiveAccess(request, reply)),
+		},
+		authOptions: {
+			allowAdminSecretBypass: true,
+			allowClinicTokenWithoutStaff: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ tx, organizationId: orgId, request: req, reply }) => {
 			const parsed = pnlQuerySchema.safeParse(req.query);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -130,7 +134,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				});
 			}
 
-			return withTenantReadCtx(orgId, async (tx) => {
 			const orgTimeZone = await clinicTimeZone(orgId, tx);
 			const defaultPeriod = currentMonthPeriod(new Date(), orgTimeZone);
 			const fromDate = parsed.data.from
@@ -557,7 +560,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					timeseries: seriesRes.timeseries,
 				},
 			});
-		});
 		},
 	});
 

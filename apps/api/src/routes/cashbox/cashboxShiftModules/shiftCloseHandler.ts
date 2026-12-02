@@ -10,7 +10,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { kopecksToRub, rublesToKopecks } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import { requireResolvedStaffOrAdminOrganizationId } from "../../../security/tenantContext.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,

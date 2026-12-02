@@ -18,7 +18,7 @@ import type { FastifyInstance } from "fastify";
 import {
 	requireClinicalMutationContext,
 	requireClinicalReadContext,
-} from "../accessGuard.js";
+} from "../security/tenantContext.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
@@ -440,7 +440,11 @@ export async function registerImportRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imports/patients/intake",
-		permission: "public",
+		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request, reply }) => {
 			const context = await requireClinicalReadContext(
 				request,
@@ -463,7 +467,11 @@ export async function registerImportRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imports/patients/preview",
-		permission: "public",
+		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request, reply }) => {
 			const context = await requireClinicalReadContext(
 				request,
@@ -486,7 +494,11 @@ export async function registerImportRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/imports/patients/commit",
-		permission: "public",
+		permission: { anyOf: ["patients.write", "settings.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request, reply }) => {
 			const context = await requireClinicalMutationContext(
 				request,

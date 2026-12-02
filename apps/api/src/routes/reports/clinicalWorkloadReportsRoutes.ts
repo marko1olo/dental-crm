@@ -4,7 +4,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	appointmentFunnel,
 	chairLoad,
@@ -14,20 +14,26 @@ import {
 } from "../../services/reports/managerReports.js";
 import { withTenantReportScope } from "./reportsShared.js";
 
+const REPORT_ANALYTICS_AUTH_OPTIONS = {
+	allowAdminSecretBypass: true,
+	allowClinicTokenWithoutStaff: true,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
 export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance) {
 	/**
 	 * Загрузка стоматологических кресел клиники.
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/chairs",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "analytics.read",
+		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report chairs",
-				async (resolved, tx) => {
+				async (resolved, scopedTx) => {
 					const options: {
 						minutesPerDay?: number;
 						workingDaysPerWeek?: number;
@@ -36,12 +42,13 @@ export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance
 						options.minutesPerDay = resolved.query.minutesPerDay;
 					if (resolved.query.workingDaysPerWeek !== undefined)
 						options.workingDaysPerWeek = resolved.query.workingDaysPerWeek;
-					const report = await chairLoad(resolved.scope, options, tx);
+					const report = await chairLoad(resolved.scope, options, scopedTx);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						...report,
 					};
 				},
+				{ tx },
 			);
 		},
 	});
@@ -49,22 +56,23 @@ export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance
 	/**
 	 * Воронка первичных и повторных записей пациентов.
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/appointments",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "analytics.read",
+		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report appointments",
-				async (resolved, tx) => {
-					const report = await appointmentFunnel(resolved.scope, tx);
+				async (resolved, scopedTx) => {
+					const report = await appointmentFunnel(resolved.scope, scopedTx);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						...report,
 					};
 				},
+				{ tx },
 			);
 		},
 	});
@@ -72,22 +80,23 @@ export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance
 	/**
 	 * Эффективность напоминаний о визитах (доля неявок и подтверждений).
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/reminder-effect",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "analytics.read",
+		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report reminder effect",
-				async (resolved, tx) => {
-					const report = await reminderEffect(resolved.scope, tx);
+				async (resolved, scopedTx) => {
+					const report = await reminderEffect(resolved.scope, scopedTx);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						...report,
 					};
 				},
+				{ tx },
 			);
 		},
 	});
@@ -95,22 +104,23 @@ export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance
 	/**
 	 * Движение пациентов: первичные, завершившие санацию, повторные.
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/patient-flow",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "analytics.read",
+		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report patient flow",
-				async (resolved, tx) => {
-					const report = await patientFlow(resolved.scope, tx);
+				async (resolved, scopedTx) => {
+					const report = await patientFlow(resolved.scope, scopedTx);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						...report,
 					};
 				},
+				{ tx },
 			);
 		},
 	});
@@ -118,22 +128,23 @@ export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance
 	/**
 	 * Распределение загрузки расписания по дням недели и часам смен.
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/reports/schedule-load",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "analytics.read",
+		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report schedule load",
-				async (resolved, tx) => {
-					const report = await scheduleLoad(resolved.scope, tx);
+				async (resolved, scopedTx) => {
+					const report = await scheduleLoad(resolved.scope, scopedTx);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						...report,
 					};
 				},
+				{ tx },
 			);
 		},
 	});

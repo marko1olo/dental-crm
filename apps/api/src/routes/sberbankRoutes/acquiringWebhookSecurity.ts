@@ -1,6 +1,6 @@
 import { and, eq, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { namedDevelopmentModeActive } from "../../accessGuard.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { withSuperuserBypass } from "../../db/rls.js";
 import { organizations, payments, sberbankTransactions } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";

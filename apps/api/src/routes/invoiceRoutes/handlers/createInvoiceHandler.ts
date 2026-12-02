@@ -7,7 +7,8 @@ import {
 } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../../accessGuard.js";
+import { z } from "zod";
+import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices } from "../../../db/schema/billing.js";
 import { treatmentItems } from "../../../db/schema/clinical.js";
@@ -35,8 +36,13 @@ export async function handleCreateInvoice(
 	if (!context) return;
 	const orgId = context.organizationId;
 
-	const params = (request.params as { visitId?: string } | undefined) ?? {};
-	const body = (request.body as Record<string, unknown> | undefined) ?? {};
+	const paramsParsed = z
+		.object({ visitId: z.string().optional() })
+		.passthrough()
+		.safeParse(request.params ?? {});
+	const params = paramsParsed.success ? paramsParsed.data : {};
+	const bodyParsed = z.record(z.unknown()).safeParse(request.body ?? {});
+	const body = bodyParsed.success ? bodyParsed.data : {};
 
 	const visitIdFromParam = params.visitId && UUID_PATTERN.test(params.visitId.trim())
 		? params.visitId.trim()

@@ -7,8 +7,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	requireClinicalMutationContext,
 	requireClinicalReadContext,
-} from "../../../accessGuard.js";
-import { withTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
+} from "../../../security/tenantContext.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { fiscalReceiptQueue } from "../../../db/schema.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { FiscalQueueRetryWorker } from "../../../services/hardware/queueModules/fiscalQueueWorker.js";

@@ -1,6 +1,6 @@
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
+import { requireResolvedStaffOrAdminOrganizationId } from "../../security/tenantContext.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { enforcePermissionWhenStaffKnown } from "../../security/permissions.js";
 import {
@@ -22,7 +22,8 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/finance/family/topup",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family wallet topup");
 			if (!organizationId) return;

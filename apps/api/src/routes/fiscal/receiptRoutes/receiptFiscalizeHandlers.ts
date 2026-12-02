@@ -16,8 +16,8 @@
 
 import { sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import { fiscalReceiptQueue } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { applyCashBoxFiscalReceipt } from "./receiptCashBoxLedger.js";
@@ -66,7 +66,7 @@ export async function handleFiscalReceipt(
 		const now = new Date();
 		const { actNumber, compiled, payloadToStore } = buildWarrantyZeroActPayload(data, now);
 
-		return await withTenantCtx(orgId, async (tx) => {
+		return await withTenantWriteCtx(orgId, async (tx) => {
 			if (data.clientMutationId && data.clientMutationId.trim().length > 0) {
 				const mutationId = data.clientMutationId.trim();
 				await tx.execute(
@@ -135,7 +135,7 @@ export async function handleFiscalReceipt(
 	const mutationId = data.clientMutationId.trim();
 
 	// Phase 1: Fast Transaction (Advisory Lock + Idempotency Check + Outbox Buffer)
-	const preflight = await withTenantCtx(orgId, async (tx) => {
+	const preflight = await withTenantWriteCtx(orgId, async (tx) => {
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':' || ${mutationId}))`,
 		);
@@ -170,7 +170,7 @@ export async function handleFiscalReceipt(
 	const printResult = await LanKktDriverService.printFiscalReceipt(compiled);
 
 	// Phase 3: Fast Transaction (Finalize Queue Item + Cashbox Ledger)
-	const finalResult = await withTenantCtx(orgId, async (tx) => {
+	const finalResult = await withTenantWriteCtx(orgId, async (tx) => {
 		return await finalizeKktPrintAndBuffer(
 			tx,
 			orgId,

@@ -20,8 +20,8 @@ import {
 } from "@dental/shared";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../../../accessGuard.js";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
+import { withTenantWriteCtx } from "../../../../db/rls.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -376,7 +376,7 @@ export async function handleFiscalRefund(
 	const patientContact = await resolvePatientCustomerContact(orgId, data.patientId);
 
 	// Phase 1: Advisory lock + idempotency + already-refunded guard + pending buffer inside PostgreSQL TX
-	const preflight = await withTenantCtx(orgId, async (tx) => {
+	const preflight = await withTenantWriteCtx(orgId, async (tx) => {
 		const mutationId = effectiveMutationId;
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':' || ${mutationId}))`,
@@ -550,7 +550,7 @@ export async function handleFiscalRefund(
 	const now = new Date();
 
 	// Phase 3: Atomic payment status reversal, queue finalization, invoice sync & cashbox/shift ledger
-	const phase3Result = await withTenantCtx(orgId, async (tx) => {
+	const phase3Result = await withTenantWriteCtx(orgId, async (tx) => {
 		let validPaymentId: string | null = null;
 		let alreadyRefunded = false;
 		if (data.originalPaymentId) {

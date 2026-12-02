@@ -68,7 +68,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/shifts/auto-close-check",
-		permission: { anyOf: ["schedule.write", "cashbox.write", "clinical.write"] },
+		permission: { anyOf: ["schedule.write", "finance.write", "clinical.write"] },
 		authOptions: SHIFTS_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
@@ -106,7 +106,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/shifts/status",
-		permission: { anyOf: ["schedule.read", "cashbox.read", "clinical.read"] },
+		permission: { anyOf: ["schedule.read", "finance.read", "clinical.read"] },
 		authOptions: SHIFTS_READ_AUTH,
 		handler: async ({ organizationId: orgId, tx, reply }) => {
 			const openShifts = await tx

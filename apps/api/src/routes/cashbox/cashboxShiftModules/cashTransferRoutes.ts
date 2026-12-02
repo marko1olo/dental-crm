@@ -15,7 +15,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
+import { requireResolvedStaffOrAdminOrganizationId } from "../../../security/tenantContext.js";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -244,7 +244,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		defineStreamRoute(app, {
 			method: "POST",
 			path,
-			permission: "public",
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
 			schema: cashTransferRouteSchema,
 			handler: async ({ request, reply }) => handleCashIntroduction(request, reply),
 		});
@@ -462,7 +463,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		defineStreamRoute(app, {
 			method: "POST",
 			path,
-			permission: "public",
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
 			schema: cashTransferRouteSchema,
 			handler: async ({ request, reply }) => handleCashWithdrawal(request, reply),
 		});
@@ -755,7 +757,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/cash/cash-transfer",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
 		schema: cashTransferRouteSchema,
 		handler: async ({ request, reply }) => handleCashBoxTransfer(request, reply),
 	});

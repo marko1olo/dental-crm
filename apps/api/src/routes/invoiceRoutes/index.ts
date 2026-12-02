@@ -13,17 +13,24 @@ export * from "./invoiceCrudHandlers.js";
 export { handleValidatePlan, handleGenerateInvoiceFromPlan };
 export * from "./types.js";
 
+const INVOICE_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function registerInvoiceRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/invoices/validate-plan",
-		permission: "public",
+		permission: { anyOf: ["finance.read", "clinical.read"] },
+		authOptions: INVOICE_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handleValidatePlan(request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/invoices/generate-from-plan",
-		permission: "public",
+		permission: { anyOf: ["finance.write", "clinical.write"] },
+		authOptions: INVOICE_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handleGenerateInvoiceFromPlan(request, reply),
 	});
 	await registerInvoiceCrudRoutes(app);

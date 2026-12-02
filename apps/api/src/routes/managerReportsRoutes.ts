@@ -12,10 +12,12 @@
  * (Мандат 8n: Малая клиника 1–3 кресла, честные копейки amountKopecks: bigint/number).
  */
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
-import { withTenantReadCtx } from "../db/rls.js";
+import {
+	defineTenantQuery,
+	type TenantQueryContext,
+} from "../core/routeFactories.js";
 import { calculateCohortLtv } from "./analytics/cohortLtvCalculator.js";
 import { requireExecutiveAccess } from "./analytics/executiveAccessGuard.js";
 import { queryExecutiveDepartmentsAndDoctors } from "./analytics/executiveDoctorsQuery.js";
@@ -41,14 +43,30 @@ const managerReportQuerySchema = z.object({
 	workingDaysPerWeek: z.coerce.number().int().min(1).max(7).optional(),
 }).strict();
 
+const EXECUTIVE_AUTH_OPTIONS = {
+	allowAdminSecretBypass: true,
+	allowClinicTokenWithoutStaff: true,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
+const executivePermission = {
+	customCheck: async (
+		_principal: unknown,
+		request: Parameters<typeof requireExecutiveAccess>[0],
+		reply: Parameters<typeof requireExecutiveAccess>[1],
+	) => Boolean(await requireExecutiveAccess(request, reply)),
+};
+
 export async function registerManagerReportsRoutes(app: FastifyInstance): Promise<void> {
 	/**
 	 * 1. Финансовый отчет руководителя (касса 54-ФЗ, структура оплат, средний чек в целочисленных копейках)
 	 */
-	const getFinancialReport = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireExecutiveAccess(request, reply);
-		if (!orgId) return;
-
+	const getFinancialReport = async ({
+		tx,
+		organizationId: orgId,
+		request,
+		reply,
+	}: TenantQueryContext) => {
 		const parsedQuery = managerReportQuerySchema.safeParse(request.query ?? {});
 		if (!parsedQuery.success) {
 			return reply.code(400).send({
@@ -60,39 +78,37 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 
 		try {
 			const query = parsedQuery.data;
-			return await withTenantReadCtx(orgId, async (tx) => {
-				const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
-				const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
+			const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
+			const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
-				const scope: ReportScope = {
+			const scope: ReportScope = {
+				organizationId: orgId,
+				from: range.startDate,
+				to: range.endDate,
+				timeZone,
+			};
+
+			const [summary, seriesRes] = await Promise.all([
+				financialExecutiveSummary(scope, tx),
+				buildFinancialTimeseries(tx, {
 					organizationId: orgId,
 					from: range.startDate,
 					to: range.endDate,
 					timeZone,
-				};
+					granularity: query.granularity,
+				}),
+			]);
 
-				const [summary, seriesRes] = await Promise.all([
-					financialExecutiveSummary(scope, tx),
-					buildFinancialTimeseries(tx, {
-						organizationId: orgId,
-						from: range.startDate,
-						to: range.endDate,
-						timeZone,
-						granularity: query.granularity,
-					}),
-				]);
-
-				return {
-					success: true,
-					data: {
-						...summary,
-						amountKopecks: summary.totalRevenueKopecks,
-						periodKey: range.execPeriod,
-						granularity: seriesRes.granularity,
-						timeseries: seriesRes.timeseries,
-					},
-				};
-			});
+			return {
+				success: true,
+				data: {
+					...summary,
+					amountKopecks: summary.totalRevenueKopecks,
+					periodKey: range.execPeriod,
+					granularity: seriesRes.granularity,
+					timeseries: seriesRes.timeseries,
+				},
+			};
 		} catch (err) {
 			request.log.error({ err }, "Ошибка формирования финансового отчета руководителя");
 			return reply.code(500).send({
@@ -106,10 +122,12 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 	/**
 	 * 2. Загрузка стоматологических кресел (норма 65–85%, занятые часы против доступных часов)
 	 */
-	const getChairOccupancyReport = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireExecutiveAccess(request, reply);
-		if (!orgId) return;
-
+	const getChairOccupancyReport = async ({
+		tx,
+		organizationId: orgId,
+		request,
+		reply,
+	}: TenantQueryContext) => {
 		const parsedQuery = managerReportQuerySchema.safeParse(request.query ?? {});
 		if (!parsedQuery.success) {
 			return reply.code(400).send({
@@ -121,58 +139,56 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 
 		try {
 			const query = parsedQuery.data;
-			return await withTenantReadCtx(orgId, async (tx) => {
-				const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
-				const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
+			const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
+			const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
-				const scope: ReportScope = {
-					organizationId: orgId,
-					from: range.startDate,
-					to: range.endDate,
-					timeZone,
-				};
+			const scope: ReportScope = {
+				organizationId: orgId,
+				from: range.startDate,
+				to: range.endDate,
+				timeZone,
+			};
 
-				const options: { minutesPerDay?: number; workingDaysPerWeek?: number } = {};
-				if (typeof query.minutesPerDay === "number") options.minutesPerDay = query.minutesPerDay;
-				if (typeof query.workingDaysPerWeek === "number") options.workingDaysPerWeek = query.workingDaysPerWeek;
+			const options: { minutesPerDay?: number; workingDaysPerWeek?: number } = {};
+			if (typeof query.minutesPerDay === "number") options.minutesPerDay = query.minutesPerDay;
+			if (typeof query.workingDaysPerWeek === "number") options.workingDaysPerWeek = query.workingDaysPerWeek;
 
-				const report = await chairLoad(scope, options, tx);
+			const report = await chairLoad(scope, options, tx);
 
-				// Расчет агрегированной загрузки по клинике в целом
-				const bookedMinutes = report.rows.reduce((sum, r) => sum + r.bookedMinutes, 0);
-				const chairsWithId = report.rows.filter((r) => r.chairId !== null);
-				const totalChairsCount = Math.max(1, chairsWithId.length || 1);
-				const totalAvailableMinutes = totalChairsCount * report.basis.totalMinutesPerChair;
-				const overallOccupancyPercent = totalAvailableMinutes > 0
-					? Math.min(100, Math.round((bookedMinutes / totalAvailableMinutes) * 100))
-					: 0;
+			// Расчет агрегированной загрузки по клинике в целом
+			const bookedMinutes = report.rows.reduce((sum, r) => sum + r.bookedMinutes, 0);
+			const chairsWithId = report.rows.filter((r) => r.chairId !== null);
+			const totalChairsCount = Math.max(1, chairsWithId.length || 1);
+			const totalAvailableMinutes = totalChairsCount * report.basis.totalMinutesPerChair;
+			const overallOccupancyPercent = totalAvailableMinutes > 0
+				? Math.min(100, Math.round((bookedMinutes / totalAvailableMinutes) * 100))
+				: 0;
 
-				const overallStatus: "low" | "optimal" | "high" =
-					overallOccupancyPercent < 65
-						? "low"
-						: overallOccupancyPercent <= 85
-							? "optimal"
-							: "high";
+			const overallStatus: "low" | "optimal" | "high" =
+				overallOccupancyPercent < 65
+					? "low"
+					: overallOccupancyPercent <= 85
+						? "optimal"
+						: "high";
 
-				return {
-					success: true,
-					data: {
-						period: {
-							from: range.startDate.toISOString(),
-							to: range.endDate.toISOString(),
-						},
-						periodKey: range.execPeriod,
-						chairOccupancyPercent: overallOccupancyPercent,
-						chairOccupancyStatus: overallStatus,
-						occupiedMinutes: bookedMinutes,
-						availableMinutes: totalAvailableMinutes,
-						totalChairsCount,
-						chairs: report.rows,
-						basis: report.basis,
-						isEmpty: report.isEmpty,
+			return {
+				success: true,
+				data: {
+					period: {
+						from: range.startDate.toISOString(),
+						to: range.endDate.toISOString(),
 					},
-				};
-			});
+					periodKey: range.execPeriod,
+					chairOccupancyPercent: overallOccupancyPercent,
+					chairOccupancyStatus: overallStatus,
+					occupiedMinutes: bookedMinutes,
+					availableMinutes: totalAvailableMinutes,
+					totalChairsCount,
+					chairs: report.rows,
+					basis: report.basis,
+					isEmpty: report.isEmpty,
+				},
+			};
 		} catch (err) {
 			request.log.error({ err }, "Ошибка формирования отчета по загрузке кресел");
 			return reply.code(500).send({
@@ -186,10 +202,12 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 	/**
 	 * 3. Ключевые показатели эффективности (KPI, воронка, врачи, первичные/повторные, LTV)
 	 */
-	const getKpiReport = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireExecutiveAccess(request, reply);
-		if (!orgId) return;
-
+	const getKpiReport = async ({
+		tx,
+		organizationId: orgId,
+		request,
+		reply,
+	}: TenantQueryContext) => {
 		const parsedQuery = managerReportQuerySchema.safeParse(request.query ?? {});
 		if (!parsedQuery.success) {
 			return reply.code(400).send({
@@ -201,49 +219,47 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 
 		try {
 			const query = parsedQuery.data;
-			return await withTenantReadCtx(orgId, async (tx) => {
-				const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
-				const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
+			const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
+			const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
-				const { departments, activeDoctorsCount, topDoctors, topProcedures } =
-					await queryExecutiveDepartmentsAndDoctors(orgId, range.startDate, range.endDate, tx);
+			const { departments, activeDoctorsCount, topDoctors, topProcedures } =
+				await queryExecutiveDepartmentsAndDoctors(orgId, range.startDate, range.endDate, tx);
 
-				const {
+			const {
+				kpis,
+				funnelStages,
+				totalRevenueKopecks,
+				totalAppointments,
+				plansPresentedCount,
+			} = await queryExecutiveKpiAndFunnel(orgId, range, activeDoctorsCount, tx);
+
+			// [DEF-2.1] Подключение полного аналитического среза клиники к единому SSOT-фасаду руководителя
+			const cohortLtvRes = await calculateCohortLtv(orgId, range.endDate, tx);
+			const noShowHeatmap = await calculateNoShowHeatmap(orgId, range.startDate, timeZone, tx);
+
+			const isEmpty =
+				totalRevenueKopecks === 0 &&
+				totalAppointments === 0 &&
+				plansPresentedCount === 0;
+
+			return {
+				success: true,
+				data: {
 					kpis,
 					funnelStages,
-					totalRevenueKopecks,
-					totalAppointments,
-					plansPresentedCount,
-				} = await queryExecutiveKpiAndFunnel(orgId, range, activeDoctorsCount, tx);
-
-				// [DEF-2.1] Подключение полного аналитического среза клиники к единому SSOT-фасаду руководителя
-				const cohortLtvRes = await calculateCohortLtv(orgId, range.endDate, tx);
-				const noShowHeatmap = await calculateNoShowHeatmap(orgId, range.startDate, timeZone, tx);
-
-				const isEmpty =
-					totalRevenueKopecks === 0 &&
-					totalAppointments === 0 &&
-					plansPresentedCount === 0;
-
-				return {
-					success: true,
-					data: {
-						kpis,
-						funnelStages,
-						departments,
-						topDoctors,
-						topProcedures,
-						cohortLtv: cohortLtvRes.cohortLtvJson,
-						cohortLtvJson: cohortLtvRes.cohortLtvJson,
-						noShowHeatmap,
-						period: range.execPeriod,
-						dateRangeStartIso: range.startDate.toISOString(),
-						dateRangeEndIso: range.endDate.toISOString(),
-						updatedAtIso: range.endDate.toISOString(),
-						isEmpty,
-					},
-				};
-			});
+					departments,
+					topDoctors,
+					topProcedures,
+					cohortLtv: cohortLtvRes.cohortLtvJson,
+					cohortLtvJson: cohortLtvRes.cohortLtvJson,
+					noShowHeatmap,
+					period: range.execPeriod,
+					dateRangeStartIso: range.startDate.toISOString(),
+					dateRangeEndIso: range.endDate.toISOString(),
+					updatedAtIso: range.endDate.toISOString(),
+					isEmpty,
+				},
+			};
 		} catch (err) {
 			request.log.error({ err }, "Ошибка формирования сводного KPI отчета");
 			return reply.code(500).send({
@@ -255,12 +271,12 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 	};
 
 	// Канонические маршруты v1
-	defineStreamRoute(app, { method: "GET", path: "/api/v1/manager/reports/financial", permission: "public", handler: ({ request, reply }) => getFinancialReport(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/v1/manager/reports/chair-occupancy", permission: "public", handler: ({ request, reply }) => getChairOccupancyReport(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/v1/manager/reports/kpi", permission: "public", handler: ({ request, reply }) => getKpiReport(request, reply) });
+	defineTenantQuery(app, { method: "GET", path: "/api/v1/manager/reports/financial", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getFinancialReport });
+	defineTenantQuery(app, { method: "GET", path: "/api/v1/manager/reports/chair-occupancy", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getChairOccupancyReport });
+	defineTenantQuery(app, { method: "GET", path: "/api/v1/manager/reports/kpi", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getKpiReport });
 
 	// Обратная совместимость без v1
-	defineStreamRoute(app, { method: "GET", path: "/api/manager/reports/financial", permission: "public", handler: ({ request, reply }) => getFinancialReport(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/manager/reports/chair-occupancy", permission: "public", handler: ({ request, reply }) => getChairOccupancyReport(request, reply) });
-	defineStreamRoute(app, { method: "GET", path: "/api/manager/reports/kpi", permission: "public", handler: ({ request, reply }) => getKpiReport(request, reply) });
+	defineTenantQuery(app, { method: "GET", path: "/api/manager/reports/financial", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getFinancialReport });
+	defineTenantQuery(app, { method: "GET", path: "/api/manager/reports/chair-occupancy", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getChairOccupancyReport });
+	defineTenantQuery(app, { method: "GET", path: "/api/manager/reports/kpi", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getKpiReport });
 }

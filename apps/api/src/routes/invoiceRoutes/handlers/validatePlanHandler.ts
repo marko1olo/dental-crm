@@ -1,7 +1,7 @@
 import { validatePlanToInvoice } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadContext } from "../../../accessGuard.js";
-import { db } from "../../../db/client.js";
+import { requireClinicalReadContext } from "../../../security/tenantContext.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { getActivePriceFreezeToken } from "../../../db/priceFreezeTokensQuery.js";
 import { getServiceCatalogForOrganization } from "../../../db/pricelistQuery.js";
 import {
@@ -44,10 +44,9 @@ export async function handleValidatePlan(
 
 	let freezeTokenForValidation: PriceFreezeTokenResult = null;
 	if (parsed.data.planId) {
-		freezeTokenForValidation = await getActivePriceFreezeToken(
-			db,
-			orgId,
-			parsed.data.planId,
+		const planId = parsed.data.planId;
+		freezeTokenForValidation = await withTenantReadCtx(orgId, (tx) =>
+			getActivePriceFreezeToken(tx, orgId, planId),
 		);
 	}
 

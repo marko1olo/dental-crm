@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { rublesToKopecks } from "@dental/shared";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	patients,

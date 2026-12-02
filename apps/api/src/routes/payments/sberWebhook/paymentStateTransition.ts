@@ -1,7 +1,7 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { and, eq, or } from "drizzle-orm";
 import { kopecksToRubles } from "@dental/shared";
-import { withSuperuserBypass, withTenantCtx } from "../../../db/rls.js";
+import { withSuperuserBypass, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	fiscalReceiptQueue,
 	generatedDocuments,
@@ -58,7 +58,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 		});
 	}
 
-	const result = await withTenantCtx(targetTx.organizationId, async (tx) => {
+	const result = await withTenantWriteCtx(targetTx.organizationId, async (tx) => {
 		await acquireSberTxAdvisoryLock(tx, targetTx.organizationId, String(orderId));
 		const lockedLookup = await findUniqueSberbankTxInTenant(
 			tx,

@@ -22,7 +22,7 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { withTenantReadCtx } from "../../../../db/rls.js";
 import { patients } from "../../../../db/schema.js";
 
 /**
@@ -145,7 +145,7 @@ export async function resolvePatientCustomerContact(
 	orgId: string,
 	patientId: string,
 ): Promise<string | null> {
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantReadCtx(orgId, async (tx) => {
 		const [p] = await tx
 			.select({ phone: patients.phone })
 			.from(patients)

@@ -1,5 +1,5 @@
 import { and, eq, gte, sql, type Column } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { appointments } from "../../db/schema.js";
 import { inClinicZone } from "../../services/reports/managerReports.js";
 
@@ -61,7 +61,7 @@ export async function calculateNoShowHeatmap(
 
 	const noShowRaw = executor
 		? await runQuery(executor)
-		: await withTenantCtx(orgId, runQuery);
+		: await withTenantReadCtx(orgId, runQuery);
 
 	const DAY_NAMES = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 	const DAY_FULL_NAMES = [

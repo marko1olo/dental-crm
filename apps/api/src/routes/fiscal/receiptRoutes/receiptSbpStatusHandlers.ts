@@ -8,8 +8,12 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	requireClinicalMutationContext,
 	requireClinicalReadContext,
-} from "../../../accessGuard.js";
-import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+} from "../../../security/tenantContext.js";
+import {
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../../db/rls.js";
 import {
 	fiscalReceiptQueue,
 	patientInvoices,
@@ -272,7 +276,7 @@ export async function handleSbpStatus(
 		}
 	}
 
-	return await withTenantCtx(orgId, async (tx) => {
+	const runSbpStatus = async (tx: TenantDb) => {
 		let isPaid = false;
 		let resolvedOrderId = orderId || qrId || invoiceId || null;
 		let resolvedPaymentId: string | null = paymentId || null;
@@ -491,5 +495,9 @@ export async function handleSbpStatus(
 		};
 
 		return reply.status(200).send(responseData);
-	});
+	};
+
+	return isMutation
+		? await withTenantWriteCtx(orgId, runSbpStatus)
+		: await withTenantReadCtx(orgId, runSbpStatus);
 }

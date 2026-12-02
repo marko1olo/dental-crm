@@ -4,8 +4,8 @@ import { and, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import {
 	requireResolvedOrganizationId,
-} from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+} from "../../../security/tenantContext.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { requirePermission } from "../../../security/permissions.js";
 import {
 	organizations,
@@ -91,7 +91,7 @@ export const initiateSberPosPaymentHandler = async (request: FastifyRequest, rep
 		`POS-${crypto.randomUUID().slice(0, 18).toUpperCase()}`;
 	const idempotencyKey = orderId;
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		// Advisory transaction-level lock to prevent concurrent double-click races
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 
@@ -182,7 +182,7 @@ export const getSberPosStatusHandler = async (request: FastifyRequest, reply: Fa
 	}
 	const { orderId } = paramsParsed.data;
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantReadCtx(orgId, async (tx) => {
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 		if (lookup.kind === "ambiguous") {
 			return reply.code(409).send({
@@ -228,7 +228,7 @@ export const reconcileRrnHandler = async (request: FastifyRequest, reply: Fastif
 	}
 	const { rrn, orderId } = parsed.data;
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantReadCtx(orgId, async (tx) => {
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 		if (lookup.kind === "ambiguous") {
 			return reply.code(409).send({
@@ -272,7 +272,7 @@ export const voidSberPosHandler = async (request: FastifyRequest, reply: Fastify
 	}
 	const { orderId, rrn = "" } = parsed.data;
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
 		if (lookup.kind === "ambiguous") {
@@ -454,7 +454,7 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 	const nowIso = new Date().toISOString();
 	const op = (input.operation || "sale") as SberPosOperationType;
 
-	return await withTenantCtx(orgId, async (tx) => {
+	return await withTenantWriteCtx(orgId, async (tx) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
 		if (lookup.kind === "ambiguous") {

@@ -16,7 +16,7 @@ import {
 	todayDateKeyInTimeZone,
 	validatePackageIntegrity,
 } from "@dental/shared";
-import { requireResolvedStaffOrAdminOrganizationId } from "../accessGuard.js";
+import { requireResolvedStaffOrAdminOrganizationId } from "../security/tenantContext.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { clinicTimeZone } from "../services/reports/managerReports/timezone.js";
@@ -127,6 +127,21 @@ async function requireCommerceMlAccess(
 	return {
 		organizationId: verifiedOrgId,
 		userId: verifiedIdentity.userId || "",
+	};
+}
+
+function commerceMlPermission(
+	permission:
+		| "integrations.commerceml.export"
+		| "integrations.commerceml.sync"
+		| "integrations.commerceml.validate",
+) {
+	return {
+		customCheck: async (
+			_principal: unknown,
+			request: FastifyRequest,
+			reply: FastifyReply,
+		) => Boolean(await requireCommerceMlAccess(request, reply, permission)),
 	};
 }
 
@@ -388,25 +403,29 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/export",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleGetExport,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/export",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handlePostExport,
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/commerceml/export",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleGetExport,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/commerceml/export",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handlePostExport,
 	});
 
@@ -490,25 +509,29 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/catalog",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleGetCatalog,
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/commerceml/catalog",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleGetCatalog,
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/offers",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleGetOffers,
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/commerceml/offers",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleGetOffers,
 	});
 
@@ -547,12 +570,13 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 						message: "Некорректный JSON в запросе синхронизации 1С.",
 					});
 				}
+				const parsedOrgId =
+					parsedJson && typeof parsedJson === "object"
+						? Reflect.get(parsedJson, "organizationId")
+						: undefined;
 				if (
-					parsedJson &&
-					typeof parsedJson === "object" &&
-					"organizationId" in parsedJson &&
-					(parsedJson as { organizationId?: unknown }).organizationId !== undefined &&
-					(parsedJson as { organizationId?: unknown }).organizationId !== access.organizationId
+					parsedOrgId !== undefined &&
+					parsedOrgId !== access.organizationId
 				) {
 					return reply.code(403).send({
 						error: "TenantMismatch",
@@ -582,7 +606,14 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 				payloadToSync = xmlResult.payload;
 			}
 		} else if (typeof request.body === "object" && request.body !== null && !Array.isArray(request.body)) {
-			const rawObj = request.body as Record<string, unknown>;
+			const parsedRawObj = z.record(z.unknown()).safeParse(request.body);
+			if (!parsedRawObj.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные данные синхронизации 1С.",
+				});
+			}
+			const rawObj = parsedRawObj.data;
 			if (rawObj.organizationId !== undefined && rawObj.organizationId !== access.organizationId) {
 				return reply.code(403).send({
 					error: "TenantMismatch",
@@ -618,13 +649,15 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/sync",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.sync"),
+		authOptions: { requireStaffToken: true },
 		handler: handleSync,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/commerceml/sync",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.sync"),
+		authOptions: { requireStaffToken: true },
 		handler: handleSync,
 	});
 
@@ -675,13 +708,15 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/validate",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.validate"),
+		authOptions: { requireStaffToken: true },
 		handler: handleValidate,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/commerceml/validate",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.validate"),
+		authOptions: { requireStaffToken: true },
 		handler: handleValidate,
 	});
 
@@ -725,13 +760,15 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/check-double-posting",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleCheckDoublePosting,
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/commerceml/check-double-posting",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: handleCheckDoublePosting,
 	});
 
@@ -742,7 +779,8 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/shifts",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: async ({ request, reply }) => {
 			const access = await requireCommerceMlAccess(request, reply, "integrations.commerceml.export");
 			if (!access) return;
@@ -787,7 +825,8 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/acts",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: async ({ request, reply }) => {
 			const access = await requireCommerceMlAccess(request, reply, "integrations.commerceml.export");
 			if (!access) return;
@@ -824,7 +863,8 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/materials",
-		permission: "public",
+		permission: commerceMlPermission("integrations.commerceml.export"),
+		authOptions: { requireStaffToken: true },
 		handler: async ({ request, reply }) => {
 			const access = await requireCommerceMlAccess(request, reply, "integrations.commerceml.export");
 			if (!access) return;

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
-import { unguardedBypassAllowed } from "../../accessGuard.js";
+import { unguardedBypassAllowed } from "../../security/bypass.js";
 import { type TenantDb, withSuperuserBypass } from "../../db/rls.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import type { AuthPayloadSchema, PreTenantRead } from "./types.js";

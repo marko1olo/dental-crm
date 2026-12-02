@@ -17,8 +17,8 @@ import {
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../../../accessGuard.js";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
+import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { fiscalReceiptQueue } from "../../../../db/schema.js";
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
@@ -130,7 +130,7 @@ export async function handleFiscalPrescriptionCorrection(
 	});
 
 	// Phase 1: Fast Transaction (Advisory Lock + Idempotency + Conflict Check + Outbox Buffer)
-	const preflight = await withTenantCtx(orgId, async (tx) => {
+	const preflight = await withTenantWriteCtx(orgId, async (tx) => {
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':' || ${clientMutationId}))`,
 		);
@@ -220,7 +220,7 @@ export async function handleFiscalPrescriptionCorrection(
 	const now = new Date();
 
 	// Phase 3: Fast Transaction (Finalize Queue Item)
-	await withTenantCtx(orgId, async (tx) => {
+	await withTenantWriteCtx(orgId, async (tx) => {
 		await tx
 			.update(fiscalReceiptQueue)
 			.set({

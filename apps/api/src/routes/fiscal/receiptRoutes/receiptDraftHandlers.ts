@@ -17,8 +17,8 @@ import {
 } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadContext } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { requireClinicalReadContext } from "../../../security/tenantContext.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 
@@ -50,7 +50,7 @@ export async function verifyAndEnforceCatalogPrices(
 		return { success: true, normalizedItems: items };
 	}
 
-	const catalogRows = await withTenantCtx(orgId, async (tx) => {
+	const catalogRows = await withTenantReadCtx(orgId, async (tx) => {
 		return tx
 			.select()
 			.from(serviceCatalogItems)

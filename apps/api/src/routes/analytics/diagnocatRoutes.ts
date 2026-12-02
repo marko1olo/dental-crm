@@ -1,11 +1,7 @@
 import { and, eq, gte, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { radiologyAiFindings, radiologyAiReports } from "../../db/schema.js";
 
@@ -71,81 +67,61 @@ export async function fetchAiDiagnosticStats(
 export const fetchDiagnocatStats = fetchAiDiagnosticStats;
 
 export async function registerDiagnocatAnalyticsRoutes(app: FastifyInstance) {
-	const handler = async ({
-		request,
-		reply,
-	}: {
-		request: FastifyRequest;
-		reply: FastifyReply;
-	}) => {
-		const readAllowed = await requireClinicalReadAccess(
-			request,
-			reply,
-			"ai diagnostics analytics",
-		);
-		if (!readAllowed) return;
-
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"ai diagnostics analytics",
-		);
-		if (!orgId) return;
-
-		const parsedQuery = diagnocatAnalyticsQuerySchema.safeParse(
-			request.query ?? {},
-		);
-		if (!parsedQuery.success) {
-			return reply.code(400).send({
-				success: false,
-				error: "ValidationError",
-				message: "Некорректные параметры фильтра статистики.",
-				details: parsedQuery.error.issues,
-			});
-		}
-
-		try {
-			const { range } = parsedQuery.data;
-			let startDate: Date | undefined;
-			const now = new Date();
-
-			if (range === "today") {
-				startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-			} else if (range === "week") {
-				const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
-				startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek, 0, 0, 0, 0);
-			} else if (range === "month" || range === "last_month") {
-				startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-			} else if (range === "quarter" || range === "last_3_months") {
-				const quarterMonth = Math.floor(now.getMonth() / 3) * 3;
-				startDate = new Date(now.getFullYear(), quarterMonth, 1, 0, 0, 0, 0);
-			} else if (range === "year" || range === "this_year") {
-				startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
-			}
-
-			const stats = await withTenantReadCtx(orgId, (tx) =>
-				fetchAiDiagnosticStats(orgId, startDate, tx),
-			);
-
-			return {
-				success: true,
-				data: stats,
-			};
-		} catch (e) {
-			request.log.error({ err: e }, "Не удалось загрузить статистику ИИ-диагностики снимков");
-			return reply.code(503).send({
-				success: false,
-				error: "AiDiagnosticsAnalyticsUnavailable",
-				message: "Не удалось загрузить аналитику ИИ-диагностики снимков.",
-			});
-		}
-	};
-
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/analytics/ai-diagnostics",
-		permission: "public",
-		handler,
+		permission: { anyOf: ["analytics.read", "clinical.read"] },
+		authOptions: {
+			allowAdminSecretBypass: true,
+			allowClinicTokenWithoutStaff: true,
+		},
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsedQuery = diagnocatAnalyticsQuerySchema.safeParse(
+				request.query ?? {},
+			);
+			if (!parsedQuery.success) {
+				return reply.code(400).send({
+					success: false,
+					error: "ValidationError",
+					message: "Некорректные параметры фильтра статистики.",
+					details: parsedQuery.error.issues,
+				});
+			}
+
+			try {
+				const { range } = parsedQuery.data;
+				let startDate: Date | undefined;
+				const now = new Date();
+
+				if (range === "today") {
+					startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+				} else if (range === "week") {
+					const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
+					startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek, 0, 0, 0, 0);
+				} else if (range === "month" || range === "last_month") {
+					startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+				} else if (range === "quarter" || range === "last_3_months") {
+					const quarterMonth = Math.floor(now.getMonth() / 3) * 3;
+					startDate = new Date(now.getFullYear(), quarterMonth, 1, 0, 0, 0, 0);
+				} else if (range === "year" || range === "this_year") {
+					startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+				}
+
+				const stats = await fetchAiDiagnosticStats(orgId, startDate, tx);
+
+				return {
+					success: true,
+					data: stats,
+				};
+			} catch (e) {
+				request.log.error({ err: e }, "Не удалось загрузить статистику ИИ-диагностики снимков");
+				return reply.code(503).send({
+					success: false,
+					error: "AiDiagnosticsAnalyticsUnavailable",
+					message: "Не удалось загрузить аналитику ИИ-диагностики снимков.",
+				});
+			}
+		},
 	});
 }
 

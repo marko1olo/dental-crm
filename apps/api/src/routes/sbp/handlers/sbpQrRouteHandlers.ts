@@ -1,7 +1,7 @@
 import { generateSbpDynamicQrSchema } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
+import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { patientInvoices, sberbankTransactions } from "../../../db/schema.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";

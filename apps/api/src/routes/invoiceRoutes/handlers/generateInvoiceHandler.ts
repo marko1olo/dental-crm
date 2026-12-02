@@ -10,7 +10,7 @@ import {
 	type SupplementaryAgreementDraft,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalMutationContext } from "../../../accessGuard.js";
+import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { getServiceCatalogForOrganization } from "../../../db/pricelistQuery.js";
 import { getRequestIdentity } from "../../../security/identity.js";

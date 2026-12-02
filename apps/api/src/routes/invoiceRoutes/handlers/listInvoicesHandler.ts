@@ -6,7 +6,7 @@ import {
 } from "@dental/shared";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadContext } from "../../../accessGuard.js";
+import { requireClinicalReadContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices, payments } from "../../../db/schema/billing.js";
 import { cashBoxes, cashOperations } from "../../../db/schema/finance.js";

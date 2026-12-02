@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
 	requireResolvedOrganizationId,
 	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
+} from "../../security/tenantContext.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	enforcePermissionWhenStaffKnown,
@@ -52,7 +52,11 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId/history",
-		permission: "public",
+		permission: { anyOf: ["finance.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(req, reply, "family finance history read");
 			if (!organizationId) return;
@@ -85,7 +89,8 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/finance/family/pay",
-		permission: "public",
+		permission: { anyOf: ["finance.write", "clinical.write"] },
+		authOptions: { requireStaffToken: true },
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance payment");
 			if (!organizationId) return;
@@ -152,9 +157,11 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 				};
 				return { success: true, data: payPayload, ...payPayload };
 			} catch (err: unknown) {
+				const statusCodeRaw =
+					typeof err === "object" && err !== null ? Reflect.get(err, "statusCode") : undefined;
 				const statusCode =
-					typeof err === "object" && err !== null && "statusCode" in err && typeof (err as { statusCode?: unknown }).statusCode === "number"
-						? ((err as { statusCode: number }).statusCode)
+					typeof statusCodeRaw === "number"
+						? statusCodeRaw
 						: err instanceof FamilyWalletError
 							? err.statusCode
 							: 500;
@@ -171,7 +178,11 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId/tax-certificates",
-		permission: "public",
+		permission: { anyOf: ["finance.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(
 				req,
@@ -281,11 +292,13 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 				};
 				return { success: true, data: taxPayload, ...taxPayload };
 			} catch (err: unknown) {
+				const statusCodeRaw =
+					typeof err === "object" && err !== null ? Reflect.get(err, "statusCode") : undefined;
 				const statusCode =
 					err instanceof FamilyWalletError
 						? err.statusCode
-						: typeof err === "object" && err !== null && "statusCode" in err && typeof (err as { statusCode?: unknown }).statusCode === "number"
-							? (err as { statusCode: number }).statusCode
+						: typeof statusCodeRaw === "number"
+							? statusCodeRaw
 							: 500;
 				const message = err instanceof Error ? err.message : "Internal Server Error";
 				return reply.code(statusCode).send({

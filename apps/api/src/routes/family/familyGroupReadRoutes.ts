@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
+import { requireResolvedOrganizationId } from "../../security/tenantContext.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { familyGroups, patients } from "../../db/schema.js";
@@ -36,7 +36,11 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/finance/family",
-		permission: "public",
+		permission: { anyOf: ["finance.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(
 				req,
@@ -100,7 +104,11 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/finance/family/patient/:patientId",
-		permission: "public",
+		permission: { anyOf: ["finance.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(
 				req,
@@ -148,7 +156,11 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId",
-		permission: "public",
+		permission: { anyOf: ["finance.read", "patients.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(
 				req,

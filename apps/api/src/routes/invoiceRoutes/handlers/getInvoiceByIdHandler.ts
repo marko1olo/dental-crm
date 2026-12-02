@@ -6,7 +6,8 @@ import {
 } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireClinicalReadContext } from "../../../accessGuard.js";
+import { z } from "zod";
+import { requireClinicalReadContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices, payments } from "../../../db/schema/billing.js";
 import { lookupSberTransactionInvoice } from "./sberInvoiceLookupHelper.js";
@@ -25,7 +26,11 @@ export async function handleGetInvoiceById(
 	if (!context) return;
 	const orgId = context.organizationId;
 
-	const { id } = request.params as { id: string };
+	const paramsParsed = z
+		.object({ id: z.string().trim().min(1) })
+		.passthrough()
+		.safeParse(request.params ?? {});
+	const id = paramsParsed.success ? paramsParsed.data.id : "";
 	if (!id) {
 		return reply.code(400).send({
 			error: "ValidationError",

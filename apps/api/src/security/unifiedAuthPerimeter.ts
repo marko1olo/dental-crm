@@ -101,6 +101,7 @@ export interface PrincipalAuthOptions {
 	distinguishExpiredClinicToken?: boolean | undefined;
 	missingAuthCode?: string | undefined;
 	missingAuthMessage?: string | undefined;
+	missingOrgStatusCode?: 401 | 403 | undefined;
 	missingOrgPayload?: Record<string, unknown> | undefined;
 	permissionDeniedCode?: string | undefined;
 	permissionDeniedPermission?: string | undefined;
@@ -321,7 +322,7 @@ export async function requireVerifiedPrincipal(
 			(options?.allowAdminSecretBypass === true &&
 				hasExplicitValidAdminSecret(request))
 		) {
-			reply.code(403).send(
+			reply.code(options?.missingOrgStatusCode ?? 403).send(
 				options?.missingOrgPayload ?? {
 					error: "OrgRequired",
 					message:

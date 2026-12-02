@@ -1,14 +1,12 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
-import {
-	configuredClinicalAccessSecret,
-	requireResolvedOrganizationId,
-	unguardedBypassAllowed,
-} from "../../accessGuard.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema/auth.js";
+import { clinicalAdminSecret } from "../../security/authSecret.js";
+import { unguardedBypassAllowed } from "../../security/bypass.js";
 import {
 	getRequestIdentity,
+	requireOrganizationId,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
 import {
@@ -30,7 +28,7 @@ export async function requireExecutiveAccess(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): Promise<string | null> {
-	const orgId = await requireResolvedOrganizationId(request, reply, "executive analytics");
+	const orgId = requireOrganizationId(request, reply);
 	if (!orgId) return null;
 
 	const identity = getRequestIdentity(request);
@@ -47,7 +45,7 @@ export async function requireExecutiveAccess(
 
 	const providedSecret = request.headers["x-dente-admin-secret"];
 	const normalizedProvidedSecret = Array.isArray(providedSecret) ? providedSecret[0] : providedSecret;
-	const adminSecret = configuredClinicalAccessSecret();
+	const adminSecret = clinicalAdminSecret();
 	if (
 		adminSecret &&
 		timingSafeSecretEqual(

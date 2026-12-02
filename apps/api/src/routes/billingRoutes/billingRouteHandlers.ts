@@ -32,23 +32,31 @@ const billingPaymentMutationSchema = {
 	},
 };
 
+const BILLING_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function registerBillingRoutes(app: FastifyInstance): Promise<void> {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/billing/payments",
-		permission: "public",
+		permission: "finance.read",
+		authOptions: BILLING_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handleGetBillingPayments(request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/payments",
-		permission: "public",
+		permission: "finance.read",
+		authOptions: BILLING_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handleGetBillingPayments(request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/billing/invoices",
-		permission: "public",
+		permission: "finance.read",
+		authOptions: BILLING_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handleGetBillingInvoices(request, reply),
 	});
 
@@ -62,7 +70,8 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		defineStreamRoute(app, {
 			method: "POST",
 			path,
-			permission: "public",
+			permission: "finance.write",
+			authOptions: BILLING_AUTH_OPTIONS,
 			schema: billingPaymentMutationSchema,
 			handler: async ({ request, reply }) => handleCreatePayment(request, reply),
 		});
@@ -78,29 +87,25 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		defineStreamRoute(app, {
 			method: "POST",
 			path,
-			permission: "public",
+			permission: "finance.write",
+			authOptions: BILLING_AUTH_OPTIONS,
 			schema: billingPaymentMutationSchema,
-			handler: async ({ request, reply }) =>
-				invoicePayHandler(
-					request as FastifyRequest<{
-						Params: { id: string };
-						Body: Record<string, unknown>;
-					}>,
-					reply,
-				),
+			handler: async ({ request, reply }) => invoicePayHandler(request, reply),
 		});
 	}
 
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/billing/fiscal-queue/pending",
-		permission: "public",
+		permission: "finance.read",
+		authOptions: BILLING_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handleFiscalQueueList(request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/billing/fiscal-queue/:id/retry",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: BILLING_AUTH_OPTIONS,
 		schema: billingPaymentMutationSchema,
 		handler: async ({ request, reply }) =>
 			handleFiscalQueueRetry(
@@ -111,7 +116,8 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/billing/fiscal-queue/retry-all",
-		permission: "public",
+		permission: "finance.write",
+		authOptions: BILLING_AUTH_OPTIONS,
 		schema: billingPaymentMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalQueueRetryAll(request, reply),
 	});
