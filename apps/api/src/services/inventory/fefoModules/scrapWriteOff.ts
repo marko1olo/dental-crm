@@ -87,6 +87,11 @@ export async function writeOffExpiredOrScrap(
 		})
 		.where(eq(inventoryItems.id, inv.id));
 
+	const resolvedScrapCostKopecks = Number(
+		batchFound?.purchasePricePerUnitKopecks ??
+			inv.unitCostKopecks ??
+			rublesToKopecks(Number(batchFound?.purchasePricePerUnit ?? 0)),
+	);
 	await tx.insert(inventoryTransactions).values({
 		organizationId,
 		itemId: inv.id,
@@ -94,11 +99,7 @@ export async function writeOffExpiredOrScrap(
 		batchId: batchId ?? null,
 		quantityChanged: String(-quantity),
 		qty: String(-quantity),
-		unitCostRub: batchFound?.purchasePricePerUnit ?? inv.unitCostRub,
-		unitCostKopecks:
-			batchFound?.purchasePricePerUnitKopecks ??
-			inv.unitCostKopecks ??
-			BigInt(rublesToKopecks(Number(batchFound?.purchasePricePerUnit ?? inv.unitCostRub ?? 0))),
+		unitCostKopecks: resolvedScrapCostKopecks,
 		transactionType: reason === "expired" ? "write_off_expired" : "write_off_scrap",
 		userId: userId ?? null,
 		notes: `Акт утилизации/брака №${actNumber} (${reason}). ${notes ?? ""}`.trim(),

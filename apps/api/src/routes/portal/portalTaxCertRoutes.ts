@@ -371,14 +371,7 @@ async function buildTaxCertificatePayload(
 	const rawMappedPayments: TaxDeductionPaymentItem[] = [];
 
 	for (const p of yearPayments) {
-		const rawAmountKopecks = "amountKopecks" in p ? (p as { amountKopecks?: unknown }).amountKopecks : undefined;
-		const nonZeroKopecks =
-			typeof rawAmountKopecks === "bigint" && rawAmountKopecks !== 0n
-				? Number(rawAmountKopecks)
-				: typeof rawAmountKopecks === "number" && rawAmountKopecks !== 0
-					? Math.round(rawAmountKopecks)
-					: null;
-		const parsedKop = nonZeroKopecks ?? parseKopecks(p.amountRub);
+		const parsedKop = Number(p.amountKopecks ?? 0);
 
 		const isRefundRecord =
 			p.status === "refunded" ||

@@ -41,7 +41,7 @@ export const calculateAlertsFromItems = (
 		const costKopecks = Number(
 			resolveCostKopecks(
 				item.unitCostKopecks,
-				item.unitCostRub,
+				undefined,
 				item.pricePerUnitKopecks,
 				item.pricePerUnit,
 			),

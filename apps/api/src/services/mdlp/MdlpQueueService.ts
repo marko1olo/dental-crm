@@ -113,10 +113,8 @@ export class MdlpQueueService {
 					id: row.id,
 					costRub:
 						row.costKopecks != null
-							? kopecksToRubles(row.costKopecks)
-							: row.costRub != null
-								? Number(row.costRub)
-								: null,
+							? kopecksToRubles(Number(row.costKopecks))
+							: null,
 					patientId: row.patientId ?? undefined,
 					visitId: row.visitId ?? undefined,
 					doctorId: row.doctorId ?? undefined,
@@ -227,13 +225,9 @@ export class MdlpQueueService {
 								patientId: item.patientId ?? existing.patientId,
 								visitId: item.visitId ?? existing.visitId,
 								doctorId: item.doctorId ?? existing.doctorId,
-								costRub:
-									resolvedCostKopecks != null
-										? String(kopecksToRubles(resolvedCostKopecks))
-										: existing.costRub,
 								costKopecks:
 									resolvedCostKopecks != null
-										? BigInt(resolvedCostKopecks)
+										? resolvedCostKopecks
 										: existing.costKopecks,
 								updatedAt: new Date(),
 							})
@@ -252,12 +246,7 @@ export class MdlpQueueService {
 						series: item.series ?? null,
 						expirationDate: item.expirationDate,
 						status: "queued",
-						costRub:
-							resolvedCostKopecks != null
-								? String(kopecksToRubles(resolvedCostKopecks))
-								: null,
-						costKopecks:
-							resolvedCostKopecks != null ? BigInt(resolvedCostKopecks) : null,
+						costKopecks: resolvedCostKopecks ?? null,
 						patientId: item.patientId ?? null,
 						visitId: item.visitId ?? null,
 						doctorId: item.doctorId ?? null,

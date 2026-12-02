@@ -103,10 +103,8 @@ export async function patientAccountBalancesRub(
 			.select({
 				patientId: schema.treatmentItems.patientId,
 				status: schema.treatmentItems.status,
-				unitPriceRub: schema.treatmentItems.unitPriceRub,
 				unitPriceKopecks: schema.treatmentItems.unitPriceKopecks,
 				quantity: schema.treatmentItems.quantity,
-				discountRub: schema.treatmentItems.discountRub,
 				discountKopecks: schema.treatmentItems.discountKopecks,
 			})
 			.from(schema.treatmentItems)
@@ -115,7 +113,6 @@ export async function patientAccountBalancesRub(
 			.select({
 				patientId: schema.payments.patientId,
 				status: schema.payments.status,
-				amountRub: schema.payments.amountRub,
 				amountKopecks: schema.payments.amountKopecks,
 			})
 			.from(schema.payments)
@@ -126,23 +123,14 @@ export async function patientAccountBalancesRub(
 		patientId: row.patientId,
 		status: row.status,
 		quantity: row.quantity,
-		unitPriceRub:
-			row.unitPriceKopecks != null && row.unitPriceKopecks !== 0n
-				? kopecksToRubles(Number(row.unitPriceKopecks))
-				: row.unitPriceRub,
-		discountRub:
-			row.discountKopecks != null && row.discountKopecks !== 0n
-				? kopecksToRubles(Number(row.discountKopecks))
-				: row.discountRub,
+		unitPriceRub: kopecksToRubles(Number(row.unitPriceKopecks ?? 0)),
+		discountRub: kopecksToRubles(Number(row.discountKopecks ?? 0)),
 	}));
 
 	const paymentRows: PaymentRow[] = rawPaymentRows.map((row) => ({
 		patientId: row.patientId,
 		status: row.status,
-		amountRub:
-			row.amountKopecks != null && row.amountKopecks !== 0n
-				? kopecksToRubles(Number(row.amountKopecks))
-				: row.amountRub,
+		amountRub: kopecksToRubles(Number(row.amountKopecks ?? 0)),
 	}));
 
 	/* Группировка по пациенту — один проход на таблицу. Фильтрация массива в

@@ -1,14 +1,18 @@
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { rublesToKopecks, sumPaymentFlowBigInt } from "@dental/shared";
-import { withSavepoint, type TenantDb } from "../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../db/rls.js";
 import {
 	installmentContracts,
 	patientInvoices,
 	payments,
 	treatmentItems,
 } from "../../db/schema.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { reverseVisitConsumablesTx } from "../inventory/storno/stornoOperationHandlers.js";
+
+const reconcilerLogger = createApiLogger("invoiceBalanceReconciler");
 
 /**
  * Atomically reverts completed treatment items back to "approved" inside `tx`
@@ -59,7 +63,6 @@ export async function revertTreatmentItemsOnFullRefundTx(
 
 		const visitPayments = await tx
 			.select({
-				amountRub: payments.amountRub,
 				amountKopecks: payments.amountKopecks,
 				status: payments.status,
 				fiscalReceipt: payments.fiscalReceipt,
@@ -106,8 +109,46 @@ export async function revertTreatmentItemsOnFullRefundTx(
 						notes: "Авто-сторно расходников при полном возврате оплаты визита",
 					});
 				});
-			} catch {
-				// Non-blocking savepoint: payment refund and treatment status rollback stay atomic even if inventory storno fails
+			} catch (stornoErr: unknown) {
+				// Non-blocking savepoint: payment refund and treatment status rollback stay atomic;
+				// emit warning and schedule manual warehouse reconciliation task post-commit.
+				const errorMessage =
+					stornoErr instanceof Error ? stornoErr.message : String(stornoErr);
+				reconcilerLogger.warn(
+					{
+						err: stornoErr,
+						organizationId,
+						visitId,
+						invoiceId: invoiceId ?? null,
+					},
+					"Auto-storno of visit consumables failed on full refund; scheduling manual warehouse reconciliation",
+				);
+				onTenantTxCommit(async () => {
+					try {
+						await TaskQueueService.enqueue({
+							organizationId,
+							queueName: "warehouse",
+							taskName: "warehouse_manual_reconciliation",
+							payload: {
+								visitId,
+								invoiceId: invoiceId ?? null,
+								reason: "full_refund_storno_failed",
+								errorMessage,
+							},
+							idempotencyKey: `warehouse_reconcile:${organizationId}:${visitId}`,
+						});
+					} catch (enqueueErr: unknown) {
+						reconcilerLogger.warn(
+							{
+								err: enqueueErr,
+								organizationId,
+								visitId,
+								invoiceId: invoiceId ?? null,
+							},
+							"Failed to enqueue manual warehouse reconciliation job after full refund storno failure",
+						);
+					}
+				});
 			}
 		}
 	}
@@ -160,13 +201,7 @@ export async function reconcileInvoiceBalanceInDb(
 		};
 	}
 
-	const rawTotal = invoice.totalAmountRub || invoice.totalRub || "0";
-	const invoiceTotalKopecks =
-		invoice.totalPriceKopecks !== null &&
-		invoice.totalPriceKopecks !== undefined &&
-		invoice.totalPriceKopecks > 0n
-			? Number(invoice.totalPriceKopecks)
-			: rublesToKopecks(Number(rawTotal));
+	const invoiceTotalKopecks = Number(invoice.totalPriceKopecks ?? 0);
 
 	let useLegacyVisitFallback = false;
 	if (invoice.visitId) {
@@ -189,13 +224,17 @@ export async function reconcileInvoiceBalanceInDb(
 			and(
 				eq(installmentContracts.organizationId, organizationId),
 				eq(installmentContracts.patientId, invoice.patientId),
-				sql`${installmentContracts.notes} like ${`%[invoice:${invoice.id}]%`}`,
+				or(
+					eq(installmentContracts.invoiceId, invoice.id),
+					sql`${installmentContracts.notes} like ${`%[invoice:${invoice.id}]%`}`,
+				),
 			),
 		);
 	const linkedContractIds = linkedContracts.map((c) => c.id);
 
-	const linkConditions = [eq(payments.documentId, invoice.id)];
+	const linkConditions = [eq(payments.invoiceId, invoice.id), eq(payments.documentId, invoice.id)];
 	if (linkedContractIds.length > 0) {
+		linkConditions.push(inArray(payments.installmentContractId, linkedContractIds));
 		linkConditions.push(inArray(payments.documentId, linkedContractIds));
 	}
 	if (invoice.visitId && useLegacyVisitFallback) {
@@ -209,7 +248,6 @@ export async function reconcileInvoiceBalanceInDb(
 
 	const invoicePayments = await tx
 		.select({
-			amountRub: payments.amountRub,
 			amountKopecks: payments.amountKopecks,
 			status: payments.status,
 			fiscalReceipt: payments.fiscalReceipt,

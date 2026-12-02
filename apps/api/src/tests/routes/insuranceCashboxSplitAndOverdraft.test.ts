@@ -91,19 +91,15 @@ describe("DMS Cashbox Split, Soft Overdraft & Box Routing Invariants", () => {
 				issueDate: "2026-01-01",
 				validFrom: "2026-01-01",
 				validUntil: "2027-12-31",
-				maxCoverageKopecks: 500000n,
-				maxCoverageRub: 5000,
-				usedAmountKopecks: 0n,
-				usedAmountRub: 0,
+				maxCoverageKopecks: 500000,
+				usedAmountKopecks: 0,
 				status: "active",
 			}).onConflictDoUpdate({
 				target: dmsGuaranteeLetters.id,
 				set: {
-					usedAmountKopecks: 0n,
-					usedAmountRub: 0,
+					usedAmountKopecks: 0,
 					status: "active",
-					maxCoverageKopecks: 500000n,
-					maxCoverageRub: 5000,
+					maxCoverageKopecks: 500000,
 				},
 			});
 		});
@@ -155,7 +151,7 @@ describe("DMS Cashbox Split, Soft Overdraft & Box Routing Invariants", () => {
 				.from(dmsGuaranteeLetters)
 				.where(and(eq(dmsGuaranteeLetters.id, LETTER_ID), eq(dmsGuaranteeLetters.organizationId, ORG_ID)));
 			assert.ok(updatedLetter);
-			assert.equal(Number(updatedLetter.usedAmountRub), 4000);
+			assert.equal(Number(updatedLetter.usedAmountKopecks), 400000);
 			assert.equal(updatedLetter.status, "active");
 		});
 	});
@@ -198,7 +194,7 @@ describe("DMS Cashbox Split, Soft Overdraft & Box Routing Invariants", () => {
 				.from(dmsGuaranteeLetters)
 				.where(and(eq(dmsGuaranteeLetters.id, LETTER_ID), eq(dmsGuaranteeLetters.organizationId, ORG_ID)));
 			assert.ok(updatedLetter);
-			assert.equal(Number(updatedLetter.usedAmountRub), 7000);
+			assert.equal(Number(updatedLetter.usedAmountKopecks), 700000);
 			assert.equal(updatedLetter.status, "exhausted");
 		});
 	});

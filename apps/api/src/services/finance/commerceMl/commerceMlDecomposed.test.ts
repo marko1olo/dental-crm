@@ -176,23 +176,36 @@ describe("CommerceML Decomposed Modular Architecture Tests", () => {
 	});
 
 	it("CommerceMlService facade delegates methods transparently", async () => {
-		const catalogRes = await CommerceMlService.buildCatalogXml({
+		const catalogInput = {
 			organizationId: TEST_ORG_ID,
 			classifierName: "Классификатор стоматологических услуг",
 			catalogName: "Прейскурант клиники",
 			includeInactive: false,
 			priceTypeTitle: "Основной прайс-лист",
-		});
-		assert.ok(catalogRes.xml);
-		assert.ok(catalogRes.sha256);
+		};
+		const [catalogRes, directCatalog] = await Promise.all([
+			CommerceMlService.buildCatalogXml(catalogInput),
+			buildCatalogXml(catalogInput),
+		]);
+		assert.equal(catalogRes.sha256.length, 64);
+		assert.match(catalogRes.sha256, /^[0-9a-f]{64}$/);
+		assert.equal(catalogRes.groupsCount, directCatalog.groupsCount);
+		assert.equal(catalogRes.sha256, directCatalog.sha256);
+		assert.equal(catalogRes.xml.includes("<Классификатор>"), true);
 
-		const offersRes = await CommerceMlService.buildOffersXml({
+		const offersInput = {
 			organizationId: TEST_ORG_ID,
 			warehouseName: "Основной склад клиники",
 			priceTypeTitle: "Учетная цена списания",
 			includeZeroStock: true,
-		});
-		assert.ok(offersRes.xml);
-		assert.ok(offersRes.sha256);
+		};
+		const [offersRes, directOffers] = await Promise.all([
+			CommerceMlService.buildOffersXml(offersInput),
+			buildOffersXml(offersInput),
+		]);
+		assert.equal(offersRes.sha256.length, 64);
+		assert.match(offersRes.sha256, /^[0-9a-f]{64}$/);
+		assert.equal(offersRes.sha256, directOffers.sha256);
+		assert.equal(offersRes.xml.includes("Основной склад клиники"), true);
 	});
 });

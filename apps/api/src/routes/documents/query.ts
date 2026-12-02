@@ -216,7 +216,8 @@ export async function registerQuery(app: FastifyInstance) {
 					kind: record.kind,
 					status: record.status,
 					title: record.title,
-					totalAmountRub: record.totalAmountRub,
+					totalAmountRub:
+						record.totalAmountKopecks != null ? Number(record.totalAmountKopecks) / 100 : null,
 					taxYear: record.taxYear,
 					taxPayerInn: record.taxPayerInn,
 					signatureAttestation: record.signatureAttestation,

@@ -100,14 +100,13 @@ export class PriceFaqPlugin implements BotPlugin {
 			}
 
 			// Выполняем поиск по реальной таблице `serviceCatalogItems` клиники
-			const effectivePriceKopecksExpr = sql`COALESCE(NULLIF(${serviceCatalogItems.basePriceKopecks}, 0), NULLIF(${serviceCatalogItems.priceKopecks}, 0), ROUND(COALESCE(${serviceCatalogItems.basePriceRub}, 0) * 100)::bigint)`;
+			const effectivePriceKopecksExpr = sql`COALESCE(NULLIF(${serviceCatalogItems.basePriceKopecks}, 0), NULLIF(${serviceCatalogItems.priceKopecks}, 0), 0)`;
 			const matchedServices = await tx
 				.select({
 					id: serviceCatalogItems.id,
 					title: serviceCatalogItems.title,
 					basePriceKopecks: serviceCatalogItems.basePriceKopecks,
 					priceKopecks: serviceCatalogItems.priceKopecks,
-					basePriceRub: serviceCatalogItems.basePriceRub,
 					code: serviceCatalogItems.code,
 					category: serviceCatalogItems.category,
 				})
@@ -130,7 +129,6 @@ export class PriceFaqPlugin implements BotPlugin {
 						title: serviceCatalogItems.title,
 						basePriceKopecks: serviceCatalogItems.basePriceKopecks,
 						priceKopecks: serviceCatalogItems.priceKopecks,
-						basePriceRub: serviceCatalogItems.basePriceRub,
 						code: serviceCatalogItems.code,
 					})
 					.from(serviceCatalogItems)

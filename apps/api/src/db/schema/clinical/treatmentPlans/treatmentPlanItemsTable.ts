@@ -44,24 +44,13 @@ export const serviceCatalogItems = pgTable(
 		specialty: dentalSpecialty("specialty").notNull().default("universal"),
 		/*
 		 * Прайс клиники хранит копейки.
-		 * Обязателен mode: "number" для предотвращения конкатенации строк.
 		 */
-		basePriceRub: numeric("base_price_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).notNull(),
-		priceRub: numeric("price_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).notNull(),
-		priceKopecks: bigint("price_kopecks", { mode: "bigint" })
+		priceKopecks: bigint("price_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
-		basePriceKopecks: bigint("base_price_kopecks", { mode: "bigint" })
+			.default(0),
+		basePriceKopecks: bigint("base_price_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
+			.default(0),
 		durationMinutes: integer("duration_minutes").notNull().default(30),
 		taxDeductible: boolean("tax_deductible").notNull().default(true),
 		taxDeductionCode: text("tax_deduction_code"),
@@ -76,23 +65,13 @@ export const serviceCatalogItems = pgTable(
 			.notNull()
 			.default(false),
 		nsiServiceId: text("nsi_service_id"),
-		materialsCostRub: numeric("materials_cost_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).default(0),
-		labCostRub: numeric("lab_cost_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).default(0),
-		materialsCostKopecks: bigint("materials_cost_kopecks", { mode: "bigint" })
+		materialsCostKopecks: bigint("materials_cost_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
-		labCostKopecks: bigint("lab_cost_kopecks", { mode: "bigint" })
+			.default(0),
+		labCostKopecks: bigint("lab_cost_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
-		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "bigint" }),
+			.default(0),
+		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "number" }),
 		tierPrices: jsonb("tier_prices").default(sql`'{}'::jsonb`),
 		isActive: boolean("is_active").notNull().default(true),
 	},
@@ -142,32 +121,15 @@ export const treatmentItems = pgTable(
 		quantity: numeric("quantity", { precision: 10, scale: 2 })
 			.notNull()
 			.default("1"),
-		priceRub: numeric("price_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).notNull(),
-		unitPriceRub: numeric("unit_price_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).notNull(),
-		discountRub: numeric("discount_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		})
+		priceKopecks: bigint("price_kopecks", { mode: "number" })
 			.notNull()
 			.default(0),
-		priceKopecks: bigint("price_kopecks", { mode: "bigint" })
+		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
-		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "bigint" })
+			.default(0),
+		discountKopecks: bigint("discount_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
-		discountKopecks: bigint("discount_kopecks", { mode: "bigint" })
-			.notNull()
-			.default(sql`0`),
+			.default(0),
 		status: treatmentPlanItemStatus("status").notNull().default("proposed"),
 		plannedDoctorUserId: uuid("planned_doctor_user_id").references(
 			() => users.id,
@@ -230,16 +192,16 @@ export const treatmentPlanItemsNew = pgTable(
 		discount: numeric("discount", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0"),
-		priceKopecks: bigint("price_kopecks", { mode: "bigint" }).notNull().default(sql`0`),
-		discountKopecks: bigint("discount_kopecks", { mode: "bigint" }).notNull().default(sql`0`),
+		priceKopecks: bigint("price_kopecks", { mode: "number" }).notNull().default(0),
+		discountKopecks: bigint("discount_kopecks", { mode: "number" }).notNull().default(0),
 		phase: integer("phase").notNull().default(1),
 		isBundle: boolean("is_bundle").notNull().default(false),
 		commissionAmount: numeric("commission_amount", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0"),
-		commissionKopecks: bigint("commission_kopecks", { mode: "bigint" })
+		commissionKopecks: bigint("commission_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
+			.default(0),
 		doctorId: uuid("doctor_id").references(() => users.id),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
@@ -286,12 +248,9 @@ export const portalBudgetTokens = pgTable(
 		authMethod: varchar("auth_method", { length: 32 }).notNull().default("phone_last4"),
 		verbalPinHash: text("verbal_pin_hash"),
 		items: jsonb("items").notNull().default(sql`'[]'::jsonb`),
-		totalPriceRub: numeric("total_price_rub", { precision: 12, scale: 2 }).notNull().default("0"),
-		discountRub: numeric("discount_rub", { precision: 12, scale: 2 }).notNull().default("0"),
-		netTotalRub: numeric("net_total_rub", { precision: 12, scale: 2 }).notNull().default("0"),
-		totalPriceKopecks: bigint("total_price_kopecks", { mode: "bigint" }).notNull().default(sql`0`),
-		discountKopecks: bigint("discount_kopecks", { mode: "bigint" }).notNull().default(sql`0`),
-		netTotalKopecks: bigint("net_total_kopecks", { mode: "bigint" }).notNull().default(sql`0`),
+		totalPriceKopecks: bigint("total_price_kopecks", { mode: "number" }).notNull().default(0),
+		discountKopecks: bigint("discount_kopecks", { mode: "number" }).notNull().default(0),
+		netTotalKopecks: bigint("net_total_kopecks", { mode: "number" }).notNull().default(0),
 		currency: varchar("currency", { length: 8 }).notNull().default("RUB"),
 		failedAttempts: integer("failed_attempts").notNull().default(0),
 		totalFailures: integer("total_failures").notNull().default(0),

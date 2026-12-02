@@ -172,8 +172,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 						patientId: PATIENT_ID,
 						visitId: VISIT_ID,
 						status: "draft",
-						totalRub: "3500.00",
-						totalAmountRub: 3500,
+						totalPriceKopecks: 350000,
 					})
 					.onConflictDoNothing();
 			});
@@ -252,7 +251,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "pending",
 			});
 		});
@@ -289,7 +288,6 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		);
 		assert.ok(pRow);
 		assert.equal(pRow.status, "paid");
-		assert.equal(pRow.amountRub, 3500);
 		assert.equal(Number(pRow.amountKopecks), 350000);
 
 		// Verify generated document marked as issued
@@ -450,7 +448,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "SETTLED",
 			});
 		});

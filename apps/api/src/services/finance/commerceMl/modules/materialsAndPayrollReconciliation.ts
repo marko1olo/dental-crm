@@ -58,7 +58,6 @@ export async function fetchAndBuildWriteoffDocument(
 				transactionType: inventoryTransactions.transactionType,
 				qty: inventoryTransactions.qty,
 				quantityChanged: inventoryTransactions.quantityChanged,
-				unitCostRub: inventoryTransactions.unitCostRub,
 				unitCostKopecks: inventoryTransactions.unitCostKopecks,
 				notes: inventoryTransactions.notes,
 			})
@@ -101,11 +100,7 @@ export async function fetchAndBuildWriteoffDocument(
 		const itemCostKop = item?.unitCostKopecks != null ? Number(item.unitCostKopecks) : 0;
 		const unitCostKop = Math.max(
 			0,
-			trCostKop !== 0
-				? trCostKop
-				: itemCostKop !== 0
-					? itemCostKop
-					: rublesToKopecks(Number(tr.unitCostRub ?? item?.unitCostRub ?? 0)),
+			trCostKop !== 0 ? trCostKop : itemCostKop,
 		);
 
 		const groupKey = `${item?.id ?? tr.itemId ?? tr.inventoryItemId ?? tr.id}::${unitCostKop}`;

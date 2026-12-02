@@ -91,17 +91,12 @@ export async function executeLabOrderPayment(
 			.where(and(eq(cashExpenseReasons.organizationId, orgId), eq(cashExpenseReasons.code, 11)))
 			.limit(1);
 
-		const amountToPayRub = kopecksToRub(amountToPayKopecks);
-		const currentBalanceKopecks = targetBox.balanceKopecks != null
-			? Number(targetBox.balanceKopecks)
-			: rubToKopecks(targetBox.balanceRub);
+		const currentBalanceKopecks = Number(targetBox.balanceKopecks ?? 0);
 		const balanceAfterKopecks = currentBalanceKopecks - amountToPayKopecks;
-		const balanceAfterRub = kopecksToRub(balanceAfterKopecks);
 
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: balanceAfterRub,
 				balanceKopecks: balanceAfterKopecks,
 				updatedAt: new Date(),
 			})
@@ -113,12 +108,9 @@ export async function executeLabOrderPayment(
 				organizationId: orgId,
 				cashBoxId: targetBox.id,
 				operationType: "expense",
-				amountRub: amountToPayRub,
 				amountKopecks: amountToPayKopecks,
-				balanceBeforeRub: targetBox.balanceRub,
-				balanceBeforeKopecks: BigInt(currentBalanceKopecks),
-				balanceAfterRub,
-				balanceAfterKopecks: BigInt(balanceAfterKopecks),
+				balanceBeforeKopecks: currentBalanceKopecks,
+				balanceAfterKopecks: balanceAfterKopecks,
 				reasonId: reason11?.id ?? null,
 				reasonCode: 11,
 				reasonText: `Оплата услуг зуботехнической лаборатории по заказу ЛО-${order.secureToken.slice(0, 8).toUpperCase()}${input.notes ? ` (${input.notes})` : ""}`,

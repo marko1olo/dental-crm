@@ -47,7 +47,7 @@ function resolvePositivePercent(raw: unknown): number | null {
 
 function resolveTreatmentPlanTotalKopecks(plan: {
 	totalPriceKopecks: bigint | number | null;
-	totalPriceRub: string | number | null;
+	totalPriceRub?: string | number | null | undefined;
 	totalPrice: string | number | null;
 }): number {
 	if (plan.totalPriceKopecks != null) {
@@ -237,7 +237,6 @@ export async function computeDoctorTodayEarningsInTx(
 			.select({
 				id: treatmentPlans.id,
 				totalPriceKopecks: treatmentPlans.totalPriceKopecks,
-				totalPriceRub: treatmentPlans.totalPriceRub,
 				totalPrice: treatmentPlans.totalPrice,
 			})
 			.from(treatmentPlans)

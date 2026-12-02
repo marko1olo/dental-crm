@@ -197,7 +197,6 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						metadata: inventoryTransactions.metadata,
 						quantity: inventoryTransactions.quantityChanged,
 						unitCostKopecks: inventoryTransactions.unitCostKopecks,
-						unitCostRub: inventoryTransactions.unitCostRub,
 						itemId: inventoryTransactions.itemId,
 						itemName: inventoryItems.name,
 						itemUnit: inventoryItems.unit,
@@ -299,13 +298,10 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 					const group = waybillsMap.get(groupKey);
 					if (group) {
 						const qty = Math.abs(Number(r.quantity) || 1);
-						const legacyCostRub = Number(r.unitCostRub) || 0;
 						const unitPriceKopecks =
-							r.unitCostKopecks !== null &&
-							r.unitCostKopecks !== undefined &&
-							(Number(r.unitCostKopecks) !== 0 || legacyCostRub === 0)
+							r.unitCostKopecks !== null && r.unitCostKopecks !== undefined
 								? Number(r.unitCostKopecks)
-								: rublesToKopecks(legacyCostRub);
+								: 0;
 						const subtotalKopecks = Math.round(qty * unitPriceKopecks);
 
 						group.items.push({

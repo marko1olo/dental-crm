@@ -79,8 +79,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 				patientId: patient.id,
 				visitId: visit.id,
 				title: "Лечение пульпита одноканального зуба",
-				priceRub: 4600,
-				unitPriceRub: 4600,
+				priceKopecks: 460000,
+				unitPriceKopecks: 460000,
 				quantity: "1",
 				status: "completed",
 			});
@@ -110,7 +110,7 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 
 		assert.equal(taggings.length, 1, "One advance deposit record must be created");
 		assert(taggings[0]);
-		assert.equal(taggings[0].depositAmountKopecks, 40000n, "Exact overpayment 400 ₽ credited to deposit");
+		assert.equal(Number(taggings[0].depositAmountKopecks), 40000, "Exact overpayment 400 ₽ credited to deposit");
 		assert.equal(taggings[0].taggedTargetType, "patient_deposit");
 	});
 
@@ -136,8 +136,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 					organizationId: orgId,
 					code: `B01.065.${Date.now().toString().slice(-4)}`,
 					title: "Профессиональная гигиена полости рта",
-					basePriceRub: 5000,
-					priceRub: 5000,
+					basePriceKopecks: 500000,
+					priceKopecks: 500000,
 				})
 				.returning();
 			assert(catalogItem);
@@ -180,8 +180,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 					organizationId: orgId,
 					code: `A16.07.${Date.now().toString().slice(-4)}`,
 					title: "Сложное удаление зуба с разъединением корней",
-					basePriceRub: 5000,
-					priceRub: 5000,
+					basePriceKopecks: 500000,
+					priceKopecks: 500000,
 				})
 				.returning();
 			assert(catalogItem);
@@ -224,7 +224,7 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 				name: "Основной план лечения",
 				title: "Основной план лечения",
 				status: "Approved",
-				totalPriceRub: "20000",
+				totalPriceKopecks: 2000000,
 			});
 
 			const [catalogItem] = await db
@@ -233,8 +233,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 					organizationId: orgId,
 					code: `A16.07.002.${Date.now().toString().slice(-4)}`,
 					title: "Коффердам стоматологический",
-					basePriceRub: 800,
-					priceRub: 800,
+					basePriceKopecks: 80000,
+					priceKopecks: 80000,
 				})
 				.returning();
 			assert(catalogItem);

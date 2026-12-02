@@ -37,11 +37,14 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 	let staffTokenA: string;
 	let clinicTokenB: string;
 	let staffTokenB: string;
+	let prevKktModel: string | undefined;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
+		prevKktModel = process.env.KKT_MODEL;
+		process.env.KKT_MODEL = "emulator";
 
 		app = createTenantTestApp();
 		await registerBillingRoutes(app);
@@ -111,6 +114,11 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 	after(async () => {
 		delete process.env.KKM_FORCE_OFFLINE;
 		delete process.env.KKM_HARDWARE_TIMEOUT;
+		if (prevKktModel === undefined) {
+			delete process.env.KKT_MODEL;
+		} else {
+			process.env.KKT_MODEL = prevKktModel;
+		}
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		await app.close();
 	});
@@ -229,7 +237,7 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		});
 		assert.ok(storedPayment, "Payment must exist and be committed!");
 		assert.equal(storedPayment.status, "paid");
-		assert.equal(Number(storedPayment.amountRub), 3500);
+		assert.equal(Number(storedPayment.amountKopecks), 350000);
 
 		// Verify fiscal_receipt_queue item is in hardware_offline state
 		const [queueItem] = await withFixtureTenant(ORG_A_ID, async () => {
@@ -436,11 +444,5 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		});
 		assert.equal(pendingRes.statusCode, 200);
 		assert.equal(pendingRes.json().items.length, 0);
-	});
-
-	after(async () => {
-		delete process.env.KKM_FORCE_OFFLINE;
-		delete process.env.KKM_HARDWARE_TIMEOUT;
-		await app?.close();
 	});
 });

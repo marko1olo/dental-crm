@@ -438,11 +438,9 @@ export class CallerLookupService {
 
 				let totalCostKopecks: Kopecks = plan.totalPriceKopecks != null && Number(plan.totalPriceKopecks) > 0
 					? toExactKopecks(Number(plan.totalPriceKopecks))
-					: plan.totalPriceRub
-						? rublesToKopecks(Number(plan.totalPriceRub))
-						: plan.totalPrice
-							? rublesToKopecks(Number(plan.totalPrice))
-							: toExactKopecks(0);
+					: plan.totalPrice
+						? rublesToKopecks(Number(plan.totalPrice))
+						: toExactKopecks(0);
 
 				if (totalCostKopecks === 0) {
 					const items = await tx

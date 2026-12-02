@@ -244,7 +244,7 @@ export async function calculateDoctorProfitability(
 			.select({
 				doctorId: appointments.doctorUserId,
 				exactMaterialsCostKopecks: sql<number>`coalesce(sum(case when ${inventoryTransactions.unitCostKopecks} > 0 then (case when ${inventoryTransactions.transactionType} = 'storno' then -1 else 1 end) * abs(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0)) * ${inventoryTransactions.unitCostKopecks} else 0 end), 0)::bigint`,
-				legacyMaterialsCostRub: sql<number>`coalesce(sum(case when coalesce(${inventoryTransactions.unitCostKopecks}, 0) <= 0 then (case when ${inventoryTransactions.transactionType} = 'storno' then -1 else 1 end) * abs(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0)) * coalesce(${inventoryTransactions.unitCostRub}, 0) else 0 end), 0)`,
+				legacyMaterialsCostRub: sql<number>`0`,
 			})
 			.from(inventoryTransactions)
 			.innerJoin(visits, and(eq(inventoryTransactions.visitId, visits.id), eq(visits.organizationId, orgId)))

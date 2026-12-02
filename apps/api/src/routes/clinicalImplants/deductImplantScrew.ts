@@ -48,18 +48,17 @@ export function matchesImplantBrand(itemName: string, inputBrand: string): boole
 }
 
 function resolveImplantCostKopecks(invItem: {
-	unitCostKopecks?: bigint | null;
-	pricePerUnitKopecks?: bigint | null;
-	unitCostRub?: string | null;
+	unitCostKopecks?: bigint | number | null;
+	pricePerUnitKopecks?: bigint | number | null;
 	pricePerUnit?: string | null;
 }): bigint {
-	const legacyRub = Number(invItem.unitCostRub ?? invItem.pricePerUnit ?? 0);
+	const legacyRub = Number(invItem.pricePerUnit ?? 0);
 	const legacyKopecks = BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
-	if (typeof invItem.unitCostKopecks === "bigint" && (invItem.unitCostKopecks > 0n || legacyKopecks === 0n)) {
-		return invItem.unitCostKopecks;
+	if (typeof invItem.unitCostKopecks === "number" && (invItem.unitCostKopecks > 0 || legacyKopecks === 0n)) {
+		return BigInt(Math.round(invItem.unitCostKopecks));
 	}
-	if (typeof invItem.pricePerUnitKopecks === "bigint" && (invItem.pricePerUnitKopecks > 0n || legacyKopecks === 0n)) {
-		return invItem.pricePerUnitKopecks;
+	if (typeof invItem.pricePerUnitKopecks === "number" && (invItem.pricePerUnitKopecks > 0 || legacyKopecks === 0n)) {
+		return BigInt(Math.round(invItem.pricePerUnitKopecks));
 	}
 	return legacyKopecks;
 }
@@ -141,10 +140,9 @@ export async function deductImplantScrew(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "2",
-				unitCostRub: defaultCostRub,
 				pricePerUnit: defaultCostRub,
-				unitCostKopecks: defaultCostKopecks,
-				pricePerUnitKopecks: defaultCostKopecks,
+				unitCostKopecks: Number(defaultCostKopecks),
+				pricePerUnitKopecks: Number(defaultCostKopecks),
 				sku: defaultSku,
 				barcode: defaultBarcode,
 				lotNumber: defaultLot,

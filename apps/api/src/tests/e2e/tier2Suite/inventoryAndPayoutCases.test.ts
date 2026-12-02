@@ -341,11 +341,12 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 			});
 
 			const ERROR_VISIT_ID = fixtureUuid(NAMESPACE, 96);
-			const MISSING_ITEM_ID = fixtureUuid(NAMESPACE, 97);
+			const MISSING_PATIENT_ID = fixtureUuid(NAMESPACE, 97);
 			const ERROR_SERVICE_ID = fixtureUuid(NAMESPACE, 98);
 
-			try {
-				await withFixtureTenant(ORG_ID, async (tx) => {
+			let deductedCount = 0;
+			await assert.rejects(
+				withFixtureTenant(ORG_ID, async (tx) => {
 					await tx
 						.insert(visits)
 						.values({
@@ -369,7 +370,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 					await tx.insert(procedureMaterialRules).values({
 						organizationId: ORG_ID,
 						serviceId: ERROR_SERVICE_ID,
-						inventoryItemId: MISSING_ITEM_ID,
+						inventoryItemId: ITEM_2_ID,
 						quantityToDeduct: "10",
 					});
 					await tx.insert(treatmentItems).values({
@@ -384,15 +385,28 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						status: "approved",
 					});
 
-					await deductMaterialsForVisit(tx, {
+					const deducted = await deductMaterialsForVisit(tx, {
 						organizationId: ORG_ID,
 						visitId: ERROR_VISIT_ID,
 						userId: DOCTOR_1_ID,
 					});
-				});
-			} catch {
-				// Expected foreign key or item not found error
-			}
+					deductedCount = deducted.deductions.length;
+
+					// Force real PostgreSQL FK violation (23503) in the same TX after deduction to verify ACID rollback
+					await tx.insert(treatmentItems).values({
+						organizationId: ORG_ID,
+						patientId: MISSING_PATIENT_ID,
+						visitId: ERROR_VISIT_ID,
+						serviceId: ERROR_SERVICE_ID,
+						title: "Нарушение FK",
+						quantity: "1",
+						priceRub: 1000,
+						unitPriceRub: 1000,
+						status: "approved",
+					});
+				}),
+			);
+			assert.equal(deductedCount, 1, "Deduction must have executed before FK rollback");
 
 			const currentStock = await withFixtureTenant(ORG_ID, async () => {
 				const [i] = await db

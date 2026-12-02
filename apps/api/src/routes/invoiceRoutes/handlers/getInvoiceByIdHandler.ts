@@ -56,22 +56,11 @@ export async function handleGetInvoiceById(
 		}
 
 		if (invoiceRow) {
-			const totalAmountKopecks =
-				invoiceRow.totalPriceKopecks !== null &&
-				invoiceRow.totalPriceKopecks !== undefined &&
-				invoiceRow.totalPriceKopecks > 0n
-					? Number(invoiceRow.totalPriceKopecks)
-					: rublesToKopecks(
-							resolveInvoiceTotalAmountRub({
-								totalAmountRub: invoiceRow.totalAmountRub,
-								totalRub: invoiceRow.totalRub,
-							}),
-						);
+			const totalAmountKopecks = Number(invoiceRow.totalPriceKopecks ?? 0);
 
 			const linkedPayments = await tx
 				.select({
 					amountKopecks: payments.amountKopecks,
-					amountRub: payments.amountRub,
 					fiscalReceiptNumber: payments.fiscalReceiptNumber,
 				})
 				.from(payments)
@@ -91,9 +80,9 @@ export async function handleGetInvoiceById(
 
 			const recordedPaidKopecks = linkedPayments.reduce((sum, p) => {
 				const rowKop =
-					p.amountKopecks !== null && p.amountKopecks !== undefined && p.amountKopecks > 0n
+					p.amountKopecks !== null && p.amountKopecks !== undefined
 						? Number(p.amountKopecks)
-						: rublesToKopecks(Number(p.amountRub ?? 0));
+						: 0;
 				return sum + rowKop;
 			}, 0);
 

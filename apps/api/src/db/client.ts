@@ -19,18 +19,6 @@ const logger = createApiLogger("dbPoolClient");
  */
 loadAdditionalServerEnv();
 
-declare global {
-	interface BigInt {
-		toJSON?: (() => number) | undefined;
-	}
-}
-
-if (typeof BigInt.prototype.toJSON !== "function") {
-	BigInt.prototype.toJSON = function (this: bigint) {
-		return Number(this);
-	};
-}
-
 /**
  * Адрес базы берётся только из окружения.
  *
@@ -58,7 +46,36 @@ export function requireDatabaseUrl(): string {
  */
 registerMoneyTypeParsers();
 
+const DEFAULT_LOCK_TIMEOUT_MS = 5000;
+const DEFAULT_IDLE_IN_TX_TIMEOUT_MS = 25000;
+
+function parseSessionTimeoutMs(raw: string | undefined, fallbackMs: number): number {
+	if (raw === undefined || raw.trim() === "") {
+		return fallbackMs;
+	}
+	const parsed = Number(raw);
+	return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : fallbackMs;
+}
+
 const hddPoolConfig = getHddDbPoolConfig();
+const statementTimeoutMs = parseSessionTimeoutMs(
+	undefined,
+	hddPoolConfig.statementTimeoutMs,
+);
+const lockTimeoutMs = parseSessionTimeoutMs(
+	process.env.DENTE_PG_LOCK_TIMEOUT_MS,
+	DEFAULT_LOCK_TIMEOUT_MS,
+);
+const idleInTransactionTimeoutMs = parseSessionTimeoutMs(
+	process.env.DENTE_PG_IDLE_IN_TX_TIMEOUT_MS,
+	DEFAULT_IDLE_IN_TX_TIMEOUT_MS,
+);
+
+export const PG_POOL_SESSION_OPTIONS = [
+	`-c statement_timeout=${statementTimeoutMs}`,
+	`-c lock_timeout=${lockTimeoutMs}`,
+	`-c idle_in_transaction_session_timeout=${idleInTransactionTimeoutMs}`,
+].join(" ");
 
 /*
  * ПОЧЕМУ allowExitOnIdle ТОЛЬКО В АВТОМАТИЧЕСКИХ ПРОГОНАХ: каждый простаивающий
@@ -83,6 +100,7 @@ export const pool = new pg.Pool({
 	idleTimeoutMillis: hddPoolConfig.idleTimeoutMillis,
 	connectionTimeoutMillis: hddPoolConfig.connectionTimeoutMillis,
 	allowExitOnIdle: hddPoolConfig.allowExitOnIdle,
+	options: PG_POOL_SESSION_OPTIONS,
 });
 
 pool.on("error", (err) => {

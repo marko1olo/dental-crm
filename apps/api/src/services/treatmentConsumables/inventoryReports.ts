@@ -45,7 +45,7 @@ export async function getInventoryAlerts(
 		const unitCostKopecks = Number(
 			resolveCostKopecks(
 				item.unitCostKopecks,
-				item.unitCostRub,
+				undefined,
 				item.pricePerUnitKopecks,
 				item.pricePerUnit,
 			),

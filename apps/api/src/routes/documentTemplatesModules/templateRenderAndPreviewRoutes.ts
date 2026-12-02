@@ -398,10 +398,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					const paidAmounts = visitPayments
 						.map((p) => ({
 							payment: p,
-							kopecks:
-								p.amountKopecks != null
-									? Number(p.amountKopecks)
-									: parseKopecks(p.amountRub ?? 0),
+							kopecks: Number(p.amountKopecks ?? 0),
 						}))
 						.filter((entry) => entry.kopecks > 0);
 

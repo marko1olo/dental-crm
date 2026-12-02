@@ -1,7 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { isValidUuid } from "@dental/shared";
+import { isValidUuid, kopecksToRubles } from "@dental/shared";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { auditEvents, treatmentItems, treatmentPlans } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -149,10 +149,10 @@ export async function handleStageTransition(
 				patientId: existing.patientId,
 				planId: id,
 				planName: plan.name || "Комплексный план лечения",
-				planTotalPriceRub: plan.totalPriceRub || plan.totalPrice,
+				planTotalPriceRub: kopecksToRubles(Number(plan.totalPriceKopecks ?? 0)),
 				discountMode: plan.discountMode,
 				planDiscountPercent: plan.planDiscountPercent ? Number(plan.planDiscountPercent) : 0,
-				planDiscountRub: plan.planDiscountRub ? Number(plan.planDiscountRub) : 0,
+				planDiscountRub: kopecksToRubles(Number(plan.planDiscountKopecks ?? 0)),
 				planDiscountKopecks: plan.planDiscountKopecks != null ? BigInt(plan.planDiscountKopecks) : null,
 				totalPriceKopecks: plan.totalPriceKopecks != null ? BigInt(plan.totalPriceKopecks) : null,
 			});

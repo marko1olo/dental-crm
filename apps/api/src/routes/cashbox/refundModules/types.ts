@@ -3,7 +3,11 @@
  * Contracts and transactional outcomes for cashbox refunds (54-FZ).
  */
 
-import type { cashBoxes, cashOperations } from "../../../db/schema.js";
+import type {
+	cashBoxes,
+	cashOperations,
+	payrollClawbackAdjustments,
+} from "../../../db/schema.js";
 
 export type CashRefundMethod = "cash" | "card" | "sbp" | "advance_deposit" | "bank_transfer";
 
@@ -19,6 +23,7 @@ export interface ExecuteCashRefundParams {
 	readonly patientId?: string | undefined;
 	readonly refundedItemIds?: readonly string[] | undefined;
 	readonly cashierFullName?: string | undefined;
+	readonly refundDate?: string | undefined;
 	readonly effectiveMutationId: string;
 }
 
@@ -48,6 +53,10 @@ export type CashRefundTxResult =
 			readonly kind: "box_not_found";
 	  }
 	| {
+			readonly kind: "invalid_cashbox_for_method";
+			readonly method: string;
+	  }
+	| {
 			readonly kind: "insufficient_funds";
 			readonly balanceBeforeKop: number;
 			readonly requestedKop: number;
@@ -59,4 +68,5 @@ export type CashRefundTxResult =
 			readonly refundPaymentId: string | undefined;
 			readonly queuedReceiptId: string | undefined;
 			readonly fiscalReceiptNumber: string | null;
+			readonly payrollClawbackAdjustment?: typeof payrollClawbackAdjustments.$inferSelect | null | undefined;
 	  };

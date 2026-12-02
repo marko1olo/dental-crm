@@ -119,10 +119,7 @@ export async function getFamilyHistoryRecords(
 			.limit(100);
 
 		return paymentRows.map((p) => {
-			const signedAmtKop =
-				p.amountKopecks !== null && p.amountKopecks !== undefined && p.amountKopecks !== 0n
-					? Number(p.amountKopecks)
-					: parseKopecks(p.amountRub);
+			const signedAmtKop = Number(p.amountKopecks ?? 0);
 			const isRefund = p.status === "refunded" || signedAmtKop < 0;
 			const isSpend = p.method === "family_wallet";
 			const isTopup = !isRefund && !isSpend && p.status === "paid";

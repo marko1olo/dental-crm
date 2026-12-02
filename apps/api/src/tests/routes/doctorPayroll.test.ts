@@ -139,8 +139,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				patientId,
 				visitId: visitJuneId,
 				title: "Лечение кариеса зуба 36",
-				priceRub: 10000,
-				unitPriceRub: 10000,
+				priceKopecks: 1000000,
+				unitPriceKopecks: 1000000,
 				quantity: "1",
 			});
 
@@ -150,7 +150,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				organizationId: orgId,
 				patientId,
 				visitId: visitJuneId,
-				amountRub: 10000,
+				amountKopecks: 1000000,
 				status: "paid",
 				paidAt: julyDate,
 				fiscalReceiptNumber: "ЧЕК-54ФЗ-9988",
@@ -183,7 +183,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				inventoryItemId: itemDirectId,
 				transactionType: "usage",
 				quantityChanged: "-1",
-				unitCostRub: "500",
+				unitCostKopecks: 50000,
 			});
 
 			// Transaction 2: Direct material with 'emergency_overdraft' type: 1 * 300 rub = 300 rub
@@ -195,7 +195,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				inventoryItemId: itemDirectId,
 				transactionType: "emergency_overdraft",
 				quantityChanged: "-1",
-				unitCostRub: "300",
+				unitCostKopecks: 30000,
 			});
 
 			// Transaction 3: Overhead item: 1 * 100 rub = 100 rub (must be excluded!)
@@ -207,7 +207,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				inventoryItemId: itemOverheadId,
 				transactionType: "auto_deduct",
 				quantityChanged: "-1",
-				unitCostRub: "100",
+				unitCostKopecks: 10000,
 			});
 		});
 
@@ -388,8 +388,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					patientId,
 					visitId,
 					title: "Эндодонтия канала 1",
-					priceRub: 6000,
-					unitPriceRub: 6000,
+					priceKopecks: 600000,
+					unitPriceKopecks: 600000,
 					quantity: "1",
 				},
 				{
@@ -398,8 +398,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					patientId,
 					visitId,
 					title: "Пломбирование зуба",
-					priceRub: 4000,
-					unitPriceRub: 4000,
+					priceKopecks: 400000,
+					unitPriceKopecks: 400000,
 					quantity: "1",
 				},
 			]);
@@ -410,7 +410,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				organizationId: orgId,
 				patientId,
 				visitId,
-				amountRub: 10000,
+				amountKopecks: 1000000,
 				status: "paid",
 				paidAt: visitDate,
 				fiscalReceiptNumber: "ЧЕК-МАТ-01",
@@ -433,7 +433,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				inventoryItemId: itemId,
 				transactionType: "usage",
 				quantityChanged: "-1",
-				unitCostRub: "2000",
+				unitCostKopecks: 200000,
 			});
 		});
 
@@ -511,8 +511,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				visitId,
 				title: "Коронка из диоксида циркония на зуб 26",
 				toothCode: "26",
-				priceRub: 10000,
-				unitPriceRub: 10000,
+				priceKopecks: 1000000,
+				unitPriceKopecks: 1000000,
 				quantity: "1",
 			});
 
@@ -521,7 +521,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				organizationId: orgId,
 				patientId,
 				visitId,
-				amountRub: 10000,
+				amountKopecks: 1000000,
 				status: "paid",
 				paidAt: orderDate,
 				fiscalReceiptNumber: "ЧЕК-ЗТЛ-01",
@@ -594,7 +594,6 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				name: "Основная касса клиники",
 				type: "main",
 				isMain: true,
-				balanceRub: 200000,
 				balanceKopecks: 20000000,
 			});
 		});
@@ -632,7 +631,6 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				assert.equal(op.operationType, "expense");
 				assert.equal(op.reasonCode, 1, "Must have reasonCode = 1 (Зарплата персонала)");
 				assert.equal(Number(op.amountKopecks), 6000000);
-				assert.equal(Number(op.amountRub), 60000);
 				assert.equal(op.cashBoxId, cashBoxId);
 
 				const [box] = await tx
@@ -642,7 +640,6 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 				assert.ok(box);
 				// Баланс кассы уменьшен: 20 000 000 коп - 6 000 000 коп = 14 000 000 коп (140 000 руб)
 				assert.equal(Number(box.balanceKopecks), 14000000);
-				assert.equal(Number(box.balanceRub), 140000);
 			});
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
@@ -712,10 +709,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					patientId,
 					visitId,
 					title: "Эндодонтическое лечение каналов",
-					priceKopecks: 125050n,
-					unitPriceKopecks: 125050n,
-					priceRub: 1250.5,
-					unitPriceRub: 1250.5,
+					priceKopecks: 125050,
+					unitPriceKopecks: 125050,
 					quantity: "1",
 				});
 
@@ -725,8 +720,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					organizationId: orgId,
 					patientId,
 					visitId,
-					amountRub: 1250.5,
-					amountKopecks: 125050n,
+					amountKopecks: 125050,
 					status: "paid",
 					paidAt: testDate,
 					fiscalReceiptNumber: "ЧЕК-КОПЕЙКИ-001",
@@ -738,8 +732,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					organizationId: orgId,
 					patientId,
 					visitId,
-					amountRub: 500.25,
-					amountKopecks: 50025n,
+					amountKopecks: 50025,
 					status: "refunded",
 					paidAt: testDate,
 					updatedAt: testDate,
@@ -873,10 +866,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 						visitId,
 						serviceId: fixedSvc.id,
 						title: fixedSvc.title,
-						priceKopecks: 1000000n,
-						unitPriceKopecks: 1000000n,
-						priceRub: 10000,
-						unitPriceRub: 10000,
+						priceKopecks: 1000000,
+						unitPriceKopecks: 1000000,
 						quantity: "1",
 					},
 					{
@@ -886,10 +877,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 						visitId,
 						serviceId: clearedNullSvc.id,
 						title: clearedNullSvc.title,
-						priceKopecks: 1000000n,
-						unitPriceKopecks: 1000000n,
-						priceRub: 10000,
-						unitPriceRub: 10000,
+						priceKopecks: 1000000,
+						unitPriceKopecks: 1000000,
 						quantity: "1",
 					},
 				]);
@@ -898,8 +887,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					organizationId: orgId,
 					patientId,
 					visitId,
-					amountRub: 20000,
-					amountKopecks: 2000000n,
+					amountKopecks: 2000000,
 					status: "paid",
 					paidAt: testDate,
 					fiscalReceiptNumber: "ЧЕК-SAL-001",
@@ -1015,10 +1003,8 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					patientId,
 					visitId: visitJuneId,
 					title: "Восстановление культи",
-					priceKopecks: 1500000n,
-					unitPriceKopecks: 1500000n,
-					priceRub: 15000,
-					unitPriceRub: 15000,
+					priceKopecks: 1500000,
+					unitPriceKopecks: 1500000,
 					quantity: "1",
 				});
 				await tx.insert(patientInvoices).values({
@@ -1027,9 +1013,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					patientId,
 					visitId: visitJuneId,
 					treatmentPlanId: planId,
-					totalAmountRub: 15000,
-					totalRub: "15000.00",
-					totalPriceKopecks: 1500000n,
+					totalPriceKopecks: 1500000,
 					status: "paid",
 				});
 				// Аванс в июле: visitId = null, связан через documentId -> patientInvoices!
@@ -1039,8 +1023,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					patientId,
 					visitId: null,
 					documentId: invoiceId,
-					amountRub: 15000,
-					amountKopecks: 1500000n,
+					amountKopecks: 1500000,
 					status: "paid",
 					paidAt: new Date("2026-07-05T12:00:00Z"),
 					fiscalReceiptNumber: "ЧЕК-АВАНС-НОЛЬ-ВИЗИТ",
@@ -1064,8 +1047,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					patientId,
 					visitId: null,
 					documentId: invoiceId,
-					amountRub: 5000,
-					amountKopecks: 500000n,
+					amountKopecks: 500000,
 					status: "refunded",
 					paidAt: new Date("2026-08-10T10:00:00Z"),
 					updatedAt: new Date("2026-08-10T10:00:00Z"),

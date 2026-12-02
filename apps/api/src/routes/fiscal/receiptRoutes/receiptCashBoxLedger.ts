@@ -7,7 +7,6 @@
  * - Shift audit operations log (cashOperations table)
  */
 
-import { kopecksToRub, parseKopecks } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
 	cashBoxes,
@@ -21,11 +20,8 @@ import type { ApplyCashBoxReceiptParams, DbClientOrTransaction, PrintResultMetad
 
 function resolveSafeBoxBalanceKop(box: {
 	balanceKopecks: number | null | undefined;
-	balanceRub: number;
 }): number {
-	const kop = box.balanceKopecks ?? 0;
-	const rub = Number(box.balanceRub || 0);
-	return kop !== 0 || rub === 0 ? kop : parseKopecks(rub);
+	return box.balanceKopecks ?? 0;
 }
 
 export interface ApplyCashBoxReceiptOptions {
@@ -119,16 +115,12 @@ export async function applyCashBoxFiscalReceipt(
 	// When a specific cashBoxId is passed, route physical cash to chosenBox and card/SBP to cashlessBox (unless chosenBox itself is cashless).
 	if (data.cashBoxId && !isChosenCashless) {
 		if (cashKop > 0 || (cashKop === 0 && electronicKop === 0)) {
-			const amountRub = kopecksToRub(cashKop);
 			const balanceBeforeKop = resolveSafeBoxBalanceKop(chosenBox);
 			const balanceAfterKop = balanceBeforeKop + cashKop;
-			const balanceBefore = kopecksToRub(balanceBeforeKop);
-			const balanceAfter = kopecksToRub(balanceAfterKop);
 
 			await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: balanceAfter,
 					balanceKopecks: balanceAfterKop,
 					updatedAt: new Date(),
 				})
@@ -148,15 +140,11 @@ export async function applyCashBoxFiscalReceipt(
 				.limit(1);
 
 			if (activeShift && cashKop > 0) {
-				const prevIncomeKop =
-					activeShift.incomeTotalKopecks > 0 || Number(activeShift.incomeTotalRub || 0) === 0
-						? activeShift.incomeTotalKopecks
-						: parseKopecks(activeShift.incomeTotalRub);
+				const prevIncomeKop = Number(activeShift.incomeTotalKopecks ?? 0);
 				const nextIncomeKop = prevIncomeKop + cashKop;
 				await tx
 					.update(cashBoxShifts)
 					.set({
-						incomeTotalRub: kopecksToRub(nextIncomeKop),
 						incomeTotalKopecks: nextIncomeKop,
 						updatedAt: new Date(),
 					})
@@ -168,12 +156,9 @@ export async function applyCashBoxFiscalReceipt(
 				cashBoxId: chosenBox.id,
 				shiftId: activeShift?.id ?? null,
 				operationType: "income",
-				amountRub,
 				amountKopecks: cashKop,
-				balanceBeforeRub: balanceBefore,
-				balanceBeforeKopecks: BigInt(balanceBeforeKop),
-				balanceAfterRub: balanceAfter,
-				balanceAfterKopecks: BigInt(balanceAfterKop),
+				balanceBeforeKopecks: balanceBeforeKop,
+				balanceAfterKopecks: balanceAfterKop,
 				reasonText:
 					data.totalKopecks === 0
 						? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
@@ -192,16 +177,12 @@ export async function applyCashBoxFiscalReceipt(
 		}
 
 		if (electronicKop > 0) {
-			const amountRub = kopecksToRub(electronicKop);
 			const balanceBeforeKop = resolveSafeBoxBalanceKop(cashlessBox);
 			const balanceAfterKop = balanceBeforeKop + electronicKop;
-			const balanceBefore = kopecksToRub(balanceBeforeKop);
-			const balanceAfter = kopecksToRub(balanceAfterKop);
 
 			await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: balanceAfter,
 					balanceKopecks: balanceAfterKop,
 					updatedAt: new Date(),
 				})
@@ -221,15 +202,11 @@ export async function applyCashBoxFiscalReceipt(
 				.limit(1);
 
 			if (activeShift && electronicKop > 0) {
-				const prevIncomeKop =
-					activeShift.incomeTotalKopecks > 0 || Number(activeShift.incomeTotalRub || 0) === 0
-						? activeShift.incomeTotalKopecks
-						: parseKopecks(activeShift.incomeTotalRub);
+				const prevIncomeKop = Number(activeShift.incomeTotalKopecks ?? 0);
 				const nextIncomeKop = prevIncomeKop + electronicKop;
 				await tx
 					.update(cashBoxShifts)
 					.set({
-						incomeTotalRub: kopecksToRub(nextIncomeKop),
 						incomeTotalKopecks: nextIncomeKop,
 						updatedAt: new Date(),
 					})
@@ -241,12 +218,9 @@ export async function applyCashBoxFiscalReceipt(
 				cashBoxId: cashlessBox.id,
 				shiftId: activeShift?.id ?? null,
 				operationType: "income",
-				amountRub,
 				amountKopecks: electronicKop,
-				balanceBeforeRub: balanceBefore,
-				balanceBeforeKopecks: BigInt(balanceBeforeKop),
-				balanceAfterRub: balanceAfter,
-				balanceAfterKopecks: BigInt(balanceAfterKop),
+				balanceBeforeKopecks: balanceBeforeKop,
+				balanceAfterKopecks: balanceAfterKop,
 				reasonText: `Фискальный чек 54-ФЗ (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
 				operatorName: data.cashierFullName || null,
 				patientId: validPatientId,
@@ -264,16 +238,12 @@ export async function applyCashBoxFiscalReceipt(
 
 	if (data.cashBoxId && isChosenCashless) {
 		const totalInflowKop = cashKop + electronicKop;
-		const amountRub = kopecksToRub(totalInflowKop);
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(chosenBox);
 		const balanceAfterKop = balanceBeforeKop + totalInflowKop;
-		const balanceBefore = kopecksToRub(balanceBeforeKop);
-		const balanceAfter = kopecksToRub(balanceAfterKop);
 
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: balanceAfter,
 				balanceKopecks: balanceAfterKop,
 				updatedAt: new Date(),
 			})
@@ -293,15 +263,11 @@ export async function applyCashBoxFiscalReceipt(
 			.limit(1);
 
 		if (activeShift && totalInflowKop > 0) {
-			const prevIncomeKop =
-				activeShift.incomeTotalKopecks > 0 || Number(activeShift.incomeTotalRub || 0) === 0
-					? activeShift.incomeTotalKopecks
-					: parseKopecks(activeShift.incomeTotalRub);
+			const prevIncomeKop = Number(activeShift.incomeTotalKopecks ?? 0);
 			const nextIncomeKop = prevIncomeKop + totalInflowKop;
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalRub: kopecksToRub(nextIncomeKop),
 					incomeTotalKopecks: nextIncomeKop,
 					updatedAt: new Date(),
 				})
@@ -313,12 +279,9 @@ export async function applyCashBoxFiscalReceipt(
 			cashBoxId: chosenBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "income",
-			amountRub,
 			amountKopecks: totalInflowKop,
-			balanceBeforeRub: balanceBefore,
-			balanceBeforeKopecks: BigInt(balanceBeforeKop),
-			balanceAfterRub: balanceAfter,
-			balanceAfterKopecks: BigInt(balanceAfterKop),
+			balanceBeforeKopecks: balanceBeforeKop,
+			balanceAfterKopecks: balanceAfterKop,
 			reasonText:
 				data.totalKopecks === 0
 					? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
@@ -341,16 +304,12 @@ export async function applyCashBoxFiscalReceipt(
 
 	// Automatic routing: cash -> mainBox, card/sbp -> cashlessBox
 	if (cashKop > 0 || (cashKop === 0 && electronicKop === 0)) {
-		const amountRub = kopecksToRub(cashKop);
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(mainBox);
 		const balanceAfterKop = balanceBeforeKop + cashKop;
-		const balanceBefore = kopecksToRub(balanceBeforeKop);
-		const balanceAfter = kopecksToRub(balanceAfterKop);
 
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: balanceAfter,
 				balanceKopecks: balanceAfterKop,
 				updatedAt: new Date(),
 			})
@@ -370,15 +329,11 @@ export async function applyCashBoxFiscalReceipt(
 			.limit(1);
 
 		if (activeShift && cashKop > 0) {
-			const prevIncomeKop =
-				activeShift.incomeTotalKopecks > 0 || Number(activeShift.incomeTotalRub || 0) === 0
-					? activeShift.incomeTotalKopecks
-					: parseKopecks(activeShift.incomeTotalRub);
+			const prevIncomeKop = Number(activeShift.incomeTotalKopecks ?? 0);
 			const nextIncomeKop = prevIncomeKop + cashKop;
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalRub: kopecksToRub(nextIncomeKop),
 					incomeTotalKopecks: nextIncomeKop,
 					updatedAt: new Date(),
 				})
@@ -390,12 +345,9 @@ export async function applyCashBoxFiscalReceipt(
 			cashBoxId: mainBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "income",
-			amountRub,
 			amountKopecks: cashKop,
-			balanceBeforeRub: balanceBefore,
-			balanceBeforeKopecks: BigInt(balanceBeforeKop),
-			balanceAfterRub: balanceAfter,
-			balanceAfterKopecks: BigInt(balanceAfterKop),
+			balanceBeforeKopecks: balanceBeforeKop,
+			balanceAfterKopecks: balanceAfterKop,
 			reasonText: `Фискальный чек 54-ФЗ (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
@@ -409,16 +361,12 @@ export async function applyCashBoxFiscalReceipt(
 	}
 
 	if (electronicKop > 0) {
-		const amountRub = kopecksToRub(electronicKop);
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(cashlessBox);
 		const balanceAfterKop = balanceBeforeKop + electronicKop;
-		const balanceBefore = kopecksToRub(balanceBeforeKop);
-		const balanceAfter = kopecksToRub(balanceAfterKop);
 
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: balanceAfter,
 				balanceKopecks: balanceAfterKop,
 				updatedAt: new Date(),
 			})
@@ -438,15 +386,11 @@ export async function applyCashBoxFiscalReceipt(
 			.limit(1);
 
 		if (activeShift && electronicKop > 0) {
-			const prevIncomeKop =
-				activeShift.incomeTotalKopecks > 0 || Number(activeShift.incomeTotalRub || 0) === 0
-					? activeShift.incomeTotalKopecks
-					: parseKopecks(activeShift.incomeTotalRub);
+			const prevIncomeKop = Number(activeShift.incomeTotalKopecks ?? 0);
 			const nextIncomeKop = prevIncomeKop + electronicKop;
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalRub: kopecksToRub(nextIncomeKop),
 					incomeTotalKopecks: nextIncomeKop,
 					updatedAt: new Date(),
 				})
@@ -458,12 +402,9 @@ export async function applyCashBoxFiscalReceipt(
 			cashBoxId: cashlessBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "income",
-			amountRub,
 			amountKopecks: electronicKop,
-			balanceBeforeRub: balanceBefore,
-			balanceBeforeKopecks: BigInt(balanceBeforeKop),
-			balanceAfterRub: balanceAfter,
-			balanceAfterKopecks: BigInt(balanceAfterKop),
+			balanceBeforeKopecks: balanceBeforeKop,
+			balanceAfterKopecks: balanceAfterKop,
 			reasonText:
 				data.totalKopecks === 0
 					? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"

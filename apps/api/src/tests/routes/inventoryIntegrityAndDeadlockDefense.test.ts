@@ -98,9 +98,9 @@ describe("Warehouse & Inventory Integrity & Deadlock Defense Suite (Live 6G SUT)
 
 	it("2. compareFefoBatches, allocateFefoBatches & kopeck arithmetic preserve exact integer invariants", () => {
 		const sorted = [
-			{ batchId: "b-late", remainingQty: 5, expirationDate: "2027-12-01", unitCostKopecks: 20000, createdAt: "2026-01-02T00:00:00Z" },
-			{ batchId: "b-nodate", remainingQty: 5, expirationDate: null, unitCostKopecks: 15000, createdAt: "2026-01-01T00:00:00Z" },
-			{ batchId: "b-early", remainingQty: 2, expirationDate: "2026-10-01", unitCostKopecks: 125050, createdAt: "2026-01-03T00:00:00Z" },
+			{ batchId: "b-late", batchNumber: "LOT-2027", remainingQty: 5, expirationDate: "2027-12-01", unitCostKopecks: 20000, createdAt: "2026-01-02T00:00:00Z" },
+			{ batchId: "b-nodate", batchNumber: "LOT-NONE", remainingQty: 5, expirationDate: null, unitCostKopecks: 15000, createdAt: "2026-01-01T00:00:00Z" },
+			{ batchId: "b-early", batchNumber: "LOT-2026", remainingQty: 2, expirationDate: "2026-10-01", unitCostKopecks: 125050, createdAt: "2026-01-03T00:00:00Z" },
 		].sort(compareFefoBatches);
 		assert.deepEqual(sorted.map((b) => b.batchId), ["b-early", "b-late", "b-nodate"]);
 

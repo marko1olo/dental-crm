@@ -131,8 +131,7 @@ export class SyncAdministrativeHandlers {
 				visitId,
 				documentId,
 				clientMutationId,
-				amountRub,
-				amountKopecks,
+				amountKopecks: Number(amountKopecks),
 				method,
 				status: "paid",
 				fiscalReceiptNumber,
@@ -227,9 +226,7 @@ export class SyncAdministrativeHandlers {
 			const [updated] = await tx
 				.update(patientInvoices)
 				.set({
-					totalPriceKopecks,
-					totalAmountRub,
-					totalRub,
+					totalPriceKopecks: Number(totalPriceKopecks),
 					status: status ?? existingInvoice.status,
 					isSynced: true,
 				})
@@ -255,9 +252,7 @@ export class SyncAdministrativeHandlers {
 				patientId,
 				treatmentPlanId,
 				visitId,
-				totalAmountRub,
-				totalPriceKopecks,
-				totalRub,
+				totalPriceKopecks: Number(totalPriceKopecks),
 				status,
 				isSynced: true,
 			})

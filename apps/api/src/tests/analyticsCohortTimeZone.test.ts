@@ -227,7 +227,7 @@ describe("месяц когорты берётся в поясе клиники"
 				await db.insert(payments).values({
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					amountRub: REVENUE_RUB,
+					amountKopecks: REVENUE_RUB * 100,
 					status: "paid",
 					paidAt: boundary,
 					createdAt: boundary,

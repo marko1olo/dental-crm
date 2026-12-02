@@ -295,8 +295,8 @@ describe("Backup Schema Parity (195+ tables), DENTETB2 Streaming & Streaming Par
 
 			// Счета + invoice_items + кассы
 			await setupClient.query(
-				`INSERT INTO patient_invoices (id, organization_id, patient_id, visit_id, total_rub, total_amount_rub, total_price_kopecks, status)
-				 VALUES ($1, $2, $3, $4, 4500, 4500, 450000, 'paid')`,
+				`INSERT INTO patient_invoices (id, organization_id, patient_id, visit_id, total_price_kopecks, status)
+				 VALUES ($1, $2, $3, $4, 450000, 'paid')`,
 				[invoiceId, orgId, patientPrimaryId, visit1Id],
 			);
 			await setupClient.query(
@@ -316,8 +316,8 @@ describe("Backup Schema Parity (195+ tables), DENTETB2 Streaming & Streaming Par
 				[shiftId, orgId, cashBoxId, userId],
 			);
 			await setupClient.query(
-				`INSERT INTO cash_operations (id, organization_id, cash_box_id, shift_id, operation_type, amount_rub, amount_kopecks, balance_before_rub, balance_before_kopecks, balance_after_rub, balance_after_kopecks, operator_id, reason_text)
-				 VALUES ($1, $2, $3, $4, 'income', 4500, 450000, 0, 0, 4500, 450000, $5, 'Оплата счёта')`,
+				`INSERT INTO cash_operations (id, organization_id, cash_box_id, shift_id, operation_type, amount_kopecks, balance_before_kopecks, balance_after_kopecks, operator_id, reason_text)
+				 VALUES ($1, $2, $3, $4, 'income', 450000, 0, 450000, $5, 'Оплата счёта')`,
 				[cashOpId, orgId, cashBoxId, shiftId, userId],
 			);
 
@@ -424,7 +424,7 @@ describe("Backup Schema Parity (195+ tables), DENTETB2 Streaming & Streaming Par
 			// Проверяем, что данные в БД НЕ удалены и НЕ частично перезаписаны после ROLLBACK!
 			await restoreClient.query("BEGIN");
 			await restoreClient.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('app.dente_dr_restore', 'on', true)",
 				[orgId],
 			);
 			const intactCheck = await restoreClient.query<{ cnt: string }>(
@@ -451,7 +451,7 @@ describe("Backup Schema Parity (195+ tables), DENTETB2 Streaming & Streaming Par
 			const dag = buildSchemaBackupDag();
 			await restoreClient.query("BEGIN");
 			await restoreClient.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('app.dente_dr_restore', 'on', true)",
 				[orgId],
 			);
 			for (const meta of dag.orderedTables) {
@@ -494,7 +494,7 @@ describe("Backup Schema Parity (195+ tables), DENTETB2 Streaming & Streaming Par
 			// Сверяем восстановленные данные 1:1
 			await restoreClient.query("BEGIN");
 			await restoreClient.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('app.dente_dr_restore', 'on', true)",
 				[orgId],
 			);
 			const orgCheck = await restoreClient.query<{ login_id: string; password_hash: string }>(
@@ -581,7 +581,7 @@ describe("Backup Schema Parity (195+ tables), DENTETB2 Streaming & Streaming Par
 			});
 			await restoreClient.query("BEGIN");
 			await restoreClient.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('app.dente_dr_restore', 'on', true)",
 				[orgId],
 			);
 			const sanitizedUser = await restoreClient.query<{
@@ -601,7 +601,7 @@ describe("Backup Schema Parity (195+ tables), DENTETB2 Streaming & Streaming Par
 			const activeSessionId = crypto.randomUUID();
 			await restoreClient.query("BEGIN");
 			await restoreClient.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('app.dente_dr_restore', 'on', true)",
 				[orgId],
 			);
 			await restoreClient.query(

@@ -1,4 +1,4 @@
-import { kopecksToRubles, resolveInvoiceTotalAmountRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalReadContext } from "../../../accessGuard.js";
@@ -27,8 +27,6 @@ export async function handlePendingInvoices(
 				organizationId: patientInvoices.organizationId,
 				patientId: patientInvoices.patientId,
 				visitId: patientInvoices.visitId,
-				totalAmountRub: patientInvoices.totalAmountRub,
-				totalRub: patientInvoices.totalRub,
 				totalPriceKopecks: patientInvoices.totalPriceKopecks,
 				status: patientInvoices.status,
 				issuedAt: patientInvoices.issuedAt,
@@ -61,7 +59,6 @@ export async function handlePendingInvoices(
 							documentId: payments.documentId,
 							visitId: payments.visitId,
 							amountKopecks: payments.amountKopecks,
-							amountRub: payments.amountRub,
 						})
 						.from(payments)
 						.where(
@@ -82,24 +79,12 @@ export async function handlePendingInvoices(
 	});
 
 	const pendingInvoices = invoiceRows.map((inv) => {
-		const totalAmountKopecks =
-			inv.totalPriceKopecks !== null && inv.totalPriceKopecks !== undefined && inv.totalPriceKopecks > 0n
-				? Number(inv.totalPriceKopecks)
-				: rublesToKopecks(
-						resolveInvoiceTotalAmountRub({
-							totalAmountRub: inv.totalAmountRub,
-							totalRub: inv.totalRub,
-						}),
-					);
+		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
 		const matchingPayments = paidRows.filter(
 			(p) => p.documentId === inv.id || (inv.visitId !== null && p.visitId === inv.visitId),
 		);
 		const paidAmountKopecks = matchingPayments.reduce((sum, p) => {
-			const rowKopecks =
-				p.amountKopecks !== null && p.amountKopecks !== undefined && p.amountKopecks > 0n
-					? Number(p.amountKopecks)
-					: rublesToKopecks(Number(p.amountRub ?? 0));
-			return sum + rowKopecks;
+			return sum + Number(p.amountKopecks ?? 0);
 		}, 0);
 		const remainingAmountKopecks = Math.max(0, totalAmountKopecks - paidAmountKopecks);
 		const year = inv.createdAt

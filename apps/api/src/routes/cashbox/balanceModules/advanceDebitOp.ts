@@ -20,6 +20,7 @@ import {
 import { FamilyWalletError } from "../../../services/familyWallet/familyWalletTypes.js";
 import { verifyFamilySpendAuthorization } from "../../../services/familyWallet/modules/familySpendAuthorization.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { getDetailedPatientBalance } from "./balanceQueryService.js";
 import { type DebitAdvanceParams, PatientBalanceError } from "./types.js";
@@ -165,13 +166,13 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		let debitAcc = canDebitPersonal;
 		for (const row of advanceRows) {
 			if (debitAcc <= 0) break;
-			const rowKop = Number(row.depositAmountKopecks ?? 0n);
+			const rowKop = Number(row.depositAmountKopecks ?? 0);
 			if (rowKop <= debitAcc) {
 				await tx
 					.update(advanceDepositTaggings)
 					.set({
 						allocationStatus: "spent",
-						depositAmountKopecks: 0n,
+						depositAmountKopecks: 0,
 					})
 					.where(
 						and(
@@ -185,7 +186,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 				await tx
 					.update(advanceDepositTaggings)
 					.set({
-						depositAmountKopecks: BigInt(remainingRowKop),
+						depositAmountKopecks: remainingRowKop,
 					})
 					.where(
 						and(
@@ -256,7 +257,14 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 			(family.balanceKopecks !== 0 || Number(family.balance || 0) === 0)
 				? Number(family.balanceKopecks)
 				: parseKopecks(family.balance || "0.00");
-		const newFamilyBalKop = Math.max(0, currentFamilyBalKop - familyDebitedKop);
+		const newFamilyBalKop = currentFamilyBalKop - familyDebitedKop;
+		if (newFamilyBalKop < 0) {
+			throw new PatientBalanceError(
+				"InsufficientFamilyBalance",
+				`Недостаточно средств на семейном кошельке (доступно ${kopecksToRubles(currentFamilyBalKop)} ₽, требуется ${kopecksToRubles(familyDebitedKop)} ₽).`,
+				402,
+			);
+		}
 		await tx
 			.update(familyGroups)
 			.set({
@@ -281,6 +289,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 				: "personal_advance";
 	const totalAmountRub = kopecksToRubles(amountKopecks);
 	const now = new Date();
+	await assertAccountingPeriodOpen(tx, organizationId, now);
 	const defaultNote =
 		debitSource === "family_wallet"
 			? "Зачет средств семейного депозита"
@@ -296,8 +305,8 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 			patientId,
 			visitId: visitId ?? null,
 			documentId: invoiceId ?? null,
-			amountRub: totalAmountRub,
-			amountKopecks: BigInt(amountKopecks),
+			invoiceId: invoiceId ?? null,
+			amountKopecks,
 			method: debitMethod,
 			status: "paid",
 			clientMutationId: idempotencyKey,

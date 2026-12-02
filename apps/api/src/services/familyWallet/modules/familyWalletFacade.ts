@@ -1,6 +1,6 @@
 import { kopecksToRub, parseKopecks } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { familyGroups, payments } from "../../../db/schema.js";
 import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
 import type { FnsClinicInfo, FnsTaxPayload } from "@dental/shared";
@@ -17,6 +17,18 @@ import {
 } from "../familyWalletTypes.js";
 import { verifyServicePriceIntegrity } from "./familyPriceGuard.js";
 import { processFamilyRefund } from "./familyRefundOperation.js";
+
+function readStringField(obj: unknown, key: string): string | undefined {
+	if (!obj || typeof obj !== "object") return undefined;
+	const value = Reflect.get(obj, key);
+	return typeof value === "string" ? value : undefined;
+}
+
+function readNumberField(obj: unknown, key: string): number | undefined {
+	if (!obj || typeof obj !== "object") return undefined;
+	const value = Reflect.get(obj, key);
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
 
 export class FamilyWalletService {
 	public async topup(params: FamilyTopupParams): Promise<FamilyTopupResult> {
@@ -51,8 +63,11 @@ export class FamilyWalletService {
 		}
 
 		const data = outcome.body.data;
-		const paymentId = data.id as string;
-		const [payment] = await withTenantCtx(params.organizationId, async (tx) =>
+		const paymentId = readStringField(data, "id");
+		if (!paymentId) {
+			throw new FamilyWalletError("Платеж пополнения не вернул идентификатор", 500, "PAYMENT_ID_MISSING");
+		}
+		const [payment] = await withTenantReadCtx(params.organizationId, async (tx) =>
 			tx.select().from(payments).where(and(eq(payments.id, paymentId), eq(payments.organizationId, params.organizationId))).limit(1),
 		);
 
@@ -60,9 +75,9 @@ export class FamilyWalletService {
 			throw new FamilyWalletError("Платёж пополнения не найден в базе данных", 500, "PAYMENT_NOT_FOUND");
 		}
 
-		const prevBalKop = (data.previousFamilyBalanceKopecks as number | undefined) ?? 0;
-		const newBalKop = (data.newFamilyBalanceKopecks as number | undefined) ?? 0;
-		const creditedKop = (data.amountKopecks as number | undefined) ?? (params.amountKopecks !== undefined ? Number(params.amountKopecks) : parseKopecks(params.amountRub));
+		const prevBalKop = readNumberField(data, "previousFamilyBalanceKopecks") ?? 0;
+		const newBalKop = readNumberField(data, "newFamilyBalanceKopecks") ?? 0;
+		const creditedKop = readNumberField(data, "amountKopecks") ?? (params.amountKopecks !== undefined ? Number(params.amountKopecks) : parseKopecks(params.amountRub));
 
 		return {
 			success: true,
@@ -88,11 +103,11 @@ export class FamilyWalletService {
 		const debitKop = params.amountKopecks !== undefined ? Number(params.amountKopecks) : parseKopecks(params.amountRub);
 		if (debitKop <= 0) throw new FamilyWalletError("Сумма списания должна быть больше 0 ₽", 400, "INVALID_AMOUNT");
 
-		await withTenantCtx(params.organizationId, async (tx) => {
+		await withTenantReadCtx(params.organizationId, async (tx) => {
 			await verifyServicePriceIntegrity({ tx, organizationId: params.organizationId, debitParams: params, debitKopecks: debitKop });
 		});
 
-		const [familyBefore] = await withTenantCtx(params.organizationId, async (tx) =>
+		const [familyBefore] = await withTenantReadCtx(params.organizationId, async (tx) =>
 			tx.select({ balance: familyGroups.balance, balanceKopecks: familyGroups.balanceKopecks }).from(familyGroups).where(and(eq(familyGroups.id, params.familyGroupId), eq(familyGroups.organizationId, params.organizationId))).limit(1),
 		);
 		const prevBalKop = familyBefore ? (familyBefore.balanceKopecks != null ? Number(familyBefore.balanceKopecks) : parseKopecks(familyBefore.balance ?? 0)) : 0;
@@ -123,8 +138,11 @@ export class FamilyWalletService {
 		}
 
 		const data = outcome.body.data;
-		const paymentId = data.id as string;
-		const [payment] = await withTenantCtx(params.organizationId, async (tx) =>
+		const paymentId = readStringField(data, "id");
+		if (!paymentId) {
+			throw new FamilyWalletError("Запись платежа не вернула идентификатор", 500, "PAYMENT_ID_MISSING");
+		}
+		const [payment] = await withTenantReadCtx(params.organizationId, async (tx) =>
 			tx.select().from(payments).where(and(eq(payments.id, paymentId), eq(payments.organizationId, params.organizationId))).limit(1),
 		);
 
@@ -132,7 +150,7 @@ export class FamilyWalletService {
 			throw new FamilyWalletError("Запись платежа не найдена в базе данных", 500, "PAYMENT_NOT_FOUND");
 		}
 
-		const [familyAfter] = await withTenantCtx(params.organizationId, async (tx) =>
+		const [familyAfter] = await withTenantReadCtx(params.organizationId, async (tx) =>
 			tx.select({ balance: familyGroups.balance, balanceKopecks: familyGroups.balanceKopecks }).from(familyGroups).where(and(eq(familyGroups.id, params.familyGroupId), eq(familyGroups.organizationId, params.organizationId))).limit(1),
 		);
 		const newBalKop = familyAfter ? (familyAfter.balanceKopecks != null ? Number(familyAfter.balanceKopecks) : parseKopecks(familyAfter.balance ?? 0)) : Math.max(0, prevBalKop - debitKop);

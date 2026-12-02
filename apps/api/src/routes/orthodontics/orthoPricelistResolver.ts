@@ -15,31 +15,29 @@ export interface ResolvedOrthoServicePrice {
 }
 
 function resolveServicePriceKopecks(
-	found: { priceKopecks?: bigint | null; priceRub?: string | number | null; basePriceRub?: string | number | null },
+	found: { priceKopecks?: bigint | number | null },
 	fallbackPriceRub: number,
 ): bigint {
-	const legacyRub = Number(found.priceRub ?? found.basePriceRub ?? fallbackPriceRub);
-	const legacyKopecks = BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : fallbackPriceRub));
-	if (typeof found.priceKopecks === "bigint" && (found.priceKopecks > 0n || legacyKopecks === 0n)) {
-		return found.priceKopecks;
+	const kop = Number(found.priceKopecks ?? 0);
+	if (Number.isFinite(kop) && kop > 0) {
+		return BigInt(Math.round(kop));
 	}
-	return legacyKopecks;
+	return BigInt(rublesToKopecks(fallbackPriceRub));
 }
 
 function resolveInventoryCostKopecks(found: {
-	unitCostKopecks?: bigint | null;
-	pricePerUnitKopecks?: bigint | null;
-	unitCostRub?: string | number | null;
+	unitCostKopecks?: bigint | number | null;
+	pricePerUnitKopecks?: bigint | number | null;
 }): bigint {
-	const legacyRub = Number(found.unitCostRub ?? 0);
-	const legacyKopecks = BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
-	if (typeof found.unitCostKopecks === "bigint" && (found.unitCostKopecks > 0n || legacyKopecks === 0n)) {
-		return found.unitCostKopecks;
+	const unitKop = Number(found.unitCostKopecks ?? 0);
+	if (Number.isFinite(unitKop) && unitKop > 0) {
+		return BigInt(Math.round(unitKop));
 	}
-	if (typeof found.pricePerUnitKopecks === "bigint" && (found.pricePerUnitKopecks > 0n || legacyKopecks === 0n)) {
-		return found.pricePerUnitKopecks;
+	const priceKop = Number(found.pricePerUnitKopecks ?? 0);
+	if (Number.isFinite(priceKop) && priceKop > 0) {
+		return BigInt(Math.round(priceKop));
 	}
-	return legacyKopecks;
+	return 0n;
 }
 
 /**
@@ -80,8 +78,6 @@ export async function resolveOrthoServicePrice(params: {
 					order804nCode: serviceCatalogItems.order804nCode,
 					title: serviceCatalogItems.title,
 					priceKopecks: serviceCatalogItems.priceKopecks,
-					priceRub: serviceCatalogItems.priceRub,
-					basePriceRub: serviceCatalogItems.basePriceRub,
 					isActive: serviceCatalogItems.isActive,
 				})
 				.from(serviceCatalogItems)
@@ -179,7 +175,6 @@ export async function resolveOrthoMaterialCost(params: {
 					id: inventoryItems.id,
 					unitCostKopecks: inventoryItems.unitCostKopecks,
 					pricePerUnitKopecks: inventoryItems.pricePerUnitKopecks,
-					unitCostRub: inventoryItems.unitCostRub,
 				})
 				.from(inventoryItems)
 				.where(

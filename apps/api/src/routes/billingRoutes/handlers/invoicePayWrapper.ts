@@ -76,8 +76,6 @@ export async function invoicePayHandler(
 				.select({
 					id: patientInvoices.id,
 					totalPriceKopecks: patientInvoices.totalPriceKopecks,
-					totalAmountRub: patientInvoices.totalAmountRub,
-					totalRub: patientInvoices.totalRub,
 					visitId: patientInvoices.visitId,
 					patientId: patientInvoices.patientId,
 				})
@@ -91,10 +89,7 @@ export async function invoicePayHandler(
 				.limit(1);
 			if (!invRow) return null;
 
-			const totalKop =
-				invRow.totalPriceKopecks !== null && invRow.totalPriceKopecks > 0n
-					? Number(invRow.totalPriceKopecks)
-					: rublesToKopecks(Number(invRow.totalAmountRub ?? invRow.totalRub ?? 0));
+			const totalKop = Number(invRow.totalPriceKopecks ?? 0);
 
 			let useLegacyVisitFallback = false;
 			if (invRow.visitId) {
@@ -136,7 +131,6 @@ export async function invoicePayHandler(
 			const paidRows = await tx
 				.select({
 					amountKopecks: payments.amountKopecks,
-					amountRub: payments.amountRub,
 					status: payments.status,
 				})
 				.from(payments)
@@ -152,21 +146,14 @@ export async function invoicePayHandler(
 			const grossPaidKop = sumKopecks(
 				paidRows
 					.filter((p) => p.status === "paid")
-					.map((p) =>
-						p.amountKopecks !== null && p.amountKopecks !== undefined && p.amountKopecks > 0n
-							? Number(p.amountKopecks)
-							: rublesToKopecks(Number(p.amountRub ?? 0)),
-					),
+					.map((p) => Number(p.amountKopecks ?? 0)),
 			);
 			const negRefundKop = sumKopecks(
 				paidRows
 					.filter((p) => p.status === "refunded")
 					.map((p) => {
-						if (p.amountKopecks != null && p.amountKopecks < 0n) {
-							return Math.abs(Number(p.amountKopecks));
-						}
-						const rubNum = Number(p.amountRub ?? 0);
-						return p.amountKopecks == null && rubNum < 0 ? Math.abs(rublesToKopecks(rubNum)) : 0;
+						const kop = Number(p.amountKopecks ?? 0);
+						return kop < 0 ? Math.abs(kop) : 0;
 					}),
 			);
 			const netPaidKop = Math.max(0, grossPaidKop - negRefundKop);

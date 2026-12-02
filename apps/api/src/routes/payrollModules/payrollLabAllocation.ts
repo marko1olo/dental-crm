@@ -38,11 +38,11 @@ export interface PayrollTreatmentRow {
 	id: string;
 	visitId: string | null;
 	toothCode: string | null;
-	priceRub: string | number | null;
+	priceRub?: string | number | null | undefined;
 	priceKopecks: number | bigint | null;
-	unitPriceRub: string | number | null;
+	unitPriceRub?: string | number | null | undefined;
 	unitPriceKopecks: number | bigint | null;
-	discountRub: string | number | null;
+	discountRub?: string | number | null | undefined;
 	discountKopecks: number | bigint | null;
 	quantity: string | number | null;
 	title: string | null;

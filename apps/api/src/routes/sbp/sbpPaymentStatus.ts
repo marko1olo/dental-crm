@@ -79,9 +79,7 @@ export async function getSbpPaymentStatus(
 			found: true,
 			status: payment.status,
 			amountRub:
-				paymentAmountKopecks !== null && paymentAmountKopecks > 0
-					? kopecksToRubles(paymentAmountKopecks)
-					: Number(payment.amountRub),
+				paymentAmountKopecks !== null ? kopecksToRubles(paymentAmountKopecks) : 0,
 			amountKopecks: paymentAmountKopecks,
 			paidAt: payment.paidAt,
 			paymentId: payment.id,

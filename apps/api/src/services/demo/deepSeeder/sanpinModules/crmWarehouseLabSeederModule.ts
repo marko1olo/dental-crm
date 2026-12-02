@@ -314,7 +314,8 @@ export async function seedWarehouseAndInventory(
 				stockQuantity: itemData.stockQuantity,
 				minQty: itemData.minQty,
 				pricePerUnit: itemData.pricePerUnit,
-				unitCostRub: itemData.unitCostRub,
+				unitCostKopecks: Math.round(Number(itemData.unitCostRub) * 100),
+				pricePerUnitKopecks: Math.round(Number(itemData.pricePerUnit) * 100),
 				lotNumber: itemData.lotNumber,
 				expirationDate: itemData.expirationDate,
 			})

@@ -203,7 +203,8 @@ export async function getClinicFiscalSettingsFromDb(
 				kkmSerialNumber: b.kkmSerialNumber ?? null,
 				kkmActive: Boolean(b.kkmActive),
 				branchId: b.branchId ?? null,
-				balanceRub: Number(b.balanceRub ?? 0),
+				balanceKopecks: Number(b.balanceKopecks ?? 0),
+				balanceRub: Number(b.balanceKopecks ?? 0) / 100,
 			})),
 			updatedAt: org.updatedAt.toISOString(),
 		};

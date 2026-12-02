@@ -104,9 +104,8 @@ export async function findOrCreateStornoTargetItem(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "0",
-				unitCostRub: "0",
-				unitCostKopecks: 0n,
-				pricePerUnitKopecks: 0n,
+				unitCostKopecks: 0,
+				pricePerUnitKopecks: 0,
 			})
 			.returning();
 		targetItem = created;
@@ -172,14 +171,14 @@ export async function restoreStockAndBatchesForMaterial(
 
 	const itemUnitCostKopecks = resolveCostKopecks(
 		targetItem.unitCostKopecks,
-		targetItem.unitCostRub,
+		undefined,
 		targetItem.pricePerUnitKopecks,
 		targetItem.pricePerUnit,
 	);
 	const resolvedUnitCostRub =
 		itemUnitCostKopecks > 0n
 			? kopecksToNumericString(toExactKopecks(itemUnitCostKopecks))
-			: targetItem.unitCostRub ?? targetItem.pricePerUnit ?? "0";
+			: targetItem.pricePerUnit ?? "0";
 
 	let remainingToRestore = Number(m.quantity);
 	const restoredBatchAllocations: PreferredBatchAllocation[] = [];
@@ -304,8 +303,7 @@ export async function restoreStockAndBatchesForMaterial(
 			visitId: safeVisitId ?? null,
 			quantityChanged: String(alloc.qty),
 			qty: String(alloc.qty),
-			unitCostRub: resolvedUnitCostRub,
-			unitCostKopecks: itemUnitCostKopecks,
+			unitCostKopecks: Number(itemUnitCostKopecks),
 			transactionType: "storno",
 			isOverdraft: false,
 			metadata: idempotencyKey ? { stornoIdempotencyKey: idempotencyKey } : null,

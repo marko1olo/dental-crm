@@ -207,7 +207,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "pending",
 			});
 		});
@@ -248,7 +248,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 				),
 		);
 		assert.equal(pRows.length, 1);
-		assert.equal(pRows[0]?.amountRub, 2500);
+		assert.equal(Number(pRows[0]?.amountKopecks), 250000);
 		assert.equal(pRows[0]?.method, "card");
 		assert.equal(pRows[0]?.status, "paid");
 	});
@@ -320,7 +320,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 				visitId: VISIT_ID,
 				documentId: DOC_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "pending",
 			});
 		});
@@ -359,7 +359,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.ok(pRow);
 		assert.equal(pRow.visitId, VISIT_ID);
 		assert.equal(pRow.documentId, DOC_ID);
-		assert.equal(pRow.amountRub, 1500);
+		assert.equal(Number(pRow.amountKopecks), 150000);
 
 		// Assert generatedDocument is atomically issued
 		const [doc] = await withFixtureTenant(ORG_ID, async () =>

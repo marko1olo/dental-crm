@@ -91,7 +91,7 @@ export async function processDepositAndFamilyStage(
 				organizationId: orgId,
 				patientId: resolvedPatientId,
 				patientName: patientRow?.fullName || patientName,
-				depositAmountKopecks: BigInt(totalKopecks),
+				depositAmountKopecks: Number(totalKopecks),
 				taggedTargetType: "patient_deposit",
 				taggedTargetName: body.note?.trim() || "Внесение авансового депозита",
 				allocationStatus: "unallocated",
@@ -148,7 +148,7 @@ export async function processDepositAndFamilyStage(
 
 		let preloadAdvanceTotalKop = 0n;
 		for (const adv of preloadAdvanceRows) {
-			preloadAdvanceTotalKop += adv.depositAmountKopecks ?? 0n;
+			preloadAdvanceTotalKop += BigInt(adv.depositAmountKopecks ?? 0);
 		}
 
 		let targetFamilyGroupId: string | null = null;
@@ -334,10 +334,8 @@ export async function processDepositAndFamilyStage(
 						patientId: treatmentItems.patientId,
 						status: treatmentItems.status,
 						unitPriceKopecks: treatmentItems.unitPriceKopecks,
-						unitPriceRub: treatmentItems.unitPriceRub,
 						quantity: treatmentItems.quantity,
 						discountKopecks: treatmentItems.discountKopecks,
-						discountRub: treatmentItems.discountRub,
 					})
 					.from(treatmentItems)
 					.where(
@@ -351,7 +349,6 @@ export async function processDepositAndFamilyStage(
 						patientId: payments.patientId,
 						status: payments.status,
 						method: payments.method,
-						amountRub: payments.amountRub,
 						amountKopecks: payments.amountKopecks,
 						fiscalReceipt: payments.fiscalReceipt,
 					})
@@ -370,21 +367,12 @@ export async function processDepositAndFamilyStage(
 					patientId: item.patientId,
 					status: item.status,
 					quantity: item.quantity,
-					unitPriceRub:
-						item.unitPriceKopecks !== 0n
-							? kopecksToRubles(Number(item.unitPriceKopecks))
-							: item.unitPriceRub,
-					discountRub:
-						item.discountKopecks !== 0n
-							? kopecksToRubles(Number(item.discountKopecks))
-							: item.discountRub,
+					unitPriceRub: kopecksToRubles(Number(item.unitPriceKopecks ?? 0)),
+					discountRub: kopecksToRubles(Number(item.discountKopecks ?? 0)),
 				})),
 				patientPayments.map((p) => ({
 					...p,
-					amountRub:
-						p.amountKopecks !== 0n
-							? kopecksToRubles(Number(p.amountKopecks))
-							: p.amountRub,
+					amountRub: kopecksToRubles(Number(p.amountKopecks ?? 0)),
 				})),
 				{ organizationId: orgId },
 			);
@@ -413,14 +401,14 @@ export async function processDepositAndFamilyStage(
 			let remainingToDeductKop = requiredDepositKopecks;
 			for (const adv of advanceRows) {
 				if (remainingToDeductKop <= 0n) break;
-				const advKop = adv.depositAmountKopecks ?? 0n;
+				const advKop = BigInt(adv.depositAmountKopecks ?? 0);
 				if (advKop <= remainingToDeductKop) {
 					remainingToDeductKop -= advKop;
 					await tx
 						.update(advanceDepositTaggings)
 						.set({
 							allocationStatus: "spent",
-							depositAmountKopecks: 0n,
+							depositAmountKopecks: 0,
 						})
 						.where(
 							and(
@@ -434,7 +422,7 @@ export async function processDepositAndFamilyStage(
 					await tx
 						.update(advanceDepositTaggings)
 						.set({
-							depositAmountKopecks: BigInt(nextAdvKop),
+							depositAmountKopecks: Number(nextAdvKop),
 						})
 						.where(
 							and(
@@ -451,7 +439,7 @@ export async function processDepositAndFamilyStage(
 					organizationId: orgId,
 					patientId: resolvedPatientId,
 					patientName: patientRow?.fullName || "Пациент клиники",
-					depositAmountKopecks: remainingToDeductKop,
+					depositAmountKopecks: Number(remainingToDeductKop),
 					taggedTargetType: "treatment_plan",
 					taggedTargetName: `Зачёт аванса по леджеру (счёт ${body.invoiceId || "б/н"})`,
 					allocationStatus: "spent",

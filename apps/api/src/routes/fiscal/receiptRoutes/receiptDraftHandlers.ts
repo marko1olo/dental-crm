@@ -83,7 +83,7 @@ export async function verifyAndEnforceCatalogPrices(
 			};
 		}
 
-		const catalogUnitPriceKop = parseKopecks(catalogItem.priceRub);
+		const catalogUnitPriceKop = Number(catalogItem.priceKopecks ?? 0);
 		let discountKop = 0;
 		if (item.discountKopecks !== undefined && item.discountKopecks !== null) {
 			discountKop = item.discountKopecks;

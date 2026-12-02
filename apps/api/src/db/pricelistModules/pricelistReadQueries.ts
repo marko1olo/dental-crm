@@ -109,7 +109,7 @@ export function projectServiceCatalogRows(
 	for (const row of rows) {
 		const resolvedBasePriceKopecks = resolvePrimaryKopecks(
 			row.basePriceKopecks ?? row.priceKopecks,
-			row.basePriceRub ?? row.priceRub,
+			null,
 		);
 		if (resolvedBasePriceKopecks === null) {
 			rejected.push({
@@ -122,12 +122,12 @@ export function projectServiceCatalogRows(
 		}
 		const basePriceRub = kopecksToRubles(resolvedBasePriceKopecks);
 		const resolvedPriceKopecks =
-			resolvePrimaryKopecks(row.priceKopecks, row.priceRub) ??
+			resolvePrimaryKopecks(row.priceKopecks, null) ??
 			resolvedBasePriceKopecks;
 		const resolvedMaterialsCostKopecks =
-			resolvePrimaryKopecks(row.materialsCostKopecks, row.materialsCostRub) ?? 0;
+			resolvePrimaryKopecks(row.materialsCostKopecks, null) ?? 0;
 		const resolvedLabCostKopecks =
-			resolvePrimaryKopecks(row.labCostKopecks, row.labCostRub) ?? 0;
+			resolvePrimaryKopecks(row.labCostKopecks, null) ?? 0;
 		const durationMinutes = readDurationMinutes(row.durationMinutes);
 		if (durationMinutes === null) {
 			rejected.push({

@@ -92,7 +92,7 @@ async function handleStockAdjustment(
 				getDefaultExpirationDate();
 			const itemCostKop = resolveCostKopecks(
 				item.unitCostKopecks,
-				item.unitCostRub,
+				undefined,
 				item.pricePerUnitKopecks,
 				item.pricePerUnit,
 			);
@@ -337,7 +337,7 @@ async function handleBatchStockAdjustment(
 		if (adj.adjustment > 0) {
 			const itemCostKop = resolveCostKopecks(
 				item.unitCostKopecks,
-				item.unitCostRub,
+				undefined,
 				item.pricePerUnitKopecks,
 				item.pricePerUnit,
 			);

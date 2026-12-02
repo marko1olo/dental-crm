@@ -151,8 +151,8 @@ export async function receivables(
 		);
 		const limit = Math.max(1, Math.min(1000, options.limit ?? 200));
 
-		const unitKopSql = sql`case when ${treatmentItems.unitPriceKopecks} is not null and ${treatmentItems.unitPriceKopecks} <> 0 then ${treatmentItems.unitPriceKopecks}::bigint else round(coalesce(${treatmentItems.unitPriceRub}, 0)::numeric * 100)::bigint end`;
-		const discountKopSql = sql`case when ${treatmentItems.discountKopecks} is not null and ${treatmentItems.discountKopecks} <> 0 then ${treatmentItems.discountKopecks}::bigint else round(coalesce(${treatmentItems.discountRub}, 0)::numeric * 100)::bigint end`;
+		const unitKopSql = sql`coalesce(${treatmentItems.unitPriceKopecks}, 0)::bigint`;
+		const discountKopSql = sql`coalesce(${treatmentItems.discountKopecks}, 0)::bigint`;
 		const itemNetKopSql = sql`greatest(0::bigint, round((${unitKopSql})::numeric * coalesce(${treatmentItems.quantity}, 0)::numeric)::bigint - (${discountKopSql}))`;
 
 		const plannedRows = await tx
@@ -186,7 +186,7 @@ export async function receivables(
 			});
 		}
 
-		const rawPaymentKopSql = sql`case when ${payments.amountKopecks} is not null and ${payments.amountKopecks} <> 0 then ${payments.amountKopecks}::bigint else round(coalesce(${payments.amountRub}, 0)::numeric * 100)::bigint end`;
+		const rawPaymentKopSql = sql`coalesce(${payments.amountKopecks}, 0)::bigint`;
 		const explicitRefundMetaSql = sql`(
 			lower(coalesce(${payments.fiscalReceipt}->>'operationType', '')) in ('refund', 'income_return', 'advance_refund', 'return', 'refund_correction')
 			or lower(coalesce(${payments.fiscalReceipt}->>'type', '')) in ('refund', 'income_return', 'advance_refund', 'return', 'refund_correction')

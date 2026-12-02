@@ -12,10 +12,15 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { kopecksToRub, rublesToKopecks } from "@dental/shared";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+	type StreamRouteContext,
+} from "../../../core/routeFactories.js";
+import type { TenantDb } from "../../../db/rls.js";
 import { cashBoxes, cashBoxShifts } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
@@ -32,16 +37,120 @@ function resolveSafeKopecks(
 	return kop !== 0 || rub === 0 ? kop : rublesToKopecks(rub);
 }
 
+async function readXReportDbSnapshot(tx: TenantDb, orgId: string) {
+	const boxes = await tx
+		.select()
+		.from(cashBoxes)
+		.where(eq(cashBoxes.organizationId, orgId))
+		.orderBy(cashBoxes.displayOrder);
+
+	const openShifts = await tx
+		.select()
+		.from(cashBoxShifts)
+		.where(
+			and(
+				eq(cashBoxShifts.organizationId, orgId),
+				eq(cashBoxShifts.status, "open"),
+			),
+		);
+
+	let totalCashKop = 0;
+	let totalIncomeKop = 0;
+	let totalExpenseKop = 0;
+
+	for (const b of boxes) {
+		if (b.type === "main") {
+			totalCashKop += Number(b.balanceKopecks ?? 0);
+		}
+	}
+
+	for (const s of openShifts) {
+		totalIncomeKop += Number(s.incomeTotalKopecks ?? 0);
+		totalExpenseKop += Number(s.expenseTotalKopecks ?? 0);
+	}
+
+	return {
+		boxesCount: boxes.length,
+		openShiftsCount: openShifts.length,
+		firstShiftNumber: openShifts[0]?.shiftNumber ?? 1,
+		openedAt: openShifts[0]?.openedAt,
+		totalCashKop,
+		totalIncomeKop,
+		totalExpenseKop,
+	};
+}
+
+async function buildShiftReconciliationPayload(tx: TenantDb, orgId: string) {
+	const openShifts = await tx
+		.select()
+		.from(cashBoxShifts)
+		.where(
+			and(
+				eq(cashBoxShifts.organizationId, orgId),
+				eq(cashBoxShifts.status, "open"),
+			),
+		);
+
+	const mainBox = await tx
+		.select()
+		.from(cashBoxes)
+		.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main")))
+		.limit(1)
+		.then((rows) => rows[0]);
+
+	const primaryShift = openShifts.find((s) => s.cashBoxId === mainBox?.id) || openShifts[0];
+
+	if (!primaryShift) {
+		return {
+			success: true,
+			hasOpenShift: false,
+			message: "В клинике нет открытых кассовых смен.",
+		};
+	}
+
+	const now = new Date();
+	const totals = await calculateShiftTenderTotals(tx, orgId, primaryShift, mainBox, now);
+
+	return {
+		success: true,
+		hasOpenShift: true,
+		shiftId: primaryShift.id,
+		shiftNumber: primaryShift.shiftNumber,
+		openedAt: primaryShift.openedAt,
+		cashierId: primaryShift.openedByUserId,
+		startingBalanceRub: kopecksToRub(Number(primaryShift.startBalanceKopecks ?? 0)),
+		startingBalanceKopecks: Number(primaryShift.startBalanceKopecks ?? 0),
+		expectedCashInDrawerRub: totals.expectedCashInDrawerRub,
+		incomeCashRub: totals.incomeCashRub,
+		incomeElectronicRub: totals.incomeElectronicRub,
+		incomeSbpRub: totals.incomeSbpRub,
+		advanceOffsetRub: totals.advanceOffsetRub,
+		advanceDepositsRub: totals.advanceDepositsRub,
+		insuranceTotalRub: totals.insuranceTotalRub,
+		returnTotalRub: totals.returnTotalRub,
+		operationalExpenseRub: totals.operationalExpenseRub,
+		netRevenueRub: totals.netRevenueRub,
+		totalIntroductionsRub: totals.totalIntroductionsRub,
+		totalWithdrawalsRub: totals.totalWithdrawalsRub,
+	};
+}
+
 export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 	/**
-	 * 1. POST & GET /api/fiscal/x-report & /api/cash/x-report
+	 * 1. POST & GET /api/fiscal/x-report
 	 * Промежуточный срез смены без гашения (Х-отчет 54-ФЗ).
 	 */
-	const handleXReport = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply, "x-report read");
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
+	const handleXReport = async ({
+		organizationId,
+		runReadTx,
+		runWriteTx,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, undefined>) => {
+		if (!organizationId) {
+			return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+		}
+		const orgId = organizationId;
 		const queryOrBody = (request.method === "POST" ? request.body : request.query) ?? {};
 		const parsed = xReportQueryOrBodySchema.safeParse(queryOrBody);
 		if (!parsed.success) {
@@ -54,50 +163,13 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 
 		const cashierFullName = parsed.data.cashierFullName || "Кассир / Администратор";
 
-		const dbSnapshot = await withTenantCtx(orgId, async (tx) => {
-			await ensureOrganizationCashBoxes(tx, orgId);
-
-			const boxes = await tx
-				.select()
-				.from(cashBoxes)
-				.where(eq(cashBoxes.organizationId, orgId))
-				.orderBy(cashBoxes.displayOrder);
-
-			const openShifts = await tx
-				.select()
-				.from(cashBoxShifts)
-				.where(
-					and(
-						eq(cashBoxShifts.organizationId, orgId),
-						eq(cashBoxShifts.status, "open"),
-					),
-				);
-
-			let totalCashKop = 0;
-			let totalIncomeKop = 0;
-			let totalExpenseKop = 0;
-
-			for (const b of boxes) {
-				if (b.type === "main") {
-					totalCashKop += resolveSafeKopecks(b.balanceKopecks, b.balanceRub);
-				}
-			}
-
-			for (const s of openShifts) {
-				totalIncomeKop += resolveSafeKopecks(s.incomeTotalKopecks, s.incomeTotalRub);
-				totalExpenseKop += resolveSafeKopecks(s.expenseTotalKopecks, s.expenseTotalRub);
-			}
-
-			return {
-				boxesCount: boxes.length,
-				openShiftsCount: openShifts.length,
-				firstShiftNumber: openShifts[0]?.shiftNumber ?? 1,
-				openedAt: openShifts[0]?.openedAt,
-				totalCashKop,
-				totalIncomeKop,
-				totalExpenseKop,
-			};
-		});
+		const dbSnapshot =
+			request.method === "POST"
+				? await runWriteTx(async (tx) => {
+						await ensureOrganizationCashBoxes(tx, orgId);
+						return readXReportDbSnapshot(tx, orgId);
+					})
+				: await runReadTx(async (tx) => readXReportDbSnapshot(tx, orgId));
 
 		const currentShiftNumber = parsed.data.shiftNumber ?? dbSnapshot.firstShiftNumber;
 		const now = new Date();
@@ -115,11 +187,14 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 			}
 		}
 
-		return reply.send({
+		const shiftStatus: "open" | "closed" =
+			dbSnapshot.openShiftsCount > 0 ? "open" : "closed";
+
+		return {
 			success: true,
 			reportType: "x_report" as const,
 			shiftNumber: currentShiftNumber,
-			status: (dbSnapshot.openShiftsCount > 0 ? "open" : "closed") as "open" | "closed",
+			status: shiftStatus,
 			openedAt: dbSnapshot.openedAt ?? now,
 			printedAt: now.toISOString(),
 			cashierFullName,
@@ -132,115 +207,49 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 			openShiftsCount: dbSnapshot.openShiftsCount,
 			boxesCount: dbSnapshot.boxesCount,
 			kktResult,
-		});
+		};
 	};
 
-	const reportRouteOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description:
-				"Shift X-report and reconciliation with organizationId tenant isolation and optional Idempotency-Key",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					organizationid: { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
-			},
-		},
-	};
-	const readRouteOptions = { config: { tenantTxSelfManaged: true } };
-
-	app.post("/api/fiscal/x-report", reportRouteOptions, async (request, reply) => {
-		return handleXReport(request, reply);
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/x-report",
+		permission: "finance.write",
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		handler: handleXReport,
 	});
-	app.get("/api/fiscal/x-report", readRouteOptions, handleXReport);
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/fiscal/x-report",
+		permission: "finance.read",
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		handler: handleXReport,
+	});
 
 	/**
-	 * 2. GET & POST /api/cash/shift-reconciliation
+	 * 2. GET & POST /api/cash/shift-reconciliation & /api/cashbox/shift
 	 * Полный срез сумм по открытой смене перед снятием Z-отчета.
 	 */
-	const handleShiftReconciliation = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"shift reconciliation pre-audit",
-		);
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
-		const reconciliationData = await withTenantCtx(orgId, async (tx) => {
-			await ensureOrganizationCashBoxes(tx, orgId);
-
-			// HTTP GET строго read-only; автозакрытие просроченных смен запускается только на POST или при открытии смены
-			if (request.method !== "GET") {
-				await checkAndAutoCloseExpiredShifts(tx, orgId);
-			}
-
-			const openShifts = await tx
-				.select()
-				.from(cashBoxShifts)
-				.where(
-					and(
-						eq(cashBoxShifts.organizationId, orgId),
-						eq(cashBoxShifts.status, "open"),
-					),
-				);
-
-			const mainBox = await tx
-				.select()
-				.from(cashBoxes)
-				.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main")))
-				.limit(1)
-				.then((rows) => rows[0]);
-
-			const primaryShift = openShifts.find((s) => s.cashBoxId === mainBox?.id) || openShifts[0];
-
-			if (!primaryShift) {
-				return {
-					success: true,
-					hasOpenShift: false,
-					message: "В клинике нет открытых кассовых смен.",
-				};
-			}
-
-			const now = new Date();
-			const totals = await calculateShiftTenderTotals(tx, orgId, primaryShift, mainBox, now);
-
-			return {
-				success: true,
-				hasOpenShift: true,
-				shiftId: primaryShift.id,
-				shiftNumber: primaryShift.shiftNumber,
-				openedAt: primaryShift.openedAt,
-				cashierId: primaryShift.openedByUserId,
-				startingBalanceRub: primaryShift.startBalanceRub,
-				expectedCashInDrawerRub: totals.expectedCashInDrawerRub,
-				incomeCashRub: totals.incomeCashRub,
-				incomeElectronicRub: totals.incomeElectronicRub,
-				incomeSbpRub: totals.incomeSbpRub,
-				advanceOffsetRub: totals.advanceOffsetRub,
-				advanceDepositsRub: totals.advanceDepositsRub,
-				insuranceTotalRub: totals.insuranceTotalRub,
-				returnTotalRub: totals.returnTotalRub,
-				operationalExpenseRub: totals.operationalExpenseRub,
-				netRevenueRub: totals.netRevenueRub,
-				totalIntroductionsRub: totals.totalIntroductionsRub,
-				totalWithdrawalsRub: totals.totalWithdrawalsRub,
-			};
+	for (const path of ["/api/cash/shift-reconciliation", "/api/cashbox/shift"] as const) {
+		defineTenantQuery(app, {
+			method: "GET",
+			path,
+			permission: "finance.read",
+			authOptions: { allowClinicTokenWithoutStaff: true },
+			handler: async ({ tx, organizationId: orgId }) =>
+				buildShiftReconciliationPayload(tx, orgId),
 		});
 
-		return reply.send(reconciliationData);
-	};
-
-	app.get("/api/cash/shift-reconciliation", readRouteOptions, handleShiftReconciliation);
-	app.post("/api/cash/shift-reconciliation", reportRouteOptions, async (request, reply) => {
-		return handleShiftReconciliation(request, reply);
-	});
-	app.get("/api/cashbox/shift", readRouteOptions, handleShiftReconciliation);
-	app.post("/api/cashbox/shift", reportRouteOptions, async (request, reply) => {
-		return handleShiftReconciliation(request, reply);
-	});
+		defineTenantMutation(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: { allowClinicTokenWithoutStaff: true },
+			idempotency: "optional_header",
+			handler: async ({ tx, organizationId: orgId }) => {
+				await ensureOrganizationCashBoxes(tx, orgId);
+				await checkAndAutoCloseExpiredShifts(tx, orgId);
+				return buildShiftReconciliationPayload(tx, orgId);
+			},
+		});
+	}
 }

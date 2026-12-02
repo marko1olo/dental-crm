@@ -47,8 +47,6 @@ async function buildRedeemReplayResponse(
 		const [inv] = await tx
 			.select({
 				totalPriceKopecks: patientInvoices.totalPriceKopecks,
-				totalAmountRub: patientInvoices.totalAmountRub,
-				totalRub: patientInvoices.totalRub,
 			})
 			.from(patientInvoices)
 			.where(
@@ -197,8 +195,8 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 					organizationId: p.orgId,
 					patientId: p.patientId,
 					documentId: p.invoiceId,
-					amountRub: redeemedAmountRubExact,
-					amountKopecks: BigInt(pointsToRedeemKop),
+					invoiceId: p.invoiceId,
+					amountKopecks: pointsToRedeemKop,
 					method: "other",
 					status: "paid",
 					paidAt: new Date(),

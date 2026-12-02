@@ -61,7 +61,7 @@ function normalizeTierKey(rawTier: string | null | undefined): TierKey | null {
 
 export function resolvePlanNetKopecks(plan: {
 	totalPriceKopecks: bigint | number | null;
-	totalPriceRub: string | number | null;
+	totalPriceRub?: string | number | null | undefined;
 	totalPrice: string | number | null;
 	planDiscountKopecks?: bigint | number | null | undefined;
 	planDiscountRub?: string | number | null | undefined;
@@ -196,10 +196,8 @@ export async function loadPublicBudgetTiersSummary(params: {
 					id: treatmentPlans.id,
 					alternativeTier: treatmentPlans.alternativeTier,
 					totalPriceKopecks: treatmentPlans.totalPriceKopecks,
-					totalPriceRub: treatmentPlans.totalPriceRub,
 					totalPrice: treatmentPlans.totalPrice,
 					planDiscountKopecks: treatmentPlans.planDiscountKopecks,
-					planDiscountRub: treatmentPlans.planDiscountRub,
 				})
 				.from(treatmentPlans)
 				.where(

@@ -129,20 +129,16 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 					issueDate: "2026-01-01",
 					validFrom: "2026-01-01",
 					validUntil: "2027-12-31",
-					maxCoverageKopecks: 300000n,
-					maxCoverageRub: 3000,
-					usedAmountKopecks: 0n,
-					usedAmountRub: 0,
+					maxCoverageKopecks: 300000,
+					usedAmountKopecks: 0,
 					status: "active",
 				})
 				.onConflictDoUpdate({
 					target: dmsGuaranteeLetters.id,
 					set: {
-						usedAmountKopecks: 0n,
-						usedAmountRub: 0,
+						usedAmountKopecks: 0,
 						status: "active",
-						maxCoverageKopecks: 300000n,
-						maxCoverageRub: 3000,
+						maxCoverageKopecks: 300000,
 					},
 				});
 		});
@@ -177,7 +173,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 				.limit(1),
 		);
 		assert.ok(payRow, "Payment row must be created");
-		assert.equal(payRow.amountKopecks, 500000n);
+		assert.equal(Number(payRow.amountKopecks), 500000);
 		assert.equal(payRow.status, "paid");
 	});
 
@@ -213,7 +209,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 				.limit(1),
 		);
 		assert.ok(letter);
-		assert.equal(letter.usedAmountKopecks, 300000n);
+		assert.equal(Number(letter.usedAmountKopecks), 300000);
 		assert.equal(letter.status, "exhausted");
 	});
 
@@ -275,7 +271,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 				.where(and(eq(payments.organizationId, ORG_ID), eq(payments.clientMutationId, clientMutationId))),
 		);
 		assert.equal(createdPayments.length, 1, "Must create exactly 1 payment row");
-		assert.equal(createdPayments[0]?.amountKopecks, 150000n);
+		assert.equal(Number(createdPayments[0]?.amountKopecks), 150000);
 
 		const boxesAfter = await withFixtureTenant(ORG_ID, async (tx) =>
 			tx.select().from(cashBoxes).where(eq(cashBoxes.organizationId, ORG_ID)),
@@ -628,9 +624,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 				id: invId,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalAmountRub: 2000,
-				totalRub: 2000,
-				totalPriceKopecks: 200000n,
+				totalPriceKopecks: 200000,
 				status: "issued",
 			});
 		});

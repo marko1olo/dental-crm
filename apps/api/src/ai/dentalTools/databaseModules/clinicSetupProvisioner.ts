@@ -67,7 +67,7 @@ export async function provisionInitialServices(activeDb: DbClient, orgId: string
 	for (const s of STANDARD_INITIAL_SERVICES) {
 		const existing = await activeDb.select().from(serviceCatalogItems).where(and(eq(serviceCatalogItems.organizationId, orgId), eq(serviceCatalogItems.code, s.code))).limit(1);
 		if (existing.length === 0) {
-			await activeDb.insert(serviceCatalogItems).values({ organizationId: orgId, code: s.code, title: s.title, category: s.category, specialty: s.specialty, basePriceRub: s.priceRub, priceRub: s.priceRub, durationMinutes: s.durationMinutes, order804nCode: s.code, taxDeductible: true, isActive: true });
+			await activeDb.insert(serviceCatalogItems).values({ organizationId: orgId, code: s.code, title: s.title, category: s.category, specialty: s.specialty, basePriceKopecks: Math.round(s.priceRub * 100), priceKopecks: Math.round(s.priceRub * 100), durationMinutes: s.durationMinutes, order804nCode: s.code, taxDeductible: true, isActive: true });
 			count++;
 		}
 	}
@@ -79,7 +79,7 @@ export async function provisionKkm(activeDb: DbClient, orgId: string, kkm: Confi
 	if (existingCashbox) {
 		await activeDb.update(cashBoxes).set({ kkmModel: kkm?.model, kkmActive: kkm?.kkmActive, updatedAt: now }).where(eq(cashBoxes.id, existingCashbox.id));
 	} else {
-		await activeDb.insert(cashBoxes).values({ organizationId: orgId, name: "Основная касса ККМ", type: "main", isMain: true, isCashless: false, balanceRub: 0, kkmModel: kkm?.model, kkmSerialNumber: `ATOL-${Date.now().toString().slice(-6)}`, kkmActive: kkm?.kkmActive });
+		await activeDb.insert(cashBoxes).values({ organizationId: orgId, name: "Основная касса ККМ", type: "main", isMain: true, isCashless: false, balanceKopecks: 0, kkmModel: kkm?.model, kkmSerialNumber: `ATOL-${Date.now().toString().slice(-6)}`, kkmActive: kkm?.kkmActive });
 	}
 	return kkm?.model ?? "ATOL 25F / 30F USB";
 }

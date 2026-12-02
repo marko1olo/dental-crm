@@ -53,11 +53,7 @@ export async function completeBudgetSigning({
 	const signedAt = new Date();
 	const signer = (parsedSignData.signerName || budget.patientFirstName || "Пациент").trim();
 
-	const primaryNetKopecks =
-		budget.netTotalKopecks != null &&
-		(Number(budget.netTotalKopecks) !== 0 || Number(budget.netTotalRub || 0) === 0)
-			? Number(budget.netTotalKopecks)
-			: rublesToKopecks(Number(budget.netTotalRub) || 0);
+	const primaryNetKopecks = Number(budget.netTotalKopecks ?? 0);
 	const docData = JSON.stringify({
 		token: budget.token,
 		planId: budget.planId,
@@ -171,14 +167,8 @@ export async function completeBudgetSigning({
 					anchorRawTier === "economy" || anchorRawTier === "premium"
 						? anchorRawTier
 						: "optimum";
-				const baseNetKopecks =
-					budget.netTotalKopecks != null
-						? Number(budget.netTotalKopecks)
-						: rublesToKopecks(Number(budget.netTotalRub) || 0);
-				const baseDiscountKopecks =
-					budget.discountKopecks != null
-						? Number(budget.discountKopecks)
-						: rublesToKopecks(Number(budget.discountRub) || 0);
+				const baseNetKopecks = Number(budget.netTotalKopecks ?? 0);
+				const baseDiscountKopecks = Number(budget.discountKopecks ?? 0);
 
 				let overrideTotalKopecks: number | undefined;
 				let overrideTotalRub: string | number | undefined;
@@ -245,15 +235,13 @@ export async function completeBudgetSigning({
 				const resolvedPlanTotalKopecks =
 					overrideTotalKopecks !== undefined
 						? BigInt(overrideTotalKopecks)
-						: updatedPlan?.totalPriceKopecks != null &&
-								(updatedPlan.totalPriceKopecks !== 0n || Number(updatedPlan.totalPriceRub ?? updatedPlan.totalPrice ?? 0) === 0)
-							? updatedPlan.totalPriceKopecks
+						: updatedPlan?.totalPriceKopecks != null
+							? BigInt(updatedPlan.totalPriceKopecks)
 							: BigInt(baseNetKopecks);
 				const resolvedPlanDiscountKopecks =
-					updatedPlan?.planDiscountKopecks != null &&
-					(updatedPlan.planDiscountKopecks !== 0n || Number(updatedPlan.planDiscountRub ?? 0) === 0)
-						? updatedPlan.planDiscountKopecks
-						: BigInt(rublesToKopecks(Number(updatedPlan?.planDiscountRub ?? 0)));
+					updatedPlan?.planDiscountKopecks != null
+						? BigInt(updatedPlan.planDiscountKopecks)
+						: 0n;
 				await createInvoiceForApprovedPlan(tx, {
 					organizationId: budget.organizationId,
 					patientId: budget.patientId,
@@ -350,9 +338,7 @@ export async function generateBudgetPortalToken(
 						status: treatmentPlans.status,
 						totalPrice: treatmentPlans.totalPrice,
 						totalPriceKopecks: treatmentPlans.totalPriceKopecks,
-						totalPriceRub: treatmentPlans.totalPriceRub,
 						planDiscountKopecks: treatmentPlans.planDiscountKopecks,
-						planDiscountRub: treatmentPlans.planDiscountRub,
 						doctorId: treatmentPlans.doctorId,
 						patientId: treatmentPlans.patientId,
 						organizationId: treatmentPlans.organizationId,
@@ -370,17 +356,14 @@ export async function generateBudgetPortalToken(
 				if (planRow) {
 					const rowTotalKop =
 						planRow.totalPriceKopecks != null &&
-						(Number(planRow.totalPriceKopecks) !== 0 || Number(planRow.totalPriceRub ?? planRow.totalPrice ?? 0) === 0)
+						(Number(planRow.totalPriceKopecks) !== 0 || Number(planRow.totalPrice ?? 0) === 0)
 							? Number(planRow.totalPriceKopecks)
-							: rublesToKopecks(Number(planRow.totalPriceRub ?? planRow.totalPrice ?? 0) || 0);
+							: rublesToKopecks(Number(planRow.totalPrice ?? 0) || 0);
 					if (rowTotalKop > 0) {
 						computedTotal = kopecksToRubles(rowTotalKop);
 					}
 					const rowDiscountKop =
-						planRow.planDiscountKopecks != null &&
-						(Number(planRow.planDiscountKopecks) !== 0 || Number(planRow.planDiscountRub ?? 0) === 0)
-							? Number(planRow.planDiscountKopecks)
-							: rublesToKopecks(Number(planRow.planDiscountRub ?? 0) || 0);
+						planRow.planDiscountKopecks != null ? Number(planRow.planDiscountKopecks) : 0;
 					if (rowDiscountKop > 0) {
 						computedDiscount = kopecksToRubles(rowDiscountKop);
 					}
@@ -541,12 +524,9 @@ export async function generateBudgetPortalToken(
 				patientBirthDate: patientBirthDate || null,
 				authMethod: resolvedMethod,
 				items: loadedItems,
-				totalPriceRub: kopecksToNumericString(rublesToKopecks(computedTotal)),
-				discountRub: kopecksToNumericString(rublesToKopecks(computedDiscount)),
-				netTotalRub: kopecksToNumericString(netTotalKop),
-				totalPriceKopecks: BigInt(rublesToKopecks(computedTotal)),
-				discountKopecks: BigInt(rublesToKopecks(computedDiscount)),
-				netTotalKopecks: BigInt(netTotalKop),
+				totalPriceKopecks: rublesToKopecks(computedTotal),
+				discountKopecks: rublesToKopecks(computedDiscount),
+				netTotalKopecks: netTotalKop,
 				currency: "RUB",
 				failedAttempts: 0,
 				totalFailures: 0,
@@ -558,12 +538,9 @@ export async function generateBudgetPortalToken(
 				set: {
 					status: "sent",
 					items: loadedItems,
-					totalPriceRub: kopecksToNumericString(rublesToKopecks(computedTotal)),
-					discountRub: kopecksToNumericString(rublesToKopecks(computedDiscount)),
-					netTotalRub: kopecksToNumericString(netTotalKop),
-					totalPriceKopecks: BigInt(rublesToKopecks(computedTotal)),
-					discountKopecks: BigInt(rublesToKopecks(computedDiscount)),
-					netTotalKopecks: BigInt(netTotalKop),
+					totalPriceKopecks: rublesToKopecks(computedTotal),
+					discountKopecks: rublesToKopecks(computedDiscount),
+					netTotalKopecks: netTotalKop,
 					updatedAt: new Date(),
 				},
 			});

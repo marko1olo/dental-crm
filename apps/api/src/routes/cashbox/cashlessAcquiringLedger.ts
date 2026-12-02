@@ -7,7 +7,7 @@
  * - `cashOperations` (immutable income / expense audit entry with idempotency metadata)
  */
 
-import { kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { cashBoxes, cashBoxShifts, cashOperations } from "../../db/schema.js";
@@ -95,17 +95,13 @@ export async function applyAcquiringCashboxLedgerInTx(
 	}
 
 	const now = new Date();
-	const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks, targetBox.balanceRub);
+	const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks, null);
 	const afterKop = params.direction === "income" ? beforeKop + amtKop : beforeKop - amtKop;
-	const amountRub = kopecksToRub(amtKop);
-	const beforeRub = kopecksToRub(beforeKop);
-	const afterRub = kopecksToRub(afterKop);
 
 	await tx
 		.update(cashBoxes)
 		.set({
 			balanceKopecks: afterKop,
-			balanceRub: afterRub,
 			updatedAt: now,
 		})
 		.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, params.organizationId)));
@@ -126,12 +122,11 @@ export async function applyAcquiringCashboxLedgerInTx(
 	if (activeShift) {
 		if (params.direction === "income") {
 			const nextIncomeKop =
-				resolveSafeKopecks(activeShift.incomeTotalKopecks, activeShift.incomeTotalRub) + amtKop;
+				resolveSafeKopecks(activeShift.incomeTotalKopecks, null) + amtKop;
 			await tx
 				.update(cashBoxShifts)
 				.set({
 					incomeTotalKopecks: nextIncomeKop,
-					incomeTotalRub: kopecksToRub(nextIncomeKop),
 					updatedAt: now,
 				})
 				.where(
@@ -142,12 +137,11 @@ export async function applyAcquiringCashboxLedgerInTx(
 				);
 		} else {
 			const nextExpenseKop =
-				resolveSafeKopecks(activeShift.expenseTotalKopecks, activeShift.expenseTotalRub) + amtKop;
+				resolveSafeKopecks(activeShift.expenseTotalKopecks, null) + amtKop;
 			await tx
 				.update(cashBoxShifts)
 				.set({
 					expenseTotalKopecks: nextExpenseKop,
-					expenseTotalRub: kopecksToRub(nextExpenseKop),
 					updatedAt: now,
 				})
 				.where(
@@ -166,12 +160,9 @@ export async function applyAcquiringCashboxLedgerInTx(
 			cashBoxId: targetBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: params.direction === "income" ? "income" : "expense",
-			amountRub,
 			amountKopecks: amtKop,
-			balanceBeforeRub: beforeRub,
-			balanceBeforeKopecks: BigInt(beforeKop),
-			balanceAfterRub: afterRub,
-			balanceAfterKopecks: BigInt(afterKop),
+			balanceBeforeKopecks: beforeKop,
+			balanceAfterKopecks: afterKop,
 			reasonText: params.reasonText,
 			patientId: params.patientId,
 			invoiceId: params.invoiceId ?? null,

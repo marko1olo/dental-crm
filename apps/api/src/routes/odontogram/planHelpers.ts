@@ -93,7 +93,7 @@ export function serializeTreatmentPlan(
 			: null,
 		discountMode: plan.discountMode ?? "plan_fixed",
 		planDiscountPercent: Number(plan.planDiscountPercent ?? 0),
-		planDiscountRub: Number(plan.planDiscountRub ?? 0),
+		planDiscountRub: Number(plan.planDiscountKopecks ?? 0) / 100,
 		approvedAt: plan.approvedAt ? plan.approvedAt.toISOString() : null,
 		createdAt: plan.createdAt.toISOString(),
 		updatedAt: (plan.updatedAt ?? plan.createdAt).toISOString(),

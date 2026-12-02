@@ -41,12 +41,7 @@ export const generatedDocuments = pgTable(
 		status: documentStatus("status").notNull().default("draft"),
 		title: text("title").notNull(),
 		storagePath: text("storage_path"),
-		totalAmountRub: numeric("total_amount_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}),
-		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "bigint" }),
+		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "number" }),
 		taxYear: integer("tax_year"),
 		taxPayerInn: text("tax_payer_inn"),
 		payloadJson: text("payload_json"),

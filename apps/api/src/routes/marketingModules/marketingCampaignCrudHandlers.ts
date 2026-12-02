@@ -205,7 +205,6 @@ export async function handleGetMarketingReports(
 					id: payments.id,
 					patientId: payments.patientId,
 					amountKopecks: payments.amountKopecks,
-					amountRub: payments.amountRub,
 					status: payments.status,
 				}).from(payments).where(
 					and(

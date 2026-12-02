@@ -57,7 +57,6 @@ export async function deductFefo(
 		userId: userId ?? null,
 		transactionType,
 		notes: notes ?? null,
-		defaultUnitCostRub: inv.unitCostRub,
 		defaultUnitCostKopecks: inv.unitCostKopecks,
 		metadata: metadata ?? null,
 	});

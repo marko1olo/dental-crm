@@ -164,7 +164,7 @@ export async function queryExecutiveKpiAndFunnel(
 		);
 
 		// 4. Планы лечения и санация
-		const planPriceKopecksExpr = sql`case when ${treatmentPlans.totalPriceKopecks} is not null and ${treatmentPlans.totalPriceKopecks} <> 0 then ${treatmentPlans.totalPriceKopecks}::bigint else round(coalesce(${treatmentPlans.totalPriceRub}, 0)::numeric * 100)::bigint end`;
+		const planPriceKopecksExpr = sql`coalesce(${treatmentPlans.totalPriceKopecks}, 0)::bigint`;
 		const planStats = await tx
 			.select({
 				status: treatmentPlans.status,
@@ -284,8 +284,8 @@ export async function queryExecutiveKpiAndFunnel(
 		const cashExpenseRows = await tx
 			.select({
 				reasonCode: cashOperations.reasonCode,
-				exactKopecks: sql<number>`coalesce(sum(case when ${cashOperations.amountKopecks} is not null then ${cashOperations.amountKopecks} else 0 end), 0)::bigint`,
-				legacyRub: sql<string>`coalesce(sum(case when ${cashOperations.amountKopecks} is null then coalesce(${cashOperations.amountRub}, 0) else 0 end), 0)`,
+				exactKopecks: sql<number>`coalesce(sum(coalesce(${cashOperations.amountKopecks}, 0)), 0)::bigint`,
+				legacyRub: sql<string>`'0'`,
 			})
 			.from(cashOperations)
 			.where(
@@ -348,7 +348,7 @@ export async function queryExecutiveKpiAndFunnel(
 		const [materialsUsageRow] = await tx
 			.select({
 				exactCostKopecks: sql<number>`coalesce(sum(case when ${inventoryTransactions.unitCostKopecks} is not null then abs(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0)) * ${inventoryTransactions.unitCostKopecks} else 0 end), 0)::bigint`,
-				legacyCostRub: sql<string>`coalesce(sum(case when ${inventoryTransactions.unitCostKopecks} is null then abs(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0)) * coalesce(${inventoryTransactions.unitCostRub}, 0) else 0 end), 0)`,
+				legacyCostRub: sql<string>`'0'`,
 			})
 			.from(inventoryTransactions)
 			.where(

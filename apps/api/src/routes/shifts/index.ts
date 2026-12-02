@@ -139,7 +139,8 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 								shiftNumber: primaryShift.shiftNumber,
 								openedAt: primaryShift.openedAt,
 								openedByUserId: primaryShift.openedByUserId,
-								startBalanceRub: primaryShift.startBalanceRub,
+								startBalanceKopecks: Number(primaryShift.startBalanceKopecks ?? 0),
+								startBalanceRub: Number(primaryShift.startBalanceKopecks ?? 0) / 100,
 							}
 						: null,
 					autoClosedShiftsCount: 0,

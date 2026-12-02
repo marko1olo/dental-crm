@@ -34,8 +34,6 @@ export async function getLinkOptions(
 			category: serviceCatalogItems.category,
 			priceKopecks: serviceCatalogItems.priceKopecks,
 			basePriceKopecks: serviceCatalogItems.basePriceKopecks,
-			priceRub: serviceCatalogItems.priceRub,
-			basePriceRub: serviceCatalogItems.basePriceRub,
 		})
 		.from(serviceCatalogItems)
 		.where(and(...serviceConditions))
@@ -62,7 +60,6 @@ export async function getLinkOptions(
 			unit: inventoryItems.unit,
 			category: inventoryItems.category,
 			stockQuantity: inventoryItems.stockQuantity,
-			unitCostRub: inventoryItems.unitCostRub,
 			unitCostKopecks: inventoryItems.unitCostKopecks,
 			pricePerUnitKopecks: inventoryItems.pricePerUnitKopecks,
 			expirationDate: inventoryItems.expirationDate,
@@ -79,9 +76,8 @@ export async function getLinkOptions(
 					? Number(s.priceKopecks)
 					: s.basePriceKopecks != null && Number(s.basePriceKopecks) !== 0
 						? Number(s.basePriceKopecks)
-						: null;
-			const resolvedKop =
-				primaryKop ?? rublesToKopecks(Number(s.priceRub ?? s.basePriceRub ?? 0));
+						: 0;
+			const resolvedKop = primaryKop;
 			return {
 				id: s.id,
 				name: s.title,
@@ -97,9 +93,8 @@ export async function getLinkOptions(
 					? Number(i.unitCostKopecks)
 					: i.pricePerUnitKopecks != null && Number(i.pricePerUnitKopecks) !== 0
 						? Number(i.pricePerUnitKopecks)
-						: null;
-			const resolvedUnitKop =
-				primaryUnitKop ?? rublesToKopecks(Number(i.unitCostRub ?? 0));
+						: 0;
+			const resolvedUnitKop = primaryUnitKop;
 			return {
 				id: i.id,
 				name: i.name,

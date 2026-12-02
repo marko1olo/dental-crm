@@ -43,8 +43,6 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 				organizationId: patientInvoices.organizationId,
 				patientId: patientInvoices.patientId,
 				visitId: patientInvoices.visitId,
-				totalAmountRub: patientInvoices.totalAmountRub,
-				totalRub: patientInvoices.totalRub,
 				totalPriceKopecks: patientInvoices.totalPriceKopecks,
 				status: patientInvoices.status,
 				issuedAt: patientInvoices.issuedAt,
@@ -95,7 +93,6 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 							method: payments.method,
 							paidAt: payments.paidAt,
 							amountKopecks: payments.amountKopecks,
-							amountRub: payments.amountRub,
 						})
 						.from(payments)
 						.where(
@@ -188,12 +185,7 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 	const items = rawItems.map(projectInvoiceItem);
 
 	const invoices = invoiceRows.map((inv) => {
-		const totalAmountKopecks =
-			inv.totalPriceKopecks !== null && inv.totalPriceKopecks !== undefined && inv.totalPriceKopecks > 0n
-				? Number(inv.totalPriceKopecks)
-				: rublesToKopecks(
-						resolveInvoiceTotalAmountRub({ totalAmountRub: inv.totalAmountRub, totalRub: inv.totalRub }),
-					);
+		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
 		const matchingPayments = paidRows.filter(
 			(p) =>
 				p.documentId === inv.id ||
@@ -211,13 +203,7 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 						: undefined);
 		const paidAmountKopecks =
 			matchingPayments.length > 0
-				? matchingPayments.reduce((sum, p) => {
-						const rowKop =
-							p.amountKopecks !== null && p.amountKopecks !== undefined && p.amountKopecks > 0n
-								? Number(p.amountKopecks)
-								: rublesToKopecks(Number(p.amountRub ?? 0));
-						return sum + rowKop;
-					}, 0)
+				? matchingPayments.reduce((sum, p) => sum + Number(p.amountKopecks ?? 0), 0)
 				: inv.status === "paid"
 					? totalAmountKopecks
 					: 0;

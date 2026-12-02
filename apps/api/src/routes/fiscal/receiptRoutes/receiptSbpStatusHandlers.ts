@@ -76,8 +76,8 @@ async function settleManualSbpPaymentInTx(params: {
 			patientId,
 			visitId,
 			documentId: invoiceId,
-			amountRub: kopecksToRub(amountKopecks),
-			amountKopecks: BigInt(amountKopecks),
+			invoiceId: invoiceId ?? null,
+			amountKopecks,
 			method: "online",
 			status: "paid",
 			clientMutationId: clientMutationId ?? null,
@@ -383,10 +383,7 @@ export async function handleSbpStatus(
 				if (p.status === "paid") {
 					isPaid = true;
 					paidAtIso = p.paidAt ? p.paidAt.toISOString() : p.createdAt.toISOString();
-					amountKopecks =
-						p.amountKopecks !== null && p.amountKopecks !== undefined && p.amountKopecks !== 0n
-							? Number(p.amountKopecks)
-							: parseKopecks(p.amountRub);
+					amountKopecks = Number(p.amountKopecks ?? 0);
 					if (p.fiscalReceiptNumber) {
 						resolvedFiscalReceiptId = p.fiscalReceiptNumber;
 					}
@@ -411,10 +408,7 @@ export async function handleSbpStatus(
 
 				const inv = invRows[0];
 				if (inv) {
-					const invKop =
-						inv.totalPriceKopecks > 0n
-							? Number(inv.totalPriceKopecks)
-							: parseKopecks(inv.totalAmountRub || inv.totalRub || 0);
+					const invKop = Number(inv.totalPriceKopecks ?? 0);
 					amountKopecks = invKop;
 
 					if (inv.status === "paid") {

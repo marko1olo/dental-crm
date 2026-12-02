@@ -130,7 +130,7 @@ export async function executeFefoDeductionStep(
 
 	const resolvedUnitCostKop = resolveCostKopecks(
 		inv.unitCostKopecks,
-		inv.unitCostRub,
+		undefined,
 		inv.pricePerUnitKopecks,
 		inv.pricePerUnit,
 	);
@@ -141,7 +141,7 @@ export async function executeFefoDeductionStep(
 		unitCostRub:
 			resolvedUnitCostKop > 0n
 				? kopecksToNumericString(toExactKopecks(resolvedUnitCostKop))
-				: inv.unitCostRub,
+				: undefined,
 		lotNumber: effectiveBatch,
 		remainingStock: newStock,
 	};

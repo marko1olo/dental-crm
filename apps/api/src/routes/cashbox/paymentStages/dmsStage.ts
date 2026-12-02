@@ -102,15 +102,8 @@ export async function validateAndLockDmsCoverage(
 				};
 			}
 		} else {
-			// Приоритет целых копеек с безопасным фолбэком для исторических строк, засеянных только в рублях
-			const curUsedKop =
-				lockedDmsLetter.usedAmountKopecks > 0n
-					? lockedDmsLetter.usedAmountKopecks
-					: BigInt(parseKopecks(lockedDmsLetter.usedAmountRub ?? 0));
-			const maxCovKop =
-				lockedDmsLetter.maxCoverageKopecks > 0n
-					? lockedDmsLetter.maxCoverageKopecks
-					: BigInt(parseKopecks(lockedDmsLetter.maxCoverageRub ?? 0));
+			const curUsedKop = BigInt(lockedDmsLetter.usedAmountKopecks ?? 0n);
+			const maxCovKop = BigInt(lockedDmsLetter.maxCoverageKopecks ?? 0n);
 
 			if (maxCovKop > 0n && curUsedKop + requiredDmsKopecks > maxCovKop) {
 				if (isUrgentCarePayment) {
@@ -174,13 +167,12 @@ export async function finalizeDmsDeduction(
 		return;
 	}
 
-	const { orgId, lockedDmsLetter, newDmsUsedKopecks, newDmsUsedRub, isDmsExhausted } = ctx;
+	const { orgId, lockedDmsLetter, newDmsUsedKopecks, isDmsExhausted } = ctx;
 
 	await tx
 		.update(dmsGuaranteeLetters)
 		.set({
-			usedAmountKopecks: newDmsUsedKopecks,
-			usedAmountRub: newDmsUsedRub,
+			usedAmountKopecks: Number(newDmsUsedKopecks),
 			updatedAt: new Date(),
 			...(isDmsExhausted ? { status: "exhausted" } : {}),
 		})

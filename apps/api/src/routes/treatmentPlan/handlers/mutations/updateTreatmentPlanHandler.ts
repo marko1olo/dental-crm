@@ -72,7 +72,6 @@ export async function handleUpdateTreatmentPlan(
 		if (data.status !== undefined) updatePayload.status = data.status;
 		if (data.discountMode !== undefined) updatePayload.discountMode = data.discountMode;
 		if (data.planDiscountPercent !== undefined) updatePayload.planDiscountPercent = data.planDiscountPercent;
-		if (data.planDiscountRub !== undefined) updatePayload.planDiscountRub = data.planDiscountRub;
 		if (data.isInstallment !== undefined) updatePayload.isInstallment = data.isInstallment;
 		if (data.installmentMonths !== undefined) updatePayload.installmentMonths = data.installmentMonths;
 		if (data.downPaymentKopecks !== undefined) updatePayload.downPaymentKopecks = data.downPaymentKopecks;
@@ -118,7 +117,7 @@ export async function handleUpdateTreatmentPlan(
 				const existingBaseKop =
 					existing.totalPriceKopecks != null && Number(existing.totalPriceKopecks) > 0
 						? Number(existing.totalPriceKopecks) + Number(existing.planDiscountKopecks || 0)
-						: rublesToKopecks(Number(existing.totalPriceRub || existing.totalPrice || 0));
+						: rublesToKopecks(Number(existing.totalPrice || 0));
 				baseTotalKopecks = existingBaseKop;
 			}
 
@@ -133,13 +132,12 @@ export async function handleUpdateTreatmentPlan(
 				planDiscountRub: Number(
 					data.planDiscountRub !== undefined
 						? data.planDiscountRub
-						: existing.planDiscountRub ?? 0,
+						: kopecksToRubles(Number(existing.planDiscountKopecks ?? 0)),
 				),
 			});
 
-			updatePayload.totalPriceKopecks = BigInt(effective.finalTotalKopecks);
-			updatePayload.planDiscountKopecks = BigInt(effective.discountKopecks);
-			updatePayload.totalPriceRub = String(kopecksToRubles(effective.finalTotalKopecks));
+			updatePayload.totalPriceKopecks = effective.finalTotalKopecks;
+			updatePayload.planDiscountKopecks = effective.discountKopecks;
 			updatePayload.totalPrice = formatKopecksToRubles(effective.finalTotalKopecks);
 		}
 

@@ -2,9 +2,8 @@ import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { isValidUuid, multiplyKopecks, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	treatmentItems,
 	treatmentPlanItemsNew,
@@ -12,7 +11,6 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { rublesFromKopecks } from "../../money/patientDebt.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
@@ -34,10 +32,10 @@ import {
 	UUID_SHAPE,
 } from "./types.js";
 
-interface PlanCompletionParams {
-	patientId: string;
-	planId: string;
-}
+const PLAN_COMPLETION_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 function resolvePlanItemMoney(item: typeof treatmentPlanItemsNew.$inferSelect) {
 	const quantity = Math.max(1, Math.trunc(Number(item.quantity) || 1));
@@ -72,17 +70,10 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/treatment-plans/:planId/complete-items",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const organizationId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"complete treatment plan items",
-			);
-			if (!organizationId) return reply;
-
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
+		permission: "clinical.write",
+		authOptions: PLAN_COMPLETION_AUTH,
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+			const staffRole = principal?.role ?? request.user?.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
@@ -143,7 +134,7 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 
 			const body = parsed.data;
 
-			const result = await withTenantWriteCtx(organizationId, async (tx) => {
+			const result = await runWriteTx(async (tx) => {
 				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 					return { patientNotFound: true as const };
 				}
@@ -323,9 +314,6 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 								treatmentPlanId: planId,
 								treatmentPlanItemId: item.id,
 								quantity: money.quantityStr,
-								priceRub: money.priceRub,
-								unitPriceRub: money.unitPriceRub,
-								discountRub: money.discountRub,
 								priceKopecks: money.priceKopecks,
 								unitPriceKopecks: money.unitPriceKopecks,
 								discountKopecks: money.discountKopecks,
@@ -352,12 +340,9 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 									: null,
 							title,
 							quantity: money.quantityStr,
-							priceRub: money.priceRub,
-							unitPriceRub: money.unitPriceRub,
-							discountRub: money.discountRub,
-							priceKopecks: money.priceKopecks,
-							unitPriceKopecks: money.unitPriceKopecks,
-							discountKopecks: money.discountKopecks,
+							priceKopecks: Number(money.priceKopecks),
+							unitPriceKopecks: Number(money.unitPriceKopecks),
+							discountKopecks: Number(money.discountKopecks),
 							status: "completed",
 							plannedDoctorUserId: item.doctorId ?? null,
 							notes: validVisitId ? `Завершено в приёме ${validVisitId}` : null,

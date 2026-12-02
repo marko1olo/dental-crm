@@ -105,11 +105,11 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 			const resolvedAnnualLimitKop =
 				annualLimitKopecks !== undefined
 					? annualLimitKopecks !== null
-						? BigInt(annualLimitKopecks)
-						: 0n
+						? Math.round(Number(annualLimitKopecks))
+						: 0
 					: annualLimitRub !== undefined
-						? BigInt(rublesToKopecks(annualLimitRub))
-						: 0n;
+						? rublesToKopecks(annualLimitRub)
+						: 0;
 			const resolvedAnnualLimitRub =
 				annualLimitKopecks !== undefined
 					? annualLimitKopecks !== null
@@ -129,7 +129,6 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					coverageSurgeryPct: clamp(coverageSurgeryPct),
 					coverageOrthoPct: clamp(coverageOrthoPct),
 					coverageHygienePct: clamp(coverageHygienePct),
-					annualLimitRub: resolvedAnnualLimitRub,
 					annualLimitKopecks: resolvedAnnualLimitKop,
 					patientFranchisePct: clamp(patientFranchisePct),
 					requiresGuaranteeLetter,
@@ -256,13 +255,11 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					}),
 					...(annualLimitKopecks !== undefined
 						? {
-								annualLimitKopecks: annualLimitKopecks !== null ? BigInt(annualLimitKopecks) : 0n,
-								annualLimitRub: annualLimitKopecks !== null ? kopecksToRubles(annualLimitKopecks) : null,
+								annualLimitKopecks: annualLimitKopecks !== null ? Math.round(Number(annualLimitKopecks)) : 0,
 							}
 						: annualLimitRub !== undefined
 							? {
-									annualLimitRub,
-									annualLimitKopecks: annualLimitRub !== null ? BigInt(rublesToKopecks(annualLimitRub)) : 0n,
+									annualLimitKopecks: annualLimitRub !== null ? rublesToKopecks(annualLimitRub) : 0,
 								}
 							: {}),
 					...(patientFranchisePct !== undefined && {
@@ -431,14 +428,11 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					issueDate: todayIso,
 					validFrom: todayIso,
 					validUntil: oneYearLaterIso,
-					maxCoverageRub: maxCoverage,
-					maxCoverageKopecks: BigInt(maxCoverageKop),
-					usedAmountRub: 0,
-					usedAmountKopecks: 0n,
+					maxCoverageKopecks: Math.round(Number(maxCoverageKop)),
+					usedAmountKopecks: 0,
 					franchisePct: 0,
 					franchiseType: "percent",
-					franchiseFixedRub: 0,
-					franchiseFixedKopecks: 0n,
+					franchiseFixedKopecks: 0,
 					programExclusions: [],
 					approvedServiceCodes: [],
 					approvedTeethFdi: [],

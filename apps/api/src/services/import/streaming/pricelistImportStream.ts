@@ -232,10 +232,8 @@ export async function importPricelistStream(params: {
 			title: string;
 			category: ServiceCategory;
 			specialty: DentalSpecialty;
-			basePriceRub: number;
-			basePriceKopecks: bigint;
-			priceRub: number;
-			priceKopecks: bigint;
+			basePriceKopecks: number;
+			priceKopecks: number;
 			durationMinutes: number;
 			taxDeductible: boolean;
 			isActive: boolean;
@@ -288,17 +286,15 @@ export async function importPricelistStream(params: {
 				status: "ready",
 			});
 
-			const priceKopecksBigInt = BigInt(rublesToKopecks(priceRub));
+			const priceKopecksNum = rublesToKopecks(priceRub);
 			toInsertPayloads.push({
 				organizationId,
 				code: rawCode,
 				title: rawTitle,
 				category,
 				specialty: "universal",
-				basePriceRub: priceRub,
-				basePriceKopecks: priceKopecksBigInt,
-				priceRub: priceRub,
-				priceKopecks: priceKopecksBigInt,
+				basePriceKopecks: priceKopecksNum,
+				priceKopecks: priceKopecksNum,
 				durationMinutes,
 				taxDeductible: true,
 				isActive: true,

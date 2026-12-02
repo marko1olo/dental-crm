@@ -13,9 +13,11 @@ import {
 	cashBoxShifts,
 	cashOperations,
 	doctorPayrollStatements,
+	payrollClawbackAdjustments,
 	users,
 } from "../db/schema.js";
 import { createApiLogger } from "../observability/logger.js";
+import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
 
 export interface SettlementPeriodCloseParams {
 	readonly organizationId: string;
@@ -54,26 +56,23 @@ export interface SettlementPeriodCloseParams {
 
 function resolveBoxBalanceKopecks(box: {
 	balanceKopecks: number | bigint | null | undefined;
-	balanceRub: number | string | null | undefined;
 }): number {
-	const kop = box.balanceKopecks != null ? Number(box.balanceKopecks) : 0;
-	const rubKop = rublesToKopecks(Number(box.balanceRub || 0));
-	if (kop !== 0 || rubKop === 0) {
-		return kop;
-	}
-	return rubKop;
+	return box.balanceKopecks != null ? Number(box.balanceKopecks) : 0;
 }
 
 function resolveShiftExpenseKopecks(shift: {
 	expenseTotalKopecks: number | bigint | null | undefined;
-	expenseTotalRub: number | string | null | undefined;
 }): number {
-	const kop = shift.expenseTotalKopecks != null ? Number(shift.expenseTotalKopecks) : 0;
-	const rubKop = rublesToKopecks(Number(shift.expenseTotalRub || 0));
-	if (kop !== 0 || rubKop === 0) {
-		return kop;
-	}
-	return rubKop;
+	return shift.expenseTotalKopecks != null ? Number(shift.expenseTotalKopecks) : 0;
+}
+
+function notStornoedPayrollOpCondition(organizationId: string) {
+	return sql`NOT EXISTS (
+		SELECT 1 FROM cash_operations AS st
+		WHERE st.organization_id = ${organizationId}
+			AND (st.metadata->>'isStorno') = 'true'
+			AND (st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
+	)`;
 }
 
 export async function resolveDoctorUserUuid(
@@ -149,6 +148,8 @@ export async function closeSettlementPeriodInDb(
 	const { organizationId, doctorId, periodKey, fromDate, toDate } = params;
 
 	const executeWithTx = async (tx: TenantDb) => {
+		await assertAccountingPeriodOpen(tx, organizationId, periodKey);
+
 		const existingRows = await tx
 			.select()
 			.from(doctorPayrollStatements)
@@ -178,7 +179,6 @@ export async function closeSettlementPeriodInDb(
 		const totalAccruedKop = params.totalAccruedKopecks ?? (pieceworkKop + fixedSalaryKop + serviceSalaryKop + bonusesKop - penaltiesKop);
 		const ndflKop = params.ndfl13Kopecks ?? rublesToKopecks(params.ndfl13Rub ?? 0);
 		const payoutKop = params.netPayoutKopecks ?? (totalAccruedKop - ndflKop - penaltiesKop);
-		const payoutRub = params.netPayoutRub ?? kopecksToRubles(payoutKop);
 
 		if (existingRows.length > 0 && existingRows[0]) {
 			statementId = existingRows[0].id;
@@ -252,7 +252,24 @@ export async function closeSettlementPeriodInDb(
 			statementId = statementRow.id;
 		}
 
-		// Кассовая дисциплина 54-ФЗ: при markPaid: true создаем проводку в cash_operations и синхронизируем смену
+		// Отмечаем отложенные удержания (clawback) по возвратам закрытых периодов как применённые к этой ведомости
+		await tx
+			.update(payrollClawbackAdjustments)
+			.set({
+				status: "applied",
+				appliedStatementId: statementId,
+				updatedAt: now,
+			})
+			.where(
+				and(
+					eq(payrollClawbackAdjustments.organizationId, organizationId),
+					eq(payrollClawbackAdjustments.targetPeriodMonth, periodKey.slice(0, 7)),
+					eq(payrollClawbackAdjustments.doctorId, doctorId),
+					eq(payrollClawbackAdjustments.status, "pending"),
+				),
+			);
+
+		// Кассовая дисциплина 54-ФЗ: при markPaid: true создаем append-only проводку в cash_operations и синхронизируем смену
 		const effectiveRkoNumber = statementRow.rkoNumber || params.rkoNumber || `РКО-${statementId.slice(0, 8).toUpperCase()}`;
 		if (params.markPaid && payoutKop > 0) {
 			const existingCashOps = await tx
@@ -262,41 +279,60 @@ export async function closeSettlementPeriodInDb(
 					and(
 						eq(cashOperations.organizationId, organizationId),
 						sql`${cashOperations.metadata}->>'statementId' = ${statementId}`,
-						sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
-						sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
 					),
 				)
-				.for("update")
-				.limit(1);
+				.for("update");
 
-			if (existingCashOps.length === 0) {
-				const [box] = await tx
-					.select()
-					.from(cashBoxes)
-					.where(
-						and(
-							eq(cashBoxes.organizationId, organizationId),
-							eq(cashBoxes.isLocked, false),
-						),
-					)
-					.orderBy(sql`${cashBoxes.isMain} desc, ${cashBoxes.displayOrder} asc`)
-					.limit(1)
-					.for("update");
+			const prevNetKop = existingCashOps.reduce((sum, op) => {
+				const kop = Number(op.amountKopecks ?? 0);
+				if (op.operationType === "expense") return sum + kop;
+				if (op.operationType === "introduction") return sum - kop;
+				return sum;
+			}, 0);
+			const deltaKop = payoutKop - prevNetKop;
+
+			if (deltaKop !== 0) {
+				const preferredBoxId = existingCashOps[0]?.cashBoxId;
+				const [box] = preferredBoxId
+					? await tx
+						.select()
+						.from(cashBoxes)
+						.where(and(eq(cashBoxes.id, preferredBoxId), eq(cashBoxes.organizationId, organizationId)))
+						.limit(1)
+						.for("update")
+					: await tx
+						.select()
+						.from(cashBoxes)
+						.where(
+							and(
+								eq(cashBoxes.organizationId, organizationId),
+								eq(cashBoxes.isLocked, false),
+							),
+						)
+						.orderBy(sql`${cashBoxes.isMain} desc, ${cashBoxes.displayOrder} asc`)
+						.limit(1)
+						.for("update");
 
 				if (box) {
 					const curBalanceKop = resolveBoxBalanceKopecks(box);
-					const newBalanceKop = curBalanceKop - payoutKop;
-					const newBalanceRub = kopecksToRubles(newBalanceKop);
+					const newBalanceKop = curBalanceKop - deltaKop;
 
+					const preferredShiftId = existingCashOps[0]?.shiftId;
 					const [activeShift] = await tx
 						.select()
 						.from(cashBoxShifts)
 						.where(
-							and(
-								eq(cashBoxShifts.organizationId, organizationId),
-								eq(cashBoxShifts.cashBoxId, box.id),
-								eq(cashBoxShifts.status, "open"),
-							),
+							preferredShiftId
+								? and(
+									eq(cashBoxShifts.id, preferredShiftId),
+									eq(cashBoxShifts.organizationId, organizationId),
+									eq(cashBoxShifts.status, "open"),
+								)
+								: and(
+									eq(cashBoxShifts.organizationId, organizationId),
+									eq(cashBoxShifts.cashBoxId, box.id),
+									eq(cashBoxShifts.status, "open"),
+								),
 						)
 						.for("update")
 						.limit(1);
@@ -305,132 +341,46 @@ export async function closeSettlementPeriodInDb(
 						.update(cashBoxes)
 						.set({
 							balanceKopecks: newBalanceKop,
-							balanceRub: newBalanceRub,
 							updatedAt: now,
 						})
 						.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, organizationId)));
 
 					if (activeShift) {
 						const prevExpenseKop = resolveShiftExpenseKopecks(activeShift);
-						const nextExpenseKop = prevExpenseKop + payoutKop;
+						const nextExpenseKop = Math.max(0, prevExpenseKop + deltaKop);
 						await tx
 							.update(cashBoxShifts)
 							.set({
 								expenseTotalKopecks: nextExpenseKop,
-								expenseTotalRub: kopecksToRubles(nextExpenseKop),
 								updatedAt: now,
 							})
 							.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, organizationId)));
 					}
 
+					const isStorno = deltaKop < 0;
 					await tx.insert(cashOperations).values({
 						organizationId,
 						cashBoxId: box.id,
 						shiftId: activeShift?.id ?? null,
-						operationType: "expense",
-						amountRub: payoutRub,
-						amountKopecks: payoutKop,
-						balanceBeforeRub: kopecksToRubles(curBalanceKop),
-						balanceBeforeKopecks: BigInt(curBalanceKop),
-						balanceAfterRub: newBalanceRub,
-						balanceAfterKopecks: BigInt(newBalanceKop),
+						operationType: isStorno ? "introduction" : "expense",
+						amountKopecks: Math.abs(deltaKop),
+						balanceBeforeKopecks: curBalanceKop,
+						balanceAfterKopecks: newBalanceKop,
 						reasonCode: 1, // Зарплата персонала
-						reasonText: `Выплата заработной платы по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`,
+						reasonText: isStorno
+							? `Сторно корректировки зарплаты по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`
+							: `Выплата заработной платы по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`,
 						operatorId: null,
 						operatorName: "Система начисления заработной платы",
 						metadata: {
-							category: "payroll",
+							category: isStorno ? "payroll_storno" : "payroll",
+							...(isStorno ? { isStorno: true } : {}),
 							statementId: statementId,
 							rkoNumber: effectiveRkoNumber,
 							doctorId: doctorId,
 							period: periodKey,
 						},
 					});
-				}
-			} else {
-				// Актуализировать сумму РКО при повторном закрытии ведомости с блокировкой кассы и смены
-				const existingOp = existingCashOps[0];
-				if (existingOp) {
-					const prevKop = existingOp.amountKopecks != null && existingOp.amountKopecks !== 0
-						? Number(existingOp.amountKopecks)
-						: rublesToKopecks(Number(existingOp.amountRub || 0));
-					const deltaKop = payoutKop - prevKop;
-					if (deltaKop !== 0) {
-						const [lockedBox] = await tx
-							.select()
-							.from(cashBoxes)
-							.where(and(eq(cashBoxes.id, existingOp.cashBoxId), eq(cashBoxes.organizationId, organizationId)))
-							.for("update")
-							.limit(1);
-
-						let nextBoxBalKop = 0;
-						if (lockedBox) {
-							const curBoxKop = resolveBoxBalanceKopecks(lockedBox);
-							nextBoxBalKop = curBoxKop - deltaKop;
-							await tx
-								.update(cashBoxes)
-								.set({
-									balanceKopecks: nextBoxBalKop,
-									balanceRub: kopecksToRubles(nextBoxBalKop),
-									updatedAt: now,
-								})
-								.where(and(eq(cashBoxes.id, lockedBox.id), eq(cashBoxes.organizationId, organizationId)));
-						}
-
-						if (existingOp.shiftId) {
-							const [openShift] = await tx
-								.select()
-								.from(cashBoxShifts)
-								.where(
-									and(
-										eq(cashBoxShifts.id, existingOp.shiftId),
-										eq(cashBoxShifts.organizationId, organizationId),
-										eq(cashBoxShifts.status, "open"),
-									),
-								)
-								.for("update")
-								.limit(1);
-							if (openShift) {
-								const prevExpKop = resolveShiftExpenseKopecks(openShift);
-								const nextExpKop = Math.max(0, prevExpKop + deltaKop);
-								await tx
-									.update(cashBoxShifts)
-									.set({
-										expenseTotalKopecks: nextExpKop,
-										expenseTotalRub: kopecksToRubles(nextExpKop),
-										updatedAt: now,
-									})
-									.where(and(eq(cashBoxShifts.id, openShift.id), eq(cashBoxShifts.organizationId, organizationId)));
-							}
-						}
-
-						const prevBeforeKop = existingOp.balanceBeforeKopecks != null
-							? Number(existingOp.balanceBeforeKopecks)
-							: rublesToKopecks(Number(existingOp.balanceBeforeRub || 0));
-						const updatedAfterKop = lockedBox ? nextBoxBalKop : prevBeforeKop - payoutKop;
-
-						const metaObj = (existingOp.metadata && typeof existingOp.metadata === "object") ? existingOp.metadata : {};
-						await tx
-							.update(cashOperations)
-							.set({
-								amountRub: payoutRub,
-								amountKopecks: payoutKop,
-								balanceAfterRub: kopecksToRubles(updatedAfterKop),
-								balanceAfterKopecks: BigInt(updatedAfterKop),
-								reasonText: `Выплата заработной платы по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`,
-								metadata: {
-									...metaObj,
-									rkoNumber: effectiveRkoNumber,
-									updatedAt: now.toISOString(),
-								},
-							})
-							.where(
-								and(
-									eq(cashOperations.id, existingOp.id),
-									eq(cashOperations.organizationId, organizationId),
-								),
-							);
-					}
 				}
 			}
 		}
@@ -463,6 +413,8 @@ export async function closeSettlementPeriodInDb(
 
 export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string, periodKey: string) {
 	return await withTenantCtx(orgId, async (tx) => {
+		await assertAccountingPeriodOpen(tx, orgId, periodKey);
+
 		// Защита от гонок и параллельного переоткрытия: атомарная блокировка FOR UPDATE (Мандат 8bo)
 		const existingStatements = await tx
 			.select()
@@ -501,7 +453,23 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 			return null;
 		}
 
-		// Сторнирование связанных кассовых расходных операций с созданием новой компенсирующей записи (без затирания истории)
+		const now = new Date();
+		// Возвращаем отложенные удержания (clawback) к статусу pending при переоткрытии ведомости
+		await tx
+			.update(payrollClawbackAdjustments)
+			.set({
+				status: "pending",
+				appliedStatementId: null,
+				updatedAt: now,
+			})
+			.where(
+				and(
+					eq(payrollClawbackAdjustments.organizationId, orgId),
+					eq(payrollClawbackAdjustments.appliedStatementId, statement.id),
+				),
+			);
+
+		// Сторнирование связанных кассовых расходных операций строго через append-only INSERT (без UPDATE cash_operations)
 		const linkedCashOps = await tx
 			.select()
 			.from(cashOperations)
@@ -509,116 +477,91 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 				and(
 					eq(cashOperations.organizationId, orgId),
 					sql`${cashOperations.metadata}->>'statementId' = ${statement.id}`,
-					sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
-					sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
 				),
 			)
 			.for("update");
 
-		const now = new Date();
-		for (const op of linkedCashOps) {
-			const opKop = op.amountKopecks != null && op.amountKopecks !== 0
-				? Number(op.amountKopecks)
-				: rublesToKopecks(Number(op.amountRub || 0));
+		const netToRefundKop = linkedCashOps.reduce((sum, op) => {
+			const kop = Number(op.amountKopecks ?? 0);
+			if (op.operationType === "expense") return sum + kop;
+			if (op.operationType === "introduction") return sum - kop;
+			return sum;
+		}, 0);
 
-			if (opKop > 0) {
-				const [box] = await tx
-					.select()
-					.from(cashBoxes)
-					.where(and(eq(cashBoxes.id, op.cashBoxId), eq(cashBoxes.organizationId, orgId)))
-					.for("update")
-					.limit(1);
+		const lastExpenseOp = [...linkedCashOps].reverse().find((op) => op.operationType === "expense") ?? linkedCashOps[0];
 
-				if (box) {
-					const curBalanceKop = resolveBoxBalanceKopecks(box);
-					const newBalanceKop = curBalanceKop + opKop;
-					const curBalanceRub = kopecksToRubles(curBalanceKop);
-					const newBalanceRub = kopecksToRubles(newBalanceKop);
+		if (netToRefundKop > 0 && lastExpenseOp) {
+			const [box] = await tx
+				.select()
+				.from(cashBoxes)
+				.where(and(eq(cashBoxes.id, lastExpenseOp.cashBoxId), eq(cashBoxes.organizationId, orgId)))
+				.for("update")
+				.limit(1);
 
-					await tx
-						.update(cashBoxes)
-						.set({
-							balanceKopecks: newBalanceKop,
-							balanceRub: newBalanceRub,
-							updatedAt: now,
-						})
-						.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, orgId)));
+			if (box) {
+				const curBalanceKop = resolveBoxBalanceKopecks(box);
+				const newBalanceKop = curBalanceKop + netToRefundKop;
 
-					let activeShiftId: string | null = null;
-					if (op.shiftId) {
-						const [openShift] = await tx
-							.select()
-							.from(cashBoxShifts)
-							.where(
-								and(
-									eq(cashBoxShifts.id, op.shiftId),
-									eq(cashBoxShifts.organizationId, orgId),
-									eq(cashBoxShifts.status, "open"),
-								),
-							)
-							.for("update")
-							.limit(1);
-						if (openShift) {
-							activeShiftId = openShift.id;
-							const prevExpKop = resolveShiftExpenseKopecks(openShift);
-							const nextExpKop = Math.max(0, prevExpKop - opKop);
-							await tx
-								.update(cashBoxShifts)
-								.set({
-									expenseTotalKopecks: nextExpKop,
-									expenseTotalRub: kopecksToRubles(nextExpKop),
-									updatedAt: now,
-								})
-								.where(and(eq(cashBoxShifts.id, openShift.id), eq(cashBoxShifts.organizationId, orgId)));
-						}
+				await tx
+					.update(cashBoxes)
+					.set({
+						balanceKopecks: newBalanceKop,
+						updatedAt: now,
+					})
+					.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, orgId)));
+
+				let activeShiftId: string | null = null;
+				if (lastExpenseOp.shiftId) {
+					const [openShift] = await tx
+						.select()
+						.from(cashBoxShifts)
+						.where(
+							and(
+								eq(cashBoxShifts.id, lastExpenseOp.shiftId),
+								eq(cashBoxShifts.organizationId, orgId),
+								eq(cashBoxShifts.status, "open"),
+							),
+						)
+						.for("update")
+						.limit(1);
+					if (openShift) {
+						activeShiftId = openShift.id;
+						const prevExpKop = resolveShiftExpenseKopecks(openShift);
+						const nextExpKop = Math.max(0, prevExpKop - netToRefundKop);
+						await tx
+							.update(cashBoxShifts)
+							.set({
+								expenseTotalKopecks: nextExpKop,
+								updatedAt: now,
+							})
+							.where(and(eq(cashBoxShifts.id, openShift.id), eq(cashBoxShifts.organizationId, orgId)));
 					}
-
-					await tx.insert(cashOperations).values({
-						organizationId: orgId,
-						cashBoxId: box.id,
-						shiftId: activeShiftId,
-						operationType: "introduction",
-						amountRub: kopecksToRubles(opKop),
-						amountKopecks: opKop,
-						balanceBeforeRub: curBalanceRub,
-						balanceBeforeKopecks: BigInt(curBalanceKop),
-						balanceAfterRub: newBalanceRub,
-						balanceAfterKopecks: BigInt(newBalanceKop),
-						reasonCode: 1,
-						reasonText: `Сторно выплаты по ведомости ${statement.period || periodKey} (${statement.rkoNumber || op.id.slice(0, 8)})`,
-						operatorId: null,
-						operatorName: "Система начисления заработной платы",
-						metadata: {
-							category: "payroll_storno",
-							isStorno: true,
-							originalCashOperationId: op.id,
-							statementId: statement.id,
-							doctorId,
-							period: periodKey,
-						},
-					});
 				}
-			}
 
-			// Отмечаем исходную проводку как сторнированную в metadata без искажения её исторических сумм
-			const prevMeta = (op.metadata && typeof op.metadata === "object") ? op.metadata : {};
-			await tx
-				.update(cashOperations)
-				.set({
+				await tx.insert(cashOperations).values({
+					organizationId: orgId,
+					cashBoxId: box.id,
+					shiftId: activeShiftId,
+					operationType: "introduction",
+					amountKopecks: netToRefundKop,
+					balanceBeforeKopecks: curBalanceKop,
+					balanceAfterKopecks: newBalanceKop,
+					reasonCode: 1,
+					reasonText: `Сторно выплаты по ведомости ${statement.period || periodKey} (${statement.rkoNumber || lastExpenseOp.id.slice(0, 8)})`,
+					operatorId: null,
+					operatorName: "Система начисления заработной платы",
 					metadata: {
-						...prevMeta,
-						isAnnulled: true,
+						category: "payroll_storno",
 						isStorno: true,
-						annulledAt: now.toISOString(),
+						isAnnulled: true,
+						originalCashOperationId: lastExpenseOp.id,
+						statementId: statement.id,
+						doctorId,
+						period: periodKey,
 						annulledReason: "reopen_settlement_period",
 					},
-				})
-				.where(
-					and(
-						eq(cashOperations.id, op.id),
-						eq(cashOperations.organizationId, orgId),
-					),
-				);
+				});
+			}
 		}
 
 		return statement;

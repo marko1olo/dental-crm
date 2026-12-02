@@ -193,9 +193,8 @@ export async function writePatientTreatmentPlan(
 			title: "Комплексный план санации полости рта",
 			name: "Комплексный план санации полости рта",
 			status: "Active",
-			totalPriceRub: "18500.00",
 			totalPrice: "18500.00",
-			totalPriceKopecks: BigInt(rublesToKopecks(18500)),
+			totalPriceKopecks: rublesToKopecks(18500),
 			approvedAt: new Date(),
 		})
 		.onConflictDoNothing()
@@ -252,7 +251,6 @@ export async function writePatientTreatmentItems(
 			title: serviceCatalogItems.title,
 			basePriceKopecks: serviceCatalogItems.basePriceKopecks,
 			priceKopecks: serviceCatalogItems.priceKopecks,
-			basePriceRub: serviceCatalogItems.basePriceRub,
 		})
 		.from(serviceCatalogItems)
 		.where(eq(serviceCatalogItems.organizationId, organizationId));

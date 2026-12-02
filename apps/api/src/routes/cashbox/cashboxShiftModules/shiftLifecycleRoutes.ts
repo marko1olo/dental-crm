@@ -8,13 +8,13 @@
  */
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { rublesToKopecks } from "@dental/shared";
+import type { FastifyInstance } from "fastify";
+import { kopecksToRubles as kopecksToRub, rublesToKopecks } from "@dental/shared";
 import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+	defineStreamRoute,
+	defineTenantQuery,
+	type StreamRouteContext,
+} from "../../../core/routeFactories.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -22,7 +22,6 @@ import {
 } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { checkAndAutoCloseExpiredShifts } from "../../shifts/shiftAutoCloseService.js";
 import { resolveEffectiveCashierUserId } from "../cashboxHelpers.js";
@@ -30,36 +29,69 @@ import { openShiftBodySchema } from "../cashboxSchemas.js";
 import type { OpenShiftResponseBody, ZReportDataPayload } from "../types.js";
 import { handleCloseCashShift } from "./shiftCloseHandler.js";
 
+function readHeaderValue(value: string | string[] | undefined): string | undefined {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+	return undefined;
+}
+
+function readOptionalNumber(obj: object, key: string): number | undefined {
+	const value = Reflect.get(obj, key);
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function readOptionalString(obj: object, key: string): string | null | undefined {
+	const value = Reflect.get(obj, key);
+	if (value === null || typeof value === "string") return value;
+	return undefined;
+}
+
+function extractZReportData(raw: unknown): Partial<ZReportDataPayload> {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return {};
+	}
+	const incomeCashRub = readOptionalNumber(raw, "incomeCashRub");
+	const incomeElectronicRub = readOptionalNumber(raw, "incomeElectronicRub");
+	const incomeSbpRub = readOptionalNumber(raw, "incomeSbpRub");
+	const advanceOffsetRub = readOptionalNumber(raw, "advanceOffsetRub");
+	const fiscalDocNumber = readOptionalString(raw, "fiscalDocNumber");
+	return {
+		...(incomeCashRub !== undefined ? { incomeCashRub } : {}),
+		...(incomeElectronicRub !== undefined ? { incomeElectronicRub } : {}),
+		...(incomeSbpRub !== undefined ? { incomeSbpRub } : {}),
+		...(advanceOffsetRub !== undefined ? { advanceOffsetRub } : {}),
+		...(fiscalDocNumber !== undefined ? { fiscalDocNumber } : {}),
+	};
+}
+
+function normalizeShiftStatus(raw: string): "open" | "closed" {
+	return raw === "closed" ? "closed" : "open";
+}
+
 export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 	/**
 	 * 1. POST /api/cash/cash-box-all-open & POST /api/fiscal/shift/open
 	 * Групповое утреннее открытие смен по всем кассовым счетам клиники.
 	 */
-	const handleOpenCashShift = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"cash boxes open shift",
-		);
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
-		const identity = getRequestIdentity(request);
-		const currentUserId = identity.userId;
-
-		const parsed = openShiftBodySchema.safeParse(request.body ?? {});
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры открытия кассовой смены.",
-				details: parsed.error.issues,
-			});
+	const handleOpenCashShift = async ({
+		principal,
+		organizationId,
+		runReadTx,
+		runWriteTx,
+		body,
+		request,
+		reply,
+	}: StreamRouteContext<undefined, undefined, typeof openShiftBodySchema>) => {
+		if (!organizationId || !principal) {
+			return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
 		}
-		const requestedUserId = parsed.data.openedByUserId;
+		const orgId = organizationId;
+		const currentUserId = principal.userId;
+		const requestedUserId = body.openedByUserId;
 
 		const rawOpenKey =
-			(request.headers["idempotency-key"] as string | undefined) ||
-			(request.headers["x-idempotency-key"] as string | undefined);
+			readHeaderValue(request.headers["idempotency-key"]) ||
+			readHeaderValue(request.headers["x-idempotency-key"]);
 		const openIdempotencyKey = rawOpenKey?.trim();
 		const baseOpenKey = openIdempotencyKey?.includes("#")
 			? openIdempotencyKey.split("#")[0]
@@ -72,7 +104,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const resolvedUserId = await withTenantCtx(orgId, async (tx) =>
+		const resolvedUserId = await runReadTx(async (tx) =>
 			resolveEffectiveCashierUserId(tx, orgId, requestedUserId, currentUserId),
 		);
 
@@ -85,7 +117,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 		}
 		const openedByUserId = resolvedUserId;
 
-		const openedShifts = await withTenantCtx(orgId, async (tx) => {
+		const openedShifts = await runWriteTx(async (tx) => {
 			// Блокируем параллельные гонки открытия смен
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_shifts_lock'))`,
@@ -135,10 +167,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 						.limit(1);
 
 					const nextShiftNumber = (lastShift?.shiftNumber ?? 0) + 1;
-					const startBalKop =
-						box.balanceKopecks != null && (box.balanceKopecks !== 0 || Number(box.balanceRub || 0) === 0)
-							? Number(box.balanceKopecks)
-							: rublesToKopecks(Number(box.balanceRub || 0));
+					const startBalKop = Number(box.balanceKopecks ?? 0);
 
 					const [newShift] = await tx
 						.insert(cashBoxShifts)
@@ -149,11 +178,8 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 							status: "open",
 							openedAt: now,
 							openedByUserId,
-							startBalanceRub: box.balanceRub,
 							startBalanceKopecks: startBalKop,
-							incomeTotalRub: 0,
 							incomeTotalKopecks: 0,
-							expenseTotalRub: 0,
 							expenseTotalKopecks: 0,
 						})
 						.returning();
@@ -172,7 +198,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 		// Аппаратное открытие смены на ККТ строго ВНЕ транзакции PostgreSQL
 		try {
 			await LanKktDriverService.openShift({
-				cashierName: identity.fullName || "Кассир клиники",
+				cashierName: principal.fullName || "Кассир клиники",
 				shiftNumber: openedShifts[0]?.shiftNumber ?? 1,
 			});
 		} catch (err: unknown) {
@@ -191,121 +217,110 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 			reply.header("X-Idempotency-Key", openIdempotencyKey);
 		}
 
-		return reply.send(response);
+		return response;
 	};
 
-	const shiftMutationRouteOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description:
-				"Cashbox shift mutation with mandatory Idempotency-Key header (UUIDv7) and organizationId tenant context",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-				},
-			},
-		},
-	};
+	for (const path of [
+		"/api/cash/cash-box-all-open",
+		"/api/cashbox/shift/open",
+		"/api/fiscal/shift/open",
+	] as const) {
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
+			bodySchema: openShiftBodySchema,
+			validationErrorCode: "ValidationError",
+			validationErrorMessage: "Некорректные параметры открытия кассовой смены.",
+			handler: handleOpenCashShift,
+		});
+	}
 
-	app.post("/api/cash/cash-box-all-open", shiftMutationRouteOptions, async (request, reply) => {
-		return handleOpenCashShift(request, reply);
-	});
-	app.post("/api/cashbox/shift/open", shiftMutationRouteOptions, async (request, reply) => {
-		return handleOpenCashShift(request, reply);
-	});
-	app.post("/api/fiscal/shift/open", shiftMutationRouteOptions, async (request, reply) => {
-		return handleOpenCashShift(request, reply);
-	});
-
-	app.post("/api/cash/cash-box-all-closing", shiftMutationRouteOptions, async (request, reply) => {
-		return handleCloseCashShift(request, reply);
-	});
-	app.post("/api/cashbox/shift/close", shiftMutationRouteOptions, async (request, reply) => {
-		return handleCloseCashShift(request, reply);
-	});
-	app.post("/api/fiscal/shift/close", shiftMutationRouteOptions, async (request, reply) => {
-		return handleCloseCashShift(request, reply);
-	});
-	app.post("/api/cashbox/shifts/close", shiftMutationRouteOptions, async (request, reply) => {
-		return handleCloseCashShift(request, reply);
-	});
+	for (const path of [
+		"/api/cash/cash-box-all-closing",
+		"/api/cashbox/shift/close",
+		"/api/fiscal/shift/close",
+		"/api/cashbox/shifts/close",
+	] as const) {
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
+			handler: async ({ request, reply }) => handleCloseCashShift(request, reply),
+		});
+	}
 
 	/**
 	 * 3. GET /api/cashbox/shifts & GET /api/cash/shifts
 	 * Сводный журнал кассовых смен клиники: статус, выручка, нал/безнал/СБП/аванс, ОФД и Z-отчеты.
 	 */
-	const handleListCashShifts = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply, "cashbox shifts list");
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
+	for (const path of [
+		"/api/cashbox/shifts",
+		"/api/cash/shifts",
+		"/api/fiscal/shifts",
+		"/api/finance/shifts",
+	] as const) {
+		defineTenantQuery(app, {
+			method: "GET",
+			path,
+			permission: "finance.read",
+			authOptions: { allowClinicTokenWithoutStaff: true },
+			handler: async ({ tx, organizationId: orgId }) => {
+				const rows = await tx
+					.select({
+						shift: cashBoxShifts,
+						cashier: users,
+					})
+					.from(cashBoxShifts)
+					.leftJoin(users, eq(cashBoxShifts.openedByUserId, users.id))
+					.where(eq(cashBoxShifts.organizationId, orgId))
+					.orderBy(desc(cashBoxShifts.openedAt))
+					.limit(50);
 
-		const shiftsList = await withTenantCtx(orgId, async (tx) => {
-			const rows = await tx
-				.select({
-					shift: cashBoxShifts,
-					cashier: users,
-				})
-				.from(cashBoxShifts)
-				.leftJoin(users, eq(cashBoxShifts.openedByUserId, users.id))
-				.where(eq(cashBoxShifts.organizationId, orgId))
-				.orderBy(desc(cashBoxShifts.openedAt))
-				.limit(50);
+				const shiftsList = rows.map(({ shift, cashier }) => {
+					const zData = extractZReportData(shift.zReportData);
+					const ofdStatus: "delivered" | "pending" = zData.fiscalDocNumber
+						? "delivered"
+						: "pending";
+					const startBalanceKopecks = Number(shift.startBalanceKopecks ?? 0);
+					const closingBalanceKopecks =
+						shift.closingBalanceKopecks != null ? Number(shift.closingBalanceKopecks) : null;
+					const incomeTotalKopecks = Number(shift.incomeTotalKopecks ?? 0);
+					const expenseTotalKopecks = Number(shift.expenseTotalKopecks ?? 0);
+					return {
+						id: shift.id,
+						shiftNumber: shift.shiftNumber,
+						status: normalizeShiftStatus(shift.status),
+						openedAt: shift.openedAt,
+						closedAt: shift.closedAt,
+						cashierName: cashier?.fullName || "Кассир клиники",
+						startBalanceRub: kopecksToRub(startBalanceKopecks),
+						startBalanceKopecks,
+						closingBalanceRub:
+							closingBalanceKopecks != null ? kopecksToRub(closingBalanceKopecks) : null,
+						closingBalanceKopecks,
+						incomeTotalRub: kopecksToRub(incomeTotalKopecks),
+						incomeTotalKopecks,
+						expenseTotalRub: kopecksToRub(expenseTotalKopecks),
+						expenseTotalKopecks,
+						incomeCashRub: Number(
+							zData.incomeCashRub ?? (shift.status === "open" ? kopecksToRub(incomeTotalKopecks) : 0),
+						),
+						incomeElectronicRub: Number(zData.incomeElectronicRub ?? 0),
+						incomeSbpRub: Number(zData.incomeSbpRub ?? 0),
+						advanceOffsetRub: Number(zData.advanceOffsetRub ?? 0),
+						ofdStatus,
+						zReportNumber:
+							shift.zReportNumber ||
+							(shift.status === "closed" ? `Z-${shift.shiftNumber}` : null),
+						zReportData: shift.zReportData,
+					};
+				});
 
-			return rows.map(({ shift, cashier }) => {
-				const zData: Partial<ZReportDataPayload> =
-					shift.zReportData && typeof shift.zReportData === "object"
-						? (shift.zReportData as Partial<ZReportDataPayload>)
-						: {};
-				return {
-					id: shift.id,
-					shiftNumber: shift.shiftNumber,
-					status: shift.status as "open" | "closed",
-					openedAt: shift.openedAt,
-					closedAt: shift.closedAt,
-					cashierName: cashier?.fullName || "Кассир клиники",
-					startBalanceRub: Number(shift.startBalanceRub || 0),
-					startBalanceKopecks: Number(
-						shift.startBalanceKopecks ?? rublesToKopecks(Number(shift.startBalanceRub || 0)),
-					),
-					closingBalanceRub:
-						shift.closingBalanceRub != null ? Number(shift.closingBalanceRub) : null,
-					closingBalanceKopecks:
-						shift.closingBalanceKopecks != null
-							? Number(shift.closingBalanceKopecks)
-							: shift.closingBalanceRub != null
-								? rublesToKopecks(Number(shift.closingBalanceRub))
-								: null,
-					incomeTotalRub: Number(shift.incomeTotalRub || 0),
-					incomeTotalKopecks: Number(
-						shift.incomeTotalKopecks ?? rublesToKopecks(Number(shift.incomeTotalRub || 0)),
-					),
-					expenseTotalRub: Number(shift.expenseTotalRub || 0),
-					expenseTotalKopecks: Number(
-						shift.expenseTotalKopecks ?? rublesToKopecks(Number(shift.expenseTotalRub || 0)),
-					),
-					incomeCashRub: Number(
-						zData.incomeCashRub ?? (shift.status === "open" ? shift.incomeTotalRub : 0),
-					),
-					incomeElectronicRub: Number(zData.incomeElectronicRub ?? 0),
-					incomeSbpRub: Number(zData.incomeSbpRub ?? 0),
-					advanceOffsetRub: Number(zData.advanceOffsetRub ?? 0),
-					ofdStatus: (zData.fiscalDocNumber ? "delivered" : "pending") as "delivered" | "pending",
-					zReportNumber:
-						shift.zReportNumber ||
-						(shift.status === "closed" ? `Z-${shift.shiftNumber}` : null),
-					zReportData: shift.zReportData,
-				};
-			});
+				return { success: true, data: shiftsList, total: shiftsList.length };
+			},
 		});
-
-		return reply.send({ success: true, data: shiftsList, total: shiftsList.length });
-	};
-
-	const listRouteOpts = { config: { tenantTxSelfManaged: true } };
-	app.get("/api/cashbox/shifts", listRouteOpts, handleListCashShifts);
-	app.get("/api/cash/shifts", listRouteOpts, handleListCashShifts);
-	app.get("/api/fiscal/shifts", listRouteOpts, handleListCashShifts);
-	app.get("/api/finance/shifts", listRouteOpts, handleListCashShifts);
+	}
 }

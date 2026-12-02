@@ -28,7 +28,7 @@ export function buildReceiptTransaction(params: {
 	readonly warehouseId?: string | null;
 	readonly quantity: number;
 	readonly unitCostRub?: string | null;
-	readonly unitCostKopecks?: bigint | null | undefined;
+	readonly unitCostKopecks?: bigint | number | null | undefined;
 	readonly userId?: string | null;
 	readonly notes?: string | null;
 	readonly closedDeficit?: number;
@@ -61,8 +61,7 @@ export function buildReceiptTransaction(params: {
 		warehouseId: warehouseId ?? null,
 		qty: String(quantity),
 		quantityChanged: String(quantity),
-		unitCostRub: unitCostRub ?? null,
-		unitCostKopecks: resolvedCostKopecks,
+		unitCostKopecks: Number(resolvedCostKopecks),
 		transactionType: "receipt",
 		userId: userId ?? null,
 		notes: note,

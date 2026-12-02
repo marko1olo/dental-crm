@@ -68,9 +68,7 @@ export async function aggregatePipelineData(
 				status: treatmentPlans.status,
 				curatorFunnelStage: treatmentPlans.curatorFunnelStage,
 				totalPrice: treatmentPlans.totalPrice,
-				totalPriceRub: treatmentPlans.totalPriceRub,
 				totalPriceKopecks: treatmentPlans.totalPriceKopecks,
-				planDiscountRub: treatmentPlans.planDiscountRub,
 				planDiscountKopecks: treatmentPlans.planDiscountKopecks,
 				patientId: treatmentPlans.patientId,
 				doctorId: treatmentPlans.doctorId,
@@ -194,9 +192,7 @@ export async function aggregatePipelineData(
 
 			const daysInactive = Math.floor(Math.max(0, now.getTime() - lastAct.getTime()) / 86400000);
 			const discKopecks =
-				p.planDiscountKopecks != null && Number(p.planDiscountKopecks) > 0
-					? Number(p.planDiscountKopecks)
-					: rublesToKopecks(safeNum(p.planDiscountRub));
+				p.planDiscountKopecks != null ? Number(p.planDiscountKopecks) : 0;
 			const hasAuthoritativeTotalKopecks =
 				p.totalPriceKopecks != null &&
 				(Number(p.totalPriceKopecks) > 0 || discKopecks > 0);
@@ -206,7 +202,7 @@ export async function aggregatePipelineData(
 				netKopecks = Math.max(0, Number(p.totalPriceKopecks));
 				grossKopecks = netKopecks + discKopecks;
 			} else {
-				grossKopecks = rublesToKopecks(safeNum(p.totalPriceRub) || safeNum(p.totalPrice));
+				grossKopecks = rublesToKopecks(safeNum(p.totalPrice));
 				netKopecks = Math.max(0, grossKopecks - discKopecks);
 			}
 

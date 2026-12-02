@@ -109,9 +109,8 @@ export async function registerSoftOverdraftRoutes(server: FastifyInstance): Prom
 								stockQuantity: "0",
 								currentQty: "0",
 								criticalThreshold: "0",
-								unitCostRub: "0",
-								unitCostKopecks: 0n,
-								pricePerUnitKopecks: 0n,
+								unitCostKopecks: 0,
+								pricePerUnitKopecks: 0,
 							})
 							.returning({ id: inventoryItems.id });
 						if (created) itemId = created.id;

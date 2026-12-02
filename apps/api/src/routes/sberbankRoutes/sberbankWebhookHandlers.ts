@@ -65,7 +65,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 			});
 		}
 
-		return await withTenantWriteCtx(targetTx.organizationId, async (tx) => {
+		const outcome = await withTenantWriteCtx(targetTx.organizationId, async (tx) => {
 			await acquireSberTxAdvisoryLock(tx, targetTx.organizationId, String(orderId));
 			const lockedLookup = await findUniqueSberbankTxInTenant(
 				tx,
@@ -74,16 +74,22 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 				true,
 			);
 			if (lockedLookup.kind === "ambiguous") {
-				return reply.status(409).send({
-					error: "AmbiguousOrderId",
-					message: "Обнаружено несколько транзакций с одинаковым orderId.",
-				});
+				return {
+					statusCode: 409 as const,
+					body: {
+						error: "AmbiguousOrderId",
+						message: "Обнаружено несколько транзакций с одинаковым orderId.",
+					},
+				};
 			}
 			if (lockedLookup.kind === "not_found") {
-				return reply.status(404).send({
-					error: "TransactionNotFound",
-					message: "Транзакция не найдена в контексте организации.",
-				});
+				return {
+					statusCode: 404 as const,
+					body: {
+						error: "TransactionNotFound",
+						message: "Транзакция не найдена в контексте организации.",
+					},
+				};
 			}
 			const lockedTx = lockedLookup.txRow;
 
@@ -111,20 +117,26 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 					!Number.isInteger(incomingKopecks) ||
 					incomingKopecks <= 0
 				) {
-					return reply.status(400).send({
-						error: "InvalidAmount",
-						message: "Сумма в уведомлении должна быть положительным целым числом копеек.",
-					});
+					return {
+						statusCode: 400 as const,
+						body: {
+							error: "InvalidAmount",
+							message: "Сумма в уведомлении должна быть положительным целым числом копеек.",
+						},
+					};
 				}
-				if (BigInt(incomingKopecks) !== lockedTx.amountKopecks) {
+				if (incomingKopecks !== Number(lockedTx.amountKopecks)) {
 					request.log.warn(
 						{ orderId, expected: Number(lockedTx.amountKopecks), received: incomingKopecks },
 						"[SberbankWebhook] Amount mismatch detected",
 					);
-					return reply.status(400).send({
-						error: "AmountMismatch",
-						message: "Сумма в уведомлении не совпадает с суммой зарегистрированного заказа.",
-					});
+					return {
+						statusCode: 400 as const,
+						body: {
+							error: "AmountMismatch",
+							message: "Сумма в уведомлении не совпадает с суммой зарегистрированного заказа.",
+						},
+					};
 				}
 			}
 
@@ -146,12 +158,15 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 					lockedPayment?.status !== "paid"
 				) {
 					const lockedStatusLower = lockedTx.status.toLowerCase();
-					return reply.status(200).send({
-						success: true,
-						processed: false,
-						reason: "already_refunded",
-						status: lockedStatusLower === "reversed" ? "reversed" : "refunded",
-					});
+					return {
+						statusCode: 200 as const,
+						body: {
+							success: true,
+							processed: false,
+							reason: "already_refunded",
+							status: lockedStatusLower === "reversed" ? "reversed" : "refunded",
+						},
+					};
 				}
 
 				const terminalStatus =
@@ -174,10 +189,18 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 
 				const wasPaidPayment = lockedPayment?.status === "paid";
 				if (lockedPayment) {
+					const existingFiscalReceipt =
+						lockedPayment.fiscalReceipt && typeof lockedPayment.fiscalReceipt === "object"
+							? lockedPayment.fiscalReceipt
+							: {};
 					await tx
 						.update(payments)
 						.set({
 							status: "refunded",
+							fiscalReceipt: {
+								...existingFiscalReceipt,
+								refundedInPlace: true,
+							},
 							updatedAt: new Date(),
 						})
 						.where(
@@ -255,11 +278,14 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 					visitId: lockedTx.visitId,
 				});
 
-				return reply.status(200).send({
-					success: true,
-					processed: true,
-					status: terminalStatus,
-				});
+				return {
+					statusCode: 200 as const,
+					body: {
+						success: true,
+						processed: true,
+						status: terminalStatus,
+					},
+				};
 			}
 
 			// Prevent state machine inversion on terminal states (case-insensitive + payment status check)
@@ -268,24 +294,30 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 				lockedPayment?.status === "refunded"
 			) {
 				const lockedStatusLower = lockedTx.status.toLowerCase();
-				return reply.status(200).send({
-					success: true,
-					processed: false,
-					reason: "already_refunded",
-					status: lockedStatusLower === "reversed" ? "reversed" : "refunded",
-				});
+				return {
+					statusCode: 200 as const,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_refunded",
+						status: lockedStatusLower === "reversed" ? "reversed" : "refunded",
+					},
+				};
 			}
 
 			// 3. Approved (Hold) handling — forbid downgrading already-settled/paid transaction
 			if (operation === "approved" || rawStatus === "approved") {
 				if (isSberSettledOrPaid(lockedTx.status) || lockedPayment?.status === "paid") {
-					return reply.status(200).send({
-						success: true,
-						processed: false,
-						reason: "already_processed",
-						status: lockedTx.status,
-						paymentId: lockedPayment?.id,
-					});
+					return {
+						statusCode: 200 as const,
+						body: {
+							success: true,
+							processed: false,
+							reason: "already_processed",
+							status: lockedTx.status,
+							paymentId: lockedPayment?.id,
+						},
+					};
 				}
 
 				await tx
@@ -301,11 +333,14 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 						),
 					);
 
-				return reply.status(200).send({
-					success: true,
-					processed: true,
-					status: "approved",
-				});
+				return {
+					statusCode: 200 as const,
+					body: {
+						success: true,
+						processed: true,
+						status: "approved",
+					},
+				};
 			}
 
 			// 4. Success / Deposited / Paid (Final Charge / Code 2)
@@ -324,13 +359,16 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 					(lockedPayment !== undefined && lockedPayment.status === "paid");
 
 				if (isAlreadyProcessed) {
-					return reply.status(200).send({
-						success: true,
-						processed: false,
-						reason: "already_processed",
-						status: "success",
-						paymentId: lockedPayment?.id,
-					});
+					return {
+						statusCode: 200 as const,
+						body: {
+							success: true,
+							processed: false,
+							reason: "already_processed",
+							status: "success",
+							paymentId: lockedPayment?.id,
+						},
+					};
 				}
 
 				await tx
@@ -346,21 +384,19 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 						),
 					);
 
-				const amountRub = kopecksToRubles(lockedTx.amountKopecks);
+				const resolvedInvoiceId =
+					lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId) ? lockedTx.invoiceId : null;
 				const [insertedPayment] = await tx
 					.insert(payments)
 					.values({
 						organizationId: lockedTx.organizationId,
 						patientId: lockedTx.patientId,
 						visitId: lockedTx.visitId ? lockedTx.visitId : null,
-						documentId:
-							lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
-								? lockedTx.invoiceId
-								: lockedTx.documentId || null,
+						documentId: resolvedInvoiceId || lockedTx.documentId || null,
+						invoiceId: resolvedInvoiceId,
 						method: "card",
 						status: "paid",
-						amountRub,
-						amountKopecks: lockedTx.amountKopecks,
+						amountKopecks: Number(lockedTx.amountKopecks),
 						paidAt: new Date(),
 						clientMutationId: `sberbank:${lockedTx.orderId}`,
 						note: `Оплата через Сбербанк Эквайринг (заказ ${lockedTx.orderId})`,
@@ -470,24 +506,30 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 					});
 				}
 
-				return reply.status(200).send({
-					success: true,
-					processed: true,
-					status: "success",
-					paymentId: insertedPayment?.id || lockedPayment?.id,
-					amount: Number(lockedTx.amountKopecks),
-				});
+				return {
+					statusCode: 200 as const,
+					body: {
+						success: true,
+						processed: true,
+						status: "success",
+						paymentId: insertedPayment?.id || lockedPayment?.id,
+						amount: Number(lockedTx.amountKopecks),
+					},
+				};
 			}
 
 			// 5. Failed / Declined — never roll back already settled/paid transaction
 			if (isSberSettledOrPaid(lockedTx.status) || lockedPayment?.status === "paid") {
-				return reply.status(200).send({
-					success: true,
-					processed: false,
-					reason: "already_processed",
-					status: lockedTx.status,
-					paymentId: lockedPayment?.id,
-				});
+				return {
+					statusCode: 200 as const,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_processed",
+						status: lockedTx.status,
+						paymentId: lockedPayment?.id,
+					},
+				};
 			}
 
 			await tx
@@ -503,12 +545,17 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 					),
 				);
 
-			return reply.status(200).send({
-				success: true,
-				processed: true,
-				status: "failed",
-			});
+			return {
+				statusCode: 200 as const,
+				body: {
+					success: true,
+					processed: true,
+					status: "failed",
+				},
+			};
 		});
+
+		return reply.status(outcome.statusCode).send(outcome.body);
 		},
 	});
 }

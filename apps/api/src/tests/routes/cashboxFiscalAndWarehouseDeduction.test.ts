@@ -161,8 +161,8 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					code: "A16.07.002.001",
 					order804nCode: "A16.07.002.001",
 					title: "Восстановление зуба пломбой (лечение поверхностного кариеса)",
-					basePriceRub: 10000,
-					priceRub: 10000,
+					basePriceKopecks: 1000000,
+					priceKopecks: 1000000,
 					category: "therapy",
 				},
 				{
@@ -171,8 +171,8 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					code: "A16.07.002.099",
 					order804nCode: "A16.07.002.099",
 					title: "Гарантийная коррекция реставрации (100% скидка врача)",
-					basePriceRub: 0,
-					priceRub: 0,
+					basePriceKopecks: 0,
+					priceKopecks: 0,
 					category: "therapy",
 				},
 			]);
@@ -188,7 +188,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					stockQuantity: "0.000",
 					currentQty: "0.000",
 					criticalThreshold: "2.000",
-					unitCostRub: "1850.00",
+					unitCostKopecks: 185000,
 				},
 				{
 					id: ITEM_ANESTHETIC_ID,
@@ -199,7 +199,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					stockQuantity: "5.000",
 					currentQty: "5.000",
 					criticalThreshold: "2.000",
-					unitCostRub: "220.00",
+					unitCostKopecks: 22000,
 				},
 			]);
 
@@ -229,9 +229,9 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					toothCode: "36",
 					title: "Восстановление зуба пломбой 36",
 					quantity: "1",
-					unitPriceRub: 10000,
-					priceRub: 10000,
-					discountRub: 0,
+					unitPriceKopecks: 1000000,
+					priceKopecks: 1000000,
+					discountKopecks: 0,
 					status: "in_progress",
 				},
 				{
@@ -243,9 +243,9 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					toothCode: "37",
 					title: "Восстановление зуба пломбой 37",
 					quantity: "1",
-					unitPriceRub: 10000,
-					priceRub: 10000,
-					discountRub: 0,
+					unitPriceKopecks: 1000000,
+					priceKopecks: 1000000,
+					discountKopecks: 0,
 					status: "in_progress",
 				},
 			]);
@@ -319,13 +319,13 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 			const famP = recordedPayments.find((p) => p.method === "family_wallet");
 
 			assert.ok(cardP, "Должна быть электронная оплата (card)");
-			assert.strictEqual(cardP.amountRub, 5000);
+			assert.strictEqual(Number(cardP.amountKopecks), 500000);
 
 			assert.ok(cashP, "Должна быть наличная оплата (cash)");
-			assert.strictEqual(cashP.amountRub, 3000);
+			assert.strictEqual(Number(cashP.amountKopecks), 300000);
 
 			assert.ok(famP, "Должна быть оплата с семейного депозита (family_wallet)");
-			assert.strictEqual(famP.amountRub, 2000);
+			assert.strictEqual(Number(famP.amountKopecks), 200000);
 
 			// Проверяем дебетование семейного баланса: с 5 000 ₽ до 3 000 ₽
 			const [family] = await tx

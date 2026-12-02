@@ -66,10 +66,7 @@ export async function locateSbpWebhookContext(
 				visitId: existingPayment.visitId,
 				documentId: existingPayment.documentId,
 				invoiceId: resolvedInvoiceId,
-				amountKopecks:
-					existingPayment.amountKopecks !== null && existingPayment.amountKopecks !== undefined
-						? Number(existingPayment.amountKopecks)
-						: rublesToKopecks(Number(existingPayment.amountRub)),
+				amountKopecks: Number(existingPayment.amountKopecks ?? 0),
 				existingPayment,
 			};
 		}

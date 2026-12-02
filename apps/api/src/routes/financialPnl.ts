@@ -9,9 +9,10 @@
 import {
 	type CalculateManagerialPnlInput,
 	calculateManagerialPnl,
+	classifyPaymentFlowRecord,
 	formatDateKeyInTimeZone,
 	kopecksToRubles,
-	classifyPaymentFlowRecord,
+	parseKopecks,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	splitKopecks,
@@ -19,14 +20,16 @@ import {
 import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import { requireExecutiveAccess } from "./analytics/executiveAccessGuard.js";
 import { withTenantReadCtx } from "../db/rls.js";
+import { reconcileOrganizationLedgerIntegrityInTx } from "../services/finance/ledgerIntegrityReconciler.js";
 import {
 	clinicTimeZone,
 	currentMonthPeriod,
 } from "../services/reports/managerReports.js";
 import { doctorPayrollReport } from "../services/reports/managerReports/financialExecutiveReports.js";
+import { buildFinancialTimeseries } from "../services/reports/managerReports/financialTimeseriesBuilder.js";
 import { CALENDAR_DATE_PATTERN, resolvePeriodBoundary } from "./reports/reportsShared.js";
 import {
 	appointments,
@@ -48,9 +51,18 @@ const periodBoundarySchema = z.union([
 const pnlQuerySchema = z.object({
 	from: periodBoundarySchema.optional(),
 	to: periodBoundarySchema.optional(),
+	granularity: z.enum(["day", "week", "month"]).optional(),
 }).strict();
 
 type PnlCashBoxType = "main" | "extra" | "cashless" | "dms" | "account" | "expenses";
+
+function readNonNegReceiptInt(receipt: object, key: string): number | undefined {
+	if (!(key in receipt)) return undefined;
+	const raw = Reflect.get(receipt, key);
+	if (raw == null) return undefined;
+	const n = Number(raw);
+	return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
 
 function resolveSplitTenderTenders(
 	method: string,
@@ -73,18 +85,20 @@ function resolveSplitTenderTenders(
 		return [{ cashBoxType: "cashless", kopecks: absPaymentKop }];
 	}
 
-	const receipt = fiscalReceipt as Record<string, unknown>;
-	const toNonNegInt = (val: unknown): number => {
-		const n = Number(val ?? 0);
-		return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
-	};
-	const cashKop = toNonNegInt(receipt.cashKopecks);
-	const sbpKop = toNonNegInt(receipt.sbpKopecks);
-	const advanceKop = toNonNegInt(receipt.advanceOffsetKopecks ?? receipt.depositKopecks);
-	const dmsKop = toNonNegInt(receipt.dmsKopecks);
-	const explicitCardKop = receipt.cardKopecks != null || receipt.electronicKopecks != null
-		? toNonNegInt(receipt.cardKopecks ?? receipt.electronicKopecks)
-		: Math.max(0, absPaymentKop - cashKop - sbpKop - advanceKop - dmsKop);
+	const cashKop = readNonNegReceiptInt(fiscalReceipt, "cashKopecks") ?? 0;
+	const sbpKop = readNonNegReceiptInt(fiscalReceipt, "sbpKopecks") ?? 0;
+	const advanceKop =
+		readNonNegReceiptInt(fiscalReceipt, "advanceOffsetKopecks") ??
+		readNonNegReceiptInt(fiscalReceipt, "depositKopecks") ??
+		0;
+	const dmsKop = readNonNegReceiptInt(fiscalReceipt, "dmsKopecks") ?? 0;
+	const explicitCardRaw =
+		readNonNegReceiptInt(fiscalReceipt, "cardKopecks") ??
+		readNonNegReceiptInt(fiscalReceipt, "electronicKopecks");
+	const explicitCardKop =
+		explicitCardRaw !== undefined
+			? explicitCardRaw
+			: Math.max(0, absPaymentKop - cashKop - sbpKop - advanceKop - dmsKop);
 	const cashlessKop = explicitCardKop + sbpKop;
 
 	const parts: Array<{ cashBoxType: PnlCashBoxType; kopecks: number }> = [];
@@ -146,7 +160,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				.select({
 					id: payments.id,
 					amountKopecks: payments.amountKopecks,
-					amountRub: payments.amountRub,
 					method: payments.method,
 					status: payments.status,
 					fiscalReceipt: payments.fiscalReceipt,
@@ -177,7 +190,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				visitId: string | null;
 				category: string | null;
 				priceKopecks: number | bigint | null;
-				priceRub: number | string | null;
 				discountKopecks: number | bigint | null;
 			}> = [];
 
@@ -187,7 +199,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 						visitId: treatmentItems.visitId,
 						category: services.category,
 						priceKopecks: treatmentItems.priceKopecks,
-						priceRub: treatmentItems.priceRub,
 						discountKopecks: treatmentItems.discountKopecks,
 					})
 					.from(treatmentItems)
@@ -208,10 +219,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					if (cat === "pediatric_dentistry") cat = "pediatric";
 					if (cat === "preventive") cat = "hygiene";
 
-					const grossKop =
-						vi.priceKopecks != null && Number(vi.priceKopecks) !== 0
-							? Number(vi.priceKopecks)
-							: rublesToKopecks(Number(vi.priceRub ?? 0));
+					const grossKop = Number(vi.priceKopecks ?? 0);
 					const netKop = Math.max(0, grossKop - Number(vi.discountKopecks ?? 0));
 
 					const list = visitItemsMap.get(vi.visitId) || [];
@@ -236,10 +244,33 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				}
 			};
 
+			let grossInflowKopecks = 0;
+			let refundTotalKopecks = 0;
+
 			for (const p of periodPayments) {
-				const flow = classifyPaymentFlowRecord(p, "flow");
+				const isOriginalRefundedInPlace =
+					p.status === "refunded" &&
+					p.fiscalReceipt !== null &&
+					typeof p.fiscalReceipt === "object" &&
+					Reflect.get(p.fiscalReceipt, "refundedInPlace") === true &&
+					Reflect.get(p.fiscalReceipt, "operationType") !== "income_return" &&
+					Number(p.amountKopecks ?? 0) > 0;
+				const originalPosKop = BigInt(Math.max(0, Number(p.amountKopecks ?? 0)));
+				const flow = isOriginalRefundedInPlace
+					? {
+							kind: "payment" as const,
+							isRefund: false,
+							absKopecks: originalPosKop,
+							signedKopecks: originalPosKop,
+					  }
+					: classifyPaymentFlowRecord(p, "flow");
 				if (flow.kind === "ignored") continue;
 				const absPaymentKop = Number(flow.absKopecks);
+				if (flow.kind === "refund") {
+					refundTotalKopecks += absPaymentKop;
+				} else {
+					grossInflowKopecks += absPaymentKop;
+				}
 				const sign = flow.kind === "refund" ? -1 : 1;
 				const tenders = resolveSplitTenderTenders(p.method, p.fiscalReceipt, absPaymentKop);
 				const items = p.visitId ? visitItemsMap.get(p.visitId) : undefined;
@@ -289,21 +320,26 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				department: string;
 				cashBoxType: PnlCashBoxType;
 			}> = [];
+			let totalNetRevenueKopecks = 0;
+			let negativeNetBucketKopecks = 0;
 			for (const bucket of aggregatedPaymentBuckets.values()) {
-				if (bucket.netKopecks > 0) {
+				totalNetRevenueKopecks += bucket.netKopecks;
+				if (bucket.netKopecks !== 0) {
 					paymentRows.push({
 						amountRub: kopecksToRubles(bucket.netKopecks),
 						department: bucket.department,
 						cashBoxType: bucket.cashBoxType,
 					});
+					if (bucket.netKopecks < 0) {
+						negativeNetBucketKopecks += bucket.netKopecks;
+					}
 				}
 			}
 
-			// 3. Получаем расходы по кассовым операциям с фильтрацией по expenseDate
+			// 3. Получаем расходы по кассовым операциям с фильтрацией по expenseDate (исключая возвраты и сторно)
 			const expenseOps = await tx
 				.select({
 					amountKopecks: cashOperations.amountKopecks,
-					amountRub: cashOperations.amountRub,
 					reasonCode: cashOperations.reasonCode,
 				})
 				.from(cashOperations)
@@ -311,6 +347,20 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					and(
 						eq(cashOperations.organizationId, orgId),
 						eq(cashOperations.operationType, "expense"),
+						sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
+						sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
+						sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
+						sql`${cashOperations.metadata}->>'refundId' IS NULL`,
+						sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
+						sql`NOT EXISTS (
+							SELECT 1 FROM cash_operations AS st
+							WHERE st.organization_id = ${orgId}
+								AND (st.metadata->>'isStorno') = 'true'
+								AND (
+									(st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
+									OR (st.metadata->>'annulledCashOperationId') = ${cashOperations.id}::text
+								)
+						)`,
 						sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${orgTimeZone}, 'Europe/Moscow'))::date) >= ${fromDateStr}::date`,
 						sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${orgTimeZone}, 'Europe/Moscow'))::date) <= ${toDateStr}::date`,
 					),
@@ -318,7 +368,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 
 			const expenseRows = expenseOps.map((e) => ({
 				reasonId: e.reasonCode || 10,
-				amountRub: e.amountKopecks != null ? kopecksToRubles(Number(e.amountKopecks)) : e.amountRub,
+				amountRub: kopecksToRubles(Number(e.amountKopecks ?? 0)),
 			}));
 
 			// 3a. Учитываем фактическую себестоимость заказов ЗТЛ (labCostKopecks), не проведенных через кассовую операцию
@@ -356,7 +406,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					qty: inventoryTransactions.qty,
 					quantityChanged: inventoryTransactions.quantityChanged,
 					unitCostKopecks: inventoryTransactions.unitCostKopecks,
-					unitCostRub: inventoryTransactions.unitCostRub,
 				})
 				.from(inventoryTransactions)
 				.where(
@@ -371,9 +420,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			let actualMaterialsCostKop = 0;
 			for (const row of materialsUsage) {
 				const qty = Math.abs(Number(row.qty ?? row.quantityChanged ?? 0));
-				const unitCostKop = row.unitCostKopecks != null
-					? Number(row.unitCostKopecks)
-					: rublesToKopecks(Number(row.unitCostRub ?? 0));
+				const unitCostKop = Number(row.unitCostKopecks ?? 0);
 				if (qty > 0 && unitCostKop > 0) {
 					actualMaterialsCostKop += Math.round(qty * unitCostKop);
 				}
@@ -442,6 +489,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			};
 
 			let doctorPieceRatePayrollRub = 0;
+			let payrollDegraded = false;
 			try {
 				const doctorPayroll = await doctorPayrollReport(
 					{
@@ -456,7 +504,8 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				);
 				doctorPieceRatePayrollRub = Number(doctorPayroll?.totals?.totalClinicPayrollRub || doctorPayroll?.totals?.totalPayoutRub || 0);
 			} catch (err) {
-				req.log.warn({ err }, "Не удалось рассчитать сдельную зарплату врачей для P&L");
+				payrollDegraded = true;
+				req.log.warn({ err, organizationId: orgId }, "Не удалось рассчитать сдельную зарплату врачей для P&L");
 			}
 
 			const pnlInput: CalculateManagerialPnlInput = {
@@ -472,9 +521,56 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			};
 
 			const pnlReport = calculateManagerialPnl(pnlInput);
+			const adjustedGrossRevenueRub =
+				negativeNetBucketKopecks < 0
+					? kopecksToRubles(parseKopecks(pnlReport.grossRevenueRub) + negativeNetBucketKopecks)
+					: pnlReport.grossRevenueRub;
+			const adjustedEbitdaRub =
+				negativeNetBucketKopecks < 0
+					? kopecksToRubles(parseKopecks(pnlReport.ebitdaRub) + negativeNetBucketKopecks)
+					: pnlReport.ebitdaRub;
+			const adjustedNetProfitRub =
+				negativeNetBucketKopecks < 0
+					? kopecksToRubles(parseKopecks(pnlReport.netProfitRub) + negativeNetBucketKopecks)
+					: pnlReport.netProfitRub;
+			const operatingExpensesKopecks = parseKopecks(pnlReport.totalExpensesRub);
+			const seriesRes = await buildFinancialTimeseries(tx, {
+				organizationId: orgId,
+				from: fromDate,
+				to: toDate,
+				timeZone: resolvedTz,
+				granularity: parsed.data.granularity,
+			});
 
-			return reply.send({ data: pnlReport });
+			return reply.send({
+				data: {
+					...pnlReport,
+					grossRevenueRub: adjustedGrossRevenueRub,
+					ebitdaRub: adjustedEbitdaRub,
+					netProfitRub: adjustedNetProfitRub,
+					netRevenueKopecks: totalNetRevenueKopecks,
+					grossInflowKopecks,
+					refundTotalKopecks,
+					operatingExpensesKopecks,
+					payrollDegraded,
+					granularity: seriesRes.granularity,
+					timeseries: seriesRes.timeseries,
+				},
+			});
 		});
+		},
+	});
+
+	/**
+	 * GET /api/finance/reconciliation/integrity — Проверка 5 инвариантов целостности финансового леджера
+	 */
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/finance/reconciliation/integrity",
+		permission: "analytics.read",
+		handler: async ({ tx, organizationId, reply }) => {
+			const report = await reconcileOrganizationLedgerIntegrityInTx(tx, organizationId);
+			return reply.send({ data: report });
 		},
 	});
 }

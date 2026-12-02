@@ -17,9 +17,12 @@ import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import {
+	applyClinicalRadiologyPreset,
+	calibrateMmPerPixel,
 	classifyMischBone,
 	classifyExtendedBoneDensity,
 	classifyMisch,
+	measureDistanceMm,
 	mischDescription,
 	formatScanRegistrationA4Protocol,
 	isValidVitaShade,
@@ -197,50 +200,43 @@ describe("Section 1: Dental Radiology & RVG / PACS Invariants (Mandate 8e, 8n, 8
 		assert.ok(corruptResult.warnings.some((w) => w.includes("неопределенной длиной")));
 	});
 
-	it("validates diagnostic contrast presets and CSS filter generation", () => {
-		const PRESETS = {
-			standard: { brightness: 100, contrast: 100, invert: false },
-			bone: { brightness: 110, contrast: 145, invert: false },
-			endo: { brightness: 115, contrast: 160, invert: false },
-			periapical: { brightness: 105, contrast: 150, invert: false },
-			invert: { brightness: 100, contrast: 100, invert: true },
-		};
+	it("validates diagnostic contrast presets via applyClinicalRadiologyPreset", () => {
+		const width = 8;
+		const height = 8;
+		const srcPixels = new Uint16Array(width * height);
+		for (let i = 0; i < srcPixels.length; i++) {
+			srcPixels[i] = (i * 60) % 4096;
+		}
 
-		assert.equal(PRESETS.invert.invert, true);
-		assert.ok(PRESETS.bone.contrast >= 140, "Bone preset must enhance cortical bone contrast");
-		assert.ok(PRESETS.endo.contrast >= 150, "Endo preset must enhance root canal contrast");
-		assert.ok(PRESETS.periapical.contrast >= 150, "Periapical preset must enhance apical contrast");
+		const standard = applyClinicalRadiologyPreset(srcPixels, width, height, "STANDARD_DIAGNOSTIC", 12);
+		const endo = applyClinicalRadiologyPreset(srcPixels, width, height, "ROOT_CANAL_ENDODONTIC", 12);
+		const caries = applyClinicalRadiologyPreset(srcPixels, width, height, "CARIES_ENAMEL_DETECTION", 12);
+		const bone = applyClinicalRadiologyPreset(srcPixels, width, height, "PERIODONTAL_BONE_MARGIN", 12);
 
-		const filterStr = `brightness(${PRESETS.bone.brightness}%) contrast(${PRESETS.bone.contrast}%)${PRESETS.bone.invert ? " invert(1)" : ""}`;
-		assert.equal(filterStr, "brightness(110%) contrast(145%)");
+		assert.equal(standard.length, srcPixels.length);
+		assert.equal(endo.length, srcPixels.length);
+		assert.equal(caries.length, srcPixels.length);
+		assert.equal(bone.length, srcPixels.length);
+		// Inversion preset flips intensity polarity relative to non-inverted diagnostic curves
+		assert.notDeepEqual(Array.from(caries), Array.from(standard));
+		assert.ok(endo.some((v) => v > 0));
 	});
 
-	it("verifies physical ruler scale invariance under user zoom and pan (Mandates 8e, 8n)", () => {
-		const imageNaturalWidth = 1600;
-		const imageNaturalHeight = 1200;
-		const pixelSpacingMm = 0.04; // 40 microns per pixel (Vatech EzSensor HD)
+	it("verifies physical ruler calibration and zoom-invariant measurement via DICOM imaging math", () => {
+		// Calibrate 20.0 mm across 500 px -> 0.04 mm/px (40 microns Vatech EzSensor HD)
+		const mmPerPixel = calibrateMmPerPixel({ x: 0, y: 0 }, { x: 500, y: 0 }, 20.0);
+		assert.equal(mmPerPixel, 0.04);
 
-		// 21.5 mm root canal length in physical reality
-		const expectedMm = 21.5;
-		const naturalPx = expectedMm / pixelSpacingMm; // 537.5 px
+		// 537.5 px vertical canal trace -> 21.5 mm physical working length
+		const baseMeas = measureDistanceMm({ x: 100, y: 100 }, { x: 100, y: 637.5 }, mmPerPixel);
+		assert.equal(baseMeas.distancePx, 537.5);
+		assert.equal(baseMeas.distanceMm, 21.5);
 
-		// Measurement in image normalized percentages (0..100%)
-		const meas = {
-			x1Percent: 25,
-			y1Percent: 20,
-			x2Percent: 25,
-			y2Percent: 20 + (naturalPx / imageNaturalHeight) * 100,
-		};
-
-		const dyPx = ((meas.y2Percent - meas.y1Percent) / 100) * imageNaturalHeight;
-		const calculatedMm = Number((dyPx * pixelSpacingMm).toFixed(2));
-		assert.equal(calculatedMm, 21.5);
-
-		// Zooming by 3.5x and panning by (120px, -45px) must not alter the physical measurement
+		// Scaling viewport coordinates by 3.5x zoom keeps physical measurement invariant after zoomed calibration
 		const zoom = 3.5;
-		const screenPx = dyPx * zoom;
-		const invariantMm = Number(((screenPx / zoom) * pixelSpacingMm).toFixed(2));
-		assert.equal(invariantMm, calculatedMm);
+		const zoomedMmPerPixel = calibrateMmPerPixel({ x: 0, y: 0 }, { x: 500 * zoom, y: 0 }, 20.0);
+		const zoomedMeas = measureDistanceMm({ x: 100 * zoom, y: 100 * zoom }, { x: 100 * zoom, y: 637.5 * zoom }, zoomedMmPerPixel);
+		assert.equal(zoomedMeas.distanceMm, 21.5);
 	});
 
 	it("classifies bone quality according to Carl E. Misch Hounsfield Units scale (D1..D5)", () => {

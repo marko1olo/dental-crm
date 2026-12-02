@@ -32,7 +32,6 @@ export async function fetchCuratorAnalyticsPayload(
 					alternativeTier: treatmentPlans.alternativeTier,
 					totalPriceKopecks: treatmentPlans.totalPriceKopecks,
 					planDiscountKopecks: treatmentPlans.planDiscountKopecks,
-					totalPriceRub: treatmentPlans.totalPriceRub,
 					totalPrice: treatmentPlans.totalPrice,
 					createdAt: treatmentPlans.createdAt,
 					patientId: treatmentPlans.patientId,
@@ -70,8 +69,8 @@ export async function fetchCuratorAnalyticsPayload(
 			const installmentRows = await tx
 				.select({
 					planId: installmentContracts.treatmentPlanId,
-					exactPaidKopecks: sql<number>`coalesce(sum(case when ${installmentContracts.paidAmountKopecks} is not null and ${installmentContracts.paidAmountKopecks} <> 0 then ${installmentContracts.paidAmountKopecks} else 0 end), 0)::bigint`,
-					legacyPaidRub: sql<number>`coalesce(sum(case when (${installmentContracts.paidAmountKopecks} is null or ${installmentContracts.paidAmountKopecks} = 0) then coalesce(${installmentContracts.paidAmountRub}, 0) else 0 end), 0)`,
+					exactPaidKopecks: sql<number>`coalesce(sum(coalesce(${installmentContracts.paidAmountKopecks}, 0)), 0)::bigint`,
+					legacyPaidRub: sql<number>`0`,
 				})
 				.from(installmentContracts)
 				.where(

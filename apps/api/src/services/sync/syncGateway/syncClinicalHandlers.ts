@@ -599,7 +599,7 @@ export class SyncClinicalHandlers {
 		const resolveKopecksValue = (
 			kopecksRaw: unknown,
 			rubRaw: unknown,
-			fallbackKopecks: bigint,
+			fallbackKopecks: number | bigint,
 		): bigint => {
 			if (kopecksRaw !== undefined && kopecksRaw !== null) {
 				const k = BigInt(String(kopecksRaw));
@@ -612,7 +612,7 @@ export class SyncClinicalHandlers {
 			) {
 				return BigInt(parseKopecks(rubRaw));
 			}
-			return fallbackKopecks;
+			return BigInt(fallbackKopecks);
 		};
 
 		const validItemStatuses = new Set([
@@ -704,12 +704,9 @@ export class SyncClinicalHandlers {
 					toothCode: merged.toothCode ? String(merged.toothCode) : null,
 					title,
 					quantity: String(merged.quantity ?? "1"),
-					priceKopecks,
-					unitPriceKopecks,
-					discountKopecks,
-					priceRub: kopecksToRubles(priceKopecks),
-					unitPriceRub: kopecksToRubles(unitPriceKopecks),
-					discountRub: kopecksToRubles(discountKopecks),
+					priceKopecks: Number(priceKopecks),
+					unitPriceKopecks: Number(unitPriceKopecks),
+					discountKopecks: Number(discountKopecks),
 					status: normalizeItemStatus(merged.status, "proposed"),
 					plannedDoctorUserId: isValidUuid(merged.plannedDoctorUserId)
 						? String(merged.plannedDoctorUserId)
@@ -765,8 +762,7 @@ export class SyncClinicalHandlers {
 				merged.unitPriceRub,
 				serverItem.unitPriceKopecks,
 			);
-			updateData.unitPriceKopecks = unitK;
-			updateData.unitPriceRub = kopecksToRubles(unitK);
+			updateData.unitPriceKopecks = Number(unitK);
 		}
 		if ("priceKopecks" in merged || "priceRub" in merged) {
 			const priceK = resolveKopecksValue(
@@ -774,8 +770,7 @@ export class SyncClinicalHandlers {
 				merged.priceRub,
 				serverItem.priceKopecks,
 			);
-			updateData.priceKopecks = priceK;
-			updateData.priceRub = kopecksToRubles(priceK);
+			updateData.priceKopecks = Number(priceK);
 		}
 		if ("discountKopecks" in merged || "discountRub" in merged) {
 			const discK = resolveKopecksValue(
@@ -783,8 +778,7 @@ export class SyncClinicalHandlers {
 				merged.discountRub,
 				serverItem.discountKopecks,
 			);
-			updateData.discountKopecks = discK;
-			updateData.discountRub = kopecksToRubles(discK);
+			updateData.discountKopecks = Number(discK);
 		}
 
 		const [updated] = await tx

@@ -203,13 +203,9 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 				usedAnnualAmountKopecks !== undefined
 					? usedAnnualAmountKopecks
 					: rublesToKopecks(usedAnnualAmountRub);
-			const contractAnnualKop = resolveDbKopecks(contract.annualLimitKopecks, contract.annualLimitRub);
+			const contractAnnualKop = contract.annualLimitKopecks != null ? Number(contract.annualLimitKopecks) : null;
 			const contractAnnualRub =
-				contractAnnualKop > 0
-					? kopecksToRubles(contractAnnualKop)
-					: contract.annualLimitRub != null
-						? Number(contract.annualLimitRub)
-						: null;
+				contractAnnualKop != null ? kopecksToRubles(contractAnnualKop) : null;
 
 			const result = calculateDmsCoverage(
 				{

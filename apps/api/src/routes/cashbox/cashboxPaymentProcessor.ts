@@ -13,6 +13,7 @@
 
 import type { FastifyBaseLogger } from "fastify";
 import { withSavepoint, withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { assertAccountingPeriodOpen } from "../../services/finance/accountingPeriodsService.js";
 import {
 	acquireLockAndResolvePatient,
 	processCashboxLedgerStage,
@@ -81,6 +82,9 @@ export async function processCashboxPayment(
 				if ("failure" in lockRes) {
 					throw new CashboxStageRollbackError(stageFailureToOutcome(lockRes.failure));
 				}
+
+				// Защита от проведения оплаты в закрытый отчётный период (B3-B -> 409 AccountingPeriodClosed)
+				await assertAccountingPeriodOpen(spTx, orgId, ctx.body.paidAt ?? new Date());
 
 				// Стадия 2: Гарантийное закрытие (100% скидка врача без чека 54-ФЗ)
 				const warrantyRes = await processWarrantyStage(spTx, ctx);

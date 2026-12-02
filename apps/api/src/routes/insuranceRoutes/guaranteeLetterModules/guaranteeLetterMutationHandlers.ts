@@ -59,8 +59,7 @@ async function executeCreateGuaranteeLetter(
 		return;
 	}
 
-	const effectiveMaxRub = kopecksToRubles(effectiveMaxKopNum);
-	const effectiveMaxKop = BigInt(effectiveMaxKopNum);
+	const effectiveMaxKop = effectiveMaxKopNum;
 
 	const effectiveUsedKopNum =
 		data.usedAmountKopecks !== undefined && data.usedAmountKopecks !== null
@@ -68,15 +67,13 @@ async function executeCreateGuaranteeLetter(
 			: data.usedKopecks !== undefined && data.usedKopecks !== null
 				? data.usedKopecks
 				: rublesToKopecks(data.usedAmountRub ?? 0);
-	const effectiveUsedRub = kopecksToRubles(effectiveUsedKopNum);
-	const effectiveUsedKop = BigInt(effectiveUsedKopNum);
+	const effectiveUsedKop = effectiveUsedKopNum;
 
 	const effectiveFranchiseFixedKopNum =
 		data.franchiseFixedKopecks !== undefined && data.franchiseFixedKopecks !== null
 			? data.franchiseFixedKopecks
 			: rublesToKopecks(data.franchiseFixedRub ?? 0);
-	const effectiveFranchiseFixedRub = kopecksToRubles(effectiveFranchiseFixedKopNum);
-	const effectiveFranchiseFixedKop = BigInt(effectiveFranchiseFixedKopNum);
+	const effectiveFranchiseFixedKop = effectiveFranchiseFixedKopNum;
 
 	const effectiveValidUntil = data.validUntil || data.validTo || "";
 	if (data.validFrom > effectiveValidUntil) {
@@ -146,13 +143,10 @@ async function executeCreateGuaranteeLetter(
 			issueDate: data.issueDate,
 			validFrom: data.validFrom,
 			validUntil: effectiveValidUntil,
-			maxCoverageRub: effectiveMaxRub,
 			maxCoverageKopecks: effectiveMaxKop,
-			usedAmountRub: effectiveUsedRub,
 			usedAmountKopecks: effectiveUsedKop,
 			franchisePct: data.franchisePct ?? 0,
 			franchiseType: data.franchiseType ?? "percent",
-			franchiseFixedRub: effectiveFranchiseFixedRub,
 			franchiseFixedKopecks: effectiveFranchiseFixedKop,
 			programExclusions: data.programExclusions ?? [],
 			approvedServiceCodes: data.approvedServiceCodes ?? [],
@@ -284,33 +278,25 @@ async function executeUpdateGuaranteeLetter(
 	if (d.validUntil !== undefined) updateData.validUntil = d.validUntil;
 	else if (d.validTo !== undefined) updateData.validUntil = d.validTo;
 	if (d.maxCoverageRub !== undefined) {
-		updateData.maxCoverageRub = d.maxCoverageRub;
-		updateData.maxCoverageKopecks = BigInt(rublesToKopecks(d.maxCoverageRub));
+		updateData.maxCoverageKopecks = rublesToKopecks(d.maxCoverageRub);
 	} else if (d.limitKopecks !== undefined) {
-		updateData.maxCoverageRub = kopecksToRubles(d.limitKopecks);
-		updateData.maxCoverageKopecks = BigInt(d.limitKopecks);
+		updateData.maxCoverageKopecks = d.limitKopecks;
 	} else if (d.maxCoverageKopecks !== undefined) {
-		updateData.maxCoverageRub = kopecksToRubles(d.maxCoverageKopecks);
-		updateData.maxCoverageKopecks = BigInt(d.maxCoverageKopecks);
+		updateData.maxCoverageKopecks = d.maxCoverageKopecks;
 	}
 	if (d.usedAmountRub !== undefined) {
-		updateData.usedAmountRub = d.usedAmountRub;
-		updateData.usedAmountKopecks = BigInt(rublesToKopecks(d.usedAmountRub));
+		updateData.usedAmountKopecks = rublesToKopecks(d.usedAmountRub);
 	} else if (d.usedKopecks !== undefined) {
-		updateData.usedAmountRub = kopecksToRubles(d.usedKopecks);
-		updateData.usedAmountKopecks = BigInt(d.usedKopecks);
+		updateData.usedAmountKopecks = d.usedKopecks;
 	} else if (d.usedAmountKopecks !== undefined) {
-		updateData.usedAmountRub = kopecksToRubles(d.usedAmountKopecks);
-		updateData.usedAmountKopecks = BigInt(d.usedAmountKopecks);
+		updateData.usedAmountKopecks = d.usedAmountKopecks;
 	}
 	if (d.franchisePct !== undefined) updateData.franchisePct = d.franchisePct;
 	if (d.franchiseType !== undefined) updateData.franchiseType = d.franchiseType;
 	if (d.franchiseFixedRub !== undefined) {
-		updateData.franchiseFixedRub = d.franchiseFixedRub;
-		updateData.franchiseFixedKopecks = BigInt(rublesToKopecks(d.franchiseFixedRub));
+		updateData.franchiseFixedKopecks = rublesToKopecks(d.franchiseFixedRub);
 	} else if (d.franchiseFixedKopecks !== undefined) {
-		updateData.franchiseFixedRub = kopecksToRubles(d.franchiseFixedKopecks);
-		updateData.franchiseFixedKopecks = BigInt(d.franchiseFixedKopecks);
+		updateData.franchiseFixedKopecks = d.franchiseFixedKopecks;
 	}
 	if (d.programExclusions !== undefined) updateData.programExclusions = d.programExclusions;
 	if (d.approvedServiceCodes !== undefined) updateData.approvedServiceCodes = d.approvedServiceCodes;
@@ -324,11 +310,11 @@ async function executeUpdateGuaranteeLetter(
 	const finalMaxKop =
 		updateData.maxCoverageKopecks !== undefined
 			? Number(updateData.maxCoverageKopecks)
-			: resolveDbKopecks(existing.maxCoverageKopecks, existing.maxCoverageRub);
+			: resolveDbKopecks(existing.maxCoverageKopecks, null);
 	const finalUsedKop =
 		updateData.usedAmountKopecks !== undefined
 			? Number(updateData.usedAmountKopecks)
-			: resolveDbKopecks(existing.usedAmountKopecks, existing.usedAmountRub);
+			: resolveDbKopecks(existing.usedAmountKopecks, null);
 	if (finalMaxKop > 0 && finalUsedKop >= finalMaxKop && updateData.status === undefined) {
 		updateData.status = "exhausted";
 	}

@@ -421,17 +421,15 @@ export async function setPlanDiscountMode(
 
 	const newTotalPriceKopecks = sumKopecks(updatedLineKopecks);
 	const newTotalPriceText = debtNumericText(newTotalPriceKopecks);
-	const newTotalPriceRub = rublesFromKopecks(newTotalPriceKopecks);
-	const totalDiscountRub = rublesFromKopecks(totalPlanDiscountKopecks);
 
 	await tx
 		.update(treatmentPlans)
 		.set({
 			discountMode,
 			planDiscountPercent: discountPercent,
-			planDiscountRub: totalDiscountRub,
+			planDiscountKopecks: totalPlanDiscountKopecks,
 			totalPrice: newTotalPriceText,
-			totalPriceRub: String(newTotalPriceRub),
+			totalPriceKopecks: newTotalPriceKopecks,
 			updatedAt: now,
 			version: sql`${treatmentPlans.version} + 1`,
 		})
@@ -447,8 +445,8 @@ export async function setPlanDiscountMode(
 		planId: input.planId,
 		discountMode,
 		planDiscountPercent: discountPercent,
-		totalDiscountRub,
-		totalPriceRub: newTotalPriceRub,
+		totalDiscountRub: kopecksToRubles(totalPlanDiscountKopecks),
+		totalPriceRub: kopecksToRubles(newTotalPriceKopecks),
 		itemsCount: items.length,
 	};
 }

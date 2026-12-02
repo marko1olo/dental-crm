@@ -46,6 +46,7 @@ export async function handleCashRefund(request: FastifyRequest, reply: FastifyRe
 		patientId,
 		refundedItemIds,
 		cashierFullName,
+		refundDate,
 	} = parsed.data;
 	const refundKop = rublesToKopecks(amountRub);
 
@@ -92,6 +93,7 @@ export async function handleCashRefund(request: FastifyRequest, reply: FastifyRe
 		patientId,
 		refundedItemIds,
 		cashierFullName,
+		refundDate,
 		effectiveMutationId,
 	});
 
@@ -142,6 +144,13 @@ export async function handleCashRefund(request: FastifyRequest, reply: FastifyRe
 		});
 	}
 
+	if (result.kind === "invalid_cashbox_for_method") {
+		return reply.code(400).send({
+			error: "InvalidCashBoxForRefundMethod",
+			message: `Безналичный возврат (${result.method}) не может списываться из физического наличного ящика кассы.`,
+		});
+	}
+
 	if (result.kind === "insufficient_funds") {
 		const availRub = kopecksToNumericString(result.balanceBeforeKop);
 		const reqRub = kopecksToNumericString(result.requestedKop);
@@ -161,6 +170,9 @@ export async function handleCashRefund(request: FastifyRequest, reply: FastifyRe
 		refundPaymentId: result.refundPaymentId,
 		fiscalReceiptQueueId: result.queuedReceiptId,
 		fiscalReceiptNumber: result.fiscalReceiptNumber,
+		...(result.payrollClawbackAdjustment
+			? { payrollClawbackAdjustment: result.payrollClawbackAdjustment }
+			: {}),
 	});
 }
 

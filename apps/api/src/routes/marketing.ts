@@ -83,7 +83,7 @@ function buildNetPaidRowsForRomi(
 		id: string;
 		patientId: string;
 		amountKopecks: number | bigint | string | null;
-		amountRub: string | number | null;
+		amountRub?: string | number | null | undefined;
 		status: string | null;
 	}>,
 ) {
@@ -91,7 +91,7 @@ function buildNetPaidRowsForRomi(
 	for (const pay of rows) {
 		if (pay.status !== "paid" && pay.status !== "refunded") continue;
 		const rawKop =
-			pay.amountKopecks != null && Number(pay.amountKopecks) !== 0
+			pay.amountKopecks != null
 				? Number(pay.amountKopecks)
 				: rublesToKopecks(Number(pay.amountRub || 0));
 		const signed = pay.status === "refunded" ? -Math.abs(rawKop) : rawKop;
@@ -240,7 +240,6 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 								id: payments.id,
 								patientId: payments.patientId,
 								amountKopecks: payments.amountKopecks,
-								amountRub: payments.amountRub,
 								status: payments.status,
 							}).from(payments).where(
 								and(
@@ -286,7 +285,6 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 							).orderBy(desc(communicationEvents.createdAt)).limit(rowLimit),
 							tx.select({
 								amountKopecks: cashOperations.amountKopecks,
-								amountRub: cashOperations.amountRub,
 								metadata: cashOperations.metadata,
 								reasonCode: cashOperations.reasonCode,
 							}).from(cashOperations).where(
@@ -395,7 +393,6 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 								id: payments.id,
 								patientId: payments.patientId,
 								amountKopecks: payments.amountKopecks,
-								amountRub: payments.amountRub,
 								status: payments.status,
 							}).from(payments).where(
 								and(
@@ -543,7 +540,6 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 							id: payments.id,
 							patientId: payments.patientId,
 							amountKopecks: payments.amountKopecks,
-							amountRub: payments.amountRub,
 							status: payments.status,
 						}).from(payments).where(
 							and(

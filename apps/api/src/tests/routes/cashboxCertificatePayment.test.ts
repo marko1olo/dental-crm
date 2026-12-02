@@ -58,7 +58,7 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 					id: invoiceId,
 					organizationId: orgId,
 					patientId,
-					totalRub: "5000.00",
+					totalPriceKopecks: 500000,
 					status: "issued",
 				});
 
@@ -124,7 +124,7 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 					.limit(1);
 
 				assert.ok(cashOp);
-				assert.equal(Number(cashOp.amountRub), 5000);
+				assert.equal(Number(cashOp.amountKopecks), 500000);
 				assert.ok(cashOp.reasonText?.includes("Зачёт аванса"));
 			});
 		} finally {

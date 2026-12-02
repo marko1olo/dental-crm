@@ -102,9 +102,7 @@ function mapDocument(
 	const resolvedTotalAmountKopecks =
 		record.totalAmountKopecks !== null && record.totalAmountKopecks !== undefined
 			? Number(record.totalAmountKopecks)
-			: (record.totalAmountRub !== null && record.totalAmountRub !== undefined
-				? rublesToKopecks(record.totalAmountRub)
-				: null);
+			: null;
 	return {
 		id: record.id,
 		organizationId: record.organizationId,
@@ -115,9 +113,7 @@ function mapDocument(
 		title: record.title,
 		storagePath: record.storagePath,
 		totalAmountRub:
-			resolvedTotalAmountKopecks !== null
-				? kopecksToRubles(resolvedTotalAmountKopecks)
-				: record.totalAmountRub,
+			resolvedTotalAmountKopecks !== null ? kopecksToRubles(resolvedTotalAmountKopecks) : null,
 		totalAmountKopecks: resolvedTotalAmountKopecks,
 		taxYear: record.taxYear,
 		taxPayerInn: record.taxPayerInn,
@@ -264,14 +260,10 @@ export async function createGeneratedDocumentInDb(
 		const title = input.title?.trim() || documentTitles[input.kind] || "Документ";
 		const resolvedTotalAmountKopecks =
 			input.totalAmountKopecks !== undefined && input.totalAmountKopecks !== null
-				? BigInt(input.totalAmountKopecks)
+				? Number(input.totalAmountKopecks)
 				: (input.totalAmountRub !== undefined && input.totalAmountRub !== null
-					? BigInt(rublesToKopecks(input.totalAmountRub))
+					? rublesToKopecks(input.totalAmountRub)
 					: null);
-		const resolvedTotalAmountRub =
-			resolvedTotalAmountKopecks !== null
-				? kopecksToRubles(resolvedTotalAmountKopecks)
-				: (input.totalAmountRub ?? null);
 		const [record] = await client
 			.insert(schema.generatedDocuments)
 			.values({
@@ -281,7 +273,6 @@ export async function createGeneratedDocumentInDb(
 				kind: input.kind,
 				title: title.length > 240 ? title.slice(0, 240) : title,
 				status: "draft",
-				totalAmountRub: resolvedTotalAmountRub,
 				totalAmountKopecks: resolvedTotalAmountKopecks,
 				taxYear: input.taxYear ?? null,
 				taxPayerInn: input.taxPayerInn ?? null,
@@ -391,14 +382,10 @@ export async function issueGeneratedDocumentInDb(
 
 		const resolvedTotalAmountKopecks =
 			options.totalAmountKopecks !== undefined && options.totalAmountKopecks !== null
-				? BigInt(options.totalAmountKopecks)
+				? Number(options.totalAmountKopecks)
 				: (options.totalAmountRub !== undefined && options.totalAmountRub !== null
-					? BigInt(rublesToKopecks(options.totalAmountRub))
+					? rublesToKopecks(options.totalAmountRub)
 					: existing.totalAmountKopecks);
-		const resolvedTotalAmountRub =
-			resolvedTotalAmountKopecks !== null
-				? kopecksToRubles(resolvedTotalAmountKopecks)
-				: existing.totalAmountRub;
 
 		const [updated] = await client
 			.update(schema.generatedDocuments)
@@ -418,7 +405,6 @@ export async function issueGeneratedDocumentInDb(
 					options.taxXmlSnapshot !== undefined
 						? options.taxXmlSnapshot
 						: existing.taxXmlSnapshot,
-				totalAmountRub: resolvedTotalAmountRub,
 				totalAmountKopecks: resolvedTotalAmountKopecks,
 				...(snapshotMeta
 					? {

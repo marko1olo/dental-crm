@@ -68,7 +68,6 @@ export async function checkAndGenerateDropoutRecalls(
 				title: treatmentPlans.title,
 				status: treatmentPlans.status,
 				totalPriceKopecks: treatmentPlans.totalPriceKopecks,
-				totalPriceRub: treatmentPlans.totalPriceRub,
 				totalPrice: treatmentPlans.totalPrice,
 				patientId: treatmentPlans.patientId,
 				doctorId: treatmentPlans.doctorId,
@@ -288,7 +287,6 @@ export async function createSinglePlanDropoutRecall(
 				patientId: treatmentPlans.patientId,
 				doctorId: treatmentPlans.doctorId,
 				totalPriceKopecks: treatmentPlans.totalPriceKopecks,
-				totalPriceRub: treatmentPlans.totalPriceRub,
 				totalPrice: treatmentPlans.totalPrice,
 			})
 			.from(treatmentPlans)

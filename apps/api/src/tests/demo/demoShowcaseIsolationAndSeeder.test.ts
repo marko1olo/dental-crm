@@ -264,7 +264,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.from(patientInvoices)
 				.where(eq(patientInvoices.organizationId, DEMO_SHOWCASE_ORG_ID));
 			assert.ok(invoices.length >= 1, "Must have settled invoices for demo patients");
-			const therapyInvoice = invoices.find((inv) => Number(inv.totalAmountRub) === 18500);
+			const therapyInvoice = invoices.find((inv) => Number(inv.totalPriceKopecks) === 1850000);
 			assert.ok(therapyInvoice, "Therapy invoice for 18 500 ₽ must exist");
 			assert.equal(therapyInvoice.status, "paid");
 
@@ -273,7 +273,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.from(payments)
 				.where(eq(payments.organizationId, DEMO_SHOWCASE_ORG_ID));
 			assert.ok(pmts.length >= 1, "Must have completed payments for demo patients");
-			const therapyPayment = pmts.find((p) => Number(p.amountRub) === 18500);
+			const therapyPayment = pmts.find((p) => Number(p.amountKopecks) === 1850000);
 			assert.ok(therapyPayment, "Therapy payment for 18 500 ₽ must exist");
 			assert.equal(therapyPayment.status, "paid");
 
@@ -299,7 +299,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.from(cashOperations)
 				.where(eq(cashOperations.organizationId, DEMO_SHOWCASE_ORG_ID));
 			assert.ok(ops.length >= 1, "Must have at least 1 cash operation recorded");
-			assert.equal(Number(ops[0]!.amountRub), 18500);
+			assert.equal(Number(ops[0]!.amountKopecks), 1850000);
 		});
 	});
 

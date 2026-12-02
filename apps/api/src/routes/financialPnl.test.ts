@@ -19,7 +19,7 @@ async function buildTestApp() {
 	return app;
 }
 
-function createStaffHeaders(organizationId: string, userId = "usr-admin-1", role = "admin") {
+function createStaffHeaders(organizationId: string, userId = "usr-owner-1", role = "owner") {
 	const token = signToken(
 		{ organizationId, userId, role },
 		authTokenSecret(),
@@ -151,18 +151,23 @@ describe("Financial P&L API Routes", () => {
 		assert.ok(res2.json().data);
 	});
 
-	it("strictly blocks non-executive staff (e.g. nurse, receptionist) with 403 Forbidden", async () => {
+	it("strictly blocks non-executive staff (nurse, admin, registrar per Mandate 8n) with 403 Forbidden", async () => {
 		const app = await buildTestApp();
-		const headers = createStaffHeaders(TEST_ORG_ID, "usr-nurse-1", "nurse");
+		for (const [userId, role] of [
+			["usr-nurse-1", "nurse"],
+			["usr-admin-1", "admin"],
+			["usr-registrar-1", "registrar"],
+		] as const) {
+			const headers = createStaffHeaders(TEST_ORG_ID, userId, role);
+			const res = await app.inject({
+				method: "GET",
+				url: "/api/reports/pnl?from=2026-08-01&to=2026-08-31",
+				headers,
+			});
 
-		const res = await app.inject({
-			method: "GET",
-			url: "/api/reports/pnl?from=2026-08-01&to=2026-08-31",
-			headers,
-		});
-
-		assert.equal(res.statusCode, 403);
-		const json = res.json();
-		assert.equal(json.error, "PermissionDenied");
+			assert.equal(res.statusCode, 403, `Expected 403 for role=${role}, got ${res.statusCode}`);
+			const json = res.json();
+			assert.equal(json.error, "PermissionDenied");
+		}
 	});
 });

@@ -31,7 +31,6 @@ export async function fetchAndReconcilePayments(
 			id: payments.id,
 			method: payments.method,
 			status: payments.status,
-			amountRub: payments.amountRub,
 			amountKopecks: payments.amountKopecks,
 			fiscalReceipt: payments.fiscalReceipt,
 		})

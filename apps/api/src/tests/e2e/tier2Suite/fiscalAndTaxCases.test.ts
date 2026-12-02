@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	CLINICAL_TOUCH_TARGETS,
+	DESKTOP_FINE_ERGONOMICS,
+	DICOM_CONTRAST_PRESETS,
+	DICOM_CONTRAST_PRESET_LIST,
+	PHONE_TOUCH_ERGONOMICS,
 	SbpQrEngine,
+	TABLET_TOUCH_ERGONOMICS,
+	buildContrastLUT,
+	computeWcagContrastRatio,
 	createFiscalReceiptPayloadSchema,
+	huToGrayscale8Bit,
 	validateClinicalActionButtonErgonomics,
 } from "@dental/shared";
-import { resolveTheme, type ThemeMode } from "../../../../../web/src/lib/themeClasses.js";
 import { buildKnd1151156Xml } from "../../../routes/documents/sharedDocUtils/index.js";
 import {
 	PATIENT_1_ID,
@@ -15,69 +22,37 @@ import {
 
 export function registerFiscalAndTaxCases(): void {
 	// ==========================================
-	// Feature 1: UI 4-State Visual & Theme Boundaries
+	// Feature 1: UI 4-State Visual & Radiology Contrast Boundaries
 	// ==========================================
 	describe("Feature 1: UI 4-State Visual & Theme Boundaries", () => {
-		const hexLuminance = (hex: string): number => {
-			const clean = hex.replace("#", "");
-			const channels = [0, 2, 4].map((offset) => {
-				const srgb = Number.parseInt(clean.slice(offset, offset + 2), 16) / 255;
-				return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
-			});
-			return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
-		};
-		const contrastRatio = (fg: string, bg: string): number => {
-			const l1 = hexLuminance(fg);
-			const l2 = hexLuminance(bg);
-			return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-		};
-
-		it("1.1 resolves light and dark modes deterministically via resolveTheme", () => {
-			const light = resolveTheme("light", false);
-			assert.equal(light.theme, "light");
-			assert.equal(light.colorScheme, "light");
-			assert.equal(light.lightClass, true);
-			assert.equal(light.darkClass, false);
-
-			const autoDark = resolveTheme("auto", true);
-			assert.equal(autoDark.theme, "dark");
-			assert.equal(autoDark.colorScheme, "dark");
-			assert.equal(autoDark.darkClass, true);
+		it("1.1 verifies omni-platform ergonomic presets scale cleanly across desktop, tablet, and phone", () => {
+			assert.ok(DESKTOP_FINE_ERGONOMICS.primaryActionMinHeightPx <= 36);
+			assert.ok(TABLET_TOUCH_ERGONOMICS.touchTargetMinPx >= 44);
+			assert.ok(PHONE_TOUCH_ERGONOMICS.primaryActionMinHeightPx >= 52);
 		});
 
-		it("1.2 verifies dark and night themes map to dark colorScheme without light bleed", () => {
-			const darkThemes: readonly ThemeMode[] = ["dark", "night", "oled", "ocean", "emerald", "cyber_xray"];
-			for (const mode of darkThemes) {
-				const resolved = resolveTheme(mode, false);
-				assert.equal(resolved.theme, mode);
-				assert.equal(resolved.colorScheme, "dark");
-				assert.equal(resolved.darkClass, true);
-				assert.equal(resolved.lightClass, false);
-			}
+		it("1.2 verifies inverted dark-mode DICOM rendering clamps ambient air voxels without blinding", () => {
+			const invertedAir = huToGrayscale8Bit(-1000, DICOM_CONTRAST_PRESETS.bone.windowWidth, DICOM_CONTRAST_PRESETS.bone.windowCenter, true);
+			assert.equal(invertedAir, 10);
+			const invertedLut = buildContrastLUT({ windowWidth: 2000, windowCenter: 500, invert: true });
+			assert.equal(invertedLut.length, 256);
+			assert.ok((invertedLut[0] ?? 0) > (invertedLut[255] ?? 255));
 		});
 
-		it("1.3 verifies light themes and WCAG AAA contrast mode resolution", () => {
-			const lightThemes: readonly ThemeMode[] = ["light", "calm_teal", "sakura", "warm_sand"];
-			for (const mode of lightThemes) {
-				const resolved = resolveTheme(mode, true);
-				assert.equal(resolved.colorScheme, "light");
-				assert.equal(resolved.lightClass, true);
+		it("1.3 verifies all radiology presets provide valid window widths and Russian labels", () => {
+			assert.ok(DICOM_CONTRAST_PRESET_LIST.length >= 5);
+			for (const preset of DICOM_CONTRAST_PRESET_LIST) {
+				assert.ok(preset.windowWidth >= 400);
+				assert.match(preset.labelRu, /[\u0400-\u04FF]/);
 			}
-
-			const accessible = resolveTheme("dark", false, { isAccessibilityMode: true, a11yFontSize: "large" });
-			assert.equal(accessible.theme, "contrast");
-			assert.equal(accessible.isAccessibilityMode, true);
-			assert.equal(accessible.a11yFontSize, "large");
 		});
 
 		it("1.4 validates >= 7:1 WCAG AAA contrast ratio on canonical light and dark ink/paper pairs", () => {
-			const light = resolveTheme("light", false);
-			const dark = resolveTheme("dark", false);
-			assert.equal(light.colorScheme, "light");
-			assert.equal(dark.colorScheme, "dark");
-			assert.ok(contrastRatio("#0f1e1b", "#ffffff") >= 15);
-			assert.ok(contrastRatio("#e9f2ef", "#101a19") >= 12);
-			assert.ok(contrastRatio("#ffffff", "#0d9488") >= 3.5);
+			assert.ok(computeWcagContrastRatio("#0f1e1b", "#ffffff") >= 15);
+			assert.ok(computeWcagContrastRatio("#e9f2ef", "#101a19") >= 12);
+			assert.ok(computeWcagContrastRatio("#ffffff", "#0d9488") >= 3.5);
+			assert.ok(computeWcagContrastRatio("#2dd4bf", "#ffffff") < 3.0);
+			assert.throws(() => computeWcagContrastRatio("#123", "#ffffff"));
 		});
 	});
 

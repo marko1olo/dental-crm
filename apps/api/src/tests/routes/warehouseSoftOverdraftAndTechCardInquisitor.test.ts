@@ -428,9 +428,16 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 				patientId: fixtureUuid("wh-inquisitor", 79),
 				toothNumberFdi: 36,
 				implantBrand: "Dentium",
+				connectionType: "internal_hex",
+				implantConnectionType: "internal_hex",
 				implantDiameterMm: 4.0,
 				implantLengthMm: 10,
+				isGuidedSurgery: false,
+				boneDensityClass: "D2",
 				finalInsertionTorqueNcm: 35,
+				corticalTapUsed: false,
+				underdrillingUsed: false,
+				torqueCurveSamples: [],
 				inventoryItemId: implantItemId,
 			});
 		});

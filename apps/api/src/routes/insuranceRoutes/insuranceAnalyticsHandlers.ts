@@ -196,9 +196,6 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 					toothCode: treatmentItems.toothCode,
 					title: treatmentItems.title,
 					quantity: treatmentItems.quantity,
-					priceRub: treatmentItems.priceRub,
-					unitPriceRub: treatmentItems.unitPriceRub,
-					discountRub: treatmentItems.discountRub,
 					priceKopecks: treatmentItems.priceKopecks,
 					unitPriceKopecks: treatmentItems.unitPriceKopecks,
 					discountKopecks: treatmentItems.discountKopecks,
@@ -373,10 +370,10 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			}
 
 			const quantity = Math.max(1, Math.round(Number(tr.quantity) || 1));
-			const unitPriceKopRaw = resolveDbKopecks(tr.unitPriceKopecks, tr.unitPriceRub);
-			const fallbackPriceKop = resolveDbKopecks(tr.priceKopecks, tr.priceRub);
+			const unitPriceKopRaw = resolveDbKopecks(tr.unitPriceKopecks, null);
+			const fallbackPriceKop = resolveDbKopecks(tr.priceKopecks, null);
 			const unitPriceKop = unitPriceKopRaw > 0 ? unitPriceKopRaw : fallbackPriceKop;
-			const discountKop = resolveDbKopecks(tr.discountKopecks, tr.discountRub);
+			const discountKop = resolveDbKopecks(tr.discountKopecks, null);
 			const totalGrossKop = Math.max(0, unitPriceKop * quantity - discountKop);
 			const unitPriceRub = kopecksToRubles(unitPriceKop);
 			const totalPriceRub = kopecksToRubles(totalGrossKop);
@@ -483,7 +480,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 		// 6. Независимые гарантийные письма с использованным лимитом, не представленные через treatmentItems
 		for (const letter of letters) {
 			if (representedLetterIds.has(letter.id)) continue;
-			const usedAmountKop = resolveDbKopecks(letter.usedAmountKopecks, letter.usedAmountRub);
+			const usedAmountKop = resolveDbKopecks(letter.usedAmountKopecks, null);
 			if (usedAmountKop <= 0) continue;
 
 			const letterDateIso = letter.issueDate || startDateStr;

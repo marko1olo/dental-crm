@@ -48,7 +48,6 @@ export class ReorderSuggestionService {
 					currentQty: inventoryItems.currentQty,
 					minQty: inventoryItems.minQty,
 					criticalThreshold: inventoryItems.criticalThreshold,
-					unitCostRub: inventoryItems.unitCostRub,
 					pricePerUnit: inventoryItems.pricePerUnit,
 					unitCostKopecks: inventoryItems.unitCostKopecks,
 					pricePerUnitKopecks: inventoryItems.pricePerUnitKopecks,
@@ -115,10 +114,10 @@ export class ReorderSuggestionService {
 			const stockQty = Number(item.stockQuantity ?? item.currentQty ?? 0);
 			const minQty = Number(item.minQty ?? item.criticalThreshold ?? 0);
 			const usage90d = consumptionMap.get(item.id) ?? 0;
-			const unitCostRub = Number(item.unitCostRub ?? item.pricePerUnit ?? 0);
+			const unitCostRub = Number(item.pricePerUnit ?? 0);
 			const resolvedCostKop = resolveCostKopecks(
 				item.unitCostKopecks,
-				item.unitCostRub,
+				undefined,
 				item.pricePerUnitKopecks,
 				item.pricePerUnit,
 			);

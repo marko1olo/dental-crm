@@ -59,7 +59,7 @@ export async function executeFefoBatchDeduction(
 			if (found) {
 				itemId = found.id;
 			} else {
-				const resolvedUnitCostKopecks = resolveCostKopecks(item.unitCostKopecks, item.unitCostRub);
+				const resolvedUnitCostKopecks = Number(resolveCostKopecks(item.unitCostKopecks, item.unitCostRub));
 				const [created] = await tx
 					.insert(inventoryItems)
 					.values({
@@ -70,7 +70,6 @@ export async function executeFefoBatchDeduction(
 						criticalThreshold: "0",
 						unitCostKopecks: resolvedUnitCostKopecks,
 						pricePerUnitKopecks: resolvedUnitCostKopecks,
-						unitCostRub: kopecksToNumericString(toExactKopecks(resolvedUnitCostKopecks)),
 					})
 					.returning({ id: inventoryItems.id });
 				if (created) itemId = created.id;

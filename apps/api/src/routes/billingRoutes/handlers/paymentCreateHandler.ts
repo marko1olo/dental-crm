@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import {
 	type CreatePaymentInput,
 	createPaymentSchema,
+	kopecksToRubles,
 	paymentSchema,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -12,7 +13,7 @@ import {
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import { findPaymentByClientMutationIdInDb } from "../../../db/billingQuery.js";
 import { narrowTaxDeductionCode } from "../../../db/billing/types.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
+import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import { payments } from "../../../db/schema.js";
 import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
 import { getRequestIdentity } from "../../../security/identity.js";
@@ -210,7 +211,13 @@ export async function handleCreatePayment(
 				return { kind: "error" as const, cashboxResult };
 			}
 
-			const resultData = cashboxResult.body.data as Record<string, unknown>;
+			const rawData = cashboxResult.body.data;
+			const resultData: {
+				id?: unknown;
+				isReplay?: unknown;
+				method?: unknown;
+				amountRub?: unknown;
+			} = rawData && typeof rawData === "object" ? rawData : {};
 			const paymentId = typeof resultData.id === "string" ? resultData.id : "";
 			const [paymentRow] = await tx
 				.select()
@@ -224,22 +231,26 @@ export async function handleCreatePayment(
 
 			if (!resultData.isReplay) {
 				const identity = getRequestIdentity(request);
-				onTenantTxCommit(async () => {
-					try {
-						await recordAuditEventInDb(orgId, {
-							entityType: "payment",
-							entityId: paymentRow.id,
-							action: "payment_receive",
-							reason: paymentInput.note ?? null,
-							actorUserId: identity.userId ?? null,
-						});
-					} catch (auditErr) {
-						request.log.warn(
-							{ err: auditErr, paymentId: paymentRow.id, orgId },
-							"[billing] Ошибка аудита оплаты",
-						);
-					}
-				});
+				try {
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "payment",
+								entityId: paymentRow.id,
+								action: "payment_receive",
+								reason: paymentInput.note ?? null,
+								actorUserId: identity.userId ?? null,
+							},
+							spTx,
+						),
+					);
+				} catch (auditErr) {
+					request.log.warn(
+						{ err: auditErr, paymentId: paymentRow.id, orgId },
+						"[billing] Ошибка аудита оплаты",
+					);
+				}
 			}
 
 			return { kind: "ok" as const, paymentRow, resultData };
@@ -268,7 +279,7 @@ export async function handleCreatePayment(
 			patientId: paymentRow.patientId,
 			visitId: paymentRow.visitId,
 			documentId: paymentRow.documentId,
-			amountRub: Number(resultData.amountRub ?? (paymentInput.amountRub ?? paymentRow.amountRub)),
+			amountRub: Number(resultData.amountRub ?? paymentInput.amountRub ?? kopecksToRubles(Number(paymentRow.amountKopecks ?? 0))),
 			method: (isSplit ? "split" : paymentRow.method) as typeof paymentRow.method,
 			status: paymentRow.status,
 			paidAt: paymentRow.paidAt ? paymentRow.paidAt.toISOString() : null,

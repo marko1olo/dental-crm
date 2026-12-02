@@ -22,7 +22,7 @@ export async function deductFromActiveBatches(
 		readonly transactionType: string;
 		readonly notes?: string | null;
 		readonly defaultUnitCostRub?: string | null;
-		readonly defaultUnitCostKopecks?: bigint | null | undefined;
+		readonly defaultUnitCostKopecks?: number | bigint | null | undefined;
 		readonly metadata?: Record<string, unknown> | null | undefined;
 	},
 ) {
@@ -64,12 +64,13 @@ export async function deductFromActiveBatches(
 			warehouseId: batch.warehouseId ?? params.warehouseId ?? null,
 			qty: String(-take),
 			quantityChanged: String(-take),
-			unitCostRub: batch.purchasePricePerUnit ?? params.defaultUnitCostRub ?? null,
-			unitCostKopecks: resolveCostKopecks(
-				batch.purchasePricePerUnitKopecks,
-				batch.purchasePricePerUnit,
-				params.defaultUnitCostKopecks,
-				params.defaultUnitCostRub,
+			unitCostKopecks: Number(
+				resolveCostKopecks(
+					batch.purchasePricePerUnitKopecks,
+					batch.purchasePricePerUnit,
+					params.defaultUnitCostKopecks,
+					params.defaultUnitCostRub,
+				),
 			),
 			transactionType: params.transactionType,
 			isOverdraft: false,

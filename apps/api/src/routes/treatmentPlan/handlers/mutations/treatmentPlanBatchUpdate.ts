@@ -14,12 +14,9 @@ export interface TreatmentItemSyncUpdateRow {
 	toothCode: string | null;
 	title: string;
 	quantity: string;
-	priceRub: number;
-	unitPriceRub: number;
-	discountRub: number;
-	priceKopecks: bigint;
-	unitPriceKopecks: bigint;
-	discountKopecks: bigint;
+	priceKopecks: number | bigint;
+	unitPriceKopecks: number | bigint;
+	discountKopecks: number | bigint;
 	status: "proposed" | "approved";
 	plannedDoctorUserId: string | null;
 	treatmentPlanItemId: string | null;
@@ -31,12 +28,9 @@ export interface TreatmentItemCompletionUpdateRow {
 	treatmentPlanId: string;
 	treatmentPlanItemId: string;
 	quantity: string;
-	priceRub: number;
-	unitPriceRub: number;
-	discountRub: number;
-	priceKopecks: bigint;
-	unitPriceKopecks: bigint;
-	discountKopecks: bigint;
+	priceKopecks: number | bigint;
+	unitPriceKopecks: number | bigint;
+	discountKopecks: number | bigint;
 }
 
 export interface TreatmentPlanStageCompletionUpdateRow {
@@ -61,9 +55,9 @@ export interface TreatmentPlanItemNewSyncUpdateRow {
 	quantity: number;
 	price: string;
 	discount: string;
-	priceKopecks: bigint;
-	discountKopecks: bigint;
-	commissionKopecks: bigint;
+	priceKopecks: number | bigint;
+	discountKopecks: number | bigint;
+	commissionKopecks: number | bigint;
 	phase: number;
 	isBundle: boolean;
 	doctorId: string | null;
@@ -132,7 +126,7 @@ export async function batchSyncUpdateTreatmentItems(
 		const valuesSql = sql.join(
 			chunk.map(
 				(r) =>
-					sql`(${r.id}::uuid, ${r.serviceId}::uuid, ${r.toothCode}::text, ${r.title}::text, ${r.quantity}::numeric(10,2), ${String(r.priceRub)}::numeric(12,2), ${String(r.unitPriceRub)}::numeric(12,2), ${String(r.discountRub)}::numeric(12,2), ${String(r.priceKopecks)}::bigint, ${String(r.unitPriceKopecks)}::bigint, ${String(r.discountKopecks)}::bigint, ${r.status}::treatment_plan_item_status, ${r.plannedDoctorUserId}::uuid, ${r.treatmentPlanItemId}::uuid)`,
+					sql`(${r.id}::uuid, ${r.serviceId}::uuid, ${r.toothCode}::text, ${r.title}::text, ${r.quantity}::numeric(10,2), ${String(r.priceKopecks)}::bigint, ${String(r.unitPriceKopecks)}::bigint, ${String(r.discountKopecks)}::bigint, ${r.status}::treatment_plan_item_status, ${r.plannedDoctorUserId}::uuid, ${r.treatmentPlanItemId}::uuid)`,
 			),
 			sql`, `,
 		);
@@ -144,9 +138,6 @@ export async function batchSyncUpdateTreatmentItems(
 				tooth_code = v.tooth_code,
 				title = v.title,
 				quantity = v.quantity,
-				price_rub = v.price_rub,
-				unit_price_rub = v.unit_price_rub,
-				discount_rub = v.discount_rub,
 				price_kopecks = v.price_kopecks,
 				unit_price_kopecks = v.unit_price_kopecks,
 				discount_kopecks = v.discount_kopecks,
@@ -159,9 +150,6 @@ export async function batchSyncUpdateTreatmentItems(
 				tooth_code,
 				title,
 				quantity,
-				price_rub,
-				unit_price_rub,
-				discount_rub,
 				price_kopecks,
 				unit_price_kopecks,
 				discount_kopecks,
@@ -197,7 +185,7 @@ export async function batchCompleteTreatmentItems(
 		const valuesSql = sql.join(
 			chunk.map(
 				(r) =>
-					sql`(${r.id}::uuid, ${r.visitId}::uuid, ${r.treatmentPlanId}::uuid, ${r.treatmentPlanItemId}::uuid, ${r.quantity}::numeric(10,2), ${String(r.priceRub)}::numeric(12,2), ${String(r.unitPriceRub)}::numeric(12,2), ${String(r.discountRub)}::numeric(12,2), ${String(r.priceKopecks)}::bigint, ${String(r.unitPriceKopecks)}::bigint, ${String(r.discountKopecks)}::bigint)`,
+					sql`(${r.id}::uuid, ${r.visitId}::uuid, ${r.treatmentPlanId}::uuid, ${r.treatmentPlanItemId}::uuid, ${r.quantity}::numeric(10,2), ${String(r.priceKopecks)}::bigint, ${String(r.unitPriceKopecks)}::bigint, ${String(r.discountKopecks)}::bigint)`,
 			),
 			sql`, `,
 		);
@@ -210,9 +198,6 @@ export async function batchCompleteTreatmentItems(
 				treatment_plan_id = v.treatment_plan_id,
 				treatment_plan_item_id = v.treatment_plan_item_id,
 				quantity = v.quantity,
-				price_rub = v.price_rub,
-				unit_price_rub = v.unit_price_rub,
-				discount_rub = v.discount_rub,
 				price_kopecks = v.price_kopecks,
 				unit_price_kopecks = v.unit_price_kopecks,
 				discount_kopecks = v.discount_kopecks,
@@ -224,9 +209,6 @@ export async function batchCompleteTreatmentItems(
 				treatment_plan_id,
 				treatment_plan_item_id,
 				quantity,
-				price_rub,
-				unit_price_rub,
-				discount_rub,
 				price_kopecks,
 				unit_price_kopecks,
 				discount_kopecks

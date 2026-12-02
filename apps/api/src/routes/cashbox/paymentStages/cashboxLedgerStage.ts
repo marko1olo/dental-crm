@@ -134,25 +134,14 @@ export async function processCashboxLedgerStage(
 	ctx.dmsShift = dmsShift;
 
 	// 3. Кассовые проводки в cashOperations (целые копейки без float-дрейфа)
-	const resolveSafeKop = (
-		kopVal: number | bigint | null | undefined,
-		rubVal: number | string | null | undefined,
-	): number => {
-		const kop = kopVal != null ? Number(kopVal) : 0;
-		const rubKop = rubToKopecks(Number(rubVal || 0));
-		return kop !== 0 || rubKop === 0 ? kop : rubKop;
+	const resolveSafeKop = (kopVal: number | bigint | null | undefined): number => {
+		return kopVal != null ? Number(kopVal) : 0;
 	};
 
-	let currentCashDeskBalKop = BigInt(
-		resolveSafeKop(cashDeskBox?.balanceKopecks, cashDeskBox?.balanceRub),
-	);
-	let currentCashDeskBalRub = kopecksToRub(Number(currentCashDeskBalKop));
+	let currentCashDeskBalKop = resolveSafeKop(cashDeskBox?.balanceKopecks);
 	if (resolvedCashKop > 0 && cashDeskBox) {
-		const curBalKop = Number(currentCashDeskBalKop);
+		const curBalKop = currentCashDeskBalKop;
 		const newBalKop = curBalKop + resolvedCashKop;
-		const curBal = kopecksToRub(curBalKop);
-		const addRub = kopecksToRub(resolvedCashKop);
-		const newBal = kopecksToRub(newBalKop);
 
 		const reasonTextCash = body.isAdvanceDeposit
 			? body.familyGroupId
@@ -167,12 +156,9 @@ export async function processCashboxLedgerStage(
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountRub: addRub,
 			amountKopecks: resolvedCashKop,
-			balanceBeforeRub: curBal,
-			balanceBeforeKopecks: BigInt(curBalKop),
-			balanceAfterRub: newBal,
-			balanceAfterKopecks: BigInt(newBalKop),
+			balanceBeforeKopecks: curBalKop,
+			balanceAfterKopecks: newBalKop,
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: reasonTextCash,
@@ -186,7 +172,6 @@ export async function processCashboxLedgerStage(
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: newBal,
 				balanceKopecks: newBalKop,
 				updatedAt: new Date(),
 			})
@@ -196,23 +181,16 @@ export async function processCashboxLedgerStage(
 					eq(cashBoxes.organizationId, orgId),
 				),
 			);
-		currentCashDeskBalKop = BigInt(newBalKop);
-		currentCashDeskBalRub = newBal;
+		currentCashDeskBalKop = newBalKop;
 
 		if (cashDeskShift && resolvedCashKop > 0) {
-			const prevIncomeKop = resolveSafeKop(
-				cashDeskShift.incomeTotalKopecks,
-				cashDeskShift.incomeTotalRub,
-			);
+			const prevIncomeKop = resolveSafeKop(cashDeskShift.incomeTotalKopecks);
 			const newIncomeKop = prevIncomeKop + resolvedCashKop;
-			const newIncomeRub = kopecksToRubles(newIncomeKop);
 			cashDeskShift.incomeTotalKopecks = newIncomeKop;
-			cashDeskShift.incomeTotalRub = newIncomeRub;
 
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalRub: newIncomeRub,
 					incomeTotalKopecks: newIncomeKop,
 					updatedAt: new Date(),
 				})
@@ -226,14 +204,8 @@ export async function processCashboxLedgerStage(
 	}
 
 	if (resolvedElecKop > 0 && cashlessBox) {
-		const curBalKop = resolveSafeKop(
-			cashlessBox.balanceKopecks,
-			cashlessBox.balanceRub,
-		);
+		const curBalKop = resolveSafeKop(cashlessBox.balanceKopecks);
 		const newBalKop = curBalKop + resolvedElecKop;
-		const curBal = kopecksToRub(curBalKop);
-		const addRub = kopecksToRub(resolvedElecKop);
-		const newBal = kopecksToRub(newBalKop);
 
 		const reasonTextElec = body.isAdvanceDeposit
 			? body.familyGroupId
@@ -248,12 +220,9 @@ export async function processCashboxLedgerStage(
 			cashBoxId: cashlessBox.id,
 			shiftId: cashlessShift?.id ?? null,
 			operationType: "income",
-			amountRub: addRub,
 			amountKopecks: resolvedElecKop,
-			balanceBeforeRub: curBal,
-			balanceBeforeKopecks: BigInt(curBalKop),
-			balanceAfterRub: newBal,
-			balanceAfterKopecks: BigInt(newBalKop),
+			balanceBeforeKopecks: curBalKop,
+			balanceAfterKopecks: newBalKop,
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: reasonTextElec,
@@ -267,7 +236,6 @@ export async function processCashboxLedgerStage(
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: newBal,
 				balanceKopecks: newBalKop,
 				updatedAt: new Date(),
 			})
@@ -278,24 +246,17 @@ export async function processCashboxLedgerStage(
 				),
 			);
 		if (cashlessBox.id === cashDeskBox?.id) {
-			currentCashDeskBalKop = BigInt(newBalKop);
-			currentCashDeskBalRub = newBal;
+			currentCashDeskBalKop = newBalKop;
 		}
 
 		if (cashlessShift && resolvedElecKop > 0) {
-			const prevIncomeKop = resolveSafeKop(
-				cashlessShift.incomeTotalKopecks,
-				cashlessShift.incomeTotalRub,
-			);
+			const prevIncomeKop = resolveSafeKop(cashlessShift.incomeTotalKopecks);
 			const newIncomeKop = prevIncomeKop + resolvedElecKop;
-			const newIncomeRub = kopecksToRubles(newIncomeKop);
 			cashlessShift.incomeTotalKopecks = newIncomeKop;
-			cashlessShift.incomeTotalRub = newIncomeRub;
 
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalRub: newIncomeRub,
 					incomeTotalKopecks: newIncomeKop,
 					updatedAt: new Date(),
 				})
@@ -309,17 +270,13 @@ export async function processCashboxLedgerStage(
 	}
 
 	if (requiredDepositKopecks > 0n && cashDeskBox) {
-		const depositRub = kopecksToRubles(Number(requiredDepositKopecks));
 		await tx.insert(cashOperations).values({
 			organizationId: orgId,
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountRub: depositRub,
 			amountKopecks: Number(requiredDepositKopecks),
-			balanceBeforeRub: currentCashDeskBalRub,
 			balanceBeforeKopecks: currentCashDeskBalKop,
-			balanceAfterRub: currentCashDeskBalRub,
 			balanceAfterKopecks: currentCashDeskBalKop,
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
@@ -335,17 +292,13 @@ export async function processCashboxLedgerStage(
 	}
 
 	if (requiredBonusKopecks > 0n && cashDeskBox) {
-		const bonusRub = kopecksToRubles(Number(requiredBonusKopecks));
 		await tx.insert(cashOperations).values({
 			organizationId: orgId,
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountRub: bonusRub,
 			amountKopecks: Number(requiredBonusKopecks),
-			balanceBeforeRub: currentCashDeskBalRub,
 			balanceBeforeKopecks: currentCashDeskBalKop,
-			balanceAfterRub: currentCashDeskBalRub,
 			balanceAfterKopecks: currentCashDeskBalKop,
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
@@ -361,17 +314,13 @@ export async function processCashboxLedgerStage(
 	}
 
 	if (requiredCertificateKopecks > 0n && cashDeskBox) {
-		const certRub = kopecksToRubles(Number(requiredCertificateKopecks));
 		await tx.insert(cashOperations).values({
 			organizationId: orgId,
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountRub: certRub,
 			amountKopecks: Number(requiredCertificateKopecks),
-			balanceBeforeRub: currentCashDeskBalRub,
 			balanceBeforeKopecks: currentCashDeskBalKop,
-			balanceAfterRub: currentCashDeskBalRub,
 			balanceAfterKopecks: currentCashDeskBalKop,
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
@@ -389,23 +338,17 @@ export async function processCashboxLedgerStage(
 
 	if (requiredDmsKopecks > 0n && dmsBox) {
 		const dmsKop = Number(requiredDmsKopecks);
-		const dmsRub = kopecksToRubles(dmsKop);
-		const dmsBeforeKop = resolveSafeKop(dmsBox.balanceKopecks, dmsBox.balanceRub);
+		const dmsBeforeKop = resolveSafeKop(dmsBox.balanceKopecks);
 		const dmsAfterKop = dmsBeforeKop + dmsKop;
-		const dmsBeforeRub = kopecksToRub(dmsBeforeKop);
-		const dmsAfterRub = kopecksToRub(dmsAfterKop);
 
 		await tx.insert(cashOperations).values({
 			organizationId: orgId,
 			cashBoxId: dmsBox.id,
 			shiftId: dmsShift?.id ?? null,
 			operationType: "income",
-			amountRub: dmsRub,
 			amountKopecks: dmsKop,
-			balanceBeforeRub: dmsBeforeRub,
-			balanceBeforeKopecks: BigInt(dmsBeforeKop),
-			balanceAfterRub: dmsAfterRub,
-			balanceAfterKopecks: BigInt(dmsAfterKop),
+			balanceBeforeKopecks: dmsBeforeKop,
+			balanceAfterKopecks: dmsAfterKop,
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: `Оплата по гарантийному письму ДМС (${lockedDmsLetter?.letterNumber || (isEmergencyLetterAlias ? "ЭКСТРЕННО (досылка)" : "б/н")}): стоматологические услуги (${receiptNumber || "б/н"})`,
@@ -420,26 +363,19 @@ export async function processCashboxLedgerStage(
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: dmsAfterRub,
 				balanceKopecks: dmsAfterKop,
 				updatedAt: new Date(),
 			})
 			.where(and(eq(cashBoxes.id, dmsBox.id), eq(cashBoxes.organizationId, orgId)));
 
 		if (dmsShift) {
-			const prevDmsIncomeKop = resolveSafeKop(
-				dmsShift.incomeTotalKopecks,
-				dmsShift.incomeTotalRub,
-			);
+			const prevDmsIncomeKop = resolveSafeKop(dmsShift.incomeTotalKopecks);
 			const newDmsIncomeKop = prevDmsIncomeKop + dmsKop;
-			const newDmsIncomeRub = kopecksToRubles(newDmsIncomeKop);
 			dmsShift.incomeTotalKopecks = newDmsIncomeKop;
-			dmsShift.incomeTotalRub = newDmsIncomeRub;
 
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalRub: newDmsIncomeRub,
 					incomeTotalKopecks: newDmsIncomeKop,
 					updatedAt: new Date(),
 				})

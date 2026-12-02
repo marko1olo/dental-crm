@@ -108,7 +108,7 @@ export async function handleGenerateQr(
 					documentId: validInvoiceId,
 					invoiceId: validInvoiceId,
 					orderId: result.operationId,
-					amountKopecks: BigInt(parsed.data.amountKopecks),
+					amountKopecks: parsed.data.amountKopecks,
 					status: "pending",
 				})
 				.onConflictDoNothing({

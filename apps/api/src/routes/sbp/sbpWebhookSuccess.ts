@@ -147,8 +147,10 @@ export async function handleSbpWebhookSuccess(params: {
 		};
 	}
 
+	const resolvedInvoiceId =
+		targetInvoiceId && isValidUuid(targetInvoiceId) ? targetInvoiceId : null;
 	const resolvedDocumentId =
-		(targetInvoiceId && isValidUuid(targetInvoiceId) ? targetInvoiceId : null) ||
+		resolvedInvoiceId ||
 		targetContext.documentId ||
 		lockedSberTx?.documentId ||
 		null;
@@ -159,8 +161,7 @@ export async function handleSbpWebhookSuccess(params: {
 			.set({
 				status: "paid",
 				paidAt: new Date(),
-				amountRub,
-				amountKopecks: BigInt(targetAmountKopecks),
+				amountKopecks: targetAmountKopecks,
 				updatedAt: new Date(),
 			})
 			.where(
@@ -179,10 +180,10 @@ export async function handleSbpWebhookSuccess(params: {
 				patientId: effectivePatientId,
 				visitId: targetContext.visitId || lockedSberTx?.visitId || null,
 				documentId: resolvedDocumentId,
+				invoiceId: resolvedInvoiceId,
 				method: "online",
 				status: "paid",
-				amountRub,
-				amountKopecks: BigInt(targetAmountKopecks),
+				amountKopecks: targetAmountKopecks,
 				paidAt: new Date(),
 				clientMutationId: mutationId,
 				note: `Оплата через СБП QR (операция ${operationId})`,

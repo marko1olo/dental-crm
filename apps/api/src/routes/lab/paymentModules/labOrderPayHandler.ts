@@ -1,4 +1,4 @@
-import { kopecksToRub, positiveMoneyRubSchema } from "@dental/shared";
+import { kopecksToNumericString, kopecksToRub, positiveMoneyRubSchema } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
@@ -102,7 +102,7 @@ export async function labOrderPayHandler(
 	}
 
 	const payloadData = {
-		message: `Оплата наряда ЗТЛ на сумму ${result.operation.amountRub} ₽ успешно проведена по статье 11.`,
+		message: `Оплата наряда ЗТЛ на сумму ${kopecksToNumericString(Number(result.operation.amountKopecks ?? 0))} ₽ успешно проведена по статье 11.`,
 		cashOperation: {
 			...result.operation,
 			amountKopecks: result.amountKopecks,

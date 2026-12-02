@@ -18,7 +18,7 @@ import {
 	parseKopecks,
 	verifyFiscalCompositeIdempotencyKey,
 } from "@dental/shared";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../../accessGuard.js";
 import { withTenantCtx } from "../../../../db/rls.js";
@@ -40,11 +40,8 @@ import { resolvePatientCustomerContact } from "./receiptCorrectionValidation.js"
 
 function resolveSafeBoxBalanceKop(box: {
 	balanceKopecks: number | null | undefined;
-	balanceRub: number;
 }): number {
-	const kop = box.balanceKopecks ?? 0;
-	const rub = Number(box.balanceRub || 0);
-	return kop !== 0 || rub === 0 ? kop : parseKopecks(rub);
+	return box.balanceKopecks ?? 0;
 }
 
 /**
@@ -88,14 +85,12 @@ export async function applyCashBoxFiscalRefund(
 
 	const cashKop = data.refundCashKopecks || 0;
 	if (cashKop > 0) {
-		const amountRub = kopecksToRub(cashKop);
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(mainBox);
 		const balanceAfterKop = balanceBeforeKop - cashKop;
 
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: kopecksToRub(balanceAfterKop),
 				balanceKopecks: balanceAfterKop,
 				updatedAt: new Date(),
 			})
@@ -115,15 +110,11 @@ export async function applyCashBoxFiscalRefund(
 			.limit(1);
 
 		if (activeShift) {
-			const prevExpenseKop =
-				activeShift.expenseTotalKopecks > 0 || Number(activeShift.expenseTotalRub || 0) === 0
-					? activeShift.expenseTotalKopecks
-					: parseKopecks(activeShift.expenseTotalRub);
+			const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
 			const nextExpenseKop = prevExpenseKop + cashKop;
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					expenseTotalRub: kopecksToRub(nextExpenseKop),
 					expenseTotalKopecks: nextExpenseKop,
 					updatedAt: new Date(),
 				})
@@ -135,12 +126,9 @@ export async function applyCashBoxFiscalRefund(
 			cashBoxId: mainBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "expense",
-			amountRub,
 			amountKopecks: cashKop,
-			balanceBeforeRub: kopecksToRub(balanceBeforeKop),
-			balanceBeforeKopecks: BigInt(balanceBeforeKop),
-			balanceAfterRub: kopecksToRub(balanceAfterKop),
-			balanceAfterKopecks: BigInt(balanceAfterKop),
+			balanceBeforeKopecks: balanceBeforeKop,
+			balanceAfterKopecks: balanceAfterKop,
 			reasonText: `Возврат по кассовому чеку №${printResult.fiscalDocumentNumber || data.originalReceiptNumber || "б/н"}`,
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
@@ -156,14 +144,12 @@ export async function applyCashBoxFiscalRefund(
 
 	const electronicKop = data.refundElectronicKopecks || 0;
 	if (electronicKop > 0) {
-		const amountRub = kopecksToRub(electronicKop);
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(electronicTargetBox);
 		const balanceAfterKop = balanceBeforeKop - electronicKop;
 
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: kopecksToRub(balanceAfterKop),
 				balanceKopecks: balanceAfterKop,
 				updatedAt: new Date(),
 			})
@@ -183,15 +169,11 @@ export async function applyCashBoxFiscalRefund(
 			.limit(1);
 
 		if (activeShift) {
-			const prevExpenseKop =
-				activeShift.expenseTotalKopecks > 0 || Number(activeShift.expenseTotalRub || 0) === 0
-					? activeShift.expenseTotalKopecks
-					: parseKopecks(activeShift.expenseTotalRub);
+			const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
 			const nextExpenseKop = prevExpenseKop + electronicKop;
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					expenseTotalRub: kopecksToRub(nextExpenseKop),
 					expenseTotalKopecks: nextExpenseKop,
 					updatedAt: new Date(),
 				})
@@ -203,12 +185,9 @@ export async function applyCashBoxFiscalRefund(
 			cashBoxId: electronicTargetBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "expense",
-			amountRub,
 			amountKopecks: electronicKop,
-			balanceBeforeRub: kopecksToRub(balanceBeforeKop),
-			balanceBeforeKopecks: BigInt(balanceBeforeKop),
-			balanceAfterRub: kopecksToRub(balanceAfterKop),
-			balanceAfterKopecks: BigInt(balanceAfterKop),
+			balanceBeforeKopecks: balanceBeforeKop,
+			balanceAfterKopecks: balanceAfterKop,
 			reasonText: `Возврат по кассовому чеку (безналичные) №${printResult.fiscalDocumentNumber || data.originalReceiptNumber || "б/н"}`,
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
@@ -244,9 +223,9 @@ async function updateRefundedPaymentRecord(
 			patientId: payments.patientId,
 			visitId: payments.visitId,
 			documentId: payments.documentId,
+			invoiceId: payments.invoiceId,
 			method: payments.method,
 			status: payments.status,
-			amountRub: payments.amountRub,
 			amountKopecks: payments.amountKopecks,
 		})
 		.from(payments)
@@ -256,12 +235,7 @@ async function updateRefundedPaymentRecord(
 
 	if (!existingPayment) return null;
 
-	const origKop =
-		existingPayment.amountKopecks !== null &&
-		existingPayment.amountKopecks !== undefined &&
-		existingPayment.amountKopecks !== 0n
-			? Number(existingPayment.amountKopecks)
-			: parseKopecks(existingPayment.amountRub);
+	const origKop = Number(existingPayment.amountKopecks ?? 0);
 
 	if (existingPayment.status === "refunded" || origKop <= 0) {
 		return {
@@ -274,7 +248,6 @@ async function updateRefundedPaymentRecord(
 	const existingRefunds = await tx
 		.select({
 			amountKopecks: payments.amountKopecks,
-			amountRub: payments.amountRub,
 		})
 		.from(payments)
 		.where(
@@ -282,17 +255,16 @@ async function updateRefundedPaymentRecord(
 				eq(payments.organizationId, orgId),
 				eq(payments.patientId, existingPayment.patientId),
 				inArray(payments.status, ["refunded", "paid"]),
-				sql`${payments.note} LIKE ${`%[ref:${existingPayment.id}]%`}`,
+				or(
+					eq(payments.parentPaymentId, existingPayment.id),
+					sql`${payments.note} LIKE ${`%[ref:${existingPayment.id}]%`}`,
+				),
 			),
 		);
 
 	let alreadyRefundedKop = 0;
 	for (const refRow of existingRefunds) {
-		const kop =
-			refRow.amountKopecks !== null && refRow.amountKopecks !== undefined && refRow.amountKopecks !== 0n
-				? Math.abs(Number(refRow.amountKopecks))
-				: Math.abs(parseKopecks(refRow.amountRub));
-		alreadyRefundedKop += kop;
+		alreadyRefundedKop += Math.abs(Number(refRow.amountKopecks ?? 0));
 	}
 
 	const remainingRefundableKop = Math.max(0, origKop - alreadyRefundedKop);
@@ -312,9 +284,10 @@ async function updateRefundedPaymentRecord(
 		patientId: existingPayment.patientId,
 		visitId: existingPayment.visitId,
 		documentId: existingPayment.documentId,
+		invoiceId: existingPayment.invoiceId,
+		parentPaymentId: existingPayment.id,
 		clientMutationId: `${details.mutationId}:return`,
-		amountRub: canonical.amountRub,
-		amountKopecks: canonical.amountKopecks,
+		amountKopecks: Number(canonical.amountKopecks),
 		method: existingPayment.method,
 		status: canonical.status,
 		paidAt: now,

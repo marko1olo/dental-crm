@@ -99,7 +99,7 @@ export async function checkStockSufficiency(
 			unitCostRub:
 				unitCostKop != null
 					? kopecksToRubles(unitCostKop)
-					: Number(inv?.unitCostRub ?? 0),
+					: 0,
 		});
 	}
 

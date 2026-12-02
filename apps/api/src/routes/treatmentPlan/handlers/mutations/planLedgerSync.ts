@@ -238,18 +238,15 @@ export async function syncUpsertPlanLedgerItems(
 				? Number(item.priceKopecks)
 				: Math.max(0, multiplyKopecksFractional(unitPriceKopNum, item.quantity) - discountKopNum);
 
-		const lineTotalRub = rublesFromKopecks(lineTotalKopNum);
-		const unitPriceRub = rublesFromKopecks(unitPriceKopNum);
-		const discountRub = rublesFromKopecks(discountKopNum);
 		const resolvedServiceId =
 			(item.priceId ? serviceLookup.get(item.priceId.toLowerCase()) : null) ||
 			(item.name ? serviceLookup.get(item.name.trim().toLowerCase()) : null) ||
 			(item.priceId && knownServiceIds.has(item.priceId) ? item.priceId : null);
 
 		// DEF-PLAN-02 / Мандат 8bm: Честный Line Total в копейках для treatment_items.priceKopecks (со скидкой)
-		const lineTotalKopecks = BigInt(lineTotalKopNum);
-		const unitPriceKopecks = BigInt(unitPriceKopNum);
-		const discountKopecks = BigInt(discountKopNum);
+		const lineTotalKopecks = lineTotalKopNum;
+		const unitPriceKopecks = unitPriceKopNum;
+		const discountKopecks = discountKopNum;
 
 		let existingRow: (typeof ownedRows)[0] | undefined;
 		let rowId: string | undefined;
@@ -285,9 +282,6 @@ export async function syncUpsertPlanLedgerItems(
 						: String(item.toothNumber),
 				title: item.name?.trim() || item.priceId || "Индивидуальная услуга",
 				quantity: String(item.quantity),
-				priceRub: lineTotalRub,
-				unitPriceRub,
-				discountRub,
 				priceKopecks: lineTotalKopecks,
 				unitPriceKopecks: unitPriceKopecks,
 				discountKopecks: discountKopecks,
@@ -310,9 +304,6 @@ export async function syncUpsertPlanLedgerItems(
 						: String(item.toothNumber),
 				title: item.name?.trim() || item.priceId || "Индивидуальная услуга",
 				quantity: String(item.quantity),
-				priceRub: lineTotalRub,
-				unitPriceRub,
-				discountRub,
 				priceKopecks: lineTotalKopecks,
 				unitPriceKopecks: unitPriceKopecks,
 				discountKopecks: discountKopecks,

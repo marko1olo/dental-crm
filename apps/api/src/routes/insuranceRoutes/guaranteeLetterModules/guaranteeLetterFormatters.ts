@@ -28,15 +28,9 @@ export function resolveDbKopecks(
 export type DbInsuranceContractRow = typeof insuranceContracts.$inferSelect;
 
 export function formatInsuranceContractResponse(c: DbInsuranceContractRow) {
-	const annualLimitKop = resolveDbKopecks(c.annualLimitKopecks, c.annualLimitRub);
+	const annualLimitKop = c.annualLimitKopecks != null ? Number(c.annualLimitKopecks) : null;
 	const resolvedAnnualLimitRub =
-		annualLimitKop > 0
-			? kopecksToRubles(annualLimitKop)
-			: c.annualLimitRub != null
-				? Number(c.annualLimitRub)
-				: c.annualLimitKopecks != null
-					? 0
-					: null;
+		annualLimitKop != null ? kopecksToRubles(annualLimitKop) : null;
 
 	return {
 		...c,
@@ -45,7 +39,7 @@ export function formatInsuranceContractResponse(c: DbInsuranceContractRow) {
 		coverageOrthoPct: Number(c.coverageOrthoPct),
 		coverageHygienePct: Number(c.coverageHygienePct),
 		patientFranchisePct: Number(c.patientFranchisePct),
-		annualLimitKopecks: annualLimitKop,
+		annualLimitKopecks: annualLimitKop ?? 0,
 		annualLimitRub: resolvedAnnualLimitRub,
 	};
 }
@@ -66,17 +60,17 @@ export function safeToIsoString(date: unknown, fallback?: string): string {
 export type DbGuaranteeLetterRow = typeof dmsGuaranteeLetters.$inferSelect;
 
 export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso: string = todayDateKeyInTimeZone("Europe/Samara")) {
-	const limitKop = resolveDbKopecks(l.maxCoverageKopecks, l.maxCoverageRub);
-	const usedKop = resolveDbKopecks(l.usedAmountKopecks, l.usedAmountRub);
+	const limitKop = resolveDbKopecks(l.maxCoverageKopecks, null);
+	const usedKop = resolveDbKopecks(l.usedAmountKopecks, null);
 	const remainingLimitKop = Math.max(0, limitKop - usedKop);
-	const franchiseFixedKop = resolveDbKopecks(l.franchiseFixedKopecks, l.franchiseFixedRub);
-	const maxRub = limitKop > 0 ? kopecksToRubles(limitKop) : Number(l.maxCoverageRub);
-	const usedRub = usedKop > 0 ? kopecksToRubles(usedKop) : Number(l.usedAmountRub);
+	const franchiseFixedKop = resolveDbKopecks(l.franchiseFixedKopecks, null);
+	const maxRub = kopecksToRubles(limitKop);
+	const usedRub = kopecksToRubles(usedKop);
 
 	let computedStatus = l.status;
 	if ((l.status === "active" || l.status === "approved") && l.validUntil && l.validUntil < todayIso) {
 		computedStatus = "expired";
-	} else if ((l.status === "active" || l.status === "approved") && (limitKop > 0 ? usedKop >= limitKop : usedRub >= maxRub)) {
+	} else if ((l.status === "active" || l.status === "approved") && limitKop > 0 && usedKop >= limitKop) {
 		computedStatus = "exhausted";
 	}
 
@@ -94,10 +88,7 @@ export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso:
 		usedAmountRub: usedRub,
 		franchisePct: Number(l.franchisePct),
 		franchiseType: (l.franchiseType as "percent" | "fixed_rub") || "percent",
-		franchiseFixedRub:
-			franchiseFixedKop > 0
-				? kopecksToRubles(franchiseFixedKop)
-				: Number(l.franchiseFixedRub),
+		franchiseFixedRub: kopecksToRubles(franchiseFixedKop),
 		programExclusions: (l.programExclusions as string[]) || [],
 		approvedServiceCodes: (l.approvedServiceCodes as string[]) || [],
 		approvedTeethFdi: (l.approvedTeethFdi as string[]) || [],

@@ -24,10 +24,8 @@ function makeCatalogRow(overrides: Partial<ServiceCatalogRow>): ServiceCatalogRo
 		title: "Первичный приём врача-стоматолога",
 		category: "therapy",
 		specialty: "therapist",
-		basePriceRub: 0,
-		priceRub: 0,
-		priceKopecks: 0n,
-		basePriceKopecks: 0n,
+		priceKopecks: 0,
+		basePriceKopecks: 0,
 		durationMinutes: 30,
 		taxDeductible: true,
 		taxDeductionCode: null,
@@ -36,10 +34,8 @@ function makeCatalogRow(overrides: Partial<ServiceCatalogRow>): ServiceCatalogRo
 		uetChild: 1,
 		isDecree458Expensive: false,
 		nsiServiceId: null,
-		materialsCostRub: 0,
-		labCostRub: 0,
-		materialsCostKopecks: 0n,
-		labCostKopecks: 0n,
+		materialsCostKopecks: 0,
+		labCostKopecks: 0,
 		salaryPriceKopecks: null,
 		tierPrices: {},
 		isActive: true,
@@ -47,34 +43,26 @@ function makeCatalogRow(overrides: Partial<ServiceCatalogRow>): ServiceCatalogRo
 	};
 }
 
-test("ROT-015 pricelistReadQueries prefers canonical *Kopecks BIGINT columns over stale *Rub", () => {
+test("ROT-015 pricelistReadQueries reads canonical *Kopecks integer columns (Echelon 2)", () => {
 	const rowWithPrimaryKopecks = makeCatalogRow({
-		basePriceKopecks: 150050n,
-		priceKopecks: 150050n,
-		materialsCostKopecks: 22575n,
-		labCostKopecks: 40025n,
-		basePriceRub: 999,
-		priceRub: 999,
-		materialsCostRub: 10,
-		labCostRub: 10,
+		basePriceKopecks: 150050,
+		priceKopecks: 150050,
+		materialsCostKopecks: 22575,
+		labCostKopecks: 40025,
 	});
-	const legacyRow = makeCatalogRow({
+	const secondRow = makeCatalogRow({
 		id: "33333333-3333-7333-8333-333333333333",
 		code: "A16.07.002",
-		title: "Лечение кариеса (легаси строка)",
-		basePriceKopecks: 0n,
-		priceKopecks: 0n,
-		materialsCostKopecks: 0n,
-		labCostKopecks: 0n,
-		basePriceRub: 3200.5,
-		priceRub: 3200.5,
-		materialsCostRub: 150.25,
-		labCostRub: 0,
+		title: "Лечение кариеса",
+		basePriceKopecks: 320050,
+		priceKopecks: 320050,
+		materialsCostKopecks: 15025,
+		labCostKopecks: 0,
 	});
 
 	const { items, rejected } = projectServiceCatalogRows([
 		rowWithPrimaryKopecks,
-		legacyRow,
+		secondRow,
 	]);
 
 	assert.equal(rejected.length, 0);
@@ -161,32 +149,19 @@ test("ROT-015 clinicalHistoryGenerator reads *Kopecks first and writes *Kopecks 
 	});
 	const cariesItem = items.find((i) => i.serviceId === "svc-fill-1");
 	assert.ok(cariesItem);
-	assert.equal(cariesItem.priceKopecks, 350075n);
-	assert.equal(cariesItem.unitPriceKopecks, 350075n);
-	assert.equal(cariesItem.discountKopecks, 0n);
-	assert.equal(cariesItem.priceRub, 3500.75);
+	assert.equal(cariesItem.priceKopecks, 350075);
+	assert.equal(cariesItem.unitPriceKopecks, 350075);
+	assert.equal(cariesItem.discountKopecks, 0);
 });
 
-test("ROT-015 budgetTiersSummary prefers planDiscountKopecks & totalPriceKopecks over legacy *Rub", () => {
+test("ROT-015 budgetTiersSummary computes netKopecks and discountKopecks from canonical *Kopecks", () => {
 	const primaryPlan = resolvePlanNetKopecks({
 		totalPriceKopecks: 1200050n,
-		totalPriceRub: 100,
 		totalPrice: 100,
 		planDiscountKopecks: 200050n,
-		planDiscountRub: "999.00",
 	});
 	assert.equal(primaryPlan.netKopecks, 1000000);
 	assert.equal(primaryPlan.discountKopecks, 200050);
-
-	const legacyDiscountPlan = resolvePlanNetKopecks({
-		totalPriceKopecks: 500000n,
-		totalPriceRub: 5000,
-		totalPrice: 5000,
-		planDiscountKopecks: 0n,
-		planDiscountRub: "1500.25",
-	});
-	assert.equal(legacyDiscountPlan.discountKopecks, 150025);
-	assert.equal(legacyDiscountPlan.netKopecks, 349975);
 
 	const summary = buildDerived3TierSummary(
 		primaryPlan.netKopecks,

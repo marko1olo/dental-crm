@@ -66,13 +66,9 @@ export function moneyColumns(basePriceRub?: number, basePriceKopecks?: number) {
 		basePriceKopecks !== undefined
 			? Math.max(0, Math.round(basePriceKopecks))
 			: rublesToKopecks(basePriceRub ?? 0);
-	const kop = BigInt(kopNum);
-	const rub = basePriceKopecks !== undefined ? kopecksToRubles(kopNum) : (basePriceRub ?? 0);
 	return {
-		basePriceRub: rub,
-		priceRub: rub,
-		priceKopecks: kop,
-		basePriceKopecks: kop,
+		priceKopecks: kopNum,
+		basePriceKopecks: kopNum,
 	};
 }
 
@@ -85,7 +81,7 @@ export async function createServiceCatalogItemInDb(
 	if (useInMemory()) throw new ServiceCatalogStorageDisabledError();
 
 	const run = async (client: TenantDb | typeof db) => {
-		const materialsCostKopNum =
+		const materialsCostKopecks =
 			input.materialsCostKopecks !== undefined && input.materialsCostKopecks !== null
 				? Math.max(0, Math.round(input.materialsCostKopecks))
 				: rublesToKopecks(
@@ -93,7 +89,7 @@ export async function createServiceCatalogItemInDb(
 							? input.materialsCostRub
 							: 0,
 					);
-		const labCostKopNum =
+		const labCostKopecks =
 			input.labCostKopecks !== undefined && input.labCostKopecks !== null
 				? Math.max(0, Math.round(input.labCostKopecks))
 				: rublesToKopecks(
@@ -101,10 +97,6 @@ export async function createServiceCatalogItemInDb(
 							? input.labCostRub
 							: 0,
 					);
-		const materialsCostRub = kopecksToRubles(materialsCostKopNum);
-		const labCostRub = kopecksToRubles(labCostKopNum);
-		const materialsCostKopecks = BigInt(materialsCostKopNum);
-		const labCostKopecks = BigInt(labCostKopNum);
 
 		const [row] = await client
 			.insert(schema.serviceCatalogItems)
@@ -119,13 +111,11 @@ export async function createServiceCatalogItemInDb(
 				taxDeductible: input.taxDeductible,
 				isActive: input.active,
 				order804nCode: input.order804nCode ?? null,
-				materialsCostRub,
-				labCostRub,
 				materialsCostKopecks,
 				labCostKopecks,
 				salaryPriceKopecks:
 					input.salaryPriceKopecks !== undefined && input.salaryPriceKopecks !== null
-						? BigInt(Math.round(input.salaryPriceKopecks))
+						? Math.round(input.salaryPriceKopecks)
 						: null,
 				tierPrices: input.tierPrices ?? {},
 			})
@@ -174,26 +164,22 @@ export async function updateServiceCatalogItemInDb(
 			updates.order804nCode = patch.order804nCode;
 		if (patch.materialsCostKopecks !== undefined) {
 			const kop = patch.materialsCostKopecks !== null ? Math.max(0, Math.round(patch.materialsCostKopecks)) : 0;
-			updates.materialsCostKopecks = BigInt(kop);
-			updates.materialsCostRub = kopecksToRubles(kop);
+			updates.materialsCostKopecks = kop;
 		} else if (patch.materialsCostRub !== undefined) {
 			const rub = patch.materialsCostRub !== null ? patch.materialsCostRub : 0;
-			updates.materialsCostRub = rub;
-			updates.materialsCostKopecks = BigInt(rublesToKopecks(rub));
+			updates.materialsCostKopecks = rublesToKopecks(rub);
 		}
 		if (patch.labCostKopecks !== undefined) {
 			const kop = patch.labCostKopecks !== null ? Math.max(0, Math.round(patch.labCostKopecks)) : 0;
-			updates.labCostKopecks = BigInt(kop);
-			updates.labCostRub = kopecksToRubles(kop);
+			updates.labCostKopecks = kop;
 		} else if (patch.labCostRub !== undefined) {
 			const rub = patch.labCostRub !== null ? patch.labCostRub : 0;
-			updates.labCostRub = rub;
-			updates.labCostKopecks = BigInt(rublesToKopecks(rub));
+			updates.labCostKopecks = rublesToKopecks(rub);
 		}
 		if (patch.salaryPriceKopecks !== undefined) {
 			updates.salaryPriceKopecks =
 				patch.salaryPriceKopecks !== null
-					? BigInt(Math.round(patch.salaryPriceKopecks))
+					? Math.round(patch.salaryPriceKopecks)
 					: null;
 		}
 		if (patch.tierPrices !== undefined)

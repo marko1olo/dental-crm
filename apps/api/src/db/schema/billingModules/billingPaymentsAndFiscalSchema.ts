@@ -1,12 +1,12 @@
 import type { FiscalReceiptDetails } from "@dental/shared";
 import { sql, relations } from "drizzle-orm";
 import {
+	type AnyPgColumn,
 	bigint,
 	boolean,
 	index,
 	integer,
 	jsonb,
-	numeric,
 	pgTable,
 	text,
 	timestamp,
@@ -20,9 +20,15 @@ import {
 	paymentMethod,
 	paymentStatus,
 } from "../_common.js";
-import { organizations } from "../auth.js";
+import { organizations, users } from "../auth.js";
 import { visits } from "../clinical.js";
+import {
+	accountingPeriods,
+	doctorPayrollStatements,
+	installmentContracts,
+} from "../finance.js";
 import { patients } from "../patients.js";
+import { patientInvoices } from "./billingInvoicesSchema.js";
 
 export const payments = pgTable(
 	"payments",
@@ -38,28 +44,21 @@ export const payments = pgTable(
 			onDelete: "set null",
 		}),
 		documentId: uuid("document_id"),
+		parentPaymentId: uuid("parent_payment_id").references(
+			(): AnyPgColumn => payments.id,
+			{ onDelete: "set null" },
+		),
+		invoiceId: uuid("invoice_id").references(() => patientInvoices.id, {
+			onDelete: "set null",
+		}),
+		installmentContractId: uuid("installment_contract_id").references(
+			() => installmentContracts.id,
+			{ onDelete: "set null" },
+		),
 		clientMutationId: text("client_mutation_id"),
-		/*
-		 * Рубли с копейками, точный десятичный тип (миграция 0131). Раньше здесь был
-		 * integer, и касса не могла принять ни 1500,50, ни 0,50.
-		 *
-		 * `mode: "number"` обязателен, а не косметика. По умолчанию drizzle отдаёт
-		 * numeric строкой: `mapFromDriverValue` возвращает `String(value)`, причём
-		 * независимо от разбора типов в драйвере. Первый заход был сделан через
-		 * `$type<number>()` — тип стал числом только для компилятора, а в бою
-		 * приходила строка «1500.50», схема оплаты её отвергала, и получалось худшее
-		 * из возможного: платёж уже лёг в базу, а кассир увидел ошибку. С этим
-		 * режимом drizzle сам приводит значение к числу при чтении и к строке при
-		 * записи.
-		 */
-		amountRub: numeric("amount_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).notNull(),
-		amountKopecks: bigint("amount_kopecks", { mode: "bigint" })
+		amountKopecks: bigint("amount_kopecks", { mode: "number" })
 			.notNull()
-			.default(0n),
+			.default(0),
 		method: paymentMethod("method").notNull().default("card"),
 		status: paymentStatus("status").notNull().default("paid"),
 		paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
@@ -110,6 +109,13 @@ export const payments = pgTable(
 			patientIdIdx: index("payments_patientId_idx").on(table.patientId),
 			visitIdIdx: index("payments_visitId_idx").on(table.visitId),
 			documentIdIdx: index("payments_document_id_idx").on(table.documentId),
+			parentPaymentIdIdx: index("payments_parent_payment_id_idx").on(
+				table.parentPaymentId,
+			),
+			invoiceIdIdx: index("payments_invoice_id_idx").on(table.invoiceId),
+			installmentContractIdIdx: index(
+				"payments_installment_contract_id_idx",
+			).on(table.installmentContractId),
 		};
 	},
 );
@@ -127,6 +133,7 @@ export const fiscalReceiptQueue = pgTable(
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
+		clientMutationId: text("client_mutation_id"),
 		receiptType: varchar("receipt_type", { length: 32 }).notNull(),
 		status: varchar("status", { length: 32 })
 			.$type<
@@ -164,6 +171,9 @@ export const fiscalReceiptQueue = pgTable(
 		idxFiscalReceiptQueueVisitId: index(
 			"idx_fiscal_receipt_queue_visit_id",
 		).on(table.visitId),
+		fiscalReceiptQueueOrgClientMutationUnique: unique(
+			"fiscal_receipt_queue_org_client_mutation_unique",
+		).on(table.organizationId, table.clientMutationId),
 	}),
 );
 
@@ -183,9 +193,9 @@ export const advanceDepositTaggings = pgTable(
 			onDelete: "cascade",
 		}),
 		patientName: text("patient_name").notNull(),
-		depositAmountKopecks: bigint("deposit_amount_kopecks", { mode: "bigint" })
+		depositAmountKopecks: bigint("deposit_amount_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
+			.default(0),
 		taggedTargetType: text("tagged_target_type").notNull(),
 		taggedTargetName: text("tagged_target_name").notNull(),
 		allocationStatus: text("allocation_status").default("pinned").notNull(),
@@ -211,7 +221,7 @@ export const sberbankTransactions = pgTable(
 			.notNull()
 			.references(() => organizations.id),
 		orderId: text("order_id").notNull(),
-		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull(),
+		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull(),
 		status: text("status").notNull(),
 		patientId: uuid("patient_id").notNull(),
 		visitId: text("visit_id"),
@@ -254,3 +264,72 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
 		references: [visits.id],
 	}),
 }));
+
+
+/**
+ * Корректировки удержания комиссии врача (clawback) при возвратах за закрытые прошлые периоды.
+ * Сам возврат проводится текущей датой в открытом периоде, а удержание относится к текущему открытому периоду.
+ */
+export const payrollClawbackAdjustments = pgTable(
+	"payroll_clawback_adjustments",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id),
+		doctorId: uuid("doctor_id").references(() => users.id, { onDelete: "set null" }),
+		originalPaymentId: uuid("original_payment_id")
+			.notNull()
+			.references(() => payments.id, { onDelete: "cascade" }),
+		refundPaymentId: uuid("refund_payment_id").references(() => payments.id, {
+			onDelete: "set null",
+		}),
+		invoiceId: uuid("invoice_id").references(() => patientInvoices.id, {
+			onDelete: "set null",
+		}),
+		sourcePeriodId: uuid("source_period_id").references(() => accountingPeriods.id, {
+			onDelete: "set null",
+		}),
+		targetPeriodId: uuid("target_period_id").references(() => accountingPeriods.id, {
+			onDelete: "set null",
+		}),
+		sourcePeriodMonth: text("source_period_month").notNull(),
+		targetPeriodMonth: text("target_period_month").notNull(),
+		refundAmountKopecks: bigint("refund_amount_kopecks", { mode: "number" })
+			.notNull()
+			.default(0),
+		clawbackAmountKopecks: bigint("clawback_amount_kopecks", { mode: "number" })
+			.notNull()
+			.default(0),
+		status: text("status").notNull().default("pending"), // "pending" | "applied" | "cancelled"
+		appliedStatementId: uuid("applied_statement_id").references(
+			() => doctorPayrollStatements.id,
+			{ onDelete: "set null" },
+		),
+		reason: text("reason"),
+		occurredAt: timestamp("occurred_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgIdx: index("payroll_clawback_adjustments_org_idx").on(t.organizationId),
+		orgTargetPeriodIdx: index("payroll_clawback_adjustments_org_target_period_idx").on(
+			t.organizationId,
+			t.targetPeriodMonth,
+		),
+		orgDoctorPeriodIdx: index("payroll_clawback_adjustments_org_doctor_period_idx").on(
+			t.organizationId,
+			t.doctorId,
+			t.targetPeriodMonth,
+		),
+		refundPaymentIdx: index("payroll_clawback_adjustments_refund_payment_idx").on(
+			t.refundPaymentId,
+		),
+	}),
+);

@@ -146,7 +146,7 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
-	const existingUsedKop = resolveDbKopecks(letter.usedAmountKopecks, letter.usedAmountRub);
+	const existingUsedKop = resolveDbKopecks(letter.usedAmountKopecks, null);
 
 	if (letter.status === "cancelled") {
 		if (isUrgentCare) {
@@ -228,7 +228,7 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
-	const maxCoverageKop = resolveDbKopecks(letter.maxCoverageKopecks, letter.maxCoverageRub);
+	const maxCoverageKop = resolveDbKopecks(letter.maxCoverageKopecks, null);
 	const currentUsedKop = existingUsedKop;
 	const remainingBeforeKop = Math.max(0, maxCoverageKop - currentUsedKop);
 
@@ -240,8 +240,7 @@ async function executeRecordGuaranteeLetterUsage(
 			const [updated] = await tx
 				.update(dmsGuaranteeLetters)
 				.set({
-					usedAmountRub: newUsedAmount,
-					usedAmountKopecks: BigInt(newUsedAmountKop),
+					usedAmountKopecks: newUsedAmountKop,
 					status: "exhausted",
 					updatedAt: new Date(),
 				})
@@ -309,8 +308,7 @@ async function executeRecordGuaranteeLetterUsage(
 		const [updated] = await tx
 			.update(dmsGuaranteeLetters)
 			.set({
-				usedAmountRub: newUsedAmount,
-				usedAmountKopecks: BigInt(newUsedAmountKop),
+				usedAmountKopecks: newUsedAmountKop,
 				status: "exhausted",
 				updatedAt: new Date(),
 			})
@@ -359,8 +357,7 @@ async function executeRecordGuaranteeLetterUsage(
 	const [updated] = await tx
 		.update(dmsGuaranteeLetters)
 		.set({
-			usedAmountRub: newUsedAmount,
-			usedAmountKopecks: BigInt(newUsedAmountKop),
+			usedAmountKopecks: newUsedAmountKop,
 			status: newStatus,
 			updatedAt: new Date(),
 		})

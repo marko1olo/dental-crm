@@ -122,7 +122,6 @@ export async function fetchDoctorPayrollDataset(params: {
 				id: payments.id,
 				visitId: payments.visitId,
 				status: payments.status,
-				amountRub: payments.amountRub,
 				amountKopecks: payments.amountKopecks,
 				fiscalReceiptNumber: payments.fiscalReceiptNumber,
 				fiscalReceipt: payments.fiscalReceipt,
@@ -244,7 +243,6 @@ export async function fetchDoctorPayrollDataset(params: {
 				.select({
 					resolvedVisitId: sql<string | null>`coalesce(${payments.visitId}, ${patientInvoices.visitId})`,
 					status: payments.status,
-					amountRub: payments.amountRub,
 					amountKopecks: payments.amountKopecks,
 					fiscalReceiptNumber: payments.fiscalReceiptNumber,
 					fiscalReceipt: payments.fiscalReceipt,
@@ -289,11 +287,8 @@ export async function fetchDoctorPayrollDataset(params: {
 					id: treatmentItems.id,
 					visitId: treatmentItems.visitId,
 					toothCode: treatmentItems.toothCode,
-					priceRub: treatmentItems.priceRub,
 					priceKopecks: treatmentItems.priceKopecks,
-					unitPriceRub: treatmentItems.unitPriceRub,
 					unitPriceKopecks: treatmentItems.unitPriceKopecks,
-					discountRub: treatmentItems.discountRub,
 					discountKopecks: treatmentItems.discountKopecks,
 					quantity: treatmentItems.quantity,
 					title: treatmentItems.title,
@@ -457,7 +452,6 @@ export async function fetchDoctorPayrollDataset(params: {
 					visitId: inventoryTransactions.visitId,
 					transactionType: inventoryTransactions.transactionType,
 					unitCostKopecks: inventoryTransactions.unitCostKopecks,
-					unitCostRub: inventoryTransactions.unitCostRub,
 					qty: inventoryTransactions.qty,
 					quantityChanged: inventoryTransactions.quantityChanged,
 					isOverhead: inventoryItems.isOverhead,
@@ -496,10 +490,7 @@ export async function fetchDoctorPayrollDataset(params: {
 		const rawMatCostByVisit = new Map<string, number>();
 		for (const inv of invDeductions) {
 			if (!inv.visitId || inv.isOverhead) continue;
-			const unitCostKop =
-				inv.unitCostKopecks != null && inv.unitCostKopecks !== 0n
-					? Number(inv.unitCostKopecks)
-					: rublesToKopecks(Number(inv.unitCostRub || 0));
+			const unitCostKop = Number(inv.unitCostKopecks ?? 0);
 			const rawQty = inv.qty ?? inv.quantityChanged ?? 0;
 			const absQty = Math.abs(Number(rawQty || 0));
 			const cKop = unitCostKop > 0 && absQty > 0 ? multiplyKopecksFractional(unitCostKop, absQty) : 0;

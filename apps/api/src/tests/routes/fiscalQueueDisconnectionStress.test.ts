@@ -48,11 +48,14 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
+	let prevKktModel: string | undefined;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
+		prevKktModel = process.env.KKT_MODEL;
+		process.env.KKT_MODEL = "emulator";
 
 		app = createTenantTestApp();
 		await registerBillingRoutes(app);
@@ -92,6 +95,11 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 	after(async () => {
 		delete process.env.KKM_FORCE_OFFLINE;
 		delete process.env.KKM_HARDWARE_TIMEOUT;
+		if (prevKktModel === undefined) {
+			delete process.env.KKT_MODEL;
+		} else {
+			process.env.KKT_MODEL = prevKktModel;
+		}
 		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
@@ -409,11 +417,5 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 				"No offline items should remain after successful flush",
 			);
 		});
-	});
-
-	after(async () => {
-		delete process.env.KKM_FORCE_OFFLINE;
-		delete process.env.KKM_HARDWARE_TIMEOUT;
-		await app?.close();
 	});
 });

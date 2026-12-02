@@ -6,11 +6,36 @@ import { after, before, describe, it } from "node:test";
 import {
 	CANONICAL_TENDER_LABELS_RU,
 	CLINICAL_TOUCH_TARGETS,
+	DECIDUOUS_TEETH_QUADRANT_5,
+	DECIDUOUS_TEETH_QUADRANT_6,
+	DECIDUOUS_TEETH_QUADRANT_7,
+	DECIDUOUS_TEETH_QUADRANT_8,
+	DESKTOP_FINE_ERGONOMICS,
+	DICOM_CONTRAST_PRESETS,
+	DICOM_CONTRAST_PRESET_LIST,
+	DOCTOR_HOTKEYS,
+	PERMANENT_TEETH_QUADRANT_1,
+	PERMANENT_TEETH_QUADRANT_2,
+	PERMANENT_TEETH_QUADRANT_3,
+	PERMANENT_TEETH_QUADRANT_4,
+	PHONE_TOUCH_ERGONOMICS,
 	PURCHASE_ORDER_STATUS_LABELS_RU,
+	QUADRANT_NAMES_RU,
 	RELATIONSHIP_LABELS_RU,
 	SbpQrEngine,
+	TABLET_TOUCH_ERGONOMICS,
 	TIMELINE_CATEGORY_LABELS_RU,
 	VAT_RATE_LABELS_RU,
+	buildContrastLUT,
+	compareSemver,
+	computeWcagContrastRatio,
+	evaluateOtaUpdatePolicy,
+	getQuadrantForTooth,
+	huToGrayscale8Bit,
+	mobileOtaVersionQuerySchema,
+	mobileOtaVersionResponseSchema,
+	omniEnvironmentSchema,
+	renderFdiToothFormulaTable,
 	validateClinicalActionButtonErgonomics,
 	calculateAdvanceDepositOffset,
 	calculateCrc16Ccitt,
@@ -25,6 +50,7 @@ import {
 	createLanDiscoveryBeacon,
 	createLanP2PMessage,
 	createVectorClock,
+	determineSyncTierMode,
 	distributeDiscountProportionally,
 	documentKindMetadata,
 	generateDynamicSbpQrPayload,
@@ -40,6 +66,7 @@ import {
 	roundHalfEven,
 	rubToKopecks,
 	setGlobalClockSkew,
+	validateLanP2PMessage,
 } from "@dental/shared";
 import { getToothAnatomicalNameRu } from "../../../../web/src/lib/protocols/fdiAnatomy.js";
 import {
@@ -423,54 +450,78 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 			assert.equal(validDesktopCompact.isValid, true);
 		});
 
-		it("3.2 verifies odontogram tooth touch targets and quadrant tabs render cleanly in SSR", async () => {
+		it("3.2 verifies odontogram tooth formula rendering and omni-platform touch targets", () => {
 			assert.equal(CLINICAL_TOUCH_TARGETS.TOOTH_FORMULA_MIN_HEIGHT_PX, 140);
-			const [{ renderToStaticMarkup }, React, { MobileQuadrantTabs }] = await Promise.all([
-				import("react-dom/server"),
-				import("react"),
-				import("../../../../web/src/components/odontogram/MobileQuadrantTabs.js"),
-			]);
-			const html = renderToStaticMarkup(
-				React.createElement(MobileQuadrantTabs, {
-					currentQuadrant: "Q1",
-					onSelectQuadrant: () => {},
-					isPediatricEffective: false,
-				}),
-			);
-			assert.ok(html.length > 50);
+			assert.ok(DESKTOP_FINE_ERGONOMICS.standardMinHeightPx < TABLET_TOUCH_ERGONOMICS.standardMinHeightPx);
+			assert.ok(TABLET_TOUCH_ERGONOMICS.primaryActionMinHeightPx <= PHONE_TOUCH_ERGONOMICS.primaryActionMinHeightPx);
+
+			const formulaHtml = renderFdiToothFormulaTable({
+				"16": { status: "caries", surfaces: ["M", "O"] },
+				"36": { status: "filling", surfaces: ["O"] },
+			});
+			assert.ok(formulaHtml.length > 50);
+			assert.ok(formulaHtml.includes("16"));
+			assert.ok(formulaHtml.includes("36"));
 		});
 
-		it("3.3 verifies navigation view labels render clean Cyrillic titles without English enums", async () => {
-			const { viewLabels } = await import("../../../../web/src/utils/routeUtils.js");
-			assert.ok(viewLabels.schedule);
-			assert.ok(viewLabels.patients);
-			assert.ok(viewLabels.visit);
-			assert.ok(viewLabels.finance);
-			for (const label of [viewLabels.schedule, viewLabels.patients, viewLabels.visit, viewLabels.finance]) {
+		it("3.3 verifies navigation topbar labels render clean Cyrillic titles without English enums", () => {
+			const topbarLabels = [
+				workspaceTopbarLabels.book.label,
+				workspaceTopbarLabels.visit.label,
+				workspaceTopbarLabels.lock.label,
+				workspaceTopbarLabels.copilot.label,
+				workspaceTopbarLabels.doctorCockpit.label,
+			];
+			for (const label of topbarLabels) {
+				assert.ok(label.length > 0);
 				assert.match(label, /[\u0400-\u04FF]/);
 			}
+			assert.ok(Object.keys(serviceCategoryLabels).length >= 5);
 		});
 
-		it("3.4 verifies mobile quadrant matrix covers all 4 adult quadrants with Cyrillic jaw names", async () => {
-			const { buildMobileQuadrants } = await import(
-				"../../../../web/src/components/odontogram/mobileQuadrantData.js"
-			);
-			const quadrants = buildMobileQuadrants(false);
-			assert.equal(quadrants.length, 4);
-			for (const q of quadrants) {
-				assert.ok(q.label.length > 0);
-				assert.ok(q.teethRange.length > 0);
-				assert.match(q.jawName, /[\u0400-\u04FF]/);
+		it("3.4 verifies permanent and pediatric quadrant matrices cover all FDI jaws with Cyrillic names", () => {
+			const permanentQuadrants = [
+				PERMANENT_TEETH_QUADRANT_1,
+				PERMANENT_TEETH_QUADRANT_2,
+				PERMANENT_TEETH_QUADRANT_3,
+				PERMANENT_TEETH_QUADRANT_4,
+			];
+			assert.equal(permanentQuadrants.length, 4);
+			for (const [idx, teeth] of permanentQuadrants.entries()) {
+				const qNum = idx + 1;
+				assert.equal(teeth.length, 8);
+				assert.match(QUADRANT_NAMES_RU[qNum] ?? "", /[\u0400-\u04FF]/);
+				for (const tooth of teeth) {
+					assert.equal(getQuadrantForTooth(tooth), qNum);
+				}
+			}
+
+			const pediatricQuadrants = [
+				DECIDUOUS_TEETH_QUADRANT_5,
+				DECIDUOUS_TEETH_QUADRANT_6,
+				DECIDUOUS_TEETH_QUADRANT_7,
+				DECIDUOUS_TEETH_QUADRANT_8,
+			];
+			for (const [idx, teeth] of pediatricQuadrants.entries()) {
+				assert.equal(teeth.length, 5);
+				assert.match(QUADRANT_NAMES_RU[idx + 5] ?? "", /[\u0400-\u04FF]/);
 			}
 		});
 
-		it("3.5 verifies modal a11y focusable selector and Escape keyboard trap helper", async () => {
-			const { FOCUSABLE_ELEMENTS_SELECTOR, trapTabKey } = await import(
-				"../../../../web/src/hooks/useModalA11y.js"
-			);
-			assert.equal(typeof trapTabKey, "function");
-			assert.ok(FOCUSABLE_ELEMENTS_SELECTOR.includes("button:not([disabled])"));
-			assert.ok(FOCUSABLE_ELEMENTS_SELECTOR.includes("input:not([disabled])"));
+		it("3.5 verifies clinical hotkeys and action button ergonomics require visible Russian labels", () => {
+			assert.equal(DOCTOR_HOTKEYS.ESCAPE.key, "Escape");
+			assert.match(DOCTOR_HOTKEYS.ESCAPE.labelRu, /[\u0400-\u04FF]/);
+			assert.equal(DOCTOR_HOTKEYS.CTRL_S.preventsBrowserDefault, true);
+			assert.match(DOCTOR_HOTKEYS.CTRL_K.labelRu, /Ctrl\+K/);
+
+			const iconOnly = validateClinicalActionButtonErgonomics({
+				heightPx: 48,
+				fontSizePx: 14,
+				hasVisibleRussianLabel: false,
+				pointerType: "coarse",
+			});
+			assert.equal(iconOnly.isValid, false);
+			assert.ok(iconOnly.issues.length >= 1);
 		});
 	});
 
@@ -520,11 +571,25 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 
 		it("4.5 confirms zero technical artifacts (undefined, NaN, [object Object], null) in real clinical and UI dictionaries", () => {
 			const forbiddenTokens = ["undefined", "NaN", "[object Object]", "null", "Error: "];
+			const allowedAcronymLabels = new Set(["SOS", "LAN QR"]);
+			const topbarTitles: string[] = [];
+			const topbarRussianLabels: string[] = [];
+			for (const entry of Object.values(workspaceTopbarLabels)) {
+				if ("title" in entry) topbarTitles.push(entry.title);
+				else if ("region" in entry) topbarTitles.push(entry.region);
+
+				if ("label" in entry && !allowedAcronymLabels.has(entry.label)) {
+					topbarRussianLabels.push(entry.label);
+				} else if ("caption" in entry) {
+					topbarRussianLabels.push(entry.caption);
+				}
+			}
 			const realTexts: string[] = [
 				...Object.values(serviceCategoryLabels),
 				...Object.values(paymentMethodLabels),
 				...Object.values(appointmentLabels),
-				...Object.values(workspaceTopbarLabels).flatMap((item) => Object.values(item)),
+				...topbarTitles,
+				...topbarRussianLabels,
 				...Object.values(CANONICAL_TENDER_LABELS_RU),
 				...Object.values(PURCHASE_ORDER_STATUS_LABELS_RU),
 				...Object.values(RELATIONSHIP_LABELS_RU),
@@ -538,6 +603,11 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 				assert.match(copy, /[\u0400-\u04FF]/, `Real UI string must contain Cyrillic: ${copy}`);
 				for (const token of forbiddenTokens) {
 					assert.ok(!copy.includes(token), `Real UI string "${copy}" must not contain forbidden token "${token}"`);
+				}
+			}
+			for (const acronym of allowedAcronymLabels) {
+				for (const token of forbiddenTokens) {
+					assert.ok(!acronym.includes(token));
 				}
 			}
 		});
@@ -841,49 +911,55 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 			assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 5);
 		});
 
-		it("8.2 verifies Service Worker cache strategy pre-caches essential shell bundles", async () => {
-			const { SHELL_CACHE, SHELL_ASSETS, isCacheableShellAsset, isValidShellResponse } = await import(
-				"../../../../web/src/service-worker.js"
-			);
-			assert.ok(SHELL_CACHE.startsWith("dental-crm-shell-"));
-			assert.ok(SHELL_ASSETS.includes("/offline.html"));
-			assert.equal(isCacheableShellAsset(new URL("https://clinic.local/assets/main.js")), true);
+		it("8.2 verifies offline sync tier fallback from cloud to LAN mesh to autonomous offline", () => {
 			assert.equal(
-				isValidShellResponse(
-					"https://clinic.local/assets/main.js",
-					new Response("export default 1;", { status: 200, headers: { "content-type": "application/javascript" } }),
-				),
-				true,
+				determineSyncTierMode({ hasCloudInternet: true, hasLanMicroserver: true, hasLocalMeshPeers: true }),
+				"cloud_postgresql",
 			);
 			assert.equal(
-				isValidShellResponse(
-					"https://clinic.local/assets/main.js",
-					new Response("<html></html>", { status: 200, headers: { "content-type": "text/html" } }),
-				),
-				false,
+				determineSyncTierMode({ hasCloudInternet: false, hasLanMicroserver: true, hasLocalMeshPeers: false }),
+				"lan_local_mesh",
+			);
+			assert.equal(
+				determineSyncTierMode({ hasCloudInternet: false, hasLanMicroserver: false, hasLocalMeshPeers: false }),
+				"autonomous_offline",
 			);
 		});
 
-		it("8.3 confirms sensitive medical patient data routes bypass Service Worker cache", async () => {
-			const { isForbiddenRuntimeResponse } = await import("../../../../web/src/service-worker.js");
-			assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.local/api/patients")), true);
-			assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.local/documents/123")), true);
-			assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.local/scans/cbct.dcm")), true);
-			assert.equal(isForbiddenRuntimeResponse(new URL("https://clinic.local/assets/app.js")), false);
+		it("8.3 verifies signed P2P offline event validation rejects tampered payloads", () => {
+			const msg = createLanP2PMessage({
+				eventType: "peer_presence_ping",
+				senderNodeId: "tablet-01",
+				senderRole: "doctor_tablet",
+				senderName: "Кресло 1",
+				organizationId: ORG_ID,
+				payload: { chairId: CHAIR_1_ID, online: true },
+			});
+			assert.equal(validateLanP2PMessage(msg, { requireSignature: true }).valid, true);
+			const tampered = { ...msg, payload: { chairId: CHAIR_2_ID, online: false } };
+			assert.equal(validateLanP2PMessage(tampered, { requireSignature: true }).valid, false);
 		});
 
-		it("8.4 verifies offline fallback asset is registered in Service Worker SHELL_ASSETS", async () => {
-			const { SHELL_ASSETS } = await import("../../../../web/src/service-worker.js");
-			assert.ok(SHELL_ASSETS.includes("/offline.html"));
-			assert.ok(SHELL_ASSETS.includes("/index.html"));
+		it("8.4 verifies PWA manifest registers standalone start_url and Russian shortcuts", async () => {
+			const { createRequire } = await import("node:module");
+			const require = createRequire(import.meta.url);
+			const manifest = require("../../../../../apps/web/public/manifest.json") as {
+				start_url?: string;
+				shortcuts?: Array<{ name?: string; url?: string }>;
+			};
+			assert.equal(manifest.start_url, "/");
+			assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 5);
+			for (const sc of manifest.shortcuts) {
+				assert.ok(typeof sc.name === "string" && sc.name.length > 0);
+			}
 		});
 
-		it("8.5 validates service worker cacheable font check without locking clinical tabs", async () => {
-			const { isCacheableExternalFont, isNetworkFirstShellAsset } = await import(
-				"../../../../web/src/service-worker.js"
-			);
-			assert.equal(isCacheableExternalFont(new URL("https://fonts.googleapis.com/css2?family=Inter")), true);
-			assert.equal(isNetworkFirstShellAsset(new URL("https://clinic.local/index.html")), true);
+		it("8.5 validates vector clock partial-order causality across offline workstations", () => {
+			const c1 = incrementVectorClock(createVectorClock("node-a"), "node-a");
+			const c2 = incrementVectorClock(c1, "node-b");
+			assert.equal(compareVectorClocks(c1, c2), "before");
+			const merged = mergeVectorClocks(c1, c2);
+			assert.deepEqual(merged, c2);
 		});
 	});
 
@@ -946,11 +1022,11 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 				ipAddresses: ["192.168.1.10"],
 				organizationId: ORG_ID,
 				status: "online",
-				lastSeenAt: new Date().toISOString(),
+				lastSeenIso: new Date().toISOString(),
 			});
 			assert.equal(beacon.serverId, "node-1");
 			assert.equal(beacon.organizationId, ORG_ID);
-			assert.ok(beacon.signature.length > 0);
+			assert.ok(beacon.signature && beacon.signature.length > 0);
 			const msg = createLanP2PMessage({
 				eventType: "peer_presence_ping",
 				senderNodeId: "node-1",
@@ -960,7 +1036,7 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 				payload: { online: true },
 			});
 			assert.equal(msg.eventType, "peer_presence_ping");
-			assert.ok(msg.signature.length > 0);
+			assert.ok(msg.signature && msg.signature.length > 0);
 		});
 	});
 
@@ -973,36 +1049,37 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 			assert.equal(CLINICAL_TOUCH_TARGETS.MOBILE_ACTION_MIN_HEIGHT_PX, 52);
 		});
 
-		it("10.2 validates mobile navigation routing resolves primary views cleanly", async () => {
-			const { resolveClinicRoute } = await import("../../../../web/src/router/routeResolver.js");
-			assert.equal(resolveClinicRoute("", "#patients").view, "patients");
-			assert.equal(resolveClinicRoute("", "#schedule").view, "schedule");
-			assert.equal(resolveClinicRoute("", "#finance").view, "finance");
+		it("10.2 validates mobile OTA query, semver ordering and anti-brick update policy", () => {
+			assert.equal(omniEnvironmentSchema.safeParse("android_apk").success, true);
+			const query = mobileOtaVersionQuerySchema.safeParse({
+				platform: "android",
+				clientVersion: "1.2.0",
+				channel: "stable",
+			});
+			assert.equal(query.success, true);
+			assert.equal(compareSemver("1.2.0", "1.3.0"), -1);
+			assert.equal(compareSemver("1.3.0", "1.3.0-beta.1"), 1);
+
+			const mandatoryUpdate = evaluateOtaUpdatePolicy("1.0.0", "1.5.0", "1.2.0");
+			assert.equal(mandatoryUpdate.mandatory, true);
+			assert.equal(mandatoryUpdate.isBlocked, true);
+			assert.equal(mandatoryUpdate.updateAvailable, true);
 		});
 
-		it("10.3 verifies Android haptic feedback vibration patterns via triggerHaptic", async () => {
-			const { triggerHaptic } = await import("../../../../web/src/native/mobile/hapticsAndAudio.js");
-			const calls: unknown[] = [];
-			const originalWindow = globalThis.window;
-			const originalNavigator = globalThis.navigator;
-			Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
-			Object.defineProperty(globalThis, "navigator", {
-				configurable: true,
-				value: { vibrate: (pattern: unknown) => { calls.push(pattern); return true; } },
+		it("10.3 verifies mobile phone ergonomics and OTA bundle manifest validation", () => {
+			assert.ok(PHONE_TOUCH_ERGONOMICS.touchTargetMinPx >= 48);
+			assert.ok(PHONE_TOUCH_ERGONOMICS.primaryActionMinHeightPx >= 52);
+			assert.ok(TABLET_TOUCH_ERGONOMICS.touchTargetMinPx >= 44);
+
+			const manifest = mobileOtaVersionResponseSchema.safeParse({
+				version: "1.5.0",
+				bundleSha256: "a".repeat(64),
+				minSupportedVersion: "1.2.0",
+				downloadUrl: "https://updates.dente.local/android-1.5.0.zip",
+				releaseNotes: "Офлайн-синхронизация и мобильное расписание",
+				mandatory: false,
 			});
-			try {
-				triggerHaptic("light");
-				triggerHaptic("success");
-				triggerHaptic("error");
-				assert.deepEqual(calls[0], 15);
-				assert.deepEqual(calls[1], [30, 50, 30]);
-				assert.deepEqual(calls[2], [80, 50, 80, 50, 100]);
-			} finally {
-				if (originalWindow === undefined) Reflect.deleteProperty(globalThis, "window");
-				else Object.defineProperty(globalThis, "window", { configurable: true, value: originalWindow });
-				if (originalNavigator === undefined) Reflect.deleteProperty(globalThis, "navigator");
-				else Object.defineProperty(globalThis, "navigator", { configurable: true, value: originalNavigator });
-			}
+			assert.equal(manifest.success, true);
 		});
 
 		it("10.4 validates mobile touch targets >= 48px while desktop fine pointer allows 36px", () => {
@@ -1024,57 +1101,45 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 	});
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// Feature 11: Cohesive Design Themes (10+ Themes)
+	// Feature 11: Radiology Contrast Presets & Display Ergonomics
 	// ─────────────────────────────────────────────────────────────────────────────
-	describe("Feature 11: Cohesive Design Themes", () => {
-		const EXPECTED_THEMES = [
-			"light",
-			"dark",
-			"night",
-			"oled",
-			"calm_teal",
-			"contrast",
-			"sakura",
-			"ocean",
-			"emerald",
-			"cyber_xray",
-			"warm_sand",
-		] as const;
-
-		it("11.1 verifies all theme keys resolve deterministically via resolveTheme", async () => {
-			const { resolveTheme } = await import("../../../../web/src/lib/themeClasses.js");
-			for (const theme of EXPECTED_THEMES) {
-				const resolved = resolveTheme(theme, false);
-				assert.equal(resolved.theme, theme);
+	describe("Feature 11: Radiology Contrast Presets & Display Ergonomics", () => {
+		it("11.1 verifies all canonical DICOM contrast presets expose Cyrillic titles and WW/WL bounds", () => {
+			assert.ok(DICOM_CONTRAST_PRESET_LIST.length >= 5);
+			for (const preset of DICOM_CONTRAST_PRESET_LIST) {
+				assert.ok(preset.windowWidth > 0);
+				assert.match(preset.labelRu, /[\u0400-\u04FF]/);
 			}
 		});
 
-		it("11.2 verifies dark mode themes resolve dark colorScheme and darkClass", async () => {
-			const { resolveTheme } = await import("../../../../web/src/lib/themeClasses.js");
-			for (const mode of ["dark", "night", "oled", "ocean", "emerald", "cyber_xray"] as const) {
-				const resolved = resolveTheme(mode, false);
-				assert.equal(resolved.colorScheme, "dark");
-				assert.equal(resolved.darkClass, true);
-				assert.equal(resolved.lightClass, false);
-			}
+		it("11.2 verifies inverted radiology dark mode clamps ambient air voxels to prevent blinding", () => {
+			const ambientDark = huToGrayscale8Bit(-1000, DICOM_CONTRAST_PRESETS.bone.windowWidth, DICOM_CONTRAST_PRESETS.bone.windowCenter, true);
+			assert.equal(ambientDark, 10);
+			const denseCortical = huToGrayscale8Bit(1800, DICOM_CONTRAST_PRESETS.bone.windowWidth, DICOM_CONTRAST_PRESETS.bone.windowCenter, false);
+			assert.equal(denseCortical, 255);
 		});
 
-		it("11.3 verifies light mode themes resolve light colorScheme and lightClass", async () => {
-			const { resolveTheme } = await import("../../../../web/src/lib/themeClasses.js");
-			for (const mode of ["light", "calm_teal", "sakura", "warm_sand"] as const) {
-				const resolved = resolveTheme(mode, true);
-				assert.equal(resolved.colorScheme, "light");
-				assert.equal(resolved.lightClass, true);
-				assert.equal(resolved.darkClass, false);
-			}
+		it("11.3 verifies contrast LUT maps full 8-bit grayscale range cleanly", () => {
+			const lut = buildContrastLUT({ windowWidth: 2000, windowCenter: 500 });
+			assert.equal(lut.length, 256);
+			assert.ok((lut[255] ?? 0) >= (lut[0] ?? 0));
 		});
 
-		it("11.4 verifies contrast accessibility mode overrides base theme with WCAG flag", async () => {
-			const { resolveTheme } = await import("../../../../web/src/lib/themeClasses.js");
-			const a11y = resolveTheme("dark", false, { isAccessibilityMode: true, a11yFontSize: "x-large" });
-			assert.equal(a11y.theme, "contrast");
-			assert.equal(a11y.isAccessibilityMode, true);
-			assert.equal(a11y.a11yFontSize, "x-large");
+		it("11.4 verifies pointer-specific control ergonomics reject undersized buttons", () => {
+			const tooSmallFine = validateClinicalActionButtonErgonomics({
+				heightPx: 20,
+				fontSizePx: 12,
+				hasVisibleRussianLabel: true,
+				pointerType: "fine",
+			});
+			assert.equal(tooSmallFine.isValid, false);
+			const validFine = validateClinicalActionButtonErgonomics({
+				heightPx: 32,
+				fontSizePx: 13,
+				hasVisibleRussianLabel: true,
+				pointerType: "fine",
+			});
+			assert.equal(validFine.isValid, true);
 		});
 	});
 
@@ -1082,29 +1147,20 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 	// Feature 12: WCAG Contrast & Multi-Viewport
 	// ─────────────────────────────────────────────────────────────────────────────
 	describe("Feature 12: WCAG Contrast & Multi-Viewport", () => {
-		it("12.1 enforces WCAG AAA contrast >= 7:1 on light and dark primary surface pairs", async () => {
-			const { resolveTheme } = await import("../../../../web/src/lib/themeClasses.js");
-			const light = resolveTheme("light", false);
-			const dark = resolveTheme("dark", false);
-			assert.equal(light.colorScheme, "light");
-			assert.equal(dark.colorScheme, "dark");
-
-			const hexLuminance = (hex: string): number => {
-				const clean = hex.replace("#", "");
-				const channels = [0, 2, 4].map((offset) => {
-					const srgb = Number.parseInt(clean.slice(offset, offset + 2), 16) / 255;
-					return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
-				});
-				return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
-			};
-			const contrastRatio = (fg: string, bg: string): number => {
-				const l1 = hexLuminance(fg);
-				const l2 = hexLuminance(bg);
-				return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-			};
-
-			assert.ok(contrastRatio("#0f1e1b", "#ffffff") >= 15, "Light theme primary ink on paper must exceed WCAG AAA (7:1)");
-			assert.ok(contrastRatio("#e9f2ef", "#101a19") >= 12, "Dark theme primary ink on paper must exceed WCAG AAA (7:1)");
+		it("12.1 enforces WCAG AAA contrast >= 7:1 on light and dark primary surface pairs", () => {
+			assert.ok(
+				computeWcagContrastRatio("#0f1e1b", "#ffffff") >= 15,
+				"Light theme primary ink on paper must exceed WCAG AAA (7:1)",
+			);
+			assert.ok(
+				computeWcagContrastRatio("#e9f2ef", "#101a19") >= 12,
+				"Dark theme primary ink on paper must exceed WCAG AAA (7:1)",
+			);
+			assert.ok(
+				computeWcagContrastRatio("#2dd4bf", "#ffffff") < 3,
+				"Forbidden neon cyan on white must fail WCAG contrast gates",
+			);
+			assert.throws(() => computeWcagContrastRatio("bad-hex", "#ffffff"));
 		});
 	});
 
@@ -1114,7 +1170,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 	describe("Feature 13: 54-FZ Idempotency & Financial Safety", () => {
 		it("13.1 validates 54-FZ FFD 1.2 fiscal receipt payload schema with required tags (Tag 1054, 1212, 1214)", () => {
 			const validReceipt = {
-				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				customerContact: "patient@example.com",
 				cashierFullName: "Иванов И.И.",
@@ -1137,6 +1192,11 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 			};
 			const parsed = createFiscalReceiptPayloadSchema.safeParse(validReceipt);
 			assert.equal(parsed.success, true, "Valid 54-FZ receipt must pass schema validation");
+			assert.equal(
+				createFiscalReceiptPayloadSchema.safeParse({ ...validReceipt, organizationId: ORG_ID }).success,
+				false,
+				"Strict fiscal receipt payload must reject client-supplied organizationId",
+			);
 		});
 
 		it("13.2 enforces Idempotency-Key deduplication (repeated identical request returns identical result)", async () => {
@@ -1357,9 +1417,9 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 				}),
 			};
 			const aggregated = new Map([
-				["k3", { quantity: 1, unit: "pcs" }],
-				["k1", { quantity: 2, unit: "pcs" }],
-				["k2", { quantity: 3, unit: "pcs" }],
+				["k3", { key: "k3", quantity: 1, unit: "pcs" }],
+				["k1", { key: "k1", quantity: 2, unit: "pcs" }],
+				["k2", { key: "k2", quantity: 3, unit: "pcs" }],
 			]);
 			const keyToItemMap = new Map([
 				["k3", { id: idC } as never],

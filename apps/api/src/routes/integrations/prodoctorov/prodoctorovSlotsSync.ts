@@ -273,12 +273,10 @@ export async function generatePricelistXml(
 		if (!targetCategory) continue;
 
 		const kopecksFromDb =
-			item.priceKopecks > 0n
-				? item.priceKopecks
-				: item.basePriceKopecks > 0n
-					? item.basePriceKopecks
-					: BigInt(rublesToKopecks(Number(item.priceRub ?? item.basePriceRub ?? 0)));
-		if (kopecksFromDb <= 0n) continue;
+			Number(item.priceKopecks ?? 0) > 0
+				? Number(item.priceKopecks)
+				: Number(item.basePriceKopecks ?? 0);
+		if (kopecksFromDb <= 0) continue;
 
 		const formattedPrice = formatKopecksToRubles(kopecksFromDb);
 

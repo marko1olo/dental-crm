@@ -80,9 +80,10 @@ export async function registerSberbankPayRoute(
 				typeof request.headers.origin === "string" ? request.headers.origin : undefined,
 			);
 			if (!returnUrl) {
+				request.log.error("Sberbank payment returnUrl (APP_URL / Origin) is not configured");
 				return reply.status(500).send({
 					error: "ReturnUrlNotConfigured",
-					message: "Не настроен безопасный URL возврата (APP_URL / Origin) для платёжной формы.",
+					message: "Не настроен безопасный адрес возврата для платёжной формы.",
 				});
 			}
 
@@ -219,7 +220,7 @@ export async function registerSberbankPayRoute(
 							documentId: documentId || null,
 							invoiceId: invoiceId || null,
 							orderId: sberbankOrderId,
-							amountKopecks: BigInt(amountKopecks),
+							amountKopecks,
 							status: "pending",
 						})
 						.onConflictDoNothing({

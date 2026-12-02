@@ -98,10 +98,9 @@ export const handleCreateInventoryItem = async (
 				unit: unitStr,
 				criticalThreshold: critThresholdStr,
 				minQty: critThresholdStr,
-				unitCostRub: unitCostStr,
 				pricePerUnit: unitCostStr,
-				unitCostKopecks: BigInt(effectiveCostKopecks),
-				pricePerUnitKopecks: BigInt(effectiveCostKopecks),
+				unitCostKopecks: effectiveCostKopecks,
+				pricePerUnitKopecks: effectiveCostKopecks,
 				stockQuantity: stockQtyStr,
 				currentQty: stockQtyStr,
 				packageMultiplier: multStr,
@@ -126,7 +125,7 @@ export const handleCreateInventoryItem = async (
 	const computedKopecks = Number(
 		resolveCostKopecks(
 			created.unitCostKopecks,
-			created.unitCostRub,
+			undefined,
 			created.pricePerUnitKopecks,
 			created.pricePerUnit,
 		),
@@ -226,10 +225,9 @@ export const handleUpdateInventoryItem = async (
 			minQty: critStr,
 			...(hasCostInput
 				? {
-						unitCostRub: costStr,
 						pricePerUnit: costStr,
-						unitCostKopecks: BigInt(effectiveCostKopecks),
-						pricePerUnitKopecks: BigInt(effectiveCostKopecks),
+						unitCostKopecks: effectiveCostKopecks,
+						pricePerUnitKopecks: effectiveCostKopecks,
 					}
 				: {}),
 			sku: sku?.trim() || null,
@@ -284,7 +282,7 @@ export const handleUpdateInventoryItem = async (
 	const computedKopecks = Number(
 		resolveCostKopecks(
 			updated.unitCostKopecks,
-			updated.unitCostRub,
+			undefined,
 			updated.pricePerUnitKopecks,
 			updated.pricePerUnit,
 		),
@@ -343,31 +341,27 @@ export const handlePatchInventoryItem = async (
 	if (data.purchasePriceKopecks !== undefined) {
 		const kop = Math.max(0, Math.round(data.purchasePriceKopecks));
 		const cost = String(kopecksToRubles(kop));
-		patchData.unitCostRub = cost;
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = BigInt(kop);
-		patchData.pricePerUnitKopecks = BigInt(kop);
+		patchData.unitCostKopecks = kop;
+		patchData.pricePerUnitKopecks = kop;
 	} else if (data.unitPriceKopecks !== undefined) {
 		const kop = Math.max(0, Math.round(data.unitPriceKopecks));
 		const cost = String(kopecksToRubles(kop));
-		patchData.unitCostRub = cost;
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = BigInt(kop);
-		patchData.pricePerUnitKopecks = BigInt(kop);
+		patchData.unitCostKopecks = kop;
+		patchData.pricePerUnitKopecks = kop;
 	} else if (data.purchasePricePerUnit !== undefined) {
 		const kop = Math.max(0, rublesToKopecks(data.purchasePricePerUnit));
 		const cost = String(kopecksToRubles(kop));
-		patchData.unitCostRub = cost;
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = BigInt(kop);
-		patchData.pricePerUnitKopecks = BigInt(kop);
+		patchData.unitCostKopecks = kop;
+		patchData.pricePerUnitKopecks = kop;
 	} else if (data.unitCostRub !== undefined) {
 		const kop = Math.max(0, rublesToKopecks(data.unitCostRub));
 		const cost = String(kopecksToRubles(kop));
-		patchData.unitCostRub = cost;
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = BigInt(kop);
-		patchData.pricePerUnitKopecks = BigInt(kop);
+		patchData.unitCostKopecks = kop;
+		patchData.pricePerUnitKopecks = kop;
 	}
 	if (data.stockQuantity !== undefined) {
 		patchData.stockQuantity = String(data.stockQuantity);
@@ -437,7 +431,7 @@ export const handlePatchInventoryItem = async (
 	const computedKopecks = Number(
 		resolveCostKopecks(
 			updated.unitCostKopecks,
-			updated.unitCostRub,
+			undefined,
 			updated.pricePerUnitKopecks,
 			updated.pricePerUnit,
 		),

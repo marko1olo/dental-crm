@@ -253,15 +253,15 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				code: "E2E-COMPOSITE-1",
 				title: "Пломбирование зуба 16",
-				basePriceRub: 6000,
-				priceRub: 6000,
+				basePriceKopecks: 600000,
+				priceKopecks: 600000,
 			});
 			await db.insert(inventoryItems).values({
 				id: ITEM_ID,
 				organizationId: ORG_ID,
 				name: "Композитный шприц Gradia Direct",
 				stockQuantity: "20",
-				unitCostRub: "500.00",
+				unitCostKopecks: 50000,
 			});
 			await db.insert(procedureMaterialRules).values({
 				organizationId: ORG_ID,
@@ -276,8 +276,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				serviceId: SERVICE_ID,
 				title: "Пломбирование зуба 16",
 				quantity: "1",
-				priceRub: 6000,
-				unitPriceRub: 6000,
+				priceKopecks: 600000,
+				unitPriceKopecks: 600000,
 				status: "approved",
 			});
 		});
@@ -326,7 +326,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				orderId: ORDER_ID,
-				amountKopecks: 600000n, // 6,000.00 RUB
+				amountKopecks: 600000, // 6,000.00 RUB
 				status: "pending",
 			});
 		});
@@ -482,8 +482,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 		);
 		assert.equal(xmlRes.ok, true);
 		if (xmlRes.ok) {
-			assert.match(xmlRes.xml, /СуммаКод1="4000\.00"/);
-			assert.match(xmlRes.xml, /СуммаКод2="6000\.00"/);
+			assert.match(xmlRes.xml, /<СведРасхУсл КодУслуг="1" СумОпл="4000\.00"\/>/);
+			assert.match(xmlRes.xml, /<СведРасхУсл КодУслуг="2" СумОпл="6000\.00"\/>/);
 		}
 	});
 
@@ -626,15 +626,15 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				code: "RECOV-1",
 				title: "Имплантация",
-				basePriceRub: 35000,
-				priceRub: 35000,
+				basePriceKopecks: 3500000,
+				priceKopecks: 3500000,
 			});
 			await tx.insert(inventoryItems).values({
 				id: RECOVERY_ITEM_ID,
 				organizationId: ORG_ID,
 				name: "Дентальный имплантат Straumann",
 				stockQuantity: "0", // Zero stock initially!
-				unitCostRub: "12000.00",
+				unitCostKopecks: 1200000,
 			});
 			await tx.insert(procedureMaterialRules).values({
 				organizationId: ORG_ID,
@@ -649,8 +649,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				serviceId: RECOVERY_SERV_ID,
 				title: "Имплантация",
 				quantity: "1",
-				priceRub: 35000,
-				unitPriceRub: 35000,
+				priceKopecks: 3500000,
+				unitPriceKopecks: 3500000,
 				status: "approved",
 			});
 		});
@@ -681,7 +681,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				.where(eq(inventoryItems.id, RECOVERY_ITEM_ID));
 		});
 
-		// 3. Repeated deduction is idempotent (0 uncompleted items)
+		// 3. Repeated deduction is idempotent (0 uncompleted items, deduplication warning, stock unchanged)
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			const res = await deductMaterialsForVisit(tx, {
 				organizationId: ORG_ID,
@@ -689,7 +689,10 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				userId: DOCTOR_1_ID,
 			});
 			assert.equal(res.completedTreatmentItems, 0);
-			assert.equal(res.deductions.length, 0);
+			assert.ok(
+				(res.warnings ?? []).some((w) => w.message.includes("Повторное списание предотвращено")),
+				"Expected deduplication warning on repeated visit deduction",
+			);
 		});
 
 		// Verify stock is now 4
@@ -711,7 +714,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				orderId,
-				amountKopecks: 1200000n,
+				amountKopecks: 1200000,
 				status: "pending",
 			});
 		});
@@ -762,16 +765,16 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					organizationId: ORG_ID,
 					code: "BATCH-S1",
 					title: "Анестезия инфильтрационная",
-					basePriceRub: 800,
-					priceRub: 800,
+					basePriceKopecks: 80000,
+					priceKopecks: 80000,
 				},
 				{
 					id: SERV_2,
 					organizationId: ORG_ID,
 					code: "BATCH-S2",
 					title: "Пломбирование",
-					basePriceRub: 4000,
-					priceRub: 4000,
+					basePriceKopecks: 400000,
+					priceKopecks: 400000,
 				},
 			]);
 			await tx.insert(inventoryItems).values([
@@ -780,14 +783,14 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					organizationId: ORG_ID,
 					name: "Карпула Ультракаин",
 					stockQuantity: "50",
-					unitCostRub: "150.00",
+					unitCostKopecks: 15000,
 				},
 				{
 					id: MAT_2,
 					organizationId: ORG_ID,
 					name: "Капсула Filtek",
 					stockQuantity: "30",
-					unitCostRub: "350.00",
+					unitCostKopecks: 35000,
 				},
 			]);
 			await tx.insert(procedureMaterialRules).values([
@@ -812,8 +815,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					serviceId: SERV_1,
 					title: "Анестезия инфильтрационная",
 					quantity: "1",
-					priceRub: 800,
-					unitPriceRub: 800,
+					priceKopecks: 80000,
+					unitPriceKopecks: 80000,
 					status: "approved",
 				},
 				{
@@ -823,8 +826,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					serviceId: SERV_2,
 					title: "Пломбирование",
 					quantity: "1",
-					priceRub: 4000,
-					unitPriceRub: 4000,
+					priceKopecks: 400000,
+					unitPriceKopecks: 400000,
 					status: "approved",
 				},
 			]);
@@ -860,7 +863,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					patientName: "Пациент ЗТЛ",
 					medicalCardNumber: "МК-38",
 					serviceNameRu: "Коронка из диоксида циркония",
-					category: "prosthetics",
+					category: "orthopedics",
 					grossRevenueKop: 5_000_000,
 					labCostKop: 1_000_000,
 					materialCostKop: 200_000,
@@ -992,8 +995,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 		);
 		assert.equal(res.ok, true);
 		if (res.ok) {
-			assert.match(res.xml, /СуммаКод1="30000\.50"/);
-			assert.match(res.xml, /СуммаКод2="95000\.00"/);
+			assert.match(res.xml, /<СведРасхУсл КодУслуг="1" СумОпл="30000\.50"\/>/);
+			assert.match(res.xml, /<СведРасхУсл КодУслуг="2" СумОпл="95000\.00"\/>/);
 		}
 	});
 });

@@ -124,8 +124,8 @@ describe("Family Deposit Atomic Deduction & History Route Integrity", () => {
 				organizationId: ORG_ID,
 				code: "A16.07.001",
 				title: "Экстренное удаление стенки зуба",
-				priceRub: 3500,
-				basePriceRub: 3500,
+				priceKopecks: 350000,
+				basePriceKopecks: 350000,
 				isActive: true,
 			});
 		});
@@ -337,5 +337,40 @@ describe("Family Deposit Atomic Deduction & History Route Integrity", () => {
 		assert.equal(cert.payerFullName, "Иванов Иван Иванович");
 		assert.ok(cert.xmlPayload.includes("КНД=\"1184043\"") || cert.xmlPayload.includes("КНД=\"1151156\""));
 		assert.ok(cert.estimated13PercentRefundRub > 0);
+	});
+
+	it("GET /api/finance/family/patient/:patientId returns 200 data:null for solo patient without family group and 404 for unknown patient", async () => {
+		const soloPatientId = fixtureUuid(NAMESPACE, 77);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(patients).values({
+				id: soloPatientId,
+				organizationId: ORG_ID,
+				fullName: "Соловьев Павел Олегович",
+				phone: "+79005556677",
+				familyGroupId: null,
+			});
+		});
+
+		const soloRes = await app.inject({
+			method: "GET",
+			url: `/api/finance/family/patient/${soloPatientId}`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+			},
+		});
+		assert.equal(soloRes.statusCode, 200);
+		assert.deepEqual(soloRes.json(), { success: true, data: null });
+
+		const missingRes = await app.inject({
+			method: "GET",
+			url: `/api/finance/family/patient/${fixtureUuid(NAMESPACE, 999)}`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+			},
+		});
+		assert.equal(missingRes.statusCode, 404);
+		assert.equal(missingRes.json().error, "Patient not found");
 	});
 });

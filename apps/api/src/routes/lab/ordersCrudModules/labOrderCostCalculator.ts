@@ -51,9 +51,6 @@ export async function fetchLabPriceFromDb(
 				basePriceKopecks: serviceCatalogItems.basePriceKopecks,
 				materialsCostKopecks: serviceCatalogItems.materialsCostKopecks,
 				labCostKopecks: serviceCatalogItems.labCostKopecks,
-				basePriceRub: serviceCatalogItems.basePriceRub,
-				materialsCostRub: serviceCatalogItems.materialsCostRub,
-				labCostRub: serviceCatalogItems.labCostRub,
 			})
 			.from(serviceCatalogItems)
 			.where(
@@ -74,18 +71,9 @@ export async function fetchLabPriceFromDb(
 			const labCostKopecks = Number(matched.labCostKopecks ?? 0);
 			const materialsCostKopecks = Number(matched.materialsCostKopecks ?? 0);
 
-			const basePrice =
-				basePriceKopecks > 0
-					? kopecksToRubles(basePriceKopecks)
-					: Number(matched.basePriceRub) || 0;
-			const labCost =
-				labCostKopecks > 0
-					? kopecksToRubles(labCostKopecks)
-					: Number(matched.labCostRub) || 0;
-			const materialsCost =
-				materialsCostKopecks > 0
-					? kopecksToRubles(materialsCostKopecks)
-					: Number(matched.materialsCostRub) || 0;
+			const basePrice = kopecksToRubles(basePriceKopecks);
+			const labCost = kopecksToRubles(labCostKopecks);
+			const materialsCost = kopecksToRubles(materialsCostKopecks);
 			const resolvedCost =
 				labCost > 0
 					? labCost

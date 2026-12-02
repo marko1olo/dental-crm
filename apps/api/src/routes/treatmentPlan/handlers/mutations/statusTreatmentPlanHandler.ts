@@ -1,7 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { isValidUuid } from "@dental/shared";
+import { isValidUuid, kopecksToRubles } from "@dental/shared";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
 	auditEvents,
@@ -122,10 +122,10 @@ export async function handleApproveTreatmentPlan(
 				patientId: planToLock.patientId,
 				planId: id,
 				planName: updated.name || "Комплексный план лечения",
-				planTotalPriceRub: updated.totalPriceRub || updated.totalPrice,
+				planTotalPriceRub: kopecksToRubles(Number(updated.totalPriceKopecks ?? 0)),
 				discountMode: updated.discountMode,
 				planDiscountPercent: updated.planDiscountPercent ? Number(updated.planDiscountPercent) : 0,
-				planDiscountRub: updated.planDiscountRub ? Number(updated.planDiscountRub) : 0,
+				planDiscountRub: kopecksToRubles(Number(updated.planDiscountKopecks ?? 0)),
 				planDiscountKopecks: updated.planDiscountKopecks != null ? BigInt(updated.planDiscountKopecks) : null,
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : null,
 			});
@@ -136,7 +136,7 @@ export async function handleApproveTreatmentPlan(
 				entityType: "treatment_plan",
 				entityId: id,
 				action: "TREATMENT_PLAN_APPROVED",
-				reason: `План лечения «${updated.name}» утвержден (сумма: ${updated.totalPriceRub || updated.totalPrice} ₽)`,
+				reason: `План лечения «${updated.name}» утвержден (сумма: ${kopecksToRubles(Number(updated.totalPriceKopecks ?? 0))} ₽)`,
 			});
 		}
 
@@ -283,10 +283,10 @@ export async function handleUpdateTreatmentPlanStatus(
 				patientId: planToLock.patientId,
 				planId: id,
 				planName: updated.name || "Комплексный план лечения",
-				planTotalPriceRub: updated.totalPriceRub || updated.totalPrice,
+				planTotalPriceRub: kopecksToRubles(Number(updated.totalPriceKopecks ?? 0)),
 				discountMode: updated.discountMode,
 				planDiscountPercent: updated.planDiscountPercent ? Number(updated.planDiscountPercent) : 0,
-				planDiscountRub: updated.planDiscountRub ? Number(updated.planDiscountRub) : 0,
+				planDiscountRub: kopecksToRubles(Number(updated.planDiscountKopecks ?? 0)),
 				planDiscountKopecks: updated.planDiscountKopecks != null ? BigInt(updated.planDiscountKopecks) : null,
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : null,
 			});

@@ -20,7 +20,7 @@ import {
 } from "../handlers/mutations/statusTreatmentPlanHandler.js";
 import { handleOtpRequest, verifyOtpCode } from "./pepOtpService.js";
 import { activeOtpCache, signTreatmentPlanPepSchema } from "./pepTypes.js";
-import { isValidUuid } from "@dental/shared";
+import { isValidUuid, kopecksToRubles } from "@dental/shared";
 
 export async function handleSignTreatmentPlanPep(
 	request: FastifyRequest<{ Params: { id: string } }>,
@@ -147,7 +147,7 @@ export async function handleSignTreatmentPlanPep(
 			discountMode: planToLock.discountMode ?? "plan_fixed",
 			totalPriceKopecks: planToLock.totalPriceKopecks ? String(planToLock.totalPriceKopecks) : null,
 			planDiscountKopecks: planToLock.planDiscountKopecks ? String(planToLock.planDiscountKopecks) : null,
-			totalPriceRub: planToLock.totalPriceRub || planToLock.totalPrice,
+			totalPriceRub: kopecksToRubles(Number(planToLock.totalPriceKopecks ?? 0)),
 			signerName: patientFullName,
 			signerPhone: targetPhone,
 			stages: loadedStages
@@ -224,14 +224,12 @@ export async function handleSignTreatmentPlanPep(
 				patientId: planToLock.patientId,
 				planId,
 				planName: updated.name || planToLock.name || "Комплексный план лечения",
-				planTotalPriceRub: updated.totalPriceRub || updated.totalPrice || planToLock.totalPriceRub || planToLock.totalPrice,
+				planTotalPriceRub: kopecksToRubles(Number(updated.totalPriceKopecks ?? planToLock.totalPriceKopecks ?? 0)),
 				discountMode: updated.discountMode || planToLock.discountMode,
 				planDiscountPercent: updated.planDiscountPercent
 					? Number(updated.planDiscountPercent)
 					: (planToLock.planDiscountPercent ? Number(planToLock.planDiscountPercent) : 0),
-				planDiscountRub: updated.planDiscountRub
-					? Number(updated.planDiscountRub)
-					: (planToLock.planDiscountRub ? Number(planToLock.planDiscountRub) : 0),
+				planDiscountRub: kopecksToRubles(Number(updated.planDiscountKopecks ?? planToLock.planDiscountKopecks ?? 0)),
 				planDiscountKopecks: updated.planDiscountKopecks != null ? BigInt(updated.planDiscountKopecks) : (planToLock.planDiscountKopecks != null ? BigInt(planToLock.planDiscountKopecks) : null),
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : (planToLock.totalPriceKopecks != null ? BigInt(planToLock.totalPriceKopecks) : null),
 			});

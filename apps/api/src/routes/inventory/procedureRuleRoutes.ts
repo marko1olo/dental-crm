@@ -35,19 +35,15 @@ const optionalServiceQuerySchema = z
 	.strict();
 
 function resolveRuleUnitCost(row: {
-	unitCostKopecks: bigint | null;
-	pricePerUnitKopecks: bigint | null;
-	unitCostRub: string | null;
+	unitCostKopecks: number | bigint | null;
+	pricePerUnitKopecks: number | bigint | null;
 }): { unitCostKopecks: number; unitCostRub: string } {
-	const legacyRub = Number(row.unitCostRub ?? 0);
 	const resolvedKop =
-		row.unitCostKopecks !== null &&
-		(Number(row.unitCostKopecks) !== 0 || !Number.isFinite(legacyRub) || legacyRub === 0)
+		row.unitCostKopecks !== null && Number(row.unitCostKopecks) !== 0
 			? Number(row.unitCostKopecks)
-			: row.pricePerUnitKopecks !== null &&
-				  (Number(row.pricePerUnitKopecks) !== 0 || !Number.isFinite(legacyRub) || legacyRub === 0)
+			: row.pricePerUnitKopecks !== null
 				? Number(row.pricePerUnitKopecks)
-				: rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0);
+				: 0;
 	return {
 		unitCostKopecks: resolvedKop,
 		unitCostRub: kopecksToNumericString(toExactKopecks(resolvedKop)),
@@ -204,7 +200,6 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 					stockQuantity: inventoryItems.stockQuantity,
 					unitCostKopecks: inventoryItems.unitCostKopecks,
 					pricePerUnitKopecks: inventoryItems.pricePerUnitKopecks,
-					unitCostRub: inventoryItems.unitCostRub,
 					criticalThreshold: inventoryItems.criticalThreshold,
 					quantityToDeduct: procedureMaterialRules.quantityToDeduct,
 					requiredQty: procedureMaterialRules.requiredQty,
@@ -227,7 +222,6 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 				...resolveRuleUnitCost({
 					unitCostKopecks: rule.unitCostKopecks,
 					pricePerUnitKopecks,
-					unitCostRub: rule.unitCostRub,
 				}),
 			}));
 		},
@@ -302,7 +296,6 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 					unit: inventoryItems.unit,
 					unitCostKopecks: inventoryItems.unitCostKopecks,
 					pricePerUnitKopecks: inventoryItems.pricePerUnitKopecks,
-					unitCostRub: inventoryItems.unitCostRub,
 					stockQuantity: inventoryItems.stockQuantity,
 				})
 				.from(procedureMaterialRules)
@@ -323,7 +316,6 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 				...resolveRuleUnitCost({
 					unitCostKopecks: rule.unitCostKopecks,
 					pricePerUnitKopecks,
-					unitCostRub: rule.unitCostRub,
 				}),
 			}));
 		},

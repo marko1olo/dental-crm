@@ -52,7 +52,6 @@ export interface UpsertServiceBomInput {
 function resolveInventoryUnitCostKopecks(inv: {
 	pricePerUnit?: string | number | null | undefined;
 	pricePerUnitKopecks?: bigint | number | null | undefined;
-	unitCostRub?: string | number | null | undefined;
 	unitCostKopecks?: bigint | number | null | undefined;
 }): number {
 	const priceKopecks = Number(inv.pricePerUnitKopecks ?? 0);
@@ -63,7 +62,7 @@ function resolveInventoryUnitCostKopecks(inv: {
 	if (Number.isFinite(unitKopecks) && unitKopecks > 0) {
 		return unitKopecks;
 	}
-	const fallbackRub = Number(inv.pricePerUnit ?? inv.unitCostRub ?? 0);
+	const fallbackRub = Number(inv.pricePerUnit ?? 0);
 	return rublesToKopecks(Number.isFinite(fallbackRub) ? fallbackRub : 0);
 }
 
@@ -104,7 +103,6 @@ export async function getServiceBomFromDb(
 					itemName: schema.inventoryItems.name,
 					pricePerUnit: schema.inventoryItems.pricePerUnit,
 					pricePerUnitKopecks: schema.inventoryItems.pricePerUnitKopecks,
-					unitCostRub: schema.inventoryItems.unitCostRub,
 					unitCostKopecks: schema.inventoryItems.unitCostKopecks,
 				})
 				.from(schema.procedureTechCardItems)
@@ -291,7 +289,6 @@ export async function upsertServiceBomInDb(
 				.select({
 					pricePerUnit: schema.inventoryItems.pricePerUnit,
 					pricePerUnitKopecks: schema.inventoryItems.pricePerUnitKopecks,
-					unitCostRub: schema.inventoryItems.unitCostRub,
 					unitCostKopecks: schema.inventoryItems.unitCostKopecks,
 					name: schema.inventoryItems.name,
 				})
@@ -320,13 +317,10 @@ export async function upsertServiceBomInDb(
 			});
 		}
 
-		const calculatedMaterialsCost = kopecksToRubles(totalCostKopecks);
-		const calculatedMaterialsCostKopecks = BigInt(totalCostKopecks);
 		await tx
 			.update(schema.serviceCatalogItems)
 			.set({
-				materialsCostRub: calculatedMaterialsCost,
-				materialsCostKopecks: calculatedMaterialsCostKopecks,
+				materialsCostKopecks: totalCostKopecks,
 			})
 			.where(
 				and(
@@ -342,7 +336,7 @@ export async function upsertServiceBomInDb(
 			status: techCard.status,
 			description: techCard.description,
 			items: insertedItems,
-			totalMaterialsCostRub: calculatedMaterialsCost,
+			totalMaterialsCostRub: kopecksToRubles(totalCostKopecks),
 		};
 	});
 }

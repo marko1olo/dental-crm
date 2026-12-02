@@ -18,7 +18,7 @@ import {
  */
 export const PAID_PAYMENTS_ONLY = eq(payments.status, "paid");
 
-const PAYMENT_KOPECKS_SQL = sql<string>`case when ${payments.amountKopecks} is not null and ${payments.amountKopecks} <> 0 then ${payments.amountKopecks}::bigint else round(coalesce(${payments.amountRub}, 0)::numeric * 100)::bigint end`;
+const PAYMENT_KOPECKS_SQL = sql<string>`coalesce(${payments.amountKopecks}, 0)::bigint`;
 
 /**
  * Корзина выручки: месяц по часам клиники и сумма ОПЛАЧЕННЫХ платежей за него.

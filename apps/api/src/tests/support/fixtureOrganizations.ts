@@ -428,6 +428,9 @@ async function purgeOneFixtureOrganization(
 	appendOnly: readonly string[],
 ): Promise<FixturePurgeReport> {
 	return withTenantCtx(organizationId, async (tx) => {
+		if (organizationId.startsWith("dce70000-")) {
+			await tx.execute(sql`SELECT set_config('app.allow_fixture_cash_ops_purge', 'on', true)`);
+		}
 		const tablesTouched: string[] = [];
 		let rowsRemoved = 0;
 		let remaining = [...deletable];

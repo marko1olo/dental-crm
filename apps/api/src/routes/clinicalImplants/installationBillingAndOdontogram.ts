@@ -19,27 +19,15 @@ import {
 type InstallationInput = ResolvedImplantInstallationInput;
 
 function resolveCatalogPriceKopecks(item: {
-	priceKopecks?: bigint | null;
-	priceRub?: string | number | null;
+	priceKopecks?: bigint | number | null;
 }): bigint {
-	const legacyRub = Number(item.priceRub ?? 0);
-	const legacyKopecks = BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
-	if (typeof item.priceKopecks === "bigint" && (item.priceKopecks > 0n || legacyKopecks === 0n)) {
-		return item.priceKopecks;
-	}
-	return legacyKopecks;
+	return BigInt(item.priceKopecks ?? 0);
 }
 
 function resolveInvoiceTotalKopecks(invoice: {
-	totalPriceKopecks?: bigint | null;
-	totalAmountRub?: string | number | null;
-	totalRub?: string | number | null;
+	totalPriceKopecks?: bigint | number | null;
 }): bigint {
-	const legacyKopecks = BigInt(parseKopecks(invoice.totalAmountRub ?? invoice.totalRub ?? 0));
-	if (typeof invoice.totalPriceKopecks === "bigint" && (invoice.totalPriceKopecks > 0n || legacyKopecks === 0n)) {
-		return invoice.totalPriceKopecks;
-	}
-	return legacyKopecks;
+	return BigInt(invoice.totalPriceKopecks ?? 0);
 }
 
 export async function linkBillingAndOdontogram(
@@ -138,13 +126,10 @@ export async function linkBillingAndOdontogram(
 			linkedInvoiceId = existingInvoice.id;
 			const currentTotalKopecks = resolveInvoiceTotalKopecks(existingInvoice);
 			const newTotalKopecks = currentTotalKopecks + operationPriceKopecks;
-			const updatedTotalRub = kopecksToRubles(newTotalKopecks);
 			await tx
 				.update(patientInvoices)
 				.set({
-					totalAmountRub: updatedTotalRub,
-					totalRub: String(updatedTotalRub),
-					totalPriceKopecks: newTotalKopecks,
+					totalPriceKopecks: Number(newTotalKopecks),
 				})
 				.where(
 					and(
@@ -174,13 +159,10 @@ export async function linkBillingAndOdontogram(
 			linkedInvoiceId = existing.id;
 			const currentTotalKopecks = resolveInvoiceTotalKopecks(existing);
 			const newTotalKopecks = currentTotalKopecks + operationPriceKopecks;
-			const updatedTotalRub = kopecksToRubles(newTotalKopecks);
 			await tx
 				.update(patientInvoices)
 				.set({
-					totalAmountRub: updatedTotalRub,
-					totalRub: String(updatedTotalRub),
-					totalPriceKopecks: newTotalKopecks,
+					totalPriceKopecks: Number(newTotalKopecks),
 				})
 				.where(
 					and(
@@ -192,16 +174,13 @@ export async function linkBillingAndOdontogram(
 	}
 
 	if (!linkedInvoiceId) {
-		const invoiceTotalRub = kopecksToRubles(operationPriceKopecks);
 		const [newInvoice] = await tx
 			.insert(patientInvoices)
 			.values({
 				organizationId: orgId,
 				patientId: input.patientId,
 				visitId: input.visitId ?? null,
-				totalAmountRub: invoiceTotalRub,
-				totalRub: String(invoiceTotalRub),
-				totalPriceKopecks: operationPriceKopecks,
+				totalPriceKopecks: Number(operationPriceKopecks),
 				status: "issued",
 				issuedAt: new Date(),
 			})
@@ -234,10 +213,8 @@ export async function linkBillingAndOdontogram(
 		invoiceId: linkedInvoiceId,
 		toothCode: String(input.toothNumberFdi),
 		title: `Внутрикостная дентальная имплантация системы ${input.implantBrand} (Зуб FDI #${input.toothNumberFdi})`,
-		priceRub: kopecksToRubles(operationPriceKopecks),
-		unitPriceRub: kopecksToRubles(operationPriceKopecks),
-		priceKopecks: operationPriceKopecks,
-		unitPriceKopecks: operationPriceKopecks,
+		priceKopecks: Number(operationPriceKopecks),
+		unitPriceKopecks: Number(operationPriceKopecks),
 		quantity: "1",
 		status: "completed",
 		notes: `Установлен имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм. Торк: ${input.finalInsertionTorqueNcm} Н·см.${isqMean !== null ? ` ISQ: ${Math.round(isqMean)}.` : ""}`,

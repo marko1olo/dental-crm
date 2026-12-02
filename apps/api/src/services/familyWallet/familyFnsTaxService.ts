@@ -235,14 +235,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 
 		const mappedItems: TaxDeductionPaymentItem[] = [];
 		for (const p of memberRawPayments) {
-			const rawAmountKopecks = "amountKopecks" in p ? (p as { amountKopecks?: unknown }).amountKopecks : undefined;
-			const hasExplicitKopecks =
-				rawAmountKopecks !== null &&
-				rawAmountKopecks !== undefined &&
-				BigInt(rawAmountKopecks as bigint | number) !== 0n;
-			const amountKopecks = hasExplicitKopecks
-				? BigInt(rawAmountKopecks as bigint | number)
-				: BigInt(rublesToKopecks(Number(p.amountRub || 0)));
+			const amountKopecks = BigInt(Number(p.amountKopecks ?? 0));
 			const rawAmtKop = Number(amountKopecks);
 			// In-place voided/refunded card/SBP payments store status="refunded" with positive amountKopecks
 			// and no separate negative row; skip them so they neither count as taxable nor offset unrelated paid receipts.

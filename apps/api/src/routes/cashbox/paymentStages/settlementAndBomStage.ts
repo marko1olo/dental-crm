@@ -82,9 +82,7 @@ export async function processSettlementAndBomStage(
 				priceKopecks: treatmentItems.priceKopecks,
 				unitPriceKopecks: treatmentItems.unitPriceKopecks,
 				discountKopecks: treatmentItems.discountKopecks,
-				unitPriceRub: treatmentItems.unitPriceRub,
 				quantity: treatmentItems.quantity,
-				discountRub: treatmentItems.discountRub,
 			})
 			.from(treatmentItems)
 			.where(
@@ -100,28 +98,23 @@ export async function processSettlementAndBomStage(
 		if (activeTreatmentItems.length > 0) {
 			const chargedVisitKopecks = sumKopecks(
 				activeTreatmentItems.map((item) => {
-					if (item.priceKopecks !== null && item.priceKopecks !== undefined && item.priceKopecks > 0n) {
+					if (item.priceKopecks !== null && item.priceKopecks !== undefined && Number(item.priceKopecks) > 0) {
 						return Number(item.priceKopecks);
 					}
-					if (item.unitPriceKopecks !== null && item.unitPriceKopecks !== undefined && item.unitPriceKopecks > 0n) {
+					if (item.unitPriceKopecks !== null && item.unitPriceKopecks !== undefined && Number(item.unitPriceKopecks) > 0) {
 						const qty = Math.max(0, Number(item.quantity || 1));
 						const discKop = item.discountKopecks !== null && item.discountKopecks !== undefined
 							? Number(item.discountKopecks)
 							: 0;
 						return Math.max(0, Math.round(Number(item.unitPriceKopecks) * qty) - discKop);
 					}
-					return chargeLineKopecks({
-						unitPriceRub: item.unitPriceRub,
-						quantity: item.quantity,
-						discountRub: item.discountRub,
-					});
+					return 0;
 				}),
 			);
 
 			const existingVisitPayments = await tx
 				.select({
 					amountKopecks: payments.amountKopecks,
-					amountRub: payments.amountRub,
 				})
 				.from(payments)
 				.where(
@@ -138,9 +131,7 @@ export async function processSettlementAndBomStage(
 				);
 
 			const priorPaidKopecks = sumKopecks(
-				existingVisitPayments.map((p) =>
-					p.amountKopecks !== 0n ? Number(p.amountKopecks) : parseKopecks(p.amountRub ?? 0),
-				),
+				existingVisitPayments.map((p) => Number(p.amountKopecks ?? 0)),
 			);
 
 			const remainingVisitKopecks = Math.max(
@@ -164,7 +155,7 @@ export async function processSettlementAndBomStage(
 						organizationId: orgId,
 						patientId: resolvedPatientId,
 						patientName: patientName || "Пациент",
-						depositAmountKopecks: BigInt(overpaymentKopecks),
+						depositAmountKopecks: overpaymentKopecks,
 						taggedTargetType: "patient_deposit",
 						taggedTargetName: `Авансовый депозит по приему ${effectiveVisitId}`,
 						allocationStatus: "unallocated",

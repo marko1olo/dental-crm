@@ -115,10 +115,8 @@ export class MdlpOutboxService {
 					expirationDate: row.expirationDate,
 					costRub:
 						row.costKopecks != null
-							? kopecksToRubles(row.costKopecks)
-							: row.costRub
-								? Number(row.costRub)
-								: null,
+							? kopecksToRubles(Number(row.costKopecks))
+							: null,
 					tradeName: row.tradeName,
 					inn: row.inn,
 				});
@@ -185,10 +183,8 @@ export class MdlpOutboxService {
 						expirationDate: q.expirationDate,
 						costRub:
 							q.costKopecks != null
-								? kopecksToRubles(q.costKopecks)
-								: q.costRub
-									? Number(q.costRub)
-									: null,
+								? kopecksToRubles(Number(q.costKopecks))
+								: null,
 						tradeName: q.tradeName,
 						inn: q.inn,
 					});

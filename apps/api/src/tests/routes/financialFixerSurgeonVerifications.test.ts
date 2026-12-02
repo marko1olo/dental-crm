@@ -95,7 +95,6 @@ describe("Fixer Surgeon Financial & Cashbox Architectural Verifications", () => 
 					type: "main",
 					isMain: true,
 					isCashless: false,
-					balanceRub: 1000,
 					balanceKopecks: 100000,
 				});
 				await tx.insert(cashBoxShifts).values({
@@ -106,8 +105,8 @@ describe("Fixer Surgeon Financial & Cashbox Architectural Verifications", () => 
 					status: "open",
 					openedAt: new Date(),
 					openedByUserId: staffUserId,
-					incomeTotalRub: 0,
-					expenseTotalRub: 0,
+					incomeTotalKopecks: 0,
+					expenseTotalKopecks: 0,
 				});
 			});
 
@@ -139,9 +138,9 @@ describe("Fixer Surgeon Financial & Cashbox Architectural Verifications", () => 
 
 				assert.ok(op, "Cash operation must be created");
 				assert.equal(op.shiftId, shiftId, "shiftId must NOT be null; must link active shift");
-				assert.equal(Number(op.amountRub), 2500, "Amount must match payment");
+				assert.equal(Number(op.amountKopecks), 250000, "Amount must match payment");
 
-				// Проверяем, что incomeTotalRub в cashBoxShifts инкрементирован
+				// Проверяем, что incomeTotalKopecks в cashBoxShifts инкрементирован
 				const [shift] = await tx
 					.select()
 					.from(cashBoxShifts)
@@ -149,7 +148,7 @@ describe("Fixer Surgeon Financial & Cashbox Architectural Verifications", () => 
 					.limit(1);
 
 				assert.ok(shift, "Shift must exist");
-				assert.equal(Number(shift.incomeTotalRub), 2500, "incomeTotalRub must be incremented by 2500 ₽");
+				assert.equal(Number(shift.incomeTotalKopecks), 250000, "incomeTotalKopecks must be incremented by 250000 kopecks");
 			});
 		} finally {
 			await purgeFixtureOrganizations([orgId]);

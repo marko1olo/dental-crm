@@ -32,10 +32,7 @@ export function extractPatients(
 	const paidByPatientKop = new Map<string, number>();
 	for (const payment of paymentRows) {
 		if (payment.status !== "paid") continue;
-		const paidKop =
-			payment.amountKopecks != null && payment.amountKopecks !== 0n
-				? Number(payment.amountKopecks)
-				: parseKopecks(payment.amountRub);
+		const paidKop = Number(payment.amountKopecks ?? 0);
 		paidByPatientKop.set(
 			payment.patientId,
 			(paidByPatientKop.get(payment.patientId) ?? 0) + paidKop,
@@ -45,14 +42,8 @@ export function extractPatients(
 	for (const item of treatmentItemRows) {
 		if (item.status === "cancelled") continue;
 		const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
-		const unitPriceKop =
-			item.unitPriceKopecks != null && item.unitPriceKopecks !== 0n
-				? Number(item.unitPriceKopecks)
-				: parseKopecks(item.unitPriceRub);
-		const discountKop =
-			item.discountKopecks != null && item.discountKopecks !== 0n
-				? Number(item.discountKopecks)
-				: parseKopecks(item.discountRub);
+		const unitPriceKop = Number(item.unitPriceKopecks ?? 0);
+		const discountKop = Number(item.discountKopecks ?? 0);
 		const lineTotalKop = Math.max(0, unitPriceKop * quantity - discountKop);
 		plannedByPatientKop.set(
 			item.patientId,
@@ -108,10 +99,7 @@ export function extractPayments(
 			patientId: payment.patientId,
 			visitId: payment.visitId ?? null,
 			documentId: payment.documentId ?? null,
-			amountRub:
-				payment.amountKopecks != null && payment.amountKopecks !== 0n
-					? kopecksToRubles(Number(payment.amountKopecks))
-					: payment.amountRub,
+			amountRub: kopecksToRubles(Number(payment.amountKopecks ?? 0)),
 			method: payment.method,
 			status: payment.status,
 			paidAt: iso(payment.paidAt),
@@ -158,7 +146,10 @@ export function extractDocuments(
 			title: document.title,
 			status: document.status,
 			issuedAt: iso(document.issuedAt),
-			totalAmountRub: document.totalAmountRub ?? null,
+			totalAmountRub:
+				document.totalAmountKopecks != null
+					? kopecksToRubles(Number(document.totalAmountKopecks))
+					: null,
 			taxYear: document.taxYear ?? null,
 			taxPayerInn: document.taxPayerInn ?? null,
 			taxPaymentSnapshot: parseJsonObject(

@@ -267,7 +267,6 @@ export async function runEmrSaviorScan(options?: {
 								organizationId: payments.organizationId,
 								visitId: payments.visitId,
 								amountKopecks: payments.amountKopecks,
-								amountRub: payments.amountRub,
 								note: payments.note,
 							})
 							.from(payments)
@@ -285,7 +284,6 @@ export async function runEmrSaviorScan(options?: {
 								toothCode: treatmentItems.toothCode,
 								title: treatmentItems.title,
 								priceKopecks: treatmentItems.priceKopecks,
-								priceRub: treatmentItems.priceRub,
 							})
 							.from(treatmentItems)
 							.where(
@@ -305,7 +303,6 @@ export async function runEmrSaviorScan(options?: {
 								organizationId: payments.organizationId,
 								visitId: payments.visitId,
 								amountKopecks: payments.amountKopecks,
-								amountRub: payments.amountRub,
 								note: payments.note,
 							})
 							.from(payments)
@@ -318,7 +315,6 @@ export async function runEmrSaviorScan(options?: {
 								toothCode: treatmentItems.toothCode,
 								title: treatmentItems.title,
 								priceKopecks: treatmentItems.priceKopecks,
-								priceRub: treatmentItems.priceRub,
 							})
 							.from(treatmentItems)
 							.where(inArray(treatmentItems.visitId, visitIds)),
@@ -375,7 +371,7 @@ export async function runEmrSaviorScan(options?: {
 			let totalBilledKopecks = 0;
 
 			for (const p of visitPayments) {
-				const amountKop = resolveRowKopecks(p.amountKopecks, p.amountRub);
+				const amountKop = resolveRowKopecks(p.amountKopecks, null);
 				totalBilledKopecks += amountKop;
 				billedItems.push({
 					code: "A16.07.002",
@@ -385,7 +381,7 @@ export async function runEmrSaviorScan(options?: {
 			}
 
 			for (const item of visitTreatmentItems) {
-				const priceKop = resolveRowKopecks(item.priceKopecks, item.priceRub);
+				const priceKop = resolveRowKopecks(item.priceKopecks, null);
 				totalBilledKopecks += priceKop;
 				billedItems.push({
 					code: "A16.07.002",

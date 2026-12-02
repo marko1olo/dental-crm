@@ -2,7 +2,7 @@
  * recipeForService.ts — Layer 2: Service recipe calculation and consumable links retrieval.
  */
 
-import { calculateRecipeEstimatedCost } from "@dental/shared";
+import { calculateRecipeEstimatedCost, kopecksToRubles } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { serviceCatalogItems } from "../../../db/schema.js";
 import { type DbExecutor, TreatmentConsumablesServiceError } from "../types.js";
@@ -39,7 +39,7 @@ export async function getRecipeForService(
 			code: service.code,
 			title: service.title,
 			category: service.category,
-			priceRub: Number(service.priceRub ?? service.basePriceRub ?? 0),
+			priceRub: kopecksToRubles(Number(service.priceKopecks ?? service.basePriceKopecks ?? 0)),
 		},
 		consumables,
 		totalEstimatedCostRub,

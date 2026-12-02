@@ -272,7 +272,7 @@ async function executeCanonicalApplyDeduction(
 
 		const costKopecks = resolveCostKopecks(
 			inv.unitCostKopecks,
-			inv.unitCostRub,
+			undefined,
 			inv.pricePerUnitKopecks,
 			inv.pricePerUnit,
 		);

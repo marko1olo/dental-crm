@@ -2,12 +2,34 @@
  * installmentHelpers.ts — Pure helpers & locked cashbox lookup for 0% clinic installments.
  */
 
+import { kopecksToRubles } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { rublesToKopecks } from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
-import { cashBoxes } from "../../../db/schema.js";
+import { cashBoxes, installmentContracts, installmentTranches } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
+
+export function serializeInstallmentContractDto(
+	contract: typeof installmentContracts.$inferSelect,
+) {
+	return {
+		...contract,
+		totalAmountRub: kopecksToRubles(Number(contract.totalAmountKopecks ?? 0)),
+		downPaymentRub: kopecksToRubles(Number(contract.downPaymentKopecks ?? 0)),
+		paidAmountRub: kopecksToRubles(Number(contract.paidAmountKopecks ?? 0)),
+		remainingAmountRub: kopecksToRubles(Number(contract.remainingAmountKopecks ?? 0)),
+	};
+}
+
+export function serializeInstallmentTrancheDto(
+	tranche: typeof installmentTranches.$inferSelect,
+) {
+	return {
+		...tranche,
+		amountRub: kopecksToRubles(Number(tranche.amountKopecks ?? 0)),
+		paidAmountRub: kopecksToRubles(Number(tranche.paidAmountKopecks ?? 0)),
+	};
+}
 
 export function parseHeaderIdempotencyKey(request: FastifyRequest): string | undefined {
 	const rawKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
@@ -20,11 +42,8 @@ export function parseHeaderIdempotencyKey(request: FastifyRequest): string | und
 
 export function resolveSafeKopecks(
 	kopecksVal: number | bigint | null | undefined,
-	rubVal: number | string | null | undefined,
 ): number {
-	const kop = kopecksVal != null ? Number(kopecksVal) : 0;
-	const rub = Number(rubVal || 0);
-	return kop !== 0 || rub === 0 ? kop : rublesToKopecks(rub);
+	return kopecksVal != null ? Number(kopecksVal) : 0;
 }
 
 export function resolveCashBoxPaymentMethod(

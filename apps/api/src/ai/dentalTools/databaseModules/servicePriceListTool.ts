@@ -73,7 +73,7 @@ export async function handleSearchServices(args: SearchServicesInput, context: D
 				regulatoryCode: item.order804nCode || item.code,
 				title: item.title,
 				category: item.category,
-				priceRub: item.basePriceRub ?? item.priceRub,
+				priceRub: Number(item.basePriceKopecks ?? item.priceKopecks ?? 0) / 100,
 				priceKopecks: item.priceKopecks != null ? Number(item.priceKopecks) : null,
 				basePriceKopecks: item.basePriceKopecks != null ? Number(item.basePriceKopecks) : null,
 				source: "clinic_pricelist" as const,

@@ -181,7 +181,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 							eq(sberbankTransactions.patientId, auth.patientId),
 							eq(sberbankTransactions.invoiceId, invoiceId),
 							eq(sberbankTransactions.status, "WAITING_FOR_CARD"),
-							eq(sberbankTransactions.amountKopecks, BigInt(amountKopecks)),
+							eq(sberbankTransactions.amountKopecks, amountKopecks),
 						),
 					)
 					.orderBy(desc(sberbankTransactions.createdAt))
@@ -203,7 +203,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 					patientId: auth.patientId,
 					invoiceId: invoiceId || null,
 					orderId: qrId,
-					amountKopecks: BigInt(amountKopecks),
+					amountKopecks,
 					status: "WAITING_FOR_CARD",
 				});
 			}
@@ -352,7 +352,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 						invoiceId: invoiceCheck.invoice.id,
 						visitId: invoiceCheck.invoice.visitId ?? null,
 						orderId,
-						amountKopecks: BigInt(invoiceCheck.amountKopecks),
+						amountKopecks: invoiceCheck.amountKopecks,
 						status: "WAITING_FOR_CARD",
 					})
 					.onConflictDoNothing();
@@ -486,7 +486,6 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 						id: payments.id,
 						documentId: payments.documentId,
 						amountKopecks: payments.amountKopecks,
-						amountRub: payments.amountRub,
 					})
 					.from(payments)
 					.where(and(eq(payments.organizationId, auth.organizationId), eq(payments.clientMutationId, clientMutationId)))
@@ -497,7 +496,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 					if (existingPayment.documentId && existingPayment.documentId !== inv.id) {
 						return reply.code(409).send({ error: "PaymentConflict", message: "Данная транзакция СБП уже учтена по другому счёту." });
 					}
-					const recordedKop = existingPayment.amountKopecks != null ? Number(existingPayment.amountKopecks) : parseKopecks(existingPayment.amountRub ?? 0);
+					const recordedKop = Number(existingPayment.amountKopecks ?? 0);
 					return reply.code(200).send(
 						buildIdempotentSbpReply({
 							paymentId: existingPayment.id,
@@ -525,11 +524,11 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 
 				// 4. Compute existing paid totals and verify exact integer kopeck integrity
 				const existingInvoicePayments = await tx
-					.select({ amountKopecks: payments.amountKopecks, amountRub: payments.amountRub })
+					.select({ amountKopecks: payments.amountKopecks })
 					.from(payments)
 					.where(and(eq(payments.organizationId, auth.organizationId), eq(payments.documentId, inv.id), eq(payments.status, "paid")));
 				const alreadyPaidKop = sumKopecks(
-					existingInvoicePayments.map((row) => (row.amountKopecks != null ? Number(row.amountKopecks) : parseKopecks(row.amountRub ?? 0))),
+					existingInvoicePayments.map((row) => Number(row.amountKopecks ?? 0)),
 				);
 				const remainingInvoiceKop = Math.max(0, invoiceTotalKop - alreadyPaidKop);
 				if (remainingInvoiceKop <= 0) {
@@ -590,8 +589,8 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 						patientId: auth.patientId,
 						visitId: inv.visitId ?? null,
 						documentId: inv.id,
-						amountRub: paidRubNow,
-						amountKopecks: BigInt(paidKopecksNow),
+						invoiceId: inv.id,
+						amountKopecks: paidKopecksNow,
 						method: "online",
 						status: "paid",
 						paidAt: now,

@@ -153,7 +153,8 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 								),
 							);
 
-						const amountRub = kopecksToRubles(lockedTx.amountKopecks);
+						const resolvedInvoiceId =
+							lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId) ? lockedTx.invoiceId : null;
 						let insertedPayment: typeof payments.$inferSelect | undefined;
 						if (!lockedPayment) {
 							const [inserted] = await tx
@@ -162,14 +163,11 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 									organizationId: orgId,
 									patientId: lockedTx.patientId,
 									visitId: lockedTx.visitId ? lockedTx.visitId : null,
-									documentId:
-										lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
-											? lockedTx.invoiceId
-											: lockedTx.documentId || null,
+									documentId: resolvedInvoiceId || lockedTx.documentId || null,
+									invoiceId: resolvedInvoiceId,
 									method: "card",
 									status: "paid",
-									amountRub,
-									amountKopecks: lockedTx.amountKopecks,
+									amountKopecks: Number(lockedTx.amountKopecks),
 									paidAt: new Date(),
 									clientMutationId: `sberbank:${orderId}`,
 									note: `Оплата через Сбербанк Эквайринг (заказ ${orderId})`,
@@ -239,7 +237,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 						return {
 							success: true,
 							status: "paid",
-							amountRub,
+							amountRub: kopecksToRubles(Number(lockedTx.amountKopecks)),
 							message: "Оплата картой была успешно списана банком. Альтернативный прием средств отменен.",
 						};
 					}

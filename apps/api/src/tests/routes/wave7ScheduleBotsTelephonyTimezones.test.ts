@@ -72,7 +72,8 @@ const BOT_RUNTIME: OmnichannelBotRuntime = {
 		successMessages: 0,
 		failedMessages: 0,
 		rateLimitedMessages: 0,
-		lastProcessedAt: null,
+		avgLatencyMs: 0,
+		lastLatencyMs: 0,
 	},
 };
 

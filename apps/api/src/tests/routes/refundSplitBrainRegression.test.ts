@@ -13,7 +13,7 @@ import { strict as assert } from "node:assert";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import { calculateDoctorPeriodPayroll } from "@dental/shared";
-import { db, pool } from "../../db/client.js";
+import { db, endPool } from "../../db/client.js";
 import { withSuperuserBypass } from "../../db/rls.js";
 import {
 	appointments,
@@ -97,7 +97,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 				await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
 			}).catch(() => {});
 		}
-		await pool.end().catch(() => {});
+		await endPool().catch(() => {});
 	});
 
 	async function runFormatScenario(
@@ -151,10 +151,8 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 				visitId,
 				title: "Пломба композитная",
 				quantity: "1",
-				unitPriceRub: 10000,
-				unitPriceKopecks: 1000000n,
-				priceRub: 10000,
-				priceKopecks: 1000000n,
+				unitPriceKopecks: 1000000,
+				priceKopecks: 1000000,
 				status: "completed",
 			});
 			// Payment: 6,000 cash + 4,000 card = 10,000.00 RUB
@@ -162,8 +160,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 				organizationId: ORG_ID,
 				patientId,
 				visitId,
-				amountRub: 6000,
-				amountKopecks: 600000n,
+				amountKopecks: 600000,
 				method: "cash",
 				status: "paid",
 				paidAt: now,
@@ -173,8 +170,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 				organizationId: ORG_ID,
 				patientId,
 				visitId,
-				amountRub: 4000,
-				amountKopecks: 400000n,
+				amountKopecks: 400000,
 				method: "card",
 				status: "paid",
 				paidAt: now,
@@ -187,8 +183,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 					organizationId: ORG_ID,
 					patientId,
 					visitId,
-					amountRub: -2500,
-					amountKopecks: -250000n,
+					amountKopecks: -250000,
 					method: "cash",
 					status: "refunded",
 					paidAt: now,
@@ -201,8 +196,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 					organizationId: ORG_ID,
 					patientId,
 					visitId,
-					amountRub: -2500,
-					amountKopecks: -250000n,
+					amountKopecks: -250000,
 					method: "cash",
 					status: "paid",
 					paidAt: now,
@@ -215,8 +209,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 					organizationId: ORG_ID,
 					patientId,
 					visitId,
-					amountRub: 2500,
-					amountKopecks: 250000n,
+					amountKopecks: 250000,
 					method: "cash",
 					status: "paid",
 					paidAt: now,
@@ -230,8 +223,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 					organizationId: ORG_ID,
 					patientId,
 					visitId,
-					amountRub: 2500,
-					amountKopecks: 250000n,
+					amountKopecks: 250000,
 					method: "cash",
 					status: "refunded",
 					paidAt: now,

@@ -16,7 +16,7 @@ export function resolveDeficitAndOverdraft(params: {
 		name: string;
 		unit?: string | null;
 		unitCostRub?: string | null;
-		unitCostKopecks?: bigint | null;
+		unitCostKopecks?: number | bigint | null;
 	};
 	readonly needed: number;
 	readonly currentStock: number;
@@ -45,7 +45,7 @@ export function resolveDeficitAndOverdraft(params: {
 		metadata,
 	} = params;
 
-	const resolvedDefaultCostKopecks = resolveCostKopecks(inv.unitCostKopecks, inv.unitCostRub);
+	const resolvedDefaultCostKopecks = Number(resolveCostKopecks(inv.unitCostKopecks, inv.unitCostRub));
 
 	const additionalTransactions: InventoryTransactionInsert[] = [];
 	let isOverdraft = false;
@@ -69,7 +69,6 @@ export function resolveDeficitAndOverdraft(params: {
 				warehouseId: warehouseId ?? null,
 				qty: String(-unbatchedDeduct),
 				quantityChanged: String(-unbatchedDeduct),
-				unitCostRub: inv.unitCostRub ?? null,
 				unitCostKopecks: resolvedDefaultCostKopecks,
 				transactionType,
 				isOverdraft: false,
@@ -96,7 +95,6 @@ export function resolveDeficitAndOverdraft(params: {
 				warehouseId: warehouseId ?? null,
 				qty: String(-deficitQty),
 				quantityChanged: String(-deficitQty),
-				unitCostRub: inv.unitCostRub ?? null,
 				unitCostKopecks: resolvedDefaultCostKopecks,
 				transactionType: "emergency_overdraft",
 				isOverdraft: true,

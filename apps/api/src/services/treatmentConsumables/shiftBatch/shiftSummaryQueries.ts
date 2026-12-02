@@ -167,7 +167,7 @@ export async function getShiftConsumablesSummary(
 			const isOverdraft = projectedStock < 0;
 			const matchedCostKop = resolveCostKopecks(
 				matched.unitCostKopecks,
-				matched.unitCostRub,
+				undefined,
 				matched.pricePerUnitKopecks,
 				matched.pricePerUnit,
 			);
@@ -184,7 +184,7 @@ export async function getShiftConsumablesSummary(
 				defaultCostRub:
 					matchedCostKop > 0n
 						? kopecksToNumericString(toExactKopecks(matchedCostKop))
-						: matched.unitCostRub ?? preset.defaultCost,
+						: preset.defaultCost,
 			});
 		} else {
 			consumablesSummary.push({

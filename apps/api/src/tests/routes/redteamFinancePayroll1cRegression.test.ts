@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import {
 	DEFAULT_1C_CHART_OF_ACCOUNTS,
+	kopecksToRubles,
 	type OneCClinicProfile,
 } from "@dental/shared";
 import { db } from "../../db/client.js";
@@ -88,9 +89,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId: visit1Id,
-						totalRub: "10000",
-						totalAmountRub: 10000,
-						totalPriceKopecks: 1000000n,
+						totalPriceKopecks: 1000000,
 						status: "issued",
 					},
 					{
@@ -98,9 +97,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId: visit2Id,
-						totalRub: "10000",
-						totalAmountRub: 10000,
-						totalPriceKopecks: 1000000n,
+						totalPriceKopecks: 1000000,
 						status: "issued",
 					},
 				]);
@@ -111,13 +108,10 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						visitId: visit1Id,
 						invoiceId: inv1Id,
 						title: "Пломба 1",
-						quantity: 1,
-						unitPriceRub: 10000,
-						unitPriceKopecks: 1000000n,
-						priceRub: 10000,
-						priceKopecks: 1000000n,
-						discountRub: 0,
-						discountKopecks: 0n,
+						quantity: "1",
+						unitPriceKopecks: 1000000,
+						priceKopecks: 1000000,
+						discountKopecks: 0,
 						status: "completed",
 					},
 					{
@@ -126,13 +120,10 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						visitId: visit2Id,
 						invoiceId: inv2Id,
 						title: "Пломба 2",
-						quantity: 1,
-						unitPriceRub: 10000,
-						unitPriceKopecks: 1000000n,
-						priceRub: 10000,
-						priceKopecks: 1000000n,
-						discountRub: 0,
-						discountKopecks: 0n,
+						quantity: "1",
+						unitPriceKopecks: 1000000,
+						priceKopecks: 1000000,
+						discountKopecks: 0,
 						status: "completed",
 					},
 				]);
@@ -161,14 +152,27 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 
 			// Verify patient ledger owes 10 000 ₽ (for visit 2), clinic owes patient 0 ₽ (not 10k phantom overpayment)
 			const ledgerCheck = await withFixtureTenant(orgId, async (tx) => {
-				const charges = await tx
+				const rawCharges = await tx
 					.select()
 					.from(treatmentItems)
 					.where(eq(treatmentItems.patientId, patientId));
-				const pays = await tx
+				const charges = rawCharges.map((c) => ({
+					patientId: c.patientId,
+					visitId: c.visitId,
+					organizationId: c.organizationId,
+					status: c.status,
+					quantity: c.quantity,
+					unitPriceRub: kopecksToRubles(Number(c.unitPriceKopecks ?? 0)),
+					discountRub: kopecksToRubles(Number(c.discountKopecks ?? 0)),
+				}));
+				const rawPays = await tx
 					.select()
 					.from(payments)
 					.where(eq(payments.patientId, patientId));
+				const pays = rawPays.map((p) => ({
+					...p,
+					amountRub: kopecksToRubles(Number(p.amountKopecks ?? 0)),
+				}));
 				return buildPatientLedger(patientId, charges, pays, { organizationId: orgId });
 			});
 			assert.equal(clinicOwesPatientKopecks(ledgerCheck), 0);
@@ -217,9 +221,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId,
-						totalRub: "10000",
-						totalAmountRub: 10000,
-						totalPriceKopecks: 1000000n,
+						totalPriceKopecks: 1000000,
 						status: "issued",
 					},
 					{
@@ -227,9 +229,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId,
-						totalRub: "5000",
-						totalAmountRub: 5000,
-						totalPriceKopecks: 500000n,
+						totalPriceKopecks: 500000,
 						status: "voided",
 					},
 				]);
@@ -241,11 +241,9 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						visitId,
 						invoiceId: invId,
 						title: "Услуга 1",
-						quantity: 1,
-						unitPriceRub: 6000,
-						unitPriceKopecks: 600000n,
-						priceRub: 6000,
-						priceKopecks: 600000n,
+						quantity: "1",
+						unitPriceKopecks: 600000,
+						priceKopecks: 600000,
 						status: "completed",
 					},
 					{
@@ -255,11 +253,9 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						visitId,
 						invoiceId: invId,
 						title: "Услуга 2",
-						quantity: 1,
-						unitPriceRub: 4000,
-						unitPriceKopecks: 400000n,
-						priceRub: 4000,
-						priceKopecks: 400000n,
+						quantity: "1",
+						unitPriceKopecks: 400000,
+						priceKopecks: 400000,
 						status: "completed",
 					},
 				]);
@@ -407,7 +403,6 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						type: "main",
 						isMain: true,
 						isCashless: false,
-						balanceRub: 1000,
 						balanceKopecks: 100000,
 					},
 					{
@@ -417,7 +412,6 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						type: "cashless",
 						isMain: false,
 						isCashless: true,
-						balanceRub: 0,
 						balanceKopecks: 0,
 					},
 				]);
@@ -427,7 +421,6 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					cashBoxId: mainBoxId,
 					openedByUserId: userId,
 					status: "open",
-					startBalanceRub: 1000,
 					startBalanceKopecks: 100000,
 				});
 
@@ -437,6 +430,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					{
 						cashBoxId: mainBoxId,
 						patientId,
+						operationType: "income",
 						totalKopecks: 2000000,
 						cashKopecks: 500000,
 						electronicCardKopecks: 1000000,
@@ -463,8 +457,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					{
 						organizationId: orgId,
 						patientId,
-						amountRub: 10000,
-						amountKopecks: 1000000n,
+						amountKopecks: 1000000,
 						method: "card",
 						status: "paid",
 						paidAt: new Date(),
@@ -473,8 +466,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					{
 						organizationId: orgId,
 						patientId,
-						amountRub: 5000,
-						amountKopecks: 500000n,
+						amountKopecks: 500000,
 						method: "online",
 						status: "paid",
 						paidAt: new Date(),
@@ -555,9 +547,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					organizationId: orgId,
 					patientId,
 					visitId,
-					totalRub: "20000",
-					totalAmountRub: 20000,
-					totalPriceKopecks: 2000000n,
+					totalPriceKopecks: 2000000,
 					status: "paid",
 					paidAt: paidDate,
 				});
@@ -567,11 +557,9 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					visitId,
 					invoiceId: invId,
 					title: "Имплант",
-					quantity: 1,
-					unitPriceRub: 20000,
-					unitPriceKopecks: 2000000n,
-					priceRub: 20000,
-					priceKopecks: 2000000n,
+					quantity: "1",
+					unitPriceKopecks: 2000000,
+					priceKopecks: 2000000,
 					status: "completed",
 				});
 				// Payment has visitId = NULL, linked only via documentId -> patientInvoices.visitId!
@@ -580,8 +568,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					patientId,
 					visitId: null,
 					documentId: invId,
-					amountRub: 20000,
-					amountKopecks: 2000000n,
+					amountKopecks: 2000000,
 					method: "card",
 					status: "paid",
 					paidAt: paidDate,
@@ -605,8 +592,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					organizationId: orgId,
 					name: "Имплант Титановый",
 					unit: "шт",
-					quantity: 10,
-					unitCostRub: 5000,
+					currentQty: "10",
+					stockQuantity: "10",
 					unitCostKopecks: 500000,
 				});
 				await tx.insert(inventoryTransactions).values([
@@ -615,9 +602,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						itemId: itemInvId,
 						inventoryItemId: itemInvId,
 						transactionType: "receipt",
-						qty: 10,
-						quantityChanged: 10,
-						unitCostRub: 5000,
+						qty: "10",
+						quantityChanged: "10",
 						unitCostKopecks: 500000,
 						createdAt: paidDate,
 					},
@@ -627,9 +613,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						inventoryItemId: itemInvId,
 						visitId,
 						transactionType: "storno",
-						qty: 1,
-						quantityChanged: 1,
-						unitCostRub: 5000,
+						qty: "1",
+						quantityChanged: "1",
 						unitCostKopecks: 500000,
 						createdAt: new Date("2026-10-12T10:01:00.000Z"),
 					},
@@ -639,9 +624,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						inventoryItemId: itemInvId,
 						visitId,
 						transactionType: "auto_deduct",
-						qty: 1,
-						quantityChanged: -1,
-						unitCostRub: 5000,
+						qty: "1",
+						quantityChanged: "-1",
 						unitCostKopecks: 500000,
 						createdAt: new Date("2026-10-12T10:02:00.000Z"),
 					},
@@ -710,8 +694,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 				await tx.insert(payments).values({
 					organizationId: orgId,
 					patientId,
-					amountRub: -5000,
-					amountKopecks: -500000n,
+					amountKopecks: -500000,
 					method: "cash",
 					status: "refunded",
 					paidAt: new Date("2026-10-13T12:00:00.000Z"),

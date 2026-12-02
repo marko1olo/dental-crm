@@ -518,7 +518,6 @@ describe("Domain 3.2: FamilyWalletService Live PostgreSQL 18 Integration (ACID, 
 					organizationId: orgId,
 					name: "Главная касса",
 					type: "main",
-					balanceRub: 1000,
 					balanceKopecks: 100000,
 				});
 			});
@@ -547,7 +546,6 @@ describe("Domain 3.2: FamilyWalletService Live PostgreSQL 18 Integration (ACID, 
 			// 4.2 Дисциплина кассового возврата: успешный возврат и точное списание без тихого обнуления через Math.max
 			await withFixtureTenant(orgId, async (tx) => {
 				await tx.update(cashBoxes).set({
-					balanceRub: 10000,
 					balanceKopecks: 1000000,
 				}).where(eq(cashBoxes.id, cashBoxId));
 			});
@@ -570,7 +568,6 @@ describe("Domain 3.2: FamilyWalletService Live PostgreSQL 18 Integration (ACID, 
 			const [boxAfter] = await withFixtureTenant(orgId, async (tx) => {
 				return await tx.select().from(cashBoxes).where(eq(cashBoxes.id, cashBoxId));
 			});
-			assert.equal(Number(boxAfter?.balanceRub), 5000);
 			assert.equal(boxAfter?.balanceKopecks, 500000);
 
 			// 5. Генерация справок ФНС КНД 1151156 для семьи

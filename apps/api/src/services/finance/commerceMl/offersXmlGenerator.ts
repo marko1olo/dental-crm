@@ -38,7 +38,6 @@ export async function buildOffersXml(params: ExportOffersParams): Promise<OneCOf
 				sku: inventoryItems.sku,
 				name: inventoryItems.name,
 				currentQty: inventoryItems.currentQty,
-				unitCostRub: inventoryItems.unitCostRub,
 				unitCostKopecks: inventoryItems.unitCostKopecks,
 				unit: inventoryItems.unit,
 				lotNumber: inventoryItems.lotNumber,
@@ -110,8 +109,7 @@ export async function buildOffersXml(params: ExportOffersParams): Promise<OneCOf
 		const qty = Number(item.currentQty) || 0;
 		if (params.includeZeroStock === false && qty <= 0) continue;
 
-		const unitCostKopCol = item.unitCostKopecks != null ? Number(item.unitCostKopecks) : 0;
-		const unitCostKop = unitCostKopCol !== 0 ? unitCostKopCol : rublesToKopecks(Number(item.unitCostRub) || 0);
+		const unitCostKop = item.unitCostKopecks != null ? Number(item.unitCostKopecks) : 0;
 		const article = item.sku || item.id.slice(0, 8).toUpperCase();
 		const unitName = item.unit || DEFAULT_OKEI_PIECE_NAME;
 

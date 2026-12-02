@@ -19,14 +19,14 @@ const SQL_KOPECKS_PER_RUBLE = 100;
  * and falling back to `round(amount_rub * 100)` for legacy rows.
  */
 export function paymentAbsKopecksSql(): SQL<number> {
-	return sql<number>`abs(case when ${payments.amountKopecks} is not null and ${payments.amountKopecks} <> 0 then ${payments.amountKopecks}::bigint else round(coalesce(${payments.amountRub}, 0)::numeric * ${SQL_KOPECKS_PER_RUBLE})::bigint end)::bigint`;
+	return sql<number>`abs(coalesce(${payments.amountKopecks}, 0)::bigint)::bigint`;
 }
 
 /**
  * Exact non-negative legacy ruble expression (for queries selecting separate exact/legacy buckets).
  */
 export function paymentAbsRubSql(): SQL<number> {
-	return sql<number>`abs(coalesce(${payments.amountRub}, 0))`;
+	return sql<number>`(abs(coalesce(${payments.amountKopecks}, 0)::bigint)::numeric / ${SQL_KOPECKS_PER_RUBLE})`;
 }
 
 /**
@@ -36,7 +36,6 @@ export function isPaymentRefundFlowSql(): SQL {
 	return sql`(
 		${payments.status} = 'refunded'
 		or coalesce(${payments.amountKopecks}, 0) < 0
-		or coalesce(${payments.amountRub}, 0) < 0
 		or lower(coalesce(${payments.fiscalReceipt}->>'operationType', '')) in ('income_return', 'refund')
 		or lower(coalesce(${payments.fiscalReceipt}->>'type', '')) in ('refund', 'income_return', 'advance_refund', 'return', 'refund_correction')
 	)`;

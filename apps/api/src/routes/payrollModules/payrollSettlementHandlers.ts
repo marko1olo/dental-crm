@@ -4,10 +4,10 @@
  */
 
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { calculateDoctorPeriodPayroll, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { withTenantCtx } from "../../db/rls.js";
-import { users } from "../../db/schema.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { doctorPayrollStatements, payments, users } from "../../db/schema.js";
 import { requirePayoutAccess } from "../billingRoutes/payoutAccessService.js";
 import {
 	closeSettlementPeriodInDb,
@@ -95,13 +95,31 @@ export async function closeSettlementHandler(
 		})[] = [];
 		let totalClosedAppts = 0;
 
-		await withTenantCtx(orgId, async (tx) => {
+		await withTenantWriteCtx(orgId, async (tx) => {
 			const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
 				body.periodStart,
 				body.periodEnd,
 				clinicTimeZone,
 			);
+			await tx
+				.select({ id: doctorPayrollStatements.id })
+				.from(doctorPayrollStatements)
+				.where(eq(doctorPayrollStatements.organizationId, orgId))
+				.orderBy(asc(doctorPayrollStatements.id))
+				.for("update");
+			await tx
+				.select({ id: payments.id })
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, orgId),
+						gte(payments.paidAt, fromDate),
+						lte(payments.paidAt, toDate),
+					),
+				)
+				.orderBy(asc(payments.id))
+				.for("update");
 			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx);
 			for (const doc of activeDoctors) {
 				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id);
@@ -124,7 +142,7 @@ export async function closeSettlementHandler(
 					),
 				}));
 
-				const docPayoutModel = doc.payoutModel as "percentage" | "chair_rental";
+				const docPayoutModel = doc.payoutModel === "chair_rental" ? "chair_rental" : "percentage";
 				const isRental = docPayoutModel === "chair_rental";
 
 				const payrollResult = calculateDoctorPeriodPayroll({
@@ -144,7 +162,7 @@ export async function closeSettlementHandler(
 					unallocatedLabKop,
 					identSalaryModel: body.identSalaryModel,
 					cashAdvancePolicy: body.cashAdvancePolicy,
-					priorDebtCarryOverKop: body.carryOverDebtKopecks ?? priorDebtCarryOverKop,
+					priorDebtCarryOverKop,
 				});
 
 				const signedPayoutKopecks = payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
@@ -210,45 +228,19 @@ export async function closeSettlementHandler(
 		});
 	}
 
-	const clientGrossKop = (body.grossRevenueKopecks ?? body.grossRevenueKop) !== undefined
+	const clientRequestedGrossKop = (body.grossRevenueKopecks ?? body.grossRevenueKop) !== undefined
 		? Math.max(0, body.grossRevenueKopecks ?? body.grossRevenueKop ?? 0)
-		: rublesToKopecks(Math.max(0, body.grossRevenueRub ?? 0));
+		: body.grossRevenueRub !== undefined
+			? rublesToKopecks(Math.max(0, body.grossRevenueRub))
+			: undefined;
 
-	const clientLabKop = (body.labCostKopecks ?? body.labCostKop) !== undefined
-		? Math.max(0, body.labCostKopecks ?? body.labCostKop ?? 0)
-		: rublesToKopecks(Math.max(0, body.labCostRub ?? 0));
+	const clientRequestedPayoutKop = (body.amountKopecks ?? body.netPayoutKopecks ?? body.netPayoutKop) !== undefined
+		? (body.amountKopecks ?? body.netPayoutKopecks ?? body.netPayoutKop)
+		: body.netPayoutRub !== undefined
+			? rublesToKopecks(body.netPayoutRub)
+			: undefined;
 
-	const clientMatKop = (body.materialsCostKopecks ?? body.materialsCostKop ?? body.materialCostKop) !== undefined
-		? Math.max(0, body.materialsCostKopecks ?? body.materialsCostKop ?? body.materialCostKop ?? 0)
-		: rublesToKopecks(Math.max(0, body.materialsCostRub ?? 0));
-
-	const clientNetBaseKop = (body.netBaseRevenueKopecks ?? body.netBaseKopecks ?? body.netBaseKop) !== undefined
-		? Math.max(0, body.netBaseRevenueKopecks ?? body.netBaseKopecks ?? body.netBaseKop ?? 0)
-		: body.netBaseRevenueRub !== undefined
-			? rublesToKopecks(Math.max(0, body.netBaseRevenueRub))
-			: Math.max(0, clientGrossKop - clientLabKop - clientMatKop);
-
-	const clientPayoutKop = (body.amountKopecks ?? body.netPayoutKopecks ?? body.netPayoutKop) !== undefined
-		? (body.amountKopecks ?? body.netPayoutKopecks ?? body.netPayoutKop ?? 0)
-		: rublesToKopecks(body.netPayoutRub ?? 0);
-
-	const clientTotalAccruedKop = (body.totalAccruedKopecks ?? body.totalAccruedKop) !== undefined
-		? Math.max(0, body.totalAccruedKopecks ?? body.totalAccruedKop ?? 0)
-		: body.totalAccruedRub !== undefined
-			? rublesToKopecks(Math.max(0, body.totalAccruedRub))
-			: clientPayoutKop;
-
-	const clientNdflKop = (body.ndfl13Kopecks ?? body.ndflKopecks ?? body.ndflKop) !== undefined
-		? Math.max(0, body.ndfl13Kopecks ?? body.ndflKopecks ?? body.ndflKop ?? 0)
-		: rublesToKopecks(Math.max(0, body.ndfl13Rub ?? 0));
-
-	const clientChairRentalKop = body.chairRentalKopecks !== undefined
-		? Math.max(0, body.chairRentalKopecks)
-		: body.chairRentalRub !== undefined
-			? rublesToKopecks(Math.max(0, body.chairRentalRub))
-			: 0;
-
-	const responsePayload = await withTenantCtx(orgId, async (tx) => {
+	const responsePayload = await withTenantWriteCtx(orgId, async (tx) => {
 		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 		const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
 			body.periodStart,
@@ -264,7 +256,33 @@ export async function closeSettlementHandler(
 			})
 			.from(users)
 			.where(and(eq(users.id, resolvedDocId), eq(users.organizationId, orgId)))
+			.for("update")
 			.limit(1);
+
+		// Deterministic row locks against concurrent settlement/payment mutations (ORDER BY id ASC FOR UPDATE)
+		await tx
+			.select({ id: doctorPayrollStatements.id })
+			.from(doctorPayrollStatements)
+			.where(
+				and(
+					eq(doctorPayrollStatements.organizationId, orgId),
+					eq(doctorPayrollStatements.doctorId, resolvedDocId),
+				),
+			)
+			.orderBy(asc(doctorPayrollStatements.id))
+			.for("update");
+		await tx
+			.select({ id: payments.id })
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, orgId),
+					gte(payments.paidAt, fromDate),
+					lte(payments.paidAt, toDate),
+				),
+			)
+			.orderBy(asc(payments.id))
+			.for("update");
 
 		const doctorName = docUser?.fullName || "Врач-стоматолог";
 		const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]
@@ -319,24 +337,40 @@ export async function closeSettlementHandler(
 			unallocatedLabKop,
 			identSalaryModel: body.identSalaryModel,
 			cashAdvancePolicy: body.cashAdvancePolicy,
-			priorDebtCarryOverKop: body.carryOverDebtKopecks ?? priorDebtCarryOverKop,
+			priorDebtCarryOverKop,
 		});
 
-		const hasDbServices = completedServices.length > 0;
-		const grossKop = hasDbServices ? payrollResult.totalGrossRevenueKop : clientGrossKop;
-		const labKop = hasDbServices ? payrollResult.totalLabDeductionsKop : clientLabKop;
-		const matKop = hasDbServices ? payrollResult.totalMaterialDeductionsKop : clientMatKop;
-		const netBaseKop = hasDbServices ? payrollResult.totalNetBaseKop : clientNetBaseKop;
-		const totalAccruedKop = hasDbServices ? payrollResult.grossPayoutBeforeTaxKop : clientTotalAccruedKop;
-		const ndflKop = hasDbServices ? (payrollResult.ndfl13TaxKop || 0) : clientNdflKop;
-		const chairRentalKop = hasDbServices ? (payrollResult.chairRentalKop || 0) : clientChairRentalKop;
-		const serviceSalaryKop = hasDbServices
-			? (payrollResult.serviceSalaryPriceKop ?? 0)
-			: (body.serviceSalaryPriceKopecks ?? 0);
-		const priorDebtDeductedKop = hasDbServices ? (payrollResult.priorDebtDeductedKop ?? 0) : 0;
-		const payoutKop = hasDbServices
-			? (payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop))
-			: clientPayoutKop;
+		// Сервер никогда не принимает клиентские вычисленные суммы на веру — расчёт строго по БД в целых копейках.
+		const grossKop = payrollResult.totalGrossRevenueKop;
+		const labKop = payrollResult.totalLabDeductionsKop;
+		const matKop = payrollResult.totalMaterialDeductionsKop;
+		const netBaseKop = payrollResult.totalNetBaseKop;
+		const totalAccruedKop = payrollResult.grossPayoutBeforeTaxKop;
+		const ndflKop = payrollResult.ndfl13TaxKop || 0;
+		const chairRentalKop = payrollResult.chairRentalKop || 0;
+		const serviceSalaryKop = payrollResult.serviceSalaryPriceKop ?? 0;
+		const priorDebtDeductedKop = payrollResult.priorDebtDeductedKop ?? 0;
+		const payoutKop =
+			payrollResult.signedNetBalanceKop ??
+			(payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
+
+		const clientMismatchDetected =
+			(clientRequestedGrossKop !== undefined && clientRequestedGrossKop !== grossKop) ||
+			(clientRequestedPayoutKop !== undefined && clientRequestedPayoutKop !== payoutKop);
+		if (clientMismatchDetected) {
+			request.log.warn(
+				{
+					orgId,
+					doctorId: resolvedDocId,
+					periodKey,
+					clientRequestedGrossKop: clientRequestedGrossKop ?? null,
+					serverGrossKop: grossKop,
+					clientRequestedPayoutKop: clientRequestedPayoutKop ?? null,
+					serverPayoutKop: payoutKop,
+				},
+				"Client-submitted payroll totals differed from PG18 server calculation; enforced server-verified amounts",
+			);
+		}
 
 		const result = await closeSettlementPeriodInDb({
 			organizationId: orgId,
@@ -364,6 +398,8 @@ export async function closeSettlementHandler(
 
 		return {
 			ok: true,
+			serverRecalculated: true,
+			clientMismatchDetected,
 			statementId: result.statementId,
 			statement: result.statement
 				? {

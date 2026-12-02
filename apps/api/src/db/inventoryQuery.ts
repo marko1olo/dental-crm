@@ -419,9 +419,7 @@ export const inventoryQuery = {
 
 			const unitPrice =
 				line.purchasePricePerUnit ?? line.unitCostRub ?? 0;
-			const createdItemUnitCostKopecks = BigInt(
-				rublesToKopecks(Math.max(0, unitPrice)),
-			);
+			const createdItemUnitCostKopecks = rublesToKopecks(Math.max(0, unitPrice));
 
 			// 3. Автосоздание карточки материала, если позиция новая в накладной
 			if (!itemRecord) {
@@ -435,7 +433,6 @@ export const inventoryQuery = {
 						unit: line.unit || "шт",
 						stockQuantity: "0",
 						currentQty: "0",
-						unitCostRub: String(Math.max(0, unitPrice)),
 						unitCostKopecks: createdItemUnitCostKopecks,
 						pricePerUnitKopecks: createdItemUnitCostKopecks,
 						criticalThreshold: "0",

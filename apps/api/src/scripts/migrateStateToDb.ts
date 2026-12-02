@@ -613,10 +613,9 @@ async function seed(): Promise<void> {
 			 * вставка любого документа падала на NOT NULL уже в бою.
 			 */
 			title: document.title,
-			totalAmountRub: document.totalAmountRub,
 			totalAmountKopecks:
 				document.totalAmountRub !== null && document.totalAmountRub !== undefined
-					? BigInt(rublesToKopecks(document.totalAmountRub))
+					? rublesToKopecks(document.totalAmountRub)
 					: null,
 			payloadJson: document.payload ? JSON.stringify(document.payload) : null,
 			issuedAt: document.issuedAt ? new Date(document.issuedAt) : null,
@@ -694,8 +693,7 @@ async function seed(): Promise<void> {
 				payment.documentId && documentIds.has(payment.documentId)
 					? payment.documentId
 					: null,
-			amountRub: payment.amountRub,
-			amountKopecks: BigInt(rublesToKopecks(payment.amountRub)),
+			amountKopecks: rublesToKopecks(payment.amountRub),
 			method: payment.method,
 			status: payment.status,
 			/*

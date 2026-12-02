@@ -98,10 +98,9 @@ export const inventoryTransactions = pgTable(
 		qty: numeric("qty", { precision: 10, scale: 3 }),
 		// alias — some routes call it quantityChanged
 		quantityChanged: numeric("quantity_changed", { precision: 10, scale: 3 }),
-		unitCostRub: numeric("unit_cost_rub", { precision: 12, scale: 2 }),
-		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "bigint" })
+		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "number" })
 			.notNull()
-			.default(0n),
+			.default(0),
 		isOverdraft: boolean("is_overdraft").default(false),
 		userId: uuid("user_id"),
 		notes: text("notes"),
@@ -162,8 +161,7 @@ export const mdlpItems = pgTable(
 		doctorId: uuid("doctor_id").references(() => users.id, {
 			onDelete: "set null",
 		}),
-		costRub: numeric("cost_rub", { precision: 10, scale: 2 }),
-		costKopecks: bigint("cost_kopecks", { mode: "bigint" }),
+		costKopecks: bigint("cost_kopecks", { mode: "number" }),
 		warehouseId: uuid("warehouse_id").references(() => warehouses.id, {
 			onDelete: "set null",
 		}),

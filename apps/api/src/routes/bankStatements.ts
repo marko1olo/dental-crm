@@ -249,7 +249,6 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 					const expenseCashOps = await tx
 						.select({
 							id: cashOperations.id,
-							amountRub: cashOperations.amountRub,
 							amountKopecks: cashOperations.amountKopecks,
 							reasonText: cashOperations.reasonText,
 							createdAt: cashOperations.createdAt,
@@ -263,8 +262,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 						);
 
 					const clinicExpenses: BankMatcherExpenseItem[] = expenseCashOps.map((op) => {
-						const kop = op.amountKopecks != null ? Number(op.amountKopecks) : 0;
-						const resolvedKop = kop !== 0 ? kop : Math.abs(rublesToKopecks(Number(op.amountRub) || 0));
+						const resolvedKop = Number(op.amountKopecks ?? 0);
 						return {
 							id: op.id,
 							amountKopecks: Math.abs(resolvedKop),

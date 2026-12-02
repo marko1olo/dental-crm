@@ -49,8 +49,6 @@ export async function fetchAndReconcileMedicalServices(
 			toothCode: treatmentItems.toothCode,
 			title: treatmentItems.title,
 			quantity: treatmentItems.quantity,
-			priceRub: treatmentItems.priceRub,
-			discountRub: treatmentItems.discountRub,
 			priceKopecks: treatmentItems.priceKopecks,
 			discountKopecks: treatmentItems.discountKopecks,
 			patientId: treatmentItems.patientId,
@@ -118,10 +116,8 @@ export async function fetchAndReconcileMedicalServices(
 		const code804n = cat?.order804nCode || cat?.code || undefined;
 		const doctorName = (tr.doctorUserId ? doctorMap.get(tr.doctorUserId) : undefined) || "";
 		const qty = Math.max(1, Number(tr.quantity) || 1);
-		const priceColKop = tr.priceKopecks != null ? Number(tr.priceKopecks) : 0;
-		const priceKop = priceColKop !== 0 ? priceColKop : rublesToKopecks(Number(tr.priceRub) || 0);
-		const discColKop = tr.discountKopecks != null ? Number(tr.discountKopecks) : 0;
-		const discKop = discColKop !== 0 ? discColKop : rublesToKopecks(Number(tr.discountRub) || 0);
+		const priceKop = tr.priceKopecks != null ? Number(tr.priceKopecks) : 0;
+		const discKop = tr.discountKopecks != null ? Number(tr.discountKopecks) : 0;
 		const totalKop = Math.max(0, priceKop * qty - discKop);
 		totalRevenueKop += totalKop;
 		totalDiscountKop += discKop;

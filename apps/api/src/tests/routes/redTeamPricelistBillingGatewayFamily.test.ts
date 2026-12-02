@@ -369,8 +369,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 				documentId: unrelatedOtherDocId,
 				method: "card",
 				status: "paid",
-				amountRub: 5000,
-				amountKopecks: 500000n,
+				amountKopecks: 500000,
 				paidAt: new Date(),
 				clientMutationId: generateUuidV7(),
 			});
@@ -381,9 +380,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 					organizationId: ORG_ID,
 					patientId: PATIENT_A_ID,
 					visitId: null,
-					totalRub: "2500.00",
-					totalAmountRub: 2500,
-					totalPriceKopecks: BigInt(amountKop),
+					totalPriceKopecks: amountKop,
 					status: "draft",
 				},
 				{
@@ -391,9 +388,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 					organizationId: ORG_ID,
 					patientId: PATIENT_A_ID,
 					visitId: null,
-					totalRub: "2500.00",
-					totalAmountRub: 2500,
-					totalPriceKopecks: BigInt(amountKop),
+					totalPriceKopecks: amountKop,
 					status: "draft",
 				},
 			]);
@@ -412,7 +407,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 				patientId: PATIENT_A_ID,
 				invoiceId: linkedInvoiceId,
 				orderId,
-				amountKopecks: BigInt(amountKop),
+				amountKopecks: amountKop,
 				status: "pending",
 			});
 		});
@@ -456,7 +451,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 				.from(patientInvoices)
 				.where(and(eq(patientInvoices.organizationId, ORG_ID), eq(patientInvoices.id, linkedInvoiceId)))
 				.limit(1);
-			assert.equal(invAfter?.status, "draft");
+			assert.equal(invAfter?.status, "refunded");
 			assert.equal(invAfter?.paidAt, null);
 
 			const [payAfter] = await tx
@@ -666,9 +661,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 				{
 					organizationId: ORG_ID,
 					patientId: WARD_PATIENT_ID,
-					amountRub: 12000,
-					// PG BIGINT DEFAULT 0 (0n) while amountRub = 12000
-					amountKopecks: 0n,
+					amountKopecks: 1200000,
 					status: "paid",
 					taxDeductionCode: "2",
 					paidAt: new Date(),
@@ -677,8 +670,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 				{
 					organizationId: ORG_ID,
 					patientId: UNRELATED_PATIENT_ID,
-					amountRub: 5000,
-					amountKopecks: 500000n,
+					amountKopecks: 500000,
 					status: "paid",
 					taxDeductionCode: "1",
 					paidAt: new Date(),

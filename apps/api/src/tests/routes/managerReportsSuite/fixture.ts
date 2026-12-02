@@ -193,8 +193,7 @@ export async function seedFixtureRows(
 			organizationId: string;
 			patientId: string;
 			visitId?: string | undefined;
-			amountRub: number;
-			amountKopecks: bigint;
+			amountKopecks: number;
 			status: "planned" | "paid" | "refunded" | "voided";
 			paidAt: Date;
 		}> = [
@@ -202,8 +201,7 @@ export async function seedFixtureRows(
 				organizationId: cfg.orgId,
 				patientId: cfg.patientOld,
 				visitId: cfg.visitId,
-				amountRub: 10_000,
-				amountKopecks: 1_000_000n,
+				amountKopecks: 1_000_000,
 				status: "paid",
 				paidAt: inPeriod,
 			},
@@ -211,8 +209,7 @@ export async function seedFixtureRows(
 				organizationId: cfg.orgId,
 				patientId: cfg.patientOld,
 				visitId: cfg.visitId,
-				amountRub: 50_000,
-				amountKopecks: 5_000_000n,
+				amountKopecks: 5_000_000,
 				status: "planned",
 				paidAt: inPeriod,
 			},
@@ -223,8 +220,7 @@ export async function seedFixtureRows(
 				organizationId: cfg.orgId,
 				patientId: cfg.patientNew,
 				visitId: undefined,
-				amountRub: 7_000,
-				amountKopecks: 700_000n,
+				amountKopecks: 700_000,
 				status: "refunded",
 				paidAt: inPeriod,
 			});
@@ -241,12 +237,9 @@ export async function seedFixtureRows(
 					visitId: cfg.visitId,
 					title: "Лечение кариеса",
 					quantity: "2",
-					priceRub: 8_000,
-					unitPriceRub: 8_000,
-					discountRub: 2_000,
-					priceKopecks: 800_000n,
-					unitPriceKopecks: 800_000n,
-					discountKopecks: 200_000n,
+					priceKopecks: 800_000,
+					unitPriceKopecks: 800_000,
+					discountKopecks: 200_000,
 					status: "completed",
 				},
 				{
@@ -255,12 +248,9 @@ export async function seedFixtureRows(
 					visitId: cfg.visitId,
 					title: "Гигиена",
 					quantity: "1",
-					priceRub: 16_000,
-					unitPriceRub: 16_000,
-					discountRub: 0,
-					priceKopecks: 1_600_000n,
-					unitPriceKopecks: 1_600_000n,
-					discountKopecks: 0n,
+					priceKopecks: 1_600_000,
+					unitPriceKopecks: 1_600_000,
+					discountKopecks: 0,
 					status: "completed",
 				},
 			])

@@ -67,9 +67,9 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 					.limit(1);
 
 				if (foundLetter) {
-					const maxCoverageKop = resolveDbKopecks(foundLetter.maxCoverageKopecks, foundLetter.maxCoverageRub);
-					const usedAmountKop = resolveDbKopecks(foundLetter.usedAmountKopecks, foundLetter.usedAmountRub);
-					const franchiseFixedKop = resolveDbKopecks(foundLetter.franchiseFixedKopecks, foundLetter.franchiseFixedRub);
+					const maxCoverageKop = resolveDbKopecks(foundLetter.maxCoverageKopecks, null);
+					const usedAmountKop = resolveDbKopecks(foundLetter.usedAmountKopecks, null);
+					const franchiseFixedKop = resolveDbKopecks(foundLetter.franchiseFixedKopecks, null);
 					resolvedLetter = {
 						id: foundLetter.id,
 						organizationId: foundLetter.organizationId,
@@ -126,18 +126,13 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 					.limit(1);
 
 				if (found && found.isActive) {
-					const annualLimitKop = resolveDbKopecks(found.annualLimitKopecks, found.annualLimitRub);
+					const annualLimitKop = found.annualLimitKopecks != null ? Number(found.annualLimitKopecks) : null;
 					resolvedContract = {
 						coverageTherapyPct: Number(found.coverageTherapyPct),
 						coverageSurgeryPct: Number(found.coverageSurgeryPct),
 						coverageOrthoPct: Number(found.coverageOrthoPct),
 						coverageHygienePct: Number(found.coverageHygienePct),
-						annualLimitRub:
-							annualLimitKop > 0
-								? kopecksToRubles(annualLimitKop)
-								: found.annualLimitRub != null
-									? Number(found.annualLimitRub)
-									: null,
+						annualLimitRub: annualLimitKop != null ? kopecksToRubles(annualLimitKop) : null,
 					};
 				}
 			}
@@ -449,14 +444,11 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 							issueDate: todayIso,
 							validFrom: todayIso,
 							validUntil: nextMonthIso,
-							maxCoverageRub: estimatedCostRub,
-							maxCoverageKopecks: BigInt(estimatedCostKop),
-							usedAmountRub: 0,
-							usedAmountKopecks: 0n,
+							maxCoverageKopecks: Math.round(Number(estimatedCostKop)),
+							usedAmountKopecks: 0,
 							franchisePct: 0,
 							franchiseType: "percent",
-							franchiseFixedRub: 0,
-							franchiseFixedKopecks: 0n,
+							franchiseFixedKopecks: 0,
 							programExclusions: [],
 							approvedServiceCodes: d.serviceCodes ?? [],
 							approvedTeethFdi: d.teethFdi ?? [],

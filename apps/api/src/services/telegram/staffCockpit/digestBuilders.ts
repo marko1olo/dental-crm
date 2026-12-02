@@ -460,7 +460,7 @@ export async function buildExecutiveEveningReport(params: {
 			// 1. Считаем платежи за день
 			const paymentRows = await tx
 				.select({
-					amountRub: payments.amountRub,
+					amountKopecks: payments.amountKopecks,
 					method: payments.method,
 					status: payments.status,
 					note: payments.note,
@@ -476,7 +476,7 @@ export async function buildExecutiveEveningReport(params: {
 				);
 
 			for (const p of paymentRows) {
-				const amount = Number(p.amountRub) || 0;
+				const amount = (Number(p.amountKopecks) || 0) / 100;
 				totalRevenue += amount;
 				const noteLower = (p.note || "").toLowerCase();
 				if (p.method === "cash") {

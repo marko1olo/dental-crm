@@ -26,19 +26,18 @@ export interface DeductOrthoMaterialParams {
 }
 
 function resolveOrthoItemUnitCostKopecks(item: {
-	unitCostKopecks?: bigint | null;
-	pricePerUnitKopecks?: bigint | null;
-	unitCostRub?: string | number | null;
+	unitCostKopecks?: bigint | number | null;
+	pricePerUnitKopecks?: bigint | number | null;
 }): bigint {
-	const legacyRub = Number(item.unitCostRub ?? 0);
-	const legacyKopecks = BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
-	if (typeof item.unitCostKopecks === "bigint" && (item.unitCostKopecks > 0n || legacyKopecks === 0n)) {
-		return item.unitCostKopecks;
+	const unitKop = Number(item.unitCostKopecks ?? 0);
+	if (Number.isFinite(unitKop) && unitKop > 0) {
+		return BigInt(Math.round(unitKop));
 	}
-	if (typeof item.pricePerUnitKopecks === "bigint" && (item.pricePerUnitKopecks > 0n || legacyKopecks === 0n)) {
-		return item.pricePerUnitKopecks;
+	const priceKop = Number(item.pricePerUnitKopecks ?? 0);
+	if (Number.isFinite(priceKop) && priceKop > 0) {
+		return BigInt(Math.round(priceKop));
 	}
-	return legacyKopecks;
+	return 0n;
 }
 
 export async function deductOrthoMaterialSafely(params: DeductOrthoMaterialParams): Promise<OrthoMaterialDeductionResult> {
@@ -88,7 +87,7 @@ export async function deductOrthoMaterialSafely(params: DeductOrthoMaterialParam
 				explicitKopecks !== null
 					? explicitKopecks
 					: targetItem
-						? resolveOrthoItemUnitCostKopecks(targetItem)
+						? BigInt(targetItem.unitCostKopecks ?? targetItem.pricePerUnitKopecks ?? 0)
 						: 0n;
 			const safeCostKopecks = toExactKopecks(effectiveKopecks);
 			const costRubFormatted = formatKopecksToRubles(safeCostKopecks);
@@ -101,10 +100,9 @@ export async function deductOrthoMaterialSafely(params: DeductOrthoMaterialParam
 						name: defaultItemName,
 						category,
 						unit,
-						unitCostRub: costRubFormatted,
 						pricePerUnit: costRubFormatted,
-						unitCostKopecks: effectiveKopecks,
-						pricePerUnitKopecks: effectiveKopecks,
+						unitCostKopecks: Number(effectiveKopecks),
+						pricePerUnitKopecks: Number(effectiveKopecks),
 						stockQuantity: "0",
 						currentQty: "0",
 						criticalThreshold: "5",

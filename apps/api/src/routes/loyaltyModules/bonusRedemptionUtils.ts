@@ -16,17 +16,9 @@ export function isPgUniqueViolation(err: unknown): boolean {
 }
 
 export function resolveCanonicalInvoiceTotalKop(invoice: {
-	totalPriceKopecks: bigint | null;
-	totalAmountRub: number | null;
-	totalRub: string | null;
+	totalPriceKopecks: number | bigint | null;
 }): number {
-	if (invoice.totalPriceKopecks != null && invoice.totalPriceKopecks > 0n) {
-		return Number(invoice.totalPriceKopecks);
-	}
-	if (invoice.totalAmountRub != null && invoice.totalAmountRub > 0) {
-		return parseKopecks(invoice.totalAmountRub);
-	}
-	return parseKopecks(invoice.totalRub ?? 0);
+	return invoice.totalPriceKopecks != null ? Number(invoice.totalPriceKopecks) : 0;
 }
 
 export async function lockAndResolveLoyaltyInvoice(
@@ -46,8 +38,6 @@ export async function lockAndResolveLoyaltyInvoice(
 			patientId: patientInvoices.patientId,
 			status: patientInvoices.status,
 			totalPriceKopecks: patientInvoices.totalPriceKopecks,
-			totalAmountRub: patientInvoices.totalAmountRub,
-			totalRub: patientInvoices.totalRub,
 		})
 		.from(patientInvoices)
 		.where(

@@ -34,7 +34,7 @@ export async function verifyServicePriceIntegrity(params: {
 		);
 	}
 
-	const catalogPriceKopecks = parseKopecks(serviceItem.priceRub);
+	const catalogPriceKopecks = Number(serviceItem.priceKopecks ?? 0);
 	let discountKopecks = 0;
 	if (debitParams.discountRub !== undefined && debitParams.discountRub !== null) {
 		discountKopecks = parseKopecks(debitParams.discountRub);

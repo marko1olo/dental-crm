@@ -102,6 +102,7 @@ export async function processFiscalQueueStage(
 				organizationId: orgId,
 				paymentId: newPayment.id,
 				visitId: effectiveVisitId,
+				clientMutationId: effectiveMutationId,
 				receiptType: "income",
 				status: "pending_print",
 				payloadJson: {

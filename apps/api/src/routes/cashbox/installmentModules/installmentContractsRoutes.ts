@@ -10,14 +10,14 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
 import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../../accessGuard.js";
-import { withTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
+	defineTenantMutation,
+	defineTenantQuery,
+	type TenantMutationContext,
+} from "../../../core/routeFactories.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -30,13 +30,15 @@ import {
 	payments,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import {
-	parseHeaderIdempotencyKey,
 	resolveCashBoxPaymentMethod,
 	resolveLockedCashBoxForInstallment,
 	resolveSafeKopecks,
+	serializeInstallmentContractDto,
+	serializeInstallmentTrancheDto,
 } from "./installmentHelpers.js";
 
 const createContractBodySchema = z
@@ -73,25 +75,18 @@ const listContractsQuerySchema = z
 	})
 	.strict();
 
+const contractIdParamsSchema = z
+	.object({ id: z.string().uuid("Идентификатор договора рассрочки должен быть корректным UUID") })
+	.strict();
+
 export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
-	const handleCreateContract = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"create installment contract",
-		);
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
-		const parsed = createContractBodySchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры договора рассрочки.",
-				details: parsed.error.issues,
-			});
-		}
-
+	const handleCreateContract = async ({
+		tx,
+		organizationId: orgId,
+		idempotencyKey: headerIdempotencyKey,
+		body,
+		reply,
+	}: TenantMutationContext<undefined, undefined, typeof createContractBodySchema>) => {
 		const {
 			patientId,
 			treatmentPlanId,
@@ -106,26 +101,28 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			operatorId,
 			clientMutationId,
 			idempotencyKey: bodyIdempotencyKey,
-		} = parsed.data;
+		} = body;
 
 		const rawKey =
-			parseHeaderIdempotencyKey(request) ||
+			headerIdempotencyKey ||
 			clientMutationId ||
 			bodyIdempotencyKey;
 
 		if (!rawKey) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "IdempotencyKeyRequired",
 				message:
 					"Для оформления договора рассрочки обязателен заголовок Idempotency-Key или поле clientMutationId.",
-			});
+			};
 		}
 
 		if (!isValidUuid(rawKey)) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "ValidationError",
 				message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
-			});
+			};
 		}
 		const idempotencyKey = rawKey;
 
@@ -133,10 +130,11 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 		reply.header("X-Idempotency-Key", idempotencyKey);
 
 		if (downPaymentRub >= totalAmountRub) {
-			return reply.code(400).send({
+			reply.code(400);
+			return {
 				error: "InvalidDownPayment",
 				message: "Первоначальный взнос не может быть равен или превышать полную стоимость рассрочки.",
-			});
+			};
 		}
 
 		const totalKop = rublesToKopecks(totalAmountRub);
@@ -149,7 +147,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			startDateIso ?? new Date().toISOString(),
 		);
 
-		const result = await withTenantCtx(orgId, async (tx) => {
+		const result = await (async () => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':installment_contract:' || ${idempotencyKey}))`,
 			);
@@ -201,9 +199,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			let lockedInvoice: {
 				id: string;
 				status: string;
-				totalPriceKopecks: bigint | null;
-				totalAmountRub: number | null;
-				totalRub: string | null;
+				totalPriceKopecks: number | null;
 			} | null = null;
 			if (invoiceId) {
 				const [inv] = await tx
@@ -211,8 +207,6 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 						id: patientInvoices.id,
 						status: patientInvoices.status,
 						totalPriceKopecks: patientInvoices.totalPriceKopecks,
-						totalAmountRub: patientInvoices.totalAmountRub,
-						totalRub: patientInvoices.totalRub,
 					})
 					.from(patientInvoices)
 					.where(
@@ -253,6 +247,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			}
 
 			const now = new Date();
+			await assertAccountingPeriodOpen(tx, orgId, now);
 			const contractNumber = `РАСС-${now.getFullYear()}-${randomInt(100000, 1000000)}`;
 			const invoiceTag = lockedInvoice ? ` [invoice:${lockedInvoice.id}]` : "";
 			const compositeNotes = `[idempotency:${idempotencyKey}]${invoiceTag} ${notes || ""}`.trim();
@@ -263,16 +258,13 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					organizationId: orgId,
 					patientId,
 					treatmentPlanId: treatmentPlanId ?? null,
+					invoiceId: lockedInvoice?.id ?? null,
 					contractNumber,
-					totalAmountRub,
-					totalAmountKopecks: BigInt(totalKop),
-					downPaymentRub,
-					downPaymentKopecks: BigInt(downPaymentKop),
+					totalAmountKopecks: totalKop,
+					downPaymentKopecks: downPaymentKop,
 					monthsCount,
-					paidAmountRub: downPaymentRub,
-					paidAmountKopecks: BigInt(downPaymentKop),
-					remainingAmountRub: kopecksToRubles(remainingKop),
-					remainingAmountKopecks: BigInt(remainingKop),
+					paidAmountKopecks: downPaymentKop,
+					remainingAmountKopecks: remainingKop,
 					status: "active",
 					signedAt: now,
 					notes: compositeNotes,
@@ -290,8 +282,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					contractId: contract.id,
 					organizationId: orgId,
 					trancheNumber: 0,
-					amountRub: downPaymentRub,
-					amountKopecks: BigInt(downPaymentKop),
+					amountKopecks: downPaymentKop,
 					paidAmountKopecks: downPaymentKop,
 					dueDate: now,
 					paidAt: now,
@@ -305,8 +296,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					contractId: contract.id,
 					organizationId: orgId,
 					trancheNumber: item.monthIndex,
-					amountRub: kopecksToRubles(item.amountKopecks),
-					amountKopecks: BigInt(item.amountKopecks),
+					amountKopecks: item.amountKopecks,
 					paidAmountKopecks: 0,
 					dueDate: new Date(item.paymentDateIso),
 					isPaid: false,
@@ -323,10 +313,8 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			let downPaymentPayment: typeof payments.$inferSelect | undefined;
 
 			if (downPaymentKop > 0 && targetBox) {
-				const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks, targetBox.balanceRub);
+				const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks);
 				const afterKop = beforeKop + downPaymentKop;
-				const balanceBefore = kopecksToRubles(beforeKop);
-				const balanceAfter = kopecksToRubles(afterKop);
 
 				const [activeShift] = await tx
 					.select()
@@ -344,22 +332,17 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				await tx
 					.update(cashBoxes)
 					.set({
-						balanceRub: balanceAfter,
 						balanceKopecks: afterKop,
 						updatedAt: now,
 					})
 					.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, orgId)));
 
 				if (activeShift) {
-					const prevIncomeKop = resolveSafeKopecks(
-						activeShift.incomeTotalKopecks,
-						activeShift.incomeTotalRub,
-					);
+					const prevIncomeKop = resolveSafeKopecks(activeShift.incomeTotalKopecks);
 					const nextIncomeKop = prevIncomeKop + downPaymentKop;
 					await tx
 						.update(cashBoxShifts)
 						.set({
-							incomeTotalRub: kopecksToRubles(nextIncomeKop),
 							incomeTotalKopecks: nextIncomeKop,
 							updatedAt: now,
 						})
@@ -375,12 +358,9 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 						cashBoxId: targetBox.id,
 						shiftId: activeShift?.id ?? null,
 						operationType: "income",
-						amountRub: downPaymentRub,
 						amountKopecks: downPaymentKop,
-						balanceBeforeRub: balanceBefore,
-						balanceBeforeKopecks: BigInt(beforeKop),
-						balanceAfterRub: balanceAfter,
-						balanceAfterKopecks: BigInt(afterKop),
+						balanceBeforeKopecks: beforeKop,
+						balanceAfterKopecks: afterKop,
 						reasonText,
 						patientId,
 						invoiceId: lockedInvoice?.id ?? null,
@@ -401,11 +381,12 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 						organizationId: orgId,
 						patientId,
 						visitId: visitId ?? null,
-						amountRub: downPaymentRub,
-						amountKopecks: BigInt(downPaymentKop),
+						amountKopecks: downPaymentKop,
 						method: paymentMethodCode,
 						status: "paid",
 						documentId: contract.id,
+						invoiceId: lockedInvoice?.id ?? null,
+						installmentContractId: contract.id,
 						clientMutationId: `downpay-${contract.id}`,
 						note: reasonText,
 						paidAt: now,
@@ -444,6 +425,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 						organizationId: orgId,
 						paymentId: payRecord.id,
 						visitId: visitId ?? null,
+						clientMutationId: `downpay-${contract.id}`,
 						receiptType: "income",
 						status: "pending_print",
 						payloadJson: {
@@ -488,37 +470,42 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				downPaymentPayment,
 				isDuplicate: false,
 			};
-		});
+		})();
 
 		if (result.kind === "patient_not_found") {
-			return reply.code(404).send({
+			reply.code(404);
+			return {
 				error: "PatientNotFound",
 				message: "Пациент для оформления рассрочки не найден.",
-			});
+			};
 		}
 		if (result.kind === "invoice_not_found") {
-			return reply.code(404).send({
+			reply.code(404);
+			return {
 				error: "InvoiceNotFound",
 				message: `Счёт (${result.invoiceId}) для привязки рассрочки не найден.`,
-			});
+			};
 		}
 		if (result.kind === "invoice_already_settled") {
-			return reply.code(409).send({
+			reply.code(409);
+			return {
 				error: "InvoiceAlreadySettled",
 				message: `Невозможно оформить рассрочку на счёт со статусом «${result.status}».`,
-			});
+			};
 		}
 		if (result.kind === "explicit_box_not_found" || result.kind === "no_cash_box") {
-			return reply.code(404).send({
+			reply.code(404);
+			return {
 				error: "CashBoxNotFound",
 				message: "Указанный кассовый счет для первоначального взноса не найден.",
-			});
+			};
 		}
 		if (result.kind !== "ok") {
-			return reply.code(500).send({
+			reply.code(500);
+			return {
 				error: "InstallmentCreateError",
 				message: "Не удалось оформить договор рассрочки.",
-			});
+			};
 		}
 
 		if (result.isDuplicate) {
@@ -526,109 +513,56 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			reply.header("x-idempotency-replayed", "true");
 		}
 
-		return reply.code(result.isDuplicate ? 200 : 201).send({
+		return {
 			success: true,
 			message: `Договор рассрочки ${result.contract.contractNumber} на ${monthsCount} мес. успешно оформлен.`,
-			contract: result.contract,
-			tranches: result.tranches,
+			contract: serializeInstallmentContractDto(result.contract),
+			tranches: result.tranches.map(serializeInstallmentTrancheDto),
 			downPaymentOperation: result.downPaymentOperation,
 			downPaymentPayment: result.downPaymentPayment,
 			isDuplicate: Boolean(result.isDuplicate),
-		});
+		};
 	};
 
-	const contractRouteOpts = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description: "Create installment contract with mandatory Idempotency-Key",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-					organizationid: { type: "string" },
-					"x-organization-id": { type: "string" },
-				},
+	for (const path of ["/api/installments", "/api/installments/contracts"] as const) {
+		defineTenantMutation(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
+			idempotency: "optional_header",
+			bodySchema: createContractBodySchema,
+			validationErrorCode: "ValidationError",
+			validationErrorMessage: "Некорректные параметры договора рассрочки.",
+			handler: async (ctx) => {
+				const out = await handleCreateContract(ctx);
+				if (!ctx.reply.sent && out !== undefined) {
+					ctx.reply.code(out.isDuplicate ? 200 : 201);
+				}
+				return out;
 			},
-		},
-	};
-	app.post("/api/installments", contractRouteOpts, handleCreateContract);
-	app.post("/api/installments/contracts", contractRouteOpts, handleCreateContract);
-
-	const readRouteOpts = {
-		config: { tenantTxSelfManaged: true },
-	};
-
-	const handleGetContracts = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedOrganizationId(request, reply, "installments list");
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
-		const parsed = listContractsQuerySchema.safeParse(request.query || {});
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры фильтрации договоров рассрочки.",
-				details: parsed.error.issues,
-			});
-		}
-		const filter = parsed.data;
-
-		const contractsList = await withTenantReadCtx(orgId, async (tx) => {
-			const conditions = [eq(installmentContracts.organizationId, orgId)];
-			if (filter.patientId) {
-				conditions.push(eq(installmentContracts.patientId, filter.patientId));
-			}
-			if (filter.status) {
-				conditions.push(eq(installmentContracts.status, filter.status));
-			}
-
-			return tx
-				.select({
-					contract: installmentContracts,
-					patientName: patients.fullName,
-					patientPhone: patients.phone,
-				})
-				.from(installmentContracts)
-				.innerJoin(
-					patients,
-					and(
-						eq(patients.id, installmentContracts.patientId),
-						eq(patients.organizationId, orgId),
-					),
-				)
-				.where(and(...conditions))
-				.orderBy(desc(installmentContracts.createdAt));
 		});
+	}
 
-		return reply.send({ success: true, data: contractsList, total: contractsList.length });
-	};
+	for (const path of ["/api/installments", "/api/installments/contracts"] as const) {
+		defineTenantQuery(app, {
+			method: "GET",
+			path,
+			permission: "finance.read",
+			authOptions: { allowClinicTokenWithoutStaff: true },
+			querySchema: listContractsQuerySchema,
+			validationErrorCode: "ValidationError",
+			validationErrorMessage: "Некорректные параметры фильтрации договоров рассрочки.",
+			handler: async ({ tx, organizationId: orgId, query: filter }) => {
+				const conditions = [eq(installmentContracts.organizationId, orgId)];
+				if (filter.patientId) {
+					conditions.push(eq(installmentContracts.patientId, filter.patientId));
+				}
+				if (filter.status) {
+					conditions.push(eq(installmentContracts.status, filter.status));
+				}
 
-	app.get("/api/installments", readRouteOpts, handleGetContracts);
-	app.get("/api/installments/contracts", readRouteOpts, handleGetContracts);
-
-	app.get(
-		"/api/installments/:id",
-		readRouteOpts,
-		async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "installment contract read");
-			if (reply.sent) return reply;
-			if (!orgId) return reply;
-
-			const paramsParsed = z
-				.object({ id: z.string().uuid("Идентификатор договора рассрочки должен быть корректным UUID") })
-				.safeParse(request.params);
-			if (!paramsParsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректный идентификатор договора рассрочки.",
-					details: paramsParsed.error.issues,
-				});
-			}
-			const { id } = paramsParsed.data;
-
-			const result = await withTenantReadCtx(orgId, async (tx) => {
-				const [contract] = await tx
+				const contractsList = await tx
 					.select({
 						contract: installmentContracts,
 						patientName: patients.fullName,
@@ -642,36 +576,72 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 							eq(patients.organizationId, orgId),
 						),
 					)
-					.where(and(eq(installmentContracts.id, id), eq(installmentContracts.organizationId, orgId)))
-					.limit(1);
+					.where(and(...conditions))
+					.orderBy(desc(installmentContracts.createdAt));
 
-				if (!contract) return null;
+				const serializedContracts = contractsList.map((row) => ({
+					...row,
+					contract: serializeInstallmentContractDto(row.contract),
+				}));
 
-				const tranches = await tx
-					.select()
-					.from(installmentTranches)
-					.where(
-						and(
-							eq(installmentTranches.contractId, contract.contract.id),
-							eq(installmentTranches.organizationId, orgId),
-						),
-					)
-					.orderBy(installmentTranches.trancheNumber);
+				return { success: true, data: serializedContracts, total: serializedContracts.length };
+			},
+		});
+	}
 
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/installments/:id",
+		permission: "finance.read",
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		paramsSchema: contractIdParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный идентификатор договора рассрочки.",
+		handler: async ({ tx, organizationId: orgId, params, reply }) => {
+			const [contract] = await tx
+				.select({
+					contract: installmentContracts,
+					patientName: patients.fullName,
+					patientPhone: patients.phone,
+				})
+				.from(installmentContracts)
+				.innerJoin(
+					patients,
+					and(
+						eq(patients.id, installmentContracts.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.where(and(eq(installmentContracts.id, params.id), eq(installmentContracts.organizationId, orgId)))
+				.limit(1);
+
+			if (!contract) {
+				reply.code(404);
 				return {
-					...contract,
-					tranches,
-				};
-			});
-
-			if (!result) {
-				return reply.code(404).send({
 					error: "InstallmentNotFound",
 					message: "Договор рассрочки не найден.",
-				});
+				};
 			}
 
-			return reply.send({ success: true, data: result });
+			const tranches = await tx
+				.select()
+				.from(installmentTranches)
+				.where(
+					and(
+						eq(installmentTranches.contractId, contract.contract.id),
+						eq(installmentTranches.organizationId, orgId),
+					),
+				)
+				.orderBy(installmentTranches.trancheNumber);
+
+			return {
+				success: true,
+				data: {
+					...contract,
+					contract: serializeInstallmentContractDto(contract.contract),
+					tranches: tranches.map(serializeInstallmentTrancheDto),
+				},
+			};
 		},
-	);
+	});
 }

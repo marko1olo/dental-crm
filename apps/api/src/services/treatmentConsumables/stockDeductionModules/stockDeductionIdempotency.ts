@@ -18,7 +18,7 @@ function makeIdempotentResult(txRows: Array<typeof inventoryTransactions.$inferS
 			unitCostRub:
 				txRow.unitCostKopecks != null
 					? kopecksToNumericString(txRow.unitCostKopecks)
-					: txRow.unitCostRub,
+					: "0",
 			lotNumber: null,
 			remainingStock: 0,
 		})),

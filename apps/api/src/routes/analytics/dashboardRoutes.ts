@@ -241,7 +241,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					alternativeTier: treatmentPlans.alternativeTier,
 					status: treatmentPlans.status,
 					count: sql<number>`count(*)::int`,
-					totalKopecks: sql<string>`coalesce(sum(case when ${treatmentPlans.totalPriceKopecks} is not null then ${treatmentPlans.totalPriceKopecks}::bigint else round(coalesce(${treatmentPlans.totalPriceRub}, ${treatmentPlans.totalPrice}, 0)::numeric * 100)::bigint end), 0)::bigint`,
+					totalKopecks: sql<string>`coalesce(sum(coalesce(${treatmentPlans.totalPriceKopecks}, 0)::bigint), 0)::bigint`,
 				})
 				.from(treatmentPlans)
 				.where(

@@ -98,8 +98,7 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 					organizationId: orgId,
 					patientId,
 					status: "issued",
-					totalAmountRub: 5000,
-					totalRub: "5000.00",
+					totalPriceKopecks: 500000,
 				});
 			});
 
@@ -131,8 +130,7 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 					organizationId: orgId,
 					patientId,
 					documentId: invoiceId,
-					amountKopecks: 200000n,
-					amountRub: 2000,
+					amountKopecks: 200000,
 					status: "paid",
 					method: "cash",
 				});
@@ -157,8 +155,7 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 					organizationId: orgId,
 					patientId,
 					documentId: invoiceId,
-					amountKopecks: 300000n,
-					amountRub: 3000,
+					amountKopecks: 300000,
 					status: "paid",
 					method: "card",
 				});

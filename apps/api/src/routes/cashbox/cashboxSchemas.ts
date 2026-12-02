@@ -112,6 +112,7 @@ export const cashRefundBodySchema = z.object({
 	patientId: z.preprocess((val) => (typeof val === "string" && val.trim() === "" ? undefined : val), z.string().uuid("Некорректный UUID пациента.").optional()),
 	refundedItemIds: z.array(z.string().uuid("Некорректный UUID позиции лечения.")).optional(),
 	cashierFullName: z.string().trim().optional(),
+	refundDate: z.string().trim().max(64).optional(),
 	idempotencyKey: z.string().trim().max(128).optional(),
 	clientMutationId: z.string().trim().max(128).optional(),
 }).strict();
@@ -247,6 +248,7 @@ export const cashboxPaymentRequestSchema = z.object({
 	).optional(),
 	clientMutationId: z.string().trim().max(128).optional().nullable(),
 	idempotencyKey: z.string().trim().max(128).optional(),
+	paidAt: z.string().trim().max(64).optional().nullable(),
 	taxCategory: z.enum(["1", "2", "01", "02"]).optional().nullable(),
 	taxDeductionCode: z.enum(["1", "2", "01", "02"]).optional().nullable(),
 	cashierFullName: z.string().trim().max(256).optional(),

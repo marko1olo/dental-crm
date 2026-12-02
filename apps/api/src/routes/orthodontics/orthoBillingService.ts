@@ -88,22 +88,17 @@ export async function linkOrthoServiceToBillingSafely(params: LinkOrthoBillingPa
 						patientId,
 						visitId,
 						status: "draft",
-						totalRub: formatKopecksToRubles(itemKopecks),
-						totalAmountRub: priceRub,
-						totalPriceKopecks: itemKopecks,
+						totalPriceKopecks: Number(itemKopecks),
 					})
 					.returning();
 				invoice = created;
 			} else {
-				const existingKopecks = resolveOrthoInvoiceTotalKopecks(invoice);
+				const existingKopecks = BigInt(invoice.totalPriceKopecks ?? 0);
 				const newTotalKopecks = existingKopecks + itemKopecks;
-				const newTotalRub = kopecksToRubles(newTotalKopecks);
 				await tx
 					.update(patientInvoices)
 					.set({
-						totalRub: formatKopecksToRubles(newTotalKopecks),
-						totalAmountRub: newTotalRub,
-						totalPriceKopecks: newTotalKopecks,
+						totalPriceKopecks: Number(newTotalKopecks),
 					})
 					.where(and(eq(patientInvoices.id, invoice.id), eq(patientInvoices.organizationId, organizationId)));
 			}

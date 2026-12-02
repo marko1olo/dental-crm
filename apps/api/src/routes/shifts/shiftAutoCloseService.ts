@@ -178,13 +178,14 @@ export async function checkAndAutoCloseExpiredShifts(
 					: "max_duration_exceeded";
 
 		const box = boxMap.get(shift.cashBoxId);
+		const closingBalKop = Number(box?.balanceKopecks ?? 0);
 		const reconciliationResult = await reconcileSingleShift(
 			tx,
 			orgId,
 			shift,
 			box,
 			{
-				countedCashRub: box?.type === "main" ? undefined : box?.balanceRub,
+				countedCashRub: box?.type === "main" ? undefined : kopecksToRub(closingBalKop),
 			},
 			shift.openedByUserId,
 			now,
@@ -197,18 +198,8 @@ export async function checkAndAutoCloseExpiredShifts(
 			autoClosedAt: now.toISOString(),
 		};
 
-		const closingBalKop =
-			box?.balanceKopecks != null && (box.balanceKopecks !== 0 || Number(box.balanceRub || 0) === 0)
-				? Number(box.balanceKopecks)
-				: rublesToKopecks(Number(box?.balanceRub ?? 0));
-		const incomeKop =
-			shift.incomeTotalKopecks !== 0 || Number(shift.incomeTotalRub || 0) === 0
-				? Number(shift.incomeTotalKopecks)
-				: rublesToKopecks(Number(shift.incomeTotalRub || 0));
-		const expenseKop =
-			shift.expenseTotalKopecks !== 0 || Number(shift.expenseTotalRub || 0) === 0
-				? Number(shift.expenseTotalKopecks)
-				: rublesToKopecks(Number(shift.expenseTotalRub || 0));
+		const incomeKop = Number(shift.incomeTotalKopecks ?? 0);
+		const expenseKop = Number(shift.expenseTotalKopecks ?? 0);
 
 		await tx
 			.update(cashBoxShifts)
@@ -216,11 +207,8 @@ export async function checkAndAutoCloseExpiredShifts(
 				status: "closed",
 				closedAt: now,
 				closedByUserId: shift.openedByUserId,
-				closingBalanceRub: kopecksToRub(closingBalKop),
 				closingBalanceKopecks: closingBalKop,
-				incomeTotalRub: kopecksToRub(incomeKop),
 				incomeTotalKopecks: incomeKop,
-				expenseTotalRub: kopecksToRub(expenseKop),
 				expenseTotalKopecks: expenseKop,
 				zReportNumber: reconciliationResult.zReportNumber,
 				zReportData: updatedZReportData,

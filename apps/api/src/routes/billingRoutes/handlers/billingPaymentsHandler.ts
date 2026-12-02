@@ -93,10 +93,7 @@ export async function handleGetBillingPayments(
 	);
 
 	const data = rows.map((row) => {
-		const amountKopecks =
-			row.amountKopecks != null && row.amountKopecks !== 0n
-				? Number(row.amountKopecks)
-				: rublesToKopecks(Number(row.amountRub));
+		const amountKopecks = Number(row.amountKopecks ?? 0);
 		return {
 			id: row.id,
 			amountRub: kopecksToRubles(amountKopecks),

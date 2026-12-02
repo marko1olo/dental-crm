@@ -107,7 +107,6 @@ export async function getPendingTreatmentPlansForPatient(
 					name: treatmentPlans.name,
 					status: treatmentPlans.status,
 					totalPrice: treatmentPlans.totalPrice,
-					totalPriceRub: treatmentPlans.totalPriceRub,
 					totalPriceKopecks: treatmentPlans.totalPriceKopecks,
 					createdAt: treatmentPlans.createdAt,
 				})
@@ -169,11 +168,10 @@ export async function getPendingTreatmentPlansForPatient(
 						? Number(plan.totalPriceKopecks)
 						: 0;
 				const priceFromNumeric = plan.totalPrice ? Number.parseFloat(plan.totalPrice) : 0;
-				const priceFromRub = plan.totalPriceRub ? Number.parseFloat(plan.totalPriceRub) : 0;
 				const finalTotalRub =
 					kopecksValue > 0
 						? kopecksToRubles(kopecksValue)
-						: Math.max(priceFromRub, priceFromNumeric, 0);
+						: Math.max(priceFromNumeric, 0);
 
 				// Этапы
 				const stages = buildDefaultStages(finalTotalRub);

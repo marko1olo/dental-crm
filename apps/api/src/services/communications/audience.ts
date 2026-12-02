@@ -335,7 +335,7 @@ async function debtByPatient(
 	tx?: TenantDb | undefined,
 ): Promise<Map<string, number>> {
 	const run = async (client: TenantDb) => {
-		const paymentAmountKopecksExpr = sql`case when ${payments.amountKopecks} is not null and ${payments.amountKopecks} <> 0 then ${payments.amountKopecks}::bigint else round(coalesce(${payments.amountRub}, 0)::numeric * 100)::bigint end`;
+		const paymentAmountKopecksExpr = sql`coalesce(${payments.amountKopecks}, 0)::bigint`;
 		const paidRows = await client
 			.select({
 				patientId: payments.patientId,
@@ -350,8 +350,8 @@ async function debtByPatient(
 			)
 			.groupBy(payments.patientId);
 
-		const unitPriceKopecksExpr = sql`case when ${treatmentItems.unitPriceKopecks} is not null and ${treatmentItems.unitPriceKopecks} <> 0 then ${treatmentItems.unitPriceKopecks}::bigint else round(coalesce(${treatmentItems.unitPriceRub}, 0)::numeric * 100)::bigint end`;
-		const discountKopecksExpr = sql`case when ${treatmentItems.discountKopecks} is not null and ${treatmentItems.discountKopecks} <> 0 then ${treatmentItems.discountKopecks}::bigint else round(coalesce(${treatmentItems.discountRub}, 0)::numeric * 100)::bigint end`;
+		const unitPriceKopecksExpr = sql`coalesce(${treatmentItems.unitPriceKopecks}, 0)::bigint`;
+		const discountKopecksExpr = sql`coalesce(${treatmentItems.discountKopecks}, 0)::bigint`;
 		const plannedRows = await client
 			.select({
 				patientId: treatmentItems.patientId,

@@ -140,7 +140,7 @@ export const initiateSberPosPaymentHandler = async (request: FastifyRequest, rep
 				documentId: input.documentId || null,
 				invoiceId: input.invoiceId || null,
 				orderId,
-				amountKopecks: BigInt(input.amountKopecks),
+				amountKopecks: input.amountKopecks,
 				status: "WAITING_FOR_CARD",
 			})
 			.onConflictDoNothing({
@@ -543,7 +543,7 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 				.update(sberbankTransactions)
 				.set({
 					status,
-					amountKopecks: BigInt(input.amountKopecks || Number(existingTx.amountKopecks)),
+					amountKopecks: input.amountKopecks || Number(existingTx.amountKopecks),
 					updatedAt: new Date(),
 				})
 				.where(
@@ -561,7 +561,7 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 					visitId: input.visitId || null,
 					invoiceId: input.invoiceId || null,
 					orderId,
-					amountKopecks: BigInt(input.amountKopecks),
+					amountKopecks: input.amountKopecks,
 					status,
 				})
 				.onConflictDoNothing({
@@ -571,7 +571,6 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 
 		// Synchronize ledger payments table & cashless shift box
 		if (status === "SETTLED") {
-			const amountRub = kopecksToRubles(input.amountKopecks);
 			const clientMutationId = `sberpos:${orderId}`;
 
 			const [existingPayment] = await tx
@@ -594,6 +593,8 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 				const resolvedDocumentId =
 					existingTx?.documentId ||
 					(effectiveInvoiceId && isValidUuid(effectiveInvoiceId) ? effectiveInvoiceId : null);
+				const resolvedInvoiceId =
+					effectiveInvoiceId && isValidUuid(effectiveInvoiceId) ? effectiveInvoiceId : null;
 				const [insertedPayment] = await tx
 					.insert(payments)
 					.values({
@@ -601,10 +602,10 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 						patientId,
 						visitId: input.visitId || existingTx?.visitId || null,
 						documentId: resolvedDocumentId,
+						invoiceId: resolvedInvoiceId,
 						method: "card",
 						status: "paid",
-						amountRub,
-						amountKopecks: BigInt(input.amountKopecks),
+						amountKopecks: input.amountKopecks,
 						paidAt: new Date(),
 						clientMutationId,
 						note: `Оплата через Sberbank POS терминал (заказ ${orderId}, RRN ${rrn})`,

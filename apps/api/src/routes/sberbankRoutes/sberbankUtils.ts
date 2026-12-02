@@ -166,7 +166,6 @@ export async function reconcileAcquiringRefundInDb(
 
 	const visitPayments = await tx
 		.select({
-			amountRub: payments.amountRub,
 			amountKopecks: payments.amountKopecks,
 			status: payments.status,
 			fiscalReceipt: payments.fiscalReceipt,

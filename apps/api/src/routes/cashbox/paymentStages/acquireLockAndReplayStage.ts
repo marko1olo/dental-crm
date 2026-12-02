@@ -72,17 +72,9 @@ export async function acquireLockAndResolvePatient(
 			);
 		const totalExistingKop = isSplitReplay
 			? sumKopecks(
-					matchedExistingPayments.map((p) =>
-						p.amountKopecks !== null && p.amountKopecks !== undefined && p.amountKopecks !== 0n
-							? Number(p.amountKopecks)
-							: parseKopecks(p.amountRub ?? 0),
-					),
+					matchedExistingPayments.map((p) => Number(p.amountKopecks ?? 0)),
 				)
-			: existingPayment.amountKopecks !== null &&
-				  existingPayment.amountKopecks !== undefined &&
-				  existingPayment.amountKopecks !== 0n
-				? Number(existingPayment.amountKopecks)
-				: parseKopecks(existingPayment.amountRub ?? 0);
+			: Number(existingPayment.amountKopecks ?? 0);
 		const totalExistingRub = kopecksToRubles(totalExistingKop);
 
 		let replayFamilyPrevBal = 0;

@@ -45,6 +45,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 					organizationId: orgId,
 					paymentId: "00000000-0000-7000-8000-000000000002",
 					visitId: null,
+					clientMutationId: "00000000-0000-7000-8000-000000000888",
 					receiptType: "income",
 					status: "printed",
 					payloadJson: {

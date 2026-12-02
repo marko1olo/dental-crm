@@ -19,6 +19,7 @@ import {
 	payments,
 } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { resolveSafeKopecks } from "./advanceHelpers.js";
 import { type CreditAdvanceParams, PatientBalanceError } from "./types.js";
 
@@ -95,6 +96,7 @@ export async function creditPersonalAdvanceOp(
 	}
 
 	const now = new Date();
+	await assertAccountingPeriodOpen(tx, organizationId, now);
 	const defaultNote = `Внесение аванса на лечение (${method === "cash" ? "наличные" : "безналичные"})`;
 	const operationNote = notes?.trim() || defaultNote;
 	const statutoryMethod = normalizePaymentMethod(method);
@@ -104,8 +106,7 @@ export async function creditPersonalAdvanceOp(
 		.values({
 			organizationId,
 			patientId,
-			amountRub,
-			amountKopecks: BigInt(amountKopecks),
+			amountKopecks,
 			method: statutoryMethod,
 			status: "paid",
 			clientMutationId: idempotencyKey,
@@ -130,7 +131,7 @@ export async function creditPersonalAdvanceOp(
 			organizationId,
 			patientId,
 			patientName: patient.fullName || "Пациент клиники",
-			depositAmountKopecks: BigInt(amountKopecks),
+			depositAmountKopecks: amountKopecks,
 			taggedTargetType: "deposit",
 			taggedTargetName: "Аванс на лечение",
 			allocationStatus: "unallocated",
@@ -143,10 +144,8 @@ export async function creditPersonalAdvanceOp(
 
 	let cashOp: typeof cashOperations.$inferSelect | undefined;
 	if (lockedBox) {
-		const beforeKop = resolveSafeKopecks(lockedBox.balanceKopecks, lockedBox.balanceRub);
-		const balanceBeforeRub = kopecksToRubles(beforeKop);
+		const beforeKop = resolveSafeKopecks(lockedBox.balanceKopecks, null);
 		const afterKop = beforeKop + amountKopecks;
-		const balanceAfterRub = kopecksToRubles(afterKop);
 
 		const [activeShift] = await tx
 			.select()
@@ -164,7 +163,6 @@ export async function creditPersonalAdvanceOp(
 		await tx
 			.update(cashBoxes)
 			.set({
-				balanceRub: balanceAfterRub,
 				balanceKopecks: afterKop,
 				updatedAt: now,
 			})
@@ -172,12 +170,11 @@ export async function creditPersonalAdvanceOp(
 
 		if (activeShift) {
 			const nextIncomeKop =
-				resolveSafeKopecks(activeShift.incomeTotalKopecks, activeShift.incomeTotalRub) +
+				resolveSafeKopecks(activeShift.incomeTotalKopecks, null) +
 				amountKopecks;
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalRub: kopecksToRubles(nextIncomeKop),
 					incomeTotalKopecks: nextIncomeKop,
 					updatedAt: now,
 				})
@@ -191,12 +188,9 @@ export async function creditPersonalAdvanceOp(
 				cashBoxId: lockedBox.id,
 				shiftId: activeShift?.id ?? null,
 				operationType: "income",
-				amountRub,
 				amountKopecks,
-				balanceBeforeRub,
-				balanceBeforeKopecks: BigInt(beforeKop),
-				balanceAfterRub,
-				balanceAfterKopecks: BigInt(afterKop),
+				balanceBeforeKopecks: beforeKop,
+				balanceAfterKopecks: afterKop,
 				reasonText: operationNote,
 				patientId,
 				operatorId: operatorId ?? null,

@@ -285,21 +285,21 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 							mappedStatus === "success" &&
 							!lockedPayment
 						) {
-							const amountRub = kopecksToRubles(lockedTx.amountKopecks);
+							const resolvedInvoiceId =
+								lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
+									? lockedTx.invoiceId
+									: null;
 							const [insertedPayment] = await tx
 								.insert(payments)
 								.values({
 									organizationId: orgId,
 									patientId: lockedTx.patientId,
 									visitId: lockedTx.visitId ? lockedTx.visitId : null,
-									documentId:
-										lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
-											? lockedTx.invoiceId
-											: lockedTx.documentId || null,
+									documentId: resolvedInvoiceId || lockedTx.documentId || null,
+									invoiceId: resolvedInvoiceId,
 									method: "card",
 									status: "paid",
-									amountRub,
-									amountKopecks: lockedTx.amountKopecks,
+									amountKopecks: Number(lockedTx.amountKopecks),
 									paidAt: new Date(),
 									clientMutationId: `sberbank:${orderId}`,
 									note: `Оплата через Сбербанк Эквайринг (заказ ${orderId})`,

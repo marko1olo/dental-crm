@@ -296,7 +296,6 @@ export class MdlpDisposalService {
 						series: parsed.series ?? parsed.lot ?? null,
 						expirationDate: parsed.expirationDate,
 						status: "in_stock",
-						costRub: null,
 						costKopecks: null,
 					})
 					.onConflictDoNothing()
@@ -407,7 +406,7 @@ export class MdlpDisposalService {
 							serialNumber: q.serialNumber,
 							series: q.series,
 							costKopecks: q.costKopecks != null ? Number(q.costKopecks) : null,
-							costRub: q.costRub != null ? Number(q.costRub) : null,
+							costRub: q.costKopecks != null ? kopecksToRubles(Number(q.costKopecks)) : null,
 							patientId: q.patientId ?? input.patientId,
 							visitId: q.visitId ?? input.visitId,
 							doctorId: q.doctorId ?? input.doctorId,
@@ -600,10 +599,9 @@ export class MdlpDisposalService {
 							inventoryItemId: inventoryItemId ?? existing.inventoryItemId,
 							batchId: batchId ?? existing.batchId,
 							inventoryTransactionId: inventoryTransactionId ?? existing.inventoryTransactionId,
-							costRub: resolvedKopecks != null ? String(kopecksToRubles(resolvedKopecks)) : existing.costRub,
 							costKopecks:
 								resolvedKopecks != null
-									? BigInt(resolvedKopecks)
+									? resolvedKopecks
 									: existing.costKopecks,
 							crptReceiptNumber,
 							schema10560Xml: schemaDoc.xmlContent,
@@ -640,8 +638,7 @@ export class MdlpDisposalService {
 							inventoryItemId,
 							batchId,
 							inventoryTransactionId,
-							costRub: resolvedKopecks != null ? String(kopecksToRubles(resolvedKopecks)) : null,
-							costKopecks: resolvedKopecks != null ? BigInt(resolvedKopecks) : null,
+							costKopecks: resolvedKopecks ?? null,
 							crptReceiptNumber,
 							schema10560Xml: schemaDoc.xmlContent,
 							schema10560Json: schemaDoc.jsonContent,

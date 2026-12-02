@@ -48,23 +48,8 @@ export async function findPaymentByClientMutationIdInDb(
 	const payment = matchedPayments[0];
 	if (!payment) return null;
 	const isSplitMatch = matchedPayments.length > 1 || (payment.clientMutationId?.includes(":") ?? false);
-	const totalAmountKop = matchedPayments.reduce((acc, p) => {
-		const hasStoredKopecks =
-			p.amountKopecks !== undefined &&
-			p.amountKopecks !== null &&
-			(p.amountKopecks !== 0n || !p.amountRub);
-		const kop = hasStoredKopecks
-			? Number(p.amountKopecks)
-			: rublesToKopecks(Number(p.amountRub || 0));
-		return acc + kop;
-	}, 0);
-	const totalAmountRub =
-		isSplitMatch ||
-		(payment.amountKopecks !== undefined &&
-			payment.amountKopecks !== null &&
-			(payment.amountKopecks !== 0n || !payment.amountRub))
-			? kopecksToRub(totalAmountKop)
-			: payment.amountRub;
+	const totalAmountKop = matchedPayments.reduce((acc, p) => acc + Number(p.amountKopecks ?? 0), 0);
+	const totalAmountRub = kopecksToRub(totalAmountKop);
 	return {
 		id: payment.id,
 		organizationId: payment.organizationId,
@@ -197,10 +182,7 @@ export async function getDocumentForBilling(
 				visitId: inv.visitId,
 				kind: "payment_invoice",
 				status: inv.status === "paid" ? "settled" : "issued",
-				totalAmountRub:
-					inv.totalPriceKopecks > 0n
-						? kopecksToRub(Number(inv.totalPriceKopecks))
-						: (inv.totalAmountRub ?? Number(inv.totalRub || 0)),
+				totalAmountRub: kopecksToRub(Number(inv.totalPriceKopecks ?? 0)),
 			};
 			return invoiceDoc;
 		}
@@ -231,10 +213,7 @@ export async function getPaymentsByPatientIdInDb(
 				patientId: p.patientId,
 				visitId: p.visitId,
 				documentId: p.documentId,
-				amountRub:
-					p.amountKopecks !== undefined && p.amountKopecks !== null && p.amountKopecks !== 0n
-						? kopecksToRub(Number(p.amountKopecks))
-						: p.amountRub,
+				amountRub: kopecksToRub(Number(p.amountKopecks ?? 0)),
 				method: p.method,
 				clientMutationId: p.clientMutationId,
 				fiscalReceiptNumber: p.fiscalReceiptNumber,

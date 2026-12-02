@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import {
 	bigint,
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -16,9 +17,11 @@ import {
 	pgTable,
 	text,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organizations, users } from "./auth.js";
+import { patientInvoices } from "./billingModules/billingInvoicesSchema.js";
 import { labOrders, treatmentPlans } from "./clinical.js";
 import { patients } from "./patients.js";
 
@@ -40,9 +43,6 @@ export const cashBoxes = pgTable(
 			.references(() => organizations.id),
 		name: text("name").notNull(),
 		type: text("type").notNull(), // "main" | "extra" | "cashless" | "dms" | "account" | "expenses"
-		balanceRub: numeric("balance_rub", { precision: 14, scale: 2, mode: "number" })
-			.notNull()
-			.default(0),
 		balanceKopecks: bigint("balance_kopecks", { mode: "number" })
 			.notNull()
 			.default(0),
@@ -90,21 +90,11 @@ export const cashBoxShifts = pgTable(
 			.notNull()
 			.references(() => users.id),
 		closedByUserId: uuid("closed_by_user_id").references(() => users.id),
-		startBalanceRub: numeric("start_balance_rub", { precision: 14, scale: 2, mode: "number" })
-			.notNull()
-			.default(0),
 		startBalanceKopecks: bigint("start_balance_kopecks", { mode: "number" })
 			.notNull()
 			.default(0),
-		closingBalanceRub: numeric("closing_balance_rub", { precision: 14, scale: 2, mode: "number" }),
 		closingBalanceKopecks: bigint("closing_balance_kopecks", { mode: "number" }),
-		incomeTotalRub: numeric("income_total_rub", { precision: 14, scale: 2, mode: "number" })
-			.notNull()
-			.default(0),
 		incomeTotalKopecks: bigint("income_total_kopecks", { mode: "number" })
-			.notNull()
-			.default(0),
-		expenseTotalRub: numeric("expense_total_rub", { precision: 14, scale: 2, mode: "number" })
 			.notNull()
 			.default(0),
 		expenseTotalKopecks: bigint("expense_total_kopecks", { mode: "number" })
@@ -179,12 +169,9 @@ export const cashOperations = pgTable(
 			.references(() => cashBoxes.id),
 		shiftId: uuid("shift_id").references(() => cashBoxShifts.id),
 		operationType: text("operation_type").notNull(), // "income" | "expense" | "introduction" | "withdrawal" | "transfer"
-		amountRub: numeric("amount_rub", { precision: 14, scale: 2, mode: "number" }).notNull(),
 		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull().default(0),
-		balanceBeforeRub: numeric("balance_before_rub", { precision: 14, scale: 2, mode: "number" }).notNull(),
-		balanceBeforeKopecks: bigint("balance_before_kopecks", { mode: "bigint" }).notNull().default(0n),
-		balanceAfterRub: numeric("balance_after_rub", { precision: 14, scale: 2, mode: "number" }).notNull(),
-		balanceAfterKopecks: bigint("balance_after_kopecks", { mode: "bigint" }).notNull().default(0n),
+		balanceBeforeKopecks: bigint("balance_before_kopecks", { mode: "number" }).notNull().default(0),
+		balanceAfterKopecks: bigint("balance_after_kopecks", { mode: "number" }).notNull().default(0),
 		reasonId: uuid("reason_id").references(() => cashExpenseReasons.id),
 		reasonCode: integer("reason_code"),
 		reasonText: text("reason_text"),
@@ -249,18 +236,15 @@ export const installmentContracts = pgTable(
 			.notNull()
 			.references(() => patients.id),
 		treatmentPlanId: uuid("treatment_plan_id").references(() => treatmentPlans.id),
+		invoiceId: uuid("invoice_id").references(() => patientInvoices.id, {
+			onDelete: "set null",
+		}),
 		contractNumber: text("contract_number").notNull(),
-		totalAmountRub: numeric("total_amount_rub", { precision: 12, scale: 2, mode: "number" }).notNull(),
-		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "bigint" }).notNull().default(0n),
-		downPaymentRub: numeric("down_payment_rub", { precision: 12, scale: 2, mode: "number" }).notNull(),
-		downPaymentKopecks: bigint("down_payment_kopecks", { mode: "bigint" }).notNull().default(0n),
+		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "number" }).notNull().default(0),
+		downPaymentKopecks: bigint("down_payment_kopecks", { mode: "number" }).notNull().default(0),
 		monthsCount: integer("months_count").notNull(),
-		paidAmountRub: numeric("paid_amount_rub", { precision: 12, scale: 2, mode: "number" })
-			.notNull()
-			.default(0),
-		paidAmountKopecks: bigint("paid_amount_kopecks", { mode: "bigint" }).notNull().default(sql`0::bigint`),
-		remainingAmountRub: numeric("remaining_amount_rub", { precision: 12, scale: 2, mode: "number" }).notNull(),
-		remainingAmountKopecks: bigint("remaining_amount_kopecks", { mode: "bigint" }).notNull().default(0n),
+		paidAmountKopecks: bigint("paid_amount_kopecks", { mode: "number" }).notNull().default(0),
+		remainingAmountKopecks: bigint("remaining_amount_kopecks", { mode: "number" }).notNull().default(0),
 		status: text("status").notNull().default("active"), // "active" | "completed" | "closed_early" | "cancelled" | "overdue"
 		signedAt: timestamp("signed_at", { withTimezone: true })
 			.notNull()
@@ -279,6 +263,7 @@ export const installmentContracts = pgTable(
 		patientIdx: index("installment_contracts_patient_idx").on(t.patientId),
 		statusIdx: index("installment_contracts_status_idx").on(t.status),
 		treatmentPlanIdx: index("installment_contracts_treatment_plan_idx").on(t.treatmentPlanId),
+		invoiceIdx: index("installment_contracts_invoice_id_idx").on(t.invoiceId),
 		orgPatientIdx: index("installment_contracts_org_patient_idx").on(
 			t.organizationId,
 			t.patientId,
@@ -308,8 +293,7 @@ export const installmentTranches = pgTable(
 			.notNull()
 			.references(() => organizations.id),
 		trancheNumber: integer("tranche_number").notNull(),
-		amountRub: numeric("amount_rub", { precision: 12, scale: 2, mode: "number" }).notNull(),
-		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull().default(0n),
+		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull().default(0),
 		paidAmountKopecks: bigint("paid_amount_kopecks", { mode: "number" }).notNull().default(0),
 		dueDate: timestamp("due_date", { withTimezone: true }).notNull(),
 		paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -409,6 +393,47 @@ export const doctorPayrollStatements = pgTable(
 		orgDoctorIdx: index("doctor_payroll_statements_org_doctor_idx").on(
 			t.organizationId,
 			t.doctorId,
+		),
+	}),
+);
+
+
+/**
+ * Отчётные финансовые периоды клиники (закрытие периода и защита от изменений задним числом).
+ */
+export const accountingPeriods = pgTable(
+	"accounting_periods",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id),
+		periodMonth: text("period_month").notNull(), // "YYYY-MM"
+		startDate: date("start_date", { mode: "string" }).notNull(),
+		endDate: date("end_date", { mode: "string" }).notNull(),
+		status: text("status").notNull().default("open"), // "open" | "closed"
+		closedBy: uuid("closed_by").references(() => users.id, { onDelete: "set null" }),
+		closedAt: timestamp("closed_at", { withTimezone: true }),
+		reopenedBy: uuid("reopened_by").references(() => users.id, { onDelete: "set null" }),
+		reopenedAt: timestamp("reopened_at", { withTimezone: true }),
+		notes: text("notes"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgPeriodMonthUnique: uniqueIndex("accounting_periods_org_period_month_uidx").on(
+			t.organizationId,
+			t.periodMonth,
+		),
+		orgStatusDatesIdx: index("accounting_periods_org_status_dates_idx").on(
+			t.organizationId,
+			t.status,
+			t.startDate,
+			t.endDate,
 		),
 	}),
 );

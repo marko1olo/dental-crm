@@ -196,7 +196,7 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.ok(dbInvoice, "Invoice record must exist in PostgreSQL patient_invoices");
 		assert.strictEqual(dbInvoice.patientId, PATIENT_ID);
 		assert.strictEqual(dbInvoice.visitId, VISIT_ID);
-		assert.strictEqual(Number(dbInvoice.totalAmountRub), 4850);
+		assert.strictEqual(Number(dbInvoice.totalPriceKopecks), 485000);
 		assert.strictEqual(dbInvoice.status, "issued");
 
 		// Верификация treatment_items
@@ -214,8 +214,8 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		const toothItem = dbItems.find((it) => it.toothCode === "16");
 		assert.ok(toothItem, "Tooth 16 item must exist");
 		assert.strictEqual(toothItem.title, "Лечение кариеса с постановкой световой пломбы");
-		assert.strictEqual(toothItem.priceRub, 4050);
-		assert.strictEqual(toothItem.discountRub, 450);
+		assert.strictEqual(Number(toothItem.priceKopecks), 405000);
+		assert.strictEqual(Number(toothItem.discountKopecks), 45000);
 	});
 
 	it("3. GET /api/invoices/pending returns freshly created real invoice", async (t) => {

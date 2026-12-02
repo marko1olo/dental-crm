@@ -18,6 +18,7 @@ import {
 	payments,
 } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { resolveSafeKopecks } from "./advanceHelpers.js";
 import { getDetailedPatientBalance } from "./balanceQueryService.js";
 import { PatientBalanceError, type RefundAdvanceParams } from "./types.js";
@@ -117,7 +118,7 @@ export async function refundPersonalAdvanceOp(
 		throw new PatientBalanceError("CashBoxNotFound", "Кассовый счет не найден.", 404);
 	}
 
-	const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks, targetBox.balanceRub);
+	const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks, null);
 	if (beforeKop < amountKopecks) {
 		throw new PatientBalanceError(
 			"InsufficientFunds",
@@ -127,9 +128,8 @@ export async function refundPersonalAdvanceOp(
 	}
 
 	const afterKop = beforeKop - amountKopecks;
-	const balanceBeforeRub = kopecksToRubles(beforeKop);
-	const balanceAfterRub = kopecksToRubles(afterKop);
 	const now = new Date();
+	await assertAccountingPeriodOpen(tx, organizationId, now);
 
 	const [activeShift] = await tx
 		.select()
@@ -147,7 +147,6 @@ export async function refundPersonalAdvanceOp(
 	await tx
 		.update(cashBoxes)
 		.set({
-			balanceRub: balanceAfterRub,
 			balanceKopecks: afterKop,
 			updatedAt: now,
 		})
@@ -155,12 +154,11 @@ export async function refundPersonalAdvanceOp(
 
 	if (activeShift) {
 		const nextExpenseKop =
-			resolveSafeKopecks(activeShift.expenseTotalKopecks, activeShift.expenseTotalRub) +
+			resolveSafeKopecks(activeShift.expenseTotalKopecks, null) +
 			amountKopecks;
 		await tx
 			.update(cashBoxShifts)
 			.set({
-				expenseTotalRub: kopecksToRubles(nextExpenseKop),
 				expenseTotalKopecks: nextExpenseKop,
 				updatedAt: now,
 			})
@@ -176,12 +174,9 @@ export async function refundPersonalAdvanceOp(
 			cashBoxId: targetBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "expense",
-			amountRub,
 			amountKopecks,
-			balanceBeforeRub,
-			balanceBeforeKopecks: BigInt(beforeKop),
-			balanceAfterRub,
-			balanceAfterKopecks: BigInt(afterKop),
+			balanceBeforeKopecks: beforeKop,
+			balanceAfterKopecks: afterKop,
 			reasonText: note,
 			patientId,
 			operatorId: operatorId ?? null,
@@ -205,8 +200,7 @@ export async function refundPersonalAdvanceOp(
 		.values({
 			organizationId,
 			patientId,
-			amountRub: -amountRub,
-			amountKopecks: -BigInt(amountKopecks),
+			amountKopecks: -amountKopecks,
 			method: refundMethod,
 			status: "refunded",
 			clientMutationId: idempotencyKey,
@@ -264,13 +258,13 @@ export async function refundPersonalAdvanceOp(
 	let refundAcc = amountKopecks;
 	for (const row of advanceRows) {
 		if (refundAcc <= 0) break;
-		const rowKop = Number(row.depositAmountKopecks ?? 0n);
+		const rowKop = Number(row.depositAmountKopecks ?? 0);
 		if (rowKop <= refundAcc) {
 			await tx
 				.update(advanceDepositTaggings)
 				.set({
 					allocationStatus: "spent",
-					depositAmountKopecks: 0n,
+					depositAmountKopecks: 0,
 				})
 				.where(
 					and(
@@ -284,7 +278,7 @@ export async function refundPersonalAdvanceOp(
 			await tx
 				.update(advanceDepositTaggings)
 				.set({
-					depositAmountKopecks: BigInt(remainingRowKop),
+					depositAmountKopecks: remainingRowKop,
 				})
 				.where(
 					and(

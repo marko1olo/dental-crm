@@ -144,10 +144,7 @@ export async function calculateShiftTenderTotals(
 	let opsOperationalExpenseKop = 0;
 
 	for (const op of ops) {
-		const amtKop =
-			op.amountKopecks !== null && op.amountKopecks !== undefined
-				? Number(op.amountKopecks)
-				: rubToKopecks(op.amountRub);
+		const amtKop = Number(op.amountKopecks ?? 0);
 		const meta =
 			op.metadata && typeof op.metadata === "object"
 				? (op.metadata as Record<string, unknown>)
@@ -280,10 +277,7 @@ export async function calculateShiftTenderTotals(
 				continue;
 			}
 
-			const amtKop =
-				p.amountKopecks !== undefined && p.amountKopecks !== null && p.amountKopecks !== 0n
-					? Number(p.amountKopecks)
-					: rubToKopecks(p.amountRub);
+			const amtKop = Number(p.amountKopecks ?? 0);
 			// Negative ledger rows represent return outflows already captured in opsReturnCashKop.
 			if (amtKop <= 0) {
 				continue;
@@ -401,10 +395,7 @@ export async function calculateShiftTenderTotals(
 	);
 
 	// Expected physical cash in drawer = start + cashIncome + cashAdvanceDeposits + introductions - withdrawals - operationalExpenses - cashReturns
-	const startKop =
-		shift.startBalanceKopecks !== undefined && shift.startBalanceKopecks !== null && shift.startBalanceKopecks !== 0
-			? Number(shift.startBalanceKopecks)
-			: rubToKopecks(shift.startBalanceRub);
+	const startKop = Number(shift.startBalanceKopecks ?? 0);
 	const expectedCashKop =
 		startKop +
 		cashKop +
@@ -425,7 +416,10 @@ export async function calculateShiftTenderTotals(
 		returnTotalRub,
 		operationalExpenseRub,
 		netRevenueRub,
-		expectedCashInDrawerRub: targetBox?.type === "main" ? expectedCashInDrawerRub : targetBox?.balanceRub ?? 0,
+		expectedCashInDrawerRub:
+			targetBox?.type === "main"
+				? expectedCashInDrawerRub
+				: kopecksToRub(Number(targetBox?.balanceKopecks ?? 0)),
 		totalIntroductionsRub,
 		totalWithdrawalsRub,
 	};
@@ -524,12 +518,7 @@ export async function reconcileSingleShift(
 	const calculatedTotals = await calculateShiftTenderTotals(tx, orgId, shift, targetBox, now);
 
 	const isPhysicalCashBox = targetBox?.type === "main" || targetBox?.type === "extra";
-	const boxBalanceKop = targetBox
-		? targetBox.balanceKopecks != null &&
-			(Number(targetBox.balanceKopecks) !== 0 || Number(targetBox.balanceRub || 0) === 0)
-			? Number(targetBox.balanceKopecks)
-			: rubToKopecks(targetBox.balanceRub ?? 0)
-		: 0;
+	const boxBalanceKop = Number(targetBox?.balanceKopecks ?? 0);
 	const boxBalanceRubSafe = kopecksToRub(boxBalanceKop);
 	const expectedCash = isPhysicalCashBox
 		? targetBox?.type === "main"
@@ -598,13 +587,16 @@ export async function reconcileSingleShift(
 	const zReportData = buildZReportDataPayload({
 		now,
 		cashierFullName: input.cashierFullName ?? null,
-		startingBalanceRub: shift.startBalanceRub,
+		startingBalanceRub: kopecksToRub(Number(shift.startBalanceKopecks ?? 0)),
 		finalBalanceRub,
 		incomeTotalRub:
 			netRevenueRub + returnTotalRub > 0
 				? kopecksToRub(rubToKopecks(netRevenueRub) + rubToKopecks(returnTotalRub))
-				: shift.incomeTotalRub,
-		expenseTotalRub: combinedExpenseRub > 0 ? combinedExpenseRub : shift.expenseTotalRub,
+				: kopecksToRub(Number(shift.incomeTotalKopecks ?? 0)),
+		expenseTotalRub:
+			combinedExpenseRub > 0
+				? combinedExpenseRub
+				: kopecksToRub(Number(shift.expenseTotalKopecks ?? 0)),
 		countedCashRub,
 		incomeCashRub,
 		incomeElectronicRub,

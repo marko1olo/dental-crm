@@ -67,8 +67,7 @@ describe("отчёты руководителю: продуктивность в
 				.values({
 					organizationId: ctx.orgId,
 					patientId: ctx.patientNew,
-					amountRub: 3_000,
-					amountKopecks: 300_000n,
+					amountKopecks: 300_000,
 					status: "paid",
 					paidAt: inPeriod,
 				})

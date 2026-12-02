@@ -2,16 +2,16 @@
  * shiftCloseHandler.ts — Atomic Shift Closing & 54-FZ Z-Report Engine.
  *
  * Strictly separates DB transactions from physical KKT network/serial I/O:
- * - Phase 1: withTenantCtx read (idempotency fast-path + cashier resolution + open shift numbers)
+ * - Phase 1: withTenantWriteCtx advisory lock + idempotency check + atomic claim (`status = "closing"`)
  * - Phase 2: LanKktDriverService.closeShift OUTSIDE PostgreSQL transaction
- * - Phase 3: withTenantCtx advisory lock + idempotency re-check + Z-report reconciliation & update
+ * - Phase 3: withTenantWriteCtx advisory lock + Z-report reconciliation & update (`"closing"` -> `"closed"`)
  */
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { kopecksToRub, rublesToKopecks } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	cashBoxes,
@@ -20,10 +20,60 @@ import {
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { resolveEffectiveCashierUserId } from "../cashboxHelpers.js";
 import { closeShiftBodySchema } from "../cashboxSchemas.js";
-import type { CloseShiftResponseBody } from "../types.js";
+import type { CloseShiftResponseBody, ZReportDataPayload } from "../types.js";
 import { reconcileSingleShift } from "./shiftReconciliationEngine.js";
+
+const STALE_CLOSING_LOCK_MS = 120_000;
+
+function readHeaderString(val: string | string[] | undefined): string | undefined {
+	if (typeof val === "string") return val;
+	if (Array.isArray(val) && typeof val[0] === "string") return val[0];
+	return undefined;
+}
+
+function readZReportStringField(raw: unknown, key: string): string | undefined {
+	if (!raw || typeof raw !== "object") return undefined;
+	const value = Reflect.get(raw, key);
+	return typeof value === "string" ? value : undefined;
+}
+
+function isZReportDataPayload(raw: unknown): raw is ZReportDataPayload {
+	if (!raw || typeof raw !== "object") return false;
+	return (
+		typeof Reflect.get(raw, "closedAtIso") === "string" &&
+		typeof Reflect.get(raw, "startingBalanceRub") === "number" &&
+		typeof Reflect.get(raw, "finalBalanceRub") === "number"
+	);
+}
+
+function buildInitialZReportStub(
+	nowIso: string,
+	cashierName: string | null,
+	idempotencyKey: string,
+): ZReportDataPayload {
+	return {
+		closedAtIso: nowIso,
+		cashierFullName: cashierName,
+		startingBalanceRub: 0,
+		finalBalanceRub: 0,
+		incomeTotalRub: 0,
+		expenseTotalRub: 0,
+		countedCashRub: 0,
+		incomeCashRub: null,
+		incomeElectronicRub: null,
+		incomeSbpRub: null,
+		advanceOffsetRub: null,
+		netRevenueRub: null,
+		differenceRub: 0,
+		isBalanced: true,
+		closeIdempotencyKey: idempotencyKey,
+		closingStartedAt: nowIso,
+		reconciliation: null,
+	};
+}
 
 function resolveSafeKopecks(
 	kopecksVal: number | bigint | null | undefined,
@@ -64,8 +114,8 @@ export async function handleCloseCashShift(
 	const requestedUserId = inputData.closedByUserId;
 
 	const rawKey =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined) ||
+		readHeaderString(request.headers["idempotency-key"]) ||
+		readHeaderString(request.headers["x-idempotency-key"]) ||
 		inputData.idempotencyKey ||
 		inputData.clientMutationId;
 	const parsedKey = rawKey?.trim();
@@ -87,81 +137,75 @@ export async function handleCloseCashShift(
 	}
 	const idempotencyKey = parsedKey;
 
-	// Phase 1: Lightweight DB read (cashier resolution + shift numbers for KKT Z-report)
-	const preflight = await withTenantCtx(orgId, async (tx) => {
+	// Phase 1: Atomic DB claim inside advisory lock (idempotency fast-path + status='closing')
+	type Phase1Result =
+		| {
+				readonly kind: "replay";
+				readonly shifts: (typeof cashBoxShifts.$inferSelect)[];
+		  }
+		| { readonly kind: "in_progress" }
+		| {
+				readonly kind: "claimed";
+				readonly effectiveUserId: string | null;
+				readonly claimedShiftIds: readonly string[];
+				readonly firstShiftNumber: number;
+		  };
+
+	const preflight = await withTenantWriteCtx(orgId, async (tx): Promise<Phase1Result> => {
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_shifts_lock'))`,
+		);
+
+		const existingByIdem = await tx
+			.select()
+			.from(cashBoxShifts)
+			.where(
+				and(
+					eq(cashBoxShifts.organizationId, orgId),
+					sql`${cashBoxShifts.zReportData}->>'closeIdempotencyKey' = ${idempotencyKey}`,
+				),
+			)
+			.orderBy(asc(cashBoxShifts.id));
+
+		if (existingByIdem.length > 0) {
+			const hasAnyClosing = existingByIdem.some((s) => s.status === "closing");
+			if (hasAnyClosing) {
+				return { kind: "in_progress" };
+			}
+			return { kind: "replay", shifts: existingByIdem };
+		}
+
+		const activeClosingShifts = await tx
+			.select()
+			.from(cashBoxShifts)
+			.where(
+				and(
+					eq(cashBoxShifts.organizationId, orgId),
+					eq(cashBoxShifts.status, "closing"),
+				),
+			)
+			.orderBy(asc(cashBoxShifts.id))
+			.for("update");
+
+		const now = new Date();
+		const nowIso = now.toISOString();
+		const staleClosingIds: string[] = [];
+
+		for (const cs of activeClosingShifts) {
+			const startedRaw = readZReportStringField(cs.zReportData, "closingStartedAt");
+			const startedMs = typeof startedRaw === "string" ? Date.parse(startedRaw) : NaN;
+			if (!Number.isFinite(startedMs) || now.getTime() - startedMs < STALE_CLOSING_LOCK_MS) {
+				return { kind: "in_progress" };
+			}
+			staleClosingIds.push(cs.id);
+		}
+
 		const effectiveUserId = await resolveEffectiveCashierUserId(
 			tx,
 			orgId,
 			requestedUserId,
 			currentUserId,
 		);
-
-		const openShifts = await tx
-			.select({ id: cashBoxShifts.id, shiftNumber: cashBoxShifts.shiftNumber })
-			.from(cashBoxShifts)
-			.where(
-				and(
-					eq(cashBoxShifts.organizationId, orgId),
-					eq(cashBoxShifts.status, "open"),
-				),
-			);
-
-		return {
-			effectiveUserId,
-			firstShiftNumber: openShifts[0]?.shiftNumber ?? 1,
-			hasOpenShifts: openShifts.length > 0,
-		};
-	});
-
-	// Phase 2: Physical KKT Z-report strictly OUTSIDE PostgreSQL transactions (zero lock holding on TCP I/O)
-	let kktZResult: Awaited<ReturnType<typeof LanKktDriverService.closeShift>> | undefined;
-	if (preflight.hasOpenShifts) {
-		try {
-			kktZResult = await LanKktDriverService.closeShift({
-				cashierName: inputData.cashierFullName || identity.fullName || "Кассир",
-				shiftNumber: preflight.firstShiftNumber,
-			});
-		} catch (err: unknown) {
-			request.log.warn({ err }, "LanKktDriverService.closeShift non-blocking warning");
-		}
-	}
-
-	// Phase 3: Atomic ACID reconciliation, Z-report storage, and shift closure inside advisory lock
-	const closeResponse = await withTenantCtx(orgId, async (tx) => {
-		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_shifts_lock'))`,
-		);
-
-		let activeVisitsInChair: {
-			id: string;
-			patientId: string;
-			doctorUserId: string;
-			startsAt: Date;
-		}[] = [];
-
-		const unfinishedVisits = await tx
-			.select({
-				id: appointments.id,
-				patientId: appointments.patientId,
-				doctorUserId: appointments.doctorUserId,
-				startsAt: appointments.startsAt,
-			})
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, orgId),
-					eq(appointments.status, "in_treatment"),
-				),
-			)
-			.limit(10);
-
-		if (unfinishedVisits.length > 0) {
-			activeVisitsInChair = unfinishedVisits;
-			request.log.warn(
-				{ unfinishedCount: unfinishedVisits.length, orgId },
-				"Closing cash shift with active visits in chair (non-blocking soft warning)",
-			);
-		}
 
 		const openShifts = await tx
 			.select()
@@ -171,137 +215,311 @@ export async function handleCloseCashShift(
 					eq(cashBoxShifts.organizationId, orgId),
 					eq(cashBoxShifts.status, "open"),
 				),
-			);
+			)
+			.orderBy(asc(cashBoxShifts.id))
+			.for("update");
 
-		const closed: (typeof cashBoxShifts.$inferSelect)[] = [];
-		const now = new Date();
-
-		const boxIds = [...new Set(openShifts.map((s) => s.cashBoxId))];
-		const boxes =
-			boxIds.length > 0
-				? await tx
-						.select()
-						.from(cashBoxes)
-						.where(and(eq(cashBoxes.organizationId, orgId), inArray(cashBoxes.id, boxIds)))
-				: [];
-		const boxMap = new Map(boxes.map((b) => [b.id, b]));
-
-		let primaryResult: Awaited<ReturnType<typeof reconcileSingleShift>> | undefined;
-
-		for (const shift of openShifts) {
-			const box = boxMap.get(shift.cashBoxId);
-			const closingBalanceKop = resolveSafeKopecks(box?.balanceKopecks, box?.balanceRub);
-			const finalBalance = kopecksToRub(closingBalanceKop);
-
-			const reconciliationResult = await reconcileSingleShift(
-				tx,
-				orgId,
-				shift,
-				box,
-				inputData,
-				preflight.effectiveUserId,
-				now,
-			);
-
-			if (kktZResult?.success && kktZResult.fiscalDocumentNumber) {
-				reconciliationResult.fiscalDocNumber = kktZResult.fiscalDocumentNumber;
-				if (kktZResult.fiscalSign) reconciliationResult.fiscalSign = kktZResult.fiscalSign;
-				if (kktZResult.qrString) reconciliationResult.qrString = kktZResult.qrString;
-				reconciliationResult.zReportData.fiscalDocNumber = kktZResult.fiscalDocumentNumber;
-				if (kktZResult.fiscalSign) reconciliationResult.zReportData.fiscalSign = kktZResult.fiscalSign;
-				if (kktZResult.qrString) reconciliationResult.zReportData.qrString = kktZResult.qrString;
-			}
-
-			if (!primaryResult || box?.type === "main") {
-				primaryResult = reconciliationResult;
-			}
-
-			const grossShiftIncomeKop =
-				rublesToKopecks(reconciliationResult.totals.incomeCashRub || 0) +
-				rublesToKopecks(reconciliationResult.totals.incomeElectronicRub || 0) +
-				rublesToKopecks(reconciliationResult.totals.incomeSbpRub || 0) +
-				rublesToKopecks(reconciliationResult.totals.advanceOffsetRub || 0) +
-				rublesToKopecks(reconciliationResult.totals.insuranceTotalRub || 0);
-			const incomeTotalKop =
-				grossShiftIncomeKop > 0
-					? grossShiftIncomeKop
-					: resolveSafeKopecks(shift.incomeTotalKopecks, shift.incomeTotalRub);
-			const reconciledReturnKop = rublesToKopecks(
-				reconciliationResult.totals.returnTotalRub || 0,
-			);
-			const reconciledOpExpenseKop = rublesToKopecks(
-				reconciliationResult.totals.operationalExpenseRub || 0,
-			);
-			const combinedExpenseKop = reconciledReturnKop + reconciledOpExpenseKop;
-			const expenseTotalKop =
-				combinedExpenseKop > 0
-					? combinedExpenseKop
-					: resolveSafeKopecks(shift.expenseTotalKopecks, shift.expenseTotalRub);
-
-			const [updatedShift] = await tx
-				.update(cashBoxShifts)
-				.set({
-					status: "closed",
-					closedAt: now,
-					closedByUserId: preflight.effectiveUserId ?? null,
-					closingBalanceRub: finalBalance,
-					closingBalanceKopecks: closingBalanceKop,
-					incomeTotalRub: kopecksToRub(incomeTotalKop),
-					incomeTotalKopecks: incomeTotalKop,
-					expenseTotalRub: kopecksToRub(expenseTotalKop),
-					expenseTotalKopecks: expenseTotalKop,
-					zReportNumber: reconciliationResult.zReportNumber,
-					zReportData: reconciliationResult.zReportData,
-					updatedAt: now,
-				})
-				.where(and(eq(cashBoxShifts.id, shift.id), eq(cashBoxShifts.organizationId, orgId)))
-				.returning();
-
-			if (updatedShift) {
-				closed.push(updatedShift);
-			}
+		const claimableShifts = [...openShifts, ...activeClosingShifts.filter((s) => staleClosingIds.includes(s.id))];
+		if (claimableShifts.length === 0) {
+			return {
+				kind: "claimed",
+				effectiveUserId,
+				claimedShiftIds: [],
+				firstShiftNumber: 1,
+			};
 		}
 
-		const closeResponse: CloseShiftResponseBody = {
-			success: true,
-			message:
-				activeVisitsInChair.length > 0
-					? `Все открытые кассовые смены успешно закрыты со снятием Z-отчетов (${closed.length}). Внимание: в кресле остались незавершенные визиты (${activeVisitsInChair.length}).`
-					: `Все открытые кассовые смены успешно закрыты со снятием Z-отчетов (${closed.length}).`,
-			closedShiftsCount: closed.length,
-			shifts: closed,
-			...(activeVisitsInChair.length > 0
+		const cashierName = inputData.cashierFullName || identity.fullName || null;
+		const claimedShiftIds: string[] = [];
+		for (const shift of claimableShifts) {
+			const prevZ = shift.zReportData;
+			const nextZ: ZReportDataPayload = isZReportDataPayload(prevZ)
 				? {
-						unfinishedVisitsWarning: {
-							count: activeVisitsInChair.length,
-							appointments: activeVisitsInChair,
-						},
+						...prevZ,
+						closeIdempotencyKey: idempotencyKey,
+						closingStartedAt: nowIso,
 					}
-				: {}),
-			zReportData: primaryResult?.zReportData,
-			reconciliation: primaryResult
-				? {
-						countedCashRub: primaryResult.zReportData.countedCashRub,
-						expectedCashInDrawerRub: primaryResult.zReportData.expectedCashInDrawerRub,
-						incomeCashRub: primaryResult.zReportData.incomeCashRub,
-						incomeElectronicRub: primaryResult.zReportData.incomeElectronicRub,
-						incomeSbpRub: primaryResult.zReportData.incomeSbpRub,
-						advanceOffsetRub: primaryResult.zReportData.advanceOffsetRub,
-						insuranceTotalRub: primaryResult.zReportData.insuranceTotalRub,
-						returnTotalRub: primaryResult.zReportData.returnTotalRub,
-						netRevenueRub: primaryResult.zReportData.netRevenueRub,
-						differenceRub: primaryResult.differenceRub,
-						isBalanced: primaryResult.isBalanced,
-						discrepancyType: primaryResult.discrepancyType,
-						fiscalDocNumber: primaryResult.fiscalDocNumber,
-						fiscalSign: primaryResult.fiscalSign,
-						qrString: primaryResult.qrString,
-					}
-				: undefined,
-		};
+				: buildInitialZReportStub(nowIso, cashierName, idempotencyKey);
 
-		return closeResponse;
+			await tx
+				.update(cashBoxShifts)
+				.set({
+					status: "closing",
+					zReportData: nextZ,
+					updatedAt: now,
+				})
+				.where(and(eq(cashBoxShifts.id, shift.id), eq(cashBoxShifts.organizationId, orgId)));
+			claimedShiftIds.push(shift.id);
+		}
+
+		return {
+			kind: "claimed",
+			effectiveUserId,
+			claimedShiftIds,
+			firstShiftNumber: claimableShifts[0]?.shiftNumber ?? 1,
+		};
 	});
+
+	if (preflight.kind === "replay") {
+		reply.header("Idempotency-Key", idempotencyKey);
+		reply.header("X-Idempotency-Key", idempotencyKey);
+		reply.header("x-idempotency-replayed", "true");
+		const firstZReport = preflight.shifts[0]?.zReportData;
+		const replayBody: CloseShiftResponseBody = {
+			success: true,
+			isReplay: true,
+			message: `Закрытие кассовых смен уже выполнено ранее (повторный запрос, ${preflight.shifts.length}).`,
+			closedShiftsCount: preflight.shifts.length,
+			shifts: preflight.shifts,
+			zReportData: isZReportDataPayload(firstZReport) ? firstZReport : undefined,
+		};
+		return replayBody;
+	}
+
+	if (preflight.kind === "in_progress") {
+		reply.header("Retry-After", "1");
+		return reply.code(409).send({
+			error: "ShiftCloseInProgress",
+			message: "Закрытие кассовой смены уже выполняется. Повторите запрос через 1 секунду.",
+		});
+	}
+
+	// Phase 2: Physical KKT Z-report strictly OUTSIDE PostgreSQL transactions (zero lock holding on TCP I/O)
+	let kktZResult: Awaited<ReturnType<typeof LanKktDriverService.closeShift>> | undefined;
+	if (preflight.claimedShiftIds.length > 0) {
+		try {
+			kktZResult = await LanKktDriverService.closeShift({
+				cashierName: inputData.cashierFullName || identity.fullName || "Кассир",
+				shiftNumber: preflight.firstShiftNumber,
+			});
+		} catch (err: unknown) {
+			request.log.warn({ err, orgId, idempotencyKey }, "LanKktDriverService.closeShift non-blocking warning");
+		}
+	}
+
+	// Phase 3: Atomic ACID reconciliation, Z-report storage, and shift closure inside advisory lock
+	let closeResponse: CloseShiftResponseBody;
+	try {
+		closeResponse = await withTenantWriteCtx(orgId, async (tx) => {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_shifts_lock'))`,
+			);
+
+			let activeVisitsInChair: {
+				id: string;
+				patientId: string;
+				doctorUserId: string;
+				startsAt: Date;
+			}[] = [];
+
+			const unfinishedVisits = await tx
+				.select({
+					id: appointments.id,
+					patientId: appointments.patientId,
+					doctorUserId: appointments.doctorUserId,
+					startsAt: appointments.startsAt,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, orgId),
+						eq(appointments.status, "in_treatment"),
+					),
+				)
+				.limit(10);
+
+			if (unfinishedVisits.length > 0) {
+				activeVisitsInChair = unfinishedVisits;
+				request.log.warn(
+					{ unfinishedCount: unfinishedVisits.length, orgId },
+					"Closing cash shift with active visits in chair (non-blocking soft warning)",
+				);
+			}
+
+			const closingShifts =
+				preflight.claimedShiftIds.length > 0
+					? await tx
+							.select()
+							.from(cashBoxShifts)
+							.where(
+								and(
+									eq(cashBoxShifts.organizationId, orgId),
+									inArray(cashBoxShifts.id, [...preflight.claimedShiftIds]),
+									eq(cashBoxShifts.status, "closing"),
+								),
+							)
+							.orderBy(asc(cashBoxShifts.id))
+							.for("update")
+					: [];
+
+			const closed: (typeof cashBoxShifts.$inferSelect)[] = [];
+			const now = new Date();
+
+			const boxIds = [...new Set(closingShifts.map((s) => s.cashBoxId))];
+			const boxes =
+				boxIds.length > 0
+					? await tx
+							.select()
+							.from(cashBoxes)
+							.where(and(eq(cashBoxes.organizationId, orgId), inArray(cashBoxes.id, boxIds)))
+							.orderBy(asc(cashBoxes.id))
+					: [];
+			const boxMap = new Map(boxes.map((b) => [b.id, b]));
+
+			let primaryResult: Awaited<ReturnType<typeof reconcileSingleShift>> | undefined;
+			await assertAccountingPeriodOpen(tx, orgId, now);
+
+			for (const shift of closingShifts) {
+				const box = boxMap.get(shift.cashBoxId);
+				const closingBalanceKop = Number(box?.balanceKopecks ?? 0);
+
+				const reconciliationResult = await reconcileSingleShift(
+					tx,
+					orgId,
+					shift,
+					box,
+					inputData,
+					preflight.effectiveUserId,
+					now,
+				);
+
+				reconciliationResult.zReportData.closeIdempotencyKey = idempotencyKey;
+
+				if (kktZResult?.success && kktZResult.fiscalDocumentNumber) {
+					reconciliationResult.fiscalDocNumber = kktZResult.fiscalDocumentNumber;
+					if (kktZResult.fiscalSign) reconciliationResult.fiscalSign = kktZResult.fiscalSign;
+					if (kktZResult.qrString) reconciliationResult.qrString = kktZResult.qrString;
+					reconciliationResult.zReportData.fiscalDocNumber = kktZResult.fiscalDocumentNumber;
+					if (kktZResult.fiscalSign) reconciliationResult.zReportData.fiscalSign = kktZResult.fiscalSign;
+					if (kktZResult.qrString) reconciliationResult.zReportData.qrString = kktZResult.qrString;
+				}
+
+				if (!primaryResult || box?.type === "main") {
+					primaryResult = reconciliationResult;
+				}
+
+				const grossShiftIncomeKop =
+					rublesToKopecks(reconciliationResult.totals.incomeCashRub || 0) +
+					rublesToKopecks(reconciliationResult.totals.incomeElectronicRub || 0) +
+					rublesToKopecks(reconciliationResult.totals.incomeSbpRub || 0) +
+					rublesToKopecks(reconciliationResult.totals.advanceOffsetRub || 0) +
+					rublesToKopecks(reconciliationResult.totals.insuranceTotalRub || 0);
+				const incomeTotalKop =
+					grossShiftIncomeKop > 0
+						? grossShiftIncomeKop
+						: Number(shift.incomeTotalKopecks ?? 0);
+				const reconciledReturnKop = rublesToKopecks(
+					reconciliationResult.totals.returnTotalRub || 0,
+				);
+				const reconciledOpExpenseKop = rublesToKopecks(
+					reconciliationResult.totals.operationalExpenseRub || 0,
+				);
+				const combinedExpenseKop = reconciledReturnKop + reconciledOpExpenseKop;
+				const expenseTotalKop =
+					combinedExpenseKop > 0
+						? combinedExpenseKop
+						: Number(shift.expenseTotalKopecks ?? 0);
+
+				const [updatedShift] = await tx
+					.update(cashBoxShifts)
+					.set({
+						status: "closed",
+						closedAt: now,
+						closedByUserId: preflight.effectiveUserId ?? null,
+						closingBalanceKopecks: closingBalanceKop,
+						incomeTotalKopecks: incomeTotalKop,
+						expenseTotalKopecks: expenseTotalKop,
+						zReportNumber: reconciliationResult.zReportNumber,
+						zReportData: reconciliationResult.zReportData,
+						updatedAt: now,
+					})
+					.where(and(eq(cashBoxShifts.id, shift.id), eq(cashBoxShifts.organizationId, orgId)))
+					.returning();
+
+				if (updatedShift) {
+					closed.push(updatedShift);
+				}
+			}
+
+			onTenantTxCommit(async () => {
+				request.log.info(
+					{
+						orgId,
+						idempotencyKey,
+						closedShiftsCount: closed.length,
+						fiscalDocNumber: primaryResult?.fiscalDocNumber ?? null,
+					},
+					"Cash shift closed and reconciled",
+				);
+			});
+
+			const response: CloseShiftResponseBody = {
+				success: true,
+				message:
+					activeVisitsInChair.length > 0
+						? `Все открытые кассовые смены успешно закрыты со снятием Z-отчетов (${closed.length}). Внимание: в кресле остались незавершенные визиты (${activeVisitsInChair.length}).`
+						: `Все открытые кассовые смены успешно закрыты со снятием Z-отчетов (${closed.length}).`,
+				closedShiftsCount: closed.length,
+				shifts: closed,
+				...(activeVisitsInChair.length > 0
+					? {
+							unfinishedVisitsWarning: {
+								count: activeVisitsInChair.length,
+								appointments: activeVisitsInChair,
+							},
+						}
+					: {}),
+				zReportData: primaryResult?.zReportData,
+				reconciliation: primaryResult
+					? {
+							countedCashRub: primaryResult.zReportData.countedCashRub,
+							expectedCashInDrawerRub: primaryResult.zReportData.expectedCashInDrawerRub,
+							incomeCashRub: primaryResult.zReportData.incomeCashRub,
+							incomeElectronicRub: primaryResult.zReportData.incomeElectronicRub,
+							incomeSbpRub: primaryResult.zReportData.incomeSbpRub,
+							advanceOffsetRub: primaryResult.zReportData.advanceOffsetRub,
+							insuranceTotalRub: primaryResult.zReportData.insuranceTotalRub,
+							returnTotalRub: primaryResult.zReportData.returnTotalRub,
+							netRevenueRub: primaryResult.zReportData.netRevenueRub,
+							differenceRub: primaryResult.differenceRub,
+							isBalanced: primaryResult.isBalanced,
+							discrepancyType: primaryResult.discrepancyType,
+							fiscalDocNumber: primaryResult.fiscalDocNumber,
+							fiscalSign: primaryResult.fiscalSign,
+							qrString: primaryResult.qrString,
+						}
+					: undefined,
+			};
+
+			return response;
+		});
+	} catch (phase3Err: unknown) {
+		if (preflight.claimedShiftIds.length > 0 && !kktZResult?.success) {
+			try {
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await tx
+						.update(cashBoxShifts)
+						.set({
+							status: "open",
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(cashBoxShifts.organizationId, orgId),
+								inArray(cashBoxShifts.id, [...preflight.claimedShiftIds]),
+								eq(cashBoxShifts.status, "closing"),
+							),
+						);
+				});
+			} catch (rollbackErr: unknown) {
+				request.log.error(
+					{ err: rollbackErr, orgId, idempotencyKey },
+					"Failed to revert closing shift status back to open after Phase 3 error",
+				);
+			}
+		}
+		throw phase3Err;
+	}
 
 	reply.header("Idempotency-Key", idempotencyKey);
 	reply.header("X-Idempotency-Key", idempotencyKey);

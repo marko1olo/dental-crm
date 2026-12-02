@@ -504,6 +504,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 							eq(cashOperations.id, id),
 							eq(cashOperations.organizationId, organizationId),
 							eq(cashOperations.operationType, "expense"),
+							notStornoedExpenseCondition(organizationId),
 						),
 					)
 					.orderBy(asc(cashOperations.id))
@@ -514,9 +515,19 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					reply.status(404);
 					return {
 						error: "NotFound",
-						message: "Расходная операция не найдена.",
+						message: "Расходная операция не найдена или уже сторнирована.",
 					};
 				}
+
+				const opMeta =
+					op.metadata && typeof op.metadata === "object"
+						? (op.metadata as Record<string, unknown>)
+						: {};
+				const expenseDateToCheck =
+					typeof opMeta.expenseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(opMeta.expenseDate)
+						? opMeta.expenseDate
+						: op.createdAt;
+				await assertAccountingPeriodOpen(tx, organizationId, expenseDateToCheck);
 
 				// Детерминированный порядок блокировок: cashBoxes -> cashBoxShifts
 				const [box] = await tx
@@ -527,15 +538,14 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					.for("update")
 					.limit(1);
 
-				const refundKop = resolveSafeKop(op.amountKopecks, op.amountRub);
+				const refundKop = resolveSafeKop(op.amountKopecks);
+				const balanceBeforeKop = box ? resolveSafeKop(box.balanceKopecks) : 0;
+				const restoredKop = balanceBeforeKop + refundKop;
 
 				if (box) {
-					const restoredKop = resolveSafeKop(box.balanceKopecks, box.balanceRub) + refundKop;
-					const restoredBalance = kopecksToRub(restoredKop);
 					await tx
 						.update(cashBoxes)
 						.set({
-							balanceRub: restoredBalance,
 							balanceKopecks: restoredKop,
 							updatedAt: new Date(),
 						})
@@ -557,15 +567,11 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						.for("update")
 						.limit(1);
 					if (shiftRow) {
-						const curExpKop = resolveSafeKop(
-							shiftRow.expenseTotalKopecks,
-							shiftRow.expenseTotalRub,
-						);
+						const curExpKop = resolveSafeKop(shiftRow.expenseTotalKopecks);
 						const nextExpKop = Math.max(0, curExpKop - refundKop);
 						await tx
 							.update(cashBoxShifts)
 							.set({
-								expenseTotalRub: kopecksToRub(nextExpKop),
 								expenseTotalKopecks: nextExpKop,
 								updatedAt: new Date(),
 							})
@@ -573,9 +579,31 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					}
 				}
 
-				await tx
-					.delete(cashOperations)
-					.where(and(eq(cashOperations.id, id), eq(cashOperations.organizationId, organizationId)));
+				// Append-only сторно-проводка вместо физического DELETE из cash_operations
+				const [stornoOp] = await tx
+					.insert(cashOperations)
+					.values({
+						organizationId,
+						cashBoxId: op.cashBoxId,
+						shiftId: op.shiftId ?? null,
+						operationType: "introduction",
+						amountKopecks: refundKop,
+						balanceBeforeKopecks: balanceBeforeKop,
+						balanceAfterKopecks: restoredKop,
+						reasonId: op.reasonId ?? null,
+						reasonCode: op.reasonCode ?? null,
+						reasonText: `Сторно расхода: ${op.reasonText || "без описания"}`,
+						operatorId: op.operatorId ?? null,
+						metadata: {
+							isStorno: true,
+							stornoType: "expense_annulment",
+							originalCashOperationId: op.id,
+							annulledCashOperationId: op.id,
+							expenseDate:
+								typeof opMeta.expenseDate === "string" ? opMeta.expenseDate : undefined,
+						},
+					})
+					.returning();
 
 				let actorUserId: string | null = null;
 				const identityUserId =
@@ -608,7 +636,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						entityId: id,
 						action: "delete_expense",
 						actorUserId,
-						reason: `Аннулирование расходной операции на сумму ${op.amountRub} руб. (${op.reasonText || "без описания"})`,
+						reason: `Сторно расходной операции на сумму ${kopecksToRub(refundKop).toFixed(2)} руб. (${op.reasonText || "без описания"})${stornoOp ? ` [storno:${stornoOp.id}]` : ""}`,
 					},
 					tx,
 				);

@@ -71,19 +71,15 @@ const INVENTORY_WRITE_AUTH = {
 } as const;
 
 function resolveInventoryItemUnitCost(row: {
-	unitCostKopecks: bigint | null;
-	pricePerUnitKopecks: bigint | null;
-	unitCostRub: string | null;
+	unitCostKopecks: number | bigint | null;
+	pricePerUnitKopecks: number | bigint | null;
 }): { unitCostKopecks: number; pricePerUnitKopecks: number; unitCostRub: string } {
-	const legacyRub = Number(row.unitCostRub ?? 0);
 	const primaryKop =
-		row.unitCostKopecks !== null &&
-		(Number(row.unitCostKopecks) !== 0 || !Number.isFinite(legacyRub) || legacyRub === 0)
+		row.unitCostKopecks !== null && Number(row.unitCostKopecks) !== 0
 			? Number(row.unitCostKopecks)
-			: row.pricePerUnitKopecks !== null &&
-				  (Number(row.pricePerUnitKopecks) !== 0 || !Number.isFinite(legacyRub) || legacyRub === 0)
+			: row.pricePerUnitKopecks !== null
 				? Number(row.pricePerUnitKopecks)
-				: rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0);
+				: 0;
 	const pricePerUnitKop =
 		row.pricePerUnitKopecks !== null && Number(row.pricePerUnitKopecks) !== 0
 			? Number(row.pricePerUnitKopecks)
@@ -123,7 +119,6 @@ export async function registerTechCardNormHandlers(
 					currentStock: inventoryItems.currentQty,
 					unitCostKopecks: inventoryItems.unitCostKopecks,
 					pricePerUnitKopecks: inventoryItems.pricePerUnitKopecks,
-					unitCostRub: inventoryItems.unitCostRub,
 				})
 				.from(treatmentConsumables)
 				.leftJoin(

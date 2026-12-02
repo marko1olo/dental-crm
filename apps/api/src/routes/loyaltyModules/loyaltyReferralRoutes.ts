@@ -396,9 +396,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				const qualifyingKop =
 					verifiedPayment.amountKopecks != null
 						? Number(verifiedPayment.amountKopecks)
-						: verifiedPayment.amountRub != null
-							? parseKopecks(verifiedPayment.amountRub)
-							: rublesToKopecks(rewardRub);
+						: rublesToKopecks(rewardRub);
 				await tx
 					.update(patientReferrals)
 					.set({
@@ -716,10 +714,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 					});
 				}
 
-				verifiedAmountKop =
-					verifiedPayment.amountKopecks != null
-						? Number(verifiedPayment.amountKopecks)
-						: parseKopecks(verifiedPayment.amountRub ?? 0);
+				verifiedAmountKop = Number(verifiedPayment.amountKopecks ?? 0);
 			} else if (typeof paidAmountRub === "number" && paidAmountRub > 0) {
 				verifiedAmountKop = rublesToKopecks(paidAmountRub);
 			} else {

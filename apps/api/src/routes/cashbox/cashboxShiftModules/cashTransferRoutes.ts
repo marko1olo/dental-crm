@@ -14,7 +14,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { kopecksToNumericString, kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
@@ -25,10 +25,7 @@ import {
 } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import {
-	calculateBalanceAdd,
-	calculateBalanceSubtract,
-} from "../cashboxHelpers.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import {
 	cashIntroductionBodySchema,
 	cashWithdrawalBodySchema,
@@ -87,6 +84,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			);
 
 			await ensureOrganizationCashBoxes(tx, orgId);
+			await assertAccountingPeriodOpen(tx, orgId, new Date());
 
 			const [existingOp] = await tx
 				.select()
@@ -133,15 +131,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			}
 
 			const amountKopecks = rublesToKopecks(amountRub);
-			const beforeKop =
-				targetBox.balanceKopecks !== undefined &&
-				targetBox.balanceKopecks !== null &&
-				(targetBox.balanceKopecks !== 0 || Number(targetBox.balanceRub || 0) === 0)
-					? Number(targetBox.balanceKopecks)
-					: rublesToKopecks(targetBox.balanceRub);
+			const beforeKop = Number(targetBox.balanceKopecks ?? 0);
 			const afterKop = beforeKop + amountKopecks;
-			const balanceBefore = kopecksToRub(beforeKop);
-			const balanceAfter = kopecksToRub(afterKop);
 
 			// Находим активную смену
 			const [activeShift] = await tx
@@ -161,24 +152,19 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			const [updatedBox] = await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: balanceAfter,
 					balanceKopecks: afterKop,
 					updatedAt: new Date(),
 				})
 				.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, orgId)))
 				.returning();
 
-			// Обновляем статистику смены (рубли и копейки)
+			// Обновляем статистику смены
 			if (activeShift) {
-				const prevIncomeKop =
-					activeShift.incomeTotalKopecks > 0 || Number(activeShift.incomeTotalRub || 0) === 0
-						? activeShift.incomeTotalKopecks
-						: rublesToKopecks(activeShift.incomeTotalRub);
+				const prevIncomeKop = Number(activeShift.incomeTotalKopecks ?? 0);
 				const nextIncomeKop = prevIncomeKop + amountKopecks;
 				await tx
 					.update(cashBoxShifts)
 					.set({
-						incomeTotalRub: kopecksToRub(nextIncomeKop),
 						incomeTotalKopecks: nextIncomeKop,
 						updatedAt: new Date(),
 					})
@@ -193,12 +179,9 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					cashBoxId: targetBox.id,
 					shiftId: activeShift?.id ?? null,
 					operationType: "introduction",
-					amountRub,
 					amountKopecks,
-					balanceBeforeRub: balanceBefore,
-					balanceBeforeKopecks: BigInt(beforeKop),
-					balanceAfterRub: balanceAfter,
-					balanceAfterKopecks: BigInt(afterKop),
+					balanceBeforeKopecks: beforeKop,
+					balanceAfterKopecks: afterKop,
 					reasonText,
 					operatorId: operatorId ?? null,
 					metadata: idempotencyKey ? { idempotencyKey } : null,
@@ -315,6 +298,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			);
 
 			await ensureOrganizationCashBoxes(tx, orgId);
+			await assertAccountingPeriodOpen(tx, orgId, new Date());
 
 			const [existingOp] = await tx
 				.select()
@@ -361,23 +345,16 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			}
 
 			const amountKopecks = rublesToKopecks(amountRub);
-			const beforeKop =
-				targetBox.balanceKopecks !== undefined &&
-				targetBox.balanceKopecks !== null &&
-				(targetBox.balanceKopecks !== 0 || Number(targetBox.balanceRub || 0) === 0)
-					? Number(targetBox.balanceKopecks)
-					: rublesToKopecks(targetBox.balanceRub);
-			const balanceBefore = kopecksToRub(beforeKop);
+			const beforeKop = Number(targetBox.balanceKopecks ?? 0);
 			if (beforeKop < amountKopecks) {
 				return {
 					kind: "insufficient_funds" as const,
-					balanceBefore,
-					requestedAmount: amountRub,
+					balanceBeforeKopecks: beforeKop,
+					requestedAmountKopecks: amountKopecks,
 				};
 			}
 
 			const afterKop = Math.max(0, beforeKop - amountKopecks);
-			const balanceAfter = kopecksToRub(afterKop);
 
 			const [activeShift] = await tx
 				.select()
@@ -395,7 +372,6 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			const [updatedBox] = await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: balanceAfter,
 					balanceKopecks: afterKop,
 					updatedAt: new Date(),
 				})
@@ -403,15 +379,11 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				.returning();
 
 			if (activeShift) {
-				const prevExpenseKop =
-					activeShift.expenseTotalKopecks > 0 || Number(activeShift.expenseTotalRub || 0) === 0
-						? activeShift.expenseTotalKopecks
-						: rublesToKopecks(activeShift.expenseTotalRub);
+				const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
 				const nextExpenseKop = prevExpenseKop + amountKopecks;
 				await tx
 					.update(cashBoxShifts)
 					.set({
-						expenseTotalRub: kopecksToRub(nextExpenseKop),
 						expenseTotalKopecks: nextExpenseKop,
 						updatedAt: new Date(),
 					})
@@ -425,12 +397,9 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					cashBoxId: targetBox.id,
 					shiftId: activeShift?.id ?? null,
 					operationType: "withdrawal",
-					amountRub,
 					amountKopecks,
-					balanceBeforeRub: balanceBefore,
-					balanceBeforeKopecks: BigInt(beforeKop),
-					balanceAfterRub: balanceAfter,
-					balanceAfterKopecks: BigInt(afterKop),
+					balanceBeforeKopecks: beforeKop,
+					balanceAfterKopecks: afterKop,
 					reasonText,
 					operatorId: operatorId ?? null,
 					metadata: idempotencyKey ? { idempotencyKey } : null,
@@ -454,7 +423,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		if (result.kind === "insufficient_funds") {
 			return reply.code(400).send({
 				error: "InsufficientFunds",
-				message: `Недостаточно средств в кассе для изъятия. Доступно: ${kopecksToNumericString(rublesToKopecks(result.balanceBefore))} ₽, запрошено: ${kopecksToNumericString(rublesToKopecks(result.requestedAmount))} ₽.`,
+				message: `Недостаточно средств в кассе для изъятия. Доступно: ${kopecksToNumericString(result.balanceBeforeKopecks)} ₽, запрошено: ${kopecksToNumericString(result.requestedAmountKopecks)} ₽.`,
 			});
 		}
 
@@ -586,6 +555,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_transfer:' || ${idempotencyKey}))`,
 			);
 			await ensureOrganizationCashBoxes(tx, orgId);
+			await assertAccountingPeriodOpen(tx, orgId, new Date());
 
 			const [existingOutOp] = await tx
 				.select()
@@ -632,6 +602,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				};
 			}
 
+			await assertAccountingPeriodOpen(tx, orgId, new Date());
 			// Deterministic lock order (ORDER BY id ASC FOR UPDATE) prevents PG 40P01 deadlocks
 			const orderedIds = [fromCashBoxId, toCashBoxId].sort();
 			const lockedBoxes = await tx
@@ -652,35 +623,23 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				return { kind: "box_not_found" as const };
 			}
 
-			const resolveBoxBeforeKop = (box: typeof cashBoxes.$inferSelect): number =>
-				box.balanceKopecks !== undefined &&
-				box.balanceKopecks !== null &&
-				(box.balanceKopecks !== 0 || Number(box.balanceRub || 0) === 0)
-					? Number(box.balanceKopecks)
-					: rublesToKopecks(box.balanceRub);
-
-			const fromBeforeKop = resolveBoxBeforeKop(fromBox);
-			const fromBeforeRub = kopecksToRub(fromBeforeKop);
+			const fromBeforeKop = Number(fromBox.balanceKopecks ?? 0);
 			if (fromBeforeKop < amountKopecks) {
 				return {
 					kind: "insufficient_funds" as const,
-					balanceBefore: fromBeforeRub,
-					requestedAmount: amountRub,
+					balanceBeforeKopecks: fromBeforeKop,
+					requestedAmountKopecks: amountKopecks,
 				};
 			}
 			const fromAfterKop = fromBeforeKop - amountKopecks;
-			const fromAfterRub = kopecksToRub(fromAfterKop);
 
-			const toBeforeKop = resolveBoxBeforeKop(toBox);
+			const toBeforeKop = Number(toBox.balanceKopecks ?? 0);
 			const toAfterKop = toBeforeKop + amountKopecks;
-			const toBeforeRub = kopecksToRub(toBeforeKop);
-			const toAfterRub = kopecksToRub(toAfterKop);
 
 			const now = new Date();
 			const [updatedFromBox] = await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: fromAfterRub,
 					balanceKopecks: fromAfterKop,
 					updatedAt: now,
 				})
@@ -690,7 +649,6 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			const [updatedToBox] = await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: toAfterRub,
 					balanceKopecks: toAfterKop,
 					updatedAt: now,
 				})
@@ -717,12 +675,9 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					cashBoxId: fromBox.id,
 					shiftId: fromShift?.id ?? null,
 					operationType: "transfer",
-					amountRub,
 					amountKopecks,
-					balanceBeforeRub: fromBeforeRub,
-					balanceBeforeKopecks: BigInt(fromBeforeKop),
-					balanceAfterRub: fromAfterRub,
-					balanceAfterKopecks: BigInt(fromAfterKop),
+					balanceBeforeKopecks: fromBeforeKop,
+					balanceAfterKopecks: fromAfterKop,
 					reasonText: `${reasonText} (→ ${toBox.name})`,
 					operatorId: operatorId ?? null,
 					metadata: {
@@ -740,12 +695,9 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 					cashBoxId: toBox.id,
 					shiftId: toShift?.id ?? null,
 					operationType: "transfer",
-					amountRub,
 					amountKopecks,
-					balanceBeforeRub: toBeforeRub,
-					balanceBeforeKopecks: BigInt(toBeforeKop),
-					balanceAfterRub: toAfterRub,
-					balanceAfterKopecks: BigInt(toAfterKop),
+					balanceBeforeKopecks: toBeforeKop,
+					balanceAfterKopecks: toAfterKop,
 					reasonText: `${reasonText} (← ${fromBox.name})`,
 					operatorId: operatorId ?? null,
 					metadata: {
@@ -781,7 +733,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		if (result.kind === "insufficient_funds") {
 			return reply.code(400).send({
 				error: "InsufficientFunds",
-				message: `Недостаточно средств в исходной кассе для перевода. Доступно: ${kopecksToNumericString(rublesToKopecks(result.balanceBefore))} ₽, запрошено: ${kopecksToNumericString(rublesToKopecks(result.requestedAmount))} ₽.`,
+				message: `Недостаточно средств в исходной кассе для перевода. Доступно: ${kopecksToNumericString(result.balanceBeforeKopecks)} ₽, запрошено: ${kopecksToNumericString(result.requestedAmountKopecks)} ₽.`,
 			});
 		}
 

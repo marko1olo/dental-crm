@@ -193,7 +193,7 @@ type UtilizationQuery = z.infer<typeof utilizationQuerySchema>;
 function sumExpenseCategoryKopecks(
 	rows: ReadonlyArray<{
 		amountKopecks: bigint | number | null;
-		amountRub: number | string | null;
+		amountRub?: number | string | null | undefined;
 		reasonCode: number | null;
 		metadata: unknown;
 	}>,
@@ -310,7 +310,6 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				const expenseRows = await tx
 					.select({
 						amountKopecks: cashOperations.amountKopecks,
-						amountRub: cashOperations.amountRub,
 						reasonCode: cashOperations.reasonCode,
 						metadata: cashOperations.metadata,
 					})

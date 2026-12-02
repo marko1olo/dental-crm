@@ -131,7 +131,7 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				.from(cashOperations)
 				.where(eq(cashOperations.patientId, patientId));
 			assert.ok(op, "Cash operation must be recorded");
-			assert.equal(Number(op?.amountRub), 20000);
+			assert.equal(Number(op?.amountKopecks), 2000000);
 			assert.ok(op?.reasonText?.includes("Зачёт аванса/депозита"));
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
@@ -160,7 +160,7 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				await tx.insert(advanceDepositTaggings).values({
 					organizationId: orgId,
 					patientName: "Смирнова Елена Сергеевна",
-					depositAmountKopecks: 1500000n,
+					depositAmountKopecks: 1500000,
 					taggedTargetType: "patient_deposit",
 					taggedTargetName: "Аванс за ортодонтию",
 					allocationStatus: "unallocated",
@@ -182,7 +182,7 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				.select()
 				.from(advanceDepositTaggings)
 				.where(eq(advanceDepositTaggings.patientName, "Смирнова Елена Сергеевна"));
-			assert.equal(adv?.depositAmountKopecks, 500000n, "Remaining advance must be 5 000 ₽");
+			assert.equal(Number(adv?.depositAmountKopecks), 500000, "Remaining advance must be 5 000 ₽");
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
 		}
@@ -210,7 +210,7 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				await tx.insert(advanceDepositTaggings).values({
 					organizationId: orgId,
 					patientName: "Петров Сергей Николаевич",
-					depositAmountKopecks: 500000n,
+					depositAmountKopecks: 500000,
 					taggedTargetType: "patient_deposit",
 					taggedTargetName: "Аванс 5 000 ₽",
 					allocationStatus: "unallocated",

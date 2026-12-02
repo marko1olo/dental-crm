@@ -15,7 +15,7 @@ export interface RawCuratorPlanRecord {
 	readonly alternativeTier?: string | null | undefined;
 	readonly totalPriceKopecks?: bigint | number | string | null | undefined;
 	readonly planDiscountKopecks?: bigint | number | string | null | undefined;
-	readonly totalPriceRub: number | string | null;
+	readonly totalPriceRub?: number | string | null | undefined;
 	readonly totalPrice: number | string | null;
 	readonly createdAt: Date;
 	readonly patientId: string;

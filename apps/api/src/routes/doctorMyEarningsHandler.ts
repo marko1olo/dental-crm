@@ -41,6 +41,7 @@ const doctorMyEarningsQuerySchema = z
 		to: z.string().optional(),
 		startDate: z.string().optional(),
 		endDate: z.string().optional(),
+		range: z.enum(["today", "7d", "30d", "month", "custom"]).optional(),
 		identSalaryModel: z.enum(["gross_before_discount", "net_proportional_discount", "net_doctor_bears_discount"]).optional(),
 		cashAdvancePolicy: z.enum(["clinic_first", "doctor_first", "proportional"]).optional(),
 		payoutModel: z.enum(["percentage", "chair_rental"]).optional(),
@@ -48,6 +49,15 @@ const doctorMyEarningsQuerySchema = z
 		taxRegime: z.enum(["employee", "self_employed"]).optional(),
 	})
 	.strict();
+
+function addDaysToIsoDate(isoDate: string, deltaDays: number): string {
+	const [yStr, mStr, dStr] = isoDate.slice(0, 10).split("-");
+	const dt = new Date(Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr) + deltaDays));
+	const y = dt.getUTCFullYear();
+	const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+	const d = String(dt.getUTCDate()).padStart(2, "0");
+	return `${y}-${m}-${d}`;
+}
 
 export async function handleGetDoctorMyEarnings(
 	request: FastifyRequest,
@@ -101,10 +111,25 @@ export async function handleGetDoctorMyEarnings(
 			const cleanDate = q.date.slice(0, 10);
 			resolvedFromStr = cleanDate;
 			resolvedToStr = cleanDate;
-		} else {
+		} else if (q.from || q.startDate || q.to || q.endDate) {
 			const todayInZone = formatDateIsoInTimeZone(new Date(), clinicTimeZone);
 			resolvedFromStr = q.from || q.startDate || todayInZone;
 			resolvedToStr = q.to || q.endDate || todayInZone;
+		} else {
+			const todayInZone = formatDateIsoInTimeZone(new Date(), clinicTimeZone);
+			if (q.range === "30d") {
+				resolvedFromStr = addDaysToIsoDate(todayInZone, -29);
+				resolvedToStr = todayInZone;
+			} else if (q.range === "7d") {
+				resolvedFromStr = addDaysToIsoDate(todayInZone, -6);
+				resolvedToStr = todayInZone;
+			} else if (q.range === "month") {
+				resolvedFromStr = `${todayInZone.slice(0, 7)}-01`;
+				resolvedToStr = todayInZone;
+			} else {
+				resolvedFromStr = todayInZone;
+				resolvedToStr = todayInZone;
+			}
 		}
 		const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
 			resolvedFromStr,
@@ -570,6 +595,52 @@ export async function handleGetDoctorMyEarnings(
 		? " − Долг прошлых периодов"
 		: "";
 
+	// Ежедневный временной ряд заработка врача (F9-B, ?range=30d, строго *Kopecks)
+	const dailySeriesMap = new Map<
+		string,
+		{
+			date: string;
+			grossRevenueKopecks: number;
+			netBaseKopecks: number;
+			doctorEarnedKopecks: number;
+			appointmentsCount: number;
+			seenAppointments: Set<string>;
+		}
+	>();
+	let dayCursor = fromStr.slice(0, 10);
+	const rangeEndIso = toStr.slice(0, 10);
+	let safetyDays = 0;
+	while (dayCursor <= rangeEndIso && safetyDays < 400) {
+		safetyDays += 1;
+		dailySeriesMap.set(dayCursor, {
+			date: dayCursor,
+			grossRevenueKopecks: 0,
+			netBaseKopecks: 0,
+			doctorEarnedKopecks: 0,
+			appointmentsCount: 0,
+			seenAppointments: new Set<string>(),
+		});
+		dayCursor = addDaysToIsoDate(dayCursor, 1);
+	}
+	for (const ord of orders) {
+		const dayKey = ord.dateIso.slice(0, 10);
+		const dayBucket = dailySeriesMap.get(dayKey);
+		if (!dayBucket) continue;
+		const itemCommPercent = resolveServiceCommissionPercent(ord.category, ord.serviceNameRu, ord.serviceCode);
+		const computed = computeOrderIdentItem(ord, itemCommPercent);
+		dayBucket.grossRevenueKopecks += computed.grossKop;
+		dayBucket.netBaseKopecks += computed.netBaseKop;
+		dayBucket.doctorEarnedKopecks += computed.earnedKop;
+		const apptKey = ord.appointmentId || ord.visitId || ord.id;
+		if (!dayBucket.seenAppointments.has(apptKey)) {
+			dayBucket.seenAppointments.add(apptKey);
+			dayBucket.appointmentsCount += 1;
+		}
+	}
+	const timeseries = Array.from(dailySeriesMap.values()).map(
+		({ seenAppointments: _sa, ...row }) => row,
+	);
+
 	return reply.send({
 		doctorId: resolvedDocId,
 		doctorName,
@@ -587,10 +658,12 @@ export async function handleGetDoctorMyEarnings(
 			from: fromStr,
 			to: toStr,
 			date: q.date || fromStr,
+			...(q.range ? { range: q.range } : {}),
 		},
 		summary,
 		specialtyBreakdown,
 		appointments,
+		timeseries,
 		formulaExplanationRu: resolvedPayoutModel === "chair_rental"
 			? `Начислено = (Выручка − ЗТЛ − Материалы) − Аренда кресла${debtFormulaSuffix}`
 			: `Начислено = (Выручка − ЗТЛ − Материалы) × Ставка врача${debtFormulaSuffix}`,

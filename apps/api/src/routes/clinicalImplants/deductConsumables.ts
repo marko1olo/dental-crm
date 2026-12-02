@@ -31,20 +31,20 @@ interface DeductConsumableItemParams {
 }
 
 function resolveInventoryUnitCostKopecks(item: {
-	unitCostKopecks?: bigint | null;
-	pricePerUnitKopecks?: bigint | null;
-	unitCostRub?: string | null;
+	unitCostKopecks?: bigint | number | null;
+	pricePerUnitKopecks?: bigint | number | null;
 	pricePerUnit?: string | null;
 }): bigint {
-	const legacyRub = Number(item.unitCostRub || item.pricePerUnit || 0);
-	const legacyKopecks = BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
-	if (typeof item.unitCostKopecks === "bigint" && (item.unitCostKopecks > 0n || legacyKopecks === 0n)) {
-		return item.unitCostKopecks;
+	const unitKop = Number(item.unitCostKopecks ?? 0);
+	if (Number.isFinite(unitKop) && unitKop > 0) {
+		return BigInt(Math.round(unitKop));
 	}
-	if (typeof item.pricePerUnitKopecks === "bigint" && (item.pricePerUnitKopecks > 0n || legacyKopecks === 0n)) {
-		return item.pricePerUnitKopecks;
+	const priceKop = Number(item.pricePerUnitKopecks ?? 0);
+	if (Number.isFinite(priceKop) && priceKop > 0) {
+		return BigInt(Math.round(priceKop));
 	}
-	return legacyKopecks;
+	const legacyRub = Number(item.pricePerUnit || 0);
+	return BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
 }
 
 async function deductSingleConsumable(
@@ -110,10 +110,9 @@ async function deductSingleConsumable(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "2",
-				unitCostRub: defaultCostRub,
 				pricePerUnit: defaultCostRub,
-				unitCostKopecks: defaultCostKopecks,
-				pricePerUnitKopecks: defaultCostKopecks,
+				unitCostKopecks: Number(defaultCostKopecks),
+				pricePerUnitKopecks: Number(defaultCostKopecks),
 				sku: defaultSku,
 				barcode: defaultBarcode,
 				lotNumber: defaultLot,

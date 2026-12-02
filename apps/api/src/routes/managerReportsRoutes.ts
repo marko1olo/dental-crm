@@ -30,11 +30,13 @@ import {
 	financialExecutiveSummary,
 	type ReportScope,
 } from "../services/reports/managerReports.js";
+import { buildFinancialTimeseries } from "../services/reports/managerReports/financialTimeseriesBuilder.js";
 
 const managerReportQuerySchema = z.object({
 	period: z.string().trim().min(1).max(32).optional(),
 	from: z.string().trim().min(1).max(64).optional(),
 	to: z.string().trim().min(1).max(64).optional(),
+	granularity: z.enum(["day", "week", "month"]).optional(),
 	minutesPerDay: z.coerce.number().int().min(60).max(1440).optional(),
 	workingDaysPerWeek: z.coerce.number().int().min(1).max(7).optional(),
 }).strict();
@@ -59,7 +61,7 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 		try {
 			const query = parsedQuery.data;
 			return await withTenantReadCtx(orgId, async (tx) => {
-				const timeZone = await clinicTimeZone(orgId, tx);
+				const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
 				const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
 				const scope: ReportScope = {
@@ -69,7 +71,16 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 					timeZone,
 				};
 
-				const summary = await financialExecutiveSummary(scope, tx);
+				const [summary, seriesRes] = await Promise.all([
+					financialExecutiveSummary(scope, tx),
+					buildFinancialTimeseries(tx, {
+						organizationId: orgId,
+						from: range.startDate,
+						to: range.endDate,
+						timeZone,
+						granularity: query.granularity,
+					}),
+				]);
 
 				return {
 					success: true,
@@ -77,6 +88,8 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 						...summary,
 						amountKopecks: summary.totalRevenueKopecks,
 						periodKey: range.execPeriod,
+						granularity: seriesRes.granularity,
+						timeseries: seriesRes.timeseries,
 					},
 				};
 			});
@@ -109,7 +122,7 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 		try {
 			const query = parsedQuery.data;
 			return await withTenantReadCtx(orgId, async (tx) => {
-				const timeZone = await clinicTimeZone(orgId, tx);
+				const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
 				const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
 				const scope: ReportScope = {
@@ -189,7 +202,7 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 		try {
 			const query = parsedQuery.data;
 			return await withTenantReadCtx(orgId, async (tx) => {
-				const timeZone = await clinicTimeZone(orgId, tx);
+				const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
 				const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
 				const { departments, activeDoctorsCount, topDoctors, topProcedures } =

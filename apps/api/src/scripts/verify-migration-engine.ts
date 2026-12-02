@@ -287,22 +287,21 @@ try {
 		`       платежи: создано ${payRun.run.loadedRows}, карантин ${payRun.run.quarantinedRows}`,
 	);
 	const loadedPayments = await db
-		.select({ amountRub: payments.amountRub, patientId: payments.patientId })
+		.select({ amountKopecks: payments.amountKopecks, patientId: payments.patientId })
 		.from(payments)
 		.where(eq(payments.organizationId, ORG));
+	const loadedRubs = loadedPayments.map((p) => Number(p.amountKopecks ?? 0) / 100);
 	cliOut(
-		`       суммы в базе: ${loadedPayments.map((p) => p.amountRub).join(", ")}`,
+		`       суммы в базе: ${loadedRubs.join(", ")}`,
 	);
 	same("загружено 2 платежа", loadedPayments.length, 2);
 	check(
 		"сумма 1500 разобрана из '1 500,00 руб.'",
-		loadedPayments.some((p) => p.amountRub === 1500),
+		loadedRubs.some((amt) => amt === 1500),
 	);
-	// БЫЛО: ожидалось 23401 — то есть скрипт проверял, что перенос ОКРУГЛИЛ сумму
-	// до рубля. Колонка amount_rub — numeric(12, 2), копейки обязаны доехать.
 	check(
 		"сумма 23400,50 доехала до колонки без округления",
-		loadedPayments.some((p) => p.amountRub === 23400.5),
+		loadedRubs.some((amt) => amt === 23400.5),
 	);
 
 	const payQ = await listQuarantine(ORG, payRun.run.runId, 50);
@@ -636,11 +635,11 @@ try {
 		);
 
 		const isolationPayments = await db
-			.select({ amountRub: payments.amountRub })
+			.select({ amountKopecks: payments.amountKopecks })
 			.from(payments)
 			.where(eq(payments.organizationId, ORG));
 		const amounts = isolationPayments
-			.map((p) => p.amountRub)
+			.map((p) => Number(p.amountKopecks ?? 0) / 100)
 			.sort((a, b) => a - b);
 		cliOut(`       суммы в базе: ${amounts.join(", ")}`);
 

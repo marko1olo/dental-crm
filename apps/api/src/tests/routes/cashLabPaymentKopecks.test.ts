@@ -66,7 +66,6 @@ describe("Связка наряда лаборатории с кассой (amou
 				organizationId: ORGANIZATION_ID,
 				name: "Расчетный счет ЗТЛ",
 				type: "account",
-				balanceRub: 100000,
 				balanceKopecks: 10000000,
 			}).onConflictDoNothing();
 
@@ -137,13 +136,13 @@ describe("Связка наряда лаборатории с кассой (amou
 		const json = JSON.parse(res.body);
 		assert.equal(json.success, true);
 		assert.equal(json.amountKopecks, 750000);
-		assert.equal(json.cashOperation.amountRub, 7500);
+		assert.equal(Number(json.cashOperation.amountKopecks), 750000);
 
 		// Проверяем списание в кассе
 		const [box] = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
 			tx.select().from(cashBoxes).where(sql`id = ${CASHBOX_ID}::uuid`),
 		);
-		assert.equal(Number(box?.balanceRub), 92500, "Баланс кассы уменьшился ровно на 7 500 ₽");
+		assert.equal(Number(box?.balanceKopecks), 9250000, "Баланс кассы уменьшился ровно на 7 500 ₽");
 	});
 
 	test("2. Удержание ЗТЛ автоматически вычитается из базы сдельной оплаты ортопеда (Т-51)", () => {

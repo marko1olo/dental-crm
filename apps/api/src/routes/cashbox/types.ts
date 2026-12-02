@@ -53,6 +53,8 @@ export interface ZReportDataPayload {
 	fiscalDocNumber?: string | null;
 	fiscalSign?: string | null;
 	qrString?: string | null;
+	closeIdempotencyKey?: string | undefined;
+	closingStartedAt?: string | undefined;
 	reconciliation: Record<string, unknown> | null;
 }
 

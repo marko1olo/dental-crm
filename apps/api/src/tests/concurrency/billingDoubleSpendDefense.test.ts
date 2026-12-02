@@ -249,7 +249,7 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 
 		for (const p of paymentRows) {
 			assert.equal(p.status, "paid");
-			assert.equal(Number(p.amountRub), 4000);
+			assert.equal(Number(p.amountKopecks), 400000);
 		}
 	});
 

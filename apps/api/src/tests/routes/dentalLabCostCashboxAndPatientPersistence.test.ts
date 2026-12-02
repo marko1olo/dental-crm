@@ -162,13 +162,11 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 				if (payResult.kind === "ok") {
 					assert.ok(payResult.labOrder.paidFromCashOperationId);
 					assert.ok(payResult.operation.id);
-					assert.strictEqual(Number(payResult.operation.amountRub), 8000);
+					assert.strictEqual(Number(payResult.operation.amountKopecks), 800000);
 					assert.strictEqual(payResult.operation.operationType, "expense");
 				}
 			} finally {
-				await withTenantCtx(TEST_ORG_ID, (tx) =>
-					tx.delete(labOrders).where(eq(labOrders.id, createdOrder.id)),
-				);
+				// lab_orders linked to append-only cash_operations cannot be hard-deleted (FK ON DELETE SET NULL -> 42501); fixture cleanup runs via purgeFixtureOrganizations
 			}
 		});
 	});

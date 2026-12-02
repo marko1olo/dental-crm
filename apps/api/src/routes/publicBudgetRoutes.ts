@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
@@ -126,18 +126,9 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 					})
 				: [];
 
-			const totalPriceKopecks =
-				typeof budget.totalPriceKopecks === "bigint" || typeof budget.totalPriceKopecks === "number"
-					? Number(budget.totalPriceKopecks)
-					: rublesToKopecks(Number(budget.totalPriceRub) || 0);
-			const discountKopecks =
-				typeof budget.discountKopecks === "bigint" || typeof budget.discountKopecks === "number"
-					? Number(budget.discountKopecks)
-					: rublesToKopecks(Number(budget.discountRub) || 0);
-			const netTotalKopecks =
-				typeof budget.netTotalKopecks === "bigint" || typeof budget.netTotalKopecks === "number"
-					? Number(budget.netTotalKopecks)
-					: rublesToKopecks(Number(budget.netTotalRub) || 0);
+			const totalPriceKopecks = Number(budget.totalPriceKopecks ?? 0);
+			const discountKopecks = Number(budget.discountKopecks ?? 0);
+			const netTotalKopecks = Number(budget.netTotalKopecks ?? 0);
 
 			const { tiersSummary, selectedTierId } =
 				await loadPublicBudgetTiersSummary({
@@ -158,9 +149,9 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				patientFirstName: budget.patientFirstName,
 				maskedPhone: masked,
 				items: rawItems,
-				totalPriceRub: Number(budget.totalPriceRub) || 0,
-				discountRub: Number(budget.discountRub) || 0,
-				netTotalRub: Number(budget.netTotalRub) || 0,
+				totalPriceRub: kopecksToRubles(totalPriceKopecks),
+				discountRub: kopecksToRubles(discountKopecks),
+				netTotalRub: kopecksToRubles(netTotalKopecks),
 				totalPriceKopecks,
 				discountKopecks,
 				netTotalKopecks,
@@ -251,10 +242,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 								patientFirstName: budget.patientFirstName,
 								clinicName: budget.clinicName,
 								viewedAt: viewedAt.toISOString(),
-								netTotalKopecks:
-									typeof budget.netTotalKopecks === "bigint" || typeof budget.netTotalKopecks === "number"
-										? Number(budget.netTotalKopecks)
-										: rublesToKopecks(Number(budget.netTotalRub) || 0),
+								netTotalKopecks: Number(budget.netTotalKopecks ?? 0),
 							},
 						});
 					});

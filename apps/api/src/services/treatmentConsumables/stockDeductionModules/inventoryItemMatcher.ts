@@ -82,8 +82,7 @@ export async function matchAndCreateInventoryItems(
 		if (keyToItemMap.has(key)) continue;
 		const isUuid = isPureUuid(key);
 		const fallbackName = entry.name || (isUuid ? `Материал ${key}` : key);
-		const defaultCost = entry.defaultCostRub != null ? String(entry.defaultCostRub) : "0";
-		const defaultCostKopecks = BigInt(rublesToKopecks(entry.defaultCostRub ?? 0));
+		const defaultCostKopecks = rublesToKopecks(entry.defaultCostRub ?? 0);
 
 		const [created] = await tx
 			.insert(inventoryItems)
@@ -96,7 +95,6 @@ export async function matchAndCreateInventoryItems(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "0",
-				unitCostRub: defaultCost,
 				unitCostKopecks: defaultCostKopecks,
 				pricePerUnitKopecks: defaultCostKopecks,
 			})

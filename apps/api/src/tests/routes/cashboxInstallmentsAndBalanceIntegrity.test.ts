@@ -172,7 +172,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				return row;
 			});
 			assert.ok(downPaymentRow, "Первый взнос по рассрочке ОБЯЗАН быть в payments");
-			assert.equal(Number(downPaymentRow.amountRub), 30000);
+			assert.equal(Number(downPaymentRow.amountKopecks), 3000000);
 			assert.equal(downPaymentRow.status, "paid");
 
 			// Проверяем, что смена кассы учла 30 000 ₽ в выручке
@@ -181,7 +181,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				.from(cashBoxShifts)
 				.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
 			assert.ok(shiftAfterDown, "Смена после первого взноса обязана существовать");
-			assert.equal(Number(shiftAfterDown.incomeTotalRub), 30000, "Выручка смены должна отражать 30 000 ₽ первого взноса");
+			assert.equal(Number(shiftAfterDown.incomeTotalKopecks), 3000000, "Выручка смены должна отражать 30 000 ₽ первого взноса");
 
 			// Проверяем очередь 54-ФЗ для первого взноса
 			const fiscalDownReceipt = await withFixtureTenant(orgId, async (tx) => {
@@ -267,7 +267,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 			});
 			assert.ok(tranchePaymentRow, "Оплата транша ОБЯЗАНА быть зафиксирована в payments");
 			assert.equal(tranchePaymentRow.status, "paid");
-			assert.equal(Number(tranchePaymentRow.amountRub), Number(firstTranche.amountRub));
+			assert.equal(Number(tranchePaymentRow.amountKopecks), Number(firstTranche.amountKopecks));
 
 			// Проверяем, что смена кассы увеличилась на сумму транша
 			const [shiftAfterTranche] = await db
@@ -275,8 +275,8 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				.from(cashBoxShifts)
 				.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
 			assert.ok(shiftAfterTranche, "Смена после оплаты транша обязана существовать");
-			const expectedShiftIncome = 30000 + Number(firstTranche.amountRub);
-			assert.equal(Number(shiftAfterTranche.incomeTotalRub), expectedShiftIncome, "Выручка смены должна учесть сумму транша");
+			const expectedShiftIncomeKopecks = 3000000 + Number(firstTranche.amountKopecks);
+			assert.equal(Number(shiftAfterTranche.incomeTotalKopecks), expectedShiftIncomeKopecks, "Выручка смены должна учесть сумму транша");
 
 			// 5.4. ТЕСТ 3: Повторный запрос с идентичным Idempotency-Key (Защита от двойного списания)
 			const replayRes = await app.inject({
@@ -301,7 +301,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				.from(cashBoxShifts)
 				.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
 			assert.ok(shiftAfterReplay, "Смена после идемпотентного повтора обязана существовать");
-			assert.equal(Number(shiftAfterReplay.incomeTotalRub), expectedShiftIncome, "Выручка смены не должна повторно увеличиваться");
+			assert.equal(Number(shiftAfterReplay.incomeTotalKopecks), expectedShiftIncomeKopecks, "Выручка смены не должна повторно увеличиваться");
 
 			// 5.5. ТЕСТ 3b: Частичная оплата транша №2 (проверка, что amountRub не затирается)
 			const secondTranche = tranches.find((t: { trancheNumber: number }) => t.trancheNumber === 2);
@@ -428,10 +428,10 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				return { advancePayment: pay, depositTag: tag };
 			});
 			assert.ok(advancePayment, "Внесение аванса должно создать платеж в payments");
-			assert.equal(Number(advancePayment.amountRub), 15000);
+			assert.equal(Number(advancePayment.amountKopecks), 1500000);
 
 			assert.ok(depositTag, "Строка аванса должна быть в advanceDepositTaggings");
-			assert.equal(depositTag.depositAmountKopecks, 1500000n);
+			assert.equal(Number(depositTag.depositAmountKopecks), 1500000);
 			assert.equal(depositTag.allocationStatus, "unallocated");
 
 			// Проверяем обновленный баланс пациента
@@ -479,7 +479,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				return tag;
 			});
 			assert.ok(depositTagAfterDebit);
-			assert.equal(depositTagAfterDebit.depositAmountKopecks, 1000000n);
+			assert.equal(Number(depositTagAfterDebit.depositAmountKopecks), 1000000);
 
 			// Проверяем баланс через API
 			const getBalanceAfterDebit = await app.inject({
@@ -527,9 +527,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				id: invoiceId,
 				organizationId: orgId,
 				patientId,
-				totalRub: "40000.00",
-				totalAmountRub: 40000,
-				totalPriceKopecks: 4000000n,
+				totalPriceKopecks: 4000000,
 				status: "draft",
 			});
 		});
@@ -685,7 +683,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 					organizationId: orgId,
 					patientId,
 					patientName: "Авансовый Пациент",
-					depositAmountKopecks: 1000000n,
+					depositAmountKopecks: 1000000,
 					taggedTargetType: "deposit",
 					taggedTargetName: "Личный аванс",
 					allocationStatus: "unallocated",
@@ -694,9 +692,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 					id: invoiceId,
 					organizationId: orgId,
 					patientId,
-					totalAmountRub: 10000,
-					totalRub: "10000.00",
-					totalPriceKopecks: 1000000n,
+					totalPriceKopecks: 1000000,
 					status: "draft",
 				});
 			});

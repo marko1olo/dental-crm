@@ -65,23 +65,16 @@ export async function syncFrom1C(payload: OneCSyncPayload, actorUserId?: string)
 					const diff = newQty - oldQty;
 					const nextCostKop =
 						stock.unitCostKopecks !== undefined
-							? BigInt(stock.unitCostKopecks)
+							? Number(stock.unitCostKopecks)
 							: stock.unitCostRub !== undefined
-								? BigInt(rublesToKopecks(stock.unitCostRub))
-								: targetItem.unitCostKopecks ?? 0n;
-					const nextCostRub =
-						stock.unitCostKopecks !== undefined
-							? kopecksToNumericString(BigInt(stock.unitCostKopecks))
-							: stock.unitCostRub !== undefined
-								? String(stock.unitCostRub)
-								: targetItem.unitCostRub;
+								? rublesToKopecks(stock.unitCostRub)
+								: Number(targetItem.unitCostKopecks ?? 0);
 
 					await tx
 						.update(inventoryItems)
 						.set({
 							currentQty: String(newQty),
 							stockQuantity: String(newQty),
-							unitCostRub: nextCostRub,
 							unitCostKopecks: nextCostKop,
 							lotNumber: stock.lotNumber || targetItem.lotNumber,
 							expirationDate: stock.expirationDate || targetItem.expirationDate,
@@ -96,7 +89,6 @@ export async function syncFrom1C(payload: OneCSyncPayload, actorUserId?: string)
 						transactionType: diff >= 0 ? "receipt_1c" : "writeoff_1c",
 						qty: String(Math.abs(diff)),
 						quantityChanged: String(diff),
-						unitCostRub: nextCostRub,
 						unitCostKopecks: nextCostKop,
 						userId: resolvedActorUserId,
 						notes: `Синхронизация остатков из 1С:Предприятие (Транзакция ${parsed.syncTransactionId})`,

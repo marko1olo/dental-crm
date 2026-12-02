@@ -70,13 +70,12 @@ export const treatmentPlans = pgTable(
 		diagnosisIcd10: text("diagnosis_icd10"),
 		diagnosisTitle: text("diagnosis_title"),
 		status: treatmentPlanStatus("status").notNull().default("Draft"),
-		totalPriceRub: numeric("total_price_rub", { precision: 12, scale: 2 }),
 		totalPrice: numeric("total_price", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0"),
-		totalPriceKopecks: bigint("total_price_kopecks", { mode: "bigint" })
+		totalPriceKopecks: bigint("total_price_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
+			.default(0),
 		patientSignature: text("patient_signature"),
 		isSynced: boolean("is_synced").notNull().default(false),
 		version: integer("version").notNull().default(1),
@@ -99,14 +98,9 @@ export const treatmentPlans = pgTable(
 			scale: 2,
 			mode: "number",
 		}).default(0),
-		planDiscountRub: numeric("plan_discount_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		}).default(0),
-		planDiscountKopecks: bigint("plan_discount_kopecks", { mode: "bigint" })
+		planDiscountKopecks: bigint("plan_discount_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
+			.default(0),
 		// Опциональные параметры рассрочки
 		isInstallment: boolean("is_installment").default(false),
 		installmentMonths: integer("installment_months"),

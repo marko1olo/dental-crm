@@ -55,14 +55,14 @@ export async function receiveBatch(
 	const { deficit, remainingInBatch, isDepletedByDeficit, newStock } =
 		resolveDeficitOnReceipt(currentStock, quantity);
 
-	const resolvedUnitCostKopecks =
+	const resolvedUnitCostKopecksNum =
 		purchasePricePerUnit != null
-			? BigInt(rublesToKopecks(purchasePricePerUnit))
-			: (inv.unitCostKopecks ?? BigInt(rublesToKopecks(Number(inv.unitCostRub ?? 0))));
+			? rublesToKopecks(purchasePricePerUnit)
+			: Math.round(Number(inv.unitCostKopecks ?? 0));
 	const purchasePriceKopecks =
 		purchasePricePerUnit != null
 			? BigInt(rublesToKopecks(purchasePricePerUnit))
-			: resolvedUnitCostKopecks;
+			: BigInt(resolvedUnitCostKopecksNum);
 
 	const [createdBatch] = await tx
 		.insert(stockBatches)
@@ -97,11 +97,9 @@ export async function receiveBatch(
 			currentQty: String(newStock),
 			lotNumber: shouldUpdateCardDate ? batchMeta.batchNumber : inv.lotNumber,
 			expirationDate: shouldUpdateCardDate ? batchMeta.expirationDate : inv.expirationDate,
-			unitCostRub:
-				purchasePricePerUnit != null ? String(purchasePricePerUnit) : inv.unitCostRub,
-			unitCostKopecks: resolvedUnitCostKopecks,
+			unitCostKopecks: resolvedUnitCostKopecksNum,
 			pricePerUnitKopecks:
-				purchasePricePerUnit != null ? resolvedUnitCostKopecks : inv.pricePerUnitKopecks,
+				purchasePricePerUnit != null ? resolvedUnitCostKopecksNum : inv.pricePerUnitKopecks,
 			updatedAt: new Date(),
 		})
 		.where(eq(inventoryItems.id, inv.id));
@@ -112,8 +110,7 @@ export async function receiveBatch(
 		batchId: createdBatch.id,
 		warehouseId: warehouseId ?? null,
 		quantity,
-		unitCostRub: purchasePricePerUnit != null ? String(purchasePricePerUnit) : inv.unitCostRub,
-		unitCostKopecks: resolvedUnitCostKopecks,
+		unitCostKopecks: resolvedUnitCostKopecksNum,
 		userId: userId ?? null,
 		notes: notes ?? null,
 		closedDeficit: deficit,

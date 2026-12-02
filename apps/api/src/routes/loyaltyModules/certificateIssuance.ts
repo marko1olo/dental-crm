@@ -219,8 +219,7 @@ export async function executeIssueGiftCertificate(
 				.values({
 					organizationId: orgId,
 					patientId: effectivePurchaserId,
-					amountRub: nominalRubNum,
-					amountKopecks: BigInt(nominalKopExact),
+					amountKopecks: Number(nominalKopExact),
 					method: "card",
 					status: "paid",
 					paidAt: new Date(),
@@ -240,11 +239,8 @@ export async function executeIssueGiftCertificate(
 			.for("update");
 
 		if (cashDeskBox) {
-			const kopBal = Number(cashDeskBox.balanceKopecks ?? 0);
-			const rubKopBal = parseKopecks(cashDeskBox.balanceRub || 0);
-			const currentBalKop = kopBal !== 0 || rubKopBal === 0 ? kopBal : rubKopBal;
+			const currentBalKop = Number(cashDeskBox.balanceKopecks ?? 0);
 			const newBalanceKop = currentBalKop + Number(nominalKopExact);
-			const newBalanceRub = Number(kopecksToNumericString(newBalanceKop));
 			const shiftId = await addCashBoxShiftDelta({
 				tx,
 				organizationId: orgId,
@@ -257,12 +253,9 @@ export async function executeIssueGiftCertificate(
 				cashBoxId: cashDeskBox.id,
 				shiftId,
 				operationType: "income",
-				amountRub: nominalRubNum,
 				amountKopecks: Number(nominalKopExact),
-				balanceBeforeRub: kopecksToRubles(currentBalKop),
-				balanceBeforeKopecks: BigInt(currentBalKop),
-				balanceAfterRub: newBalanceRub,
-				balanceAfterKopecks: BigInt(newBalanceKop),
+				balanceBeforeKopecks: currentBalKop,
+				balanceAfterKopecks: newBalanceKop,
 				patientId: effectivePurchaserId,
 				kkmDocNumber: `CERT-SALE-${Date.now().toString().slice(-6)}`,
 				reasonText: `Продажа подарочного сертификата №${serialNumber} (тег 1214: Аванс, предмет расчета 1212 = 10)`,
@@ -276,7 +269,6 @@ export async function executeIssueGiftCertificate(
 			await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: newBalanceRub,
 					balanceKopecks: newBalanceKop,
 					updatedAt: new Date(),
 				})

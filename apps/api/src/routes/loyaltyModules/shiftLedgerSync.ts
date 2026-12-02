@@ -1,10 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { kopecksToRubles, parseKopecks } from "@dental/shared";
 import { cashBoxShifts } from "../../db/schema.js";
 import type { TenantDb } from "../../db/rls.js";
 
 /**
- * Синхронно обновляет итоговые суммы открытой кассовой смены (в копейках и рублях).
+ * Синхронно обновляет итоговые суммы открытой кассовой смены (в копейках).
  */
 export async function addCashBoxShiftDelta(params: {
 	tx: TenantDb;
@@ -20,9 +19,7 @@ export async function addCashBoxShiftDelta(params: {
 		.select({
 			id: cashBoxShifts.id,
 			incomeTotalKopecks: cashBoxShifts.incomeTotalKopecks,
-			incomeTotalRub: cashBoxShifts.incomeTotalRub,
 			expenseTotalKopecks: cashBoxShifts.expenseTotalKopecks,
-			expenseTotalRub: cashBoxShifts.expenseTotalRub,
 		})
 		.from(cashBoxShifts)
 		.where(
@@ -38,16 +35,12 @@ export async function addCashBoxShiftDelta(params: {
 	if (!openShift) return null;
 
 	if (kind === "income") {
-		const curKop =
-			openShift.incomeTotalKopecks != null && openShift.incomeTotalKopecks !== 0
-				? Number(openShift.incomeTotalKopecks)
-				: parseKopecks(openShift.incomeTotalRub ?? 0);
+		const curKop = Number(openShift.incomeTotalKopecks ?? 0);
 		const newKop = curKop + Math.trunc(deltaKopecks);
 		await tx
 			.update(cashBoxShifts)
 			.set({
 				incomeTotalKopecks: newKop,
-				incomeTotalRub: kopecksToRubles(newKop),
 			})
 			.where(
 				and(
@@ -58,16 +51,12 @@ export async function addCashBoxShiftDelta(params: {
 		return openShift.id;
 	}
 
-	const curExpKop =
-		openShift.expenseTotalKopecks != null && openShift.expenseTotalKopecks !== 0
-			? Number(openShift.expenseTotalKopecks)
-			: parseKopecks(openShift.expenseTotalRub ?? 0);
+	const curExpKop = Number(openShift.expenseTotalKopecks ?? 0);
 	const newExpKop = curExpKop + Math.trunc(deltaKopecks);
 	await tx
 		.update(cashBoxShifts)
 		.set({
 			expenseTotalKopecks: newExpKop,
-			expenseTotalRub: kopecksToRubles(newExpKop),
 		})
 		.where(
 			and(

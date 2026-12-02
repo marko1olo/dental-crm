@@ -4,10 +4,12 @@
 
 import { kopecksToRubles, positiveMoneyRubSchema, rublesToKopecks } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedStaffOrAdminOrganizationId } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import {
+	defineStreamRoute,
+	type StreamRouteContext,
+} from "../../../core/routeFactories.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -18,6 +20,7 @@ import {
 	payments,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import {
@@ -25,7 +28,13 @@ import {
 	resolveCashBoxPaymentMethod,
 	resolveLockedCashBoxForInstallment,
 	resolveSafeKopecks,
+	serializeInstallmentContractDto,
+	serializeInstallmentTrancheDto,
 } from "./installmentHelpers.js";
+
+const trancheIdParamsSchema = z
+	.object({ id: z.string().uuid("Идентификатор транша должен быть корректным UUID") })
+	.strict();
 
 const payTrancheBodySchema = z
 	.object({
@@ -40,29 +49,18 @@ const payTrancheBodySchema = z
 	.strict();
 
 export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void {
-	const handlePayTranche = async (
-		request: FastifyRequest<{ Params: { id: string } }>,
-		reply: FastifyReply,
-	) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"pay installment tranche",
-		);
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
-		const paramsParsed = z
-			.object({ id: z.string().uuid("Идентификатор транша должен быть корректным UUID") })
-			.safeParse(request.params);
-		if (!paramsParsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный идентификатор транша рассрочки.",
-				details: paramsParsed.error.issues,
-			});
+	const handlePayTranche = async ({
+		organizationId,
+		runWriteTx,
+		params,
+		body: payData,
+		request,
+		reply,
+	}: StreamRouteContext<typeof trancheIdParamsSchema, undefined, typeof payTrancheBodySchema>) => {
+		if (!organizationId) {
+			return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
 		}
-		const { id } = paramsParsed.data;
+		const orgId = organizationId;
 
 		const idempotencyKey = parseHeaderIdempotencyKey(request);
 		if (!idempotencyKey) {
@@ -79,20 +77,11 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			});
 		}
 
-		const parsed = payTrancheBodySchema.safeParse(request.body || {});
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры для оплаты транша рассрочки.",
-				details: parsed.error.issues,
-			});
-		}
-		const payData = parsed.data;
-
+		const { id } = params;
 		reply.header("Idempotency-Key", idempotencyKey);
 		reply.header("X-Idempotency-Key", idempotencyKey);
 
-		const result = await withTenantCtx(orgId, async (tx) => {
+		const result = await runWriteTx(async (tx) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':installment_tranche_pay:' || ${idempotencyKey}))`,
 			);
@@ -146,9 +135,9 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				}
 
 				const replayAmountKopecks = existingPayment
-					? resolveSafeKopecks(existingPayment.amountKopecks, existingPayment.amountRub)
+					? resolveSafeKopecks(existingPayment.amountKopecks)
 					: existingOp
-						? resolveSafeKopecks(existingOp.amountKopecks, existingOp.amountRub)
+						? resolveSafeKopecks(existingOp.amountKopecks)
 						: 0;
 				const replayAmountRub = kopecksToRubles(replayAmountKopecks);
 
@@ -179,10 +168,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				return { kind: "already_paid" as const };
 			}
 
-			const trancheNominalKop =
-				tranche.amountKopecks !== null && tranche.amountKopecks !== undefined
-					? Number(tranche.amountKopecks)
-					: rublesToKopecks(tranche.amountRub);
+			const trancheNominalKop = Number(tranche.amountKopecks ?? 0);
 			const currentPaidKop =
 				tranche.paidAmountKopecks !== null && tranche.paidAmountKopecks !== undefined
 					? Number(tranche.paidAmountKopecks)
@@ -246,31 +232,25 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				.for("update")
 				.limit(1);
 
-			const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks, targetBox.balanceRub);
-			const balanceBefore = kopecksToRubles(beforeKop);
+			const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks);
 			const afterKop = beforeKop + paymentKop;
-			const balanceAfter = kopecksToRubles(afterKop);
 			const now = new Date();
+			await assertAccountingPeriodOpen(tx, orgId, now);
 
 			await tx
 				.update(cashBoxes)
 				.set({
-					balanceRub: balanceAfter,
 					balanceKopecks: afterKop,
 					updatedAt: now,
 				})
 				.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, orgId)));
 
 			if (activeShift) {
-				const prevIncomeKop = resolveSafeKopecks(
-					activeShift.incomeTotalKopecks,
-					activeShift.incomeTotalRub,
-				);
+				const prevIncomeKop = resolveSafeKopecks(activeShift.incomeTotalKopecks);
 				const nextIncomeKop = prevIncomeKop + paymentKop;
 				await tx
 					.update(cashBoxShifts)
 					.set({
-						incomeTotalRub: kopecksToRubles(nextIncomeKop),
 						incomeTotalKopecks: nextIncomeKop,
 						updatedAt: now,
 					})
@@ -281,6 +261,25 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				? `Оплата взноса №${tranche.trancheNumber} по договору рассрочки ${contract.contractNumber}`
 				: `Частичная оплата взноса №${tranche.trancheNumber} по договору рассрочки ${contract.contractNumber} (остаток долга: ${kopecksToRubles(remainingTrancheKop)} ₽)`;
 
+			const noteInvoiceMatch = /\[invoice:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\]/.exec(
+				contract.notes || "",
+			);
+			let linkedInvoiceId = contract.invoiceId ?? noteInvoiceMatch?.[1];
+			if (!linkedInvoiceId) {
+				const [contractOp] = await tx
+					.select({ invoiceId: cashOperations.invoiceId })
+					.from(cashOperations)
+					.where(
+						and(
+							eq(cashOperations.organizationId, orgId),
+							sql`${cashOperations.metadata}->>'contractId' = ${contract.id}`,
+							sql`${cashOperations.invoiceId} IS NOT NULL`,
+						),
+					)
+					.limit(1);
+				linkedInvoiceId = contractOp?.invoiceId ?? undefined;
+			}
+
 			const [operation] = await tx
 				.insert(cashOperations)
 				.values({
@@ -288,14 +287,12 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 					cashBoxId: targetBox.id,
 					shiftId: activeShift?.id ?? null,
 					operationType: "income",
-					amountRub: paymentRub,
 					amountKopecks: paymentKop,
-					balanceBeforeRub: balanceBefore,
-					balanceBeforeKopecks: BigInt(beforeKop),
-					balanceAfterRub: balanceAfter,
-					balanceAfterKopecks: BigInt(afterKop),
+					balanceBeforeKopecks: beforeKop,
+					balanceAfterKopecks: afterKop,
 					reasonText: operationReasonText,
 					patientId: contract.patientId,
+					invoiceId: linkedInvoiceId ?? null,
 					installmentTrancheId: tranche.id,
 					operatorId: payData.operatorId ?? null,
 					metadata: { idempotencyKey },
@@ -312,11 +309,12 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				.values({
 					organizationId: orgId,
 					patientId: contract.patientId,
-					amountRub: paymentRub,
-					amountKopecks: BigInt(paymentKop),
+					amountKopecks: paymentKop,
 					method: paymentMethodCode,
 					status: "paid",
 					documentId: contract.id,
+					invoiceId: linkedInvoiceId ?? null,
+					installmentContractId: contract.id,
 					clientMutationId: idempotencyKey,
 					note: operationReasonText,
 					paidAt: now,
@@ -355,6 +353,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			await tx.insert(fiscalReceiptQueue).values({
 				organizationId: orgId,
 				paymentId: paymentRecord.id,
+				clientMutationId: idempotencyKey,
 				receiptType: "income",
 				status: "pending_print",
 				payloadJson: {
@@ -369,12 +368,11 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				retryCount: 0,
 			});
 
-			// Номинал amountRub и amountKopecks сохраняются неизменными; факт оплаты фиксируется в paidAmountKopecks
+			// Номинал amountKopecks сохраняется неизменным; факт оплаты фиксируется в paidAmountKopecks
 			const [updatedTranche] = await tx
 				.update(installmentTranches)
 				.set({
-					amountRub: tranche.amountRub,
-					amountKopecks: BigInt(trancheNominalKop),
+					amountKopecks: trancheNominalKop,
 					paidAmountKopecks: newPaidKop,
 					isPaid: isTrancheFullyPaid,
 					paidAt: now,
@@ -388,22 +386,18 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				throw new Error("Не удалось обновить статус транша рассрочки");
 			}
 
-			const prevPaidKop = BigInt(resolveSafeKopecks(contract.paidAmountKopecks, contract.paidAmountRub));
-			const contractTotalKop = BigInt(resolveSafeKopecks(contract.totalAmountKopecks, contract.totalAmountRub));
-			const newPaidKopBigInt = prevPaidKop + BigInt(paymentKop);
-			const newRemainingKopBigInt =
-				contractTotalKop > newPaidKopBigInt ? contractTotalKop - newPaidKopBigInt : 0n;
-			const newPaidAmount = kopecksToRubles(Number(newPaidKopBigInt));
-			const newRemaining = kopecksToRubles(Number(newRemainingKopBigInt));
-			const isFullyPaid = newRemainingKopBigInt <= 0n;
+			const prevPaidKop = resolveSafeKopecks(contract.paidAmountKopecks);
+			const contractTotalKop = resolveSafeKopecks(contract.totalAmountKopecks);
+			const newPaidKopTotal = prevPaidKop + paymentKop;
+			const newRemainingKopTotal =
+				contractTotalKop > newPaidKopTotal ? contractTotalKop - newPaidKopTotal : 0;
+			const isFullyPaid = newRemainingKopTotal <= 0;
 
 			const [updatedContract] = await tx
 				.update(installmentContracts)
 				.set({
-					paidAmountRub: newPaidAmount,
-					paidAmountKopecks: newPaidKopBigInt,
-					remainingAmountRub: newRemaining,
-					remainingAmountKopecks: newRemainingKopBigInt,
+					paidAmountKopecks: newPaidKopTotal,
+					remainingAmountKopecks: newRemainingKopTotal,
 					status: isFullyPaid ? "completed" : contract.status,
 					completedAt: isFullyPaid ? now : null,
 					updatedAt: now,
@@ -415,24 +409,6 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				throw new Error("Не удалось обновить баланс договора рассрочки");
 			}
 
-			const noteInvoiceMatch = /\[invoice:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\]/.exec(
-				contract.notes || "",
-			);
-			let linkedInvoiceId = noteInvoiceMatch?.[1];
-			if (!linkedInvoiceId) {
-				const [contractOp] = await tx
-					.select({ invoiceId: cashOperations.invoiceId })
-					.from(cashOperations)
-					.where(
-						and(
-							eq(cashOperations.organizationId, orgId),
-							sql`${cashOperations.metadata}->>'contractId' = ${contract.id}`,
-							sql`${cashOperations.invoiceId} IS NOT NULL`,
-						),
-					)
-					.limit(1);
-				linkedInvoiceId = contractOp?.invoiceId ?? undefined;
-			}
 			if (linkedInvoiceId) {
 				await reconcileInvoiceBalanceInDb(tx, orgId, linkedInvoiceId);
 			}
@@ -494,49 +470,37 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		const remainingTrancheDebtRub = kopecksToRubles(
 			Math.max(
 				0,
-				Number(result.tranche.amountKopecks ?? rublesToKopecks(result.tranche.amountRub)) -
+				Number(result.tranche.amountKopecks ?? 0) -
 					Number(result.tranche.paidAmountKopecks ?? 0),
 			),
 		);
 
-		return reply.send({
+		return {
 			success: true,
 			message: result.isTrancheFullyPaid
 				? `Платеж по рассрочке на сумму ${result.paymentRub} ₽ успешно проведен.`
 				: `Частичный платеж на сумму ${result.paymentRub} ₽ принят. Остаток долга по взносу: ${remainingTrancheDebtRub} ₽.`,
-			tranche: result.tranche,
-			contract: result.contract,
+			tranche: serializeInstallmentTrancheDto(result.tranche),
+			contract: serializeInstallmentContractDto(result.contract),
 			cashOperation: result.cashOperation,
 			payment: result.payment,
 			paymentRub: result.paymentRub,
 			isFullyPaid: result.isTrancheFullyPaid,
 			isDuplicate: result.isReplay,
+		};
+	};
+
+	for (const path of ["/api/installments/tranches/:id/pay", "/api/installment-payments/:id/pay"] as const) {
+		defineStreamRoute(app, {
+			method: "POST",
+			path,
+			permission: "finance.write",
+			authOptions: { requireStaffToken: true },
+			paramsSchema: trancheIdParamsSchema,
+			bodySchema: payTrancheBodySchema,
+			validationErrorCode: "ValidationError",
+			validationErrorMessage: "Некорректные параметры оплаты транша рассрочки.",
+			handler: handlePayTranche,
 		});
-	};
-
-	const installmentsPayRouteOptions = {
-		config: { tenantTxSelfManaged: true },
-		schema: {
-			description:
-				"Pay installment tranche with mandatory RFC 9562 Idempotency-Key and organizationId isolation",
-			headers: {
-				type: "object",
-				properties: {
-					"idempotency-key": { type: "string" },
-					"x-idempotency-key": { type: "string" },
-				},
-			},
-		},
-	};
-
-	app.post<{ Params: { id: string } }>(
-		"/api/installments/tranches/:id/pay",
-		installmentsPayRouteOptions,
-		async (request, reply) => handlePayTranche(request, reply),
-	);
-	app.post<{ Params: { id: string } }>(
-		"/api/installment-payments/:id/pay",
-		installmentsPayRouteOptions,
-		async (request, reply) => handlePayTranche(request, reply),
-	);
+	}
 }

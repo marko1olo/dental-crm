@@ -11,6 +11,7 @@
  */
 
 import assert from "node:assert/strict";
+import http from "node:http";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import { withTenantCtx } from "../../db/rls.js";
@@ -42,9 +43,86 @@ const CLINIC_ID = fixtureUuid("fiscalResilienceDecomp", 3);
 
 describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Charge Suite", () => {
 	let dbAvailable = true;
+	let mockKktServer: http.Server | null = null;
+	const savedKktEnv = {
+		host: process.env.KKT_LAN_HOST,
+		port: process.env.KKT_LAN_PORT,
+		model: process.env.KKT_MODEL,
+	};
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
+		mockKktServer = http.createServer((req, res) => {
+			if (req.method === "POST" && req.url === "/operations/sync") {
+				const chunks: Buffer[] = [];
+				req.on("data", (chunk: Buffer) => chunks.push(chunk));
+				req.on("end", () => {
+					let reqType = "getDeviceStatus";
+					try {
+						const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+						if (parsed && typeof parsed === "object" && "type" in parsed && typeof parsed.type === "string") {
+							reqType = parsed.type;
+						}
+					} catch {
+						reqType = "getDeviceStatus";
+					}
+					res.writeHead(200, { "Content-Type": "application/json" });
+					if (reqType === "getDeviceStatus") {
+						res.end(
+							JSON.stringify({
+								results: [
+									{
+										errorCode: 0,
+										modelName: "АТОЛ 27Ф",
+										deviceInfo: {
+											paperPresent: true,
+											coverClosed: true,
+											modelName: "АТОЛ 27Ф",
+											firmwareVersion: "5.8.20",
+											serialNumber: "0010670000012345",
+										},
+										fnInfo: {
+											fnPresent: true,
+											fiscalized: true,
+											fnNumber: "9960440302145896",
+										},
+									},
+								],
+							}),
+						);
+						return;
+					}
+					res.end(
+						JSON.stringify({
+							results: [
+								{
+									errorCode: 0,
+									fiscalParams: {
+										fiscalDocumentNumber: "1001",
+										fiscalDocumentSign: "1234567890",
+										fnNumber: "9960440302145896",
+									},
+								},
+							],
+						}),
+					);
+				});
+				return;
+			}
+			res.writeHead(404);
+			res.end();
+		});
+
+		await new Promise<void>((resolve) => {
+			mockKktServer?.listen(0, "127.0.0.1", () => resolve());
+		});
+		const addr = mockKktServer.address();
+		if (addr && typeof addr === "object") {
+			process.env.KKT_LAN_HOST = "127.0.0.1";
+			process.env.KKT_LAN_PORT = String(addr.port);
+			process.env.KKT_MODEL = "atol_web_server";
+		}
+
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
 			await withFixtureTenant(ORG_ID, async (tx) => {
@@ -90,8 +168,25 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 		FiscalResilienceService.stopBackgroundWorker();
 		process.env.KKM_FORCE_OFFLINE = "0";
 		process.env.KKM_OUT_OF_PAPER = "0";
+		if (savedKktEnv.host === undefined) Reflect.deleteProperty(process.env, "KKT_LAN_HOST");
+		else process.env.KKT_LAN_HOST = savedKktEnv.host;
+		if (savedKktEnv.port === undefined) Reflect.deleteProperty(process.env, "KKT_LAN_PORT");
+		else process.env.KKT_LAN_PORT = savedKktEnv.port;
+		if (savedKktEnv.model === undefined) Reflect.deleteProperty(process.env, "KKT_MODEL");
+		else process.env.KKT_MODEL = savedKktEnv.model;
+
+		if (mockKktServer) {
+			await new Promise<void>((resolve) => {
+				mockKktServer?.close(() => resolve());
+			});
+			mockKktServer = null;
+		}
 		if (dbAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]).catch(() => {});
+			try {
+				await purgeFixtureOrganizations([ORG_ID]);
+			} catch (err: unknown) {
+				process.stderr.write(`[fiscalResilienceDecomposition] purge error: ${String(err)}\n`);
+			}
 		}
 	});
 
@@ -114,7 +209,7 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 		assert.equal(FiscalHealthChecker.isRunning(), false);
 		FiscalResilienceService.startBackgroundWorker(ORG_ID, 60000);
 		assert.equal(FiscalHealthChecker.isRunning(), true);
-		FiscalResilienceService.stopBackgroundWorker(ORG_ID);
+		FiscalResilienceService.stopBackgroundWorker();
 		assert.equal(FiscalHealthChecker.isRunning(), false);
 	});
 

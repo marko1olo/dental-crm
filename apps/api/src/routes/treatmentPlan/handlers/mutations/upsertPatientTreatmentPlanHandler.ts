@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { isValidUuid } from "@dental/shared";
+import { isValidUuid, kopecksToRubles } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../../accessGuard.js";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
@@ -116,7 +116,6 @@ export async function handleUpsertPatientTreatmentPlan(
 						discountMode: treatmentPlans.discountMode,
 						planDiscountPercent: treatmentPlans.planDiscountPercent,
 						planDiscountKopecks: treatmentPlans.planDiscountKopecks,
-						planDiscountRub: treatmentPlans.planDiscountRub,
 					})
 					.from(treatmentPlans)
 					.where(
@@ -138,10 +137,8 @@ export async function handleUpsertPatientTreatmentPlan(
 				const hasExplicitDiscountInput =
 					input.planDiscountRub !== undefined || input.planDiscountPercent !== undefined;
 				const existingDiscountKopecks =
-					!hasExplicitDiscountInput &&
-					existing.planDiscountKopecks != null &&
-					(Number(existing.planDiscountKopecks) !== 0 || Number(existing.planDiscountRub ?? 0) === 0)
-						? existing.planDiscountKopecks
+					!hasExplicitDiscountInput && existing.planDiscountKopecks != null
+						? Number(existing.planDiscountKopecks)
 						: undefined;
 				const effectiveDiscount = calculateEffectivePlanDiscount({
 					baseTotalKopecks: calculatedTotals.totalPriceKopecks,
@@ -151,7 +148,7 @@ export async function handleUpsertPatientTreatmentPlan(
 						: Number(existing.planDiscountPercent ?? 0),
 					planDiscountRub: input.planDiscountRub !== undefined
 						? input.planDiscountRub
-						: Number(existing.planDiscountRub ?? 0),
+						: kopecksToRubles(Number(existing.planDiscountKopecks ?? 0)),
 					...(existingDiscountKopecks !== undefined
 						? { planDiscountKopecks: existingDiscountKopecks }
 						: {}),
@@ -164,9 +161,8 @@ export async function handleUpsertPatientTreatmentPlan(
 					.set({
 						name: input.name,
 						totalPrice: effectiveTotalPriceText,
-						totalPriceRub: debtNumericText(totalPriceKopecks),
-						totalPriceKopecks: BigInt(totalPriceKopecks),
-						planDiscountKopecks: BigInt(effectiveDiscount.discountKopecks),
+						totalPriceKopecks,
+						planDiscountKopecks: effectiveDiscount.discountKopecks,
 						...(input.status !== undefined
 							? { status: input.status }
 							: {}),
@@ -207,9 +203,6 @@ export async function handleUpsertPatientTreatmentPlan(
 							: {}),
 						...(input.planDiscountPercent !== undefined
 							? { planDiscountPercent: input.planDiscountPercent }
-							: {}),
-						...(input.planDiscountRub !== undefined
-							? { planDiscountRub: input.planDiscountRub }
 							: {}),
 						...(input.isInstallment !== undefined
 							? { isInstallment: input.isInstallment }
@@ -274,9 +267,8 @@ export async function handleUpsertPatientTreatmentPlan(
 						diagnosisTitle: input.diagnosisTitle ?? null,
 						status: input.status ?? "Draft",
 						totalPrice: effectiveTotalPriceText,
-						totalPriceRub: debtNumericText(totalPriceKopecks),
-						totalPriceKopecks: BigInt(totalPriceKopecks),
-						planDiscountKopecks: BigInt(effectiveDiscount.discountKopecks),
+						totalPriceKopecks,
+						planDiscountKopecks: effectiveDiscount.discountKopecks,
 						patientSignature: input.patientSignature ?? null,
 						planGroupId: input.planGroupId ?? null,
 						groupName: input.groupName ?? null,
@@ -287,7 +279,6 @@ export async function handleUpsertPatientTreatmentPlan(
 						priceFreezePolicy: input.priceFreezePolicy ?? "standard_30_days",
 						discountMode: input.discountMode ?? "plan_fixed",
 						planDiscountPercent: input.planDiscountPercent ?? 0,
-						planDiscountRub: input.planDiscountRub ?? 0,
 						isInstallment: input.isInstallment ?? false,
 						installmentMonths: input.installmentMonths ?? null,
 						downPaymentKopecks: input.downPaymentKopecks ?? null,

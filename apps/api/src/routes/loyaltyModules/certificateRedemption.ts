@@ -58,10 +58,7 @@ async function buildCertificateRedeemReplay(
 		.limit(1);
 	if (!existingCert) return null;
 
-	const existingRedeemedKop =
-		params.existingPayment.amountKopecks != null
-			? Number(params.existingPayment.amountKopecks)
-			: parseKopecks(params.existingPayment.amountRub);
+	const existingRedeemedKop = Number(params.existingPayment.amountKopecks ?? 0);
 	const existingRedeemedRub = kopecksToRubles(existingRedeemedKop);
 	const currentBalKop = Number(existingCert.currentBalanceKopecks ?? 0);
 	const currentBalRub = kopecksToRubles(currentBalKop);
@@ -72,8 +69,6 @@ async function buildCertificateRedeemReplay(
 		const [inv] = await tx
 			.select({
 				totalPriceKopecks: patientInvoices.totalPriceKopecks,
-				totalAmountRub: patientInvoices.totalAmountRub,
-				totalRub: patientInvoices.totalRub,
 			})
 			.from(patientInvoices)
 			.where(
@@ -86,7 +81,7 @@ async function buildCertificateRedeemReplay(
 		if (inv) {
 			const invTotalKop = resolveCanonicalInvoiceTotalKop(inv);
 			const paidRows = await tx
-				.select({ amountKopecks: payments.amountKopecks, amountRub: payments.amountRub })
+				.select({ amountKopecks: payments.amountKopecks })
 				.from(payments)
 				.where(
 					and(
@@ -96,11 +91,7 @@ async function buildCertificateRedeemReplay(
 					),
 				);
 			const paidKop = paidRows.reduce(
-				(acc, r) =>
-					acc +
-					(r.amountKopecks != null && r.amountKopecks > 0n
-						? Number(r.amountKopecks)
-						: parseKopecks(r.amountRub)),
+				(acc, r) => acc + Number(r.amountKopecks ?? 0),
 				0,
 			);
 			remainingInvoiceKop = Math.max(0, invTotalKop - paidKop);
@@ -187,9 +178,7 @@ export async function executeRedeemGiftCertificate(
 			id: string;
 			patientId: string;
 			status: string;
-			totalPriceKopecks: bigint | null;
-			totalAmountRub: number | null;
-			totalRub: string | null;
+			totalPriceKopecks: number | bigint | null;
 		} | null = null;
 		let serverInvoiceRemainingKop = 0;
 
@@ -200,8 +189,6 @@ export async function executeRedeemGiftCertificate(
 					patientId: patientInvoices.patientId,
 					status: patientInvoices.status,
 					totalPriceKopecks: patientInvoices.totalPriceKopecks,
-					totalAmountRub: patientInvoices.totalAmountRub,
-					totalRub: patientInvoices.totalRub,
 				})
 				.from(patientInvoices)
 				.where(
@@ -231,7 +218,7 @@ export async function executeRedeemGiftCertificate(
 
 			const invoiceTotalKop = resolveCanonicalInvoiceTotalKop(inv);
 			const existingPaidRows = await tx
-				.select({ amountKopecks: payments.amountKopecks, amountRub: payments.amountRub })
+				.select({ amountKopecks: payments.amountKopecks })
 				.from(payments)
 				.where(
 					and(
@@ -241,11 +228,7 @@ export async function executeRedeemGiftCertificate(
 					),
 				);
 			const alreadyPaidKop = existingPaidRows.reduce(
-				(acc, r) =>
-					acc +
-					(r.amountKopecks != null && r.amountKopecks > 0n
-						? Number(r.amountKopecks)
-						: parseKopecks(r.amountRub)),
+				(acc, r) => acc + Number(r.amountKopecks ?? 0),
 				0,
 			);
 			serverInvoiceRemainingKop = Math.max(0, invoiceTotalKop - alreadyPaidKop);
@@ -350,8 +333,8 @@ export async function executeRedeemGiftCertificate(
 					organizationId: orgId,
 					patientId: targetPatientId,
 					documentId: invoiceId || null,
-					amountRub: redeemedRub,
-					amountKopecks: BigInt(redeemedKop),
+					invoiceId: invoiceId || null,
+					amountKopecks: redeemedKop,
 					method: "certificate",
 					status: "paid",
 					paidAt: new Date(),
@@ -371,9 +354,7 @@ export async function executeRedeemGiftCertificate(
 				.for("update");
 
 			if (cashDeskBox) {
-				const kopBal = Number(cashDeskBox.balanceKopecks ?? 0);
-				const rubKopBal = parseKopecks(cashDeskBox.balanceRub || 0);
-				const deskBalKop = kopBal !== 0 || rubKopBal === 0 ? kopBal : rubKopBal;
+				const deskBalKop = Number(cashDeskBox.balanceKopecks ?? 0);
 				const [openShift] = await tx
 					.select({ id: cashBoxShifts.id })
 					.from(cashBoxShifts)
@@ -390,12 +371,9 @@ export async function executeRedeemGiftCertificate(
 					cashBoxId: cashDeskBox.id,
 					shiftId: openShift?.id ?? null,
 					operationType: "income",
-					amountRub: redeemedRub,
 					amountKopecks: Number(redeemedKop),
-					balanceBeforeRub: kopecksToRubles(deskBalKop),
-					balanceBeforeKopecks: BigInt(deskBalKop),
-					balanceAfterRub: kopecksToRubles(deskBalKop),
-					balanceAfterKopecks: BigInt(deskBalKop),
+					balanceBeforeKopecks: deskBalKop,
+					balanceAfterKopecks: deskBalKop,
 					patientId: targetPatientId,
 					invoiceId: invoiceId || null,
 					kkmDocNumber: `CERT-${Date.now()}`,

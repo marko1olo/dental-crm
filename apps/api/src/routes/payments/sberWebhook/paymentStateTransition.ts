@@ -98,7 +98,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					},
 				};
 			}
-			if (BigInt(incomingKopecks) !== lockedTx.amountKopecks) {
+			if (incomingKopecks !== Number(lockedTx.amountKopecks)) {
 				request.log.warn(
 					{ orderId, expected: Number(lockedTx.amountKopecks), received: incomingKopecks },
 					"[SberPosWebhook] Amount mismatch detected",
@@ -384,7 +384,8 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					),
 				);
 
-			const amountRub = kopecksToRubles(lockedTx.amountKopecks);
+			const resolvedInvoiceId =
+				lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId) ? lockedTx.invoiceId : null;
 
 			// Insert ledger payment with explicit amountKopecks (Mandate 8bm)
 			const [newPayment] = await tx
@@ -393,14 +394,11 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					organizationId: lockedTx.organizationId,
 					patientId: lockedTx.patientId,
 					visitId: lockedTx.visitId ? lockedTx.visitId : null,
-					documentId:
-						lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
-							? lockedTx.invoiceId
-							: lockedTx.documentId || null,
+					documentId: resolvedInvoiceId || lockedTx.documentId || null,
+					invoiceId: resolvedInvoiceId,
 					method: "card",
 					status: "paid",
-					amountRub,
-					amountKopecks: lockedTx.amountKopecks,
+					amountKopecks: Number(lockedTx.amountKopecks),
 					paidAt: new Date(),
 					clientMutationId,
 					note: `Оплата через Sberbank POS / SberPay (транзакция ${lockedTx.orderId})`,
@@ -519,7 +517,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					status: "SETTLED",
 					paymentId: newPayment?.id || lockedPayment?.id,
 					amountKopecks: Number(lockedTx.amountKopecks),
-					amountRub,
+					amountRub: kopecksToRubles(Number(lockedTx.amountKopecks)),
 					orderId: lockedTx.orderId,
 				},
 			};

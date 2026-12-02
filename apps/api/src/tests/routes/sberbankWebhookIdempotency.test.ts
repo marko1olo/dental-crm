@@ -267,8 +267,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 						organizationId: ORG_ID,
 						patientId: PATIENT_ID,
 						visitId: VISIT_ID,
-						totalRub: "1500.00",
-						totalAmountRub: 1500,
+						totalPriceKopecks: 150000,
 						status: "draft",
 					})
 					.onConflictDoNothing();
@@ -314,7 +313,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				visitId: VISIT_ID,
 				documentId: DOC_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "pending",
 			});
 		});
@@ -376,8 +375,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				),
 		);
 		assert.equal(pRows.length, 1);
-		assert.equal(pRows[0]?.amountRub, 2000);
-		assert.equal(pRows[0]?.amountKopecks, 200000n);
+		assert.equal(Number(pRows[0]?.amountKopecks), 200000);
 		assert.equal(pRows[0]?.status, "paid");
 	});
 
@@ -392,7 +390,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "pending",
 			});
 		});
@@ -462,8 +460,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				),
 		);
 		assert.equal(pRows.length, 1);
-		assert.equal(pRows[0]?.amountRub, 3500);
-		assert.equal(pRows[0]?.amountKopecks, 350000n);
+		assert.equal(Number(pRows[0]?.amountKopecks), 350000);
 	});
 
 	test("3. SBP Webhook: Sequential duplicate webhooks return 200 OK already_processed without duplicate payments", async (context) => {
@@ -480,7 +477,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId: operationId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "pending",
 			});
 		});
@@ -530,8 +527,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				),
 		);
 		assert.equal(pRows.length, 1);
-		assert.equal(pRows[0]?.amountRub, 1500);
-		assert.equal(pRows[0]?.amountKopecks, 150000n);
+		assert.equal(Number(pRows[0]?.amountKopecks), 150000);
 		assert.equal(pRows[0]?.status, "paid");
 		assert.equal(pRows[0]?.method, "online");
 
@@ -562,7 +558,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId: operationId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "pending",
 			});
 		});
@@ -630,8 +626,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				),
 		);
 		assert.equal(pRows.length, 1);
-		assert.equal(pRows[0]?.amountRub, 4800);
-		assert.equal(pRows[0]?.amountKopecks, 480000n);
+		assert.equal(Number(pRows[0]?.amountKopecks), 480000);
 
 		// Assert fiscalReceiptQueue has receipt with Tag 1081 (sbpKopecks)
 		const qRows = await withFixtureTenant(ORG_ID, async () =>

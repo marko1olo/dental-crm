@@ -150,12 +150,17 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 		}
 	}
 
-	for (const tbl of tablesToClean) {
-		if (tableAllowlist.has(tbl) && validTableNames.has(tbl)) {
-			await tx.execute(
-				sql`DELETE FROM ${sql.identifier(tbl)} WHERE organization_id = ${DEMO_SHOWCASE_ORG_ID}::uuid`,
-			);
+	await tx.execute(sql`SELECT set_config('app.allow_fixture_cash_ops_purge', 'on', true)`);
+	try {
+		for (const tbl of tablesToClean) {
+			if (tableAllowlist.has(tbl) && validTableNames.has(tbl)) {
+				await tx.execute(
+					sql`DELETE FROM ${sql.identifier(tbl)} WHERE organization_id = ${DEMO_SHOWCASE_ORG_ID}::uuid`,
+				);
+			}
 		}
+	} finally {
+		await tx.execute(sql`SELECT set_config('app.allow_fixture_cash_ops_purge', 'off', true)`);
 	}
 
 	await tx.delete(crmLeads).where(eq(crmLeads.organizationId, DEMO_SHOWCASE_ORG_ID));

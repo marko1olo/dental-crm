@@ -137,7 +137,7 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 							organizationId: ORG_ID,
 							name: "Основная касса (наличные)",
 							type: "main",
-							balanceRub: 0,
+							balanceKopecks: 0,
 							isCashless: false,
 							isMain: true,
 							displayOrder: 1,
@@ -147,7 +147,7 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 							organizationId: ORG_ID,
 							name: "Безналичный расчет (эквайринг)",
 							type: "cashless",
-							balanceRub: 0,
+							balanceKopecks: 0,
 							isCashless: true,
 							isMain: false,
 							displayOrder: 3,
@@ -162,16 +162,14 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 							id: INVOICE_ALPHA_ID,
 							organizationId: ORG_ID,
 							patientId: PATIENT_ALPHA_ID,
-							totalRub: "5000.00",
-							totalAmountRub: 5000,
+							totalPriceKopecks: 500000,
 							status: "draft",
 						},
 						{
 							id: INVOICE_BETA_ID,
 							organizationId: ORG_ID,
 							patientId: PATIENT_BETA_ID,
-							totalRub: "7500.00",
-							totalAmountRub: 7500,
+							totalPriceKopecks: 750000,
 							status: "draft",
 						},
 					])
@@ -255,7 +253,7 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 			"В таблице payments должна существовать ровно 1 запись для оплаченного счёта (Zero Double-Spend)",
 		);
 		assert.equal(dbPayments[0]?.status, "paid");
-		assert.equal(Number(dbPayments[0]?.amountRub), 5000);
+		assert.equal(Number(dbPayments[0]?.amountKopecks), 500000);
 
 		const dbOps = await db
 			.select()
@@ -272,7 +270,7 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 			1,
 			"В кассовом журнале cashOperations должна быть создана ровно 1 проводка прихода (Zero Receipt Duplicate)",
 		);
-		assert.equal(Number(dbOps[0]?.amountRub), 5000);
+		assert.equal(Number(dbOps[0]?.amountKopecks), 500000);
 
 		// Verify invoice status in PostgreSQL 18
 		const [invoice] = await db
@@ -369,7 +367,7 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 				),
 		);
 
-		const startBalRub = Number(initialBox?.balanceRub || 0);
+		const startBalKop = Number(initialBox?.balanceKopecks || 0);
 
 		const responses = await Promise.all(
 			Array.from({ length: 10 }, (_, idx) =>
@@ -406,13 +404,13 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 				),
 		);
 
-		const endBalRub = Number(endingBox?.balanceRub || 0);
-		const expectedDiffRub = 10 * 123.45; // 1 234.50 ₽ (123 450 коп)
+		const endBalKop = Number(endingBox?.balanceKopecks || 0);
+		const expectedDiffKop = 123450; // 10 * 123.45 ₽ = 1 234.50 ₽ (123 450 коп)
 
 		assert.equal(
-			Math.round((endBalRub - startBalRub) * 100),
-			Math.round(expectedDiffRub * 100),
-			`Баланс безналичной кассы обязан увеличиться ровно на 1 234.50 ₽ без погрешности float. Ожидалось: ${expectedDiffRub}, получено: ${endBalRub - startBalRub}`,
+			endBalKop - startBalKop,
+			expectedDiffKop,
+			`Баланс безналичной кассы обязан увеличиться ровно на 1 234.50 ₽ без погрешности float. Ожидалось: ${expectedDiffKop} коп, получено: ${endBalKop - startBalKop} коп`,
 		);
 	});
 

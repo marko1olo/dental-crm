@@ -54,9 +54,7 @@ export async function executeGenerateInvoiceTransaction(params: {
 			organizationId: orgId,
 			patientId: data.patientId,
 			treatmentPlanId: data.planId ?? null,
-			totalRub: String(totalNetRub),
-			totalAmountRub: totalNetRub,
-			totalPriceKopecks: BigInt(validationReport.effectiveInvoiceNetKopecks),
+			totalPriceKopecks: validationReport.effectiveInvoiceNetKopecks,
 			status: "draft",
 			issuedAt: new Date(),
 		});

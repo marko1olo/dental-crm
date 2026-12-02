@@ -129,7 +129,7 @@ describe("Sberbank Acquiring Routes", () => {
 						organizationId: ORG_ID,
 						patientId: PATIENT_ID,
 						orderId: ORDER_ID,
-						amountKopecks: 1500n,
+						amountKopecks: 1500,
 						status: "pending",
 					})
 					.onConflictDoNothing();

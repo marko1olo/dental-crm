@@ -31,43 +31,9 @@ export const patientInvoices = pgTable(
 			{ onDelete: "set null" },
 		),
 		visitId: uuid("visit_id"),
-		/**
-		 * @deprecated Legacy column created by migration 0118. Canonical field across @dental/shared Invoice SSOT, API, and Web UI is `totalAmountRub`.
-		 */
-		totalRub: numeric("total_rub", { precision: 12, scale: 2 })
-			.notNull()
-			.default("0"),
-		/**
-		 * ИТОГ СЧЁТА ИЗ ИСХОДНОЙ СХЕМЫ — и это НЕ то же самое, что total_rub выше.
-		 *
-		 * Миграция 0000 (строка 841) создала `total_amount_rub numeric(12,2)
-		 * DEFAULT '0' NOT NULL` единственной суммой счёта; total_rub в ней нет
-		 * вообще. Объявления для total_amount_rub здесь не появилось, а миграция
-		 * 0118 «выравнивание таблиц по схеме» дописала в базу ВТОРУЮ денежную
-		 * колонку total_rub — под уже написанное объявление. Выравнивание пошло не в
-		 * ту сторону: вместо объявления живой колонки в базе завели дубль.
-		 *
-		 * Чем это кончилось на деньгах: аналитика в
-		 * apps/api/src/scripts/cronAnalyticsWorker.ts складывает сырым SQL именно
-		 * total_amount_rub — выручку когорт LTV и выручку по врачам, — а всё, что
-		 * пишет счёт через drizzle, заполняет total_rub. Незаявленная колонка
-		 * остаётся на своём DEFAULT 0, и оба отчёта суммируют нули.
-		 *
-		 * `mode: "number"` не украшение: registerMoneyTypeParsers() ставит разбор
-		 * numeric на весь процесс, поэтому драйвер отдаёт здесь число, и объявление
-		 * без mode обещало бы строку — ровно тот денежный дрейф типа, против
-		 * которого написан scripts/check-schema-type-drift.mjs.
-		 */
-		totalAmountRub: numeric("total_amount_rub", {
-			precision: 12,
-			scale: 2,
-			mode: "number",
-		})
+		totalPriceKopecks: bigint("total_price_kopecks", { mode: "number" })
 			.notNull()
 			.default(0),
-		totalPriceKopecks: bigint("total_price_kopecks", { mode: "bigint" })
-			.notNull()
-			.default(0n),
 		status: text("status").notNull().default("draft"),
 		issuedAt: timestamp("issued_at", { withTimezone: true }),
 		paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -167,21 +133,21 @@ export const pricelistDoctorPayrolls = pgTable(
 			.references(() => organizations.id),
 		serviceCode: text("service_code").notNull(),
 		serviceName: text("service_name").notNull(),
-		priceKopecks: bigint("price_kopecks", { mode: "bigint" })
+		priceKopecks: bigint("price_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
+			.default(0),
 		doctorPayrollPercent: numeric("doctor_payroll_percent", {
 			precision: 5,
 			scale: 2,
 		})
 			.default("25.00")
 			.notNull(),
-		doctorPayrollKopecks: bigint("doctor_payroll_kopecks", { mode: "bigint" })
+		doctorPayrollKopecks: bigint("doctor_payroll_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
-		clinicMarginKopecks: bigint("clinic_margin_kopecks", { mode: "bigint" })
+			.default(0),
+		clinicMarginKopecks: bigint("clinic_margin_kopecks", { mode: "number" })
 			.notNull()
-			.default(sql`0`),
+			.default(0),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

@@ -96,8 +96,7 @@ describe("отчёты руководителю: дебиторка, переп�
 				.values({
 					organizationId: ctx.orgId,
 					patientId: ctx.patientNew,
-					amountRub: 4_500.5,
-					amountKopecks: 450_050n,
+					amountKopecks: 450_050,
 					status: "paid",
 					paidAt: inPeriod,
 				})

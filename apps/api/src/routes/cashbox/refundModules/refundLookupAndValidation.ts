@@ -18,19 +18,15 @@ import type { CashRefundTxResult } from "./types.js";
 
 function resolveSignedPaymentKopecks(row: {
 	amountKopecks: bigint | number | null | undefined;
-	amountRub: number | string | null | undefined;
 }): bigint {
-	if (row.amountKopecks !== null && row.amountKopecks !== undefined && BigInt(row.amountKopecks) !== 0n) {
+	if (row.amountKopecks !== null && row.amountKopecks !== undefined) {
 		return BigInt(row.amountKopecks);
 	}
-	return BigInt(rublesToKopecks(Number(row.amountRub || 0)));
+	return 0n;
 }
 
 export function resolveInvoiceTotalKopecks(inv: typeof patientInvoices.$inferSelect): bigint {
-	if (inv.totalPriceKopecks > 0n) {
-		return inv.totalPriceKopecks;
-	}
-	return BigInt(rublesToKopecks(Number(inv.totalAmountRub || inv.totalRub || 0)));
+	return BigInt(inv.totalPriceKopecks ?? 0);
 }
 
 export async function checkCashRefundReplay(
@@ -158,13 +154,12 @@ export async function lockAndValidateRefundTargets(
 				.select({
 					id: payments.id,
 					amountKopecks: payments.amountKopecks,
-					amountRub: payments.amountRub,
 				})
 				.from(payments)
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
-						or(sql`${payments.amountKopecks} < 0`, sql`${payments.amountRub} < 0`),
+						sql`${payments.amountKopecks} < 0`,
 						sql`strpos(coalesce(${payments.note}, ''), ${paymentRefTag}) > 0`,
 					),
 				),
@@ -195,7 +190,6 @@ export async function lockAndValidateRefundTargets(
 				.select({
 					id: payments.id,
 					amountKopecks: payments.amountKopecks,
-					amountRub: payments.amountRub,
 				})
 				.from(payments)
 				.where(and(eq(payments.organizationId, orgId), inArray(payments.id, extraPaymentIds)));
@@ -260,14 +254,13 @@ export async function lockAndValidateRefundTargets(
 									sql`coalesce((${payments.fiscalReceipt}->>'refundedInPlace')::boolean, false) = true`,
 								),
 							),
-							or(sql`${payments.amountKopecks} > 0`, sql`${payments.amountRub} > 0`),
+							sql`${payments.amountKopecks} > 0`,
 						),
 					)
 					.orderBy(desc(payments.paidAt), desc(payments.createdAt)),
 				tx
 					.select({
 						amountKopecks: payments.amountKopecks,
-						amountRub: payments.amountRub,
 					})
 					.from(payments)
 					.where(
@@ -276,7 +269,6 @@ export async function lockAndValidateRefundTargets(
 							eq(payments.documentId, linkedInvoice.id),
 							or(
 								sql`${payments.amountKopecks} < 0`,
-								sql`${payments.amountRub} < 0`,
 								and(
 									eq(payments.status, "refunded"),
 									sql`coalesce((${payments.fiscalReceipt}->>'refundedInPlace')::boolean, false) = false`,

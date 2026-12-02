@@ -65,7 +65,7 @@ export async function resolveOrAutoCreateItems(
 		}
 
 		if (!matched) {
-			const costKop = BigInt(rublesToKopecks(Number(def.defaultCost ?? 0)));
+			const costKop = rublesToKopecks(Number(def.defaultCost ?? 0));
 			const [created] = await tx
 				.insert(inventoryItems)
 				.values({
@@ -76,7 +76,6 @@ export async function resolveOrAutoCreateItems(
 					stockQuantity: "0",
 					currentQty: "0",
 					criticalThreshold: "10",
-					unitCostRub: def.defaultCost ?? "0",
 					unitCostKopecks: costKop,
 					pricePerUnitKopecks: costKop,
 				})
