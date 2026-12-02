@@ -1,32 +1,60 @@
 /**
- * Загрузка пациентов, сопоставление дублей и индекс идентичности.
- * Layer 2: Patients Entity Loader.
+ * Загрузка семейных групп [35] и пациентов [40] (оптимистичный батч <= 250 + savepoints `sp`,
+ * индекс идентичности, `patient_duplicate_merge_queues`, `administrativeProfile`, Delta Cutover).
+ * Layer 2: Family Groups & Patients Entity Loaders.
  */
 
-import type { MigrationSyncMode } from "@dental/shared";
+import {
+	kopecksToNumericString,
+	type MigrationSyncMode,
+	type PatientAdministrativeProfile,
+	patientAdministrativeProfileSchema,
+} from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
 import {
 	auditEvents,
+	familyGroups,
 	migrationEntityLinks,
 	migrationStagingRecords,
+	patientDuplicateMergeQueues,
 	patients,
 } from "../../db/schema.js";
-import { loadEntityLinkStates } from "../deltaWatermarkStore.js";
+import {
+	evaluateThreeWayDeltaPlan,
+	recordDeltaConflicts,
+} from "../deltaCutover.js";
 import {
 	type IdentityCandidate,
 	IdentityIndex,
 } from "../recordResolution.js";
-import { loadRowInSavepoint } from "./batchPipeline.js";
-import { LOAD_BATCH_SIZE } from "./constants.js";
-import type { LoadOutcome, StagedRow } from "./types.js";
+import {
+	commitHeartbeatOutsideTx,
+	executeOptimisticBatch,
+	markStagingBatchStatus,
+	markStagingLoadedPairs,
+	prefixedLinkKey,
+	upsertEntityLinksBatch,
+} from "./batchPipeline.js";
+import { MigrationLinkResolver } from "./linkResolver.js";
+import type { DbTransaction, LoadOutcome, StagedRow } from "./types.js";
+import {
+	chunkRows,
+	parseKopecksField,
+	readNumber,
+	readString,
+	readStringArray,
+	readStringRecord,
+	recordRowIssue,
+	sourceEntityIdOf,
+} from "./valueAccessors.js";
 
 /** Индекс существующих пациентов организации для поиска дублей. */
 export async function buildPatientIdentityIndex(
 	organizationId: string,
 ): Promise<IdentityIndex<IdentityCandidate & { id: string }>> {
 	const index = new IdentityIndex<IdentityCandidate & { id: string }>();
-	const existing = await withTenantCtx(organizationId, async (tx) =>
+	const existing = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				id: patients.id,
@@ -65,20 +93,32 @@ export function buildPatientNotes(values: Record<string, unknown>): string | nul
 	return parts.length > 0 ? parts.join("\n") : null;
 }
 
-/**
- * Загружает пациентов.
- *
- * Идемпотентность на трёх уровнях, в порядке надёжности:
- *   1. Ссылка по идентификатору старой системы — точное соответствие.
- *   2. Бизнес-ключ (natural key) — для источников без идентификаторов.
- *   3. Сходство ФИО, телефона и даты рождения — ловит пациента, уже
- *      заведённого вручную администратором до переноса.
- *
- * Третий уровень принципиален: клиника обычно неделю работает в новой системе
- * параллельно со старой, и часть пациентов уже заведена руками. Без сравнения
- * по сходству перенос создал бы им вторые карточки.
- */
-export async function loadPatients(input: {
+function buildAdminProfilePatch(
+	values: Record<string, unknown>,
+): PatientAdministrativeProfile | null {
+	const rawPatch: Record<string, unknown> = {};
+	const extId = readString(values, "externalId");
+	if (extId) rawPatch.legacyExternalId = extId;
+	const cardNumber = readString(values, "cardNumber");
+	if (cardNumber) rawPatch.legacyCardNumber = cardNumber;
+	const discountPercent = readNumber(values, "discountPercent");
+	if (discountPercent !== null && discountPercent >= 0 && discountPercent <= 100) {
+		rawPatch.discountPercent = discountPercent;
+	}
+	const referralSource = readString(values, "referralSource");
+	if (referralSource) rawPatch.referralSource = referralSource;
+	const allergies = readStringArray(values, "allergies");
+	if (allergies.length > 0) rawPatch.allergies = allergies.join(", ");
+	const chronic = readStringArray(values, "chronicConditions");
+	if (chronic.length > 0) rawPatch.chronicConditions = chronic.join(", ");
+	const legacyMetadata = readStringRecord(values, "legacyMetadata");
+	if (legacyMetadata) rawPatch.legacyMetadata = legacyMetadata;
+	if (Object.keys(rawPatch).length === 0) return null;
+	return patientAdministrativeProfileSchema.parse(rawPatch);
+}
+
+/** [35] Загрузчик семейных групп (`family_groups`, баланс в рублях и `*Kopecks`). */
+export async function loadFamilyGroups(input: {
 	runId: string;
 	organizationId: string;
 	sourceSystem: string;
@@ -86,6 +126,8 @@ export async function loadPatients(input: {
 	rows: StagedRow[];
 	dryRun: boolean;
 	syncMode?: MigrationSyncMode | undefined;
+	resolver?: MigrationLinkResolver | undefined;
+	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
 }): Promise<LoadOutcome> {
 	const outcome: LoadOutcome = {
 		created: 0,
@@ -95,315 +137,802 @@ export async function loadPatients(input: {
 		issuesByStagingId: new Map(),
 	};
 
-	const linkStates = await loadEntityLinkStates(
-		input.organizationId,
-		input.sourceSystem,
-		"patient",
-	);
-	const links = new Map(
-		[...linkStates.entries()].map(([k, v]) => [k, v.targetEntityId]),
-	);
+	const resolver =
+		input.resolver ??
+		(await MigrationLinkResolver.create(input.organizationId, input.sourceSystem));
+
+	const validItems: Array<{ row: StagedRow; sourceEntityId: string }> = [];
+	for (const row of input.rows) {
+		const name = readString(row.transformed.values, "name");
+		if (!name) {
+			recordRowIssue(outcome, row, {
+				reason: "missing_required_field",
+				blocking: true,
+				fieldPath: "name",
+				message: `Строка ${row.sourceRowNumber} (семейная группа): не указано название группы.`,
+				suggestedFix: "Укажите название или фамилию семейной группы.",
+			});
+			continue;
+		}
+		validItems.push({
+			row,
+			sourceEntityId: prefixedLinkKey("family_group", sourceEntityIdOf(row)),
+		});
+	}
+
+	let processed = 0;
+	for (const batch of chunkRows(validItems)) {
+		const deltaPlan = await evaluateThreeWayDeltaPlan({
+			organizationId: input.organizationId,
+			sourceSystem: input.sourceSystem,
+			entityKind: "unknown",
+			targetTable: "family_groups",
+			items: batch,
+		});
+
+		if (deltaPlan.skipped.length > 0 && !input.dryRun) {
+			await withTenantCtx(input.organizationId, async (tx) => {
+				await markStagingBatchStatus(
+					tx,
+					deltaPlan.skipped.map((s) => s.row.stagingId),
+					"skipped",
+				);
+			});
+		}
+
+		if (deltaPlan.conflicts.length > 0) {
+			for (const c of deltaPlan.conflicts) {
+				recordRowIssue(outcome, c.row, {
+					reason: "duplicate_conflict",
+					blocking: true,
+					fieldPath: "delta_conflict",
+					message: `Строка ${c.row.sourceRowNumber} (семейная группа): изменена и в источнике, и в DENTE.`,
+					suggestedFix: "Разрешите дельта-конфликт вручную.",
+				});
+			}
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					await recordDeltaConflicts(tx, {
+						runId: input.runId,
+						organizationId: input.organizationId,
+						entityKind: "unknown",
+						conflicts: deltaPlan.conflicts,
+					});
+				});
+			}
+		}
+
+		if (input.dryRun) {
+			outcome.created += deltaPlan.inserts.length;
+			outcome.updated += deltaPlan.updates.length;
+			processed += batch.length;
+			await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
+			continue;
+		}
+
+		const writeSingleGroup = async (
+			sp: DbTransaction,
+			item: { row: StagedRow; sourceEntityId: string },
+		): Promise<void> => {
+			const v = item.row.transformed.values;
+			const name =
+				readString(v, "name") ?? `Семья #${item.row.sourceRowNumber}`;
+			const balanceKopecks = parseKopecksField(v, "balanceKopecks", "balanceRub") ?? 0;
+			const balanceStr = kopecksToNumericString(balanceKopecks);
+			const existingId = resolver.resolveFamilyGroupId(name);
+
+			let targetId: string;
+			if (existingId) {
+				await sp
+					.update(familyGroups)
+					.set({
+						name,
+						groupName: name,
+						balance: balanceStr,
+						balanceKopecks,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(familyGroups.id, existingId),
+							eq(familyGroups.organizationId, input.organizationId),
+						),
+					);
+				targetId = existingId;
+				outcome.updated += 1;
+				await markStagingLoadedPairs(
+					sp,
+					[{ stagingId: item.row.stagingId, targetEntityId: targetId }],
+					"updated",
+				);
+			} else {
+				const [inserted] = await sp
+					.insert(familyGroups)
+					.values({
+						organizationId: input.organizationId,
+						name,
+						groupName: name,
+						balance: balanceStr,
+						balanceKopecks,
+					})
+					.returning({ id: familyGroups.id });
+				if (!inserted) {
+					throw new Error("Не удалось создать семейную группу.");
+				}
+				targetId = inserted.id;
+				outcome.created += 1;
+				await markStagingLoadedPairs(
+					sp,
+					[{ stagingId: item.row.stagingId, targetEntityId: targetId }],
+					"loaded",
+				);
+			}
+
+			resolver.registerFamilyGroup({
+				id: targetId,
+				name,
+				groupName: name,
+				externalId: sourceEntityIdOf(item.row),
+			});
+
+			await upsertEntityLinksBatch(sp, [
+				{
+					organizationId: input.organizationId,
+					runId: input.runId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "unknown",
+					sourceEntityId: item.sourceEntityId,
+					targetEntityId: targetId,
+					naturalKey: item.row.naturalKey
+						? prefixedLinkKey("family_group", item.row.naturalKey)
+						: null,
+					lastSyncedHash: item.row.rawHash,
+				},
+			]);
+		};
+
+		await withTenantCtx(input.organizationId, async (tx) => {
+			if (deltaPlan.inserts.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.inserts.map((i) => i.row),
+					outcome,
+					"семейная группа",
+					async (sp, subRows) => {
+						const byStaging = new Map(
+							deltaPlan.inserts.map((i) => [i.row.stagingId, i]),
+						);
+						for (const r of subRows) {
+							const item = byStaging.get(r.stagingId);
+							if (item) await writeSingleGroup(sp, item);
+						}
+					},
+					async (sp, row) => {
+						const item = deltaPlan.inserts.find(
+							(i) => i.row.stagingId === row.stagingId,
+						);
+						if (item) await writeSingleGroup(sp, item);
+					},
+				);
+			}
+
+			if (deltaPlan.updates.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.updates.map((u) => u.row),
+					outcome,
+					"обновление семейной группы",
+					async (sp) => {
+						for (const upd of deltaPlan.updates) {
+							const v = upd.row.transformed.values;
+							const name =
+								readString(v, "name") ?? `Семья #${upd.row.sourceRowNumber}`;
+							const balanceKopecks =
+								parseKopecksField(v, "balanceKopecks", "balanceRub") ?? 0;
+							await sp
+								.update(familyGroups)
+								.set({
+									name,
+									groupName: name,
+									balance: kopecksToNumericString(balanceKopecks),
+									balanceKopecks,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(familyGroups.id, upd.targetEntityId),
+										eq(familyGroups.organizationId, input.organizationId),
+									),
+								);
+						}
+						await upsertEntityLinksBatch(
+							sp,
+							deltaPlan.updates.map((upd) => ({
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "unknown",
+								sourceEntityId: upd.sourceEntityId,
+								targetEntityId: upd.targetEntityId,
+								naturalKey: upd.row.naturalKey
+									? prefixedLinkKey("family_group", upd.row.naturalKey)
+									: null,
+								lastSyncedHash: upd.row.rawHash,
+							})),
+						);
+						await markStagingLoadedPairs(
+							sp,
+							deltaPlan.updates.map((u) => ({
+								stagingId: u.row.stagingId,
+								targetEntityId: u.targetEntityId,
+							})),
+							"updated",
+						);
+						outcome.updated += deltaPlan.updates.length;
+					},
+					async (sp, row) => {
+						const upd = deltaPlan.updates.find(
+							(u) => u.row.stagingId === row.stagingId,
+						);
+						if (!upd) return;
+						await writeSingleGroup(sp, {
+							row: upd.row,
+							sourceEntityId: upd.sourceEntityId,
+						});
+					},
+				);
+			}
+		});
+
+		processed += batch.length;
+		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
+	}
+
+	return outcome;
+}
+
+/** [40] Загрузчик пациентов. */
+export async function loadPatients(input: {
+	runId: string;
+	organizationId: string;
+	sourceSystem: string;
+	sourceName: string;
+	rows: StagedRow[];
+	dryRun: boolean;
+	syncMode?: MigrationSyncMode | undefined;
+	resolver?: MigrationLinkResolver | undefined;
+	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
+}): Promise<LoadOutcome> {
+	const outcome: LoadOutcome = {
+		created: 0,
+		updated: 0,
+		duplicates: 0,
+		failed: 0,
+		issuesByStagingId: new Map(),
+	};
+
+	const resolver =
+		input.resolver ??
+		(await MigrationLinkResolver.create(input.organizationId, input.sourceSystem));
 	const identityIndex = await buildPatientIdentityIndex(input.organizationId);
 
 	const loadable = input.rows.filter(
 		(row) => !row.issues.some((issue) => issue.blocking),
 	);
 
-	for (let offset = 0; offset < loadable.length; offset += LOAD_BATCH_SIZE) {
-		const batch = loadable.slice(offset, offset + LOAD_BATCH_SIZE);
+	const linkKeyOf = (row: StagedRow): string => {
+		const externalId = readString(row.transformed.values, "externalId");
+		if (externalId) return `id:${externalId}`;
+		if (row.naturalKey?.trim()) return row.naturalKey.trim();
+		return `row:${row.sourceTable}:${row.sourceRowNumber}`;
+	};
 
-		try {
-			/**
-			 * БЫЛО `db.transaction(...)`. Транзакция открывалась БЕЗ тенант-контекста,
-			 * поэтому из фонового воркера (вне обработчика маршрута) все запросы внутри
-			 * неё попадали под RLS без `app.current_tenant`: чтения отдавали 0 строк
-			 * молча, а INSERT падал с 42501. СТАЛО: withTenantCtx открывает ту же
-			 * транзакцию, но с установленным арендатором. Границы транзакции не
-			 * изменились — она по-прежнему на ОДНУ ПАРТИЮ, а не на весь прогон.
-			 */
-			await withTenantCtx(input.organizationId, async (tx) => {
-				for (const row of batch) {
-					// Каждая строка в своей точке сохранения: отказ по одной не уносит партию.
-					await loadRowInSavepoint(tx, row, outcome, "пациент", async (sp) => {
-						const values = row.transformed.values;
-						const fullName = values.fullName as string | undefined;
-						if (!fullName) {
-							outcome.failed += 1;
-							return;
-						}
+	let processed = 0;
+	for (const batch of chunkRows(loadable)) {
+		const batchItems = batch.map((row) => ({
+			row,
+			sourceEntityId: linkKeyOf(row),
+		}));
 
-						const externalId = values.externalId as string | undefined;
-						const linkKey = externalId ? `id:${externalId}` : row.naturalKey;
-						const candidate: IdentityCandidate = {
-							fullName,
-							phone: (values.phone as string | undefined) ?? null,
-							birthDate: (values.birthDate as string | undefined) ?? null,
-							email: (values.email as string | undefined) ?? null,
-						};
+		const deltaPlan = await evaluateThreeWayDeltaPlan({
+			organizationId: input.organizationId,
+			sourceSystem: input.sourceSystem,
+			entityKind: "patient",
+			targetTable: "patients",
+			items: batchItems,
+		});
 
-						// ---- Уровень 1 и 2: сущность уже переносилась.
-						const linkedId = linkKey ? links.get(linkKey) : undefined;
-						if (linkedId) {
-							const linkedState = linkKey ? linkStates.get(linkKey) : undefined;
-							if (
-								input.syncMode === "delta_cutover" &&
-								linkedState?.lastSyncedHash === row.rawHash
-							) {
-								outcome.duplicates += 1;
-								if (!input.dryRun) {
-									await sp
-										.update(migrationStagingRecords)
-										.set({
-											status: "duplicate",
-											targetEntityId: linkedId,
-											updatedAt: new Date(),
-										})
-										.where(eq(migrationStagingRecords.id, row.stagingId));
-								}
-								return;
-							}
-							if (input.dryRun) {
-								outcome.duplicates += 1;
-								return;
-							}
-							/**
-							 * Обновление, а не пропуск: оператор мог исправить данные в старой
-							 * системе и повторить выгрузку. Пустые значения не затирают
-							 * заполненные — иначе повторный прогон с урезанной выгрузкой
-							 * очистил бы поля, заполненные в первый раз.
-							 */
-							const patch: Record<string, unknown> = { updatedAt: new Date() };
-							if (values.phone) patch.phone = values.phone;
-							if (values.birthDate) patch.birthDate = values.birthDate;
-							if (values.email) patch.email = values.email;
-							if (values.notes) patch.notes = values.notes;
-							patch.fullName = fullName;
-
-							await sp
-								.update(patients)
-								.set(patch)
-								.where(
-									and(
-										eq(patients.id, linkedId),
-										eq(patients.organizationId, input.organizationId),
-									),
-								);
-							await sp
-								.update(migrationEntityLinks)
-								.set({
-									lastSyncedHash: row.rawHash,
-									lastSyncedAt: new Date(),
-									lastUpdatedByRunId: input.runId,
-									updatedAt: new Date(),
-								})
-								.where(
-									and(
-										eq(migrationEntityLinks.organizationId, input.organizationId),
-										eq(migrationEntityLinks.entityKind, "patient"),
-										eq(migrationEntityLinks.sourceSystem, input.sourceSystem),
-										eq(migrationEntityLinks.targetEntityId, linkedId),
-									),
-								);
-							await sp
-								.update(migrationStagingRecords)
-								.set({
-									status: "updated",
-									targetEntityId: linkedId,
-									updatedAt: new Date(),
-								})
-								.where(eq(migrationStagingRecords.id, row.stagingId));
-							outcome.updated += 1;
-							return;
-						}
-
-						// ---- Уровень 3: похожий пациент уже есть в базе.
-						const match = identityIndex.findBest(candidate);
-						if (match && match.verdict.action === "same") {
-							if (input.dryRun) {
-								outcome.duplicates += 1;
-								return;
-							}
-							await sp
-								.insert(migrationEntityLinks)
-								.values({
-									organizationId: input.organizationId,
-									entityKind: "patient",
-									sourceSystem: input.sourceSystem,
-									sourceEntityId:
-										linkKey ?? `row:${row.sourceTable}:${row.sourceRowNumber}`,
-									naturalKey: row.naturalKey,
-									targetEntityId: match.record.id,
-									createdByRunId: input.runId,
-									lastSyncedHash: row.rawHash,
-									lastSyncedAt: new Date(),
-									lastUpdatedByRunId: input.runId,
-								})
-								.onConflictDoNothing();
-							await sp
-								.update(migrationStagingRecords)
-								.set({
-									status: "duplicate",
-									targetEntityId: match.record.id,
-									updatedAt: new Date(),
-								})
-								.where(eq(migrationStagingRecords.id, row.stagingId));
-							outcome.duplicates += 1;
-							outcome.issuesByStagingId.set(row.stagingId, {
-								reason: "duplicate_conflict",
-								blocking: false,
-								fieldPath: null,
-								message: `Пациент уже есть в базе (совпадение ${Math.round(match.verdict.score * 100)}%: ${match.verdict.rationale}). Карточка не создана повторно, данные привязаны к существующей.`,
-								suggestedFix: null,
-							});
-							return;
-						}
-
-						if (match && match.verdict.action === "needs_review") {
-							/**
-							 * Похоже, но недостаточно, чтобы сливать автоматически. Что делать
-							 * дальше, зависит от того, есть ли у источника собственный ключ.
-							 *
-							 * ЕСТЬ КЛЮЧ (externalId). Старая система присвоила этим записям
-							 * разные первичные ключи, то есть считает их разными людьми. Её
-							 * решение — это данные, а не шум: уважаем структуру источника,
-							 * карточку создаём, а сходство отмечаем НЕблокирующим
-							 * предупреждением для последующего разбора.
-							 *
-							 * Раньше здесь стояла блокировка без этого различия, и на реальной
-							 * выгрузке, где однофамильцы с одинаковой датой рождения — обычное
-							 * дело, в карантин уезжало большинство базы. Перенос, отложивший
-							 * 85% пациентов «на разбор», клиника не примет, и правильно
-							 * сделает: мы не нашли ошибку, мы отказались от работы.
-							 *
-							 * НЕТ КЛЮЧА. Опереться не на что, кроме сходства, и создание
-							 * второй карточки было бы догадкой. Строка уходит в карантин.
-							 */
-							const sourceKnowsThemApart = Boolean(externalId);
-
-							if (sourceKnowsThemApart) {
-								outcome.issuesByStagingId.set(row.stagingId, {
-									reason: "duplicate_conflict",
-									blocking: false,
-									fieldPath: null,
-									message: `Похоже на существующую карточку (совпадение ${Math.round(
-										match.verdict.score * 100,
-									)}%: ${match.verdict.rationale}), но в старой системе это отдельная запись с ключом «${externalId}». Карточка создана; проверьте, не дубль ли это.`,
-									suggestedFix:
-										"Сравните карточки и при необходимости слейте их штатным слиянием пациентов.",
-								});
-								// Дальше строка идёт обычным путём создания.
-							} else {
-								outcome.issuesByStagingId.set(row.stagingId, {
-									reason: "duplicate_conflict",
-									blocking: true,
-									fieldPath: null,
-									message: `Возможный дубль существующей карточки: совпадение ${Math.round(
-										match.verdict.score * 100,
-									)}% (${match.verdict.rationale}). В источнике нет собственного ключа записи, поэтому решение оставлено человеку.`,
-									suggestedFix:
-										"Сравните карточки и решите: слить с существующей либо создать новую. Оба действия доступны из карантина.",
-								});
-								if (!input.dryRun) {
-									await sp
-										.update(migrationStagingRecords)
-										.set({ status: "quarantined", updatedAt: new Date() })
-										.where(eq(migrationStagingRecords.id, row.stagingId));
-								}
-								return;
-							}
-						}
-
-						// ---- Новый пациент.
-						if (input.dryRun) {
-							outcome.created += 1;
-							// В сухом прогоне индекс всё равно пополняется: дубли внутри самой
-							// выгрузки должны находиться и без записи в базу.
-							identityIndex.add({ ...candidate, id: `dry:${row.stagingId}` });
-							return;
-						}
-
-						const [created] = await sp
-							.insert(patients)
-							.values({
-								organizationId: input.organizationId,
-								fullName,
-								birthDate: (values.birthDate as string | undefined) ?? null,
-								phone: (values.phone as string | undefined) ?? null,
-								email: (values.email as string | undefined) ?? null,
-								notes: buildPatientNotes(values),
-								status:
-									(values.status as "active" | "archived" | undefined) ??
-									"active",
-							})
-							.returning({ id: patients.id });
-
-						if (!created) {
-							outcome.failed += 1;
-							return;
-						}
-
-						await sp
-							.insert(migrationEntityLinks)
-							.values({
-								organizationId: input.organizationId,
-								entityKind: "patient",
-								sourceSystem: input.sourceSystem,
-								sourceEntityId:
-									linkKey ?? `row:${row.sourceTable}:${row.sourceRowNumber}`,
-								naturalKey: row.naturalKey,
-								targetEntityId: created.id,
-								createdByRunId: input.runId,
-								lastSyncedHash: row.rawHash,
-								lastSyncedAt: new Date(),
-								lastUpdatedByRunId: input.runId,
-							})
-							.onConflictDoNothing();
-
-						await sp
+		// В режиме delta_cutover нетронутые строки отмечаем как дубликат/пропуск, а конфликты — в карантин.
+		if (
+			deltaPlan.skipped.length > 0 &&
+			input.syncMode === "delta_cutover"
+		) {
+			outcome.duplicates += deltaPlan.skipped.length;
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					for (const skip of deltaPlan.skipped) {
+						await tx
 							.update(migrationStagingRecords)
 							.set({
-								status: "loaded",
-								targetEntityId: created.id,
+								status: "duplicate",
+								targetEntityId: skip.targetEntityId,
 								updatedAt: new Date(),
 							})
-							.where(eq(migrationStagingRecords.id, row.stagingId));
-
-						await sp.insert(auditEvents).values({
-							organizationId: input.organizationId,
-							entityType: "patient",
-							entityId: created.id,
-							action: "patient_migrated",
-							reason: `Перенос из «${input.sourceName}», строка ${row.sourceRowNumber}. Прогон ${input.runId}.`,
-						});
-
-						identityIndex.add({ ...candidate, id: created.id });
-						if (linkKey) links.set(linkKey, created.id);
-						outcome.created += 1;
-					});
-				}
-			});
-		} catch (error) {
-			/**
-			 * Сюда попадают только отказы уровня всей транзакции: обрыв соединения,
-			 * исчерпание пула, отключение базы. Отказ отдельной строки перехвачен её
-			 * точкой сохранения и здесь не появляется.
-			 */
-			const message = error instanceof Error ? error.message : String(error);
-			const unresolved = batch.filter(
-				(row) => !outcome.issuesByStagingId.has(row.stagingId),
-			);
-			outcome.failed += unresolved.length;
-			for (const row of unresolved) {
-				outcome.issuesByStagingId.set(row.stagingId, {
-					reason: "target_write_failed",
-					blocking: true,
-					fieldPath: null,
-					message: `Транзакция партии прервана: ${message.slice(0, 300)}`,
-					suggestedFix:
-						"Проверьте доступность базы и повторите загрузку — уже перенесённые строки не продублируются.",
+							.where(eq(migrationStagingRecords.id, skip.row.stagingId));
+					}
 				});
 			}
 		}
+
+		if (deltaPlan.conflicts.length > 0) {
+			for (const conflict of deltaPlan.conflicts) {
+				recordRowIssue(outcome, conflict.row, {
+					reason: "duplicate_conflict",
+					blocking: true,
+					fieldPath: "delta_conflict",
+					message: `[delta_conflict] Карточка пациента изменена и в источнике, и в DENTE после последней синхронизации.`,
+					suggestedFix:
+						"Подтвердите в дельта-сверке: сохранить ручные правки в DENTE или принять данные источника.",
+				});
+			}
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					await recordDeltaConflicts(tx, {
+						runId: input.runId,
+						organizationId: input.organizationId,
+						entityKind: "patient",
+						conflicts: deltaPlan.conflicts,
+					});
+				});
+			}
+		}
+
+		// При full-прогоне без delta строки с совпавшим rawHash тоже обновляются безопасно (идемпотентно)
+		const toUpdate =
+			input.syncMode === "delta_cutover"
+				? deltaPlan.updates
+				: [...deltaPlan.updates, ...deltaPlan.skipped];
+
+		if (input.dryRun) {
+			for (const upd of toUpdate) {
+				void upd;
+				outcome.duplicates += 1;
+			}
+			for (const item of deltaPlan.inserts) {
+				const v = item.row.transformed.values;
+				const fullName = readString(v, "fullName");
+				if (!fullName) {
+					outcome.failed += 1;
+					continue;
+				}
+				const candidate: IdentityCandidate = {
+					fullName,
+					phone: readString(v, "phone"),
+					birthDate: readString(v, "birthDate"),
+					email: readString(v, "email"),
+				};
+				const match = identityIndex.findBest(candidate);
+				if (match && match.verdict.action === "same") {
+					outcome.duplicates += 1;
+					continue;
+				}
+				if (match && match.verdict.action === "needs_review" && !readString(v, "externalId")) {
+					outcome.issuesByStagingId.set(item.row.stagingId, {
+						reason: "duplicate_conflict",
+						blocking: true,
+						fieldPath: null,
+						message: `Возможный дубль существующей карточки (${Math.round(match.verdict.score * 100)}%).`,
+						suggestedFix: "Сравните карточки и решите вручную.",
+					});
+					continue;
+				}
+				outcome.created += 1;
+				identityIndex.add({ ...candidate, id: `dry:${item.row.stagingId}` });
+			}
+			processed += batch.length;
+			await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
+			continue;
+		}
+
+		const updateSinglePatient = async (
+			sp: DbTransaction,
+			upd: { row: StagedRow; sourceEntityId: string; targetEntityId: string },
+		): Promise<void> => {
+			const v = upd.row.transformed.values;
+			const fullName = readString(v, "fullName");
+			if (!fullName) {
+				outcome.failed += 1;
+				return;
+			}
+			const phone = readString(v, "phone");
+			const birthDate = readString(v, "birthDate");
+			const email = readString(v, "email");
+			const notes = buildPatientNotes(v);
+			const familyGroupId = resolver.resolveFamilyGroupId(
+				readString(v, "familyGroupRef"),
+			);
+			const homeClinicId = resolver.resolveClinicId(readString(v, "clinicRef"));
+			const adminProfile = buildAdminProfilePatch(v);
+
+			await sp
+				.update(patients)
+				.set({
+					fullName,
+					...(phone ? { phone } : {}),
+					...(birthDate ? { birthDate } : {}),
+					...(email ? { email } : {}),
+					...(notes ? { notes } : {}),
+					...(familyGroupId ? { familyGroupId } : {}),
+					...(homeClinicId ? { homeClinicId } : {}),
+					...(adminProfile ? { administrativeProfile: adminProfile } : {}),
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(patients.id, upd.targetEntityId),
+						eq(patients.organizationId, input.organizationId),
+					),
+				);
+
+			await sp
+				.update(migrationEntityLinks)
+				.set({
+					lastSyncedHash: upd.row.rawHash,
+					lastSyncedAt: new Date(),
+					lastUpdatedByRunId: input.runId,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(migrationEntityLinks.organizationId, input.organizationId),
+						eq(migrationEntityLinks.entityKind, "patient"),
+						eq(migrationEntityLinks.sourceSystem, input.sourceSystem),
+						eq(migrationEntityLinks.sourceEntityId, upd.sourceEntityId),
+					),
+				);
+
+			await sp
+				.update(migrationStagingRecords)
+				.set({
+					status: "updated",
+					targetEntityId: upd.targetEntityId,
+					updatedAt: new Date(),
+				})
+				.where(eq(migrationStagingRecords.id, upd.row.stagingId));
+
+			outcome.updated += 1;
+		};
+
+		const insertOrResolveSinglePatient = async (
+			sp: DbTransaction,
+			item: { row: StagedRow; sourceEntityId: string },
+		): Promise<void> => {
+			const v = item.row.transformed.values;
+			const fullName = readString(v, "fullName");
+			if (!fullName) {
+				outcome.failed += 1;
+				return;
+			}
+			const externalId = readString(v, "externalId");
+			const phone = readString(v, "phone");
+			const birthDate = readString(v, "birthDate");
+			const email = readString(v, "email");
+			const candidate: IdentityCandidate = { fullName, phone, birthDate, email };
+
+			const match = identityIndex.findBest(candidate);
+			if (match && match.verdict.action === "same") {
+				await upsertEntityLinksBatch(sp, [
+					{
+						organizationId: input.organizationId,
+						runId: input.runId,
+						sourceSystem: input.sourceSystem,
+						entityKind: "patient",
+						sourceEntityId: item.sourceEntityId,
+						targetEntityId: match.record.id,
+						naturalKey: item.row.naturalKey,
+						lastSyncedHash: item.row.rawHash,
+					},
+				]);
+				await sp
+					.update(migrationStagingRecords)
+					.set({
+						status: "duplicate",
+						targetEntityId: match.record.id,
+						updatedAt: new Date(),
+					})
+					.where(eq(migrationStagingRecords.id, item.row.stagingId));
+				outcome.duplicates += 1;
+				outcome.issuesByStagingId.set(item.row.stagingId, {
+					reason: "duplicate_conflict",
+					blocking: false,
+					fieldPath: null,
+					message: `Пациент уже есть в базе (совпадение ${Math.round(match.verdict.score * 100)}%: ${match.verdict.rationale}). Карточка не создана повторно, данные привязаны к существующей.`,
+					suggestedFix: null,
+				});
+				return;
+			}
+
+			let reviewTargetId: string | null = null;
+			let reviewScore = 0;
+			if (match && match.verdict.action === "needs_review") {
+				if (!externalId) {
+					outcome.issuesByStagingId.set(item.row.stagingId, {
+						reason: "duplicate_conflict",
+						blocking: true,
+						fieldPath: null,
+						message: `Возможный дубль существующей карточки: совпадение ${Math.round(
+							match.verdict.score * 100,
+						)}% (${match.verdict.rationale}). В источнике нет собственного ключа записи, поэтому решение оставлено человеку.`,
+						suggestedFix:
+							"Сравните карточки и решите: слить с существующей либо создать новую. Оба действия доступны из карантина.",
+					});
+					await markStagingBatchStatus(sp, [item.row.stagingId], "quarantined");
+					return;
+				}
+				reviewTargetId = match.record.id;
+				reviewScore = match.verdict.score;
+				outcome.issuesByStagingId.set(item.row.stagingId, {
+					reason: "duplicate_conflict",
+					blocking: false,
+					fieldPath: null,
+					message: `Похоже на существующую карточку (совпадение ${Math.round(
+						match.verdict.score * 100,
+					)}%: ${match.verdict.rationale}), но в старой системе это отдельная запись с ключом «${externalId}». Карточка создана; проверьте, не дубль ли это.`,
+					suggestedFix:
+						"Сравните карточки и при необходимости слейте их штатным слиянием пациентов.",
+				});
+			}
+
+			const rawStatus = readString(v, "status");
+			const status: "active" | "archived" =
+				rawStatus === "archived" ? "archived" : "active";
+			const familyGroupId = resolver.resolveFamilyGroupId(
+				readString(v, "familyGroupRef"),
+			);
+			const homeClinicId = resolver.resolveClinicId(readString(v, "clinicRef"));
+			const adminProfile = buildAdminProfilePatch(v);
+
+			const [created] = await sp
+				.insert(patients)
+				.values({
+					organizationId: input.organizationId,
+					fullName,
+					birthDate,
+					phone,
+					email,
+					notes: buildPatientNotes(v),
+					status,
+					familyGroupId,
+					homeClinicId,
+					...(adminProfile ? { administrativeProfile: adminProfile } : {}),
+				})
+				.returning({ id: patients.id });
+
+			if (!created) {
+				throw new Error("Не удалось создать карточку пациента.");
+			}
+
+			if (reviewTargetId) {
+				await sp.insert(patientDuplicateMergeQueues).values({
+					organizationId: input.organizationId,
+					sourcePatientId: created.id,
+					targetPatientId: reviewTargetId,
+					matchScore: reviewScore.toFixed(4),
+					status: "pending",
+				});
+			}
+
+			await upsertEntityLinksBatch(sp, [
+				{
+					organizationId: input.organizationId,
+					runId: input.runId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "patient",
+					sourceEntityId: item.sourceEntityId,
+					targetEntityId: created.id,
+					naturalKey: item.row.naturalKey,
+					lastSyncedHash: item.row.rawHash,
+				},
+			]);
+
+			await sp
+				.update(migrationStagingRecords)
+				.set({
+					status: "loaded",
+					targetEntityId: created.id,
+					updatedAt: new Date(),
+				})
+				.where(eq(migrationStagingRecords.id, item.row.stagingId));
+
+			await sp.insert(auditEvents).values({
+				organizationId: input.organizationId,
+				entityType: "patient",
+				entityId: created.id,
+				action: "patient_migrated",
+				reason: `Перенос из «${input.sourceName}», строка ${item.row.sourceRowNumber}. Прогон ${input.runId}.`,
+			});
+
+			identityIndex.add({ ...candidate, id: created.id });
+			resolver.registerPatient({
+				id: created.id,
+				fullName,
+				phone,
+				birthDate,
+				externalId: item.sourceEntityId,
+				cardNumber: readString(v, "cardNumber"),
+				naturalKey: item.row.naturalKey,
+			});
+			outcome.created += 1;
+		};
+
+		await withTenantCtx(input.organizationId, async (tx) => {
+			if (toUpdate.length > 0) {
+				const byStaging = new Map(toUpdate.map((u) => [u.row.stagingId, u]));
+				await executeOptimisticBatch(
+					tx,
+					toUpdate.map((u) => u.row),
+					outcome,
+					"обновление пациента",
+					async (sp, subRows) => {
+						for (const row of subRows) {
+							const upd = byStaging.get(row.stagingId);
+							if (upd) await updateSinglePatient(sp, upd);
+						}
+					},
+					async (sp, row) => {
+						const upd = byStaging.get(row.stagingId);
+						if (upd) await updateSinglePatient(sp, upd);
+					},
+				);
+			}
+
+			if (deltaPlan.inserts.length > 0) {
+				const byStaging = new Map(
+					deltaPlan.inserts.map((i) => [i.row.stagingId, i]),
+				);
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.inserts.map((i) => i.row),
+					outcome,
+					"пациент",
+					async (sp, subRows) => {
+						// Быстрый проход: делим на конфликтных/особых (одиночных) и чистых новых (пакетный INSERT!).
+						const bulkReady: Array<{
+							item: (typeof deltaPlan.inserts)[number];
+							candidate: IdentityCandidate;
+							insertValues: typeof patients.$inferInsert;
+						}> = [];
+						const batchSeenPhones = new Set<string>();
+
+						for (const row of subRows) {
+							const item = byStaging.get(row.stagingId);
+							if (!item) continue;
+							const v = row.transformed.values;
+							const fullName = readString(v, "fullName");
+							if (!fullName) {
+								outcome.failed += 1;
+								continue;
+							}
+							const candidate: IdentityCandidate = {
+								fullName,
+								phone: readString(v, "phone"),
+								birthDate: readString(v, "birthDate"),
+								email: readString(v, "email"),
+							};
+							const match = identityIndex.findBest(candidate);
+							const duplicatePhoneInBatch =
+								Boolean(candidate.phone) &&
+								batchSeenPhones.has(`${fullName}|${candidate.phone}`);
+							if (match || duplicatePhoneInBatch) {
+								await insertOrResolveSinglePatient(sp, item);
+								continue;
+							}
+							if (candidate.phone) {
+								batchSeenPhones.add(`${fullName}|${candidate.phone}`);
+							}
+							const rawStatus = readString(v, "status");
+							const status: "active" | "archived" =
+								rawStatus === "archived" ? "archived" : "active";
+							const familyGroupId = resolver.resolveFamilyGroupId(
+								readString(v, "familyGroupRef"),
+							);
+							const homeClinicId = resolver.resolveClinicId(
+								readString(v, "clinicRef"),
+							);
+							const adminProfile = buildAdminProfilePatch(v);
+
+							bulkReady.push({
+								item,
+								candidate,
+								insertValues: {
+									organizationId: input.organizationId,
+									fullName,
+									birthDate: candidate.birthDate,
+									phone: candidate.phone,
+									email: candidate.email,
+									notes: buildPatientNotes(v),
+									status,
+									familyGroupId,
+									homeClinicId,
+									...(adminProfile ? { administrativeProfile: adminProfile } : {}),
+								},
+							});
+						}
+
+						if (bulkReady.length > 0) {
+							const createdPatients = await sp
+								.insert(patients)
+								.values(bulkReady.map((b) => b.insertValues))
+								.returning({ id: patients.id });
+
+							const linksToWrite: Parameters<typeof upsertEntityLinksBatch>[1] = [];
+							const auditRows: Array<typeof auditEvents.$inferInsert> = [];
+
+							for (let idx = 0; idx < bulkReady.length; idx += 1) {
+								const entry = bulkReady[idx];
+								const created = createdPatients[idx];
+								if (!entry || !created) continue;
+								const v = entry.item.row.transformed.values;
+
+								identityIndex.add({ ...entry.candidate, id: created.id });
+								resolver.registerPatient({
+									id: created.id,
+									fullName: entry.candidate.fullName,
+									phone: entry.candidate.phone,
+									birthDate: entry.candidate.birthDate,
+									externalId: entry.item.sourceEntityId,
+									cardNumber: readString(v, "cardNumber"),
+									naturalKey: entry.item.row.naturalKey,
+								});
+
+								linksToWrite.push({
+									organizationId: input.organizationId,
+									runId: input.runId,
+									sourceSystem: input.sourceSystem,
+									entityKind: "patient",
+									sourceEntityId: entry.item.sourceEntityId,
+									targetEntityId: created.id,
+									naturalKey: entry.item.row.naturalKey,
+									lastSyncedHash: entry.item.row.rawHash,
+								});
+
+								auditRows.push({
+									organizationId: input.organizationId,
+									entityType: "patient",
+									entityId: created.id,
+									action: "patient_migrated",
+									reason: `Перенос из «${input.sourceName}», строка ${entry.item.row.sourceRowNumber}. Прогон ${input.runId}.`,
+								});
+							}
+
+							await upsertEntityLinksBatch(sp, linksToWrite);
+							await sp.insert(auditEvents).values(auditRows);
+							for (let idx = 0; idx < bulkReady.length; idx += 1) {
+								const entry = bulkReady[idx];
+								const created = createdPatients[idx];
+								if (!entry || !created) continue;
+								await sp
+									.update(migrationStagingRecords)
+									.set({
+										status: "loaded",
+										targetEntityId: created.id,
+										updatedAt: new Date(),
+									})
+									.where(eq(migrationStagingRecords.id, entry.item.row.stagingId));
+							}
+							outcome.created += createdPatients.length;
+						}
+					},
+					async (sp, row) => {
+						const item = byStaging.get(row.stagingId);
+						if (item) await insertOrResolveSinglePatient(sp, item);
+					},
+				);
+			}
+		});
+
+		processed += batch.length;
+		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}
 
 	return outcome;

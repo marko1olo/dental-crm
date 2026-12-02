@@ -3,8 +3,8 @@
  * Layer 0: Constants & Pure configuration.
  */
 
-/** Размер партии. 500 строк — компромисс между числом запросов и длиной транзакции. */
-export const LOAD_BATCH_SIZE = 500;
+/** Размер партии. Не более 250 строк — безопасный запас под лимит bind-параметров PG18 (65 535). */
+export const LOAD_BATCH_SIZE = 250;
 
 /** Длительность приёма по умолчанию, если в источнике её нет. */
 export const DEFAULT_APPOINTMENT_MINUTES = 30;

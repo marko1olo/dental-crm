@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import {
 	type MigrationAnalyzeResponse,
+	type MigrationBundleEntityKind,
 	type MigrationColumnMapping,
 	type MigrationEntityKind,
 	type MigrationMappingSnapshot,
@@ -9,10 +10,19 @@ import {
 	migrationEntityKindTitles,
 	toExactKopecks,
 } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
+import { withTenantReadCtx } from "../db/rls.js";
+import { migrationBundleSources } from "../db/schema.js";
+import { inferEntityKindFromTableAndColumns } from "./bundleDependencyGraph.js";
 import { maskValueShape, profileTable } from "./columnProfile.js";
 import { naturalKeyFor } from "./recordResolution.js";
 import { mapColumnsWithLlm } from "./llmMapper.js";
-import { loaderFor, recordQuarantine, stageRows } from "./loader.js";
+import {
+	type MigrationLinkResolver,
+	loaderFor,
+	recordQuarantine,
+	stageRows,
+} from "./loader.js";
 import {
 	missingRequiredFields,
 	resolveDeterministicMapping,
@@ -392,8 +402,11 @@ export async function stageRunPhase(
 	);
 
 	const amountColumn =
-		mapping.columns.find((col) => col.targetField === "payment.amountRub")
-			?.sourceColumn ?? null;
+		mapping.columns.find(
+			(col) =>
+				col.targetField === "payment.amountKopecks" ||
+				col.targetField === "payment.amountRub",
+		)?.sourceColumn ?? null;
 	const moneyAccumulator = new StreamingSourceMoneyAccumulator(amountColumn);
 
 	let sourceRows = 0;
@@ -532,7 +545,12 @@ export interface ExecutePhaseResult {
  * вечно на одних и тех же строках.
  */
 export async function executeRunPhase(
-	context: PhaseContext & { dryRun: boolean; sourceName: string },
+	context: PhaseContext & {
+		dryRun: boolean;
+		sourceName: string;
+		bundleEntityKind?: MigrationBundleEntityKind | undefined;
+		resolver?: MigrationLinkResolver | undefined;
+	},
 ): Promise<ExecutePhaseResult> {
 	const result: ExecutePhaseResult = {
 		created: 0,
@@ -554,8 +572,38 @@ export async function executeRunPhase(
 		progressTotal: totalBefore.total,
 	});
 
+	let resolvedBundleEntityKind = context.bundleEntityKind;
+	if (!resolvedBundleEntityKind && kinds.includes("unknown")) {
+		const bundleSource = await withTenantReadCtx(
+			context.organizationId,
+			async (tx) => {
+				const [row] = await tx
+					.select({ detectedEntityKind: migrationBundleSources.detectedEntityKind })
+					.from(migrationBundleSources)
+					.where(
+						and(
+							eq(migrationBundleSources.organizationId, context.organizationId),
+							eq(migrationBundleSources.runId, context.runId),
+						),
+					);
+				return row ?? null;
+			},
+		);
+		if (bundleSource) {
+			resolvedBundleEntityKind = bundleSource.detectedEntityKind;
+		} else {
+			resolvedBundleEntityKind = inferEntityKindFromTableAndColumns(
+				runRecord?.mappingJson?.sourceTable ?? context.sourceName,
+				[],
+			);
+		}
+	}
+
 	for (const entityKind of kinds) {
-		const loader = loaderFor(entityKind);
+		const loader = loaderFor(
+			entityKind,
+			entityKind === "unknown" ? resolvedBundleEntityKind : undefined,
+		);
 		if (!loader) {
 			/**
 			 * Загрузчика нет — строки помечаются пропущенными, а не остаются в ready.
@@ -595,6 +643,14 @@ export async function executeRunPhase(
 				rows,
 				dryRun: context.dryRun,
 				syncMode,
+				...(context.resolver ? { resolver: context.resolver } : {}),
+				onHeartbeat: async (processedInBatch) => {
+					await heartbeat(
+						context.runId,
+						context.organizationId,
+						`Загрузка: ${migrationEntityKindTitles[entityKind]} (${processedInBatch})`,
+					);
+				},
 			});
 
 			result.created += outcome.created;
@@ -602,10 +658,11 @@ export async function executeRunPhase(
 			result.duplicates += outcome.duplicates;
 			result.failed += outcome.failed;
 
-			// Проблемы, возникшие при записи, попадают в карантин.
+			// Проблемы, возникшие при записи, попадают в карантин (кроме delta_conflict — они уже записаны deltaCutover).
 			const issueRows = rows.flatMap((row) => {
 				const issue = outcome.issuesByStagingId.get(row.stagingId);
-				return issue ? [{ ...row, issues: [issue] }] : [];
+				if (!issue || issue.fieldPath === "delta_conflict") return [];
+				return [{ ...row, issues: [issue] }];
 			});
 			if (issueRows.length > 0) {
 				await recordQuarantine({

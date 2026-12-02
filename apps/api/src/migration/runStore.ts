@@ -626,14 +626,14 @@ export async function readyEntityKinds(
 	 * первыми, зависимые — после.
 	 */
 	const order: MigrationEntityKind[] = [
-		"patient",
 		"doctor",
 		"service",
+		"patient",
 		"appointment",
 		"visit",
-		"payment",
 		"tooth_state",
 		"treatment_plan",
+		"payment",
 		"document",
 		"unknown",
 	];

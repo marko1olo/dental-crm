@@ -339,8 +339,9 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 
 		switch (field) {
 			case "patient.birthDate":
+			case "inventoryItem.expirationDate":
 				/**
-				 * Дата рождения — именно дата. Время «00:00:00», которым чужие системы
+				 * Дата рождения и срок годности — именно дата. Время «00:00:00», которым чужие системы
 				 * заполняют колонку типа datetime, отбрасывается сознательно.
 				 */
 				apply(
@@ -358,6 +359,10 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 			case "appointment.endsAt":
 			case "visit.date":
 			case "payment.paidAt":
+			case "toothState.recordedAt":
+			case "invoice.issuedAt":
+			case "document.signedAt":
+			case "imagingStudy.capturedAt":
 				/**
 				 * Здесь время суток — содержательная часть значения. Приём в 14:30 и
 				 * приём в 09:00 — разные события, и перенос, теряющий время, оставляет
@@ -377,6 +382,7 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 				);
 				break;
 
+			case "clinic.phone":
 			case "patient.phone":
 			case "patient.secondaryPhone":
 			case "doctor.phone":
@@ -472,6 +478,7 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 				break;
 			}
 
+			case "service.durationMinutes":
 			case "appointment.durationMinutes": {
 				// Длительность — не деньги; у денежного разбора берётся только умение
 				// читать разделители разрядов и дробной части. Целым число делает
@@ -486,6 +493,69 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 					column.confidence,
 					(minutes) => Math.max(5, Math.min(600, Math.round(minutes))),
 				);
+				break;
+			}
+
+			case "patient.discountPercent":
+			case "doctor.commissionPercent":
+			case "invoice.discountPercent":
+			case "treatmentPlan.quantity":
+			case "invoice.quantity":
+			case "inventoryItem.quantity":
+			case "inventoryItem.minQty": {
+				const parsed = normalizeMoneyRubles(rawValue);
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					parsed,
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+			}
+
+			case "appointment.toothNumber": {
+				const parsed = normalizeToothCode(rawValue, input.toothNotation ?? "auto");
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					parsed,
+					column.decidedBy,
+					column.confidence,
+					(code) => {
+						const num = Number.parseInt(code, 10);
+						return Number.isFinite(num) ? num : code;
+					},
+				);
+				break;
+			}
+
+			case "doctor.isActive":
+			case "service.isActive": {
+				const normalized = rawValue.trim().toLowerCase();
+				const boolVal =
+					normalized === ""
+						? null
+						: !/^(0|false|no|нет|архив|archived|inactive|удален)$/i.test(
+								normalized,
+							);
+				if (boolVal !== null) {
+					apply(
+						field,
+						column.sourceColumn,
+						rawValue,
+						{
+							value: boolVal,
+							issue: null,
+							transforms: ["boolean"],
+							confidence: 0.95,
+						},
+						column.decidedBy,
+						column.confidence,
+					);
+				}
 				break;
 			}
 
@@ -522,8 +592,17 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 				);
 				break;
 
+			case "familyGroup.balanceKopecks":
 			case "service.priceKopecks":
 			case "service.salaryPriceKopecks":
+			case "treatmentPlan.totalPriceKopecks":
+			case "treatmentPlan.priceKopecks":
+			case "treatmentPlan.discountKopecks":
+			case "invoice.totalPriceKopecks":
+			case "invoice.unitPriceKopecks":
+			case "invoice.itemTotalPriceKopecks":
+			case "inventoryItem.costKopecks":
+			case "inventoryItem.priceKopecks":
 			case "payment.amountKopecks":
 			case "patient.advanceBalanceKopecks":
 			case "patient.debtBalanceKopecks":
@@ -538,6 +617,10 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 				break;
 
 			case "toothState.toothCode":
+			case "visit.toothCode":
+			case "treatmentPlan.toothCode":
+			case "invoice.toothCode":
+			case "imagingStudy.toothCode":
 				apply(
 					field,
 					column.sourceColumn,
@@ -571,6 +654,8 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 				break;
 			}
 
+			case "visit.icd10Code":
+			case "treatmentPlan.diagnosisIcd10":
 			case "toothState.icd10Code": {
 				const trimmed = rawValue.trim();
 				if (trimmed === "" || isNullToken(trimmed)) break;
@@ -676,6 +761,9 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 				break;
 			}
 
+			case "clinic.externalId":
+			case "familyGroup.externalId":
+			case "familyGroup.headPatientRef":
 			case "patient.externalId":
 			case "patient.familyGroupExternalId":
 			case "doctor.externalId":
@@ -688,12 +776,42 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 			case "visit.externalId":
 			case "visit.patientRef":
 			case "visit.appointmentRef":
+			case "visit.doctorRef":
+			case "treatmentPlan.externalId":
+			case "treatmentPlan.patientRef":
+			case "treatmentPlan.doctorRef":
+			case "treatmentPlan.serviceRef":
+			case "treatmentPlan.planGroupExternalId":
+			case "invoice.externalId":
+			case "invoice.patientRef":
+			case "invoice.visitRef":
+			case "invoice.treatmentPlanRef":
+			case "invoice.serviceRef":
 			case "payment.externalId":
 			case "payment.patientRef":
 			case "payment.visitRef":
 			case "payment.invoiceExternalId":
 			case "payment.parentPaymentExternalId":
-			case "toothState.patientRef": {
+			case "toothState.externalId":
+			case "toothState.patientRef":
+			case "toothState.visitRef":
+			case "toothState.doctorRef":
+			case "inventoryItem.externalId":
+			case "inventoryItem.sku":
+			case "inventoryItem.barcode":
+			case "document.externalId":
+			case "document.patientRef":
+			case "document.visitRef":
+			case "document.filePath":
+			case "document.sha256":
+			case "imagingStudy.externalId":
+			case "imagingStudy.patientRef":
+			case "imagingStudy.visitRef":
+			case "imagingStudy.doctorRef":
+			case "imagingStudy.filePath":
+			case "imagingStudy.studyInstanceUid":
+			case "imagingStudy.seriesInstanceUid":
+			case "imagingStudy.sha256": {
 				/**
 				 * Идентификаторы и ссылки не нормализуются: значение из старой системы
 				 * должно попасть в таблицу соответствий ровно таким, каким было, иначе
@@ -851,6 +969,10 @@ function requiredFieldsFor(
 			return ["payment.patientRef", "payment.amountRub"];
 		case "tooth_state":
 			return ["toothState.patientRef", "toothState.toothCode"];
+		case "treatment_plan":
+			return ["treatmentPlan.patientRef"];
+		case "document":
+			return ["document.patientRef"];
 		default:
 			return [];
 	}

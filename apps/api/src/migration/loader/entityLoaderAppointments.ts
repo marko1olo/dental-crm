@@ -1,36 +1,89 @@
 /**
- * Загрузка записей расписания и клинических приёмов (визитов).
- * Layer 2: Appointments & Visits Entity Loader.
+ * Загрузка записей расписания [50] (с авто-ретраем `23P01` GIST overbooking для исторических слотов)
+ * и клинических приёмов [60] (`visits` + `visit_diaries` с `isLocked: true` и `doctorId` + `egisz_multiple_diagnoses`).
+ * Layer 2: Appointments & Visits Entity Loaders.
  */
 
-import { eq } from "drizzle-orm";
+import type { MigrationSyncMode } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import { withTenantCtx } from "../../db/rls.js";
 import {
 	appointments,
+	egiszMultipleDiagnoses,
 	migrationEntityLinks,
 	migrationStagingRecords,
+	patients,
+	visitDiaries,
 	visits,
 } from "../../db/schema.js";
+import {
+	evaluateThreeWayDeltaPlan,
+	recordDeltaConflicts,
+} from "../deltaCutover.js";
 import { dateOnlyPart, storedDateTimeToUtc } from "../valueNormalize.js";
-import { loadEntityLinks, loadRowInSavepoint } from "./batchPipeline.js";
+import {
+	commitHeartbeatOutsideTx,
+	executeOptimisticBatch,
+	explainDatabaseError,
+	markStagingBatchStatus,
+	markStagingLoadedPairs,
+	postgresErrorFields,
+	upsertEntityLinksBatch,
+} from "./batchPipeline.js";
 import {
 	APPOINTMENT_DEFAULT_MINUTES,
 	DEFAULT_APPOINTMENT_MINUTES,
-	LOAD_BATCH_SIZE,
 	PAYMENT_DEFAULT_MINUTES,
 } from "./constants.js";
+import { MigrationLinkResolver } from "./linkResolver.js";
 import { migrationTimeZone, transferredMoment } from "./timezonePolicy.js";
-import type { LoadOutcome, StagedRow } from "./types.js";
+import type { DbTransaction, LoadOutcome, StagedRow } from "./types.js";
+import {
+	chunkRows,
+	readInt,
+	readNumber,
+	readString,
+	recordRowIssue,
+	sourceEntityIdOf,
+} from "./valueAccessors.js";
 
-/**
- * Загружает записи расписания.
- *
- * Ссылка на пациента разрешается через таблицу соответствий: в выгрузке стоит
- * идентификатор старой системы, и его нужно превратить в наш uuid. Если пациента
- * с таким идентификатором не переносили, строка уходит в карантин с причиной
- * broken_reference — создавать приём без пациента бессмысленно, а придумывать
- * пациента недопустимо.
- */
+type AppointmentStatus = NonNullable<
+	typeof appointments.$inferInsert.status
+>;
+
+const VALID_APPOINTMENT_STATUSES = new Set<AppointmentStatus>([
+	"planned",
+	"confirmed",
+	"arrived",
+	"in_treatment",
+	"completed",
+	"cancelled",
+	"no_show",
+]);
+
+function normalizeAppointmentStatus(raw: string | null): AppointmentStatus {
+	if (!raw) return "planned";
+	const lower = raw.trim().toLowerCase();
+	if (VALID_APPOINTMENT_STATUSES.has(lower as AppointmentStatus)) {
+		return lower as AppointmentStatus;
+	}
+	if (/заверш|выполн|состоял|проведен|done|finish/.test(lower)) return "completed";
+	if (/отмен|cancel/.test(lower)) return "cancelled";
+	if (/неяв|no.?show|не приш/.test(lower)) return "no_show";
+	if (/подтверд|confirm/.test(lower)) return "confirmed";
+	if (/приш|ожид|arriv/.test(lower)) return "arrived";
+	if (/прием|кресл|лечен|treat/.test(lower)) return "in_treatment";
+	return "planned";
+}
+
+function linkKeyOf(row: StagedRow): string {
+	const ext = readString(row.transformed.values, "externalId");
+	if (ext) return `id:${ext}`;
+	if (row.naturalKey?.trim()) return row.naturalKey.trim();
+	return `row:${row.sourceTable}:${row.sourceRowNumber}`;
+}
+
+/** [50] Загружает записи расписания (`appointments`) с обработкой `23P01` overbooking. */
 export async function loadAppointments(input: {
 	runId: string;
 	organizationId: string;
@@ -38,6 +91,9 @@ export async function loadAppointments(input: {
 	sourceName: string;
 	rows: StagedRow[];
 	dryRun: boolean;
+	syncMode?: MigrationSyncMode | undefined;
+	resolver?: MigrationLinkResolver | undefined;
+	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
 }): Promise<LoadOutcome> {
 	const outcome: LoadOutcome = {
 		created: 0,
@@ -47,174 +103,346 @@ export async function loadAppointments(input: {
 		issuesByStagingId: new Map(),
 	};
 
-	const patientLinks = await loadEntityLinks(
-		input.organizationId,
-		input.sourceSystem,
-		"patient",
-	);
-	const appointmentLinks = await loadEntityLinks(
-		input.organizationId,
-		input.sourceSystem,
-		"appointment",
-	);
+	const resolver =
+		input.resolver ??
+		(await MigrationLinkResolver.create(input.organizationId, input.sourceSystem));
 	const { readingZone: timeZone } = await migrationTimeZone(
 		input.organizationId,
 		"запись расписания",
 	);
+
 	const loadable = input.rows.filter(
 		(row) => !row.issues.some((issue) => issue.blocking),
 	);
 
-	for (let offset = 0; offset < loadable.length; offset += LOAD_BATCH_SIZE) {
-		const batch = loadable.slice(offset, offset + LOAD_BATCH_SIZE);
-		try {
-			/**
-			 * БЫЛО `db.transaction(...)`. Транзакция открывалась БЕЗ тенант-контекста,
-			 * поэтому из фонового воркера (вне обработчика маршрута) все запросы внутри
-			 * неё попадали под RLS без `app.current_tenant`: чтения отдавали 0 строк
-			 * молча, а INSERT падал с 42501. СТАЛО: withTenantCtx открывает ту же
-			 * транзакцию, но с установленным арендатором. Границы транзакции не
-			 * изменились — она по-прежнему на ОДНУ ПАРТИЮ, а не на весь прогон.
-			 */
-			await withTenantCtx(input.organizationId, async (tx) => {
-				for (const row of batch) {
-					// Каждая строка в своей точке сохранения: отказ по одной не уносит партию.
-					await loadRowInSavepoint(
-						tx,
-						row,
-						outcome,
-						"запись расписания",
-						async (sp) => {
-							const values = row.transformed.values;
-							const patientRef = values.patientRef as string | undefined;
-							const patientId = patientRef
-								? patientLinks.get(`id:${patientRef}`)
-								: undefined;
+	interface PreparedAppointment {
+		row: StagedRow;
+		sourceEntityId: string;
+		patientId: string;
+		doctorUserId: string | null;
+		chairId: string | null;
+		status: AppointmentStatus;
+		startsAt: Date;
+		endsAt: Date;
+		reason: string | null;
+		comment: string | null;
+		toothNumber: number | null;
+		diagnosisMkb10: string | null;
+		isHistorical: boolean;
+	}
 
-							if (!patientId) {
-								outcome.issuesByStagingId.set(row.stagingId, {
-									reason: "broken_reference",
-									blocking: true,
-									fieldPath: "patientRef",
-									message: patientRef
-										? `Пациент с идентификатором «${patientRef}» не найден среди перенесённых. Запись расписания без пациента не создаётся.`
-										: "В строке нет ссылки на пациента.",
-									suggestedFix:
-										"Перенесите сначала таблицу пациентов, затем повторите загрузку расписания.",
-								});
-								if (!input.dryRun) {
-									await sp
-										.update(migrationStagingRecords)
-										.set({ status: "quarantined", updatedAt: new Date() })
-										.where(eq(migrationStagingRecords.id, row.stagingId));
-								}
-								return;
-							}
+	const nowMs = Date.now();
+	const prepared: PreparedAppointment[] = [];
+	const unlinkedQuarantineIds: string[] = [];
 
-							const startsAtRaw = values.startsAt as string | undefined;
-							if (!startsAtRaw) {
-								outcome.failed += 1;
-								return;
-							}
-							/**
-							 * Время приёма из источника — местное время клиники, и оно
-							 * сохраняется. Раньше здесь стояло `T09:00:00.000Z`, из-за чего все
-							 * перенесённые приёмы вставали на девять утра по UTC независимо от
-							 * того, во сколько они были: перенос расписания терял ровно то, ради
-							 * чего расписание переносят.
-							 */
-							const startsAt = storedDateTimeToUtc(
-								startsAtRaw,
-								timeZone,
-								APPOINTMENT_DEFAULT_MINUTES,
-							);
-							if (!startsAt) {
-								outcome.failed += 1;
-								return;
-							}
+	for (const row of loadable) {
+		const v = row.transformed.values;
+		const patientRef = readString(v, "patientRef");
+		const patientMatch = resolver.resolvePatient({
+			ref: patientRef,
+			phone: readString(v, "patientPhone"),
+			fullName: readString(v, "patientFullName"),
+			birthDate: readString(v, "patientBirthDate"),
+		});
+		if (!patientMatch) {
+			recordRowIssue(outcome, row, {
+				reason: "broken_reference",
+				blocking: true,
+				fieldPath: "patientRef",
+				message: patientRef
+					? `Пациент с идентификатором «${patientRef}» не найден среди перенесённых. Запись расписания без пациента не создаётся.`
+					: "В строке нет ссылки на пациента.",
+				suggestedFix:
+					"Перенесите сначала таблицу пациентов, затем повторите загрузку расписания.",
+			});
+			unlinkedQuarantineIds.push(row.stagingId);
+			continue;
+		}
 
-							const duration =
-								typeof values.durationMinutes === "number"
-									? values.durationMinutes
-									: DEFAULT_APPOINTMENT_MINUTES;
-							const endsAtRaw = values.endsAt as string | undefined;
-							let endsAt = endsAtRaw
-								? storedDateTimeToUtc(
-										endsAtRaw,
-										timeZone,
-										APPOINTMENT_DEFAULT_MINUTES,
-									)
-								: null;
-							// Окончание раньше начала либо отсутствует — считаем по длительности.
-							if (!endsAt || endsAt <= startsAt) {
-								endsAt = new Date(startsAt.getTime() + duration * 60_000);
-							}
+		const startsAtRaw = readString(v, "startsAt");
+		const startsAt = startsAtRaw
+			? storedDateTimeToUtc(startsAtRaw, timeZone, APPOINTMENT_DEFAULT_MINUTES)
+			: null;
+		if (!startsAt) {
+			recordRowIssue(outcome, row, {
+				reason: "unparsable_value",
+				blocking: true,
+				fieldPath: "startsAt",
+				message: `Строка ${row.sourceRowNumber} (расписание): некорректное или пустое время начала приёма.`,
+				suggestedFix: "Укажите дату и время начала приёма.",
+			});
+			unlinkedQuarantineIds.push(row.stagingId);
+			continue;
+		}
 
-							const externalId = values.externalId as string | undefined;
-							const linkKey = externalId ? `id:${externalId}` : row.naturalKey;
-							const existingId = linkKey
-								? appointmentLinks.get(linkKey)
-								: undefined;
+		const duration =
+			readNumber(v, "durationMinutes") ?? DEFAULT_APPOINTMENT_MINUTES;
+		const endsAtRaw = readString(v, "endsAt");
+		let endsAt = endsAtRaw
+			? storedDateTimeToUtc(endsAtRaw, timeZone, APPOINTMENT_DEFAULT_MINUTES)
+			: null;
+		if (!endsAt || endsAt <= startsAt) {
+			endsAt = new Date(startsAt.getTime() + duration * 60_000);
+		}
 
-							if (existingId) {
-								outcome.duplicates += 1;
-								if (!input.dryRun) {
-									await sp
-										.update(migrationStagingRecords)
-										.set({
-											status: "duplicate",
-											targetEntityId: existingId,
-											updatedAt: new Date(),
-										})
-										.where(eq(migrationStagingRecords.id, row.stagingId));
-								}
-								return;
-							}
+		const doctorMatch = resolver.resolveDoctor({
+			ref: readString(v, "doctorRef", "doctorExternalId"),
+			fullName: readString(v, "doctorName"),
+		});
+		const clinicId = resolver.resolveClinicId(readString(v, "clinicRef"));
+		const chairId = resolver.resolveChairId(
+			readString(v, "chairName"),
+			clinicId,
+		);
+		const status = normalizeAppointmentStatus(readString(v, "status"));
+		const toothNumber = readInt(v, "toothNumber");
+		const diagnosisMkb10 = readString(v, "icd10Code");
+		const isHistorical =
+			endsAt.getTime() < nowMs ||
+			status === "completed" ||
+			status === "cancelled" ||
+			status === "no_show";
 
-							if (input.dryRun) {
-								outcome.created += 1;
-								return;
-							}
+		prepared.push({
+			row,
+			sourceEntityId: linkKeyOf(row),
+			patientId: patientMatch.id,
+			doctorUserId: doctorMatch?.id ?? null,
+			chairId,
+			status,
+			startsAt,
+			endsAt,
+			reason: readString(v, "reason"),
+			comment: readString(v, "comment"),
+			toothNumber:
+				toothNumber !== null && toothNumber >= 11 && toothNumber <= 85
+					? toothNumber
+					: null,
+			diagnosisMkb10,
+			isHistorical,
+		});
+	}
 
-							const [created] = await sp
-								.insert(appointments)
-								.values({
+	if (unlinkedQuarantineIds.length > 0 && !input.dryRun) {
+		await withTenantCtx(input.organizationId, async (tx) => {
+			await markStagingBatchStatus(tx, unlinkedQuarantineIds, "quarantined");
+		});
+	}
+
+	let processed = 0;
+	for (const batch of chunkRows(prepared)) {
+		const byStaging = new Map(batch.map((item) => [item.row.stagingId, item]));
+		const deltaPlan = await evaluateThreeWayDeltaPlan({
+			organizationId: input.organizationId,
+			sourceSystem: input.sourceSystem,
+			entityKind: "appointment",
+			targetTable: "appointments",
+			items: batch.map((p) => ({
+				row: p.row,
+				sourceEntityId: p.sourceEntityId,
+			})),
+		});
+
+		if (
+			deltaPlan.skipped.length > 0 &&
+			input.syncMode === "delta_cutover"
+		) {
+			outcome.duplicates += deltaPlan.skipped.length;
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					for (const skip of deltaPlan.skipped) {
+						await tx
+							.update(migrationStagingRecords)
+							.set({
+								status: "duplicate",
+								targetEntityId: skip.targetEntityId,
+								updatedAt: new Date(),
+							})
+							.where(eq(migrationStagingRecords.id, skip.row.stagingId));
+					}
+				});
+			}
+		}
+
+		if (deltaPlan.conflicts.length > 0) {
+			for (const c of deltaPlan.conflicts) {
+				recordRowIssue(outcome, c.row, {
+					reason: "duplicate_conflict",
+					blocking: true,
+					fieldPath: "delta_conflict",
+					message: `[delta_conflict] Запись расписания изменена и в источнике, и в DENTE.`,
+					suggestedFix: "Разрешите дельта-конфликт вручную.",
+				});
+			}
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					await recordDeltaConflicts(tx, {
+						runId: input.runId,
+						organizationId: input.organizationId,
+						entityKind: "appointment",
+						conflicts: deltaPlan.conflicts,
+					});
+				});
+			}
+		}
+
+		// Повторный full-прогон по уже перенесённой записи остаётся идемпотентным дублем/обновлением.
+		if (
+			deltaPlan.skipped.length > 0 &&
+			input.syncMode !== "delta_cutover"
+		) {
+			outcome.duplicates += deltaPlan.skipped.length;
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					for (const skip of deltaPlan.skipped) {
+						await tx
+							.update(migrationStagingRecords)
+							.set({
+								status: "duplicate",
+								targetEntityId: skip.targetEntityId,
+								updatedAt: new Date(),
+							})
+							.where(eq(migrationStagingRecords.id, skip.row.stagingId));
+					}
+				});
+			}
+		}
+
+		if (input.dryRun) {
+			outcome.created += deltaPlan.inserts.length;
+			outcome.updated += deltaPlan.updates.length;
+			processed += batch.length;
+			await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
+			continue;
+		}
+
+		const insertSingleAppointment = async (
+			sp: DbTransaction,
+			item: PreparedAppointment,
+			forceOverbooking: boolean,
+		): Promise<void> => {
+			const [created] = await sp
+				.insert(appointments)
+				.values({
+					organizationId: input.organizationId,
+					patientId: item.patientId,
+					doctorUserId: item.doctorUserId,
+					chairId: item.chairId,
+					status: item.status,
+					startsAt: item.startsAt,
+					endsAt: item.endsAt,
+					reason: item.reason,
+					comment: item.comment,
+					toothNumber: item.toothNumber,
+					diagnosisMkb10: item.diagnosisMkb10,
+					isOverbooking: forceOverbooking,
+					hasScheduleConflict: forceOverbooking,
+				})
+				.returning({ id: appointments.id });
+			if (!created) {
+				throw new Error("Не удалось создать запись расписания.");
+			}
+
+			await upsertEntityLinksBatch(sp, [
+				{
+					organizationId: input.organizationId,
+					runId: input.runId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "appointment",
+					sourceEntityId: item.sourceEntityId,
+					targetEntityId: created.id,
+					naturalKey: item.row.naturalKey,
+					lastSyncedHash: item.row.rawHash,
+				},
+			]);
+
+			await sp
+				.update(migrationStagingRecords)
+				.set({
+					status: "loaded",
+					targetEntityId: created.id,
+					updatedAt: new Date(),
+				})
+				.where(eq(migrationStagingRecords.id, item.row.stagingId));
+
+			resolver.registerAppointment({
+				id: created.id,
+				patientId: item.patientId,
+				startsAt: item.startsAt,
+				externalId: item.sourceEntityId,
+				naturalKey: item.row.naturalKey,
+			});
+
+			if (forceOverbooking) {
+				outcome.issuesByStagingId.set(item.row.stagingId, {
+					reason: "validation_failed",
+					blocking: false,
+					fieldPath: "startsAt",
+					message: `Историческая запись ${item.row.sourceRowNumber} пересеклась с другим приёмом (23P01) и перенесена с признаком наложения (overbooking).`,
+					suggestedFix: "Проверьте наложение в истории расписания при необходимости.",
+				});
+			}
+			outcome.created += 1;
+		};
+
+		await withTenantCtx(input.organizationId, async (tx) => {
+			if (deltaPlan.inserts.length > 0) {
+				const insertRows = deltaPlan.inserts.map((i) => i.row);
+				await executeOptimisticBatch(
+					tx,
+					insertRows,
+					outcome,
+					"запись расписания",
+					async (sp, subRows) => {
+						const items: PreparedAppointment[] = [];
+						for (const r of subRows) {
+							const prep = byStaging.get(r.stagingId);
+							if (prep) items.push(prep);
+						}
+						if (items.length === 0) return;
+						const inserted = await sp
+							.insert(appointments)
+							.values(
+								items.map((item) => ({
 									organizationId: input.organizationId,
-									patientId,
-									status:
-										(values.status as typeof appointments.$inferInsert.status) ??
-										"planned",
-									startsAt,
-									endsAt,
-									reason: (values.reason as string | undefined) ?? null,
-									comment: (values.comment as string | undefined) ?? null,
-								})
-								.returning({ id: appointments.id });
+									patientId: item.patientId,
+									doctorUserId: item.doctorUserId,
+									chairId: item.chairId,
+									status: item.status,
+									startsAt: item.startsAt,
+									endsAt: item.endsAt,
+									reason: item.reason,
+									comment: item.comment,
+									toothNumber: item.toothNumber,
+									diagnosisMkb10: item.diagnosisMkb10,
+									isOverbooking: false,
+									hasScheduleConflict: false,
+								})),
+							)
+							.returning({ id: appointments.id });
 
-							if (!created) {
-								outcome.failed += 1;
-								return;
-							}
-
-							if (linkKey) {
-								await sp
-									.insert(migrationEntityLinks)
-									.values({
-										organizationId: input.organizationId,
-										entityKind: "appointment",
-										sourceSystem: input.sourceSystem,
-										sourceEntityId: linkKey,
-										naturalKey: row.naturalKey,
-										targetEntityId: created.id,
-										createdByRunId: input.runId,
-										lastSyncedHash: row.rawHash,
-										lastSyncedAt: new Date(),
-										lastUpdatedByRunId: input.runId,
-									})
-									.onConflictDoNothing();
-								appointmentLinks.set(linkKey, created.id);
-							}
-
+						const linksToWrite: Parameters<typeof upsertEntityLinksBatch>[1] = [];
+						for (let idx = 0; idx < items.length; idx += 1) {
+							const item = items[idx];
+							const created = inserted[idx];
+							if (!item || !created) continue;
+							resolver.registerAppointment({
+								id: created.id,
+								patientId: item.patientId,
+								startsAt: item.startsAt,
+								externalId: item.sourceEntityId,
+								naturalKey: item.row.naturalKey,
+							});
+							linksToWrite.push({
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "appointment",
+								sourceEntityId: item.sourceEntityId,
+								targetEntityId: created.id,
+								naturalKey: item.row.naturalKey,
+								lastSyncedHash: item.row.rawHash,
+							});
 							await sp
 								.update(migrationStagingRecords)
 								.set({
@@ -222,38 +450,156 @@ export async function loadAppointments(input: {
 									targetEntityId: created.id,
 									updatedAt: new Date(),
 								})
-								.where(eq(migrationStagingRecords.id, row.stagingId));
-							outcome.created += 1;
-						},
-					);
+								.where(eq(migrationStagingRecords.id, item.row.stagingId));
+						}
+						await upsertEntityLinksBatch(sp, linksToWrite);
+						outcome.created += inserted.length;
+					},
+					async (sp, row) => {
+						const item = byStaging.get(row.stagingId);
+						if (!item) return;
+						try {
+							await insertSingleAppointment(sp, item, false);
+						} catch (rowErr) {
+							const pgErr = postgresErrorFields(rowErr);
+							if (pgErr.code === "23P01" && item.isHistorical) {
+								// Откатываем именно внутренний savepoint и повторяем во вложенном savepoint с isOverbooking: true!
+								throw rowErr;
+							}
+							throw rowErr;
+						}
+					},
+				);
+
+				// Авто-ретрай `23P01` GIST-overlap для исторических записей в чистых savepoints (outside aborted sp!)
+				for (const item of deltaPlan.inserts) {
+					const prep = byStaging.get(item.row.stagingId);
+					if (!prep || !prep.isHistorical) continue;
+					const existingIssue = outcome.issuesByStagingId.get(item.row.stagingId);
+					if (
+						!existingIssue ||
+						existingIssue.reason !== "target_write_failed" ||
+						!existingIssue.message.includes("пересечение интервала расписания")
+					) {
+						continue;
+					}
+					try {
+						await tx.transaction(async (spRetry) => {
+							await insertSingleAppointment(spRetry, prep, true);
+						});
+						outcome.failed = Math.max(0, outcome.failed - 1);
+					} catch (retryErr) {
+						const explained = explainDatabaseError(retryErr);
+						outcome.issuesByStagingId.set(item.row.stagingId, {
+							reason: "target_write_failed",
+							blocking: true,
+							fieldPath: explained.fieldPath,
+							message: `Строка ${item.row.sourceRowNumber} (запись расписания): ${explained.message}`,
+							suggestedFix: explained.suggestedFix,
+						});
+					}
 				}
-			});
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			// Сюда попадают только отказы уровня транзакции: обрыв соединения,
-			// исчерпание пула. Отказ строки перехвачен её точкой сохранения.
-			const unresolved = batch.filter(
-				(row) => !outcome.issuesByStagingId.has(row.stagingId),
-			);
-			outcome.failed += unresolved.length;
-			for (const row of unresolved) {
-				outcome.issuesByStagingId.set(row.stagingId, {
-					reason: "target_write_failed",
-					blocking: true,
-					fieldPath: null,
-					message: `Транзакция партии прервана: ${message.slice(0, 300)}`,
-					suggestedFix:
-						"Проверьте доступность базы и повторите загрузку — уже перенесённые строки не продублируются.",
-				});
 			}
-		}
+
+			if (deltaPlan.updates.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.updates.map((u) => u.row),
+					outcome,
+					"обновление расписания",
+					async (sp) => {
+						for (const upd of deltaPlan.updates) {
+							const prep = byStaging.get(upd.row.stagingId);
+							if (!prep) continue;
+							await sp
+								.update(appointments)
+								.set({
+									doctorUserId: prep.doctorUserId,
+									chairId: prep.chairId,
+									status: prep.status,
+									startsAt: prep.startsAt,
+									endsAt: prep.endsAt,
+									reason: prep.reason,
+									comment: prep.comment,
+									toothNumber: prep.toothNumber,
+									diagnosisMkb10: prep.diagnosisMkb10,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(appointments.id, upd.targetEntityId),
+										eq(appointments.organizationId, input.organizationId),
+									),
+								);
+						}
+						await upsertEntityLinksBatch(
+							sp,
+							deltaPlan.updates.map((upd) => ({
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "appointment",
+								sourceEntityId: upd.sourceEntityId,
+								targetEntityId: upd.targetEntityId,
+								naturalKey: upd.row.naturalKey,
+								lastSyncedHash: upd.row.rawHash,
+							})),
+						);
+						await markStagingLoadedPairs(
+							sp,
+							deltaPlan.updates.map((u) => ({
+								stagingId: u.row.stagingId,
+								targetEntityId: u.targetEntityId,
+							})),
+							"updated",
+						);
+						outcome.updated += deltaPlan.updates.length;
+					},
+					async (sp, row) => {
+						const upd = deltaPlan.updates.find(
+							(u) => u.row.stagingId === row.stagingId,
+						);
+						const prep = byStaging.get(row.stagingId);
+						if (!upd || !prep) return;
+						await sp
+							.update(appointments)
+							.set({
+								doctorUserId: prep.doctorUserId,
+								chairId: prep.chairId,
+								status: prep.status,
+								startsAt: prep.startsAt,
+								endsAt: prep.endsAt,
+								reason: prep.reason,
+								comment: prep.comment,
+								updatedAt: new Date(),
+							})
+							.where(
+								and(
+									eq(appointments.id, upd.targetEntityId),
+									eq(appointments.organizationId, input.organizationId),
+								),
+							);
+						await markStagingLoadedPairs(
+							sp,
+							[{ stagingId: row.stagingId, targetEntityId: upd.targetEntityId }],
+							"updated",
+						);
+						outcome.updated += 1;
+					},
+				);
+			}
+		});
+
+		processed += batch.length;
+		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}
 
 	return outcome;
 }
 
 /**
- * Загружает приёмы. Требует уже перенесённых пациентов, как и расписание.
+ * [60] Загружает клинические приёмы (`visits`), закрытые дневники (`visit_diaries`, `isLocked: true`)
+ * и множественные диагнозы МКБ-10 (`egisz_multiple_diagnoses`).
  */
 export async function loadVisits(input: {
 	runId: string;
@@ -262,6 +608,9 @@ export async function loadVisits(input: {
 	sourceName: string;
 	rows: StagedRow[];
 	dryRun: boolean;
+	syncMode?: MigrationSyncMode | undefined;
+	resolver?: MigrationLinkResolver | undefined;
+	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
 }): Promise<LoadOutcome> {
 	const outcome: LoadOutcome = {
 		created: 0,
@@ -271,211 +620,467 @@ export async function loadVisits(input: {
 		issuesByStagingId: new Map(),
 	};
 
-	const patientLinks = await loadEntityLinks(
-		input.organizationId,
-		input.sourceSystem,
-		"patient",
-	);
-	const visitLinks = await loadEntityLinks(
-		input.organizationId,
-		input.sourceSystem,
-		"visit",
-	);
+	const resolver =
+		input.resolver ??
+		(await MigrationLinkResolver.create(input.organizationId, input.sourceSystem));
 	const { readingZone: timeZone } = await migrationTimeZone(
 		input.organizationId,
 		"приём",
 	);
+
 	const loadable = input.rows.filter(
 		(row) => !row.issues.some((issue) => issue.blocking),
 	);
 
-	for (let offset = 0; offset < loadable.length; offset += LOAD_BATCH_SIZE) {
-		const batch = loadable.slice(offset, offset + LOAD_BATCH_SIZE);
-		try {
-			/**
-			 * БЫЛО `db.transaction(...)`. Транзакция открывалась БЕЗ тенант-контекста,
-			 * поэтому из фонового воркера (вне обработчика маршрута) все запросы внутри
-			 * неё попадали под RLS без `app.current_tenant`: чтения отдавали 0 строк
-			 * молча, а INSERT падал с 42501. СТАЛО: withTenantCtx открывает ту же
-			 * транзакцию, но с установленным арендатором. Границы транзакции не
-			 * изменились — она по-прежнему на ОДНУ ПАРТИЮ, а не на весь прогон.
-			 */
-			await withTenantCtx(input.organizationId, async (tx) => {
-				for (const row of batch) {
-					// Каждая строка в своей точке сохранения: отказ по одной не уносит партию.
-					await loadRowInSavepoint(tx, row, outcome, "приём", async (sp) => {
-						const values = row.transformed.values;
-						const patientRef = values.patientRef as string | undefined;
-						const patientId = patientRef
-							? patientLinks.get(`id:${patientRef}`)
-							: undefined;
+	interface PreparedVisit {
+		row: StagedRow;
+		sourceEntityId: string;
+		patientId: string;
+		patientName: string;
+		appointmentId: string | null;
+		doctorId: string | null;
+		complaint: string | null;
+		anamnesis: string | null;
+		objectiveStatus: string | null;
+		diagnosis: string | null;
+		icd10Code: string | null;
+		toothCode: string | null;
+		treatmentPlanText: string | null;
+		doctorSummary: string;
+		signedAt: Date | null;
+	}
 
-						if (!patientId) {
-							outcome.issuesByStagingId.set(row.stagingId, {
-								reason: "broken_reference",
-								blocking: true,
-								fieldPath: "patientRef",
-								message: patientRef
-									? `Приём ссылается на пациента «${patientRef}», которого нет среди перенесённых.`
-									: "В строке приёма нет ссылки на пациента.",
-								suggestedFix:
-									"Перенесите таблицу пациентов, затем повторите загрузку приёмов.",
-							});
-							if (!input.dryRun) {
-								await sp
-									.update(migrationStagingRecords)
-									.set({ status: "quarantined", updatedAt: new Date() })
-									.where(eq(migrationStagingRecords.id, row.stagingId));
-							}
-							return;
-						}
+	const prepared: PreparedVisit[] = [];
+	const unlinkedQuarantineIds: string[] = [];
 
-						const externalId = values.externalId as string | undefined;
-						const linkKey = externalId ? `id:${externalId}` : row.naturalKey;
-						const existingId = linkKey ? visitLinks.get(linkKey) : undefined;
-						if (existingId) {
-							outcome.duplicates += 1;
-							if (!input.dryRun) {
-								await sp
-									.update(migrationStagingRecords)
-									.set({
-										status: "duplicate",
-										targetEntityId: existingId,
-										updatedAt: new Date(),
-									})
-									.where(eq(migrationStagingRecords.id, row.stagingId));
-							}
-							return;
-						}
+	for (const row of loadable) {
+		const v = row.transformed.values;
+		const patientRef = readString(v, "patientRef");
+		const patientMatch = resolver.resolvePatient({
+			ref: patientRef,
+			phone: readString(v, "patientPhone"),
+			fullName: readString(v, "patientFullName"),
+			birthDate: readString(v, "patientBirthDate"),
+		});
+		if (!patientMatch) {
+			recordRowIssue(outcome, row, {
+				reason: "broken_reference",
+				blocking: true,
+				fieldPath: "patientRef",
+				message: patientRef
+					? `Приём ссылается на пациента «${patientRef}», которого нет среди перенесённых.`
+					: "В строке приёма нет ссылки на пациента.",
+				suggestedFix:
+					"Перенесите таблицу пациентов, затем повторите загрузку приёмов.",
+			});
+			unlinkedQuarantineIds.push(row.stagingId);
+			continue;
+		}
 
-						if (input.dryRun) {
-							outcome.created += 1;
-							return;
-						}
+		const dateRaw = readString(v, "date");
+		const parsedDate = dateRaw
+			? storedDateTimeToUtc(dateRaw, timeZone, PAYMENT_DEFAULT_MINUTES)
+			: null;
+		const moment = transferredMoment(parsedDate);
+		const signedAt = moment.known ? moment.at : null;
 
-						/**
-						 * Перенесённый приём получает статус signed: это состоявшийся,
-						 * закрытый приём из старой системы, а не черновик, который врач
-						 * дописывает. Черновик в списке «незакрытые приёмы» через год после
-						 * переноса — ложная задача для врача.
-						 */
-						const [created] = await sp
-							.insert(visits)
-							.values({
-								organizationId: input.organizationId,
-								patientId,
-								status: "signed",
-								complaint: (values.complaint as string | undefined) ?? null,
-								anamnesis: (values.anamnesis as string | undefined) ?? null,
-								objectiveStatus:
-									(values.objectiveStatus as string | undefined) ?? null,
-								diagnosis: (values.diagnosis as string | undefined) ?? null,
-								treatmentPlan:
-									(values.treatmentPlan as string | undefined) ?? null,
-								doctorSummary: [
-									(values.doctorSummary as string | undefined) ?? "",
-									`Перенесено из «${input.sourceName}»${
-										values.date
-											? `, дата приёма ${dateOnlyPart(values.date as string)}`
-											: ""
-									}.`,
-								]
-									.filter(Boolean)
-									.join("\n"),
-								/*
-								 * Время приёма из источника сохраняется, а не заменяется полднем.
-								 * А НЕИЗВЕСТНОЕ время остаётся неизвестным: `null`.
-								 *
-								 * Здесь стояло `?? new Date()` в обеих ветках — и когда даты в
-								 * источнике нет, и когда она есть, но не разобралась. Перенесённый
-								 * приём получал ВРЕМЯ ИМПОРТА, и в истории пациента появлялось
-								 * событие «приём состоялся сегодня», которого сегодня не было.
-								 * Отличить его от настоящего было нельзя: в базе лежала обычная
-								 * метка времени.
-								 *
-								 * Хуже, чем при чтении: выдумка на записи остаётся в базе навсегда.
-								 * Прочитанная выдумка исчезает со следующим чтением, записанная —
-								 * становится историей лечения.
-								 *
-								 * `visits.signed_at` в базе ОБНУЛЯЕМ (проверено по
-								 * `information_schema`), поэтому «неизвестно» выразимо честно.
-								 * Статус приёма остаётся `signed`: приём действительно состоялся в
-								 * старой системе, неизвестна только его дата, и превращать его в
-								 * черновик значило бы завести врачу ложную задачу через год после
-								 * переноса — это объяснено в комментарии выше и остаётся в силе.
-								 * Сама дата, если она в источнике была, названа в примечании врача
-								 * строкой выше — оператор увидит её глазами.
-								 */
-								signedAt: (() => {
-									const moment = transferredMoment(
-										values.date
-											? storedDateTimeToUtc(
-													values.date as string,
-													timeZone,
-													PAYMENT_DEFAULT_MINUTES,
-												)
-											: null,
-									);
-									return moment.known ? moment.at : null;
-								})(),
-							})
-							.returning({ id: visits.id });
+		const appointmentId = resolver.resolveAppointmentId({
+			ref: readString(v, "appointmentRef"),
+			patientId: patientMatch.id,
+			startsAt: parsedDate,
+		});
+		const doctorMatch = resolver.resolveDoctor({
+			ref: readString(v, "doctorRef", "doctorExternalId"),
+			fullName: readString(v, "doctorName"),
+		});
 
-						if (!created) {
-							outcome.failed += 1;
-							return;
-						}
+		const doctorSummary = [
+			readString(v, "doctorSummary") ?? "",
+			`Перенесено из «${input.sourceName}»${
+				dateRaw ? `, дата приёма ${dateOnlyPart(dateRaw)}` : ""
+			}.`,
+		]
+			.filter(Boolean)
+			.join("\n");
 
-						if (linkKey) {
-							await sp
-								.insert(migrationEntityLinks)
-								.values({
-									organizationId: input.organizationId,
-									entityKind: "visit",
-									sourceSystem: input.sourceSystem,
-									sourceEntityId: linkKey,
-									naturalKey: row.naturalKey,
-									targetEntityId: created.id,
-									createdByRunId: input.runId,
-									lastSyncedHash: row.rawHash,
-									lastSyncedAt: new Date(),
-									lastUpdatedByRunId: input.runId,
-								})
-								.onConflictDoNothing();
-							visitLinks.set(linkKey, created.id);
-						}
+		prepared.push({
+			row,
+			sourceEntityId: linkKeyOf(row),
+			patientId: patientMatch.id,
+			patientName:
+				readString(v, "patientFullName") ?? patientRef ?? "Пациент",
+			appointmentId,
+			doctorId: doctorMatch?.id ?? null,
+			complaint: readString(v, "complaint"),
+			anamnesis: readString(v, "anamnesis"),
+			objectiveStatus: readString(v, "objectiveStatus"),
+			diagnosis: readString(v, "diagnosis"),
+			icd10Code: readString(v, "icd10Code"),
+			toothCode: readString(v, "toothCode"),
+			treatmentPlanText: readString(v, "treatmentPlan"),
+			doctorSummary,
+			signedAt,
+		});
+	}
 
-						await sp
+	if (unlinkedQuarantineIds.length > 0 && !input.dryRun) {
+		await withTenantCtx(input.organizationId, async (tx) => {
+			await markStagingBatchStatus(tx, unlinkedQuarantineIds, "quarantined");
+		});
+	}
+
+	let processed = 0;
+	for (const batch of chunkRows(prepared)) {
+		const byStaging = new Map(batch.map((item) => [item.row.stagingId, item]));
+		const deltaPlan = await evaluateThreeWayDeltaPlan({
+			organizationId: input.organizationId,
+			sourceSystem: input.sourceSystem,
+			entityKind: "visit",
+			targetTable: "visits",
+			items: batch.map((p) => ({
+				row: p.row,
+				sourceEntityId: p.sourceEntityId,
+			})),
+		});
+
+		if (deltaPlan.skipped.length > 0) {
+			outcome.duplicates += deltaPlan.skipped.length;
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					for (const skip of deltaPlan.skipped) {
+						await tx
 							.update(migrationStagingRecords)
 							.set({
-								status: "loaded",
-								targetEntityId: created.id,
+								status: "duplicate",
+								targetEntityId: skip.targetEntityId,
 								updatedAt: new Date(),
 							})
-							.where(eq(migrationStagingRecords.id, row.stagingId));
-						outcome.created += 1;
-					});
-				}
-			});
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			// Сюда попадают только отказы уровня транзакции: обрыв соединения,
-			// исчерпание пула. Отказ строки перехвачен её точкой сохранения.
-			const unresolved = batch.filter(
-				(row) => !outcome.issuesByStagingId.has(row.stagingId),
-			);
-			outcome.failed += unresolved.length;
-			for (const row of unresolved) {
-				outcome.issuesByStagingId.set(row.stagingId, {
-					reason: "target_write_failed",
-					blocking: true,
-					fieldPath: null,
-					message: `Транзакция партии прервана: ${message.slice(0, 300)}`,
-					suggestedFix:
-						"Проверьте доступность базы и повторите загрузку — уже перенесённые строки не продублируются.",
+							.where(eq(migrationStagingRecords.id, skip.row.stagingId));
+					}
 				});
 			}
 		}
+
+		if (deltaPlan.conflicts.length > 0) {
+			for (const c of deltaPlan.conflicts) {
+				recordRowIssue(outcome, c.row, {
+					reason: "duplicate_conflict",
+					blocking: true,
+					fieldPath: "delta_conflict",
+					message: `[delta_conflict] Приём изменён и в источнике, и в DENTE.`,
+					suggestedFix: "Разрешите дельта-конфликт вручную.",
+				});
+			}
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					await recordDeltaConflicts(tx, {
+						runId: input.runId,
+						organizationId: input.organizationId,
+						entityKind: "visit",
+						conflicts: deltaPlan.conflicts,
+					});
+				});
+			}
+		}
+
+		if (input.dryRun) {
+			outcome.created += deltaPlan.inserts.length;
+			outcome.updated += deltaPlan.updates.length;
+			processed += batch.length;
+			await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
+			continue;
+		}
+
+		const buildDiaryInsert = (
+			visitId: string,
+			item: PreparedVisit,
+		): typeof visitDiaries.$inferInsert => ({
+			organizationId: input.organizationId,
+			visitId,
+			patientId: item.patientId,
+			doctorId: item.doctorId,
+			authorId: item.doctorId,
+			complaint: item.complaint,
+			anamnesis: item.anamnesis,
+			statusLocalis: item.objectiveStatus,
+			diagnosisIcd10: item.icd10Code,
+			diagnosisTooth: item.toothCode,
+			treatmentDescription: item.treatmentPlanText,
+			content: [
+				item.complaint ? `Жалобы: ${item.complaint}` : "",
+				item.anamnesis ? `Анамнез: ${item.anamnesis}` : "",
+				item.objectiveStatus ? `Объективно: ${item.objectiveStatus}` : "",
+				item.diagnosis ? `Диагноз: ${item.diagnosis}` : "",
+				item.treatmentPlanText ? `Лечение: ${item.treatmentPlanText}` : "",
+				item.doctorSummary,
+			]
+				.filter(Boolean)
+				.join("\n"),
+			isLocked: true,
+			lockedAt: item.signedAt ?? new Date(),
+		});
+
+		const insertSingleVisit = async (
+			sp: DbTransaction,
+			item: PreparedVisit,
+		): Promise<void> => {
+			const [created] = await sp
+				.insert(visits)
+				.values({
+					organizationId: input.organizationId,
+					patientId: item.patientId,
+					appointmentId: item.appointmentId,
+					status: "signed",
+					complaint: item.complaint,
+					anamnesis: item.anamnesis,
+					objectiveStatus: item.objectiveStatus,
+					diagnosis: item.diagnosis,
+					treatmentPlan: item.treatmentPlanText,
+					doctorSummary: item.doctorSummary,
+					signedAt: item.signedAt,
+				})
+				.returning({ id: visits.id });
+			if (!created) {
+				throw new Error("Не удалось создать визит.");
+			}
+
+			await sp.insert(visitDiaries).values(buildDiaryInsert(created.id, item));
+
+			if (item.icd10Code) {
+				const [patientRow] = await sp
+					.select({ fullName: patients.fullName })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, item.patientId),
+							eq(patients.organizationId, input.organizationId),
+						),
+					);
+				await sp.insert(egiszMultipleDiagnoses).values({
+					organizationId: input.organizationId,
+					patientId: item.patientId,
+					patientName: patientRow?.fullName ?? item.patientName,
+					mainDiagnosisMkb: item.icd10Code,
+					mainDiagnosisName: item.diagnosis ?? item.icd10Code,
+					accompanyingDiagnosesMkb: "",
+				});
+			}
+
+			await upsertEntityLinksBatch(sp, [
+				{
+					organizationId: input.organizationId,
+					runId: input.runId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "visit",
+					sourceEntityId: item.sourceEntityId,
+					targetEntityId: created.id,
+					naturalKey: item.row.naturalKey,
+					lastSyncedHash: item.row.rawHash,
+				},
+			]);
+
+			await sp
+				.update(migrationStagingRecords)
+				.set({
+					status: "loaded",
+					targetEntityId: created.id,
+					updatedAt: new Date(),
+				})
+				.where(eq(migrationStagingRecords.id, item.row.stagingId));
+
+			resolver.registerVisit({
+				id: created.id,
+				appointmentId: item.appointmentId,
+				externalId: item.sourceEntityId,
+				naturalKey: item.row.naturalKey,
+			});
+			outcome.created += 1;
+		};
+
+		await withTenantCtx(input.organizationId, async (tx) => {
+			if (deltaPlan.inserts.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.inserts.map((i) => i.row),
+					outcome,
+					"приём",
+					async (sp, subRows) => {
+						const items: PreparedVisit[] = [];
+						for (const r of subRows) {
+							const prep = byStaging.get(r.stagingId);
+							if (prep) items.push(prep);
+						}
+						if (items.length === 0) return;
+
+						const inserted = await sp
+							.insert(visits)
+							.values(
+								items.map((item) => ({
+									organizationId: input.organizationId,
+									patientId: item.patientId,
+									appointmentId: item.appointmentId,
+									status: "signed" as const,
+									complaint: item.complaint,
+									anamnesis: item.anamnesis,
+									objectiveStatus: item.objectiveStatus,
+									diagnosis: item.diagnosis,
+									treatmentPlan: item.treatmentPlanText,
+									doctorSummary: item.doctorSummary,
+									signedAt: item.signedAt,
+								})),
+							)
+							.returning({ id: visits.id });
+
+						const diaryRows: Array<typeof visitDiaries.$inferInsert> = [];
+						const diagRows: Array<typeof egiszMultipleDiagnoses.$inferInsert> = [];
+						const linksToWrite: Parameters<typeof upsertEntityLinksBatch>[1] = [];
+
+						for (let idx = 0; idx < items.length; idx += 1) {
+							const item = items[idx];
+							const created = inserted[idx];
+							if (!item || !created) continue;
+							diaryRows.push(buildDiaryInsert(created.id, item));
+							if (item.icd10Code) {
+								diagRows.push({
+									organizationId: input.organizationId,
+									patientId: item.patientId,
+									patientName: item.patientName,
+									mainDiagnosisMkb: item.icd10Code,
+									mainDiagnosisName: item.diagnosis ?? item.icd10Code,
+									accompanyingDiagnosesMkb: "",
+								});
+							}
+							resolver.registerVisit({
+								id: created.id,
+								appointmentId: item.appointmentId,
+								externalId: item.sourceEntityId,
+								naturalKey: item.row.naturalKey,
+							});
+							linksToWrite.push({
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "visit",
+								sourceEntityId: item.sourceEntityId,
+								targetEntityId: created.id,
+								naturalKey: item.row.naturalKey,
+								lastSyncedHash: item.row.rawHash,
+							});
+							await sp
+								.update(migrationStagingRecords)
+								.set({
+									status: "loaded",
+									targetEntityId: created.id,
+									updatedAt: new Date(),
+								})
+								.where(eq(migrationStagingRecords.id, item.row.stagingId));
+						}
+
+						if (diaryRows.length > 0) {
+							await sp.insert(visitDiaries).values(diaryRows);
+						}
+						if (diagRows.length > 0) {
+							await sp.insert(egiszMultipleDiagnoses).values(diagRows);
+						}
+						await upsertEntityLinksBatch(sp, linksToWrite);
+						outcome.created += inserted.length;
+					},
+					async (sp, row) => {
+						const prep = byStaging.get(row.stagingId);
+						if (prep) await insertSingleVisit(sp, prep);
+					},
+				);
+			}
+
+			if (deltaPlan.updates.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.updates.map((u) => u.row),
+					outcome,
+					"обновление приёма",
+					async (sp) => {
+						for (const upd of deltaPlan.updates) {
+							const prep = byStaging.get(upd.row.stagingId);
+							if (!prep) continue;
+							await sp
+								.update(visits)
+								.set({
+									appointmentId: prep.appointmentId,
+									complaint: prep.complaint,
+									anamnesis: prep.anamnesis,
+									objectiveStatus: prep.objectiveStatus,
+									diagnosis: prep.diagnosis,
+									treatmentPlan: prep.treatmentPlanText,
+									doctorSummary: prep.doctorSummary,
+									signedAt: prep.signedAt,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(visits.id, upd.targetEntityId),
+										eq(visits.organizationId, input.organizationId),
+									),
+								);
+						}
+						await upsertEntityLinksBatch(
+							sp,
+							deltaPlan.updates.map((upd) => ({
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "visit",
+								sourceEntityId: upd.sourceEntityId,
+								targetEntityId: upd.targetEntityId,
+								naturalKey: upd.row.naturalKey,
+								lastSyncedHash: upd.row.rawHash,
+							})),
+						);
+						await markStagingLoadedPairs(
+							sp,
+							deltaPlan.updates.map((u) => ({
+								stagingId: u.row.stagingId,
+								targetEntityId: u.targetEntityId,
+							})),
+							"updated",
+						);
+						outcome.updated += deltaPlan.updates.length;
+					},
+					async (sp, row) => {
+						const upd = deltaPlan.updates.find(
+							(u) => u.row.stagingId === row.stagingId,
+						);
+						const prep = byStaging.get(row.stagingId);
+						if (!upd || !prep) return;
+						await sp
+							.update(visits)
+							.set({
+								complaint: prep.complaint,
+								anamnesis: prep.anamnesis,
+								objectiveStatus: prep.objectiveStatus,
+								diagnosis: prep.diagnosis,
+								treatmentPlan: prep.treatmentPlanText,
+								doctorSummary: prep.doctorSummary,
+								updatedAt: new Date(),
+							})
+							.where(
+								and(
+									eq(visits.id, upd.targetEntityId),
+									eq(visits.organizationId, input.organizationId),
+								),
+							);
+						await markStagingLoadedPairs(
+							sp,
+							[{ stagingId: row.stagingId, targetEntityId: upd.targetEntityId }],
+							"updated",
+						);
+						outcome.updated += 1;
+					},
+				);
+			}
+		});
+
+		processed += batch.length;
+		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}
 
 	return outcome;

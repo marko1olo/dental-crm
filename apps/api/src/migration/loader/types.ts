@@ -3,6 +3,7 @@
  * Layer 0: Types & DTO contracts.
  */
 
+import type { MigrationBundleEntityKind } from "@dental/shared";
 import type { db } from "../../db/client.js";
 import type { RowIssue, TransformedRow } from "../rowTransform.js";
 
@@ -78,4 +79,23 @@ export interface PendingStageItem {
 	transformed: TransformedRow;
 	naturalKey: string | null;
 	isDuplicate: boolean;
+}
+
+export interface LoadEntityInput {
+	runId: string;
+	organizationId: string;
+	sourceSystem: string;
+	rows: StagedRow[];
+	dryRun: boolean;
+	timeZone: MigrationTimeZone;
+	negativeAmountSemantics?:
+		| "refund"
+		| "debt"
+		| "advance_writeoff"
+		| "error_blocking"
+		| undefined;
+	sourceName?: string | undefined;
+	syncMode?: "full" | "delta" | undefined;
+	bundleEntityKind?: MigrationBundleEntityKind | undefined;
+	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
 }

@@ -50,11 +50,16 @@ export interface PreparedTable {
  * Платежи и приёмы ссылаются на пациента, поэтому пациент удаляется последним.
  */
 export const ROLLBACK_ORDER: MigrationEntityKind[] = [
+	"document",
 	"payment",
+	"treatment_plan",
+	"tooth_state",
 	"visit",
 	"appointment",
-	"tooth_state",
 	"patient",
+	"service",
+	"doctor",
+	"unknown",
 ];
 
 export interface RollbackOutcome {

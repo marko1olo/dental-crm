@@ -1,30 +1,89 @@
 /**
- * Загрузка платежей и фиксация кассовых операций переноса.
- * Layer 2: Payments Entity Loader.
+ * Топологический загрузчик [100] Платежей, возвратов (`status = "refunded"` через `buildCanonicalRefundPaymentAmounts`),
+ * начальных авансов (`advance_deposit_taggings`) и начальных долгов (`patient_invoices` unpaid).
+ * Строго `*Kopecks BIGINT` (0 `*_rub`), `clientMutationId = "mig:<runId>:<sourceKey>:<rowId>"`.
+ * Layer 2: Payments & Opening Balances Entity Loader (`<= 250` batch + `sp` savepoints).
  */
 
-import { rublesToKopecks } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import {
+	buildCanonicalRefundPaymentAmounts,
+	type MigrationSyncMode,
+} from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import { withTenantCtx } from "../../db/rls.js";
 import {
+	advanceDepositTaggings,
 	auditEvents,
-	migrationEntityLinks,
 	migrationStagingRecords,
+	patientInvoices,
 	payments,
 } from "../../db/schema.js";
+import {
+	evaluateThreeWayDeltaPlan,
+	recordDeltaConflicts,
+} from "../deltaCutover.js";
 import { storedDateTimeToUtc } from "../valueNormalize.js";
-import { loadEntityLinks, loadRowInSavepoint } from "./batchPipeline.js";
-import { LOAD_BATCH_SIZE, PAYMENT_DEFAULT_MINUTES } from "./constants.js";
+import {
+	commitHeartbeatOutsideTx,
+	executeOptimisticBatch,
+	markStagingBatchStatus,
+	markStagingLoadedPairs,
+	prefixedLinkKey,
+	upsertEntityLinksBatch,
+} from "./batchPipeline.js";
+import { PAYMENT_DEFAULT_MINUTES } from "./constants.js";
+import { MigrationLinkResolver } from "./linkResolver.js";
 import { migrationTimeZone, transferredMoment } from "./timezonePolicy.js";
-import type { LoadOutcome, StagedRow } from "./types.js";
+import type { DbTransaction, LoadOutcome, StagedRow } from "./types.js";
+import {
+	chunkRows,
+	parseKopecksField,
+	readNumber,
+	readString,
+	recordRowIssue,
+} from "./valueAccessors.js";
 
-/**
- * Загружает платежи.
- *
- * Деньги требуют отдельной осторожности: платёж, привязанный не к тому пациенту,
- * искажает и его баланс, и отчётность клиники. Поэтому ссылка на пациента здесь
- * обязательна без исключений, а сумма проходит проверку на этапе разбора строки.
- */
+type PaymentMethod = NonNullable<typeof payments.$inferInsert.method>;
+
+const VALID_METHODS = new Set<PaymentMethod>([
+	"cash",
+	"card",
+	"bank_transfer",
+	"online",
+	"insurance",
+	"family_wallet",
+	"split",
+	"certificate",
+	"other",
+]);
+
+function normalizePaymentMethod(raw: string | null): PaymentMethod {
+	if (!raw) return "cash";
+	const lower = raw.trim().toLowerCase();
+	if (VALID_METHODS.has(lower as PaymentMethod)) {
+		return lower as PaymentMethod;
+	}
+	if (/налич|cash/.test(lower)) return "cash";
+	if (/карт|эквайр|card|pos/.test(lower)) return "card";
+	if (/безнал|расчетн|р\/с|банк|перевод|сбп|bank|sbp/.test(lower)) {
+		return "bank_transfer";
+	}
+	if (/онлайн|сайт|online/.test(lower)) return "online";
+	if (/страх|дмс|insur/.test(lower)) return "insurance";
+	if (/сем|кошел|family/.test(lower)) return "family_wallet";
+	if (/сертиф|cert/.test(lower)) return "certificate";
+	if (/сплит|смеш|split/.test(lower)) return "split";
+	return "other";
+}
+
+function linkKeyOf(row: StagedRow): string {
+	const ext = readString(row.transformed.values, "externalId");
+	if (ext) return `id:${ext}`;
+	if (row.naturalKey?.trim()) return row.naturalKey.trim();
+	return `row:${row.sourceTable}:${row.sourceRowNumber}`;
+}
+
+/** [100] Загрузчик платежей, возвратов и начальных сальдо (авансы/долги). */
 export async function loadPayments(input: {
 	runId: string;
 	organizationId: string;
@@ -32,6 +91,9 @@ export async function loadPayments(input: {
 	sourceName: string;
 	rows: StagedRow[];
 	dryRun: boolean;
+	syncMode?: MigrationSyncMode | undefined;
+	resolver?: MigrationLinkResolver | undefined;
+	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
 }): Promise<LoadOutcome> {
 	const outcome: LoadOutcome = {
 		created: 0,
@@ -41,219 +103,596 @@ export async function loadPayments(input: {
 		issuesByStagingId: new Map(),
 	};
 
-	const patientLinks = await loadEntityLinks(
-		input.organizationId,
-		input.sourceSystem,
-		"patient",
-	);
-	const paymentLinks = await loadEntityLinks(
-		input.organizationId,
-		input.sourceSystem,
-		"payment",
-	);
+	const resolver =
+		input.resolver ??
+		(await MigrationLinkResolver.create(input.organizationId, input.sourceSystem));
 	const { readingZone: timeZone } = await migrationTimeZone(
 		input.organizationId,
 		"платёж",
 	);
+
 	const loadable = input.rows.filter(
 		(row) => !row.issues.some((issue) => issue.blocking),
 	);
 
-	for (let offset = 0; offset < loadable.length; offset += LOAD_BATCH_SIZE) {
-		const batch = loadable.slice(offset, offset + LOAD_BATCH_SIZE);
-		try {
-			/**
-			 * БЫЛО `db.transaction(...)`. Транзакция открывалась БЕЗ тенант-контекста,
-			 * поэтому из фонового воркера (вне обработчика маршрута) все запросы внутри
-			 * неё попадали под RLS без `app.current_tenant`: чтения отдавали 0 строк
-			 * молча, а INSERT падал с 42501. СТАЛО: withTenantCtx открывает ту же
-			 * транзакцию, но с установленным арендатором. Границы транзакции не
-			 * изменились — она по-прежнему на ОДНУ ПАРТИЮ, а не на весь прогон.
-			 */
-			await withTenantCtx(input.organizationId, async (tx) => {
-				for (const row of batch) {
-					// Каждая строка в своей точке сохранения: отказ по одной не уносит партию.
-					await loadRowInSavepoint(tx, row, outcome, "платёж", async (sp) => {
-						const values = row.transformed.values;
-						const patientRef = values.patientRef as string | undefined;
-						const patientId = patientRef
-							? patientLinks.get(`id:${patientRef}`)
-							: undefined;
-						const amountRub = values.amountRub as number | undefined;
+	type OperationKind = "payment" | "refund" | "opening_advance" | "opening_debt";
 
-						if (!patientId) {
-							outcome.issuesByStagingId.set(row.stagingId, {
-								reason: "broken_reference",
-								blocking: true,
-								fieldPath: "patientRef",
-								message: patientRef
-									? `Платёж ссылается на пациента «${patientRef}», которого нет среди перенесённых. Деньги нельзя записать на неизвестного плательщика.`
-									: "В строке платежа нет ссылки на пациента.",
-								suggestedFix:
-									"Перенесите таблицу пациентов, затем повторите загрузку платежей.",
-							});
-							if (!input.dryRun) {
-								await sp
-									.update(migrationStagingRecords)
-									.set({ status: "quarantined", updatedAt: new Date() })
-									.where(eq(migrationStagingRecords.id, row.stagingId));
-							}
-							return;
-						}
+	interface PreparedPayment {
+		row: StagedRow;
+		sourceEntityId: string;
+		patientId: string;
+		patientName: string;
+		visitId: string | null;
+		invoiceId: string | null;
+		kind: OperationKind;
+		absKopecks: number;
+		method: PaymentMethod;
+		paidAt: Date;
+		clientMutationId: string;
+		note: string;
+	}
 
-						if (typeof amountRub !== "number") {
-							outcome.failed += 1;
-							return;
-						}
+	const prepared: PreparedPayment[] = [];
+	const invalidIds: string[] = [];
 
-						const externalId = values.externalId as string | undefined;
-						const linkKey = externalId ? `id:${externalId}` : row.naturalKey;
-						const existingId = linkKey ? paymentLinks.get(linkKey) : undefined;
-						if (existingId) {
-							outcome.duplicates += 1;
-							if (!input.dryRun) {
-								await sp
-									.update(migrationStagingRecords)
-									.set({
-										status: "duplicate",
-										targetEntityId: existingId,
-										updatedAt: new Date(),
-									})
-									.where(eq(migrationStagingRecords.id, row.stagingId));
-							}
-							return;
-						}
+	for (const row of loadable) {
+		const v = row.transformed.values;
+		const patientRef = readString(v, "patientRef");
+		const patientMatch = resolver.resolvePatient({
+			ref: patientRef,
+			phone: readString(v, "patientPhone"),
+			fullName: readString(v, "patientFullName"),
+			birthDate: readString(v, "patientBirthDate"),
+		});
+		if (!patientMatch) {
+			recordRowIssue(outcome, row, {
+				reason: "broken_reference",
+				blocking: true,
+				fieldPath: "patientRef",
+				message: patientRef
+					? `Платёж ссылается на пациента «${patientRef}», которого нет среди перенесённых. Деньги нельзя записать на неизвестного плательщика.`
+					: "В строке платежа нет ссылки на пациента.",
+				suggestedFix:
+					"Перенесите таблицу пациентов, затем повторите загрузку платежей.",
+			});
+			invalidIds.push(row.stagingId);
+			continue;
+		}
 
-						if (input.dryRun) {
-							outcome.created += 1;
-							return;
-						}
+		const signedKop =
+			readNumber(v, "signedAmountKopecks") ??
+			parseKopecksField(v, "amountKopecks", "amountRub");
+		if (signedKop === null) {
+			recordRowIssue(outcome, row, {
+				reason: "unparsable_value",
+				blocking: true,
+				fieldPath: "amountKopecks",
+				message: `Строка ${row.sourceRowNumber}: некорректная или пустая сумма платежа.`,
+				suggestedFix: "Укажите числовую сумму платежа.",
+			});
+			invalidIds.push(row.stagingId);
+			continue;
+		}
 
-						const paidAtRaw = values.paidAt as string | undefined;
-						// Время платежа из источника сохраняется; без времени — полдень
-						// местного времени, чтобы платёж не уехал в предыдущие сутки.
-						const paidAt = paidAtRaw
-							? storedDateTimeToUtc(
-									paidAtRaw,
-									timeZone,
-									PAYMENT_DEFAULT_MINUTES,
-								)
-							: null;
+		const absKopecks = Math.round(Math.abs(signedKop));
+		const rawKind = readString(v, "paymentKind");
+		const rawStatus = readString(v, "status");
+		const isOpeningAdvance =
+			rawKind === "opening_advance" || rawKind === "advance_writeoff";
+		const isOpeningDebt = rawKind === "opening_debt" || rawKind === "debt";
+		const isRefund =
+			!isOpeningAdvance &&
+			!isOpeningDebt &&
+			(signedKop < 0 || rawKind === "refund" || rawStatus === "refunded");
 
-						/*
-						 * ПЛАТЁЖ БЕЗ ДАТЫ УХОДИТ В КАРАНТИН, А НЕ В ДЕНЬ ИМПОРТА.
-						 *
-						 * Ниже стояло `paidAt: paidAt ?? new Date()`: платёж, у которого в
-						 * источнике даты не было или она не разобралась, садился в ДЕНЬ
-						 * ИМПОРТА. Касса того дня раздувалась на всю перенесённую историю,
-						 * выручка в отчёте руководителю за день переноса становилась
-						 * фантастической, а разделить перенесённое и настоящее было нельзя:
-						 * в базе лежала обычная метка времени.
-						 *
-						 * Записать «неизвестно» тут нельзя: `payments.paid_at` в базе
-						 * `NOT NULL DEFAULT now()` (проверено по `information_schema`), а
-						 * умолчание — то же «сейчас». Значит выбор между выдумкой и отказом, и
-						 * отказ верен: деньги без даты — это не деньги, а вопрос к оператору.
-						 *
-						 * Механизм отказа не изобретается: бросок внутри `loadRowInSavepoint`
-						 * откатывает точку сохранения, ставит строке статус `quarantined` и
-						 * вносит причину в сверку переноса. Оператор увидит число строк и
-						 * причину, а не молча заведённые деньги. Остальные строки партии
-						 * загружаются — это тоже поведение существующего механизма.
-						 */
-						const paidMoment = transferredMoment(paidAt);
-						if (!paidMoment.known) {
-							throw new Error(
-								"у платежа нет даты оплаты, а без неё платёж попал бы в кассу ДНЯ ПЕРЕНОСА и раздул бы " +
-									"выручку этого дня. Укажите дату платежа в источнике и повторите перенос этой строки.",
-							);
-						}
+		const kind: OperationKind = isOpeningDebt
+			? "opening_debt"
+			: isOpeningAdvance
+				? "opening_advance"
+				: isRefund
+					? "refund"
+					: "payment";
 
-						const amountKopecks = rublesToKopecks(amountRub);
-						const [created] = await sp
-							.insert(payments)
-							.values({
-								organizationId: input.organizationId,
-								patientId,
-								amountKopecks,
-								method:
-									(values.method as typeof payments.$inferInsert.method) ??
-									"card",
-								status: "paid",
-								paidAt: paidMoment.at,
-								note: [
-									(values.note as string | undefined) ?? "",
-									`Перенос из «${input.sourceName}»`,
-								]
-									.filter(Boolean)
-									.join("\n"),
-							})
-							.returning({ id: payments.id });
+		const paidAtRaw = readString(v, "paidAt");
+		const parsedPaidAt = paidAtRaw
+			? storedDateTimeToUtc(paidAtRaw, timeZone, PAYMENT_DEFAULT_MINUTES)
+			: null;
+		const paidMoment = transferredMoment(parsedPaidAt);
+		if (!paidMoment.known) {
+			recordRowIssue(outcome, row, {
+				reason: "unparsable_value",
+				blocking: true,
+				fieldPath: "paidAt",
+				message:
+					"В строке платежа нет даты оплаты либо она не распознана. Подставлять дату импорта нельзя: платёж уехал бы в неверный кассовый отчёт.",
+				suggestedFix:
+					"Заполните дату платежа в источнике или сопоставьте правильную колонку.",
+			});
+			invalidIds.push(row.stagingId);
+			continue;
+		}
 
-						if (!created) {
-							outcome.failed += 1;
-							return;
-						}
+		const sourceEntityId = linkKeyOf(row);
+		const visitId = resolver.resolveVisitId({
+			ref: readString(v, "visitRef"),
+		});
+		const invoiceId = resolver.resolveInvoiceId({
+			ref: readString(v, "invoiceRef"),
+			patientId: patientMatch.id,
+			visitId,
+		});
+		const clientMutationId = `mig:${input.runId}:${input.sourceSystem}:${row.sourceTable}:${row.sourceRowNumber}:${sourceEntityId}`;
+		const rawNote = readString(v, "note");
+		const baseNote =
+			kind === "opening_advance"
+				? `Начальный аванс при миграции из «${input.sourceName}».`
+				: kind === "opening_debt"
+					? `Начальный долг при миграции из «${input.sourceName}».`
+					: kind === "refund"
+						? `Возврат перенесён из «${input.sourceName}».`
+						: `Перенесено из «${input.sourceName}».`;
 
-						if (linkKey) {
-							await sp
-								.insert(migrationEntityLinks)
-								.values({
-									organizationId: input.organizationId,
-									entityKind: "payment",
-									sourceSystem: input.sourceSystem,
-									sourceEntityId: linkKey,
-									naturalKey: row.naturalKey,
-									targetEntityId: created.id,
-									createdByRunId: input.runId,
-									lastSyncedHash: row.rawHash,
-									lastSyncedAt: new Date(),
-									lastUpdatedByRunId: input.runId,
-								})
-								.onConflictDoNothing();
-							paymentLinks.set(linkKey, created.id);
-						}
+		prepared.push({
+			row,
+			sourceEntityId,
+			patientId: patientMatch.id,
+			patientName:
+				readString(v, "patientFullName") ?? patientRef ?? "Пациент",
+			visitId,
+			invoiceId,
+			kind,
+			absKopecks,
+			method: normalizePaymentMethod(readString(v, "method")),
+			paidAt: paidMoment.at,
+			clientMutationId,
+			note: rawNote ? `${rawNote} | ${baseNote}` : baseNote,
+		});
+	}
 
-						await sp
+	if (invalidIds.length > 0 && !input.dryRun) {
+		await withTenantCtx(input.organizationId, async (tx) => {
+			await markStagingBatchStatus(tx, invalidIds, "quarantined");
+		});
+	}
+
+	let processed = 0;
+	for (const batch of chunkRows(prepared)) {
+		const byStaging = new Map(batch.map((item) => [item.row.stagingId, item]));
+		const paymentOrAdvanceItems = batch.filter(
+			(item) => item.kind !== "opening_debt",
+		);
+		const debtItems = batch.filter((item) => item.kind === "opening_debt");
+
+		const deltaPlan = await evaluateThreeWayDeltaPlan({
+			organizationId: input.organizationId,
+			sourceSystem: input.sourceSystem,
+			entityKind: "payment",
+			targetTable: "payments",
+			items: paymentOrAdvanceItems.map((p) => ({
+				row: p.row,
+				sourceEntityId: p.sourceEntityId,
+			})),
+		});
+
+		const debtDeltaPlan = await evaluateThreeWayDeltaPlan({
+			organizationId: input.organizationId,
+			sourceSystem: input.sourceSystem,
+			entityKind: "unknown",
+			targetTable: "patient_invoices",
+			items: debtItems.map((p) => ({
+				row: p.row,
+				sourceEntityId: prefixedLinkKey("invoice", `debt:${p.sourceEntityId}`),
+			})),
+		});
+
+		const allSkipped = [...deltaPlan.skipped, ...debtDeltaPlan.skipped];
+		if (allSkipped.length > 0) {
+			outcome.duplicates += allSkipped.length;
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					for (const skip of allSkipped) {
+						await tx
 							.update(migrationStagingRecords)
 							.set({
-								status: "loaded",
-								targetEntityId: created.id,
+								status: "duplicate",
+								targetEntityId: skip.targetEntityId,
 								updatedAt: new Date(),
 							})
-							.where(eq(migrationStagingRecords.id, row.stagingId));
-
-						await sp.insert(auditEvents).values({
-							organizationId: input.organizationId,
-							entityType: "payment",
-							entityId: created.id,
-							action: "payment_migrated",
-							reason: `Перенос из «${input.sourceName}», строка ${row.sourceRowNumber}, сумма ${amountRub} руб.`,
-						});
-
-						outcome.created += 1;
-					});
-				}
-			});
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			// Сюда попадают только отказы уровня транзакции: обрыв соединения,
-			// исчерпание пула. Отказ строки перехвачен её точкой сохранения.
-			const unresolved = batch.filter(
-				(row) => !outcome.issuesByStagingId.has(row.stagingId),
-			);
-			outcome.failed += unresolved.length;
-			for (const row of unresolved) {
-				outcome.issuesByStagingId.set(row.stagingId, {
-					reason: "target_write_failed",
-					blocking: true,
-					fieldPath: null,
-					message: `Транзакция партии прервана: ${message.slice(0, 300)}`,
-					suggestedFix:
-						"Проверьте доступность базы и повторите загрузку — уже перенесённые строки не продублируются.",
+							.where(eq(migrationStagingRecords.id, skip.row.stagingId));
+					}
 				});
 			}
 		}
+
+		const allConflicts = [...deltaPlan.conflicts, ...debtDeltaPlan.conflicts];
+		if (allConflicts.length > 0) {
+			for (const c of allConflicts) {
+				recordRowIssue(outcome, c.row, {
+					reason: "duplicate_conflict",
+					blocking: true,
+					fieldPath: "delta_conflict",
+					message: `[delta_conflict] Финансовая операция изменена и в источнике, и в DENTE.`,
+					suggestedFix: "Разрешите дельта-конфликт вручную.",
+				});
+			}
+			if (!input.dryRun) {
+				await withTenantCtx(input.organizationId, async (tx) => {
+					await recordDeltaConflicts(tx, {
+						runId: input.runId,
+						organizationId: input.organizationId,
+						entityKind: "payment",
+						conflicts: allConflicts,
+					});
+				});
+			}
+		}
+
+		if (input.dryRun) {
+			outcome.created +=
+				deltaPlan.inserts.length + debtDeltaPlan.inserts.length;
+			outcome.updated +=
+				deltaPlan.updates.length + debtDeltaPlan.updates.length;
+			processed += batch.length;
+			await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
+			continue;
+		}
+
+		const buildPaymentInsert = (
+			item: PreparedPayment,
+		): typeof payments.$inferInsert => {
+			if (item.kind === "refund") {
+				const refundAmounts = buildCanonicalRefundPaymentAmounts(
+					item.absKopecks,
+				);
+				return {
+					organizationId: input.organizationId,
+					patientId: item.patientId,
+					visitId: item.visitId,
+					invoiceId: item.invoiceId,
+					clientMutationId: item.clientMutationId,
+					amountKopecks: Number(refundAmounts.amountKopecks),
+					method: item.method,
+					status: refundAmounts.status,
+					paidAt: item.paidAt,
+					fiscalReceipt: {
+						operationType: "income_return",
+					},
+					note: item.note,
+				};
+			}
+			return {
+				organizationId: input.organizationId,
+				patientId: item.patientId,
+				visitId: item.visitId,
+				invoiceId: item.invoiceId,
+				clientMutationId: item.clientMutationId,
+				amountKopecks: item.absKopecks,
+				method: item.method,
+				status: "paid",
+				paidAt: item.paidAt,
+				fiscalReceipt:
+					item.kind === "opening_advance"
+						? { operationType: "income" }
+						: null,
+				note: item.note,
+			};
+		};
+
+		const insertSinglePayment = async (
+			sp: DbTransaction,
+			item: PreparedPayment,
+		): Promise<void> => {
+			if (item.kind === "opening_debt") {
+				const [inv] = await sp
+					.insert(patientInvoices)
+					.values({
+						organizationId: input.organizationId,
+						patientId: item.patientId,
+						visitId: item.visitId,
+						totalPriceKopecks: item.absKopecks,
+						status: "unpaid",
+						issuedAt: item.paidAt,
+					})
+					.returning({ id: patientInvoices.id });
+				if (!inv) {
+					throw new Error("Не удалось зафиксировать начальный долг пациента.");
+				}
+				await upsertEntityLinksBatch(sp, [
+					{
+						organizationId: input.organizationId,
+						runId: input.runId,
+						sourceSystem: input.sourceSystem,
+						entityKind: "unknown",
+						sourceEntityId: prefixedLinkKey(
+							"invoice",
+							`debt:${item.sourceEntityId}`,
+						),
+						targetEntityId: inv.id,
+						naturalKey: item.row.naturalKey
+							? prefixedLinkKey("invoice", `debt:${item.row.naturalKey}`)
+							: null,
+						lastSyncedHash: item.row.rawHash,
+					},
+				]);
+				await sp
+					.update(migrationStagingRecords)
+					.set({
+						status: "loaded",
+						targetEntityId: inv.id,
+						updatedAt: new Date(),
+					})
+					.where(eq(migrationStagingRecords.id, item.row.stagingId));
+				outcome.created += 1;
+				return;
+			}
+
+			const existingId = resolver.resolvePaymentId({
+				ref: item.sourceEntityId,
+				clientMutationId: item.clientMutationId,
+			});
+			if (existingId) {
+				await sp
+					.update(migrationStagingRecords)
+					.set({
+						status: "duplicate",
+						targetEntityId: existingId,
+						updatedAt: new Date(),
+					})
+					.where(eq(migrationStagingRecords.id, item.row.stagingId));
+				outcome.duplicates += 1;
+				return;
+			}
+
+			const [created] = await sp
+				.insert(payments)
+				.values(buildPaymentInsert(item))
+				.returning({ id: payments.id });
+			if (!created) {
+				throw new Error("Не удалось провести платёж.");
+			}
+
+			if (item.kind === "opening_advance" && item.absKopecks > 0) {
+				await sp.insert(advanceDepositTaggings).values({
+					organizationId: input.organizationId,
+					patientId: item.patientId,
+					patientName: item.patientName,
+					depositAmountKopecks: item.absKopecks,
+					taggedTargetType: "general",
+					taggedTargetName: `Начальный аванс (${input.sourceName})`,
+					allocationStatus: "unallocated",
+				});
+			}
+
+			resolver.registerPayment({
+				id: created.id,
+				externalId: item.sourceEntityId,
+				clientMutationId: item.clientMutationId,
+			});
+
+			await upsertEntityLinksBatch(sp, [
+				{
+					organizationId: input.organizationId,
+					runId: input.runId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "payment",
+					sourceEntityId: item.sourceEntityId,
+					targetEntityId: created.id,
+					naturalKey: item.row.naturalKey,
+					lastSyncedHash: item.row.rawHash,
+				},
+			]);
+
+			await sp
+				.update(migrationStagingRecords)
+				.set({
+					status: "loaded",
+					targetEntityId: created.id,
+					updatedAt: new Date(),
+				})
+				.where(eq(migrationStagingRecords.id, item.row.stagingId));
+
+			await sp.insert(auditEvents).values({
+				organizationId: input.organizationId,
+				entityType: "payment",
+				entityId: created.id,
+				action: "payment_migrated",
+				reason: `${item.kind} из «${input.sourceName}», строка ${item.row.sourceRowNumber}.`,
+			});
+
+			outcome.created += 1;
+		};
+
+		await withTenantCtx(input.organizationId, async (tx) => {
+			if (deltaPlan.inserts.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.inserts.map((i) => i.row),
+					outcome,
+					"платёж",
+					async (sp, subRows) => {
+						const items: PreparedPayment[] = [];
+						for (const r of subRows) {
+							const p = byStaging.get(r.stagingId);
+							if (p) items.push(p);
+						}
+						if (items.length === 0) return;
+
+						const inserted = await sp
+							.insert(payments)
+							.values(items.map(buildPaymentInsert))
+							.returning({ id: payments.id });
+
+						const advanceRows: Array<
+							typeof advanceDepositTaggings.$inferInsert
+						> = [];
+						const linksToWrite: Parameters<typeof upsertEntityLinksBatch>[1] = [];
+						const auditRows: Array<typeof auditEvents.$inferInsert> = [];
+
+						for (let idx = 0; idx < items.length; idx += 1) {
+							const item = items[idx];
+							const created = inserted[idx];
+							if (!item || !created) continue;
+							if (item.kind === "opening_advance" && item.absKopecks > 0) {
+								advanceRows.push({
+									organizationId: input.organizationId,
+									patientId: item.patientId,
+									patientName: item.patientName,
+									depositAmountKopecks: item.absKopecks,
+									taggedTargetType: "general",
+									taggedTargetName: `Начальный аванс (${input.sourceName})`,
+									allocationStatus: "unallocated",
+								});
+							}
+							resolver.registerPayment({
+								id: created.id,
+								externalId: item.sourceEntityId,
+								clientMutationId: item.clientMutationId,
+							});
+							linksToWrite.push({
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "payment",
+								sourceEntityId: item.sourceEntityId,
+								targetEntityId: created.id,
+								naturalKey: item.row.naturalKey,
+								lastSyncedHash: item.row.rawHash,
+							});
+							auditRows.push({
+								organizationId: input.organizationId,
+								entityType: "payment",
+								entityId: created.id,
+								action: "payment_migrated",
+								reason: `${item.kind} из «${input.sourceName}», строка ${item.row.sourceRowNumber}.`,
+							});
+							await sp
+								.update(migrationStagingRecords)
+								.set({
+									status: "loaded",
+									targetEntityId: created.id,
+									updatedAt: new Date(),
+								})
+								.where(eq(migrationStagingRecords.id, item.row.stagingId));
+						}
+
+						if (advanceRows.length > 0) {
+							await sp.insert(advanceDepositTaggings).values(advanceRows);
+						}
+						await upsertEntityLinksBatch(sp, linksToWrite);
+						await sp.insert(auditEvents).values(auditRows);
+						outcome.created += inserted.length;
+					},
+					async (sp, row) => {
+						const p = byStaging.get(row.stagingId);
+						if (p) await insertSinglePayment(sp, p);
+					},
+				);
+			}
+
+			if (debtDeltaPlan.inserts.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					debtDeltaPlan.inserts.map((i) => i.row),
+					outcome,
+					"начальный долг",
+					async (sp, subRows) => {
+						for (const r of subRows) {
+							const p = byStaging.get(r.stagingId);
+							if (p) await insertSinglePayment(sp, p);
+						}
+					},
+					async (sp, row) => {
+						const p = byStaging.get(row.stagingId);
+						if (p) await insertSinglePayment(sp, p);
+					},
+				);
+			}
+
+			if (deltaPlan.updates.length > 0) {
+				await executeOptimisticBatch(
+					tx,
+					deltaPlan.updates.map((u) => u.row),
+					outcome,
+					"обновление платежа",
+					async (sp) => {
+						for (const upd of deltaPlan.updates) {
+							const p = byStaging.get(upd.row.stagingId);
+							if (!p) continue;
+							const nextValues = buildPaymentInsert(p);
+							await sp
+								.update(payments)
+								.set({
+									amountKopecks: nextValues.amountKopecks,
+									method: nextValues.method,
+									status: nextValues.status,
+									paidAt: nextValues.paidAt,
+									note: nextValues.note,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(payments.id, upd.targetEntityId),
+										eq(payments.organizationId, input.organizationId),
+									),
+								);
+						}
+						await upsertEntityLinksBatch(
+							sp,
+							deltaPlan.updates.map((upd) => ({
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "payment",
+								sourceEntityId: upd.sourceEntityId,
+								targetEntityId: upd.targetEntityId,
+								naturalKey: upd.row.naturalKey,
+								lastSyncedHash: upd.row.rawHash,
+							})),
+						);
+						await markStagingLoadedPairs(
+							sp,
+							deltaPlan.updates.map((u) => ({
+								stagingId: u.row.stagingId,
+								targetEntityId: u.targetEntityId,
+							})),
+							"updated",
+						);
+						outcome.updated += deltaPlan.updates.length;
+					},
+					async (sp, row) => {
+						const upd = deltaPlan.updates.find(
+							(u) => u.row.stagingId === row.stagingId,
+						);
+						const p = byStaging.get(row.stagingId);
+						if (!upd || !p) return;
+						const nextValues = buildPaymentInsert(p);
+						await sp
+							.update(payments)
+							.set({
+								amountKopecks: nextValues.amountKopecks,
+								status: nextValues.status,
+								note: nextValues.note,
+								updatedAt: new Date(),
+							})
+							.where(
+								and(
+									eq(payments.id, upd.targetEntityId),
+									eq(payments.organizationId, input.organizationId),
+								),
+							);
+						await markStagingLoadedPairs(
+							sp,
+							[{ stagingId: row.stagingId, targetEntityId: upd.targetEntityId }],
+							"updated",
+						);
+						outcome.updated += 1;
+					},
+				);
+			}
+		});
+
+		processed += batch.length;
+		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}
 
 	return outcome;

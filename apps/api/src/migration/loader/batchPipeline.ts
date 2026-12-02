@@ -1,16 +1,19 @@
 /**
- * Изоляция транзакций строк, перевод ошибок PostgreSQL и загрузка ссылок сущностей.
+ * Изоляция транзакций строк, перевод ошибок PostgreSQL, оптимистичные батчи и ссылки сущностей.
  * Layer 2: Batch Pipeline & Savepoint Runner.
  */
 
 import type { MigrationEntityKind } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { transactionStorage } from "../../db/client.js";
 import type { TenantDb } from "../../db/rls.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
 import {
 	migrationEntityLinks,
+	migrationQuarantineRecords,
 	migrationStagingRecords,
 } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type {
 	DbTransaction,
 	LoadOutcome,
@@ -18,29 +21,37 @@ import type {
 	StagedRow,
 } from "./types.js";
 
+const logger = createApiLogger("migrationBatchPipeline");
+
+function readStringProperty(
+	record: object,
+	key: "code" | "constraint" | "column" | "detail" | "table",
+): string | undefined {
+	if (!(key in record)) return undefined;
+	const value = Reflect.get(record, key);
+	return typeof value === "string" ? value : undefined;
+}
+
 /**
  * Извлекает поля ошибки PostgreSQL из исключения Drizzle.
- *
- * Drizzle оборачивает ошибку драйвера, поэтому нужное лежит либо в самом
- * объекте, либо в cause. Проверка идёт через unknown без приведения к any.
+ * Проверка идёт через unknown без приведения к any/Record.
  */
 export function postgresErrorFields(error: unknown): PostgresErrorFields {
 	const candidates: unknown[] = [error];
 	if (error !== null && typeof error === "object" && "cause" in error) {
-		candidates.push((error as { cause: unknown }).cause);
+		candidates.push(Reflect.get(error, "cause"));
 	}
 
 	for (const candidate of candidates) {
 		if (candidate === null || typeof candidate !== "object") continue;
-		const record = candidate as Record<string, unknown>;
-		if (typeof record.code === "string") {
+		const code = readStringProperty(candidate, "code");
+		if (code !== undefined) {
 			return {
-				code: record.code,
-				constraint:
-					typeof record.constraint === "string" ? record.constraint : undefined,
-				column: typeof record.column === "string" ? record.column : undefined,
-				detail: typeof record.detail === "string" ? record.detail : undefined,
-				table: typeof record.table === "string" ? record.table : undefined,
+				code,
+				constraint: readStringProperty(candidate, "constraint"),
+				column: readStringProperty(candidate, "column"),
+				detail: readStringProperty(candidate, "detail"),
+				table: readStringProperty(candidate, "table"),
 			};
 		}
 	}
@@ -49,13 +60,6 @@ export function postgresErrorFields(error: unknown): PostgresErrorFields {
 
 /**
  * Переводит отказ базы в объяснение для оператора клиники.
- *
- * ЗАЧЕМ
- * Без перевода в карантин попадал текст вида «Failed query: insert into
- * "payments" ("id", "organization_id", ...) values ($1, $2, ...)» — то есть
- * запрос целиком. Администратору клиники такое сообщение не говорит ничего, а
- * ради него карантин и существует: строка отложена, чтобы человек мог её
- * исправить. Коды SQLSTATE переводятся в причину и в действие.
  */
 export function explainDatabaseError(error: unknown): {
 	message: string;
@@ -69,9 +73,9 @@ export function explainDatabaseError(error: unknown): {
 		case "23503":
 			return {
 				message:
-					"ссылка на запись, которой нет в базе. Обычно связанная сущность была удалена уже после переноса.",
+					"ссылка на запись, которой нет в базе. Обычно связанная сущность была удалена или не перенесена.",
 				suggestedFix:
-					"Проверьте, существует ли связанный пациент или приём, и перенесите сначала его.",
+					"Проверьте, существует ли связанный пациент, врач или приём, и перенесите сначала его.",
 				fieldPath: column,
 			};
 		case "23505":
@@ -80,6 +84,13 @@ export function explainDatabaseError(error: unknown): {
 				suggestedFix:
 					"Это дубль. Либо пропустите строку, либо исправьте отличающее её значение.",
 				fieldPath: column,
+			};
+		case "23P01":
+			return {
+				message: `пересечение интервала расписания${fields.constraint ? ` (${fields.constraint})` : ""}.`,
+				suggestedFix:
+					"Исторические приёмы загружаются с флагом наложения (overbooking); для будущих проверьте время и кресло.",
+				fieldPath: "startsAt",
 			};
 		case "23502":
 			return {
@@ -129,11 +140,6 @@ export function explainDatabaseError(error: unknown): {
 				fieldPath: null,
 			};
 		default: {
-			/**
-			 * Неизвестный код. Показываем первую строку сообщения без текста запроса:
-			 * Drizzle пишет «Failed query: <весь SQL>», и он занимает весь экран,
-			 * не добавляя ничего к пониманию.
-			 */
 			const raw = error instanceof Error ? error.message : String(error);
 			const withoutQuery = raw.split(/\n|Failed query:/)[0]?.trim() ?? raw;
 			return {
@@ -147,24 +153,7 @@ export function explainDatabaseError(error: unknown): {
 }
 
 /**
- * Изоляция ОДНОЙ строки внутри транзакции партии.
- *
- * ЗАЧЕМ ЭТО ПОЯВИЛОСЬ
- * Раньше try/catch стоял вокруг всей партии в 500 строк:
- *
- *     } catch (error) { outcome.failed += batch.length; ... }
- *
- * То есть одна строка, отклонённая базой (нарушение ограничения, слишком
- * длинное значение, конфликт уникальности), уносила с собой 499 исправных.
- * На выгрузке в 100 000 строк это означало, что несколько кривых записей
- * обнуляли результат целых партий, и повторный запуск натыкался на те же строки.
- *
- * Здесь каждая строка получает точку сохранения (SAVEPOINT). Отказ откатывает
- * только её, транзакция партии продолжается, а строка уходит в карантин с
- * текстом ошибки от базы.
- *
- * Точка сохранения на строку стоит примерно как один дополнительный запрос —
- * платить за это разумно: цена альтернативы измеряется сотнями потерянных строк.
+ * Изоляция ОДНОЙ строки внутри транзакции партии через SAVEPOINT (`sp`).
  */
 export async function loadRowInSavepoint(
 	tx: TenantDb,
@@ -174,42 +163,244 @@ export async function loadRowInSavepoint(
 	work: (savepoint: DbTransaction) => Promise<void>,
 ): Promise<void> {
 	try {
-		// Вложенная транзакция Drizzle — это SAVEPOINT в PostgreSQL.
 		await tx.transaction(async (savepoint) => {
 			await work(savepoint);
 		});
 	} catch (error) {
 		outcome.failed += 1;
 		const explained = explainDatabaseError(error);
-		outcome.issuesByStagingId.set(row.stagingId, {
-			reason: "target_write_failed",
+		const issue = {
+			reason: "target_write_failed" as const,
 			blocking: true,
 			fieldPath: explained.fieldPath,
 			message: `Строка ${row.sourceRowNumber} (${entityTitle}) не записана: ${explained.message}`,
 			suggestedFix: `${explained.suggestedFix} Остальные строки партии загружены, эта ждёт в карантине.`,
-		});
-		/**
-		 * Статус строки выставляется через `tx` — транзакцию ПАРТИИ, а не через
-		 * откаченную точку сохранения `savepoint`: откат точки сохранения не отменяет
-		 * то, что записано в объемлющей транзакции после него.
-		 *
-		 * БЫЛО `db.update(...)` с обоснованием «отдельной транзакцией, а не в tx».
-		 * Обоснование было неверным уже тогда: `db` — это Proxy, подставляющий
-		 * АКТИВНУЮ транзакцию из transactionStorage, поэтому внутри партии он и так
-		 * разрешался в тот же самый `tx`. Отдельной транзакции здесь никогда не было,
-		 * была лишь её видимость. Теперь зависимость названа явно.
-		 */
+		};
+		outcome.issuesByStagingId.set(row.stagingId, issue);
 		try {
 			await tx
 				.update(migrationStagingRecords)
 				.set({ status: "quarantined", updatedAt: new Date() })
 				.where(eq(migrationStagingRecords.id, row.stagingId));
 		} catch (quarantineUpdateErr) {
-			// Если и это не удалось, строка останется ready и попадёт в сверку как
-			// нерешённая — это верный сигнал, а не тихая потеря.
-			void quarantineUpdateErr;
+			logger.warn(
+				{
+					err: safeLogError(quarantineUpdateErr),
+					stagingId: row.stagingId,
+				},
+				"migration.batchPipeline.mark_quarantined_failed",
+			);
 		}
 	}
+}
+
+/**
+ * Оптимистичное выполнение батча (`<= 250` строк) в одном SAVEPOINT `sp`
+ * с мгновенным fallback на построчные SAVEPOINT'ы при любой ошибке БД в партии.
+ * Внутри `batchWork` и `rowWork` писать ТОЛЬКО через переданный `sp`!
+ */
+export async function executeOptimisticBatch<T extends StagedRow>(
+	tx: TenantDb,
+	rows: T[],
+	outcome: LoadOutcome,
+	entityTitle: string,
+	batchWork: (sp: DbTransaction, batch: T[]) => Promise<void>,
+	rowWork: (sp: DbTransaction, row: T) => Promise<void>,
+): Promise<{ fallbackUsed: boolean }> {
+	if (rows.length === 0) return { fallbackUsed: false };
+	try {
+		await tx.transaction(async (sp) => {
+			await batchWork(sp, rows);
+		});
+		return { fallbackUsed: false };
+	} catch (batchError) {
+		logger.warn(
+			{
+				err: safeLogError(batchError),
+				entityTitle,
+				batchSize: rows.length,
+			},
+			"migration.batchPipeline.optimistic_batch_fallback_to_row_savepoints",
+		);
+		for (const row of rows) {
+			await loadRowInSavepoint(tx, row, outcome, entityTitle, (sp) =>
+				rowWork(sp, row),
+			);
+		}
+		return { fallbackUsed: true };
+	}
+}
+
+/** Фиксирует heartbeat прогресса вне транзакции батча через `transactionStorage.exit`. */
+export async function commitHeartbeatOutsideTx(
+	onHeartbeat: ((processedInPhase: number) => Promise<void>) | undefined,
+	processedInPhase: number,
+): Promise<void> {
+	if (!onHeartbeat) return;
+	await transactionStorage.exit(async () => {
+		await onHeartbeat(processedInPhase);
+	});
+}
+
+/** Пакетная отметка статусов стейджинга без target_entity_id (`quarantined`/`skipped`). */
+export async function markStagingBatchStatus(
+	dbOrSp: DbTransaction | TenantDb,
+	stagingIds: string[],
+	status: "quarantined" | "skipped" | "duplicate",
+): Promise<void> {
+	if (stagingIds.length === 0) return;
+	await dbOrSp
+		.update(migrationStagingRecords)
+		.set({ status, updatedAt: new Date() })
+		.where(inArray(migrationStagingRecords.id, stagingIds));
+}
+
+/**
+ * Пакетная фиксация `loaded` / `updated` / `duplicate` с обязательным `target_entity_id`
+ * в одном SQL UPDATE (удовлетворяет CHECK `migration_staging_loaded_has_target`).
+ */
+export async function markStagingLoadedPairs(
+	dbOrSp: DbTransaction | TenantDb,
+	pairs: ReadonlyArray<{ stagingId: string; targetEntityId: string }>,
+	status: "loaded" | "updated" | "duplicate",
+): Promise<void> {
+	if (pairs.length === 0) return;
+	const ids = pairs.map((p) => p.stagingId);
+	const cases = sql.join(
+		pairs.map(
+			(p) =>
+				sql`WHEN ${migrationStagingRecords.id} = ${p.stagingId} THEN ${p.targetEntityId}`,
+		),
+		sql` `,
+	);
+	await dbOrSp
+		.update(migrationStagingRecords)
+		.set({
+			status,
+			targetEntityId: sql`CASE ${cases} ELSE ${migrationStagingRecords.targetEntityId} END`,
+			updatedAt: new Date(),
+		})
+		.where(inArray(migrationStagingRecords.id, ids));
+}
+
+export interface EntityLinkUpsertInput {
+	organizationId: string;
+	runId: string;
+	sourceSystem: string;
+	entityKind: MigrationEntityKind;
+	sourceEntityId: string;
+	targetEntityId: string;
+	naturalKey?: string | null | undefined;
+	lastSyncedHash?: string | null | undefined;
+	lastSyncedAt?: Date | null | undefined;
+}
+
+/** Пакетный upsert `migration_entity_links` внутри `sp`/`tx` (до 250 строк). */
+export async function upsertEntityLinksBatch(
+	dbOrSp: DbTransaction | TenantDb,
+	items: EntityLinkUpsertInput[],
+): Promise<void> {
+	if (items.length === 0) return;
+	const now = new Date();
+	await dbOrSp
+		.insert(migrationEntityLinks)
+		.values(
+			items.map((item) => ({
+				organizationId: item.organizationId,
+				entityKind: item.entityKind,
+				sourceSystem: item.sourceSystem,
+				sourceEntityId: item.sourceEntityId,
+				naturalKey: item.naturalKey ?? null,
+				targetEntityId: item.targetEntityId,
+				createdByRunId: item.runId,
+				lastSyncedHash: item.lastSyncedHash ?? null,
+				lastSyncedAt: item.lastSyncedAt ?? now,
+				lastUpdatedByRunId: item.runId,
+			})),
+		)
+		.onConflictDoUpdate({
+			target: [
+				migrationEntityLinks.organizationId,
+				migrationEntityLinks.entityKind,
+				migrationEntityLinks.sourceSystem,
+				migrationEntityLinks.sourceEntityId,
+			],
+			set: {
+				targetEntityId: sql`excluded.target_entity_id`,
+				naturalKey: sql`coalesce(excluded.natural_key, ${migrationEntityLinks.naturalKey})`,
+				lastSyncedHash: sql`coalesce(excluded.last_synced_hash, ${migrationEntityLinks.lastSyncedHash})`,
+				lastSyncedAt: sql`coalesce(excluded.last_synced_at, ${migrationEntityLinks.lastSyncedAt})`,
+				lastUpdatedByRunId: sql`excluded.last_updated_by_run_id`,
+				updatedAt: now,
+			},
+		});
+}
+
+/** Пакетно записывает строки карантина (например `delta_conflict` или предупреждения) внутри `tx`/`sp`. */
+export async function recordQuarantineIssues(
+	dbOrSp: DbTransaction | TenantDb,
+	runId: string,
+	organizationId: string,
+	entityKind: MigrationEntityKind,
+	issues: Array<{
+		stagingId: string;
+		reason:
+			| "missing_required_field"
+			| "unparsable_value"
+			| "encoding_damage"
+			| "broken_reference"
+			| "duplicate_conflict"
+			| "validation_failed"
+			| "ambiguous_mapping"
+			| "low_confidence"
+			| "target_write_failed"
+			| "row_too_large";
+		blocking: boolean;
+		fieldPath: string | null;
+		message: string;
+		suggestedFix: string | null;
+	}>,
+): Promise<void> {
+	if (issues.length === 0) return;
+	await dbOrSp.insert(migrationQuarantineRecords).values(
+		issues.map((issue) => ({
+			runId,
+			organizationId,
+			stagingRecordId: issue.stagingId,
+			entityKind,
+			reason: issue.reason,
+			blocking: issue.blocking,
+			fieldPath: issue.fieldPath,
+			message: issue.message,
+			suggestedFix: issue.suggestedFix,
+		})),
+	);
+}
+
+/** Префикс для 5 дополнительных сущностей, хранящихся в `migration_entity_links` под `entityKind = 'unknown'`. */
+export type ExtendedLinkPrefix =
+	| "clinic"
+	| "branch"
+	| "family_group"
+	| "invoice"
+	| "inventory_item"
+	| "imaging_study";
+
+export function prefixedLinkKey(
+	prefix: ExtendedLinkPrefix,
+	rawKey: string,
+): string {
+	const trimmed = rawKey.trim();
+	const token = `${prefix}:`;
+	return trimmed.startsWith(token) ? trimmed : `${token}${trimmed}`;
+}
+
+export function stripLinkPrefix(
+	prefix: ExtendedLinkPrefix,
+	storedKey: string,
+): string {
+	const token = `${prefix}:`;
+	return storedKey.startsWith(token) ? storedKey.slice(token.length) : storedKey;
 }
 
 /** Существующие ссылки «ключ старой системы → наш uuid» для этой организации. */
@@ -217,8 +408,9 @@ export async function loadEntityLinks(
 	organizationId: string,
 	sourceSystem: string,
 	entityKind: MigrationEntityKind,
+	prefix?: ExtendedLinkPrefix,
 ): Promise<Map<string, string>> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				sourceEntityId: migrationEntityLinks.sourceEntityId,
@@ -233,5 +425,15 @@ export async function loadEntityLinks(
 				),
 			),
 	);
-	return new Map(rows.map((row) => [row.sourceEntityId, row.targetEntityId]));
+	const result = new Map<string, string>();
+	for (const row of rows) {
+		if (prefix) {
+			const token = `${prefix}:`;
+			if (!row.sourceEntityId.startsWith(token)) continue;
+			result.set(row.sourceEntityId.slice(token.length), row.targetEntityId);
+		} else {
+			result.set(row.sourceEntityId, row.targetEntityId);
+		}
+	}
+	return result;
 }

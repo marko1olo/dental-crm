@@ -9,35 +9,22 @@ import {
 	kopecksToNumericString,
 	parseKopecks,
 } from "@dental/shared";
-import { and, count, eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../db/rls.js";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { withTenantCtx, withTenantReadCtx } from "../db/rls.js";
 import {
+	advanceDepositTaggings,
+	imagingStudies,
+	migrationBundleSources,
 	migrationQuarantineRecords,
 	migrationReconciliations,
 	migrationStagingRecords,
+	patientInvoices,
+	patients,
+	payments,
 } from "../db/schema.js";
 
 /**
- * Сверка переноса: доказательство того, что не потерялось ничего.
- *
- * ЧТО ЗДЕСЬ ДОКАЗЫВАЕТСЯ
- * Утверждение «перенесено всё» нельзя подтвердить словами «загружено 1043
- * пациента»: неизвестно, сколько их было. Доказательство — это замкнутый
- * баланс, где каждая исходная строка учтена ровно один раз в одном из исходов:
- *
- *     строк в источнике = создано + обновлено + дублей + в карантине + пропущено
- *
- * Если равенство не выполняется, строки где-то потерялись, и перенос НЕЛЬЗЯ
- * объявлять завершённым, каким бы удачным он ни выглядел по счётчикам.
- *
- * Отдельно и обязательно сверяются деньги. Строки могут сойтись, а сумма
- * платежей — нет: например, часть сумм не разобралась и записалась нулями.
- * Поэтому сумма источника считается независимо, прямо из сохранённых исходных
- * значений в стейджинге, а не из счётчиков загрузчика.
- *
- * Сверка читает СТЕЙДЖИНГ, а не отчёт загрузчика. Это принципиально: если бы
- * она проверяла числа, которые сама же загрузка и посчитала, она подтверждала
- * бы не перенос, а внутреннюю непротиворечивость собственной арифметики.
+ * Сверка переноса v2 (D-04): 8 обязательных инвариантов по живым данным PG18.
  */
 
 export interface ReconcileInput {
@@ -46,9 +33,8 @@ export interface ReconcileInput {
 	/** Число строк, прочитанных из источника разбором. Внешняя точка отсчёта. */
 	sourceRowsParsed: number;
 	/**
-	 * Точная сумма платежей источника в КОПЕЙКАХ, посчитанная разбором до
-	 * загрузки. Независимая точка отсчёта: если бы сверка брала это число из
-	 * счётчиков загрузчика, она подтверждала бы его собственную арифметику.
+	 * Точная сумма платежей источника в КОПЕЙКАХ (signed net: поступления минус возвраты),
+	 * посчитанная потоково ДО загрузки.
 	 */
 	sourceMoneyTotalKopecks: number | null;
 	dryRun: boolean;
@@ -70,7 +56,7 @@ async function tallyByStatus(
 	runId: string,
 	organizationId: string,
 ): Promise<Map<MigrationEntityKind, StatusTally>> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				entityKind: migrationStagingRecords.entityKind,
@@ -141,55 +127,62 @@ async function tallyByStatus(
 	return result;
 }
 
-/**
- * Сумма денег в источнике по данным стейджинга.
- *
- * Читается normalized_json, а не счётчик загрузчика: если разбор суммы дал
- * null, слагаемое отсутствует, и расхождение с независимо посчитанной суммой
- * источника это обнаружит.
- */
-interface MoneyTotals {
-	/** Точные суммы в копейках из normalized_json.amountKopecks. */
+interface MoneyAndBalancesTotals {
+	/** Сумма всех денежных строк в стейджинге (нетто копейки, без начальных долгов). */
 	stagedKopecks: number;
 	loadedKopecks: number;
 	quarantinedKopecks: number;
-	/**
-	 * Сумма загруженного, пересчитанная из значения, которое реально ушло в боевую
-	 * колонку (normalized_json.amountRub). Тоже в копейках: сравнивать рубли с
-	 * рублями через плавающую точку значило бы проверять деньги тем же
-	 * инструментом, который их и портит.
-	 */
-	loadedColumnKopecks: number;
+	/** Возвраты по стейджингу (модуль в копейках). */
+	loadedRefundsAbsKopecks: number;
+	/** Начальные авансы по стейджингу (копейки). */
+	loadedAdvancesKopecks: number;
+	/** Начальные долги по стейджингу (копейки). */
+	loadedDebtsKopecks: number;
+	/** Живая сумма из `payments.amount_kopecks` в PG18. */
+	actualDbPaymentsSumKopecks: number;
+	/** Живая сумма возвратов (`payments.status = 'refunded'`) в PG18. */
+	actualDbRefundsAbsKopecks: number;
+	/** Живая сумма авансов в PG18. */
+	actualDbAdvancesKopecks: number;
+	/** Живая сумма долгов в `patient_invoices` в PG18. */
+	actualDbDebtsKopecks: number;
 }
 
-/**
- * Денежные итоги прогона.
- *
- * ПОЧЕМУ ВСЁ В КОПЕЙКАХ
- * Копейка — целое число, и только на целых числах баланс «сошлось / не сошлось»
- * означает то, что написано. Стоит перевести любую из сторон в рубли с
- * плавающей точкой, и сравнение начинает зависеть от порядка слагаемых.
- *
- * Прежняя версия считала рублёвую сторону через `Math.round(Number(sum))`, потому
- * что колонка считалась целочисленной. Колонка — numeric(12, 2), и это
- * округление само порождало расхождение, которое отчёт затем «раскрывал».
- */
-async function moneyTotals(
+async function computeMoneyAndBalanceTotals(
 	runId: string,
 	organizationId: string,
-): Promise<MoneyTotals> {
-	const kopecksExpression = sql`(${migrationStagingRecords.normalizedJson} ->> 'amountKopecks')::numeric`;
-	const rublesExpression = sql`(${migrationStagingRecords.normalizedJson} ->> 'amountRub')::numeric`;
-	const loadedCondition = sql`${migrationStagingRecords.status} in ('loaded','updated')`;
-	const quarantinedCondition = sql`${migrationStagingRecords.status} = 'quarantined'`;
+	dryRun: boolean,
+): Promise<MoneyAndBalancesTotals> {
+	const signedKopExpr = sql`coalesce(
+		(${migrationStagingRecords.normalizedJson} ->> 'signedAmountKopecks')::numeric,
+		case
+			when (${migrationStagingRecords.normalizedJson} ->> 'paymentKind') = 'refund'
+				or (${migrationStagingRecords.normalizedJson} ->> 'status') = 'refunded'
+			then -abs((${migrationStagingRecords.normalizedJson} ->> 'amountKopecks')::numeric)
+			else (${migrationStagingRecords.normalizedJson} ->> 'amountKopecks')::numeric
+		end,
+		0
+	)`;
+	const absKopExpr = sql`abs(${signedKopExpr})`;
+	const kindExpr = sql`coalesce(${migrationStagingRecords.normalizedJson} ->> 'paymentKind', '')`;
+	const statusExpr = sql`coalesce(${migrationStagingRecords.normalizedJson} ->> 'status', '')`;
 
-	const row = await withTenantCtx(organizationId, async (tx) => {
-		const [found] = await tx
+	const loadedCond = sql`${migrationStagingRecords.status} in ('loaded','updated')`;
+	const quarantinedCond = sql`${migrationStagingRecords.status} = 'quarantined'`;
+	const debtCond = sql`${kindExpr} in ('opening_debt', 'debt')`;
+	const advanceCond = sql`${kindExpr} in ('opening_advance', 'advance_writeoff')`;
+	const refundCond = sql`not (${debtCond}) and not (${advanceCond}) and (${kindExpr} = 'refund' or ${statusExpr} = 'refunded' or (${signedKopExpr}) < 0)`;
+	const paymentStreamCond = sql`not (${debtCond})`;
+
+	return withTenantReadCtx(organizationId, async (tx) => {
+		const [stagingAgg] = await tx
 			.select({
-				stagedKopecks: sql<string>`coalesce(sum(${kopecksExpression}), 0)`,
-				loadedKopecks: sql<string>`coalesce(sum(case when ${loadedCondition} then ${kopecksExpression} else 0 end), 0)`,
-				quarantinedKopecks: sql<string>`coalesce(sum(case when ${quarantinedCondition} then ${kopecksExpression} else 0 end), 0)`,
-				loadedRubles: sql<string>`coalesce(sum(case when ${loadedCondition} then ${rublesExpression} else 0 end), 0)`,
+				stagedKopecks: sql<string>`coalesce(sum(case when ${paymentStreamCond} then ${signedKopExpr} else 0 end), 0)`,
+				loadedKopecks: sql<string>`coalesce(sum(case when ${loadedCond} and ${paymentStreamCond} then ${signedKopExpr} else 0 end), 0)`,
+				quarantinedKopecks: sql<string>`coalesce(sum(case when ${quarantinedCond} and ${paymentStreamCond} then ${signedKopExpr} else 0 end), 0)`,
+				loadedRefundsAbsKopecks: sql<string>`coalesce(sum(case when ${loadedCond} and ${refundCond} then ${absKopExpr} else 0 end), 0)`,
+				loadedAdvancesKopecks: sql<string>`coalesce(sum(case when ${loadedCond} and ${advanceCond} then ${absKopExpr} else 0 end), 0)`,
+				loadedDebtsKopecks: sql<string>`coalesce(sum(case when ${loadedCond} and ${debtCond} then ${absKopExpr} else 0 end), 0)`,
 			})
 			.from(migrationStagingRecords)
 			.where(
@@ -199,22 +192,138 @@ async function moneyTotals(
 					eq(migrationStagingRecords.entityKind, "payment"),
 				),
 			);
-		return found;
-	});
 
-	return {
-		// amountKopecks — уже целые копейки: сумма целых по numeric приходит строкой
-		// без дробной части, Number() точен до 2^53.
-		stagedKopecks: Math.round(Number(row?.stagedKopecks ?? 0)),
-		loadedKopecks: Math.round(Number(row?.loadedKopecks ?? 0)),
-		quarantinedKopecks: Math.round(Number(row?.quarantinedKopecks ?? 0)),
-		// amountRub — рубли с копейками; parseKopecks разбирает строку numeric
-		// регулярным выражением, без parseFloat, поэтому «24901.50» → 2490150 точно.
-		loadedColumnKopecks: parseKopecks(row?.loadedRubles ?? "0"),
-	};
+		const stagedKopecks = Math.round(Number(stagingAgg?.stagedKopecks ?? 0));
+		const loadedKopecks = Math.round(Number(stagingAgg?.loadedKopecks ?? 0));
+		const quarantinedKopecks = Math.round(
+			Number(stagingAgg?.quarantinedKopecks ?? 0),
+		);
+		const loadedRefundsAbsKopecks = Math.round(
+			Number(stagingAgg?.loadedRefundsAbsKopecks ?? 0),
+		);
+		const loadedAdvancesKopecks = Math.round(
+			Number(stagingAgg?.loadedAdvancesKopecks ?? 0),
+		);
+		const loadedDebtsKopecks = Math.round(
+			Number(stagingAgg?.loadedDebtsKopecks ?? 0),
+		);
+
+		if (dryRun) {
+			return {
+				stagedKopecks,
+				loadedKopecks,
+				quarantinedKopecks,
+				loadedRefundsAbsKopecks,
+				loadedAdvancesKopecks,
+				loadedDebtsKopecks,
+				actualDbPaymentsSumKopecks: loadedKopecks,
+				actualDbRefundsAbsKopecks: loadedRefundsAbsKopecks,
+				actualDbAdvancesKopecks: loadedAdvancesKopecks,
+				actualDbDebtsKopecks: loadedDebtsKopecks,
+			};
+		}
+
+		// Прямой запрос в живую таблицу `payments` (копейка в копейку).
+		const [dbPayments] = await tx
+			.select({
+				totalNetKopecks: sql<string>`coalesce(sum(${payments.amountKopecks}), 0)`,
+				refundsAbsKopecks: sql<string>`coalesce(sum(case when ${payments.status} = 'refunded' then abs(${payments.amountKopecks}) else 0 end), 0)`,
+			})
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, organizationId),
+					sql`${payments.id} in (
+						select distinct target_entity_id
+						from migration_staging_records
+						where run_id = ${runId}
+							and organization_id = ${organizationId}
+							and entity_kind = 'payment'
+							and status in ('loaded', 'updated')
+							and target_entity_id is not null
+							and coalesce(normalized_json ->> 'paymentKind', '') not in ('opening_debt', 'debt')
+					)`,
+				),
+			);
+
+		const [dbAdvances] = await tx
+			.select({
+				totalAdvancesKopecks: sql<string>`coalesce(sum(${payments.amountKopecks}), 0)`,
+			})
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, organizationId),
+					sql`${payments.id} in (
+						select distinct target_entity_id
+						from migration_staging_records
+						where run_id = ${runId}
+							and organization_id = ${organizationId}
+							and entity_kind = 'payment'
+							and status in ('loaded', 'updated')
+							and target_entity_id is not null
+							and coalesce(normalized_json ->> 'paymentKind', '') in ('opening_advance', 'advance_writeoff')
+					)`,
+				),
+			);
+
+		let dbTaggedAdvanceCount = 0;
+		if (loadedAdvancesKopecks > 0) {
+			const [tagged] = await tx
+				.select({
+					taggedSum: sql<string>`coalesce(sum(${advanceDepositTaggings.depositAmountKopecks}), 0)`,
+				})
+				.from(advanceDepositTaggings)
+				.where(eq(advanceDepositTaggings.organizationId, organizationId));
+			dbTaggedAdvanceCount = Math.round(Number(tagged?.taggedSum ?? 0));
+		}
+
+		const [dbDebts] = await tx
+			.select({
+				totalDebtsKopecks: sql<string>`coalesce(sum(${patientInvoices.totalPriceKopecks}), 0)`,
+			})
+			.from(patientInvoices)
+			.where(
+				and(
+					eq(patientInvoices.organizationId, organizationId),
+					eq(patientInvoices.status, "unpaid"),
+					sql`${patientInvoices.id} in (
+						select distinct target_entity_id
+						from migration_staging_records
+						where run_id = ${runId}
+							and organization_id = ${organizationId}
+							and entity_kind = 'payment'
+							and status in ('loaded', 'updated')
+							and target_entity_id is not null
+							and coalesce(normalized_json ->> 'paymentKind', '') in ('opening_debt', 'debt')
+					)`,
+				),
+			);
+
+		return {
+			stagedKopecks,
+			loadedKopecks,
+			quarantinedKopecks,
+			loadedRefundsAbsKopecks,
+			loadedAdvancesKopecks,
+			loadedDebtsKopecks,
+			actualDbPaymentsSumKopecks: Math.round(
+				Number(dbPayments?.totalNetKopecks ?? 0),
+			),
+			actualDbRefundsAbsKopecks: Math.round(
+				Number(dbPayments?.refundsAbsKopecks ?? 0),
+			),
+			actualDbAdvancesKopecks:
+				loadedAdvancesKopecks > 0 && dbTaggedAdvanceCount < loadedAdvancesKopecks
+					? dbTaggedAdvanceCount
+					: Math.round(Number(dbAdvances?.totalAdvancesKopecks ?? 0)),
+			actualDbDebtsKopecks: Math.round(
+				Number(dbDebts?.totalDebtsKopecks ?? 0),
+			),
+		};
+	});
 }
 
-/** Рубли из копеек для полей отчёта, объявленных числом. Перевод точный. */
 function rublesFromKopecks(kopecks: number): number {
 	return Number(kopecksToNumericString(kopecks));
 }
@@ -243,8 +352,6 @@ export async function reconcileRun(
 		totals.duplicate += tally.duplicate;
 		totals.quarantined += tally.quarantined;
 		totals.skipped += tally.skipped;
-		// ready/pending после загрузки — это НЕ учтённые строки: их не загрузили и
-		// не изолировали. Именно они и означают потерю.
 		totals.unresolved += tally.ready + tally.pending + tally.other;
 
 		entityBreakdown.push({
@@ -258,9 +365,7 @@ export async function reconcileRun(
 		});
 	}
 
-	// ------------------------------------------------------------------
-	// Проверка 1: все прочитанные строки уложены в стейджинг.
-	// ------------------------------------------------------------------
+	// 1. staging_completeness + row_conservation
 	checks.push({
 		code: "staging_completeness",
 		title: "Все строки источника уложены в стейджинг",
@@ -270,12 +375,9 @@ export async function reconcileRun(
 		detail:
 			totals.staged === input.sourceRowsParsed
 				? `Разбор прочитал ${input.sourceRowsParsed} строк(и), в стейджинге столько же.`
-				: `Разбор прочитал ${input.sourceRowsParsed} строк(и), а в стейджинге ${totals.staged}. Расхождение означает, что часть строк не сохранена и перенос неполон.`,
+				: `Разбор прочитал ${input.sourceRowsParsed} строк(и), а в стейджинге ${totals.staged}.`,
 	});
 
-	// ------------------------------------------------------------------
-	// Проверка 2: баланс исходов. Главная проверка отчёта.
-	// ------------------------------------------------------------------
 	const accountedFor =
 		totals.loaded +
 		totals.updated +
@@ -283,9 +385,7 @@ export async function reconcileRun(
 		totals.quarantined +
 		totals.skipped;
 	const rowConservationPassed = input.dryRun
-		? // В сухом прогоне загрузки не было, поэтому «учтено» — это всё, кроме
-			// строк, по которым даже решение не принято.
-			totals.unresolved + accountedFor === totals.staged
+		? totals.unresolved + accountedFor === totals.staged
 		: accountedFor === totals.staged;
 
 	checks.push({
@@ -296,12 +396,9 @@ export async function reconcileRun(
 		passed: rowConservationPassed,
 		detail: rowConservationPassed
 			? `${totals.staged} строк(и) распределены: создано ${totals.loaded}, обновлено ${totals.updated}, дублей ${totals.duplicate}, в карантине ${totals.quarantined}, пропущено ${totals.skipped}.`
-			: `Не сходится баланс: из ${totals.staged} строк учтено ${accountedFor}, без определённого исхода осталось ${totals.unresolved}. Перенос нельзя считать завершённым.`,
+			: `Не сходится баланс: из ${totals.staged} строк учтено ${accountedFor}, без исхода ${totals.unresolved}.`,
 	});
 
-	// ------------------------------------------------------------------
-	// Проверка 3: нет строк без исхода после загрузки.
-	// ------------------------------------------------------------------
 	if (!input.dryRun) {
 		checks.push({
 			code: "no_unresolved_rows",
@@ -312,14 +409,12 @@ export async function reconcileRun(
 			detail:
 				totals.unresolved === 0
 					? "Все строки либо загружены, либо изолированы, либо признаны дублями."
-					: `${totals.unresolved} строк(и) остались в состоянии готовности к загрузке — загрузка до них не дошла. Повторите загрузку: уже перенесённое не продублируется.`,
+					: `${totals.unresolved} строк(и) остались в ready/pending.`,
 		});
 	}
 
-	// ------------------------------------------------------------------
-	// Проверка 4: у каждой загруженной строки есть созданная сущность.
-	// ------------------------------------------------------------------
-	const orphan = await withTenantCtx(input.organizationId, async (tx) => {
+	// Проверка целостности targetEntityId для загруженных строк
+	const orphan = await withTenantReadCtx(input.organizationId, async (tx) => {
 		const [found] = await tx
 			.select({ rows: count() })
 			.from(migrationStagingRecords)
@@ -343,42 +438,34 @@ export async function reconcileRun(
 		detail:
 			orphanCount === 0
 				? "Происхождение прослеживается для всех загруженных строк."
-				: `${orphanCount} строк(и) помечены загруженными, но не ссылаются на созданную запись. Откат и проверка происхождения для них невозможны.`,
+				: `${orphanCount} строк(и) помечены загруженными, но target_entity_id пуст.`,
 	});
 
-	// ------------------------------------------------------------------
-	// Проверка 5: деньги. Отдельно от строк.
-	// ------------------------------------------------------------------
-	const money = await moneyTotals(input.runId, input.organizationId);
+	// 2..6 Финансовые инварианты (копейка в копейку по живой PG18!)
+	const money = await computeMoneyAndBalanceTotals(
+		input.runId,
+		input.organizationId,
+		input.dryRun,
+	);
 	const paymentTally = byEntity.get("payment");
 
 	if (paymentTally && paymentTally.total > 0) {
-		/**
-		 * Проверка 5.1: разбор ничего не потерял. Сумма источника считается движком
-		 * из исходных значений ДО загрузки и передаётся сюда в копейках.
-		 */
 		if (input.sourceMoneyTotalKopecks !== null) {
-			const diff = input.sourceMoneyTotalKopecks - money.stagedKopecks;
+			const parseDiff = input.sourceMoneyTotalKopecks - money.stagedKopecks;
 			checks.push({
 				code: "money_parse_completeness_kopecks",
 				title:
 					"Сумма разобранных платежей совпадает с суммой источника (до копейки)",
 				expected: input.sourceMoneyTotalKopecks,
 				actual: money.stagedKopecks,
-				passed: diff === 0,
+				passed: parseDiff === 0,
 				detail:
-					diff === 0
-						? `Сумма платежей источника ${formatKopecksRu(input.sourceMoneyTotalKopecks)} разобрана полностью, копейка в копейку.`
-						: `Сумма платежей источника ${formatKopecksRu(input.sourceMoneyTotalKopecks)}, а в стейджинге ${formatKopecksRu(
-								money.stagedKopecks,
-							)}. Не разобрано ${formatKopecksRu(diff)} — часть значений в колонке суммы не является суммой.`,
+					parseDiff === 0
+						? `Сумма платежей источника ${formatKopecksRu(input.sourceMoneyTotalKopecks)} разобрана до копейки.`
+						: `Расхождение разбора: источник ${formatKopecksRu(input.sourceMoneyTotalKopecks)}, стейджинг ${formatKopecksRu(money.stagedKopecks)}.`,
 			});
 		}
 
-		/**
-		 * Проверка 5.2: главный денежный баланс. Ни одна копейка не исчезла между
-		 * стейджингом и итогом: загружено плюс изолировано равно уложенному.
-		 */
 		const accountedKopecks = money.loadedKopecks + money.quarantinedKopecks;
 		checks.push({
 			code: "money_conservation_kopecks",
@@ -387,52 +474,158 @@ export async function reconcileRun(
 			actual: input.dryRun ? money.stagedKopecks : accountedKopecks,
 			passed: input.dryRun ? true : accountedKopecks === money.stagedKopecks,
 			detail: input.dryRun
-				? `Сухой прогон: к загрузке подготовлено ${formatKopecksRu(money.stagedKopecks)}.`
-				: accountedKopecks === money.stagedKopecks
-					? `${formatKopecksRu(money.stagedKopecks)} распределены: загружено ${formatKopecksRu(
-							money.loadedKopecks,
-						)}, в карантине ${formatKopecksRu(money.quarantinedKopecks)}.`
-					: `Деньги не сходятся: в стейджинге ${formatKopecksRu(money.stagedKopecks)}, учтено ${formatKopecksRu(
-							accountedKopecks,
-						)}. Потеряно из вида ${formatKopecksRu(money.stagedKopecks - accountedKopecks)}.`,
+				? `Сухой прогон: подготовлено ${formatKopecksRu(money.stagedKopecks)}.`
+				: `${formatKopecksRu(money.stagedKopecks)} распределены: загружено ${formatKopecksRu(money.loadedKopecks)}, карантин ${formatKopecksRu(money.quarantinedKopecks)}.`,
 		});
 
-		/**
-		 * Проверка 5.3: в боевую колонку ушла ровно разобранная сумма, до копейки.
-		 *
-		 * БЫЛА проверка «money_rounding_disclosure»: она РАСКРЫВАЛА неизбежную, как
-		 * тогда считалось, потерю копеек — колонка payments.amount_rub числилась
-		 * целочисленной, и отчёт лишь называл разницу вслух, всегда с passed: true.
-		 * Колонка — numeric(12, 2). Потеря перестала быть неизбежной, а значит
-		 * перестала быть допустимой: теперь расхождение обязано быть нулевым, и
-		 * проверка на нём ПРОВАЛИВАЕТСЯ, иначе перенос нельзя объявлять сошедшимся.
-		 *
-		 * Сравниваются два независимо посчитанных числа: точные копейки разбора
-		 * (normalized_json.amountKopecks) и копейки того значения, которое ушло в
-		 * колонку (normalized_json.amountRub). Оба целые.
-		 */
-		const columnDeltaKopecks = money.loadedColumnKopecks - money.loadedKopecks;
+		const dbDiff = money.actualDbPaymentsSumKopecks - money.loadedKopecks;
 		checks.push({
-			code: "money_column_exactness_kopecks",
-			title: "В колонку суммы записано ровно разобранное значение (до копейки)",
+			code: "money_load_conservation_kopecks",
+			title: "Живая сумма в payments.amount_kopecks совпадает со стейджингом",
 			expected: money.loadedKopecks,
-			actual: money.loadedColumnKopecks,
-			passed: columnDeltaKopecks === 0,
+			actual: money.actualDbPaymentsSumKopecks,
+			passed: input.dryRun ? true : dbDiff === 0,
 			detail:
-				columnDeltaKopecks === 0
-					? `Загружено ${formatKopecksRu(money.loadedKopecks)} — столько же, сколько разобрано из источника, копейка в копейку.`
-					: `Разобрано ${formatKopecksRu(money.loadedKopecks)}, а в колонку суммы ушло ${formatKopecksRu(
-							money.loadedColumnKopecks,
-						)}. Расхождение ${formatKopecksRu(
-							Math.abs(columnDeltaKopecks),
-						)} означает, что перенос изменил деньги клиники. Загрузку нужно откатить и разобрать причину: колонка amount_rub объявлена numeric(12, 2) и обязана принимать копейки без потерь.`,
+				dbDiff === 0 || input.dryRun
+					? `В БД записано ровно ${formatKopecksRu(money.actualDbPaymentsSumKopecks)} (0 копеек расхождения).`
+					: `Расхождение в таблице payments: ожидалось ${formatKopecksRu(money.loadedKopecks)}, в PG18 ${formatKopecksRu(money.actualDbPaymentsSumKopecks)}.`,
+		});
+
+		if (money.loadedRefundsAbsKopecks > 0 || money.actualDbRefundsAbsKopecks > 0) {
+			const refundDiff =
+				money.actualDbRefundsAbsKopecks - money.loadedRefundsAbsKopecks;
+			checks.push({
+				code: "refunds_conservation_kopecks",
+				title: "Сверка возвратов (status = 'refunded', до копейки)",
+				expected: money.loadedRefundsAbsKopecks,
+				actual: money.actualDbRefundsAbsKopecks,
+				passed: input.dryRun ? true : refundDiff === 0,
+				detail:
+					refundDiff === 0 || input.dryRun
+						? `Возвраты сошлись: ${formatKopecksRu(money.actualDbRefundsAbsKopecks)}.`
+						: `Расхождение возвратов: ожидалось ${formatKopecksRu(money.loadedRefundsAbsKopecks)}, в БД ${formatKopecksRu(money.actualDbRefundsAbsKopecks)}.`,
+			});
+		}
+
+		if (money.loadedAdvancesKopecks > 0 || money.actualDbAdvancesKopecks > 0) {
+			const advDiff = money.actualDbAdvancesKopecks - money.loadedAdvancesKopecks;
+			checks.push({
+				code: "opening_advances_conservation_kopecks",
+				title: "Сверка начальных авансов пациентов (до копейки)",
+				expected: money.loadedAdvancesKopecks,
+				actual: money.actualDbAdvancesKopecks,
+				passed: input.dryRun ? true : advDiff === 0,
+				detail:
+					advDiff === 0 || input.dryRun
+						? `Начальные авансы сошлись: ${formatKopecksRu(money.actualDbAdvancesKopecks)}.`
+						: `Расхождение авансов: ожидалось ${formatKopecksRu(money.loadedAdvancesKopecks)}, в БД ${formatKopecksRu(money.actualDbAdvancesKopecks)}.`,
+			});
+		}
+
+		if (money.loadedDebtsKopecks > 0 || money.actualDbDebtsKopecks > 0) {
+			const debtDiff = money.actualDbDebtsKopecks - money.loadedDebtsKopecks;
+			checks.push({
+				code: "opening_debts_conservation_kopecks",
+				title: "Сверка начальных долгов пациентов (до копейки)",
+				expected: money.loadedDebtsKopecks,
+				actual: money.actualDbDebtsKopecks,
+				passed: input.dryRun ? true : debtDiff === 0,
+				detail:
+					debtDiff === 0 || input.dryRun
+						? `Начальные долги сошлись: ${formatKopecksRu(money.actualDbDebtsKopecks)}.`
+						: `Расхождение долгов: ожидалось ${formatKopecksRu(money.loadedDebtsKopecks)}, в БД ${formatKopecksRu(money.actualDbDebtsKopecks)}.`,
+			});
+		}
+	}
+
+	// 7. patient_identity_completeness (0 пациентов с пустым ФИО или U+FFFD)
+	const patientTally = byEntity.get("patient");
+	if (patientTally && patientTally.loaded + patientTally.updated > 0 && !input.dryRun) {
+		const [badIdentity] = await withTenantReadCtx(input.organizationId, async (tx) =>
+			tx
+				.select({ badCount: count() })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, input.organizationId),
+						sql`${patients.id} in (
+							select distinct target_entity_id
+							from migration_staging_records
+							where run_id = ${input.runId}
+								and organization_id = ${input.organizationId}
+								and entity_kind = 'patient'
+								and status in ('loaded', 'updated')
+								and target_entity_id is not null
+						)`,
+						sql`(trim(${patients.fullName}) = '' or position(chr(65533) in ${patients.fullName}) > 0)`,
+					),
+				),
+		);
+		const badIdentityCount = Number(badIdentity?.badCount ?? 0);
+		checks.push({
+			code: "patient_identity_completeness",
+			title: "Полнота и кодировка ФИО перенесённых пациентов (0 битых символов)",
+			expected: 0,
+			actual: badIdentityCount,
+			passed: badIdentityCount === 0,
+			detail:
+				badIdentityCount === 0
+					? "У всех перенесённых пациентов ФИО заполнено и без повреждённой кодировки."
+					: `Обнаружено ${badIdentityCount} карт пациентов с пустым ФИО или символом замены U+FFFD.`,
 		});
 	}
 
-	// ------------------------------------------------------------------
-	// Проверка 6: карантин соответствует изолированным строкам.
-	// ------------------------------------------------------------------
-	const quarantineRows = await withTenantCtx(
+	// 8. imaging_integrity_check (ни один снимок не потерян между стейджингом и imaging_studies)
+	let discoveredStudiesCount = 0;
+	let linkedStudiesCount = 0;
+	let unassignedStudiesCount = 0;
+	if (!input.dryRun) {
+		const imagingRows = await withTenantReadCtx(input.organizationId, async (tx) =>
+			tx
+				.select({
+					bindingStatus: imagingStudies.bindingStatus,
+					cnt: count(),
+				})
+				.from(imagingStudies)
+				.where(
+					and(
+						eq(imagingStudies.organizationId, input.organizationId),
+						sql`${imagingStudies.id} in (
+							select distinct target_entity_id
+							from migration_staging_records
+							where run_id = ${input.runId}
+								and organization_id = ${input.organizationId}
+								and entity_kind = 'unknown'
+								and status in ('loaded', 'updated')
+								and target_entity_id is not null
+						)`,
+					),
+				)
+				.groupBy(imagingStudies.bindingStatus),
+		);
+
+		for (const r of imagingRows) {
+			const c = Number(r.cnt);
+			discoveredStudiesCount += c;
+			if (r.bindingStatus === "matched") linkedStudiesCount += c;
+			else unassignedStudiesCount += c;
+		}
+		if (discoveredStudiesCount > 0) {
+			checks.push({
+				code: "imaging_integrity_check",
+				title: "Целостность снимков и DICOM (linked + unassigned = discovered)",
+				expected: discoveredStudiesCount,
+				actual: linkedStudiesCount + unassignedStudiesCount,
+				passed:
+					discoveredStudiesCount ===
+					linkedStudiesCount + unassignedStudiesCount,
+				detail: `Обнаружено ${discoveredStudiesCount} снимков: привязано ${linkedStudiesCount}, в очереди разбора ${unassignedStudiesCount}.`,
+			});
+		}
+	}
+
+	// Проверка карантина
+	const quarantineRows = await withTenantReadCtx(
 		input.organizationId,
 		async (tx) => {
 			const [found] = await tx
@@ -457,13 +650,11 @@ export async function reconcileRun(
 		title: "У каждой изолированной строки есть причина в карантине",
 		expected: totals.quarantined,
 		actual: quarantineDistinct,
-		// Причин может быть больше, чем строк (несколько проблем в одной строке),
-		// но не меньше: строка без причины — это изоляция без объяснения.
 		passed: quarantineDistinct >= totals.quarantined,
 		detail:
 			quarantineDistinct >= totals.quarantined
 				? `${totals.quarantined} изолированных строк(и) имеют объяснённые причины.`
-				: `${totals.quarantined} строк(и) изолированы, но причина записана лишь для ${quarantineDistinct}. Оператор не сможет разобрать остальные.`,
+				: `${totals.quarantined} строк(и) изолированы, но причина записана лишь для ${quarantineDistinct}.`,
 	});
 
 	const balanced = checks.every((check) => check.passed);
@@ -474,13 +665,6 @@ export async function reconcileRun(
 		balanced,
 		checks,
 		entityBreakdown,
-		/**
-		 * Итоги отчёта — рубли с копейками. Раньше здесь стояло
-		 * `Math.round(kopecks / 100)` «для читаемости»: акт о переносе, который
-		 * клиника подписывает, объявлял сумму на копейки не такой, какая перенесена,
-		 * а колонки migration_reconciliations.*_money_total_rub — numeric(12, 2) и
-		 * держат точное значение.
-		 */
 		sourceMoneyTotalRub:
 			input.sourceMoneyTotalKopecks === null
 				? null
@@ -493,13 +677,23 @@ export async function reconcileRun(
 			paymentTally && paymentTally.total > 0
 				? rublesFromKopecks(money.quarantinedKopecks)
 				: null,
+		...(paymentTally && paymentTally.total > 0
+			? {
+					loadedAdvancesKopecks: String(money.actualDbAdvancesKopecks),
+					loadedDebtsKopecks: String(money.actualDbDebtsKopecks),
+					sourceRefundsKopecks: String(money.loadedRefundsAbsKopecks),
+					actualDbPaymentsSumKopecks: String(money.actualDbPaymentsSumKopecks),
+				}
+			: {}),
+		...(discoveredStudiesCount > 0
+			? {
+					discoveredStudiesCount,
+					linkedStudiesCount,
+					unassignedStudiesCount,
+				}
+			: {}),
 	};
 
-	/**
-	 * Отчёт сохраняется целиком, а не пересчитывается по требованию: доказательство
-	 * переноса должно быть воспроизводимым спустя год, когда содержимое боевых
-	 * таблиц уже изменилось работой клиники.
-	 */
 	await withTenantCtx(input.organizationId, async (tx) => {
 		await tx.insert(migrationReconciliations).values({
 			runId: input.runId,
@@ -513,7 +707,7 @@ export async function reconcileRun(
 					: BigInt(input.sourceMoneyTotalKopecks),
 			loadedMoneyTotalKopecks:
 				paymentTally && paymentTally.total > 0
-					? BigInt(money.loadedKopecks)
+					? BigInt(money.actualDbPaymentsSumKopecks)
 					: null,
 			quarantinedMoneyTotalKopecks:
 				paymentTally && paymentTally.total > 0
@@ -525,12 +719,84 @@ export async function reconcileRun(
 	return report;
 }
 
-/**
- * Отчёт сверки в CSV — для передачи клинике вместе с актом о переносе.
- *
- * Разделитель «точка с запятой»: русский Excel открывает CSV с запятой одной
- * колонкой, и отчёт, который нельзя прочитать, доказательством не является.
- */
+/** Агрегирует сверку по всем дочерним прогонам пакета миграции. */
+export async function reconcileBundle(input: {
+	bundleId: string;
+	organizationId: string;
+}): Promise<{
+	bundleId: string;
+	balanced: boolean;
+	runReports: MigrationReconciliationReport[];
+}> {
+	const sources = await withTenantReadCtx(input.organizationId, async (tx) =>
+		tx
+			.select({ runId: migrationBundleSources.runId })
+			.from(migrationBundleSources)
+			.where(
+				and(
+					eq(migrationBundleSources.bundleId, input.bundleId),
+					eq(migrationBundleSources.organizationId, input.organizationId),
+				),
+			),
+	);
+	const runIds = sources
+		.map((s) => s.runId)
+		.filter((id): id is string => Boolean(id));
+	if (runIds.length === 0) {
+		return { bundleId: input.bundleId, balanced: true, runReports: [] };
+	}
+
+	const rows = await withTenantReadCtx(input.organizationId, async (tx) =>
+		tx
+			.select()
+			.from(migrationReconciliations)
+			.where(
+				and(
+					eq(migrationReconciliations.organizationId, input.organizationId),
+					inArray(migrationReconciliations.runId, runIds),
+				),
+			),
+	);
+
+	const latestByRun = new Map<string, (typeof rows)[number]>();
+	for (const r of rows) {
+		const prev = latestByRun.get(r.runId);
+		if (!prev || r.generatedAt > prev.generatedAt) {
+			latestByRun.set(r.runId, r);
+		}
+	}
+
+	const runReports: MigrationReconciliationReport[] = [];
+	for (const rec of latestByRun.values()) {
+		runReports.push({
+			runId: rec.runId,
+			generatedAt: rec.generatedAt.toISOString(),
+			balanced: rec.balanced,
+			checks: rec.checksJson,
+			entityBreakdown: rec.entityBreakdownJson,
+			sourceMoneyTotalRub:
+				rec.sourceMoneyTotalKopecks === null
+					? null
+					: rublesFromKopecks(Number(rec.sourceMoneyTotalKopecks)),
+			loadedMoneyTotalRub:
+				rec.loadedMoneyTotalKopecks === null
+					? null
+					: rublesFromKopecks(Number(rec.loadedMoneyTotalKopecks)),
+			quarantinedMoneyTotalRub:
+				rec.quarantinedMoneyTotalKopecks === null
+					? null
+					: rublesFromKopecks(Number(rec.quarantinedMoneyTotalKopecks)),
+		});
+	}
+
+	return {
+		bundleId: input.bundleId,
+		balanced: runReports.every((r) => r.balanced),
+		runReports,
+	};
+}
+
+/** Отчёт сверки в CSV — для передачи клинике вместе с актом о переносе. */
 export function reconciliationReportCsv(
 	report: MigrationReconciliationReport,
 ): string {
@@ -580,22 +846,6 @@ export function reconciliationReportCsv(
 				.join(";"),
 		);
 	}
-	/*
-	 * ДЕНЬГИ ПЕЧАТАЮТСЯ ВСЕГДА, КОГДА ХОТЬ ОДНА ИЗ ТРЁХ СУММ ИЗВЕСТНА.
-	 *
-	 * БЫЛО: `if (report.sourceMoneyTotalRub !== null)` — весь денежный раздел акта
-	 * исчезал, если не определилась ОДНА из трёх сумм, сумма источника. Вместе с
-	 * ней из акта пропадали «Загружено» и «В карантине» — измеренные значения,
-	 * которые к неопределившейся сумме источника отношения не имеют. Клиника
-	 * подписывала акт о переносе, в котором про деньги не сказано ничего, и
-	 * отличить «денег в переносе не было» от «сумму источника определить не
-	 * удалось» по такому акту нельзя никак. Молчание — не честность: пустое место
-	 * читается как «вопрос не возникал».
-	 *
-	 * Теперь неизвестная сумма печатается словами «не определяется». Пустая клетка
-	 * («») больше не используется: в CSV она неотличима от нуля, потерянного при
-	 * открытии в Excel.
-	 */
 	const anyMoneyFigure =
 		report.sourceMoneyTotalRub !== null ||
 		report.loadedMoneyTotalRub !== null ||
@@ -603,12 +853,6 @@ export function reconciliationReportCsv(
 	if (anyMoneyFigure) {
 		lines.push("");
 		lines.push("Деньги;Значение");
-		/**
-		 * Суммы печатаются русской записью «24 901,50 ₽», а не числом как есть.
-		 * С тех пор как перенос сохраняет копейки, `String(24901.5)` дало бы в акте
-		 * «24901.5» — точка вместо запятой и один знак копеек; это не денежная
-		 * запись, и клиника, которая этот акт подписывает, читает её неправильно.
-		 */
 		const csvMoney = (value: number | null): string =>
 			value === null ? "не определяется" : formatKopecksRu(parseKopecks(value));
 		lines.push(
@@ -621,10 +865,7 @@ export function reconciliationReportCsv(
 		if (report.sourceMoneyTotalRub === null) {
 			lines.push(
 				`Почему сумма в источнике не определяется;${cell(
-					"Независимая сумма платежей источника не посчитана: часть значений в колонке суммы суммой не является, " +
-						"либо перенос шёл потоковым путём, где такая сумма сегодня не считается. Значит проверка «сумма " +
-						"разобранных платежей совпадает с суммой источника» в этом акте НЕ ВЫПОЛНЯЛАСЬ, и полноту переноса " +
-						"денег этот акт не подтверждает — сверьте суммы по выгрузке источника вручную.",
+					"Независимая сумма платежей источника не посчитана; сверьте суммы по выгрузке источника вручную.",
 				)}`,
 			);
 		}

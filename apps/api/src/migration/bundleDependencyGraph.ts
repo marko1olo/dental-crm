@@ -38,14 +38,24 @@ export function toRunEntityKind(
 	kind: MigrationBundleEntityKind,
 ): MigrationEntityKind {
 	switch (kind) {
+		case "doctors":
+			return "doctor";
+		case "services":
+			return "service";
 		case "patients":
 			return "patient";
 		case "appointments":
 			return "appointment";
 		case "visits":
 			return "visit";
+		case "tooth_states":
+			return "tooth_state";
+		case "treatment_plans":
+			return "treatment_plan";
 		case "payments":
 			return "payment";
+		case "patient_documents":
+			return "document";
 		default:
 			return "unknown";
 	}
@@ -55,14 +65,24 @@ export function fromRunEntityKind(
 	kind: MigrationEntityKind,
 ): MigrationBundleEntityKind {
 	switch (kind) {
+		case "doctor":
+			return "doctors";
+		case "service":
+			return "services";
 		case "patient":
 			return "patients";
 		case "appointment":
 			return "appointments";
 		case "visit":
 			return "visits";
+		case "tooth_state":
+			return "tooth_states";
+		case "treatment_plan":
+			return "treatment_plans";
 		case "payment":
 			return "payments";
+		case "document":
+			return "patient_documents";
 		default:
 			return "unknown";
 	}

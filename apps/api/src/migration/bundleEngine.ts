@@ -22,6 +22,7 @@ import {
 	migrationRuns,
 } from "../db/schema.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { MigrationLinkResolver } from "./loader/linkResolver.js";
 import {
 	buildAnonymizedSourceProfile,
 	inferBundleFkGraph,
@@ -619,6 +620,12 @@ export async function executeMigrationBundle(
 	const executedRunIds: string[] = [];
 	let anyQuarantined = false;
 	let anyFailed = false;
+	const bundleSourceSystem =
+		detail.bundle.detectedVendorCode ?? `bundle:${detail.bundle.id}`;
+	const sharedResolver = await MigrationLinkResolver.create(
+		input.organizationId,
+		bundleSourceSystem,
+	);
 
 	for (const source of orderedSources) {
 		if (!source.runId || source.sourceKind !== "table") continue;
@@ -638,8 +645,7 @@ export async function executeMigrationBundle(
 			});
 			if (!runDetails || !runDetails.uploadPath) continue;
 
-			const sourceSystem =
-				detail.bundle.detectedVendorCode ?? `bundle:${detail.bundle.id}`;
+			const sourceSystem = bundleSourceSystem;
 			const requestedEntityKind = toRunEntityKind(source.detectedEntityKind);
 			const hashIdx = source.sourceKey.indexOf("#");
 			const preferredTable =
@@ -678,6 +684,8 @@ export async function executeMigrationBundle(
 				dryRun: input.dryRun,
 				allowLlm: false,
 				mappingOverrides: [],
+				bundleEntityKind: source.detectedEntityKind,
+				resolver: sharedResolver,
 			});
 
 			const reconciliation = await finishRunPhase({

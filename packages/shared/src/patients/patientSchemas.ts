@@ -177,6 +177,13 @@ export const patientAdministrativeProfileBaseSchema = z.object({
 	somaticAlerts: z.array(z.unknown()).nullable().optional(),
 	somaticRiskLevel: z.string().nullable().optional(),
 	somaticUpdatedAt: z.string().nullable().optional(),
+	legacyExternalId: z.string().trim().max(240).nullable().optional(),
+	legacyCardNumber: z.string().trim().max(120).nullable().optional(),
+	legacyMetadata: z.record(z.string(), z.string()).nullable().optional(),
+	discountPercent: z.number().min(0).max(100).nullable().optional(),
+	referralSource: z.string().trim().max(240).nullable().optional(),
+	allergies: z.string().trim().max(2000).nullable().optional(),
+	chronicConditions: z.string().trim().max(2000).nullable().optional(),
 }).strict();
 
 export const patientAdministrativeProfileSchema =
