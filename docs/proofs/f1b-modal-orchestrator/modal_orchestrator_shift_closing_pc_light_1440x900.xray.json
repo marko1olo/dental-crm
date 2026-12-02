@@ -1,0 +1,121 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "isMobile": false
+  },
+  "theme": "light",
+  "splashScreenDetected": false,
+  "horizontalOverflowPx": 0,
+  "topChromeHeightPx": 0,
+  "topChromeElements": [],
+  "primaryCtaCount": 3,
+  "modalPrimaryCtaCount": 3,
+  "workspacePrimaryCtaCount": 0,
+  "tableRowPrimaryButtonsCount": 0,
+  "tableRowPrimaryButtons": [],
+  "primaryCtas": [
+    {
+      "text": "Терминал сверен",
+      "rect": {
+        "x": 874,
+        "y": 514,
+        "w": 140,
+        "h": 32
+      },
+      "selector": "button.h-8.px-2.5.rounded-md",
+      "inTableRow": false,
+      "inModal": true
+    },
+    {
+      "text": "Оставить размен на утроИнкассировать только прибыль",
+      "rect": {
+        "x": 426,
+        "y": 661,
+        "w": 290,
+        "h": 54
+      },
+      "selector": "button.min-h-[44px].p-2.5.rounded-xl",
+      "inTableRow": false,
+      "inModal": true
+    },
+    {
+      "text": "Закрыть смену и напечатать Z-отчётЗакрыть смену и Z-отчёт",
+      "rect": {
+        "x": 758,
+        "y": 805,
+        "w": 274,
+        "h": 36
+      },
+      "selector": "button[data-testid=\"btn-confirm-close-shift-z-report\"].h-11.md:h-9.flex-1",
+      "inTableRow": false,
+      "inModal": true
+    }
+  ],
+  "duplicatePrimaryLabelsCount": 0,
+  "duplicatePrimaryLabels": [],
+  "duplicateCloseButtonsCount": 0,
+  "viewportClippedControlsCount": 0,
+  "viewportClippedControls": [],
+  "containerOverflowControlsCount": 0,
+  "containerOverflowControls": [],
+  "textCollisionsCount": 2,
+  "textCollisions": [
+    {
+      "kind": "TEXT_OVERLAP",
+      "first": "Печать бумажного Z-отчёта на кассовом ап",
+      "second": "Отмена",
+      "overlapPx": "50x13"
+    },
+    {
+      "kind": "TEXT_OVERLAP",
+      "first": "Печать бумажного Z-отчёта на кассовом ап",
+      "second": "Закрыть смену и напечатать Z-отчёт",
+      "overlapPx": "8x13"
+    }
+  ],
+  "distinctFontSizesCount": 4,
+  "typographyBloatCount": 0,
+  "typographyBloat": [],
+  "styleBloatCount": 0,
+  "styleBloat": [],
+  "iconButtonsMissingLabelCount": 0,
+  "iconButtonsMissingLabel": [],
+  "lowContrastControlsCount": 0,
+  "lowContrastControls": [],
+  "clippedTextsCount": 0,
+  "clippedTexts": [],
+  "undersizedTargetsCount": 0,
+  "undersizedTargets": [],
+  "allCapsViolationsCount": 0,
+  "allCapsViolations": [],
+  "inputIconOverlapsCount": 0,
+  "inputIconOverlaps": [],
+  "rawMachineLeaks": [],
+  "darkModeWhiteBlobsCount": 0,
+  "darkModeWhiteBlobs": [],
+  "blueDarkCardsCount": 0,
+  "blueDarkCards": [],
+  "washedOutDarkTabsCount": 0,
+  "washedOutDarkTabs": [],
+  "blankTopVoidPx": 0,
+  "disabledCriticalCtasCount": 0,
+  "disabledCriticalCtas": [],
+  "brokenImagesCount": 0,
+  "brokenImages": [],
+  "duplicateSvgIdsCount": 0,
+  "duplicateSvgIds": [],
+  "stackedModalsCount": 0,
+  "modalOccludedByNavCount": 0,
+  "modalOccludedByNav": [],
+  "toastCoveringControlsCount": 0,
+  "toastCoveringControls": [],
+  "duplicateCardCodesCount": 0,
+  "duplicateCardCodes": [],
+  "toolbarHeightMismatchesCount": 0,
+  "toolbarHeightMismatches": [],
+  "overlappingControlsCount": 0,
+  "overlappingControls": [],
+  "fabOverlapsCount": 0,
+  "fabOverlaps": []
+}

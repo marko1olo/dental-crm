@@ -200,6 +200,8 @@
 16. Частокол Primary кнопок: На одном экране или в карточке находится более 1 яркой акцентной кнопки (Primary CTA).
 17. Цветовое конфетти: Использование прямых Tailwind-цветов (`emerald-500`, `teal-600`, `cyan-500`, `sky-600`, `slate-800`) вместо семантических токенов (`var(--paper)`, `var(--primary)`, `var(--line)`).
 18. Интерфейс выглядит разнородным: Экран выглядит так, будто он нарисован для другого приложения, и не проходит Adjacent View Squint Test рядом с расписанием и кассой.
+19. Вылет за карточку и налезание текста: кнопка/бейдж физически выпирают правее рамки своей карточки (`el.right > card.right`), подписи внутри кнопок режутся `...`, или текстовые узлы наползают на соседние элементы (`Range` overlap).
+20. Типографический хаос и «Style Cancer» в карточках: больше 3 текстовых ступеней внутри карточки, микротекст `<11px`, слипшийся `line-height <1.15`, гигантские заголовки `>=26px` внутри подкарточек, 3+ вложенных рамки в одной карточке и радужное конфетти `>=4` ярких цветов плиток в одном блоке.
 
 ---
 
@@ -218,3 +220,10 @@
 | **Ghost / Tertiary** | Ссылки, навигация, сброс, отмена | Desktop: 36px (`h-9`)<br>Touch: $\ge 44\text{px}$ (`h-11`)<br>Радиус: `rounded-xl` (10–12px) | `hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] font-medium text-xs sm:text-sm transition` |
 | **Danger** | Удаление, острая боль, критический возврат | Desktop: 36px (`h-9`)<br>Touch: $\ge 44\text{px}$ (`h-11`)<br>Радиус: `rounded-xl` (10–12px) | `border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 font-medium text-xs sm:text-sm transition` |
 | **Micro Chip** | Чипы фильтров в строке расписания / кассы | Desktop: 32px (`h-8`)<br>Радиус: `rounded-lg` (8px) | `px-2.5 text-xs font-semibold` |
+
+---
+
+## 🌐 8. ОХВАТ ВСЕХ ЭКРАНОВ ПРОДУКТА (ZERO-FORGOTTEN-SCREENS MANDATE)
+
+- Стандарты UI Kit (`apps/web/src/components/ui/`), 4 типа кнопок, 4-State визуальные пруфы (`1440×900` Light/Dark + `390×844` Light/Dark) и живой браузерный `npm run check:ui-xray` действуют для **ВСЕХ** экранов, студий/оверлеев, модалок, порталов и Empty States из единого реестра [`screen-targets.mjs`](file:///C:/Clinic_MVP/dental-crm/.agents/skills/visual-audit-pipeline/scripts/screen-targets.mjs) (~70 целей).
+- **Категорически запрещено** останавливаться после 5 главных экранов (`Schedule`, `Visit`, `Patients`, `TreatmentPlans`, `Finance`): `Lab`, `Inventory`, `SanPin`, `Imaging/Radiology/Scanner`, `Documents`, `Communications/CRM/Marketing`, `Payroll`, `Analytics`, `Settings/Onboarding`, `Portal`, `DoctorPortal`, `Booking`, `Lounge`, `Auth`, все студии (`overlays`) и модалки (`modals`) проходят тот же контур аудита, перевода на примитивы и тестов.

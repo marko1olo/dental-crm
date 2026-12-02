@@ -10,7 +10,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 
 // Read CSS files to embed
 const baseCss = fs.readFileSync("apps/web/src/styles/themes.css", "utf8");
-const tokensCss = fs.readFileSync("apps/web/src/styles/tokens.css", "utf8");
+const tokensCss = fs.readFileSync("apps/web/src/styles/layers/01-tokens.css", "utf8");
 const anesthCss = fs.readFileSync("apps/web/src/components/anesthesia/anesthesia.css", "utf8");
 const tailwindCss = fs.existsSync("apps/web/src/styles/tailwind.css") 
   ? fs.readFileSync("apps/web/src/styles/tailwind.css", "utf8")
