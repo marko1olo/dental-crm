@@ -334,8 +334,9 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		{ kind: "DOUBLE_DASH", regex: /[A-ZА-Я0-9]--[A-ZА-Я0-9]/g },
 		{ kind: "ISO_TIMESTAMP", regex: /\b20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}/g },
 		{ kind: "SNAKE_CASE_ENUM", regex: /\b[a-z]{3,}_[a-z]{3,}(?:_[a-z]+)*\b/g },
-		{ kind: "DEV_SLANG", regex: /(?:в\s*1\s*клик|1-клик|Мандат\s*\d|Soft Negative|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност)/gi },
+		{ kind: "DEV_SLANG", regex: /(?:в\s*1\s*клик|1-клик|Мандат\s*\d|Soft Negative|\bindexeddb\b|\bmodeFit\b|копеечн(?:ая|ой|ую|ые)?\s+точност|идемпотентност\w*\s+пакет|интерактивный\s+индекс\s+здоровь)/gi },
 		{ kind: "REG_CODE_UI", regex: /(?:043\/у|804н|54-ФЗ|257\/у)/gi },
+		{ kind: "HARDCODED_BRAND", regex: /(?:\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/gi },
 		{ kind: "BROKEN_PLURAL", regex: /\b[02-9]\s+информированное\s+согласие\b/gi },
 		{ kind: "CYRILLIC_AMPERSAND", regex: /[А-Яа-яЁё]+\s+&\s+[А-Яа-яЁё]+/g },
 	];
@@ -474,7 +475,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 
 	// Hit-test whether bottom nav / mobile tabbar steals clicks or overlaps an active modal/BottomSheet
 	const modalOccludedByNav = [];
-	const bottomNavs = [...document.querySelectorAll(".mobile-bottom-nav, nav.fixed")].filter(isVisible);
+	const bottomNavs = [...document.querySelectorAll(".mobile-bottom-nav, nav.fixed, div.fixed.bottom-0, [data-testid='mobile-bottom-nav']")].filter(isVisible);
 	for (const dlg of topLevelDialogs) {
 		const dlgButtons = [...dlg.querySelectorAll("button")].filter(isVisible);
 		for (const nav of bottomNavs) {

@@ -184,3 +184,42 @@ test("Live apps/web/src tree adheres strictly to ui-purity-baseline.json ceiling
 		`\n🚨 UI PURITY REGRESSION В БОЕВОМ ФРОНТЕНДЕ:\n${violations.join("\n\n")}\n\nЗапусти: node scripts/check-ui-purity.mjs --list <rule>`,
 	);
 });
+
+test("Hardened UI purity catches inline style hex/zIndex/uppercase bypasses and clinical_admin_secret_leak while sparing CSS var() fallbacks", () => {
+	const dirtyInline = `
+		import React from "react";
+		import { denteAdminSecretRequestHeaders } from "../api";
+		export function DirtyInlineCard() {
+			const hdr = denteAdminSecretRequestHeaders();
+			return (
+				<div style={{ background: "#0f172a", zIndex: 9999, textTransform: "uppercase" }}>
+					<button type="button" style={{ backgroundColor: "#2dd4bf", backgroundImage: "linear-gradient(135deg, #fff 0%, #ccc 100%)" }}>
+						Оплатить
+					</button>
+				</div>
+			);
+		}
+	`;
+	const dirtyHits = scanTsxUiPurity("apps/web/src/components/patients/DirtyInlineCard.tsx", dirtyInline);
+	const dirtyRules = dirtyHits.map((h) => h.rule);
+	assert.equal(
+		dirtyRules.filter((r) => r === "inline_style_token_bypass").length,
+		5,
+		`Expected 5 inline_style_token_bypass findings (bg #0f172a, zIndex 9999, uppercase, bg #2dd4bf, linear-gradient), got ${JSON.stringify(dirtyHits)}`,
+	);
+	assert.ok(dirtyRules.includes("clinical_admin_secret_leak"), "Must catch denteAdminSecretRequestHeaders in clinical module");
+
+	const cleanInline = `
+		import React from "react";
+		export function CleanCssVarFallback() {
+			return (
+				<div style={{ backgroundColor: "var(--ink, #0f172a)" }}>
+					<button type="button" style={{ backgroundColor: "var(--paper)" }}>ОК</button>
+				</div>
+			);
+		}
+	`;
+	const cleanHits = scanTsxUiPurity("apps/web/src/components/patients/CleanCssVarFallback.tsx", cleanInline)
+		.filter((h) => h.rule !== "raw_button_outside_ui_kit");
+	assert.deepEqual(cleanHits, [], `CSS var(--token, fallback) must produce 0 inline_style_token_bypass hits, got ${JSON.stringify(cleanHits)}`);
+});

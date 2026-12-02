@@ -190,6 +190,58 @@ test("scanTestSource: detects vi.mock of the module under test (test-self-mock)"
 	assert.ok(rulesIn(res.findings).includes("test-self-mock"));
 });
 
+test("Hardened 6G test detectors: catch toBeTypeOf, fn.name, arr.length >= 0, status < 500, early return bailouts, and double-cast fake stubs (while sparing TS narrowing)", () => {
+	const code = `
+		import assert from "node:assert/strict";
+		import { describe, it, expect } from "vitest";
+		import { useVisitSave, runBilling } from "./visitSave";
+
+		describe("hardened 6G suite", () => {
+			it("weak typeOf and fn.name only", () => {
+				expect(useVisitSave).toBeTypeOf("function");
+				assert.equal(useVisitSave.name, "useVisitSave");
+				assert.ok([].length >= 0);
+				expect({ status: 404 }.status).toBeLessThan(500);
+			});
+
+			it("silent early return bailout without prior assertion", () => {
+				const ready = false;
+				if (!ready) return;
+				assert.equal(runBilling(100), 100);
+			});
+
+			it("honest TS discriminated union narrowing after assert.equal is allowed", () => {
+				const out: { ok: true; total: number } | { ok: false } = runBilling(100);
+				assert.equal(out.ok, true);
+				if (!out.ok) return;
+				assert.equal(out.total, 100);
+			});
+
+			it("unsafe fake stub double cast", () => {
+				const fakeCtx = { balanceRub: 100 } as unknown as { balanceKopecks: number };
+				assert.equal(runBilling(fakeCtx.balanceKopecks), 100);
+			});
+		});
+	`;
+	const res = scanTestSource(code, "apps/web/src/tests/hardened6g.test.ts");
+	const rules = rulesIn(res.findings);
+	assert.equal(
+		rules.filter((r) => r === "test-weak-only").length,
+		1,
+		`Must catch toBeTypeOf/fn.name/length>=0/status<500 weak-only test. Got: ${rules.join(", ")}`,
+	);
+	assert.equal(
+		rules.filter((r) => r === "test-early-return-guard").length,
+		1,
+		`Must catch silent early return bailout once, WITHOUT false-positiving TS narrowing after assert.equal! Got: ${rules.join(", ")}`,
+	);
+	assert.equal(
+		rules.filter((r) => r === "test-unsafe-double-cast").length,
+		1,
+		`Must catch fake stub 'as unknown as' in test files. Got: ${rules.join(", ")}`,
+	);
+});
+
 test("scanUppercaseButtons: detects uppercase on buttons/chips/tabs in TSX and CSS", () => {
 	const tempDir = mkdtempSync(join(repoRoot, "scratch", "ratchet-test-upper-"));
 	try {

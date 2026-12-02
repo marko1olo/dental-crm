@@ -21,6 +21,9 @@
     "unvalidated_org_header_in_prod": 0,
     "silent_limit_one_entity_fallback": 0,
     "unsealed_mutation_zod_schema": 0,
-    "zero_clamp_hides_negative_balance": 0
+    "zero_clamp_hides_negative_balance": 0,
+    "unvalidated_req_input_cast": 108,
+    "drizzle_for_update_without_order": 239,
+    "savepoint_catch_returns_ok": 2
   }
 }

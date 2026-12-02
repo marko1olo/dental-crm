@@ -311,6 +311,8 @@ export const TEST_RULES = [
 	"test-source-grep",
 	"test-swallowed-assertion",
 	"test-self-mock",
+	"test-early-return-guard",
+	"test-unsafe-double-cast",
 ];
 
 const TEST_ROOTS = new Set(["it", "test"]);
@@ -318,7 +320,7 @@ const SUITE_ROOTS = new Set(["describe", "suite"]);
 const ALLOWED_TEST_CHAIN = new Set(["skip", "only", "todo", "each", "concurrent", "sequential", "skipIf", "runIf", "fails"]);
 const ASSERT_ROOTS = new Set(["assert", "expect", "should", "expectTypeOf", "assertType"]);
 const HELPER_ASSERT_RE = /^(assert|expect|verify|ensure|must|check)[A-Z0-9_]/;
-const WEAK_MATCHERS = new Set(["toBeDefined", "toBeTruthy", "toBeFalsy", "doesNotThrow", "doesNotReject"]);
+const WEAK_MATCHERS = new Set(["toBeDefined", "toBeTruthy", "toBeFalsy", "doesNotThrow", "doesNotReject", "toBeTypeOf"]);
 const NEGATED_WEAK = new Set(["toBeNull", "toBeUndefined", "toThrow", "toBeNaN"]);
 const EQUALITY_MATCHERS = new Set(["equal", "strictEqual", "deepEqual", "deepStrictEqual", "toBe", "toEqual", "toStrictEqual"]);
 const NON_SUT_SPECIFIER = /^(?:node:|vitest$|@vitest\/|assert$|fs$|path$|os$|url$|crypto$|zlib$|child_process$|stream$|events$|http$|https$|util$|timers$|react$|react-dom|@testing-library\/|jsdom$|happy-dom$|pino$|zod$)/;
@@ -365,6 +367,8 @@ function isWeakOkArgument(arg) {
 		if ((op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken) && rightIsNullish) return true;
 		if (ts.isTypeOfExpression(unwrap(e.left)) && (op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken)) return true;
 		if (op === ts.SyntaxKind.GreaterThanToken && /\.length$/.test(e.left.getText()) && ts.isNumericLiteral(right) && right.text === "0") return true;
+		if (op === ts.SyntaxKind.GreaterThanEqualsToken && /\.length$/.test(e.left.getText()) && ts.isNumericLiteral(right) && right.text === "0") return true;
+		if (op === ts.SyntaxKind.LessThanToken && /\bstatus(?:Code)?$/i.test(e.left.getText()) && ts.isNumericLiteral(right) && Number(right.text) >= 500) return true;
 	}
 	return false;
 }
@@ -417,7 +421,7 @@ function isMutationOp(kind) {
 	);
 }
 
-function analyzeAssertion(call, sf, localLiteralVars) {
+function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
 	const callee = call.expression;
 	let matcher = null;
 	let negated = false;
@@ -460,9 +464,37 @@ function analyzeAssertion(call, sf, localLiteralVars) {
 
 	let weak = false;
 	if (root === "assert" && matcher === "ok") weak = subject ? isWeakOkArgument(subject) : true;
-	else if (root === "assert" && matcher === "notEqual") weak = !!expected && /^(undefined|null)$/.test(expected.getText(sf));
-	else if (EQUALITY_MATCHERS.has(matcher) && subject && ts.isTypeOfExpression(unwrap(subject))) weak = true;
-	else if (WEAK_MATCHERS.has(matcher)) weak = true;
+	else if (root === "assert" && (matcher === "notEqual" || matcher === "notStrictEqual")) {
+		weak = !!expected && /^(undefined|null)$/.test(expected.getText(sf));
+	} else if (EQUALITY_MATCHERS.has(matcher) && subject && ts.isTypeOfExpression(unwrap(subject))) weak = true;
+	else if (
+		EQUALITY_MATCHERS.has(matcher) &&
+		subject &&
+		ts.isPropertyAccessExpression(unwrap(subject)) &&
+		unwrap(subject).name.text === "name" &&
+		ts.isIdentifier(unwrap(subject).expression) &&
+		sutSymbols?.has(unwrap(subject).expression.text)
+	) {
+		weak = true;
+	} else if (
+		matcher === "toBeGreaterThanOrEqual" &&
+		subject &&
+		/\.length$/.test(subject.getText(sf)) &&
+		expected &&
+		ts.isNumericLiteral(unwrap(expected)) &&
+		unwrap(expected).text === "0"
+	) {
+		weak = true;
+	} else if (
+		matcher === "toBeLessThan" &&
+		subject &&
+		/\bstatus(?:Code)?$/i.test(subject.getText(sf)) &&
+		expected &&
+		ts.isNumericLiteral(unwrap(expected)) &&
+		Number(unwrap(expected).text) >= 500
+	) {
+		weak = true;
+	} else if (WEAK_MATCHERS.has(matcher)) weak = true;
 	else if (negated && NEGATED_WEAK.has(matcher)) weak = true;
 
 	let tautology = false;
@@ -571,8 +603,22 @@ export function scanTestSource(text, fileName) {
 	const sutSymbols = collectSutSymbols(sf);
 	const baseStem = basename(fileName).replace(/\.(test|spec)\.[cm]?[jt]sx?$/, "");
 
-	// Check for self-mocking (`vi.mock("./foo")` inside `foo.test.ts`).
+	// Check for self-mocking (`vi.mock("./foo")` inside `foo.test.ts`) and unsafe fake stub double-casts (`as unknown as` / `as any`).
 	walk(sf, (node) => {
+		if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+			const typeNode = node.type;
+			const isConst = ts.isTypeReferenceNode(typeNode) && typeNode.typeName.getText() === "const";
+			if (!isConst) {
+				const inner = unwrap(node.expression);
+				const innerIsCast = inner && (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner));
+				if (
+					(innerIsCast && isUnknownOrAnyOrNever(inner.type)) ||
+					typeNode.kind === ts.SyntaxKind.AnyKeyword
+				) {
+					findings.push({ rule: "test-unsafe-double-cast", line: lineOf(sf, node.getStart(sf)), text: snippet(sf, node) });
+				}
+			}
+		}
 		if (!ts.isCallExpression(node)) return;
 		const callee = node.expression;
 		if (
@@ -635,7 +681,7 @@ export function scanTestSource(text, fileName) {
 		walk(body, (n) => {
 			if (ts.isCallExpression(n)) {
 				if (n !== node && describeTestCall(n)?.isTest) hasNestedTests = true;
-				const a = analyzeAssertion(n, sf, localLiteralVars);
+				const a = analyzeAssertion(n, sf, localLiteralVars, sutSymbols);
 				if (a) assertions.push(a);
 				if (n.expression.kind === ts.SyntaxKind.ImportKeyword) hasDynamicImportOrFetch = true;
 				const calleeText = ts.isIdentifier(n.expression) ? n.expression.text : ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : "";
@@ -681,6 +727,81 @@ export function scanTestSource(text, fileName) {
 
 		if (readsProjectSource && hasSizeAstNode) at("test-size-assertion");
 		else if (readsProjectSource && hasContentAssertAstNode) at("test-source-grep");
+
+		// Early return guard: `if (!row) return;` / `if (!isDbReady) return ctx.skip(...);` inside test flow without prior narrowing assertion
+		const branchHasAssertOrThrow = (branchNode) => {
+			let hasCheck = false;
+			const scanBranch = (cur) => {
+				if (hasCheck) return;
+				if (ts.isThrowStatement(cur)) {
+					hasCheck = true;
+					return;
+				}
+				if (ts.isCallExpression(cur) && analyzeAssertion(cur, sf, localLiteralVars, sutSymbols)) {
+					hasCheck = true;
+					return;
+				}
+				if (cur !== branchNode && (ts.isFunctionLike(cur) || ts.isClassDeclaration(cur))) {
+					return;
+				}
+				ts.forEachChild(cur, scanBranch);
+			};
+			scanBranch(branchNode);
+			return hasCheck;
+		};
+		const hasPrecedingAssertionForCondition = (ifNode) => {
+			const parent = ifNode.parent;
+			if (!parent || !ts.isBlock(parent)) return false;
+			const idx = parent.statements.indexOf(ifNode);
+			if (idx <= 0) return false;
+			const prev = parent.statements[idx - 1];
+			let foundAssert = false;
+			walk(prev, (n) => {
+				if (ts.isCallExpression(n) && analyzeAssertion(n, sf, localLiteralVars, sutSymbols)) {
+					foundAssert = true;
+				}
+			});
+			return foundAssert;
+		};
+		const scanIfReturnGuards = (cur) => {
+			if (cur !== body && (ts.isFunctionLike(cur) || ts.isClassDeclaration(cur))) {
+				return;
+			}
+			if (ts.isIfStatement(cur)) {
+				const narrowedByPrevAssert = hasPrecedingAssertionForCondition(cur);
+				for (const branch of [cur.thenStatement, cur.elseStatement].filter(Boolean)) {
+					let hasBareReturn = false;
+					let hasSkipCall = false;
+					const findRet = (bNode) => {
+						if (bNode !== branch && (ts.isFunctionLike(bNode) || ts.isClassDeclaration(bNode))) {
+							return;
+						}
+						if (ts.isCallExpression(bNode) && /\.\bskip$/.test(bNode.expression.getText(sf))) {
+							hasSkipCall = true;
+						}
+						if (
+							ts.isReturnStatement(bNode) &&
+							(!bNode.expression ||
+								(ts.isIdentifier(bNode.expression) && bNode.expression.text === "undefined") ||
+								(ts.isCallExpression(bNode.expression) && /\.\bskip$/.test(bNode.expression.expression.getText(sf))))
+						) {
+							hasBareReturn = true;
+						}
+						ts.forEachChild(bNode, findRet);
+					};
+					findRet(branch);
+					if ((hasBareReturn || hasSkipCall) && (hasSkipCall || (!narrowedByPrevAssert && !branchHasAssertOrThrow(branch)))) {
+						findings.push({
+							rule: "test-early-return-guard",
+							line: lineOf(sf, cur.getStart(sf)),
+							text: snippet(sf, cur),
+						});
+					}
+				}
+			}
+			ts.forEachChild(cur, scanIfReturnGuards);
+		};
+		scanIfReturnGuards(body);
 
 		walk(body, (n) => {
 			if (!ts.isTryStatement(n) || !n.catchClause) return;

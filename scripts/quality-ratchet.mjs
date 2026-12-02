@@ -366,6 +366,31 @@ const LABELS = {
 	"test-source-grep": "test greps source text, runs nothing",
 	"test-swallowed-assertion": "assertion inside try/catch that swallows",
 	"test-self-mock": "test mocks the module under test",
+	"test-early-return-guard": "early return in test if-guard bails out silent",
+	"test-unsafe-double-cast": "as unknown as / as any fake stub cast in test",
+};
+
+const RULE_GUIDANCE = {
+	"test-weak-only": {
+		title: "ТЕСТ СОДЕРЖИТ ТОЛЬКО СЛАБЫЕ ПРОВЕРКИ (Часть 6Г — Запрет пустышек)",
+		why: "Проверки вроде toBeDefined(), toBeTruthy(), toBeTypeOf('function'), fn.name, arr.length >= 0 или res.status < 500 не проверяют ни бизнес-логику, ни значения. Даже если расчёт копеек или RBAC сломаются — такой тест останется зелёным.",
+		fix: "Замените пустышки на предметные проверки результатов реального вызова SUT: точные суммы в копейках, поля ответа, статус-коды (403/422/200), SQL-эффекты и граничные негативные кейсы.",
+	},
+	"test-early-return-guard": {
+		title: "РАННИЙ ВЫХОД В ТЕСТЕ (`if (...) return;`) БЕЗ ASSERT (ТИХИЙ САБОТАЖ 6Г)",
+		why: "Если условие предустановки (например `!dbReady` или `!row`) не выполнилось, тест молча выходит через `return;` и считается ПРОЙДЕННЫМ (GREEN) с нулём выполненных проверок, маскируя сломанное окружение или пустую выборку БД.",
+		fix: "Удалите тихий `return;` и упадите явно (`assert.ok(row, 'Ожидалась запись в БД')`), либо вынесите условие в честную ветку, где в обеих ветвях исполняются строгие assertions.",
+	},
+	"test-unsafe-double-cast": {
+		title: "НЕБЕЗОПАСНЫЙ ДВОЙНОЙ КАСТ (`as unknown as T` / `as any`) В ТЕСТЕ",
+		why: "Подмена полного доменного контракта (`Dashboard`, `AppLogicContextType`) обрезанной заглушкой через `as unknown as` отключает TypeScript-проверку: при переименовании `balanceRub -> balanceKopecks` или добавлении обязательного `organizationId` тест продолжает собираться на мёртвых полях.",
+		fix: "Вынесите типобезопасную фабрику тестовых фикстур (`makeTestPatient()`, `makeTestContext()`), строго удовлетворяющую реальному интерфейсу из `@dental/shared`, либо передавайте минимальный реальный проп в тестируемый субкомпонент.",
+	},
+	"test-phantom-no-sut": {
+		title: "ФАНТОМНЫЙ ТЕСТ БЕЗ ВЫЗОВА БОЕВОГО КОДА ПРОЕКТА",
+		why: "Тест сравнивает локальные JS-литералы или переписанные копии формул внутри самого `.test.ts` файла и никогда не падает при поломке реального сервиса/компонента.",
+		fix: "Импортируйте и вызывайте реальную функцию/хук/роут/компонент из `packages/shared`, `apps/api` или `apps/web`, проверяя его реальный вывод и ошибки.",
+	},
 };
 
 export function labelOf(rule) {
@@ -403,6 +428,12 @@ function runCli() {
 		}
 		console.log(`${args.list}: ${items.length}`);
 		for (const f of items.slice(0, args.limit)) console.log(`  ${f.file}:${f.line}  ${f.text}`);
+		const guidance = RULE_GUIDANCE[args.list];
+		if (guidance) {
+			console.log(`\n🏛️  АРХИТЕКТУРНЫЙ РАЗБОР [${args.list}]: ${guidance.title}`);
+			console.log(`   ПОЧЕМУ ОПАСНО: ${guidance.why}`);
+			console.log(`   КАК ЧИНИТЬ:    ${guidance.fix}`);
+		}
 		process.exit(0);
 	}
 
@@ -486,6 +517,12 @@ function runCli() {
 		for (const r of evaluation.regressions) {
 			console.error(`  ${labelOf(r.rule)}: ${r.current} > limit ${r.limit} (+${r.delta})${r.reason ? ` [${r.reason}]` : ""}`);
 			for (const f of findings[r.rule].slice(-Math.min(Math.max(r.delta, 3), 8))) console.error(`    ${f.file}:${f.line}  ${f.text}`);
+			const guidance = RULE_GUIDANCE[r.rule];
+			if (guidance) {
+				console.error(`    [МАНИФЕСТ ${r.rule}] ${guidance.title}`);
+				console.error(`    ПОЧЕМУ ОПАСНО: ${guidance.why}`);
+				console.error(`    КАК ЧИНИТЬ:    ${guidance.fix}`);
+			}
 		}
 		for (const b of evaluation.floorBreaches) {
 			console.error(`  floor ${b.key}: ${b.current} < ${b.floor}. Files or tests disappeared. If tests were removed on purpose: --accept-test-removal=${b.current} --reason "..."`);

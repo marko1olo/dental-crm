@@ -61,8 +61,9 @@ test("CLI парсер аргументов: значения по умолча�
 	assert.equal(def.samples, 100);
 	assert.equal(def.seed, null);
 	assert.equal(def.list, "all");
-	assert.equal(def.strict, false);
+	assert.equal(def.strict, true);
 	assert.equal(def.json, false);
+	assert.equal(parseCliArgs(["--warn-only"]).strict, false);
 
 	// Передача флагов через пробел
 	const opts1 = parseCliArgs(["--samples", "10", "--seed", "test-42", "--list", "doors", "--strict", "--json"]);
@@ -309,12 +310,12 @@ test("E2E CLI execution: --strict with defects returns Exit Code 1", () => {
 	}
 });
 
-test("E2E CLI execution: without --strict returns Exit Code 0 even with warnings", () => {
+test("E2E CLI execution: with --warn-only returns Exit Code 0 even with warnings", () => {
 	const scriptPath = path.resolve("scripts/dice-audit.mjs");
-	const res = spawnSync("node", [scriptPath, "--list", "doors", "--samples", "5"], {
+	const res = spawnSync("node", [scriptPath, "--list", "doors", "--samples", "5", "--warn-only"], {
 		encoding: "utf8",
 	});
-	assert.equal(res.status, 0, "Без --strict CLI работает в режиме инспекции и выходит с Exit Code 0");
+	assert.equal(res.status, 0, "С --warn-only CLI работает в режиме инспекции и выходит с Exit Code 0");
 });
 
 test("Мутационное тестирование: намеренно внедренные дефекты гарантированно отлавливаются инспектором", () => {
@@ -657,6 +658,92 @@ test("Hardened auditFields: различает бонусные баллы/пр�
 		const fieldReport = auditFields(tmpDir, createPrng(1), 5);
 		assert.equal(fieldReport.totalContractsFound, 1);
 		assert.equal(fieldReport.sampled[0]?.status, "CLEAN");
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Hardened dice-audit: skips bracket-only lines, emits contextual paragraph + AI mandate, supports factory doors, and spares percentage (a / b) * 100", () => {
+	const tmpDir = mkdtempSync(path.join(os.tmpdir(), "dice-paragraph-factory-"));
+	try {
+		const routesDir = path.join(tmpDir, "apps/api/src/routes");
+		const sharedDir = path.join(tmpDir, "packages/shared/src/analytics");
+		mkdirSync(routesDir, { recursive: true });
+		mkdirSync(sharedDir, { recursive: true });
+
+		writeFileSync(
+			path.join(sharedDir, "kpiSample.ts"),
+			[
+				"export function calcPct(revKop: number, planKop: number): number {",
+				"  const overallPct = planKop > 0 ? Number(((revKop / planKop) * 100).toFixed(1)) : 0;",
+				"  return overallPct;",
+				"}",
+			].join("\n"),
+			"utf8",
+		);
+		writeFileSync(
+			path.join(routesDir, "factoryDoors.ts"),
+			[
+				'import { defineTenantQuery, defineTenantMutation } from "../../core/routeFactories";',
+				"export function registerFactorySample(app: unknown) {",
+				'  defineTenantQuery(app, { method: "GET", path: "/api/clean-q", permission: "patients.read", handler: async ({ tx }) => tx.select().from(patients) });',
+				'  defineTenantMutation(app, { method: "POST", path: "/api/clean-m", permission: "patients.write", handler: async ({ tx }) => tx.insert(patients).values({}) });',
+				'  defineTenantQuery(app, { method: "GET", path: "/api/mutating-get", permission: "patients.read", handler: async ({ tx }) => tx.insert(patients).values({}) });',
+				"}",
+			].join("\n"),
+			"utf8",
+		);
+
+		const report = runDiceAudit({ samples: 6, seed: "para-seed" }, tmpDir);
+		assert.ok(report.lines.length >= 1, "Must sample non-trivial meaningful code lines");
+		for (const sample of report.lines) {
+			assert.ok(Array.isArray(sample.paragraph) && sample.paragraph.length >= 1, "Must populate contextual paragraph array");
+			assert.ok(sample.paragraph.some((p) => p.isTarget), "Paragraph must mark target line with isTarget");
+			assert.ok(!/^[{}()[\];,<>\/]+$/.test(sample.code), `Sampled line must not be bare brackets: ${sample.code}`);
+		}
+
+		// Percentage formulas (revKop / planKop) * 100 and (grossProfitKopecks / netRevenueKopecks) * 10000 / 100 must NOT trigger MANDATE_8bm_RAW_MONEY_DIVISION
+		const pctLineRes = inspectLine({
+			relPath: "packages/shared/src/analytics/kpiSample.ts",
+			lineNum: 2,
+			current: "  const overallPct = planKop > 0 ? Number(((revKop / planKop) * 100).toFixed(1)) : 0;",
+			before: ["export function calcPct(revKop: number, planKop: number): number {"],
+			after: ["  return overallPct;", "}"],
+		});
+		assert.equal(pctLineRes.status, "CLEAN", `Percentage ratio (revKop/planKop)*100 must be CLEAN, got: ${JSON.stringify(pctLineRes.defects)}`);
+
+		const pctTwoDecimalRes = inspectLine({
+			relPath: "packages/shared/src/finance/clinicExpensesEngine.ts",
+			lineNum: 379,
+			current: "  grossMarginPercent = Math.round((grossProfitKopecks / netRevenueKopecks) * 10000) / 100;",
+			before: ["  if (netRevenueKopecks > 0) {"],
+			after: ["  }"],
+		});
+		assert.equal(
+			pctTwoDecimalRes.status,
+			"CLEAN",
+			`2-decimal margin percentage Math.round((a/b)*10000)/100 must be CLEAN, got: ${JSON.stringify(pctTwoDecimalRes.defects)}`,
+		);
+
+		const bpsPctRes = inspectLine({
+			relPath: "apps/web/src/components/treatment-plans/stageMutations/itemMutations.ts",
+			lineNum: 28,
+			current: "  ? percentageOfKopecks(unitKop, discountPct * 100)",
+			before: ["  const discountPct = discountPercent || 0;"],
+			after: ["  : (0 as Kopecks);"],
+		});
+		assert.equal(
+			bpsPctRes.status,
+			"CLEAN",
+			`Percent-to-basis-points discountPct * 100 must be CLEAN, got: ${JSON.stringify(bpsPctRes.defects)}`,
+		);
+
+		// auditDoors skips clean GET queries, discovers defineTenantMutation POST and flags mutating GET on defineTenantQuery
+		const doorsRes = auditDoors(tmpDir, createPrng(3), 10);
+		assert.equal(doorsRes.totalDoorsFound, 2, "auditDoors must discover mutating factory routes and defective mutating GET");
+		const mutGet = doorsRes.sampled.find((d) => d.routeSignature.includes("/api/mutating-get"));
+		assert.equal(mutGet?.status, "DEFECT", "defineTenantQuery performing tx.insert() on GET must fail auditDoors");
+		assert.equal(doorsRes.sampled.some((d) => d.routeSignature.includes("/api/clean-q")), false, "Clean GET query must not be flagged as mutation defect");
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}

@@ -13,14 +13,15 @@ import {
 } from "../lib/backend-rot-rules.mjs";
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
 
-test("Backend AST rot inquisitor catches all 19 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
+test("Backend AST rot inquisitor catches all 22 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
 	const rottenApiRoute = `
 		export function registerBadRoutes(app) {
 			app.get("/api/patients/bad", async (request) => {
 				const orgSpoof = request.headers["x-organization-id"];
+				const body = request.body as { patientId: string };
 				const rows = await db.select().from(patients);
 				const randomPatient = await db.select().from(patients).where(eq(patients.organizationId, orgSpoof)).limit(1);
-				return { rows, randomPatient };
+				return { rows, randomPatient, body };
 			});
 		}
 
@@ -32,16 +33,17 @@ test("Backend AST rot inquisitor catches all 19 rot rules with detailed Russian 
 			return db.transaction(async (tx) => {
 				const rows = await db.select().from(patients);
 				await tx.execute("SELECT * FROM invoices WHERE patient_id = '1' FOR UPDATE");
+				const locked = await tx.select().from(invoices).where(eq(invoices.organizationId, orgId)).for("update");
 				await tx.execute(sql.raw(\`SELECT * FROM invoices WHERE id = '\${patientId}'\`));
 				await fetch("https://example.org/hook");
 				wsBroker.broadcastToOrganization(orgId, { type: "PHANTOM_EVENT" });
 				if (process.env.NODE_ENV === "test") return { ok: true };
-				return rows;
+				return { rows, locked };
 			});
 		}
 
 		export function brokenDateKey(d: Date) {
-			return d.toISOString().slice(0, 10);
+			return d.toISOString().substring(0, 10);
 		}
 		export function computeBrokenRub(priceKopecks: number) {
 			return priceKopecks / 100;
@@ -60,6 +62,11 @@ test("Backend AST rot inquisitor catches all 19 rot rules with detailed Russian 
 				await db.transaction(async (tx) => tx.execute("SELECT 1"));
 			} catch {
 				return reply.send({ ok: true });
+			}
+			try {
+				await withSavepoint(tx, async () => tx.execute("SELECT 1"));
+			} catch {
+				return reply.code(201).send({ ok: true, fallback: true });
 			}
 		}
 		const leakCache = new Map<string, string>();
@@ -198,7 +205,7 @@ test("scanBackendRotTree scans temp workspace accurately across base and migrati
 		for (const baseRule of BACKEND_ROT_BASE_RULE_KEYS) {
 			assert.equal(scan.counts[baseRule], 0);
 		}
-		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 5);
+		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 8);
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
@@ -212,6 +219,9 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 		silent_limit_one_entity_fallback: 3,
 		unsealed_mutation_zod_schema: 14,
 		zero_clamp_hides_negative_balance: 4,
+		unvalidated_req_input_cast: 108,
+		drizzle_for_update_without_order: 239,
+		savepoint_catch_returns_ok: 2,
 	};
 
 	// 1. Regression on base rule even if baseline was tampered > 0
@@ -242,5 +252,38 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 	// 4. Strict mode forces 0 on migration rules too
 	const strictFail = evaluateBackendRotRatchet(baseLimits, baseLimits, { isStrict: true });
 	assert.equal(strictFail.ok, false);
-	assert.equal(strictFail.regressions.length, 5);
+	assert.equal(strictFail.regressions.length, 8);
+});
+
+test("Hardened AST rules catch defineTenantQuery calling global db.* and allow ordered Drizzle .for('update')", () => {
+	const queryBypass = `
+		export function registerBadQuery(server) {
+			defineTenantQuery(server, {
+				method: "GET",
+				path: "/api/bad-query",
+				permission: "patients.read",
+				handler: async ({ organizationId }) => {
+					return db.select().from(patients).where(eq(patients.organizationId, organizationId));
+				},
+			});
+		}
+	`;
+	const badFindings = scanBackendRotAst("apps/api/src/routes/patients/badQuery.ts", queryBypass);
+	assert.ok(
+		badFindings.some((f) => f.rule === "tx_calls_global_db"),
+		"defineTenantQuery handler calling global db.select() must be flagged as tx_calls_global_db",
+	);
+
+	const cleanOrderedLock = `
+		export async function cleanLockedRead(tx, orgId: string) {
+			return tx
+				.select()
+				.from(invoices)
+				.where(eq(invoices.organizationId, orgId))
+				.orderBy(asc(invoices.id))
+				.for("update");
+		}
+	`;
+	const cleanFindings = scanBackendRotAst("apps/api/src/routes/billing/cleanLockedRead.ts", cleanOrderedLock);
+	assert.deepEqual(cleanFindings, [], `Ordered .for('update') must produce 0 findings, got: ${JSON.stringify(cleanFindings)}`);
 });

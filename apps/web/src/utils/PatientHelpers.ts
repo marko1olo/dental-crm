@@ -68,7 +68,6 @@ import {
 	type MprProjection,
 	type MprWindowPreset,
 } from "../imagingUiLabels";
-import { denteAdminSecretRequestHeaders } from "../lib/denteRequestHeaders";
 import { actionFailureToast } from "../lib/panelStateText";
 import {
 	readDenteClinicToken,

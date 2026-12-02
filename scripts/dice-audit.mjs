@@ -355,7 +355,7 @@ export function inspectLine(sample) {
 
 		// Проверка 3: Опасное деление на 100 или скрытое умножение на 0.01 / .01 для денег (Мандат 8bm)
 		const isCanonicalMoneyFile = /(?:^|\/)(?:money|kopecksArithmetic|billingMath)\.[cm]?[jt]sx?$/i.test(relPath);
-		if (!isCanonicalMoneyFile && RAW_MONEY_MATH_RE.test(currentCode)) {
+		if (!isCanonicalMoneyFile && isRawMoneyMathCode(currentCode)) {
 			const isDiv = /\/\s*100\b/.test(currentCode);
 			defects.push({
 				rule: isDiv ? "MANDATE_8bm_RAW_MONEY_DIVISION" : "MANDATE_8bm_RAW_MONEY_MULTIPLICATION",
@@ -425,7 +425,7 @@ export function inspectLine(sample) {
 				message: "В блоке обнаружен слепой каст 'as any'. Требуется строгая типизация.",
 			});
 		}
-		if (!isCanonicalMoneyFile && RAW_MONEY_MATH_RE.test(contextCode) && !RAW_MONEY_MATH_RE.test(currentCode)) {
+		if (!isCanonicalMoneyFile && isRawMoneyMathCode(contextCode) && !isRawMoneyMathCode(currentCode)) {
 			defects.push({
 				rule: "MANDATE_8bm_CONTEXT_RAW_MONEY_DIVISION",
 				severity: "HIGH",
@@ -449,10 +449,43 @@ export function inspectLine(sample) {
 		}
 	}
 
+	const trimmed = current.trim();
+	const contextWindowBefore = [];
+	const startBefore = Math.max(0, before.length - 4);
+	for (let b = startBefore; b < before.length; b++) {
+		contextWindowBefore.push({ lineNum: lineNum - (before.length - b), text: before[b], isTarget: false });
+	}
+	const contextWindowAfter = [];
+	const endAfter = Math.min(after.length, 5);
+	for (let a = 0; a < endAfter; a++) {
+		contextWindowAfter.push({ lineNum: lineNum + a + 1, text: after[a], isTarget: false });
+	}
+	const rawParagraph = [
+		...contextWindowBefore,
+		{ lineNum, text: current, isTarget: true },
+		...contextWindowAfter,
+	];
+	while (rawParagraph.length > 1 && !rawParagraph[0].isTarget && rawParagraph[0].text.trim().length === 0) {
+		rawParagraph.shift();
+	}
+	while (
+		rawParagraph.length > 1 &&
+		!rawParagraph[rawParagraph.length - 1].isTarget &&
+		rawParagraph[rawParagraph.length - 1].text.trim().length === 0
+	) {
+		rawParagraph.pop();
+	}
+	const paragraph = rawParagraph.map((entry) => ({
+		lineNum: entry.lineNum,
+		text: entry.text.length > 140 ? `${entry.text.slice(0, 137)}...` : entry.text,
+		isTarget: entry.isTarget,
+	}));
+
 	return {
 		relPath,
 		lineNum,
-		code: current.trim(),
+		code: trimmed,
+		paragraph,
 		system: { domain, layer },
 		officialDoor,
 		status: defects.length === 0 ? "CLEAN" : "DEFECT",
@@ -468,6 +501,17 @@ export function inspectLine(sample) {
 /* ------------------------------------------------------------------ *
  * Секция 6. Случайная выборка строк кодовой базы (Dice Lines)
  * ------------------------------------------------------------------ */
+
+export function isTrivialOrBracketOnlyLine(rawLine) {
+	const trimmed = (rawLine || "").trim();
+	if (trimmed.length < 4) return true;
+	if (/^(?:\/\/|\/\*|\*\/|\*\s)/.test(trimmed) || trimmed === "*") return true;
+	if (/^[{}()[\];,<>\/\\.`'"]+$/.test(trimmed)) return true;
+	if (/^<\/[A-Za-z0-9_.-]+\s*>$/.test(trimmed) || trimmed === "<>" || trimmed === "</>") return true;
+	if (/^(?:return\s*\(?|else\s*\{?|try\s*\{?|finally\s*\{?|break;?|continue;?|default:)$/.test(trimmed)) return true;
+	if (!/[a-zA-Zа-яА-ЯёЁ0-9_$]{2,}/.test(trimmed)) return true;
+	return false;
+}
 
 export function sampleLines(files, count, prng, rootDir) {
 	if (!files || files.length === 0) return [];
@@ -507,7 +551,7 @@ export function sampleLines(files, count, prng, rootDir) {
 	const fileLinesCache = new Map();
 
 	let attempts = 0;
-	const maxAttempts = count * 20;
+	const maxAttempts = count * 45;
 
 	while (samples.length < count && attempts < maxAttempts) {
 		attempts++;
@@ -538,17 +582,25 @@ export function sampleLines(files, count, prng, rootDir) {
 
 		if (lines.length === 0) continue;
 
-		// Выбираем случайную строку
-		const lineIndex = Math.floor(prng() * lines.length);
+		// Выбираем содержательную случайную строку (реролл одиночных скобок, пустых строк и тегов вроде `})` / `</div>`)
+		let chosenIdx = -1;
+		for (let lineTry = 0; lineTry < 6; lineTry++) {
+			const candidateIdx = Math.floor(prng() * lines.length);
+			const candidateLine = lines[candidateIdx];
+			const coordCandidate = `${selectedFile}:${candidateIdx + 1}`;
+			if (usedCoordinates.has(coordCandidate)) continue;
+			if (!isTrivialOrBracketOnlyLine(candidateLine)) {
+				chosenIdx = candidateIdx;
+				break;
+			}
+		}
+		if (chosenIdx === -1) continue;
+
+		const lineIndex = chosenIdx;
 		const lineNum = lineIndex + 1;
 		const coordKey = `${selectedFile}:${lineNum}`;
-
-		if (usedCoordinates.has(coordKey)) continue;
 		usedCoordinates.add(coordKey);
-
-		// Пропускаем абсолютно пустые строки
 		const current = lines[lineIndex];
-		if (!current || current.trim().length === 0) continue;
 
 		const start = Math.max(0, lineIndex - 15);
 		const end = Math.min(lines.length - 1, lineIndex + 15);
@@ -1044,6 +1096,10 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 				/\b(fastify|app|router|server)\.(get|post|put|patch|delete)\s*(?:<[^>]*>)?\s*\(/i,
 			);
 			const isRouteConfig = /\b(fastify|app|router|server)\.route\s*(?:<[^>]*>)?\s*\(/i.test(line);
+			const factoryMatch = line.match(
+				/\b(defineTenantQuery|defineTenantMutation|defineStreamRoute|definePublicRoute|defineWebhookRoute)\s*\(/,
+			);
+			const factoryName = factoryMatch ? factoryMatch[1] : null;
 			let routeMethod = methodMatch ? methodMatch[2].toUpperCase() : null;
 
 			if (!routeMethod && isRouteConfig) {
@@ -1054,11 +1110,26 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 				}
 			}
 
+			if (!routeMethod && factoryName) {
+				if (factoryName === "defineTenantQuery") {
+					routeMethod = "GET";
+				} else {
+					const factoryCfgPreview = lines.slice(i, Math.min(lines.length, i + 10)).join("\n");
+					const fMethodMatch = factoryCfgPreview.match(/method:\s*['"](GET|POST|PUT|PATCH|DELETE)['"]/i);
+					routeMethod = fMethodMatch
+						? fMethodMatch[1].toUpperCase()
+						: factoryName === "defineTenantMutation" || factoryName === "defineWebhookRoute"
+							? "POST"
+							: "GET";
+				}
+			}
+
 			if (!routeMethod) continue;
 
 			const lineNum = i + 1;
-			const callStartOffset =
-				lineStartOffsets[i] + line.search(/\b(fastify|app|router|server)\./i);
+			const callStartOffset = factoryName
+				? lineStartOffsets[i] + line.search(/\bdefine(?:TenantQuery|TenantMutation|StreamRoute|PublicRoute|WebhookRoute)\s*\(/)
+				: lineStartOffsets[i] + line.search(/\b(fastify|app|router|server)\./i);
 			const openParenIdx = content.indexOf("(", callStartOffset);
 			const fullCallBlock =
 				openParenIdx !== -1
@@ -1108,10 +1179,16 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 
 			const routeUrlMatch =
 				codeOnlyCall.match(/['"](\/api\/[^'"]+)['"]/) ||
+				codeOnlyCall.match(/\bpath:\s*[`'"]([^`'"]+)[`'"]/) ||
 				codeOnlyCall.match(/['"](\/[^'"]+)['"]/);
 			const routeUrl = routeUrlMatch ? routeUrlMatch[1] : "";
-			const isPublicRoute = PUBLIC_ROUTE_PATTERNS.some((pat) => pat.test(routeUrl));
-			const isWebhookRoute = WEBHOOK_ROUTE_PATTERN.test(routeUrl);
+			const isTenantFactory = factoryName === "defineTenantQuery" || factoryName === "defineTenantMutation";
+			const isProtectedStreamFactory = factoryName === "defineStreamRoute";
+			const isPublicRoute =
+				factoryName === "definePublicRoute" ||
+				PUBLIC_ROUTE_PATTERNS.some((pat) => pat.test(routeUrl)) ||
+				(isProtectedStreamFactory && /\bpermission:\s*['"](?:public|legacy_public)[^'"]*['"]/.test(codeOnlyCall));
+			const isWebhookRoute = factoryName === "defineWebhookRoute" || WEBHOOK_ROUTE_PATTERN.test(routeUrl);
 
 			if (routeMethod === "GET") {
 				// Исключаем обязательное 152-ФЗ логирование чтения PHI (auditLogs / medicalAudit*)
@@ -1147,7 +1224,7 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 				);
 			const hasManualIdempotencyInsert = /\.insert\s*\(\s*idempotencyKeys\s*\)/.test(codeOnlyBody);
 			const hasInlineWebhookVerifier =
-				/verify\w*Signature|verifyProdoctorovWebhookAuth|verifyClinicMedflexSignature|authenticatePbxWebhook|handleInstantAck|guardReceiptCall|receiptSecretMatches|hmac|timingSafeEqual|timingSafeSecretEqual|webhookSecret|telegramSecret|secretToken|x-telegram-bot-api-secret-token|\bsignature\b/i.test(
+				/verify\w*Signature|verify\w*Webhook|verifySecret|secretHeader|verifyProdoctorovWebhookAuth|verifyClinicMedflexSignature|authenticatePbxWebhook|handleInstantAck|guardReceiptCall|receiptSecretMatches|hmac|timingSafeEqual|timingSafeSecretEqual|webhookSecret|telegramSecret|secretToken|x-telegram-bot-api-secret-token|\bsignature\b/i.test(
 					codeOnlyBody,
 				);
 			const hasPreHookWebhookVerifier =
@@ -1171,15 +1248,16 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 				}
 			}
 
-			const hasTransaction = /db\.transaction|withTenantCtx|\bwithSavepoint\b|\btx\./i.test(codeOnlyBody);
-			const hasRawMoneyMath = RAW_MONEY_MATH_RE.test(codeOnlyBody);
+			const hasTransaction =
+				isTenantFactory || /db\.transaction|withTenantCtx|withTenantWriteCtx|runWriteTx|\bwithSavepoint\b|\btx\./i.test(codeOnlyBody);
+			const hasRawMoneyMath = isRawMoneyMathCode(codeOnlyBody);
 			const usesKopecks = /kopecks|amountKopecks|priceKopecks/i.test(codeOnlyBody);
 
 			const issues = [];
 			if (hasRawMoneyMath) {
 				issues.push("Ручные float-расчёты сумм (/ 100, * 0.01) в обход @dental/shared/src/money.ts (Мандат 8bm)");
 			}
-			if (hasManualIdempotencyInsert) {
+			if (hasManualIdempotencyInsert && !isPublicRoute) {
 				issues.push("Ручная запись в таблицу idempotencyKeys в обход глобального idempotencyPlugin (ROT-005)");
 			} else if (!hasIdempotency) {
 				issues.push("Мутационный эндпоинт без обязательного заголовка Idempotency-Key (Мандат 8bo / RFC 9562)");
@@ -1193,7 +1271,7 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 			if (!hasTransaction && !isTxSelfManaged && !isIfElseUpsert && mutationMatches.length > 1) {
 				issues.push("Множественные мутации данных без единой атомарной db.transaction() (Мандат 8bo)");
 			}
-			const usesTxVar = /\btx\.(select|insert|update|delete|execute)\s*\(/.test(codeOnlyBody);
+			const usesTxVar = isTenantFactory || /\btx\.(select|insert|update|delete|execute)\s*\(/.test(codeOnlyBody);
 			const usesBareDbMutation = /\bdb\.(insert|update|delete)\s*\(/.test(codeOnlyBody);
 			if (hasTransaction && usesTxVar && usesBareDbMutation) {
 				issues.push("Прямой вызов db.insert/update/delete рядом с tx.* внутри транзакции (Мандат 8bo)");
@@ -1246,7 +1324,9 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 				: codeOnlyBody;
 
 			const hasTrustedOrgGuard =
-				/\b(withTenantCtx|withTenantReadCtx|withTenantWriteCtx|requireResolvedOrganizationId|requireResolvedStaffOrAdminOrganizationId|requireOrganizationId|requireClinicalReadContext|requireClinicalMutationContext|requireStaffIdentity|requireClinicOrganizationId|requireTelegramControlPlaneAccess|verifyClinicMedflexSignature|verifyProdoctorovWebhookAuth|requireAuthenticatedUser|requireExecutiveAccess|requireNonDoctorAccess|requireScheduleMutationAccess|requireScheduleMutationContext|requireClinicalMutationAccess|requireClinicalReadAccess|requireCatalogMutationAccess|requireSettingsMutationAccess|getImagingOrganizationId|requireDicomWebSettingsAccess)\b/.test(
+				isTenantFactory ||
+				(isProtectedStreamFactory && !isPublicRoute) ||
+				/\b(withTenantCtx|withTenantReadCtx|withTenantWriteCtx|requireResolvedOrganizationId|requireResolvedStaffOrAdminOrganizationId|requireOrganizationId|requireClinicalReadContext|requireClinicalMutationContext|requireStaffIdentity|requireClinicOrganizationId|requireTelegramControlPlaneAccess|verifyClinicMedflexSignature|verifyProdoctorovWebhookAuth|requireAuthenticatedUser|requireExecutiveAccess|requireNonDoctorAccess|requireScheduleMutationAccess|requireScheduleMutationContext|requireClinicalMutationAccess|requireClinicalReadAccess|requireCatalogMutationAccess|requireSettingsMutationAccess|getImagingOrganizationId|requireDicomWebSettingsAccess|requireResolvedTenantStaff|requireSuperAdmin)\b/.test(
 					fullCheckBody,
 				) || /\bgetRequestIdentity\b[\s\S]{0,600}\bverified\b/.test(fullCheckBody);
 
@@ -1416,7 +1496,14 @@ export function auditFields(rootDir, prng, sampleCount = 5) {
  * ------------------------------------------------------------------ */
 
 export function auditUi(rootDir, prng, sampleCount = 5) {
-	const uiFiles = collectCombatFiles(rootDir, ["apps/web/src/components", "apps/web/src/App.tsx"]);
+	const uiFiles = collectCombatFiles(rootDir, [
+		"apps/web/src/components",
+		"apps/web/src/views",
+		"apps/web/src/pages",
+		"apps/web/src/features",
+		"apps/web/src/appModules",
+		"apps/web/src/App.tsx",
+	]);
 
 	const uiControls = [];
 	const duplicateModalDefects = [];
@@ -1498,6 +1585,27 @@ export function auditUi(rootDir, prng, sampleCount = 5) {
  * Секция 9.5. Список 4: Инквизиция честности тестов (Anti-Goodhart)
  * ------------------------------------------------------------------ */
 
+const PERCENT_RATIO_CALC_RE = /\/\s*[\w$.]+\s*\)?\s*\*\s*100(?![\w.])/;
+const PERCENT_TWO_DECIMALS_RE = /\/\s*[\w$.]+\s*\)?\s*\*\s*10000(?![\w.])[^;\n]*\/\s*100(?![\w.])/;
+const PERCENT_TO_BPS_RE = /\b[a-zA-Z0-9_$]*(?:Pct|Percent|Ratio|Share|Margin|Rate|Bps)\s*\*\s*100(?![\w.])/;
+
+export function isRawMoneyMathCode(codeText) {
+	if (!codeText || !RAW_MONEY_MATH_RE.test(codeText)) return false;
+	const lines = String(codeText).split(/\r?\n/);
+	for (const l of lines) {
+		if (!RAW_MONEY_MATH_RE.test(l)) continue;
+		if (PERCENT_TWO_DECIMALS_RE.test(l)) {
+			continue;
+		}
+		const hasExplicitUnitScale = /\/\s*100(?:n|\.0+)?(?![\w.])|\*\s*0?\.010*(?![\w.])/.test(l);
+		if (!hasExplicitUnitScale && (PERCENT_RATIO_CALC_RE.test(l) || PERCENT_TO_BPS_RE.test(l))) {
+			continue;
+		}
+		return true;
+	}
+	return false;
+}
+
 const TEST_DEFECT_LABELS = {
 	"test-no-assertion": "Тест без единого assert/expect (не может упасть)",
 	"test-tautology": "Тавтология (assert.ok(true) / true === true)",
@@ -1510,6 +1618,11 @@ const TEST_DEFECT_LABELS = {
 	"test-source-grep": "Тест грепает текст исходника вместо исполнения поведения",
 	"test-weak-only": "Тест только со слабыми ассертами (toBeDefined/assert.ok(x))",
 };
+
+const RATCHET_ONLY_LEGACY_TEST_RULES = new Set([
+	"test-early-return-guard",
+	"test-unsafe-double-cast",
+]);
 
 export function auditTests(rootDir, prng, sampleCount = 25) {
 	const scanDirs = ["packages/shared/src", "apps/api/src", "apps/web/src"].map((d) => path.join(rootDir, d));
@@ -1537,14 +1650,20 @@ export function auditTests(rootDir, prng, sampleCount = 25) {
 			continue;
 		}
 		const scanned = scanTestSource(content, picked.rel);
-		const issues = scanned.findings.map(
+		const strictFindings = scanned.findings.filter((f) => !RATCHET_ONLY_LEGACY_TEST_RULES.has(f.rule));
+		const legacyFindings = scanned.findings.filter((f) => RATCHET_ONLY_LEGACY_TEST_RULES.has(f.rule));
+		const issues = strictFindings.map(
 			(f) => `[${f.rule}] L${f.line}: ${TEST_DEFECT_LABELS[f.rule] ?? f.rule} (${f.text.slice(0, 70)})`,
+		);
+		const legacyWarnings = legacyFindings.map(
+			(f) => `[${f.rule}] L${f.line}: ${f.text.slice(0, 70)}`,
 		);
 		sampled.push({
 			relPath: picked.rel,
 			testsCount: scanned.tests,
-			findings: scanned.findings,
+			findings: strictFindings,
 			issues,
+			legacyWarnings,
 			status: issues.length === 0 ? "CLEAN" : "DEFECT",
 		});
 	}
@@ -1562,6 +1681,7 @@ export function auditTests(rootDir, prng, sampleCount = 25) {
 export function runDiceAudit(options = {}, rootDir = process.cwd()) {
 	const prng = createPrng(options.seed);
 	const seedStr = options.seed != null ? String(options.seed) : "random";
+	const targetList = options.list || "all";
 
 	const allCombatFiles = collectCombatFiles(rootDir);
 
@@ -1571,8 +1691,8 @@ export function runDiceAudit(options = {}, rootDir = process.cwd()) {
 			seed: seedStr,
 			totalCombatFiles: allCombatFiles.length,
 			timestamp: new Date().toISOString(),
-			targetList: options.list || "all",
-			strict: Boolean(options.strict),
+			targetList,
+			strict: options.strict !== undefined ? Boolean(options.strict) : true,
 		},
 		summary: {
 			totalSamples: 0,
@@ -1588,28 +1708,28 @@ export function runDiceAudit(options = {}, rootDir = process.cwd()) {
 	};
 
 	// 1. Сэмплирование случайных строк (Кубик по строкам)
-	if (options.list === "all") {
+	if (targetList === "all") {
 		const lineSamples = sampleLines(allCombatFiles, options.samples || 100, prng, rootDir);
 		report.lines = lineSamples;
 	}
 
 	// 2. Структурный Список 1: Двери и Мутации
-	if (options.list === "all" || options.list === "doors") {
+	if (targetList === "all" || targetList === "doors") {
 		report.doors = auditDoors(rootDir, prng, Math.max(25, Math.floor((options.samples || 100) / 4)));
 	}
 
 	// 3. Структурный Список 2: Поля памяти и Контракты
-	if (options.list === "all" || options.list === "fields") {
+	if (targetList === "all" || targetList === "fields") {
 		report.fields = auditFields(rootDir, prng, Math.max(25, Math.floor((options.samples || 100) / 4)));
 	}
 
 	// 4. Структурный Список 3: Точки входа UI
-	if (options.list === "all" || options.list === "ui") {
+	if (targetList === "all" || targetList === "ui") {
 		report.ui = auditUi(rootDir, prng, Math.max(25, Math.floor((options.samples || 100) / 4)));
 	}
 
 	// 5. Структурный Список 4: Инквизиция честности тестов (Anti-Goodhart)
-	if (options.list === "all" || options.list === "tests") {
+	if (targetList === "all" || targetList === "tests") {
 		report.tests = auditTests(rootDir, prng, Math.max(25, Math.floor((options.samples || 100) / 4)));
 	}
 
@@ -1685,11 +1805,16 @@ function formatTerminalReport(report) {
 	console.log(
 		c.dim(`   Сид: ${report.meta.seed} | Боевых файлов: ${report.meta.totalCombatFiles} | Время: ${report.meta.timestamp}`),
 	);
+	console.log(
+		c.yellow(
+			"   🧠 ИИ-ИНСПЕКТОРУ: скрипт проверяет только шаблоны. Прочитай показанные абзацы глазами; заметил глупость/хардкод/костыль/дыру — открой файл 1..EOF и почини!",
+		),
+	);
 	console.log("=".repeat(76));
 
-	// 1. Вывод случайных строк
+	// 1. Вывод случайных смысловых абзацев кода
 	if (report.lines && report.lines.length > 0) {
-		console.log(`\n${c.bold("🎲 РЕЗУЛЬТАТЫ СЛУЧАЙНЫХ БРОСКОВ ПО СТРОКАМ КОДА:")}`);
+		console.log(`\n${c.bold("🎲 РЕЗУЛЬТАТЫ СЛУЧАЙНЫХ БРОСКОВ ПО АБЗАЦАМ КОДА:")}`);
 		for (let i = 0; i < report.lines.length; i++) {
 			const s = report.lines[i];
 			const statusLabel = s.status === "CLEAN" ? c.green("✓ ЧИСТО") : c.red("✗ ДЕФЕКТ");
@@ -1697,7 +1822,19 @@ function formatTerminalReport(report) {
 			console.log(`\n[${i + 1}/${report.lines.length}] ${statusLabel} ${c.cyan(`[${s.relPath}:${s.lineNum}]`)}`);
 			console.log(`   ${c.dim("1. Система:")} ${s.system.domain} (${s.system.layer})`);
 			console.log(`   ${c.dim("2. Дверь:")}   ${s.officialDoor}`);
-			console.log(`   ${c.dim("3. Код:")}     ${c.bold(s.code)}`);
+			if (Array.isArray(s.paragraph) && s.paragraph.length > 0) {
+				console.log(`   ${c.dim("3. Абзац кода (осмотри глазами целиком!):")}`);
+				for (const pLine of s.paragraph) {
+					const numPad = String(pLine.lineNum).padStart(4);
+					if (pLine.isTarget) {
+						console.log(`   ${c.yellow(">>")} ${c.bold(`${numPad} | ${pLine.text}`)}`);
+					} else {
+						console.log(`      ${c.dim(`${numPad} |`)} ${pLine.text}`);
+					}
+				}
+			} else {
+				console.log(`   ${c.dim("3. Код:")}     ${c.bold(s.code)}`);
+			}
 
 			if (s.defects && s.defects.length > 0) {
 				for (const d of s.defects) {
@@ -1789,12 +1926,25 @@ function formatTerminalReport(report) {
 	);
 
 	if (report.summary.defectSamples === 0) {
-		console.log(c.bold(c.green("\n🎉 [ВЕРДИКТ: ЧИСТО — 0 ГОВНОСРАЛОВ] Архитектурный контроль подтверждён!")));
+		console.log(c.bold(c.green("\n🎉 [ВЕРДИКТ: 0 ШАБЛОННЫХ ДЕФЕКТОВ СКРИПТА] Базовые эвристики пройдены.")));
 	} else {
 		printFailureManifesto("DICE_AUDIT", {
 			details: `Кубик вскрыл ${report.summary.defectSamples} архитектурных дефектов среди ${report.summary.totalSamples} проверенных точек (индекс реальности: ${report.summary.realityScorePercent}%).`,
 		});
 	}
+	console.log(c.yellow("\n🧠 МАНДАТ НЕЙРОСЕТИ / ИИ-ИНСПЕКТОРУ (ДАЖЕ ПРИ «✓ ЧИСТО»!):"));
+	console.log(
+		c.yellow(
+			"   Не прикрывайся зелёной цифрой скрипта! Скрипт не понимает бизнес-смысл и архитектуру.",
+		),
+	);
+	console.log(
+		c.yellow(
+			"   Просмотри показанные абзацы Списков 0–4 глазами: если увидел очевидную глупость, костыль, хардкод, " +
+				"слабый тест, нечестный UX или нарушение мандатов DENTE — открой файл целиком (read_file 1..EOF), " +
+				"доизучи всю цепочку и сразу ПОЧИНИ с тестом/пруфом!",
+		),
+	);
 	console.log("=".repeat(76) + "\n");
 }
 

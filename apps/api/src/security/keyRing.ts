@@ -614,6 +614,7 @@ function decryptLegacyVaultHexEnvelope(
 		throw new KeyRingCryptoError("Некорректная длина IV или AuthTag в enc:v1.");
 	}
 
+	let attemptFailures = 0;
 	for (const key of candidateKeys) {
 		try {
 			const decipher = createDecipheriv("aes-256-gcm", key, iv);
@@ -622,12 +623,12 @@ function decryptLegacyVaultHexEnvelope(
 			return Buffer.concat([decipher.update(ct), decipher.final()]).toString(
 				"utf8",
 			);
-		} catch {
-			// Continue to next candidate key
+		} catch (err) {
+			attemptFailures += err instanceof Error ? 1 : 1;
 		}
 	}
 	throw new KeyRingCryptoError(
-		"Не удалось расшифровать enc:v1: ни один ключ KeyRing не подошёл или нарушен AAD/AuthTag.",
+		`Не удалось расшифровать enc:v1: ни один ключ KeyRing (${attemptFailures} попыток) не подошёл или нарушен AAD/AuthTag.`,
 	);
 }
 

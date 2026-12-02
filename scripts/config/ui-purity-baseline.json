@@ -28,6 +28,8 @@
     "swallowed_fetch_or_json_fallback": 0,
     "browser_blocking_dialog": 0,
     "raw_button_outside_ui_kit": 6227,
-    "raw_table_outside_ui_kit": 99
+    "raw_table_outside_ui_kit": 99,
+    "inline_style_token_bypass": 33,
+    "clinical_admin_secret_leak": 101
   }
 }

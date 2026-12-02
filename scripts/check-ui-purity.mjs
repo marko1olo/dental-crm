@@ -27,6 +27,7 @@ import {
 	scanCssUiPurity,
 	scanTsxUiPurity,
 	UI_KIT_MIGRATION_RULE_KEYS,
+	UI_PURITY_GUIDANCE,
 } from "./lib/ui-purity-rules.mjs";
 
 const MIGRATION_RULE_SET = new Set(UI_KIT_MIGRATION_RULE_KEYS);
@@ -79,7 +80,8 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 			if (
 				f.rule === "reverse_auth_token_order" ||
 				f.rule === "swallowed_fetch_or_json_fallback" ||
-				f.rule === "browser_blocking_dialog"
+				f.rule === "browser_blocking_dialog" ||
+				f.rule === "clinical_admin_secret_leak"
 			) {
 				findings.push(f);
 			}
@@ -140,6 +142,9 @@ function main() {
 	if (listRule) {
 		const matching = scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== UI PURITY FINDINGS FOR RULE: ${listRule} (${matching.length}) ===`);
+		if (UI_PURITY_GUIDANCE[listRule]) {
+			console.log(`🏛️  АРХИТЕКТУРНЫЙ РАЗБОР: ${UI_PURITY_GUIDANCE[listRule]}\n`);
+		}
 		for (const f of matching.slice(0, 80)) {
 			console.log(`  - ${f.file}:${f.line} (${f.element}): ${f.snippet}`);
 			console.log(`    ${f.message}`);

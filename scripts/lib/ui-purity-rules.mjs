@@ -78,9 +78,46 @@ export const UI_PURITY_RULE_KEYS = [
 export const UI_KIT_MIGRATION_RULE_KEYS = [
 	"raw_button_outside_ui_kit",
 	"raw_table_outside_ui_kit",
+	"inline_style_token_bypass",
+	"clinical_admin_secret_leak",
 ];
 
 export const ALL_UI_PURITY_RULE_KEYS = [...UI_PURITY_RULE_KEYS, ...UI_KIT_MIGRATION_RULE_KEYS];
+
+export const UI_PURITY_GUIDANCE = {
+	circus_or_neon_button:
+		"[ЧТО НАРУШЕНО] На интерактивной кнопке/чипе использован кислотный циан #2dd4bf или цирковые жёлто-фиолетовые цвета (в className или inline style). -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] На светлом и тёмном экранах белый текст на #2dd4bf теряет контраст (<2:1), глаза врача устают за 12-часовую смену, а акценты CTA размываются. -> " +
+		"[КАК ЧИНИТЬ] Для главного CTA ставь строго bg-[var(--primary)] text-white (DenteButton variant='primary'), для второстепенных — var(--paper) + border-[var(--line)].",
+	hardcoded_bg_white_ui:
+		"[ЧТО НАРУШЕНО] Жёсткий белый фон (`bg-white` или inline `style={{ backgroundColor: '#ffffff' }}`) на экранном блоке без `dark:bg-*` и вне `.print-paper-sheet`. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] В Dark Mode в тёмном рентген-кабинете на экран вылетает слепящая белая плита с белым текстом (`text-[var(--ink)]`). -> " +
+		"[КАК ЧИНИТЬ] Замени на семантические токены `bg-[var(--paper)]` или `bg-[var(--paper-strong)]` (чистый `#fff` допустим только внутри A4-листа `.print-paper-sheet`).",
+	blue_dark_card_surface:
+		"[ЧТО НАРУШЕНО] Синяя тёмная поверхность `#1e293b` / `#334155` / `slate-800` (className или inline style) внутри изумрудной палитры DENTE. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Ломает визуальную консистентность Dark Mode и создаёт эффект «склеенного из кусков» интерфейса. -> " +
+		"[КАК ЧИНИТЬ] Переведи фон карточки на `bg-[var(--paper)]` / `bg-[var(--paper-soft)]` и границу `border-[var(--line)]`.",
+	monster_zindex_override:
+		"[ЧТО НАРУШЕНО] Магический `z-[300+]` / `z-[9999]` / inline `zIndex: 9999` поверх канонической шкалы слоёв. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Слои начинают произвольно перекрывать порталы, выпадающие меню, BottomSheet и тосты ошибок; модалки уходят под нижнюю навигацию. -> " +
+		"[КАК ЧИНИТЬ] Соблюдай единый Z-Index DAG: Sticky `20`, TopBar `30`, Portal `40`, Sheet `50`, Studio `100`, Toast `200`.",
+	inline_style_token_bypass:
+		"[ЧТО НАРУШЕНО] Inline `style={{ ... }}` протаскивает захардкоженные hex-цвета (`#fff`, `#0f172a`, `#1e293b`, `#2dd4bf`), `linear-gradient(...)`, `textTransform: 'uppercase'` или `zIndex >= 300` в обход className и CSS-токенов. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Inline-стили перебивают семантические темы Dark/Light Mode, слепят врача в тёмном кабинете и ломают слои порталов. -> " +
+		"[КАК ЧИНИТЬ] Вынеси стили в Tailwind-классы с токенами `var(--paper)`, `var(--primary)`, `z-40/50/100` и Sentence case.",
+	clinical_admin_secret_leak:
+		"[ЧТО НАРУШЕНО] Клинический модуль (пациенты, визит, карта, касса) вызывает `denteAdminSecretRequestHeaders` вместо штатных `denteClinicalReadHeaders` / `denteClinicalMutationHeaders`. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Клинический клиент пытается слать административный control-plane заголовок: ломает RBAC, аудит персонала и проваливает CORS/безопасность браузера. -> " +
+		"[КАК ЧИНИТЬ] Замени `denteAdminSecretRequestHeaders` строго на `denteClinicalReadHeaders()` / `denteClinicalMutationHeaders()` с приоритетом `staffToken || clinicToken`.",
+	reverse_auth_token_order:
+		"[ЧТО НАРУШЕНО] В заголовке Authorization поставлен `clinicToken || staffToken` — общий токен клиники перекрывает персональный токен врача. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] На сервере теряется `principal.userId` и проверка отзыва сессии врача (`verifyActiveStaffSession`), врач действует с неверными правами или анонимно. -> " +
+		"[КАК ЧИНИТЬ] Передавай строго `staffToken || clinicToken` (взяв канонические `denteClinicalReadHeaders` / `denteClinicalMutationHeaders`).",
+	swallowed_fetch_or_json_fallback:
+		"[ЧТО НАРУШЕНО] Молчаливое проглатывание сбоя сети/JSON через `fetch().catch(...)` или `.json().catch(() => [])`. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] При сбое API клиника видит пустой прайс, пустую кассу или «0 ₽» вместо честной ошибки и кнопки «Повторить» (Мандат 8bi). -> " +
+		"[КАК ЧИНИТЬ] Проверяй `res.ok`, пробрасывай ошибку в UI-состояние с честным тостом/экраном повтора и парси ответ через `unwrapEnvelope` + Zod.",
+};
 
 function extractStaticStringsFromExpr(node, out = []) {
 	if (!node) return out;
@@ -392,6 +429,86 @@ export function scanTsxUiPurity(filePath, content) {
 
 			// Walk JSX attribute expressions (e.g. onClick={() => fetch().catch() / window.confirm()})
 			if (opening.attributes) {
+				// 5b. Inline style={{ ... }} audit against hardcoded colors, gradients, uppercase, monster zIndex
+				for (const attr of opening.attributes.properties || []) {
+					if (
+						ts.isJsxAttribute(attr) &&
+						ts.isIdentifier(attr.name) &&
+						attr.name.text === "style" &&
+						attr.initializer &&
+						ts.isJsxExpression(attr.initializer) &&
+						attr.initializer.expression &&
+						ts.isObjectLiteralExpression(attr.initializer.expression)
+					) {
+						for (const prop of attr.initializer.expression.properties) {
+							if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
+							const styleKey = prop.name.text;
+							const valStrings = extractStaticStringsFromExpr(prop.initializer).join(" ").trim();
+							const usesCssVarToken = /\bvar\s*\(\s*--/.test(valStrings);
+							if ((styleKey === "background" || styleKey === "backgroundColor") && valStrings && !usesCssVarToken) {
+								if (/#2dd4bf\b/i.test(valStrings)) {
+									push(
+										"inline_style_token_bypass",
+										prop.getStart(sf),
+										`<${tagName} style>`,
+										`${styleKey}: ${valStrings}`,
+										`Inline style '${styleKey}: ${valStrings}' протаскивает кислотный циан #2dd4bf в обход className! Используй var(--primary) / var(--paper).`,
+									);
+								} else if (/#(?:1e293b|334155|0f172a)\b/i.test(valStrings)) {
+									push(
+										"inline_style_token_bypass",
+										prop.getStart(sf),
+										`<${tagName} style>`,
+										`${styleKey}: ${valStrings}`,
+										`Inline style '${styleKey}: ${valStrings}' ставит синий dark-фон в обход палитры DENTE. Используй var(--paper).`,
+									);
+								} else if (/^(?:#fff(?:fff)?|white)$/i.test(valStrings) && !nextCtx.insidePrintSheet) {
+									push(
+										"inline_style_token_bypass",
+										prop.getStart(sf),
+										`<${tagName} style>`,
+										`${styleKey}: ${valStrings}`,
+										`Inline style '${styleKey}: ${valStrings}' слепит в Dark Mode! Замени на var(--paper) или var(--paper-strong).`,
+									);
+								}
+							}
+							if (
+								isInteractiveButton &&
+								(styleKey === "background" || styleKey === "backgroundImage") &&
+								/linear-gradient\s*\(/i.test(valStrings)
+							) {
+								push(
+									"inline_style_token_bypass",
+									prop.getStart(sf),
+									`<${tagName} style>`,
+									`${styleKey}: ${valStrings}`,
+									`Inline linear-gradient на кнопке/табе запрещён дизайн-кодом DENTE. Используй ровный var(--primary) или var(--paper).`,
+								);
+							}
+							if (styleKey === "textTransform" && /^uppercase$/i.test(valStrings) && !nextCtx.insidePrintSheet) {
+								push(
+									"inline_style_token_bypass",
+									prop.getStart(sf),
+									`<${tagName} style>`,
+									`textTransform: uppercase`,
+									`Inline textTransform: 'uppercase' создаёт капслок-спам! Используй Sentence case.`,
+								);
+							}
+							if (styleKey === "zIndex" && ts.isNumericLiteral(prop.initializer)) {
+								const zNum = Number(prop.initializer.text);
+								if (Number.isFinite(zNum) && zNum >= 300) {
+									push(
+										"inline_style_token_bypass",
+										prop.getStart(sf),
+										`<${tagName} style>`,
+										`zIndex: ${zNum}`,
+										`Inline zIndex: ${zNum} ломает единую иерархию слоёв (Sticky 20, TopBar 30, Portal 40, Sheet 50, Studio 100, Toast 200).`,
+									);
+								}
+							}
+						}
+					}
+				}
 				visit(opening.attributes, nextCtx);
 			}
 
@@ -486,6 +603,21 @@ export function scanTsxUiPurity(filePath, content) {
 					`Нативный блокирующий диалог ${callee.getText(sf)}() ломает UX и зависает в мобильном/киоск-режиме! Используй тост или неблокирующую шторку.`,
 				);
 			}
+		}
+
+		// 7d. Clinical client code importing/calling `denteAdminSecretRequestHeaders`
+		if (
+			ts.isIdentifier(node) &&
+			node.text === "denteAdminSecretRequestHeaders" &&
+			!/\/(?:admin|superAdmin|auth)\b|Admin|Auth/i.test(normalizedPath)
+		) {
+			push(
+				"clinical_admin_secret_leak",
+				node.getStart(sf),
+				"denteAdminSecretRequestHeaders",
+				node.parent ? node.parent.getText(sf) : node.text,
+				`Клинический модуль использует denteAdminSecretRequestHeaders вместо denteClinicalReadHeaders()/denteClinicalMutationHeaders() (Мандат 8bo)!`,
+			);
 		}
 
 		ts.forEachChild(node, (child) => visit(child, ctx));

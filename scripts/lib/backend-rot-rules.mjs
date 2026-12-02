@@ -52,6 +52,9 @@ export const BACKEND_ROT_MIGRATION_RULE_KEYS = [
 	"silent_limit_one_entity_fallback",
 	"unsealed_mutation_zod_schema",
 	"zero_clamp_hides_negative_balance",
+	"unvalidated_req_input_cast",
+	"drizzle_for_update_without_order",
+	"savepoint_catch_returns_ok",
 ];
 
 export const BACKEND_ROT_RULE_KEYS = [
@@ -141,6 +144,21 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] В финансовом/зарплатном/балансовом модуле используется `Math.max(0, ...)` поверх вычисляемого баланса, выплаты, долга или переноса (`balance`, `payout`, `debt`, `carryOver`, `netKop`) без учёта отрицательного остатка. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] При возврате оплаты в следующем периоде у врача возникает отрицательный баланс (долг клинике). `Math.max(0, payout)` молча превращает минус в `0 ₽` и прощает долг, разрушая леджер ЗП IDENT и баланс семьи/депозита! -> " +
 		"[КАК ЧИНИТЬ] Шаг 1: убери слепой `Math.max(0, ...)` и храни честный знаковый `signedBalanceKopecks` / `priorDebtCarryOverKop`. Шаг 2: для выплаты «на руки» явно разделяй `mainPayoutKop = Math.max(0, signed)` и `negativeCarryOverKop = signed < 0 ? -signed : 0`, либо бросай ошибку недостаточности средств до обновления баланса.",
+
+	unvalidated_req_input_cast:
+		"[ЧТО НАРУШЕНО] Слепое приведение типа `request.body as T` / `request.params as T` / `request.query as T` или `JSON.parse(...) as T` на невалидированной границе HTTP/файлового ввода без Zod-парсера (Мандат 8be / 8bo). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Клиент или злоумышленник может передать в `params`/`query`/`body` массив вместо строки, `undefined`, отрицательную сумму, NaN или чужие поля, и TypeScript `as T` молча пропустит их в SQL/деньги с падением `500` или порчей данных в PG18! -> " +
+		"[КАК ЧИНИТЬ] Шаг 1: опиши строгую `.strict()` Zod-схему (`bodySchema`/`querySchema`/`paramsSchema`) в контракте маршрута (`defineTenantQuery`/`defineTenantMutation`) или вызови `Schema.safeParse(...)`. Шаг 2: используй исключительно провалидированные данные `.data`, а при ошибке возвращай `400/422`.",
+
+	drizzle_for_update_without_order:
+		"[ЧТО НАРУШЕНО] Блокировка Drizzle `.for('update')` / `.for('no key update')` вызвана без `.orderBy(...)` в цепочке запроса. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] При многострочной блокировке (`inArray`, выборка смен/очереди/позиций) два параллельных запроса в клинике берут строки в разном порядке и мгновенно ловят взаимную блокировку PG `40P01 deadlock detected` с откатом чека или списания. -> " +
+		"[КАК ЧИНИТЬ] Добавь детерминированный `.orderBy(asc(table.id))` перед `.for('update')`.",
+
+	savepoint_catch_returns_ok:
+		"[ЧТО НАРУШЕНО] `try { await withSavepoint(...) } catch { return reply.code(2xx).send({ ok: true }) }` возвращает успешный HTTP 2xx после ошибки/отката DB-подтранзакции (часто подменяя БД временным in-memory фолбэком). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] После рестарта или на другом воркере данные исчезают (амнезия медкарт/диалогов), а врач видит зелёный `200/201 OK` при потерянной записи в PG18! -> " +
+		"[КАК ЧИНИТЬ] Не подменяй упавшую БД in-memory фантомами с 2xx; сохраняй в PG18 внутри транзакции либо честно возвращай `500/503` и кнопку повтора.",
 };
 
 function hasTxParameter(node) {
@@ -284,21 +302,22 @@ export function scanBackendRotAst(filePath, content) {
 				return;
 			}
 
-			if (methodName === "defineTenantMutation") {
+			if (methodName === "defineTenantMutation" || methodName === "defineTenantQuery") {
+				const isMut = methodName === "defineTenantMutation";
 				for (const arg of node.arguments) {
 					visit(arg, {
 						...nextCtx,
 						insideTxWrapper: true,
-						insideMutationTxWrapper: true,
+						insideMutationTxWrapper: nextCtx.insideMutationTxWrapper || isMut,
 					});
 				}
 				visit(callee, nextCtx);
 				return;
 			}
 
-			// 1. Calling global `db.*` while inside a function/closure holding `tx`
+			// 1. Calling global `db.*` while inside a function/closure holding `tx` OR inside a tenant TX wrapper
 			if (
-				nextCtx.insideTxScope &&
+				(nextCtx.insideTxScope || nextCtx.insideTxWrapper) &&
 				!nextCtx.dbShadowed &&
 				ts.isPropertyAccessExpression(callee) &&
 				ts.isIdentifier(callee.expression) &&
@@ -382,7 +401,7 @@ export function scanBackendRotAst(filePath, content) {
 				}
 			}
 
-			// 3. `.toISOString().slice(0, 10)` / `.split("T")[0]` in route/service business logic
+			// 3. `.toISOString().slice(0, 10)` / `.substring(0, 10)` / `.split("T")[0]` in route/service business logic
 			if (isRouteOrService && ts.isPropertyAccessExpression(callee)) {
 				const prop = callee.name.text;
 				const innerCall = callee.expression;
@@ -393,11 +412,29 @@ export function scanBackendRotAst(filePath, content) {
 				) {
 					const fullText = getChainText(node);
 					if (
-						(prop === "slice" && node.arguments.length === 2 && node.arguments[0]?.getText(sf) === "0" && node.arguments[1]?.getText(sf) === "10") ||
+						((prop === "slice" || prop === "substring") && node.arguments.length === 2 && node.arguments[0]?.getText(sf) === "0" && node.arguments[1]?.getText(sf) === "10") ||
 						(prop === "split" && node.arguments[0]?.getText(sf)?.includes("T"))
 					) {
 						push("utc_date_slice_shift", node.getStart(sf), fullText);
 					}
+				}
+			}
+
+			// 3b. Drizzle `.for("update")` / `.for("no key update")` without `.orderBy(...)` in the chain
+			if (
+				ts.isPropertyAccessExpression(callee) &&
+				callee.name.text === "for" &&
+				node.arguments.length >= 1 &&
+				ts.isStringLiteralLike(node.arguments[0]) &&
+				/\bupdate\b/i.test(node.arguments[0].text)
+			) {
+				let outer = node;
+				while (outer.parent && (ts.isPropertyAccessExpression(outer.parent) || ts.isCallExpression(outer.parent))) {
+					outer = outer.parent;
+				}
+				const chainTxt = getChainText(outer);
+				if (/\.\s*(?:from|select|selectDistinct)\s*\(/.test(chainTxt) && !/\.\s*orderBy\s*\(/.test(chainTxt)) {
+					push("drizzle_for_update_without_order", node.getStart(sf), chainTxt);
 				}
 			}
 
@@ -556,6 +593,26 @@ export function scanBackendRotAst(filePath, content) {
 			}
 		}
 
+		// 6d. [NEW] Blind `request.body/params/query as T` or `JSON.parse(...) as T` on I/O boundaries
+		if (
+			isRouteOrService &&
+			(ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))
+		) {
+			const typeNode = node.type;
+			const isConstOrUnknown =
+				(ts.isTypeReferenceNode(typeNode) && typeNode.typeName.getText(sf) === "const") ||
+				typeNode.kind === ts.SyntaxKind.UnknownKeyword;
+			if (!isConstOrUnknown) {
+				const exprTxt = getChainText(node.expression);
+				if (
+					/^(?:request|req)\s*\.\s*(?:body|params|query)(?:\b|$)/.test(exprTxt) ||
+					/^JSON\s*\.\s*parse\s*\(/.test(exprTxt)
+				) {
+					push("unvalidated_req_input_cast", node.getStart(sf), getChainText(node));
+				}
+			}
+		}
+
 		// 7. Raw float money arithmetic (* 100 / 100 / * 0.01) on financial variables in money domains
 		if (
 			isMoneyDomain &&
@@ -620,8 +677,16 @@ export function scanBackendRotAst(filePath, content) {
 		if (ts.isTryStatement(node) && node.catchClause) {
 			const tryTxt = getChainText(node.tryBlock);
 			const catchTxt = getChainText(node.catchClause.block);
-			if (/\b(?:db\.transaction|withTenantWriteCtx)\s*\(/.test(tryTxt) && /reply\.send\s*\(\s*\{\s*ok\s*:\s*true|return\s+\{\s*ok\s*:\s*true/.test(catchTxt)) {
-				push("unhandled_tx_savepoint_fake_200", node.catchClause.getStart(sf), catchTxt);
+			const isFakeSuccessCatch =
+				/(?:reply(?:\.(?:code|status)\(\s*2\d\d\s*\))?\.send\s*\(\s*\{\s*(?:ok|success)\s*:\s*true|return\s+\{\s*(?:ok|success)\s*:\s*true)/.test(
+					catchTxt,
+				);
+			if (isFakeSuccessCatch) {
+				if (/\b(?:db\.transaction|withTenantWriteCtx|runWriteTx)\s*\(/.test(tryTxt)) {
+					push("unhandled_tx_savepoint_fake_200", node.catchClause.getStart(sf), catchTxt);
+				} else if (/\bwithSavepoint\s*\(/.test(tryTxt)) {
+					push("savepoint_catch_returns_ok", node.catchClause.getStart(sf), catchTxt);
+				}
 			}
 		}
 
