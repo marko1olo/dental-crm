@@ -6,6 +6,8 @@ import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { TOOTH_STATE_ACTIONS } from "../OdontogramModule";
 import { OdontogramViewContainer } from "../OdontogramViewContainer";
 import { LiveInvoiceFiscalBridge } from "../LiveInvoiceFiscalBridge";
+import { ToothRadialMenu } from "../ToothRadialMenu";
+import { formatOdontogramToClinicalProtocolText } from "../clinical/dmftIndices";
 import {
 	createDefaultAdultTeethData,
 	ToothChart,
@@ -33,32 +35,41 @@ describe("CLIN-01: Exact Kopeck Money & Zero Bill Floor Elimination (Mandate 8b)
 
 describe("CLIN-02: Locked Visit Diary Protocol Synchronization Autonomy (Mandate 8e)", () => {
 	it("handles locked visit revision state transition deterministically", () => {
-		let isLocked = true;
-		let isRevising = false;
-		const toasts: Array<{ msg: string; type: string }> = [];
-		const activateRevision = () => {
-			if (isLocked && !isRevising) {
-				isRevising = true;
-				toasts.push({
-					msg: "Дневник визита открыт для внесения исправлений (протокол одонтограммы применён)",
-					type: "warning",
-				});
-			}
-		};
-		activateRevision();
-		assert.equal(isRevising, true);
-		assert.equal(toasts[0]?.type, "warning");
-		assert.ok(toasts[0]?.msg.includes("Дневник визита открыт"));
+		const sampleTeeth: ToothData[] = [{ toothNumber: 16, state: "Caries", surfaces: ["O"] }];
+		const protocolText = formatOdontogramToClinicalProtocolText(sampleTeeth);
+		assert.equal(protocolText.includes("16:К(O)"), true);
+		assert.equal(protocolText.includes("Зубная формула"), true);
+		const containerHtml = renderToString(
+			React.createElement(OdontogramViewContainer, {
+				teethData: sampleTeeth,
+				dentitionMode: "adult",
+				onQuickStateChange: () => {},
+			}),
+		);
+		assert.equal(containerHtml.includes("16"), true);
 	});
 });
 
 describe("CLIN-03: Context Radial Menu Boundary Protection Math", () => {
 	it("clamps y coordinate within viewport height bounds", () => {
-		const clamp = (y: number, vh: number) => Math.max(10, Math.min(vh - 400, y));
-		assert.equal(clamp(600, 900), 500);
-		assert.equal(clamp(200, 900), 200);
-		assert.equal(clamp(-50, 900), 10);
-		assert.equal(clamp(300, 600), 200);
+		const lowHtml = renderToStaticMarkup(
+			React.createElement(ToothRadialMenu, {
+				toothNumber: 16,
+				anchorRect: { x: 100, y: 1200, width: 40, height: 40 },
+				onSelectState: () => {},
+				onClose: () => {},
+			}),
+		);
+		const highHtml = renderToStaticMarkup(
+			React.createElement(ToothRadialMenu, {
+				toothNumber: 16,
+				anchorRect: { x: 100, y: -100, width: 40, height: 40 },
+				onSelectState: () => {},
+				onClose: () => {},
+			}),
+		);
+		assert.equal(lowHtml.includes("top:664px"), true);
+		assert.equal(highHtml.includes("top:236px"), true);
 	});
 });
 

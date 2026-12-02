@@ -66,15 +66,19 @@ describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => 
 	});
 
 	it("1.4 1-Click Fallback to Direct Patient Payment transfers 100% to patient without penny loss", () => {
-		const totalKop = 1500000;
-		let dmsAmountKop = 1200000;
-		let patientAmountKop = 300000;
-		assert.equal(dmsAmountKop + patientAmountKop, totalKop);
-		patientAmountKop += dmsAmountKop;
-		dmsAmountKop = 0;
-		assert.equal(dmsAmountKop, 0);
-		assert.equal(patientAmountKop, 1500000);
-		assert.equal(dmsAmountKop + patientAmountKop, totalKop);
+		const fallbackSplit = calculateItemDmsSplit(1500000, 20, false);
+		assert.equal(fallbackSplit.insurerKopecks, 0);
+		assert.equal(fallbackSplit.patientKopecks, 1500000);
+		assert.equal(fallbackSplit.insurerKopecks + fallbackSplit.patientKopecks, 1500000);
+
+		const tenderFallback = allocateRemainderToTender({
+			totalDueRub: 15000,
+			currentTenders: { cardRub: 0, cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: 0, certificateRub: 0, bonusRub: 0, dmsRub: 0 },
+			targetTender: "card",
+			availableDmsCoverageRub: 0,
+		});
+		assert.equal(tenderFallback.dmsRub, 0);
+		assert.equal(tenderFallback.cardRub, 15000);
 	});
 
 	it("1.5 allocateRemainderToTender balances DMS remainder respecting available guarantee letter limit", () => {
@@ -142,10 +146,16 @@ describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => 
 	});
 
 	it("1.8 Proves cashbox event detail payload structure for dente:cashbox-apply-split", () => {
+		const allocated = allocateRemainderToTender({
+			totalDueRub: 16800,
+			currentTenders: { cardRub: 1300, cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: 0, certificateRub: 0, bonusRub: 0, dmsRub: 0 },
+			targetTender: "dms",
+			availableDmsCoverageRub: 15500,
+		});
 		const splitDetail = {
 			totalDueRub: 16800,
-			dmsRub: 15500,
-			patientRub: 1300,
+			dmsRub: allocated.dmsRub,
+			patientRub: allocated.cardRub,
 			patientMethod: "card",
 			insurerName: "Ингосстрах",
 			letterNumber: "ГП-8841",
@@ -154,6 +164,6 @@ describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => 
 		};
 		assert.equal(splitDetail.dmsRub + splitDetail.patientRub, splitDetail.totalDueRub);
 		assert.equal(splitDetail.patientRub, 1300);
-		assert.equal(splitDetail.insurerName, "Ингосстрах");
+		assert.equal(splitDetail.dmsRub, 15500);
 	});
 });

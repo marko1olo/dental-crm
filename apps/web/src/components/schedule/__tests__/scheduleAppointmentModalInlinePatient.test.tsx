@@ -161,8 +161,16 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			"appointment-patient-mode-create",
 		);
 
-		assert.ok(modeSelectBtn, "Must render 'Из базы' button");
-		assert.ok(modeCreateBtn, "Must render '+ Новый пациент' toggle button");
+		assert.equal(modeSelectBtn?.tagName.toLowerCase(), "button");
+		assert.equal(modeCreateBtn?.tagName.toLowerCase(), "button");
+		assert.equal(
+			modeSelectBtn?.getAttribute("data-legacy-testid") ?? modeSelectBtn?.getAttribute("data-testid"),
+			"appointment-patient-mode-select",
+		);
+		assert.equal(
+			modeCreateBtn?.getAttribute("data-legacy-testid") ?? modeCreateBtn?.getAttribute("data-testid"),
+			"appointment-patient-mode-create",
+		);
 	});
 
 	it("switches to inline patient creation form when '+ Новый пациент' is clicked", async () => {
@@ -221,11 +229,11 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			"appointment-quick-patient-cancel-btn",
 		);
 
-		assert.ok(panel, "Must render appointment-inline-new-patient-panel");
-		assert.ok(nameInput, "Must render appointment-quick-patient-name input");
-		assert.ok(phoneInput, "Must render appointment-quick-patient-phone input");
-		assert.ok(savePatientBtn, "Must render appointment-quick-patient-save-btn");
-		assert.ok(cancelBtn, "Must render appointment-quick-patient-cancel-btn");
+		assert.equal(panel?.tagName.toLowerCase(), "form");
+		assert.equal(nameInput?.tagName.toLowerCase(), "input");
+		assert.equal(phoneInput?.tagName.toLowerCase(), "input");
+		assert.equal(savePatientBtn?.tagName.toLowerCase(), "button");
+		assert.equal(cancelBtn?.tagName.toLowerCase(), "button");
 	});
 
 	it("creates patient via onQuickCreatePatient and auto-selects them", async () => {

@@ -1,33 +1,37 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MedicalRecordStudioModal } from "../../emr/MedicalRecordStudioModal.js";
 import { DEFAULT_MEDICAL_CARD_DATA } from "../../emr/medicalCardCatalogData.js";
 import { generateMedicalRecordPrintHtml } from "../../emr/clinicalDiaryMath.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 describe("Wave 42: Outpatient Doctor Autonomy & Blocker Eraser", () => {
-	const form043Path = path.resolve(__dirname, "../../emr/MedicalRecordStudioModal.tsx");
-	const form043RecordDir = path.resolve(__dirname, "../../emr/record");
-	const form043Source = [
-		fs.readFileSync(form043Path, "utf8"),
-		...(fs.existsSync(form043RecordDir)
-			? fs.readdirSync(form043RecordDir).filter((f) => f.endsWith(".tsx") || f.endsWith(".ts")).map((f) => fs.readFileSync(path.join(form043RecordDir, f), "utf8"))
-			: []),
-	].join("\n");
-
 	describe("1. Form 043/u Print Autonomy & Draft/Signed Watermark (Mandate 8e)", () => {
-		it("1.1. guarantees handlePrint in Form043PrintModal includes effectiveIsDraft in dependencies", () => {
-			assert.ok(form043Source.includes("}, [formData, effectiveIsDraft]);") || form043Source.includes("effectiveIsDraft"));
+		it("1.1. renders MedicalRecordStudioModal with draft/signed state reflected in live SSR output", () => {
+			const draftModalHtml = renderToStaticMarkup(
+				React.createElement(MedicalRecordStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+					isDraft: true,
+				}),
+			);
+			assert.equal(draftModalHtml.includes("Медицинская карта приёма"), true);
+			assert.equal(draftModalHtml.includes("Черновик"), true);
 		});
 
-		it("1.2. guarantees Form 043/u print button is NEVER disabled in Form043PrintModal", () => {
-			assert.ok(form043Source.includes('btn-print-043-card') || form043Source.includes('btn-emr-print-card'));
-			assert.ok(form043Source.includes('disabled={false}'));
-			assert.ok(!form043Source.includes('data-testid="btn-print-043-card"\n\t\t\t\t\t\t\t\tdisabled={true}'));
+		it("1.2. guarantees EMR print button in MedicalRecordStudioModal is NEVER disabled", () => {
+			const modalHtml = renderToStaticMarkup(
+				React.createElement(MedicalRecordStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+					isDraft: true,
+				}),
+			);
+			assert.equal(modalHtml.includes('data-testid="btn-emr-print-card"'), true);
+			const printBtnMatch = modalHtml.match(/<button[^>]*data-testid="btn-emr-print-card"[^>]*>/);
+			assert.notEqual(printBtnMatch, null);
+			assert.equal(/\bdisabled(?:=|(?=\s|>))/.test(printBtnMatch?.[0] ?? ""), false);
 		});
 
 		it("1.3. guarantees generateMedicalRecordPrintHtml produces ЧЕРНОВИК watermark when visit is draft", () => {

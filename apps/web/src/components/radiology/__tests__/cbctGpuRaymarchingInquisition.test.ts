@@ -36,6 +36,7 @@ import {
 } from "../mpr/webgl/cbctCrossSectionShaders";
 import {
 	CbctVolumeGlContext,
+	disposeSharedCbctGlContext,
 	getSharedCbctGlContext,
 } from "../mpr/webgl/CbctVolumeGlContext";
 import type { CbctVoxelVolume } from "../cbctMprMath";
@@ -415,8 +416,15 @@ describe("RED TEAM INQUISITION: CBCT GPU Raymarching & Enamel Burnout Safeguards
 
 	describe("4. Web Worker Bridge Laziness: Zero 224 MB Clone When WebGL2 Active", () => {
 		it("ensures getSharedCbctGlContext() availability prevents worker thread initiation", () => {
-			const shared = getSharedCbctGlContext();
-			assert.ok(shared !== null, "Shared WebGL2 context singleton must be available");
+			const sharedA = getSharedCbctGlContext();
+			const sharedB = getSharedCbctGlContext();
+			assert.equal(sharedA, sharedB, "Shared WebGL2 context must be a strict singleton");
+			assert.equal(sharedA instanceof CbctVolumeGlContext, true);
+			assert.equal(sharedA.getLastCrossSectionRenderTimeMs(), 0);
+			disposeSharedCbctGlContext();
+			const sharedAfterDispose = getSharedCbctGlContext();
+			assert.notEqual(sharedAfterDispose, sharedA);
+			disposeSharedCbctGlContext();
 		});
 	});
 

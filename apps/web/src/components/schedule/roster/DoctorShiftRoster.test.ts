@@ -25,28 +25,7 @@ import {
 	SHIFT_ARCHETYPES,
 	type StaffMember,
 } from "./doctorShiftRosterPresets";
-import { registerHooks } from "node:module";
-
-if (typeof registerHooks === "function") {
-	try {
-		registerHooks({
-			load(url, context, nextLoad) {
-				if (url.endsWith(".css")) {
-					return {
-						format: "module",
-						shortCircuit: true,
-						source: "export default {};",
-					};
-				}
-				return nextLoad(url, context);
-			},
-		});
-	} catch {
-		// Ignore if already registered
-	}
-}
-
-const { DoctorShiftRosterModal } = await import("./DoctorShiftRosterModal");
+import { DoctorShiftRosterModal } from "./DoctorShiftRosterModal";
 
 describe("DoctorShiftRoster — Time & Shift Duration Arithmetic", () => {
 	it("parses time strings to minutes and converts back correctly", () => {
@@ -320,7 +299,9 @@ describe("DoctorShiftRoster — Conflict & Labor Law Detection", () => {
 
 		const conflicts = detectRosterConflicts([shift1, shift2], [mockDoctor, mockSurgeon, mockAssistant]);
 		const asstConflict = conflicts.find((c) => c.type === "assistant_double_booking");
-		assert.ok(asstConflict, "Should flag assistant_double_booking");
+		assert.notEqual(asstConflict, undefined, "Should flag assistant_double_booking");
+		assert.equal(asstConflict?.severity, "error");
+		assert.equal(asstConflict?.message.includes("Смирнова"), true);
 	});
 
 	it("warns when a surgical shift has no assigned assistant", () => {
@@ -509,7 +490,7 @@ describe("DoctorShiftRosterModal — Component Rendering", () => {
 
 		// Strict design system tokens & 44px min-height on inputs and selects
 		assert.ok(
-			html.includes("border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100"),
+			html.includes("border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"),
 			"Must apply design system tokens to form fields",
 		);
 		assert.ok(html.includes("min-h-[44px]"), "Form inputs must have min-h-[44px] touch target");

@@ -22,6 +22,9 @@ import {
 import { useVisitStore } from "../../../store/visitStore";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DentalLabOrderData } from "../../lab/labMath";
+import { executeExportToLab } from "../mpr/exports/cbctReportGenerator";
+import { executeExportToPlan } from "../mpr/exports/cbctTreatmentPlanExport";
+import { onClinicEvent, type ClinicEventMap } from "../../../lib/clinicEventBus";
 
 // Мокирование глобального окружения для браузерных CustomEvents и localStorage в Node.js
 const mockStorage = new Map<string, string>();
@@ -73,11 +76,10 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 	});
 
 	it("1. addCbctSurgicalToVisitFinance adds complete surgical suite to visit finance and dispatches event", () => {
-		let capturedEventDetail: any = null;
-		const invoiceListener = (e: Event) => {
-			capturedEventDetail = (e as CustomEvent).detail;
-		};
-		window.addEventListener("dente-add-services-to-invoice", invoiceListener);
+		let capturedEventDetail: ClinicEventMap["billing:add-services-to-invoice"] | null = null;
+		const unsubInvoice = onClinicEvent("billing:add-services-to-invoice", (detail) => {
+			capturedEventDetail = detail;
+		});
 
 		try {
 			const result = addCbctSurgicalToVisitFinance({
@@ -108,12 +110,12 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 			assert.ok(docState.completedActServicesSummary.includes("A16.07.054.001"), "Акт должен содержать операцию имплантации");
 			assert.strictEqual(docState.completedActTotalRub, String(result.totalRub));
 
-			// Проверка CustomEvent
-			assert.ok(capturedEventDetail, "Событие dente-add-services-to-invoice должно быть отправлено");
-			assert.strictEqual(capturedEventDetail.toothNumber, 46);
-			assert.strictEqual(capturedEventDetail.source, "cbct_studio_surgery");
+			// Проверка события
+			assert.notEqual(capturedEventDetail, null, "Событие billing:add-services-to-invoice должно быть отправлено");
+			assert.strictEqual(capturedEventDetail?.toothNumber, 46);
+			assert.strictEqual(capturedEventDetail?.source, "cbct_studio_surgery");
 		} finally {
-			window.removeEventListener("dente-add-services-to-invoice", invoiceListener);
+			unsubInvoice();
 		}
 	});
 
@@ -154,15 +156,16 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 		});
 
 		const gbrService = result.services.find((s) => s.title.includes("НКР"));
-		assert.ok(gbrService, "Должна быть направленная костная регенерация (НКР) при гребне < 5.5 мм");
+		assert.notEqual(gbrService, undefined);
+		assert.equal(gbrService?.title.includes("НКР"), true);
+		assert.equal(gbrService?.code, "A16.07.041");
 	});
 
 	it("5. exportImplantToDiary043 formats Form 043/u diary and dispatches SOAP protocol event", () => {
-		let capturedSoapEvent: any = null;
-		const soapListener = (e: Event) => {
-			capturedSoapEvent = (e as CustomEvent).detail;
-		};
-		window.addEventListener("dente-apply-soap-protocol", soapListener);
+		let capturedSoapEvent: ClinicEventMap["soap:apply-protocol"] | null = null;
+		const unsubSoap = onClinicEvent("soap:apply-protocol", (detail) => {
+			capturedSoapEvent = detail;
+		});
 
 		try {
 			const soap = exportImplantToDiary043({
@@ -192,10 +195,10 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 			assert.ok(visitNote.objectiveStatus.includes("Osstem"), "Объективный статус визита должен обновиться");
 
 			// Проверка события
-			assert.ok(capturedSoapEvent, "Событие dente-apply-soap-protocol должно быть отправлено");
-			assert.strictEqual(capturedSoapEvent.immediate, true);
+			assert.notEqual(capturedSoapEvent, null, "Событие soap:apply-protocol должно быть отправлено");
+			assert.strictEqual(capturedSoapEvent?.immediate, true);
 		} finally {
-			window.removeEventListener("dente-apply-soap-protocol", soapListener);
+			unsubSoap();
 		}
 	});
 
@@ -203,37 +206,89 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 		const targetTooth = 46;
 		const effectivePatientId = "patient-301";
 		const mockSliceDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-
-		const labDraft: DentalLabOrderData = {
-			id: `lab-cbct-guide-${targetTooth}-test`,
-			patientId: effectivePatientId,
-			patientName: "Петров П.П.",
-			doctorId: "doc-1",
-			doctorName: "Д-р Смирнов",
-			toothFdi: String(targetTooth),
-			selectedTeeth: [targetTooth],
-			jawScope: "lower",
-			constructionType: "surgical_guide",
-			material: "Биосовместимый полимер Surgical Guide (CAD/CAM 3D-печать)",
-			impressionType: "cbct_dicom",
-			clinicalNotes: "3D КЛКТ навигационный хирургический шаблон для имплантата Osstem Ø4.5x10 мм",
-			attachedImageUrl: mockSliceDataUrl,
-			status: "draft",
-			priceRub: 7500,
-			createdAt: new Date().toISOString(),
+		let openedDraft: DentalLabOrderData | null = null;
+		const mockCanvasRef = {
+			current: { toDataURL: () => mockSliceDataUrl } as unknown as HTMLCanvasElement,
 		};
+
+		const labDraft = executeExportToLab({
+			patientId: effectivePatientId,
+			patientDisplayName: "Петров П.П.",
+			isAnonymized: false,
+			activeCrossSection: {
+				sliceIndex: 0,
+				distanceAlongArchMm: 20,
+				centerPointMm: { x: 0, y: 0, z: 0 },
+				tangentVector2D: { x: 1, y: 0 },
+				normalVector2D: { x: 0, y: 1 },
+				widthMm: 24,
+				heightMm: 32,
+				pixelSpacingMm: 0.25,
+				widthPx: 96,
+				heightPx: 128,
+				pixelData: new Uint8ClampedArray(96 * 128 * 4),
+				nearestToothFdi: String(targetTooth),
+				toothLabelRu: "46 зуб",
+			},
+			currentImplantSpec: mockImplantSpec,
+			currentImplantPose: {
+				entryPoint: { x: 0, y: 2 },
+				angulationDeg: 3.5,
+				implantSpec: mockImplantSpec,
+			},
+			currentCanal: { center: { x: 0, y: 16 }, radiusMm: 1.5, safetyMarginMm: 2.0 },
+			effectiveRidgeHeightMm: 12.0,
+			effectiveRidgeWidthMm: 7.5,
+			implantAngulationDeg: 3.5,
+			displayBoneClass: "D2",
+			displayMeanHU: 850,
+			displayNerveClearanceMm: 3.2,
+			displayTorque: "35 Н·см",
+			displayDrillingProtocol: "Стандартный протокол",
+			nerveAuditResult: {
+				distanceToCanalCenterMm: 5.2,
+				netClearanceToCanalWallMm: 3.7,
+				netClearanceToSafetyCorridorMm: 1.7,
+				safetyStatus: "safe",
+				isDangerous: false,
+				isWarning: false,
+				shouldTriggerAudioAlarm: false,
+				closestImplantPoint: { x: 0, y: 12 },
+				closestNervePoint: { x: 0, y: 16 },
+				clinicalMessageRu: "Безопасно",
+			},
+			huSamplingResult: {
+				coronalCrestalHU: 900,
+				trabecularCoreHU: 820,
+				apicalBaseHU: 830,
+				overallMeanHU: 850,
+				corticalThicknessMm: 1.8,
+				mischClass: "D2",
+			},
+			mischClassification: {
+				mischClass: "D2",
+				labelRu: "D2 (Плотная кость)",
+				clinicalDrillingRecommendation: "Стандартный протокол",
+				expectedPrimaryStabilityTorqueNcm: "35-45 Н·см",
+				healingTimeWeeks: 12,
+				colorHex: "#10b981",
+			},
+			onOpenLabOrder: (draft) => {
+				openedDraft = draft;
+			},
+			crossSectionCanvasRef: mockCanvasRef,
+		});
 
 		assert.strictEqual(labDraft.constructionType, "surgical_guide");
 		assert.strictEqual(labDraft.toothFdi, "46");
 		assert.strictEqual(labDraft.jawScope, "lower");
 		assert.strictEqual(labDraft.priceRub, 7500);
-		assert.ok(labDraft.attachedImageUrl?.startsWith("data:image/png"), "Срез должен быть прикреплен в dataURL");
+		assert.strictEqual(openedDraft?.id, labDraft.id);
+		assert.strictEqual(labDraft.attachedImageUrl, mockSliceDataUrl);
 
-		// Сохранение в localStorage черновика ЗТЛ
-		localStorage.setItem("dente_pending_lab_order_draft", JSON.stringify(labDraft));
 		const retrievedRaw = localStorage.getItem("dente_pending_lab_order_draft");
-		assert.ok(retrievedRaw, "Черновик ЗТЛ должен сохраняться в localStorage");
-		const retrieved = JSON.parse(retrievedRaw);
+		assert.notEqual(retrievedRaw, null, "Черновик ЗТЛ должен сохраняться в localStorage");
+		const retrieved = JSON.parse(retrievedRaw ?? "{}") as { constructionType?: string };
 		assert.strictEqual(retrieved.constructionType, "surgical_guide");
 	});
 
@@ -241,25 +296,74 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 		const patientId = "patient-401";
 		const targetTooth = 36;
 		const mockSliceUrl = "data:image/png;base64,mockslice123";
-
-		const planAttachment = {
-			id: `plan-cbct-slice-${targetTooth}-test`,
-			patientId,
-			toothNumber: targetTooth,
-			title: `КЛКТ срез для хирургического этапа (зуб #${targetTooth})`,
-			sliceUrl: mockSliceUrl,
-			capturedAt: new Date().toISOString(),
-			implantInfo: "Osstem TS III SA Ø4.5x10.0",
+		const mockCanvasRef = {
+			current: { toDataURL: () => mockSliceUrl } as unknown as HTMLCanvasElement,
 		};
 
-		const attachKey = `dente_patient_treatment_plan_attachments_${patientId}`;
-		localStorage.setItem(attachKey, JSON.stringify([planAttachment]));
+		executeExportToPlan({
+			patientId,
+			patientDisplayName: "Петров П.П.",
+			activeCrossSection: {
+				sliceIndex: 0,
+				distanceAlongArchMm: 20,
+				centerPointMm: { x: 0, y: 0, z: 0 },
+				tangentVector2D: { x: 1, y: 0 },
+				normalVector2D: { x: 0, y: 1 },
+				widthMm: 24,
+				heightMm: 32,
+				pixelSpacingMm: 0.25,
+				widthPx: 96,
+				heightPx: 128,
+				pixelData: new Uint8ClampedArray(96 * 128 * 4),
+				nearestToothFdi: String(targetTooth),
+				toothLabelRu: "36 зуб",
+			},
+			effectiveRidgeHeightMm: 12.0,
+			effectiveRidgeWidthMm: 7.5,
+			currentImplantSpec: mockImplantSpec,
+			implantAngulationDeg: 0,
+			displayBoneClass: "D2",
+			displayMeanHU: 850,
+			displayNerveClearanceMm: 3.2,
+			displayTorque: "35 Н·см",
+			displayDrillingProtocol: "Стандартный протокол",
+			nerveAuditResult: {
+				distanceToCanalCenterMm: 5.2,
+				netClearanceToCanalWallMm: 3.7,
+				netClearanceToSafetyCorridorMm: 1.7,
+				safetyStatus: "safe",
+				isDangerous: false,
+				isWarning: false,
+				shouldTriggerAudioAlarm: false,
+				closestImplantPoint: { x: 0, y: 12 },
+				closestNervePoint: { x: 0, y: 16 },
+				clinicalMessageRu: "Безопасно",
+			},
+			huSamplingResult: {
+				coronalCrestalHU: 900,
+				trabecularCoreHU: 820,
+				apicalBaseHU: 830,
+				overallMeanHU: 850,
+				corticalThicknessMm: 1.8,
+				mischClass: "D2",
+			},
+			mischClassification: {
+				mischClass: "D2",
+				labelRu: "D2 (Плотная кость)",
+				clinicalDrillingRecommendation: "Стандартный протокол",
+				expectedPrimaryStabilityTorqueNcm: "35-45 Н·см",
+				healingTimeWeeks: 12,
+				colorHex: "#10b981",
+			},
+			crossSectionCanvasRef: mockCanvasRef,
+		});
 
+		const attachKey = `dente_patient_treatment_plan_attachments_${patientId}`;
 		const raw = localStorage.getItem(attachKey);
-		assert.ok(raw, "Вложения плана лечения должны сохраняться в localStorage");
-		const parsed = JSON.parse(raw);
-		assert.strictEqual(parsed.length, 1);
-		assert.strictEqual(parsed[0].toothNumber, 36);
-		assert.strictEqual(parsed[0].sliceUrl, mockSliceUrl);
+		assert.notEqual(raw, null, "Вложения плана лечения должны сохраняться в localStorage");
+		const parsed = JSON.parse(raw ?? "[]") as Array<{ toothNumber?: number; sliceUrl?: string }>;
+		assert.equal(parsed.length, 1);
+		assert.equal(parsed[0]?.toothNumber, 36);
+		assert.equal(parsed[0]?.sliceUrl, mockSliceUrl);
 	});
 });

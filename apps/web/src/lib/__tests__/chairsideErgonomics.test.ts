@@ -22,6 +22,7 @@ import {
 	type PastedImageDetail,
 	type ScannedBarcodeDetail,
 } from "../chairsideErgonomics";
+import { onClinicEvent } from "../clinicEventBus";
 
 describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 	let originalDocument: typeof globalThis.document;
@@ -150,13 +151,17 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 
 		it("dispatches dente:privacy-shield-toggled custom DOM event", () => {
 			let receivedEvent: { active: boolean; timestamp: number } | null = null;
-			window.addEventListener("dente:privacy-shield-toggled", ((e: CustomEvent<{ active: boolean; timestamp: number }>) => {
-				receivedEvent = e.detail;
-			}) as EventListener);
+			const unsub = onClinicEvent("ui:privacy-shield-toggled", (detail) => {
+				receivedEvent = detail;
+			});
 
-			togglePatientPrivacyShield(true);
-			expect(receivedEvent).not.toBeNull();
-			expect((receivedEvent as unknown as { active: boolean }).active).toBe(true);
+			try {
+				togglePatientPrivacyShield(true);
+				expect(receivedEvent).not.toBeNull();
+				expect((receivedEvent as unknown as { active: boolean }).active).toBe(true);
+			} finally {
+				unsub();
+			}
 		});
 
 		it("responds to Alt+H keyboard hotkey", () => {
@@ -202,6 +207,32 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 
 	describe("3. Procedural Tactile Earcons", () => {
 		it("safely invokes all 6 earcon types without throw in non-audio environment", () => {
+			let oscCount = 0;
+			let startCount = 0;
+			class SpyAudioContext {
+				currentTime = 0;
+				state = "running";
+				destination = {};
+				resume = async () => {};
+				createOscillator() {
+					oscCount++;
+					return {
+						type: "sine",
+						frequency: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+						connect: () => {},
+						start: () => { startCount++; },
+						stop: () => {},
+					};
+				}
+				createGain() {
+					return {
+						gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+						connect: () => {},
+					};
+				}
+			}
+			Object.assign(globalThis.window, { AudioContext: SpyAudioContext });
+
 			const earconTypes: ("save" | "norm" | "pay" | "warning" | "scan" | "privacy")[] = [
 				"save",
 				"norm",
@@ -212,10 +243,10 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 			];
 
 			earconTypes.forEach((type) => {
-				expect(() => {
-					playTactileEarcon(type);
-				}).not.toThrow();
+				playTactileEarcon(type);
 			});
+			expect(oscCount).toBeGreaterThanOrEqual(6);
+			expect(startCount).toBe(oscCount);
 		});
 	});
 
@@ -225,23 +256,52 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 		});
 
 		it("setupClipboardImagePaste returns cleanup function", () => {
-			const cleanup = setupClipboardImagePaste();
-			expect(typeof cleanup).toBe("function");
-			expect(() => cleanup()).not.toThrow();
+			const errors: string[] = [];
+			const cleanup = setupClipboardImagePaste({
+				onError: (msg) => errors.push(msg),
+			});
+			const makePasteEvent = () => {
+				const ev = new Event("paste") as Event & { clipboardData?: unknown };
+				ev.preventDefault = () => {};
+				ev.clipboardData = {
+					items: [{
+						type: "image/png",
+						getAsFile: () => ({ size: MAX_CLIPBOARD_IMAGE_BYTES + 1024, type: "image/png" }),
+					}],
+				};
+				return ev;
+			};
+			window.dispatchEvent(makePasteEvent());
+			expect(errors.length).toBe(1);
+			expect(errors[0]?.includes("превышает лимит 25 МБ")).toBe(true);
+			cleanup();
+			window.dispatchEvent(makePasteEvent());
+			expect(errors.length).toBe(1);
 		});
 	});
 
 	describe("5. Hardware Barcode Sniffer Lifecycle", () => {
 		it("setupHardwareBarcodeSniffer returns cleanup function and registers listener", () => {
-			let scannedCode: ScannedBarcodeDetail | null = null;
+			const scanned: ScannedBarcodeDetail[] = [];
 			const cleanup = setupHardwareBarcodeSniffer({
+				intervalThresholdMs: 200,
 				onScan: (detail) => {
-					scannedCode = detail;
+					scanned.push(detail);
 				},
 			});
 
-			expect(typeof cleanup).toBe("function");
+			for (const key of ["4", "6", "0", "1", "Enter"]) {
+				window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+			}
+			expect(scanned.length).toBe(1);
+			expect(scanned[0]?.code).toBe("4601");
+			expect(scanned[0]?.type).toBe("code128");
+
 			cleanup();
+			for (const key of ["9", "9", "9", "9", "Enter"]) {
+				window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+			}
+			expect(scanned.length).toBe(1);
 		});
 	});
 });

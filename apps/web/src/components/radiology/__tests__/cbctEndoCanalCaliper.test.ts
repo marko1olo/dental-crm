@@ -9,6 +9,9 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CbctViewportRulerToolbar } from "../mpr/CbctViewportRulerToolbar";
 import {
 	CRISP_OVERLAY_PAD_BG,
 	calculateEndoCanalLength3DMm,
@@ -400,7 +403,7 @@ describe("CBCT Endo 3D Root Canal Caliper & Schneider Curvature Inquisitor", () 
 		});
 
 		it("drawEndoCanalMeasurement adapts apical color for severe curvature (>25°)", () => {
-			const { ctx } = createMockCtx();
+			const { ctx, calls } = createMockCtx();
 			drawEndoCanalMeasurement(ctx, {
 				id: "canal-m-severe",
 				orificePx: { x: 50, y: 50 },
@@ -411,8 +414,10 @@ describe("CBCT Endo 3D Root Canal Caliper & Schneider Curvature Inquisitor", () 
 				curvatureGradeRu: "Сильно искривленный",
 				isSelected: false,
 			});
-			// Should render without errors
-			assert.ok(ctx);
+			assert.equal(calls.includes("save"), true);
+			assert.equal(calls.includes("restore"), true);
+			assert.equal(calls.some((c) => c.startsWith("arc")), true);
+			assert.equal(calls.some((c) => c.startsWith("lineTo")), true);
 		});
 	});
 
@@ -421,25 +426,36 @@ describe("CBCT Endo 3D Root Canal Caliper & Schneider Curvature Inquisitor", () 
 	// ─────────────────────────────────────────────────────────────────────────
 	describe("8. Doctor Autonomy & Non-Coercive UX (Mandate 8e)", () => {
 		it("confirms root canal caliper is strictly optional with 0 modal barriers", () => {
-			// Tool mode is an independent, non-intrusive option in toolbar
-			const toolModes = ["crosshair", "pan", "zoom", "window_level", "rotate", "ruler", "angle", "probe", "nerve", "endo_canal"];
-			assert.ok(toolModes.includes("endo_canal"), "endo_canal tool mode must exist");
-			assert.equal(toolModes.indexOf("endo_canal"), 9);
+			const inactiveHtml = renderToStaticMarkup(
+				React.createElement(CbctViewportRulerToolbar, {
+					viewportType: "cross_section",
+					activeTool: "crosshair",
+					showEndoCanalControl: true,
+					isEndoCanalActive: false,
+				}),
+			);
+			assert.equal(inactiveHtml.includes('data-testid="cbct-viewport-endo-canal-btn-cross_section"'), true);
+			assert.equal(inactiveHtml.includes('aria-pressed="false"'), true);
 		});
 
 		it("confirms 1-click toggle behavior without modal prompts", () => {
-			let activeTool = "crosshair";
-			const toggleTool = (tool: string) => {
-				activeTool = activeTool === tool ? "crosshair" : tool;
-			};
-
-			// Doctor clicks button to activate
-			toggleTool("endo_canal");
-			assert.equal(activeTool, "endo_canal");
-
-			// Doctor clicks button again to deactivate in 1 click
-			toggleTool("endo_canal");
-			assert.equal(activeTool, "crosshair");
+			const offHtml = renderToStaticMarkup(
+				React.createElement(CbctViewportRulerToolbar, {
+					viewportType: "cross_section",
+					activeTool: "crosshair",
+					showEndoCanalControl: true,
+					isEndoCanalActive: false,
+				}),
+			);
+			const onHtml = renderToStaticMarkup(
+				React.createElement(CbctViewportRulerToolbar, {
+					viewportType: "cross_section",
+					activeTool: "endo_canal",
+					showEndoCanalControl: true,
+					isEndoCanalActive: true,
+				}),
+			);
+			assert.notEqual(onHtml, offHtml);
 		});
 	});
 });

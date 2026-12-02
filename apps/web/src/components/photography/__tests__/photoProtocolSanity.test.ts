@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import {
 	DsdCanvasOverlay,
@@ -98,6 +99,20 @@ describe("Clinical Dental Photo Protocol Sanity (Mandates 8i, 8k)", () => {
 	});
 
 	describe("2. Canonical DSD Clinical Guides (DsdCanvasOverlay)", () => {
+		const sampleLandmarks = {
+			leftPupil: { x: 350, y: 300 },
+			rightPupil: { x: 650, y: 300 },
+			midlineTop: { x: 500, y: 150 },
+			midlineBottom: { x: 500, y: 750 },
+			commissureLeft: { x: 380, y: 580 },
+			commissureRight: { x: 620, y: 580 },
+			smileArcCenter: { x: 500, y: 600 },
+			incisalCenter: { x: 500, y: 560 },
+			teethArchOrigin: { x: 420, y: 520 },
+			teethArchWidth: 160,
+			teethArchHeight: 70,
+		};
+
 		it("verifies DsdCanvasGuideFlags contains only clinical guides", () => {
 			const activeGuides: DsdCanvasGuideFlags = {
 				bipupillary: true,
@@ -106,15 +121,45 @@ describe("Clinical Dental Photo Protocol Sanity (Mandates 8i, 8k)", () => {
 				goldenRatio: true,
 				calibration: true,
 			};
-			assert.equal(activeGuides.bipupillary, true);
-			assert.equal(activeGuides.midline, true);
-			assert.equal(activeGuides.smileArc, true);
-			assert.equal(activeGuides.goldenRatio, true);
-			assert.equal(activeGuides.calibration, true);
+			const html = renderToStaticMarkup(
+				React.createElement(DsdCanvasOverlay, {
+					imageUrl: "data:image/png;base64,iVBORw0KGgo=",
+					guides: activeGuides,
+					landmarks: sampleLandmarks,
+					calibration: { p1: { x: 400, y: 500 }, p2: { x: 450, y: 500 }, knownMm: 10 },
+					rotationDegrees: 0,
+					onLandmarksChange: () => {},
+					onCalibrationChange: () => {},
+				}),
+			);
+			assert.equal(html.includes("<svg"), true);
+			assert.equal(html.includes("<line"), true);
 		});
 
 		it("verifies DsdCanvasOverlay is an active component", () => {
-			assert.ok(typeof DsdCanvasOverlay === "function", "DsdCanvasOverlay must be a valid component function");
+			const noGuidesHtml = renderToStaticMarkup(
+				React.createElement(DsdCanvasOverlay, {
+					imageUrl: "data:image/png;base64,iVBORw0KGgo=",
+					guides: { bipupillary: false, midline: false, smileArc: false, goldenRatio: false, calibration: false },
+					landmarks: sampleLandmarks,
+					calibration: { p1: { x: 400, y: 500 }, p2: { x: 450, y: 500 }, knownMm: 10 },
+					rotationDegrees: 0,
+					onLandmarksChange: () => {},
+					onCalibrationChange: () => {},
+				}),
+			);
+			const withGuidesHtml = renderToStaticMarkup(
+				React.createElement(DsdCanvasOverlay, {
+					imageUrl: "data:image/png;base64,iVBORw0KGgo=",
+					guides: { bipupillary: true, midline: true, smileArc: false, goldenRatio: false, calibration: false },
+					landmarks: sampleLandmarks,
+					calibration: { p1: { x: 400, y: 500 }, p2: { x: 450, y: 500 }, knownMm: 10 },
+					rotationDegrees: 0,
+					onLandmarksChange: () => {},
+					onCalibrationChange: () => {},
+				}),
+			);
+			assert.notEqual(withGuidesHtml, noGuidesHtml);
 		});
 	});
 

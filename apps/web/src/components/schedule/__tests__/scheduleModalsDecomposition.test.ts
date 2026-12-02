@@ -68,13 +68,17 @@ describe("Schedule Modals & Appointment Monolith Decomposition Suite (/decompose
   });
 
   it("5. preserves schedule catalog and duty doctor runtime exports", () => {
-    assert.equal(typeof resolveChairDutyDoctor, "function");
-    assert.ok(Array.isArray(catalogMod.QUICK_APPOINTMENT_REASONS));
-    assert.ok(Array.isArray(catalogMod.TECHNICAL_BREAK_PRESETS));
-    assert.equal(typeof catalogMod.isTechnicalBreakAppointment, "function");
+    assert.deepEqual(resolveChairDutyDoctor([], "chair-1", new Date("2026-08-24T10:00:00Z")), {
+      doctorId: null,
+      shiftHours: "08:00–20:00",
+    });
+    assert.equal(catalogMod.QUICK_APPOINTMENT_REASONS.length > 0, true);
+    assert.equal(catalogMod.TECHNICAL_BREAK_PRESETS.length > 0, true);
+    assert.equal(catalogMod.isTechnicalBreakAppointment({ reason: "Технический перерыв" }), true);
+    assert.equal(catalogMod.isTechnicalBreakAppointment({ reason: "Консультация" }), false);
   });
 
   it("6. preserves ScheduleViewModals public runtime exports", () => {
-    assert.equal(typeof ScheduleViewModals, "function");
+    assert.equal(ScheduleViewModals.name, "ScheduleViewModals");
   });
 });

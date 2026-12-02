@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	DENTAL_DISCIPLINES,
 	CONSULTATION_PATHOLOGY_CATALOG,
@@ -10,6 +12,10 @@ import {
 	type DentalDisciplineId,
 } from "../ConsultationPathologyLibrary.js";
 import { getImageCoords, captureCompositeSnapshot } from "../consultationCanvasRenderers.js";
+import { ConsultationTopToolbar } from "../ConsultationTopToolbar.js";
+import { ConsultationViewportPane } from "../ConsultationViewportPane.js";
+import { FilmstripStudyCard } from "../filmstrip/FilmstripStudyCard.js";
+import { buildForm043ConsultationStatement } from "../radiologyConsultationSplitModules/consultationUtils.js";
 
 describe("EzDent-i Window #4: Consultation Split & 8 Dental Disciplines (Screens 25 & 26)", () => {
 	describe("8 Dental Disciplines Structure & Catalog Purity (Screenshot 26)", () => {
@@ -118,75 +124,99 @@ describe("EzDent-i Window #4: Consultation Split & 8 Dental Disciplines (Screens
 
 	describe("Dual-View Split & Two-Section Dock Ergonomics (Screenshot 25)", () => {
 		it("validates synchronized dual navigation logic (Sync Pan & Zoom)", () => {
-			let isSync = true;
-			let leftZoom = 1.0;
-			let rightZoom = 1.0;
-
-			// Zoom in with factor 1.15
-			const factor = 1.15;
-			if (isSync) {
-				leftZoom *= factor;
-				rightZoom *= factor;
-			} else {
-				leftZoom *= factor;
-			}
-
-			assert.equal(leftZoom, 1.15);
-			assert.equal(rightZoom, 1.15, "In sync mode right viewport must mirror left zoom");
-
-			// Toggle sync off
-			isSync = false;
-			leftZoom *= factor;
-			assert.ok(Math.abs(leftZoom - 1.3225) < 0.001);
-			assert.equal(rightZoom, 1.15, "In independent mode right zoom should remain untouched");
+			const toolbarProps = {
+				activeSlot: "left" as const,
+				onSelectSlot: () => {},
+				activeTool: "pan" as const,
+				onSelectTool: () => {},
+				onToggleSyncNav: () => {},
+				onResetView: () => {},
+				onToggleInvert: () => {},
+				onClearAnnotations: () => {},
+				onTakeSnapshot: () => {},
+				onInsertProtocol: () => {},
+				isFullscreen: false,
+				onToggleFullscreen: () => {},
+			};
+			const syncOnHtml = renderToStaticMarkup(
+				React.createElement(ConsultationTopToolbar, { ...toolbarProps, isSyncNav: true }),
+			);
+			const syncOffHtml = renderToStaticMarkup(
+				React.createElement(ConsultationTopToolbar, { ...toolbarProps, isSyncNav: false }),
+			);
+			assert.equal(syncOnHtml.includes("Синхронно: ВКЛ"), true);
+			assert.equal(syncOffHtml.includes("Раздельно"), true);
 		});
 
 		it("validates 3px active slot border styling and focus contract", () => {
-			let activeSlot: "left" | "right" = "left";
-			const getBorder = (slot: "left" | "right") => {
-				return activeSlot === slot ? "3px solid #00C853" : "1px solid #1e293b";
+			const basePaneProps = {
+				state: { panX: 0, panY: 0, zoom: 1, inverted: false, annotations: [] },
+				splitMode: "comparison" as const,
+				canvasRef: { current: null },
+				activeTool: "pan" as const,
+				onSelectSlot: () => {},
+				onWheel: () => {},
+				onMouseDown: () => {},
+				onMouseMove: () => {},
+				onMouseUp: () => {},
 			};
-
-			assert.equal(getBorder("left"), "3px solid #00C853", "Active left slot must have 3px #00C853 border");
-			assert.equal(getBorder("right"), "1px solid #1e293b");
-
-			activeSlot = "right";
-			assert.equal(getBorder("left"), "1px solid #1e293b");
-			assert.equal(getBorder("right"), "3px solid #00C853", "Active right slot must have 3px #00C853 border");
+			const activeLeftHtml = renderToStaticMarkup(
+				React.createElement(ConsultationViewportPane, { ...basePaneProps, slot: "left", isActive: true }),
+			);
+			const inactiveRightHtml = renderToStaticMarkup(
+				React.createElement(ConsultationViewportPane, { ...basePaneProps, slot: "right", isActive: false }),
+			);
+			assert.equal(activeLeftHtml.includes("3px solid #00C853"), true);
+			assert.equal(inactiveRightHtml.includes("1px solid #1e293b"), true);
 		});
 
 		it("formats Form 043/u consultation protocol statement with doctor autonomy", () => {
-			const selectedPathologyTitle = "Коронка из диоксида циркония (ZrO2)";
-			const note = `Проведена клиническая консультация (EzDent-i Сплит): сопоставлены контрольные снимки пациента и эталонная схема лечения («${selectedPathologyTitle}»). Пациенту наглядно продемонстрированы анатомические ориентиры, обоснован план комплексной санации и согласован протокол лечения.`;
+			const note = buildForm043ConsultationStatement({
+				isAtlas: true,
+				leftTitle: "Контроль #36",
+				leftSubtitle: "13.05.2024",
+				rightTitle: "Коронка из диоксида циркония (ZrO2)",
+				rightSubtitle: "Эталон",
+			});
 
-			assert.ok(note.includes("EzDent-i Сплит"));
-			assert.ok(note.includes("Коронка из диоксида циркония"));
-			assert.ok(note.includes("согласован протокол лечения"));
+			assert.equal(note.includes("Атлас патологий DENTE"), true);
+			assert.equal(note.includes("Коронка из диоксида циркония"), true);
+			assert.equal(note.includes("согласован протокол лечения"), true);
 		});
 
 		it("verifies active thumbnail styling in captured filmstrip (Screenshot 25 parity)", () => {
-			const activeStudySrc = "/radiology/active_study_13_05_2024.jpg";
-			const studies = [
-				{ id: "s1", imageUrl: "/radiology/other_study.jpg", dateStr: "16.05.2024 08:44:07" },
-				{ id: "s2", imageUrl: "/radiology/active_study_13_05_2024.jpg", dateStr: "13.05.2024 08:37:25" },
-			];
-
-			const getThumbnailStyle = (study: typeof studies[0]) => {
-				const isCurrentlyActive = activeStudySrc === study.imageUrl;
-				return {
-					border: isCurrentlyActive ? "2px solid #00C853" : "1px solid #334155",
-					dateBarClass: isCurrentlyActive ? "bg-[#00C853] text-white font-bold" : "bg-black/90 text-slate-300 font-mono",
-				};
-			};
-
-			const inactive = getThumbnailStyle(studies[0]!);
-			assert.equal(inactive.border, "1px solid #334155");
-			assert.ok(inactive.dateBarClass.includes("bg-black/90"));
-
-			const active = getThumbnailStyle(studies[1]!);
-			assert.equal(active.border, "2px solid #00C853", "Active thumbnail must have #00C853 green border");
-			assert.ok(active.dateBarClass.includes("bg-[#00C853]"), "Active date bar must be #00C853 emerald green");
-			assert.ok(active.dateBarClass.includes("text-white"), "Active date bar must have high contrast white text");
+			const inactiveHtml = renderToStaticMarkup(
+				React.createElement(FilmstripStudyCard, {
+					study: {
+						id: "s1",
+						patientId: "p1",
+						modality: "rvg",
+						studyDate: "2024-05-16T08:44:07Z",
+						title: "Снимок 1",
+						imageUrl: "/radiology/other_study.jpg",
+					},
+					isActive: false,
+					cardWidth: 140,
+					onSelect: () => {},
+				}),
+			);
+			const activeHtml = renderToStaticMarkup(
+				React.createElement(FilmstripStudyCard, {
+					study: {
+						id: "s2",
+						patientId: "p1",
+						modality: "rvg",
+						studyDate: "2024-05-13T08:37:25Z",
+						title: "Снимок 2",
+						imageUrl: "/radiology/active_study_13_05_2024.jpg",
+					},
+					isActive: true,
+					cardWidth: 140,
+					onSelect: () => {},
+				}),
+			);
+			assert.equal(inactiveHtml.includes("1px solid #334155"), true);
+			assert.equal(activeHtml.includes("3px solid #00C853"), true);
 		});
 
 		it("validates screen-to-image coordinate projection math (getImageCoords)", () => {

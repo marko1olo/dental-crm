@@ -1,39 +1,62 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { AllergyChipsGrid } from "../tabs/generalInfo/AllergyChipsGrid.js";
 import { SomaticAnamnesisCard } from "../../clinical/SomaticAnamnesisCard.js";
 import type { PatientClinicalSafetyProfile } from "../safetyMath.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 describe("3. Somatic Anamnesis & Allergy Presets / Toggles (Canonical SSOT)", () => {
-	const allergyGridPath = path.resolve(
-		__dirname,
-		"../tabs/generalInfo/AllergyChipsGrid.tsx",
-	);
-	const allergyGridSource = fs.readFileSync(allergyGridPath, "utf8");
-
-	it("3.1. contains all 3 allergy preset buttons in source code with exact testids and min-h-[44px] sm:min-h-[32px]", () => {
-		assert.ok(allergyGridSource.includes('data-testid="toggle-allergy-penicillin"'));
-		assert.ok(allergyGridSource.includes('data-testid="toggle-allergy-nsaid"'));
-		assert.ok(allergyGridSource.includes('data-testid="toggle-allergy-latex"'));
-
-		assert.ok(allergyGridSource.includes('onToggleAllergy("hasPenicillinAllergy")'));
-		assert.ok(allergyGridSource.includes('onToggleAllergy("hasNsaidAllergy")'));
-		assert.ok(allergyGridSource.includes('onToggleAllergy("hasLatexAllergy")'));
-
-		assert.ok(allergyGridSource.includes("min-h-[44px] sm:min-h-[32px]"));
+	it("3.1. renders all 3 allergy preset buttons with exact testids and min-h-[44px] sm:min-h-[32px]", () => {
+		const html = renderToString(
+			React.createElement(AllergyChipsGrid, {
+				currentProfile: {
+					pregnancyTrimester: "none",
+					hasNsaidAllergy: false,
+					hasPenicillinAllergy: false,
+					hasLatexAllergy: false,
+				},
+				disabled: false,
+				onToggleAllergy: () => {},
+				variant: "full",
+			}),
+		);
+		assert.equal(html.includes('data-testid="toggle-allergy-penicillin"'), true);
+		assert.equal(html.includes('data-testid="toggle-allergy-nsaid"'), true);
+		assert.equal(html.includes('data-testid="toggle-allergy-latex"'), true);
+		assert.equal(html.includes("min-h-[44px] sm:min-h-[32px]"), true);
 	});
 
-	it("3.2. contains interactive toggle for hasNsaidAllergy in AllergyChipsGrid", () => {
-		assert.ok(allergyGridSource.includes('data-testid="toggle-allergy-nsaid"'));
-		assert.ok(allergyGridSource.includes("НПВП / Аспирин"));
+	it("3.2. reflects active state for hasNsaidAllergy toggle in AllergyChipsGrid", () => {
+		const inactiveHtml = renderToString(
+			React.createElement(AllergyChipsGrid, {
+				currentProfile: {
+					pregnancyTrimester: "none",
+					hasNsaidAllergy: false,
+					hasPenicillinAllergy: false,
+					hasLatexAllergy: false,
+				},
+				disabled: false,
+				onToggleAllergy: () => {},
+				variant: "full",
+			}),
+		);
+		const activeHtml = renderToString(
+			React.createElement(AllergyChipsGrid, {
+				currentProfile: {
+					pregnancyTrimester: "none",
+					hasNsaidAllergy: true,
+					hasPenicillinAllergy: false,
+					hasLatexAllergy: false,
+				},
+				disabled: false,
+				onToggleAllergy: () => {},
+				variant: "full",
+			}),
+		);
+		assert.equal(activeHtml.includes('data-testid="toggle-allergy-nsaid"'), true);
+		assert.equal(activeHtml.includes("НПВП / Аспирин"), true);
+		assert.notEqual(activeHtml, inactiveHtml);
 	});
 
 	it("3.3. renders AllergyChipsGrid and outputs allergy toggle buttons in HTML", () => {

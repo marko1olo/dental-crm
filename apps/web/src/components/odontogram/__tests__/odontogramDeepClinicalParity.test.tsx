@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 
 import { OdontogramViewContainer } from "../OdontogramViewContainer";
 import {
@@ -256,10 +257,11 @@ describe("PARITY-04: Auto-Treatment Plan Wizard from Pathologies (804n Nomenclat
 	});
 
 	it("guarantees kopeck-exact integer arithmetic (Mandate 8b)", () => {
-		const priceRubles = 3450.5;
-		const kopecks = Math.round(priceRubles * 100);
+		const kopecks = rublesToKopecks(3450.5);
 		assert.strictEqual(kopecks, 345050);
 		assert.strictEqual(Number.isInteger(kopecks), true);
+		assert.strictEqual(rublesToKopecks(19.99), 1999);
+		assert.strictEqual(kopecksToRubles(345050), 3450.5);
 	});
 });
 

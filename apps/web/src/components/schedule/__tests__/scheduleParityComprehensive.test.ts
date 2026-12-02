@@ -200,12 +200,37 @@ describe("Schedule & Chair Roster Comprehensive Parity", () => {
 		});
 
 		it("ensures solo doctor mode preselects chair with 0 clicks (Mandate 8n)", () => {
-			const soloChairs = [
-				{ id: "chair-solo", name: "Кресло 1 (Основное)", active: true },
-			];
-			const isSoloDoctor = soloChairs.length === 1;
-			const initialChairId = isSoloDoctor && soloChairs[0] ? soloChairs[0].id : "";
-			assert.equal(initialChairId, "chair-solo");
+			assert.equal(DEFAULT_SOLO_CHAIR.id, "default-chair");
+			const gridHtml = renderToString(
+				React.createElement(ScheduleGrid, {
+					dashboard: {
+						clinicSettings: {
+							clinicMode: "solo_doctor",
+							profile: { name: "Соло Клиника", clinicMode: "solo_doctor" },
+							chairs: [{ id: DEFAULT_SOLO_CHAIR.id, name: "Кресло 1 (Основное)", active: true }],
+							staff: [{ id: "doc-solo", fullName: "Соло Врач", role: "doctor", active: true }],
+						},
+						patients: [],
+					} as unknown as import("@dental/shared").Dashboard,
+					dateKey: "2026-09-08",
+					appointments: [],
+					onSlotClick: () => {},
+					onAppointmentClick: () => {},
+					patientName: () => "Тест",
+					formatTime: (iso) => iso.slice(11, 16),
+					toDateTimeLocalValue: (t) => t,
+					appointmentLabels: {
+						planned: "Запланирован",
+						confirmed: "Подтверждён",
+						arrived: "Пациент в клинике",
+						in_treatment: "В кресле",
+						completed: "Завершён",
+						cancelled: "Отменён",
+						no_show: "Не явился",
+					},
+				}),
+			);
+			assert.equal(gridHtml.includes("Кресло 1 (Основное)"), true);
 		});
 	});
 
@@ -361,7 +386,8 @@ describe("Schedule & Chair Roster Comprehensive Parity", () => {
 					React.createElement(ScheduleView),
 				),
 			);
-			assert.ok(html.length > 0, "ScheduleView must render disconnected recovery markup");
+			assert.equal(html.includes("<div"), true);
+			assert.equal(html.includes("Нет подключения") || html.includes("Расписание") || html.includes("Повторить"), true);
 		});
 
 		it("renders ScheduleGrid cleanly with chair grid layout", () => {
