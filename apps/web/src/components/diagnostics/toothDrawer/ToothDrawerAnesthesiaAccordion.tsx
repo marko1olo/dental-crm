@@ -88,7 +88,7 @@ export const ToothDrawerAnesthesiaAccordion: React.FC<ToothDrawerAnesthesiaAccor
 										</div>
 									</div>
 								</div>
-								<span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wide uppercase shrink-0 bg-[var(--line)]/50 text-[var(--muted)] group-hover:bg-[var(--teal-surface)] group-hover:text-[var(--teal)] transition-colors">
+								<span className="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 bg-[var(--line)]/50 text-[var(--muted)] group-hover:bg-[var(--teal-surface)] group-hover:text-[var(--primary)] transition-colors">
 									{preset.tag}
 								</span>
 							</button>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Receipt, ShieldCheck, X } from "lucide-react";
+import { DenteBadge, DenteButton, DenteSegmented } from "../../ui";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface CashReceiptModalHeaderProps {
@@ -16,78 +17,56 @@ export const CashReceiptModalHeader: React.FC<CashReceiptModalHeaderProps> = ({
 	onClose,
 }) => {
 	return (
-		<div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-			<div className="flex items-center gap-2.5">
+		<div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0 gap-2">
+			<div className="flex items-center gap-2.5 min-w-0">
 				{effectiveReceipt.isWarrantyZeroAct ? (
-					<ShieldCheck className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0" />
+					<ShieldCheck className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0" aria-hidden="true" />
 				) : (
-					<Receipt className="w-5 h-5 text-teal-600 dark:text-teal-400 shrink-0" />
+					<Receipt className="w-5 h-5 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
 				)}
-				<div>
+				<div className="min-w-0">
 					<h3
 						id="cash-receipt-modal-title"
-						className="text-sm font-bold m-0 text-[var(--ink)] flex items-center gap-2"
+						className="text-sm font-bold m-0 text-[var(--ink)] flex items-center gap-2 flex-wrap"
 					>
 						<span>
 							{effectiveReceipt.isWarrantyZeroAct
 								? "Гарантийный акт (0 ₽)"
 								: "Кассовый чек и слип"}
 						</span>
-						<span
-							className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
-								effectiveReceipt.isWarrantyZeroAct
-									? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30"
-									: "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30"
-							}`}
-						>
+						<DenteBadge tone={effectiveReceipt.isWarrantyZeroAct ? "info" : "accent"}>
 							{effectiveReceipt.isWarrantyZeroAct ? "Гарантия 100%" : "Онлайн-чек"}
-						</span>
+						</DenteBadge>
 					</h3>
-					<p className="text-[11px] text-[var(--muted)] m-0">
+					<p className="text-xs text-[var(--muted)] m-0">
 						{effectiveReceipt.isWarrantyZeroAct ? "Акт" : "Чек"} №{effectiveReceipt.receiptNumber} · {effectiveReceipt.receiptDateRu}
 					</p>
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2">
-				<div className="flex items-center gap-1 bg-[var(--paper)] p-1 rounded-lg border border-[var(--line)] text-xs font-semibold">
-					<button
-						type="button"
-						onClick={() => onSetFormat("80mm")}
-						style={format === "80mm" ? { color: "#ffffff", backgroundColor: "#0d9488" } : undefined}
-						className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-							format === "80mm"
-								? "bg-teal-600 text-white shadow-2xs font-bold"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="format-80mm-btn"
-					>
-						Лента 80мм
-					</button>
-					<button
-						type="button"
-						onClick={() => onSetFormat("a4")}
-						style={format === "a4" ? { color: "#ffffff", backgroundColor: "#0d9488" } : undefined}
-						className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-							format === "a4"
-								? "bg-teal-600 text-white shadow-2xs font-bold"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="format-a4-btn"
-					>
-						А4 Товарный чек
-					</button>
-				</div>
+			<div className="flex items-center gap-2 shrink-0">
+				<DenteSegmented
+					size="sm"
+					value={format}
+					onChange={onSetFormat}
+					ariaLabel="Формат чека"
+					options={[
+						{ value: "80mm", label: "Лента 80мм", testId: "format-80mm-btn" },
+						{ value: "a4", label: "А4 Товарный чек", testId: "format-a4-btn" },
+					]}
+				/>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="w-8 h-8 rounded-lg border border-[var(--line)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors shrink-0"
+					className="!w-8 !h-8 !p-0 shrink-0"
 					aria-label="Закрыть окно чека"
 					data-testid="btn-close-receipt-modal"
 				>
-					<X className="w-4 h-4" />
-				</button>
+					<X className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -21,18 +21,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 8px;
+  padding: 2px 8px;
+  min-height: 44px;
   background: var(--paper, #ffffff);
   border-bottom: 1px solid var(--line-subtle, #f1f5f9);
   max-width: 100%;
   box-sizing: border-box;
 }
 
+.schedule-mobile-view-segmented button {
+  border: none;
+}
+
 .schedule-mobile-month-cluster {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -43,7 +48,7 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   flex-shrink: 0;
-  padding: 0 4px;
+  padding: 0 6px;
 }
 
 .schedule-mobile-nav-buttons {

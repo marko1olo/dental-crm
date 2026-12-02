@@ -83,7 +83,7 @@ export function InlinePatientFormInputs({
               type="date"
               value={newPatientBirthDate}
               onChange={(e) => setNewPatientBirthDate(e.target.value)}
-              className="w-full min-w-0 p-2 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--teal)]"
+              className="w-full min-w-0 p-2 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
           </div>
         </div>
@@ -96,7 +96,7 @@ export function InlinePatientFormInputs({
           data-testid="quick-booking-inline-print-contract-btn"
           title="Распечатать типовой медицинский договор для заполнения"
         >
-          <FileText size={14} className="text-[var(--teal)] shrink-0" />
+          <FileText size={14} className="text-[var(--primary)] shrink-0" />
           <span className="truncate">Бланк договора</span>
         </button>
         <button
@@ -109,7 +109,7 @@ export function InlinePatientFormInputs({
           aria-busy={isCreatingPatient}
           data-testid="quick-booking-create-inline-patient-btn"
           data-legacy-testid="appointment-quick-patient-save-btn"
-          className="flex-1 min-h-[44px] py-2 px-3 bg-[var(--teal,var(--primary))] hover:bg-[var(--teal-hover,var(--primary-hover))] text-white font-bold rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+          className="flex-1 min-h-[44px] py-2 px-3 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-bold rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
         >
           <Check size={14} className="shrink-0" />
           <span className="truncate">{isCreatingPatient ? "Создаю пациента…" : "Создать и выбрать"}</span>

@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
 
 interface MockLead {
 	id: string;
@@ -146,19 +147,20 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 					</div>
 
 					<div className="flex items-center gap-1.5">
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => setIsCallSimulated((v) => !v)}
-							className={`h-7 px-2.5 rounded border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
+							leftIcon={<PhoneIncoming className={isCallSimulated ? "w-3.5 h-3.5 animate-bounce" : "w-3.5 h-3.5"} />}
+							className={
 								isCallSimulated
-									? "bg-rose-500/20 border-rose-500/40 text-rose-800 dark:text-rose-200"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
-							}`}
+									? "!bg-rose-500/20 !border-rose-500/40 !text-rose-800 dark:!text-rose-200"
+									: ""
+							}
 							title="Включить или отключить имитацию входящего звонка"
 						>
-							<PhoneIncoming size={12} className={isCallSimulated ? "animate-bounce" : ""} />
-							<span>{isCallSimulated ? "Звонок активен" : "Симулировать звонок"}</span>
-						</button>
+							{isCallSimulated ? "Звонок активен" : "Симулировать звонок"}
+						</DenteButton>
 					</div>
 				</div>
 
@@ -175,26 +177,27 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 						</div>
 
 						<div className="flex items-center gap-1.5 shrink-0">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => {
 									setSelectedLeadId("lead-1");
 								}}
-								className="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[10px] inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+								leftIcon={<Phone className="w-3.5 h-3.5" />}
+								className="!bg-emerald-600 hover:!bg-emerald-500 !text-white !border-transparent"
 								title="Принять звонок и открыть карточку"
 							>
-								<Phone size={10} />
-								<span>Ответить</span>
-							</button>
-							<button
-								type="button"
+								Ответить
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => setIsCallSimulated(false)}
-								className="h-6 px-2 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] hover:text-rose-600 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+								leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
 								title="Отклонить или завершить звонок"
 							>
-								<PhoneOff size={10} />
-								<span>Сброс</span>
-							</button>
+								Сброс
+							</DenteButton>
 						</div>
 					</div>
 				)}
@@ -239,14 +242,15 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 
 						<div className="pt-1.5 border-t border-[var(--line)] text-[10px] text-[var(--muted)] flex items-center justify-between">
 							<span>Первый контакт</span>
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => handleAdvanceStage(selectedLeadId)}
-								className="text-blue-600 dark:text-blue-400 hover:underline font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+								rightIcon={<ArrowRight className="w-3 h-3" />}
+								className="!px-1.5 !text-blue-600 dark:!text-blue-400"
 							>
-								<span>Перевести</span>
-								<ArrowRight size={10} />
-							</button>
+								Перевести
+							</DenteButton>
 						</div>
 					</div>
 
@@ -288,14 +292,15 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 
 						<div className="pt-1.5 border-t border-[var(--line)] text-[10px] text-[var(--muted)] flex items-center justify-between">
 							<span>Уточнение жалоб</span>
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => handleAdvanceStage(selectedLeadId)}
-								className="text-amber-600 dark:text-amber-400 hover:underline font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+								rightIcon={<ArrowRight className="w-3 h-3" />}
+								className="!px-1.5 !text-amber-600 dark:!text-amber-400"
 							>
-								<span>Перевести</span>
-								<ArrowRight size={10} />
-							</button>
+								Перевести
+							</DenteButton>
 						</div>
 					</div>
 
@@ -337,14 +342,15 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 
 						<div className="pt-1.5 border-t border-[var(--line)] text-[10px] text-[var(--muted)] flex items-center justify-between">
 							<span>Записан в сетку</span>
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => handleAdvanceStage(selectedLeadId)}
-								className="text-purple-600 dark:text-purple-400 hover:underline font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+								rightIcon={<ArrowRight className="w-3 h-3" />}
+								className="!px-1.5 !text-purple-600 dark:!text-purple-400"
 							>
-								<span>Перевести</span>
-								<ArrowRight size={10} />
-							</button>
+								Перевести
+							</DenteButton>
 						</div>
 					</div>
 
@@ -406,14 +412,14 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 						</div>
 
 						<div className="flex items-center gap-1.5">
-							<button
-								type="button"
+							<DenteButton
+								variant="primary"
+								size="sm"
 								onClick={() => handleAdvanceStage(selectedLead.id)}
-								className="h-8 px-2.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+								rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
 							>
-								<span>Продвинуть этап</span>
-								<ArrowRight className="w-3.5 h-3.5 shrink-0" />
-							</button>
+								Продвинуть этап
+							</DenteButton>
 						</div>
 					</div>
 				)}
@@ -531,14 +537,14 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 						Отработайте приём звонка, создание карточки пациента и запись на консультацию за 15 секунд.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

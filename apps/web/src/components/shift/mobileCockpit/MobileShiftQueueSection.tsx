@@ -1,6 +1,7 @@
 import React from "react";
 import { CreditCard, FileText } from "lucide-react";
 import { money } from "../../../AppHelpers";
+import { DenteButton, DenteSegmented } from "../../ui";
 import type { MobileShiftAppointmentSummary } from "./types";
 
 export interface MobileShiftQueueSectionProps {
@@ -34,30 +35,23 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 	];
 
 	return (
-		<section aria-label="Пациенты смены" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+		<section aria-label="Пациенты смены" className="flex flex-col gap-2">
 			<div className="mobile-shift-section-title">
 				<span>Пациенты смены ({totalAppointmentsCount})</span>
-				<span style={{ fontSize: "11px", fontWeight: 600 }}>
+				<span className="text-xs font-semibold">
 					Принято: {completedCount} из {totalAppointmentsCount}
 				</span>
 			</div>
 
-			<div className="flex w-full p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] gap-1" role="tablist" aria-label="Фильтр пациентов смены">
-				{tabs.map((tab) => (
-					<button
-						key={tab.id}
-						type="button"
-						role="tab"
-						aria-selected={activePatientFilter === tab.id}
-						onClick={() => setActivePatientFilter(tab.id)}
-						className={`flex-1 min-h-[44px] py-1 px-2 rounded-lg text-xs font-semibold transition-all ${
-							activePatientFilter === tab.id ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						{tab.label}
-					</button>
-				))}
-			</div>
+			<DenteSegmented<"all" | "in_chair" | "waiting" | "payment">
+				size="sm"
+				fullWidth
+				value={activePatientFilter}
+				onChange={setActivePatientFilter}
+				ariaLabel="Фильтр пациентов смены"
+				className="w-full overflow-x-auto"
+				options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
+			/>
 
 			<div className="mobile-shift-consumables-card">
 				{filteredAppointments.length > 0 ? (
@@ -68,7 +62,7 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 									className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0"
 									style={{
 										background: apt.statusKey === "in_chair" ? "var(--teal-surface)" : apt.statusKey === "completed" ? "var(--ok-bg)" : "var(--paper-soft)",
-										color: apt.statusKey === "in_chair" ? "var(--teal-dark)" : apt.statusKey === "completed" ? "var(--ok-fg)" : "var(--ink)",
+										color: apt.statusKey === "in_chair" ? "var(--primary-text,var(--primary))" : apt.statusKey === "completed" ? "var(--ok-fg)" : "var(--ink)",
 									}}
 								>
 									{apt.timeStart}
@@ -79,27 +73,29 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 								</div>
 							</div>
 
-							<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+							<div className="flex items-center gap-1.5 shrink-0">
 								{apt.statusKey === "in_chair" ? (
-									<button
+									<DenteButton
 										type="button"
-										className="min-h-[44px] px-3 py-1 rounded-lg text-xs font-bold bg-teal-600 text-white flex items-center gap-1 cursor-pointer"
+										variant="secondary"
+										size="sm"
 										onClick={(e) => { e.stopPropagation(); onOpenPatientEmk?.(apt.patientId); }}
 									>
-										<FileText size={12} />
+										<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
 										<span>ЭМК</span>
-									</button>
+									</DenteButton>
 								) : apt.statusKey === "payment" ? (
-									<button
+									<DenteButton
 										type="button"
-										className="min-h-[44px] px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center gap-1 cursor-pointer"
+										variant="secondary"
+										size="sm"
 										onClick={(e) => { e.stopPropagation(); onOpenCashCheckout?.(apt.patientId); }}
 									>
-										<CreditCard size={12} />
+										<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
 										<span>Чек</span>
-									</button>
+									</DenteButton>
 								) : (
-									<span className="px-2 py-0.5 rounded-md text-[11px] font-semibold" style={{ background: "var(--paper-soft)", color: "var(--muted)", border: "1px solid var(--line)" }}>
+									<span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] whitespace-nowrap">
 										{apt.statusLabel}
 									</span>
 								)}
@@ -107,7 +103,7 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 						</div>
 					))
 				) : (
-					<div style={{ padding: "18px 14px", textAlign: "center", color: "var(--muted)", fontSize: "13px" }}>
+					<div className="px-3.5 py-4 text-center text-[var(--muted)] text-sm">
 						Пациентов в этой очереди нет.
 					</div>
 				)}

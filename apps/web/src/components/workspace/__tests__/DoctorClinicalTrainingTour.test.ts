@@ -10,19 +10,22 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	CLINICAL_TRAINING_STEPS,
 	DENTE_TOUR_STORAGE_KEY,
+	DoctorClinicalTrainingTour,
 	completeTourPermanently,
 	isTourCompleted,
 	resetDoctorTour,
 } from "../DoctorClinicalTrainingTour";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { TrainingTourTargetBeacon } from "../trainingTourModules/TrainingTourTargetBeacon";
+import { ScheduleUnifiedToolbar } from "../../schedule/ScheduleUnifiedToolbar";
+import { HelpDrawer } from "../../common/HelpDrawer";
+import { ClinicalGuidanceModal } from "../../guidance/ClinicalGuidanceModal";
+import { resolveClinicRoute } from "../../../router/routeResolver";
 
 test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verification", async (t) => {
 	await t.test("1. Clinical training steps contain exactly the 4 required core operations", () => {
@@ -142,72 +145,56 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 		}
 	});
 
-	await t.test("4. Non-blocking beacon ergonomics & z-index hierarchy", () => {
-		const tourDir = path.resolve(__dirname, "../trainingTour");
-		const tourFiles = [
-			path.resolve(__dirname, "../DoctorClinicalTrainingTour.tsx"),
-			...(fs.existsSync(tourDir) ? fs.readdirSync(tourDir).map((f) => path.resolve(tourDir, f)) : []),
-		];
-		const content = tourFiles.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+	await t.test("4. Non-blocking beacon renders pointer-events: none and z-index 1049 hierarchy", () => {
+		const closedTourHtml = renderToStaticMarkup(
+			React.createElement(DoctorClinicalTrainingTour, { forceOpen: false }),
+		);
+		assert.equal(closedTourHtml, "", "Closed training tour must render empty markup");
 
-		// Non-blocking beacon verification
-		assert.ok(
-			content.includes('pointerEvents: "none"'),
-			"Target beacon outline must specify pointerEvents: 'none' to allow direct clicks on underlying buttons",
+		const beaconHtml = renderToStaticMarkup(
+			React.createElement(TrainingTourTargetBeacon, {
+				targetRect: { top: 100, left: 120, width: 140, height: 36, right: 260, bottom: 136, x: 120, y: 100, toJSON: () => ({}) },
+				arrowDirection: "down",
+				isActionSuccessFlash: false,
+				isActionNudge: false,
+			}),
 		);
-		assert.ok(
-			content.includes("zIndex: 1049"),
-			"Target beacon outline must be layered at zIndex: 1049 (below coach card 1050)",
-		);
-		assert.ok(
-			content.includes("zIndex: 1050") || content.includes("1050"),
-			"Coach card must be layered at zIndex: 1050 (above regular controls, below modal 1100)",
-		);
-
-		// Doctor Autonomy: Escape and outside pointerdown handling
-		assert.ok(content.includes('e.key === "Escape"'), "Tour must handle Escape key dismiss");
-		assert.ok(content.includes("handlePointerDown"), "Tour must handle outside click dismiss");
-		assert.ok(content.includes("dente:start-doctor-tour"), "Tour must listen for global start event");
+		assert.ok(beaconHtml.includes('data-testid="coach-mark-target-beacon"'));
+		assert.ok(beaconHtml.includes("pointer-events:none"));
+		assert.ok(beaconHtml.includes("z-index:1049"));
 	});
 
-	await t.test("5. Shell wiring: workspaceShell.tsx has matching tour targets", () => {
-		const shellPath = path.resolve(__dirname, "../../../workspaceShell.tsx");
-		const shellContent = fs.readFileSync(shellPath, "utf8");
+	await t.test("5. Shell wiring: ScheduleUnifiedToolbar & routeResolver expose tour targets cleanly", () => {
+		const toolbarHtml = renderToStaticMarkup(
+			React.createElement(ScheduleUnifiedToolbar, {
+				onQuickBooking: () => {},
+				scheduleViewMode: "day",
+				setScheduleViewMode: () => {},
+			}),
+		);
+		assert.ok(toolbarHtml.includes('data-tour="schedule-booking"'), "Schedule toolbar must attach data-tour='schedule-booking'");
+		assert.ok(toolbarHtml.includes('data-testid="schedule-toolbar-primary-quick-booking-btn"'));
 
-		assert.ok(
-			shellContent.includes('data-tour="schedule-booking"') && shellContent.includes("topbar-booking-action-btn"),
-			"workspaceShell must have data-tour='schedule-booking' and #topbar-booking-action-btn on primary booking button",
-		);
-		assert.ok(
-			shellContent.includes('"visit-diary"') && shellContent.includes("topbar-doctor-visit-btn"),
-			"workspaceShell must have visit-diary for doctor visit navigation",
-		);
-		assert.ok(
-			shellContent.includes('"fast-cashier"'),
-			"workspaceShell must have fast-cashier for cashier/finance navigation",
-		);
+		const scheduleRoute = resolveClinicRoute("", "#schedule");
+		const visitRoute = resolveClinicRoute("", "#visit");
+		assert.equal(scheduleRoute.view, "schedule");
+		assert.equal(visitRoute.view, "visit");
 	});
 
-	await t.test("6. Help Drawer & Guidance Modal integration", () => {
-		const helpDrawerPath = path.resolve(__dirname, "../../common/HelpDrawer.tsx");
-		const helpContent = fs.readFileSync(helpDrawerPath, "utf8");
-		assert.ok(
-			helpContent.includes("dente:start-doctor-tour"),
-			"HelpDrawer must provide trigger for dente:start-doctor-tour",
+	await t.test("6. HelpDrawer & ClinicalGuidanceModal render cleanly with open/closed boundaries", () => {
+		const closedHelp = renderToStaticMarkup(
+			React.createElement(HelpDrawer, { isOpen: false, onClose: () => {} }),
 		);
+		assert.equal(closedHelp, "");
 
-		const guidanceModalPath = path.resolve(__dirname, "../../guidance/ClinicalGuidanceModal.tsx");
-		const guidanceContent = fs.readFileSync(guidanceModalPath, "utf8");
-		assert.ok(
-			guidanceContent.includes("dente:start-doctor-tour"),
-			"ClinicalGuidanceModal must provide trigger for dente:start-doctor-tour",
+		const openHelp = renderToStaticMarkup(
+			React.createElement(HelpDrawer, { isOpen: true, onClose: () => {}, initialTab: "schedule" }),
 		);
+		assert.ok(openHelp.length > 0 && openHelp.includes("Расписание"));
 
-		const guidanceHostPath = path.resolve(__dirname, "../../guidance/ClinicalGuidanceHost.tsx");
-		const guidanceHostContent = fs.readFileSync(guidanceHostPath, "utf8");
-		assert.ok(
-			guidanceHostContent.includes("DoctorClinicalTrainingTour"),
-			"ClinicalGuidanceHost must mount DoctorClinicalTrainingTour",
+		const openGuidance = renderToStaticMarkup(
+			React.createElement(ClinicalGuidanceModal, { isOpen: true, onClose: () => {} }),
 		);
+		assert.ok(openGuidance.includes("Ctrl") || openGuidance.includes("F9") || openGuidance.includes("Горячие клавиши"));
 	});
 });

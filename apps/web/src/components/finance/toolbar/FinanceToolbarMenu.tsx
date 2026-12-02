@@ -1,9 +1,15 @@
 import React, { useRef } from "react";
 import { generateUuidV7, type StaffRole } from "@dental/shared";
 import { MoreHorizontal } from "lucide-react";
+import {
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { FinanceToolbarMenuItems } from "./FinanceToolbarMenuItems.js";
 
 export interface FinanceToolbarMenuProps {
@@ -23,6 +29,7 @@ export interface FinanceToolbarMenuProps {
 	readonly onOpenAccountingExport?: (() => void) | undefined;
 	readonly isCashShiftOpen: boolean;
 	readonly onToggleCashShift: () => void;
+	readonly onOpenInvoices?: (() => void) | undefined;
 	readonly userRole?: StaffRole | undefined;
 }
 
@@ -45,27 +52,22 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 			});
 
 			if (!response.ok) {
-				let msg = `Ошибка сервера: ${response.status}`;
-				try {
-					const errJson = (await response.json()) as { message?: string } | null;
-					if (errJson?.message) msg = errJson.message;
-				} catch (parseErr) {
-					clientLogger.warn("[FinanceToolbarMenu] Non-JSON error response:", parseErr);
-				}
+				const msg = await readApiErrorMessage(response, `Ошибка сервера: ${response.status}`);
 				throw new Error(msg);
 			}
 
-			const rawJson = (await response.json()) as {
-				data?: { count?: number; totalReceivedRub?: number };
-				count?: number;
-				totalReceivedRub?: number;
-			};
-			const data = rawJson?.data ?? rawJson;
+			const rawJson: unknown = await response.json();
+			const unwrapped = unwrapApiEnvelope(rawJson);
+			const record = isPlainRecord(unwrapped) ? unwrapped : {};
+			const count = typeof record.count === "number" ? record.count : 0;
+			const totalReceivedRub =
+				typeof record.totalReceivedRub === "number" ? record.totalReceivedRub : 0;
 			showToast(
-				`Выписка 1С загружена: ${data?.count ?? 0} платежей на сумму ${data?.totalReceivedRub ?? 0} ₽`,
+				`Выписка 1С загружена: ${count} платежей на сумму ${totalReceivedRub} ₽`,
 				"success",
 			);
 		} catch (err: unknown) {
+			clientLogger.warn("[FinanceToolbarMenu] Bank statement upload failed", err);
 			const msg = err instanceof Error ? err.message : "Не удалось разобрать файл выписки 1С";
 			showToast(msg, "error");
 		} finally {
@@ -83,17 +85,19 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 				aria-hidden="true"
 				onChange={handleUploadBankStatementFile}
 			/>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={p.onToggleFinanceOptions}
 				data-testid="finance-toolbar-options-btn"
-				className="min-h-[36px] min-w-[36px] sm:min-w-0 sm:min-h-0 sm:h-7 w-9 sm:w-7 p-0 flex items-center justify-center shrink-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
-				title="Дополнительные финансовые отчеты и документы"
+				className="!px-2"
+				title="Дополнительные финансовые отчёты и документы"
 				aria-label="Дополнительные действия"
 				aria-expanded={p.isFinanceOptionsOpen}
 			>
-				<MoreHorizontal size={15} className="shrink-0" aria-hidden="true" />
-			</button>
+				<MoreHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+			</DenteButton>
 			{p.isFinanceOptionsOpen && (
 				<div
 					className="absolute right-0 top-full mt-1 w-56 py-1.5 px-1 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-lg z-50 flex flex-col gap-1 text-left"

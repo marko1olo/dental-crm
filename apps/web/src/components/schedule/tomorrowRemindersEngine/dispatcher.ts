@@ -102,9 +102,17 @@ export async function dispatchBatchReminders(
 		});
 
 		if (!res.ok) {
-			const errJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+			let parsedErrMessage = "";
+			try {
+				const errRaw: unknown = await res.json();
+				if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+					parsedErrMessage = (errRaw as { message: string }).message.trim();
+				}
+			} catch (parseErr) {
+				clientLogger.warn("[tomorrowRemindersEngine] Failed to parse dispatch error JSON", parseErr);
+			}
 			const errMessage =
-				(typeof errJson?.message === "string" && errJson.message.trim()) ||
+				parsedErrMessage ||
 				`Ошибка сервера при отправке напоминаний (HTTP ${res.status})`;
 			clientLogger.warn("[tomorrowRemindersEngine] /api/schedule/tomorrow-reminders/dispatch returned non-OK", {
 				status: res.status,

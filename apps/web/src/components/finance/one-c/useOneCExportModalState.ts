@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { generateOneCEnterpriseXml, type OneCDocumentType } from "@dental/shared";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -62,35 +67,28 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 				const url = `/api/v1/integrations/1c/commerceml/export?startDateIso=${encodeURIComponent(fromIso)}&endDateIso=${encodeURIComponent(toIso)}&format=json`;
 				const res = await fetch(url, { headers: denteClinicalReadHeaders() });
 				if (!res.ok) {
-					let errJson: Record<string, unknown> | null = null;
-					try {
-						errJson = (await res.json()) as Record<string, unknown> | null;
-					} catch (parseErr) {
-						clientLogger.warn("useOneCExportModalState error JSON parse failed", {
-							status: res.status,
-							error: String(parseErr),
-						});
-					}
-					const msg =
-						(typeof errJson?.message === "string" && errJson.message.trim()) ||
-						`Ошибка выгрузки CommerceML 1С (HTTP ${res.status})`;
+					const msg = await readApiErrorMessage(
+						res,
+						`Ошибка выгрузки CommerceML 1С (HTTP ${res.status})`,
+					);
 					setServerExportError(msg);
 					return;
 				}
-				const rawJson = (await res.json()) as unknown;
-				const payload =
-					rawJson && typeof rawJson === "object" && "data" in rawJson
-						? ((rawJson as { data?: unknown }).data ?? rawJson)
-						: rawJson;
-				const rec = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+				const rawJson: unknown = await res.json();
+				const payload = unwrapApiEnvelope(rawJson);
+				const rec = isPlainRecord(payload) ? payload : {};
 				const xml = typeof rec.xml === "string" ? rec.xml : null;
 				const sha256 = typeof rec.sha256 === "string" ? rec.sha256 : null;
-				const pkg = (rec.package && typeof rec.package === "object" ? rec.package : null) as Record<string, unknown> | null;
-				const acts = Array.isArray(pkg?.medicalActs) ? (pkg.medicalActs as Array<Record<string, unknown>>) : [];
+				const pkg = isPlainRecord(rec.package) ? rec.package : null;
+				const rawActs = pkg && Array.isArray(pkg.medicalActs) ? pkg.medicalActs : [];
 				const extractedItems: OneCExportItem[] = [];
-				for (const act of acts) {
-					const actItems = Array.isArray(act.items) ? (act.items as Array<Record<string, unknown>>) : [];
-					for (const it of actItems) {
+				let actsTotalKop = 0;
+				for (const rawAct of rawActs) {
+					if (!isPlainRecord(rawAct)) continue;
+					actsTotalKop += Number(rawAct.totalKopecks ?? 0);
+					const rawItems = Array.isArray(rawAct.items) ? rawAct.items : [];
+					for (const it of rawItems) {
+						if (!isPlainRecord(it)) continue;
 						const kop = Number(it.priceKopecks ?? it.totalKopecks ?? 0);
 						extractedItems.push({
 							id: typeof it.id === "string" ? it.id : `act-${extractedItems.length + 1}`,
@@ -103,17 +101,15 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 						});
 					}
 				}
-				const retailDoc = (pkg?.retailSalesDocument && typeof pkg.retailSalesDocument === "object"
-					? pkg.retailSalesDocument
-					: null) as Record<string, unknown> | null;
+				const retailDoc = pkg && isPlainRecord(pkg.retailSalesDocument) ? pkg.retailSalesDocument : null;
 				const retailTotalKop = Number(retailDoc?.totalKopecks ?? 0);
-				const actsTotalKop = acts.reduce((acc, a) => acc + Number(a.totalKopecks ?? 0), 0);
 
 				setServerXml(xml);
 				setServerSha256(sha256);
 				setServerItems(extractedItems);
 				setServerTotalKop(actsTotalKop > 0 ? actsTotalKop : Math.max(0, retailTotalKop));
 			} catch (err: unknown) {
+				clientLogger.warn("useOneCExportModalState export failed", err);
 				setServerExportError(err instanceof Error ? err.message : "Сетевая ошибка при выгрузке CommerceML 1С");
 			} finally {
 				setServerExportLoading(false);

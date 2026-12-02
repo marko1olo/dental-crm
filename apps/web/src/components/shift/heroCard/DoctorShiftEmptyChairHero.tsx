@@ -1,5 +1,6 @@
 import React from "react";
-import { Calendar, CalendarPlus, ClipboardCheck } from "lucide-react";
+import { CalendarPlus, ClipboardCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftEmptyChairHeroProps {
 	readonly todayAppointmentsCount: number;
@@ -26,7 +27,7 @@ export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps>
 					height: "36px",
 					borderRadius: "10px",
 					background: "var(--teal-surface)",
-					color: "var(--teal-dark)",
+					color: "var(--primary-text, var(--primary))",
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
@@ -48,24 +49,14 @@ export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps>
 		</div>
 
 		<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", paddingTop: "2px" }}>
-			<button
+			<DenteButton
 				type="button"
-				className="secondary-button"
-				style={{ fontSize: "13px", fontWeight: 600, padding: "0 14px", height: "36px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px", background: "var(--paper-soft)", border: "1px solid var(--line)", color: "var(--ink)" }}
+				variant="secondary"
 				onClick={onOpenSchedule}
 			>
-				<CalendarPlus size={14} />
+				<CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Записать пациента</span>
-			</button>
-			<button
-				type="button"
-				className="secondary-button"
-				style={{ fontSize: "13px", fontWeight: 600, padding: "0 14px", height: "36px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px", background: "var(--paper-soft)", border: "1px solid var(--line)", color: "var(--ink)" }}
-				onClick={onOpenSchedule}
-			>
-				<Calendar size={14} />
-				<span>Расписание</span>
-			</button>
+			</DenteButton>
 		</div>
 	</div>
 );

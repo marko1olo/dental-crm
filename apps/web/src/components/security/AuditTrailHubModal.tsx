@@ -1,5 +1,4 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
 import type { AuditTrailHubModalProps } from './auditTrailHubModalModules/types';
 import { useAuditTrailHubModalController } from './auditTrailHubModalModules/useAuditTrailHubModalController';
 import { AuditTrailHeader } from './auditTrailHubModalModules/AuditTrailHeader';
@@ -10,6 +9,7 @@ import { AuditTrailFilterToolbar } from './auditTrailHubModalModules/AuditTrailF
 import { AuditTrailLogTable } from './auditTrailHubModalModules/AuditTrailLogTable';
 import { AuditTrailExportBar } from './auditTrailHubModalModules/AuditTrailExportBar';
 import { AuditTrailActModal } from './auditTrailHubModalModules/AuditTrailActModal';
+import { ResponsiveModalSurface } from '../ui';
 import './auditTrail.css';
 
 export type { AuditTrailHubModalProps };
@@ -20,18 +20,34 @@ export function AuditTrailHubModal(props: AuditTrailHubModalProps): React.JSX.El
 
 	if (!isOpen) return null;
 
-	const modalContent = (
-		<div className="audit-modal-overlay">
-			<div className="audit-modal-container">
-				<AuditTrailHeader onClose={onClose} />
+	return (
+		<>
+			<ResponsiveModalSurface
+				open={isOpen}
+				onClose={onClose}
+				title="Журнал аудита доступа и безопасности ПДн"
+				subtitle="Безопасность персональных данных • Криптографический реестр обращений"
+				size="xl"
+				testId="audit-trail-hub-modal"
+				footer={
+					<AuditTrailExportBar
+						onExportCsv={controller.handleExportCsv}
+						onExportJson={controller.handleExportJson}
+						onOpenActModal={() => controller.setShowActModal(true)}
+						onClose={onClose}
+						toastMsg={controller.toastMsg}
+					/>
+				}
+			>
+				<div className="space-y-3">
+					<AuditTrailHeader />
 
-				<AuditTrailIntegrityBanner
-					verificationResult={controller.verificationResult}
-					copiedHash={controller.copiedHash}
-					onCopyHash={controller.handleCopyHash}
-				/>
+					<AuditTrailIntegrityBanner
+						verificationResult={controller.verificationResult}
+						copiedHash={controller.copiedHash}
+						onCopyHash={controller.handleCopyHash}
+					/>
 
-				<div className="audit-modal-body">
 					<AuditTrailMetricsGrid metrics={controller.metrics} />
 
 					<AuditTrailAnomaliesBox
@@ -61,15 +77,7 @@ export function AuditTrailHubModal(props: AuditTrailHubModalProps): React.JSX.El
 						onCopyHash={controller.handleCopyHash}
 					/>
 				</div>
-
-				<AuditTrailExportBar
-					onExportCsv={controller.handleExportCsv}
-					onExportJson={controller.handleExportJson}
-					onOpenActModal={() => controller.setShowActModal(true)}
-					onClose={onClose}
-					toastMsg={controller.toastMsg}
-				/>
-			</div>
+			</ResponsiveModalSurface>
 
 			<AuditTrailActModal
 				isOpen={controller.showActModal}
@@ -78,11 +86,6 @@ export function AuditTrailHubModal(props: AuditTrailHubModalProps): React.JSX.El
 				clinicInfo={clinicInfo}
 				onPrintAct={controller.handlePrintAct}
 			/>
-		</div>
+		</>
 	);
-
-	if (typeof document !== 'undefined') {
-		return createPortal(modalContent, document.body);
-	}
-	return modalContent;
 }

@@ -19,6 +19,7 @@ import {
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { createExpense } from "../../lib/expensesApi";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import "./QuickExpenseModal.css";
 
 export interface QuickExpenseModalProps {
@@ -149,16 +150,18 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 						<Receipt size={18} className="text-rose-600" />
 						Внесение расхода клиники
 					</h2>
-					<button
+					<DenteButton
 						type="button"
-						className="quick-expense-close-btn"
+						variant="ghost"
+						size="sm"
+						className="quick-expense-close-btn !w-8 !h-8 !p-0"
 						onClick={onClose}
 						aria-busy={isSubmitting}
-						title="Закрыть (Esc)"
+						title="Закрыть"
 						aria-label="Закрыть"
 					>
-						<X size={16} />
-					</button>
+						<X className="w-4 h-4 shrink-0" aria-hidden="true" />
+					</DenteButton>
 				</div>
 
 				<form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
@@ -177,14 +180,16 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 							</span>
 							<div className="quick-expense-presets-bar">
 								{COMMON_PRESETS.map((p) => (
-									<button
+									<DenteButton
 										key={p.label}
 										type="button"
+										variant="secondary"
+										size="sm"
 										className="quick-expense-preset-tag"
 										onClick={() => applyPreset(p)}
 									>
 										{p.label}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -207,14 +212,16 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 							/>
 							<div className="quick-expense-amount-presets">
 								{AMOUNT_PRESETS.map((val) => (
-									<button
+									<DenteButton
 										key={val}
 										type="button"
+										variant="secondary"
+										size="sm"
 										className="quick-expense-amount-chip"
 										onClick={() => setAmountRubStr(String(val))}
 									>
 										+{val.toLocaleString("ru-RU")} ₽
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -309,22 +316,24 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 
 					{/* Подвал с кнопками */}
 					<div className="quick-expense-footer">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							className="quick-expense-cancel-btn"
 							onClick={onClose}
-							aria-busy={isSubmitting}
+							disabled={isSubmitting}
 						>
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="submit"
+							variant="primary"
 							className="quick-expense-submit-btn"
-							aria-busy={isSubmitting}
+							loading={isSubmitting}
 						>
-							<CheckCircle size={14} />
+							<CheckCircle size={14} className="w-4 h-4 shrink-0" />
 							{isSubmitting ? "Сохранение..." : "Провести расход"}
-						</button>
+						</DenteButton>
 					</div>
 				</form>
 			</div>

@@ -18,6 +18,7 @@
 
 import { generateUuidV7, type Appointment } from "@dental/shared";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { clientLogger } from "../../services/logging/clientLogger";
 import {
   CLINIC_DAY_END_MINUTES,
   CLINIC_DAY_START_MINUTES,
@@ -363,10 +364,20 @@ export async function createSmartSequentialAppointment(
           updatedAt: new Date().toISOString(),
         } as Appointment;
       } else {
-        const errData = await res.json().catch(() => ({}));
-        let message = errData?.message || "Не удалось запланировать следующий этап";
-        if (Array.isArray(errData?.suggestedSlots) && errData.suggestedSlots.length > 0) {
-          message += ` (свободно: ${errData.suggestedSlots.slice(0, 3).join(", ")})`;
+        let message = "Не удалось запланировать следующий этап";
+        try {
+          const errRaw: unknown = await res.json();
+          if (errRaw && typeof errRaw === "object") {
+            const errObj = errRaw as { message?: unknown; suggestedSlots?: unknown };
+            if (typeof errObj.message === "string" && errObj.message) {
+              message = errObj.message;
+            }
+            if (Array.isArray(errObj.suggestedSlots) && errObj.suggestedSlots.length > 0) {
+              message += ` (свободно: ${errObj.suggestedSlots.slice(0, 3).map(String).join(", ")})`;
+            }
+          }
+        } catch (parseErr) {
+          clientLogger.warn("[smartSequentialVisitsEngine] Failed to parse error JSON", parseErr);
         }
         showToast(message, "error");
         return { success: false, error: message };

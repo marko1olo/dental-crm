@@ -110,7 +110,7 @@ export function useDmsStudioState({
 		if (!isDemo || !patient.fullName || patient.fullName === "Пациент") return [];
 		const fallbackIns = DMS_INSURANCE_COMPANIES_CATALOG[0] ?? {
 			id: "sogaz",
-			shortNameRu: "АО «СОГАЗ»",
+			shortNameRu: "Согаз",
 			fullNameRu: "Акционерное общество «Страховое общество газовой промышленности»",
 			inn: "7736035485",
 			ogrn: "1027739820921",
@@ -380,7 +380,7 @@ export function useDmsStudioState({
 		}
 		const fallbackCompany = DMS_INSURANCE_COMPANIES_CATALOG[0] ?? {
 			id: "sogaz",
-			shortNameRu: "АО «СОГАЗ»",
+			shortNameRu: "Согаз",
 			fullNameRu: "Акционерное общество «Страховое общество газовой промышленности»",
 			inn: "7736035485",
 			ogrn: "1027739820921",

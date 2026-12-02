@@ -9,7 +9,7 @@ export interface ReceiptPrintItemsProps {
 export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) => {
 	return (
 		<div className="py-3 space-y-2.5 border-b border-dashed border-[var(--border,#cbd5e1)]">
-			<div className="text-xs font-bold text-[var(--muted,#64748b)] uppercase tracking-wider">
+			<div className="text-xs font-bold text-[var(--muted,#64748b)] tracking-wide">
 				Предмет расчета (Услуги):
 			</div>
 			<div className="space-y-2.5">

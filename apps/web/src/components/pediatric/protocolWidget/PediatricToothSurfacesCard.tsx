@@ -1,5 +1,6 @@
 import React from "react";
 import { PEDIATRIC_SURFACE_PRESETS } from "./constants";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface PediatricToothSurfacesCardProps {
 	readonly selectedSurfaces: readonly string[];
@@ -13,12 +14,12 @@ export const PediatricToothSurfacesCard: React.FC<PediatricToothSurfacesCardProp
 	onApplySurfacePreset,
 }) => {
 	return (
-		<div className="rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] p-3">
+		<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3">
 			<div className="mb-2 flex items-center justify-between">
-				<span className="text-xs font-bold text-[var(--ink,#0f172a)]">
+				<span className="text-xs font-bold text-[var(--ink)]">
 					Поверхности зуба:
 				</span>
-				<span className="text-xs font-mono font-bold text-[var(--teal,#0d9488)]">
+				<span className="text-xs font-mono font-bold text-[var(--primary)]">
 					[{selectedSurfaces.join(", ") || "O"}]
 				</span>
 			</div>
@@ -29,45 +30,47 @@ export const PediatricToothSurfacesCard: React.FC<PediatricToothSurfacesCardProp
 						preset.surfaces.length === selectedSurfaces.length &&
 						preset.surfaces.every((s) => selectedSurfaces.includes(s));
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => onApplySurfacePreset(preset.surfaces)}
-							className={`min-h-[48px] px-3 rounded-xl text-xs font-mono font-bold border transition cursor-pointer select-none touch-manipulation flex items-center justify-center ${
+							className={`min-h-[48px] font-mono font-bold ${
 								isMatch
-									? "bg-[var(--teal,#0d9488)] text-white border-[var(--teal,#0d9488)] shadow-xs scale-105"
-									: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)]"
+									? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]"
+									: ""
 							}`}
 							title={preset.descriptionRu}
 							data-testid={`pediatric-surf-preset-${preset.id}`}
 						>
 							[{preset.labelRu}]
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
 
-			<div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--line,#e2e8f0)] pt-2">
-				<span className="text-[11px] text-[var(--muted,#64748b)] mr-1">
+			<div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--line)] pt-2">
+				<span className="text-[11px] text-[var(--ink-muted)] mr-1">
 					По отдельности:
 				</span>
 				{(["O", "V", "L", "M", "D"] as const).map((surf) => {
 					const isActive = selectedSurfaces.includes(surf);
 					return (
-						<button
+						<DenteButton
 							key={surf}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => onToggleSurface(surf)}
-							className={`min-h-[48px] min-w-[48px] px-2.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer select-none touch-manipulation flex items-center justify-center ${
+							className={`min-h-[48px] min-w-[48px] font-mono font-bold ${
 								isActive
-									? "bg-[var(--teal,#0d9488)] text-white border-[var(--teal,#0d9488)] shadow-xs scale-105"
-									: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)]"
+									? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]"
+									: ""
 							}`}
 							title={`Поверхность ${surf}`}
 							data-testid={`pediatric-surf-btn-${surf}`}
 						>
 							{surf}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

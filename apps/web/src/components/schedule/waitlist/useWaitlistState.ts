@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { generateUuidV7, type Dashboard } from "@dental/shared";
 import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistUrgency } from "./waitlistTypes";
 import { filterWaitlistCandidates, generateWaitlistOfferMessage } from "./waitlistTypes";
 
@@ -179,8 +180,16 @@ export function useWaitlistState(options: UseWaitlistOptions) {
         });
 
         if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.message || `Ошибка сохранения (${res.status})`);
+          let message = "";
+          try {
+            const errRaw: unknown = await res.json();
+            if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+              message = (errRaw as { message: string }).message;
+            }
+          } catch (parseErr) {
+            clientLogger.warn("[useWaitlistState] Failed to parse waitlist POST error JSON", parseErr);
+          }
+          throw new Error(message || `Ошибка сохранения (${res.status})`);
         }
 
         const created = await res.json();

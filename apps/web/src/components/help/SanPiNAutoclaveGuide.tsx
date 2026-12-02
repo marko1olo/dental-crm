@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
 
 export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [isNormaApplied, setIsNormaApplied] = useState(false);
@@ -72,15 +73,16 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 					</div>
 
 					{/* Statutory Autonorm CTA */}
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsNormaApplied(true)}
-						className="px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-[10px] flex items-center gap-1 hover:bg-emerald-500/25 transition-all cursor-pointer"
+						leftIcon={<Check className="w-3.5 h-3.5" />}
+						className="!bg-emerald-500/15 !border-emerald-500/30 !text-emerald-700 dark:!text-emerald-300"
 						title="Заполнить журнал азопирамовых проб по норме СанПиН"
 					>
-						<Check size={12} />
-						<span>{isNormaApplied ? "Журнал соответствует норме" : "Заполнить по норме СанПиН"}</span>
-					</button>
+						{isNormaApplied ? "Журнал соответствует норме" : "Заполнить по норме"}
+					</DenteButton>
 				</div>
 
 				{/* Visual Mockup Card */}
@@ -158,14 +160,14 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 						</div>
 
 						<div className="flex items-center gap-2">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => setIsLabelPrinted(true)}
-								className="px-2.5 py-1 rounded bg-[var(--paper-soft)] border border-[var(--line)] hover:border-blue-500 text-[11px] font-semibold flex items-center gap-1.5 text-[var(--ink)] cursor-pointer"
+								leftIcon={<Printer className="w-3.5 h-3.5" />}
 							>
-								<Printer size={13} className="text-blue-500" />
-								<span>Печать этикетки крафт-пакета</span>
-							</button>
+								Печать этикетки крафт-пакета
+							</DenteButton>
 						</div>
 					</div>
 
@@ -181,13 +183,13 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 									</div>
 								</div>
 							</div>
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => setIsLabelPrinted(false)}
-								className="text-[10px] underline text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
 							>
-								Закрыть
-							</button>
+								Скрыть
+							</DenteButton>
 						</div>
 					)}
 				</div>
@@ -341,24 +343,24 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 			</div>
 
 			{/* 5. Интерактивная кнопка обучения */}
-			<div className="p-3 rounded-lg bg-[var(--teal-soft)] border border-[var(--teal)]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[var(--ink)]">
+			<div className="p-3 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[var(--ink)]">
 				<div className="space-y-0.5">
 					<div className="font-semibold text-xs flex items-center gap-1.5">
-						<Gamepad2 size={16} className="text-[var(--teal)]" />
+						<Gamepad2 size={16} className="text-[var(--primary)]" />
 						<span>Интерактивный тренажёр: Автоклав и журналы чистоты</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)]">
-						Узнайте, как формируются официальные санитарные журналы по регламенту СанПиН 3.3686-21 без ручной писанины.
+						Узнайте, как формируются официальные санитарные журналы по регламенту стерилизации без ручной писанины.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

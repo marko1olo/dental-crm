@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
 
 export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
@@ -86,19 +87,15 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 						</div>
 						<div className="flex items-center gap-2">
 							<div className="relative flex items-center">
-								<button
-									type="button"
+								<DenteButton
+									variant="primary"
+									size="sm"
 									onClick={() => setActiveBookingDemo(true)}
-									className="px-2.5 py-1 rounded bg-teal-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs hover:bg-teal-600 transition-all cursor-pointer relative ring-2 ring-teal-400/40"
+									leftIcon={<Plus className="w-3.5 h-3.5" />}
 									title="Быстрая запись за 5 секунд"
 								>
-									<Plus className="w-3.5 h-3.5 shrink-0" />
-									<span>Запись (N)</span>
-									<span className="absolute -top-1 -right-1 flex h-2 w-2">
-										<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
-										<span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500" />
-									</span>
-								</button>
+									Запись (N)
+								</DenteButton>
 							</div>
 						</div>
 					</div>
@@ -141,24 +138,26 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 							</div>
 
 							{/* Free Slot */}
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
+								fullWidth
 								onClick={() => {
 									setSelectedSlot("12:00");
 									setActiveBookingDemo(true);
 								}}
-								className={`w-full p-2.5 rounded border border-dashed text-left transition-all cursor-pointer ${
+								className={`!h-auto !p-2.5 !border-dashed flex-col !items-start !justify-start text-left !gap-0.5 ${
 									selectedSlot === "12:00"
-										? "border-teal-500 bg-teal-500/15"
-										: "border-[var(--line)] hover:border-teal-500/60 bg-[var(--paper)]/50 hover:bg-teal-500/5"
+										? "!border-[var(--primary)] !bg-[var(--primary-soft)]"
+										: "hover:!border-[var(--primary)]/60"
 								}`}
 							>
-								<div className="flex items-center justify-between text-[11px]">
-									<span className="font-bold text-teal-600 dark:text-teal-400">+ 12:00 – 13:00 (60 мин)</span>
+								<div className="w-full flex items-center justify-between text-[11px]">
+									<span className="font-bold text-[var(--primary)]">+ 12:00 – 13:00 (60 мин)</span>
 									<span className="text-[10px] text-[var(--muted)]">Свободное окно</span>
 								</div>
-								<div className="text-[10px] text-[var(--muted)] mt-0.5">Кликните для записи пациента за 5 секунд</div>
-							</button>
+								<div className="text-[10px] text-[var(--muted)] font-normal">Кликните для записи пациента за 5 секунд</div>
+							</DenteButton>
 						</div>
 
 						{/* Column 2: Chair 2 */}
@@ -169,24 +168,26 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 							</div>
 
 							{/* Free Slot */}
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
+								fullWidth
 								onClick={() => {
 									setSelectedSlot("09:00");
 									setActiveBookingDemo(true);
 								}}
-								className={`w-full p-2.5 rounded border border-dashed text-left transition-all cursor-pointer ${
+								className={`!h-auto !p-2.5 !border-dashed flex-col !items-start !justify-start text-left !gap-0.5 ${
 									selectedSlot === "09:00"
-										? "border-teal-500 bg-teal-500/15"
-										: "border-[var(--line)] hover:border-teal-500/60 bg-[var(--paper)]/50 hover:bg-teal-500/5"
+										? "!border-[var(--primary)] !bg-[var(--primary-soft)]"
+										: "hover:!border-[var(--primary)]/60"
 								}`}
 							>
-								<div className="flex items-center justify-between text-[11px]">
-									<span className="font-bold text-teal-600 dark:text-teal-400">+ 09:00 – 10:30 (90 мин)</span>
+								<div className="w-full flex items-center justify-between text-[11px]">
+									<span className="font-bold text-[var(--primary)]">+ 09:00 – 10:30 (90 мин)</span>
 									<span className="text-[10px] text-[var(--muted)]">Свободное окно</span>
 								</div>
-								<div className="text-[10px] text-[var(--muted)] mt-0.5">Резерв под хирургию / имплантацию</div>
-							</button>
+								<div className="text-[10px] text-[var(--muted)] font-normal">Резерв под хирургию / имплантацию</div>
+							</DenteButton>
 
 							{/* Appointment 3 */}
 							<div className="p-2 rounded border border-blue-500/30 bg-blue-500/10 space-y-1">
@@ -221,13 +222,13 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 									<strong>Окно забронировано за 5 секунд!</strong> Пациент: Новиков И.В. · Время: {selectedSlot || "12:00"} · Ассистент не требуется.
 								</span>
 							</div>
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => setActiveBookingDemo(false)}
-								className="text-[10px] font-bold underline hover:text-teal-900 dark:hover:text-teal-100 cursor-pointer shrink-0"
 							>
 								Скрыть
-							</button>
+							</DenteButton>
 						</div>
 					)}
 				</div>
@@ -361,24 +362,24 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 			</div>
 
 			{/* 5. Интерактивная кнопка обучения */}
-			<div className="p-3 rounded-lg bg-teal-500/10 border border-teal-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+			<div className="p-3 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
 				<div className="space-y-0.5">
-					<div className="font-semibold text-xs text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
-						<Gamepad2 size={16} className="text-teal-600 dark:text-teal-400" />
+					<div className="font-semibold text-xs text-[var(--primary)] flex items-center gap-1.5">
+						<Gamepad2 size={16} className="text-[var(--primary)]" />
 						<span>Интерактивный тренажёр: Быстрая запись</span>
 					</div>
-					<p className="text-[11px] text-teal-700/80 dark:text-teal-300/80">
+					<p className="text-[11px] text-[var(--muted)]">
 						Запустите пошаговое обучение с подсветкой кнопок и подсказками прямо на живом экране.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

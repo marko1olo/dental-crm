@@ -33,6 +33,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { DenteButton } from "../ui";
 import {
 	reconcileAcquiringWithKkt,
 	type AcquiringTerminalTransaction,
@@ -137,8 +138,20 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 			})
 			.then((rawJson: unknown) => {
 				const rawObj = rawJson && typeof rawJson === "object" && "data" in rawJson ? (rawJson as { data?: unknown }).data ?? rawJson : rawJson;
-				const data = rawObj as Record<string, unknown> | null;
-				if (isMounted && data && typeof data === "object") {
+				if (isMounted && rawObj && typeof rawObj === "object") {
+					const data = rawObj as {
+						hasOpenShift?: unknown;
+						shiftNumber?: unknown;
+						incomeCashRub?: unknown;
+						incomeElectronicRub?: unknown;
+						incomeSbpRub?: unknown;
+						advanceOffsetRub?: unknown;
+						returnTotalRub?: unknown;
+						insuranceTotalRub?: unknown;
+						netRevenueRub?: unknown;
+						startingBalanceRub?: unknown;
+						expectedCashInDrawerRub?: unknown;
+					};
 					const hasOpenShift = data.hasOpenShift !== false;
 					if (!hasOpenShift) {
 						setAutoFetchedData({
@@ -321,21 +334,60 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 			});
 
 			if (!res.ok) {
-				const errJson = await res.json().catch(() => null);
-				throw new Error(errJson?.error || errJson?.message || `Ошибка закрытия смены (HTTP ${res.status})`);
+				let errorDetail = "";
+				try {
+					const errRaw: unknown = await res.json();
+					if (errRaw && typeof errRaw === "object") {
+						const errObj = errRaw as { error?: unknown; message?: unknown };
+						if (typeof errObj.error === "string" && errObj.error) errorDetail = errObj.error;
+						else if (typeof errObj.message === "string" && errObj.message) errorDetail = errObj.message;
+					}
+				} catch (parseErr) {
+					clientLogger.warn("Failed to parse shift close error JSON", parseErr);
+				}
+				throw new Error(errorDetail || `Ошибка закрытия смены (HTTP ${res.status})`);
 			}
 
-			const json = await res.json().catch(() => null);
-			const jsonData = json && typeof json === "object" && "data" in json ? json.data : json;
-			const rawReport = (jsonData?.zReportData || jsonData?.reconciliation || json?.zReportData || json?.reconciliation || payload) as Record<string, unknown>;
+			let json: unknown;
+			try {
+				json = await res.json();
+			} catch (parseErr) {
+				clientLogger.warn("Failed to parse shift close response JSON", parseErr);
+				throw new Error("Сервер вернул некорректный JSON-ответ при закрытии смены");
+			}
+			const topObj = json && typeof json === "object" ? (json as { data?: unknown; zReportData?: unknown; reconciliation?: unknown }) : null;
+			const dataObj =
+				topObj && "data" in topObj && topObj.data && typeof topObj.data === "object"
+					? (topObj.data as { zReportData?: unknown; reconciliation?: unknown })
+					: null;
+			const rawReportCandidate =
+				dataObj?.zReportData ??
+				dataObj?.reconciliation ??
+				topObj?.zReportData ??
+				topObj?.reconciliation ??
+				(dataObj && typeof dataObj === "object" ? dataObj : null);
+			const rawReport =
+				rawReportCandidate && typeof rawReportCandidate === "object"
+					? (rawReportCandidate as Partial<ZReportData>)
+					: {};
+			const reconciliationObj =
+				dataObj?.reconciliation && typeof dataObj.reconciliation === "object"
+					? (dataObj.reconciliation as { fiscalDocNumber?: string | number; fiscalSign?: string; qrString?: string })
+					: null;
+			const nestedZReportObj =
+				dataObj?.zReportData && typeof dataObj.zReportData === "object"
+					? (dataObj.zReportData as { fiscalDocNumber?: string | number; fiscalSign?: string; qrString?: string })
+					: null;
 			const zReport: ZReportData = {
 				...payload,
 				expectedCashInDrawerRub: expectedCashInDrawer,
 				encashmentAmountRub,
 				...rawReport,
-				fiscalDocNumber: (rawReport.fiscalDocNumber ?? jsonData?.reconciliation?.fiscalDocNumber ?? jsonData?.zReportData?.fiscalDocNumber) as string | number | undefined,
-				fiscalSign: (rawReport.fiscalSign ?? jsonData?.reconciliation?.fiscalSign ?? jsonData?.zReportData?.fiscalSign) as string | undefined,
-				qrString: (rawReport.qrString ?? jsonData?.reconciliation?.qrString ?? jsonData?.zReportData?.qrString) as string | undefined,
+				fiscalDocNumber:
+					rawReport.fiscalDocNumber ?? reconciliationObj?.fiscalDocNumber ?? nestedZReportObj?.fiscalDocNumber,
+				fiscalSign:
+					rawReport.fiscalSign ?? reconciliationObj?.fiscalSign ?? nestedZReportObj?.fiscalSign,
+				qrString: rawReport.qrString ?? reconciliationObj?.qrString ?? nestedZReportObj?.qrString,
 			};
 
 			setClosedSuccessData(zReport);
@@ -372,14 +424,16 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 							{`Смена №${shiftNumber} • ${cashierFullName} • ${clinicLegalName}`}
 						</p>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="h-11 w-11 md:h-9 md:w-9 inline-flex items-center justify-center rounded-lg bg-transparent hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors shrink-0 cursor-pointer"
+						className="!px-2 shrink-0"
 						aria-label="Закрыть окно"
 					>
 						<X className="w-4 h-4 shrink-0" />
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Body Content */}
@@ -500,18 +554,20 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 									<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 									Сверка терминала эквайринга ({totalCardRevenue.toLocaleString("ru-RU")} ₽)
 								</span>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setIsTerminalReconciled(!isTerminalReconciled)}
-									className={`h-8 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+									className={
 										isTerminalReconciled
-											? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
-											: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)]"
-									}`}
+											? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+											: ""
+									}
 								>
 									<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-									{isTerminalReconciled ? "Терминал сверен" : "Подтвердить сверку"}
-								</button>
+									<span>{isTerminalReconciled ? "Терминал сверен" : "Подтвердить сверку"}</span>
+								</DenteButton>
 							</div>
 							<div className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 								<span className="text-[var(--ink-muted)]">
@@ -549,31 +605,33 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 						</span>
 
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => setEncashmentOption("retain_change")}
-								className={`min-h-[44px] p-2.5 rounded-xl border text-left flex flex-col justify-center transition-colors cursor-pointer ${
+								className={`!min-h-[44px] !h-auto !p-2.5 !rounded-xl !flex-col !items-start !justify-center !text-left ${
 									encashmentOption === "retain_change"
-										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-medium"
-										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
+										? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+										: ""
 								}`}
 							>
 								<span>Оставить размен на утро</span>
 								<span className="text-xs font-normal opacity-80">Инкассировать только прибыль</span>
-							</button>
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => setEncashmentOption("full")}
-								className={`min-h-[44px] p-2.5 rounded-xl border text-left flex flex-col justify-center transition-colors cursor-pointer ${
+								className={`!min-h-[44px] !h-auto !p-2.5 !rounded-xl !flex-col !items-start !justify-center !text-left ${
 									encashmentOption === "full"
-										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-medium"
-										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
+										? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+										: ""
 								}`}
 							>
 								<span>Полная инкассация в сейф</span>
 								<span className="text-xs font-normal opacity-80">Изъять всю наличность</span>
-							</button>
+							</DenteButton>
 						</div>
 
 						{encashmentOption === "retain_change" && (
@@ -604,7 +662,7 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 								onChange={(e) => setPrintZReport(e.target.checked)}
 								className="sr-only peer"
 							/>
-							<div className="w-10 h-5 bg-[var(--line)] peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[12px] md:after:top-[8px] after:left-[2px] after:bg-white after:border-[var(--line)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--primary)]" />
+							<div className="w-10 h-5 bg-[var(--line)] peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[var(--paper)] after:content-[''] after:absolute after:top-[12px] md:after:top-[8px] after:left-[2px] after:bg-[var(--paper)] after:border-[var(--line)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--primary)]" />
 						</label>
 					</div>
 
@@ -618,13 +676,14 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 								<AlertTriangle className="w-4 h-4 shrink-0" />
 								<span>{errorMessage}</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="destructive"
+								size="sm"
 								onClick={handleExecuteCloseShift}
-								className="h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer bg-[var(--danger)] text-white hover:opacity-90 transition-opacity"
 							>
 								Повторить
-							</button>
+							</DenteButton>
 						</div>
 					)}
 
@@ -642,22 +701,23 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 					className="min-h-16 px-4 sm:px-6 py-2.5 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-end gap-2 sm:gap-3 shrink-0"
 					style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
 				>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onClose}
 						aria-busy={isSubmitting}
-						className="h-11 md:h-9 px-3.5 rounded-xl md:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
 					>
 						Отмена
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						loading={isSubmitting}
 						onClick={handleExecuteCloseShift}
 						aria-busy={isSubmitting}
 						data-testid="btn-confirm-close-shift-z-report"
-						className="h-11 md:h-9 flex-1 sm:flex-initial px-3.5 rounded-xl md:rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-medium shadow-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-						style={{ backgroundColor: "var(--primary)", color: "#ffffff" }}
+						className="flex-1 sm:flex-initial"
 					>
 						{isSubmitting ? (
 							<>
@@ -671,7 +731,7 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 								<span className="sm:hidden">Закрыть смену и Z-отчёт</span>
 							</>
 						)}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

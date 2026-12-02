@@ -50,7 +50,7 @@ export function QuickAddChairFooter({
 				disabled={false}
 				style={{ minHeight: "44px" }}
 				data-testid="quick-add-chair-submit-btn"
-				className="min-h-[44px] px-5 rounded-xl bg-[var(--teal,#0d9488)] text-white text-sm font-bold shadow-md hover:brightness-105 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto text-center"
+				className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-bold shadow-md active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto text-center"
 			>
 				{isEditMode ? (
 					<Check className="w-4 h-4" />

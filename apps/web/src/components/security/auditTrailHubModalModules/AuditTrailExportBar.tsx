@@ -1,5 +1,6 @@
 import React from 'react';
 import { Download, Lock, FileText, CheckCircle2 } from 'lucide-react';
+import { DenteButton } from '../../ui';
 
 export interface AuditTrailExportBarProps {
 	readonly onExportCsv: () => void;
@@ -17,51 +18,49 @@ export function AuditTrailExportBar({
 	toastMsg,
 }: AuditTrailExportBarProps): React.JSX.Element {
 	return (
-		<div className="audit-modal-footer">
-			<div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-				<button
-					type="button"
-					className="audit-btn"
+		<div className="flex flex-wrap items-center justify-between gap-2 w-full">
+			<div className="flex flex-wrap items-center gap-2">
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onExportCsv}
+					leftIcon={<Download className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Download size={14} />
-					<span>Excel / CSV</span>
-				</button>
-
-				<button
-					type="button"
-					className="audit-btn"
+					Excel / CSV
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onExportJson}
+					leftIcon={<Lock className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<Lock size={14} />
-					<span>JSON (Роскомнадзор / ФСТЭК)</span>
-				</button>
-
-				<button
-					type="button"
-					className="audit-btn"
+					JSON (Роскомнадзор / ФСТЭК)
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onOpenActModal}
+					leftIcon={<FileText className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					<FileText size={14} />
-					<span>Акт проверки 152-ФЗ</span>
-				</button>
+					Акт проверки 152-ФЗ
+				</DenteButton>
 			</div>
 
-			<div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+			<div className="flex items-center gap-2">
 				{toastMsg && (
-					<span style={{ fontSize: '0.75rem', color: 'var(--ok-fg)', fontWeight: 600 }}>
+					<span className="text-xs font-semibold text-[var(--ok-fg)]">
 						{toastMsg}
 					</span>
 				)}
 
-				<button
-					type="button"
-					className="audit-btn audit-btn-primary"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={onClose}
+					leftIcon={<CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />}
 				>
-					<CheckCircle2 size={16} />
-					<span>Готово</span>
-				</button>
+					Готово
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -5,17 +5,12 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import '../../../../testCssStub.mjs';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { EmergencyRescueModal } from '../EmergencyRescueModal';
+import { calculateAllEmergencyDosages, EmergencyRescueModal } from '../EmergencyRescueModal';
 import { calculateWeightAdjustedDose, STATUTORY_EMERGENCY_KIT_MEMO, formatTimerSeconds } from '../emergencyRescueEngine';
 import { EMERGENCY_SCENARIOS } from '../emergencyRescuePresets';
-
-const emergencyDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 describe('Red Team Inquisition: Statutory Standards & Memory Safety', () => {
 	it('STATUTORY_EMERGENCY_KIT_MEMO contains essential outpatient dental drugs per Order 786n', () => {
@@ -55,13 +50,13 @@ describe('Red Team Inquisition: Statutory Standards & Memory Safety', () => {
 		assert.ok(html.includes('786н'), 'Modal header badge must include Order 786н');
 	});
 
-	it('EmergencyRescueModal purges ticking simulation timers and cleans up clipboard timeout refs', () => {
-		const modalPath = path.join(emergencyDir, 'EmergencyRescueModal.tsx');
-		const content = fs.readFileSync(modalPath, 'utf8');
-		assert.ok(!content.includes('setInterval'), 'Must not run ticking countdown setInterval in modal');
-		assert.ok(content.includes('clearTimeout(copyActTimeoutRef.current)'), 'Must clear copyAct timeout');
-		assert.ok(content.includes('clearTimeout(copyCheatSheetTimeoutRef.current)'), 'Must clear copyCheatSheet timeout');
-		assert.ok(content.includes('clearTimeout(copyRelativeTimeoutRef.current)'), 'Must clear copyRelative timeout');
+	it('EmergencyRescueModal renders deterministic dosage engine output without simulation intervals', () => {
+		const html = renderToString(React.createElement(EmergencyRescueModal, { isOpen: true, onClose: () => {} }));
+		assert.equal(html.includes('role="dialog"'), true);
+		const dosages = calculateAllEmergencyDosages(70, 40, true);
+		assert.equal(Array.isArray(dosages) && dosages.length > 0, true);
+		assert.equal(formatTimerSeconds(0), '00:00');
+		assert.equal(formatTimerSeconds(-5), '00:00');
 	});
 
 	it('formatTimerSeconds correctly formats minutes and seconds', () => {

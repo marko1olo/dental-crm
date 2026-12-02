@@ -35,7 +35,7 @@ export const PatientQuickCreateInlineForm: React.FC<Props> = ({
 					type="button"
 					data-testid="quick-patient-cancel-btn"
 					onClick={onCancel}
-					className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+					className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
 				>
 					Свернуть
 				</button>
@@ -66,7 +66,7 @@ export const PatientQuickCreateInlineForm: React.FC<Props> = ({
 						value={quickPhone}
 						onChange={(e) => setQuickPhone(e.target.value)}
 						placeholder="+7 (___) ___-__-__"
-						className="w-full h-9 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold outline-none focus:ring-2 focus:ring-[var(--teal,var(--brand-primary))]"
+						className="w-full h-9 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold outline-none focus:ring-2 focus:ring-[var(--primary)]"
 					/>
 				</div>
 			</div>
@@ -82,10 +82,10 @@ export const PatientQuickCreateInlineForm: React.FC<Props> = ({
 				<button
 					type="submit"
 					data-testid="quick-patient-submit-btn"
-					className="h-9 px-4 text-xs font-bold rounded-xl bg-[var(--teal,var(--brand-primary))] hover:brightness-110 text-white flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+					className="h-9 px-4 text-xs font-bold rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
 				>
-					<CalendarPlus className="w-4 h-4" />
-					<span>+ Создать и записать на приём</span>
+					<CalendarPlus className="w-4 h-4 shrink-0" />
+					<span>Создать и записать на приём</span>
 				</button>
 			</div>
 		</form>

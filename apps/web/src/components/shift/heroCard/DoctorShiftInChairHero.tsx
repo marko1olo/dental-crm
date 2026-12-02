@@ -2,6 +2,7 @@ import React from "react";
 import { Check, ClipboardCheck, Image as ImageIcon, Phone } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { PatientAvatar } from "../../PatientAvatar";
+import { DenteButton } from "../../ui";
 import { ShiftCallout } from "../ShiftCallout";
 
 export type ShiftHeroPatient = Pick<Patient, "id" | "fullName"> & { readonly phone?: string | null | undefined };
@@ -39,22 +40,24 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 			</div>
 		</div>
 		<div className="hero-actions">
-			<button
-				className="secondary-button min-h-[36px] h-9 px-4 py-1.5 rounded-lg text-xs md:text-sm font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none transition-colors inline-flex items-center gap-1.5"
+			<DenteButton
+				variant="secondary"
 				type="button"
 				onClick={() => onOpenVisit(currentPatient.id)}
 			>
-				<ClipboardCheck size={16} aria-hidden="true" /> Открыть приём / ЭМК
-			</button>
-			<button
-				className="secondary-button min-h-[36px] h-9 px-4 py-1.5 rounded-lg text-xs md:text-sm font-semibold focus:ring-2 focus:ring-teal-600 focus:outline-none transition-colors inline-flex items-center gap-1.5"
+				<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+				<span>Открыть приём / ЭМК</span>
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
 				type="button"
 				onClick={() => onOpenImaging(currentPatient.id)}
 			>
-				<ImageIcon size={16} aria-hidden="true" /> Снимки
-			</button>
-			<button
-				className="secondary-button min-h-[36px] h-9 px-4 py-1.5 rounded-lg text-xs md:text-sm font-semibold focus:ring-2 focus:ring-teal-600 focus:outline-none transition-colors inline-flex items-center gap-1.5"
+				<ImageIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+				<span>Снимки</span>
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
 				type="button"
 				aria-label="Позвонить пациенту"
 				aria-describedby={!currentPatientHasCallablePhone ? "shift-call-guidance" : undefined}
@@ -69,8 +72,9 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 					window.location.href = `tel:${currentPatientCallablePhone}`;
 				}}
 			>
-				<Phone size={16} aria-hidden="true" /> Позвонить
-			</button>
+				<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+				<span>Позвонить</span>
+			</DenteButton>
 		</div>
 
 		<div className="status-flow min-w-0" aria-label="Этапы текущего приёма">

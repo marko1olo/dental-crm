@@ -93,6 +93,8 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
     expect(html).toContain('data-testid="dente-realtime-bar-appt-100"');
     expect(html).toContain('data-testid="dente-quick-arrived-appt-100"');
     expect(html).toContain('data-testid="dente-quick-start-treatment-appt-100"');
-    expect(html).toContain("var(--teal)");
+    expect(html).toContain("var(--primary)");
+    expect(html).not.toContain("primary-button");
+    expect(html).not.toContain("animate-pulse");
   });
 });

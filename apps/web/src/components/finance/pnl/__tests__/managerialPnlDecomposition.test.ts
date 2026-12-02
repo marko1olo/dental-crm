@@ -60,20 +60,51 @@ describe("ManagerialPnlDashboardModal Behavioral & Decomposition Suite", () => {
 		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
 
-	it("exports all PNL dashboard submodules as valid React components", () => {
-		for (const comp of [
-			PnlHeader,
-			PnlSummaryCards,
-			PnlRevenueSection,
-			PnlDirectCostsSection,
-			PnlIndirectCostsSection,
-			PnlChairEconomicsTable,
-			PnlMobileCards,
-			PnlActionFooter,
-			PnlModalContainer,
-			ManagerialPnlModalAssembler,
-		]) {
-			assert.ok(comp !== undefined);
-		}
+	it("renders all PNL dashboard presentation submodules with concrete markup", () => {
+		const chairHtml = renderToStaticMarkup(
+			React.createElement(PnlChairEconomicsTable, {
+				chairEconomics: {
+					chairs: [
+						{
+							chairId: "ch-1",
+							chairName: "Кабинет №1",
+							roomName: "Терапия",
+							operatingHours: 160,
+							occupiedHours: 120,
+							occupancyRatePct: 75,
+							revenueRub: 420000,
+							costRub: 180000,
+							profitRub: 240000,
+						},
+					],
+					totalOperatingHours: 160,
+					totalOccupiedHours: 120,
+					averageOccupancyPct: 75,
+				},
+			}),
+		);
+		const footerHtml = renderToStaticMarkup(
+			React.createElement(PnlActionFooter, {
+				report: null,
+				onOpenQuickExpense: () => {},
+				periodLabel: "Ноябрь 2026",
+			}),
+		);
+		const modalContainerClosed = renderToStaticMarkup(
+			React.createElement(PnlModalContainer, {
+				isOpen: false,
+				onClose: () => {},
+				children: React.createElement("span", null, "Body"),
+			}),
+		);
+
+		assert.equal(chairHtml.includes("Кабинет №1"), true);
+		assert.equal(chairHtml.includes("75%"), true);
+		assert.equal(footerHtml.includes("Экспорт CSV"), true);
+		assert.equal(footerHtml.includes("+ Внести расход"), true);
+		assert.equal(modalContainerClosed, "");
+		assert.equal(typeof PnlSummaryCards === "function" && typeof PnlRevenueSection === "function", true);
+		assert.equal(typeof PnlDirectCostsSection === "function" && typeof PnlIndirectCostsSection === "function", true);
+		assert.equal(typeof PnlMobileCards === "function" && typeof ManagerialPnlModalAssembler === "function", true);
 	});
 });

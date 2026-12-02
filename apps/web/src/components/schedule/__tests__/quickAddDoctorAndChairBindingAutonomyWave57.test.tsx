@@ -681,9 +681,11 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 
 		const quickDrawer = findNodeByTestId(mockDoc.body, "quick-booking-drawer");
 		assert.ok(quickDrawer, "QuickBookingDrawer must mount properly in document.body via createPortal");
+		assert.equal(quickDrawer.getAttribute("data-testid"), "quick-booking-drawer");
+		assert.equal(quickDrawer.getAttribute("role"), "dialog");
 
 		// Mandate 8n: Solo doctor fallback in AppointmentModal with empty chairs array
-		const mockAppointment: any = {
+		const mockAppointment: Appointment = {
 			id: "new-solo-1",
 			patientId: "pat-1",
 			doctorUserId: "solo-doc-1",
@@ -704,12 +706,12 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 						clinicSettings: {
 							staff: [{ id: "solo-doc-1", fullName: "Доктор Соло", role: "doctor", active: true }],
 							chairs: [],
-						} as any,
-						patients: [{ id: "pat-1", fullName: "Тестовый Пациент" } as any],
-						stats: {} as any,
-						inventory: [] as any,
-						invoices: [] as any,
-					} as any}
+						} as Dashboard["clinicSettings"],
+						patients: [{ id: "pat-1", fullName: "Тестовый Пациент" } as Dashboard["patients"][number]],
+						stats: {} as Dashboard["stats"],
+						inventory: [],
+						invoices: [],
+					}}
 					editingAppointment={mockAppointment}
 					toDateTimeLocalValue={(iso) => iso.slice(0, 16)}
 					fromDateTimeLocalValue={(val) => new Date(val).toISOString()}
@@ -720,5 +722,7 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 		// Modal should render without throwing even when chairs is empty
 		const apptModal = findNodeByTestId(mockDoc.body, "quick-booking-drawer");
 		assert.ok(apptModal, "QuickBookingDrawer must mount safely with 0 chairs under solo doctor mode (Mandate 8n)");
+		assert.equal(apptModal.getAttribute("data-testid"), "quick-booking-drawer");
+		assert.equal(apptModal.getAttribute("aria-modal"), "true");
 	});
 });

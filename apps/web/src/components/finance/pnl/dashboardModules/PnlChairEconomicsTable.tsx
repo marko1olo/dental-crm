@@ -1,55 +1,97 @@
 import type React from "react";
-import type { ChairEconomicsSummary } from "@dental/shared";
+import { rublesToKopecks, type ChairEconomicsSummary } from "@dental/shared";
+import { DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../../ui";
 
 export interface PnlChairEconomicsTableProps {
 	readonly chairEconomics: ChairEconomicsSummary;
 }
+
+type ChairItem = ChairEconomicsSummary["chairs"][number];
+
+const CHAIR_COLUMNS: readonly DenteVirtualColumn<ChairItem>[] = [
+	{
+		key: "chair",
+		header: "Установка и кабинет",
+		widthClass: "min-w-[180px]",
+		render: (chair) => (
+			<span className="font-semibold text-[var(--ink)]">
+				{chair.chairName} {chair.roomName ? `(${chair.roomName})` : ""}
+			</span>
+		),
+	},
+	{
+		key: "operatingHours",
+		header: "Часы фонда",
+		align: "center",
+		render: (chair) => <span className="font-mono">{chair.operatingHours} ч</span>,
+	},
+	{
+		key: "occupiedHours",
+		header: "Часы приёма",
+		align: "center",
+		render: (chair) => <span className="font-mono">{chair.occupiedHours} ч</span>,
+	},
+	{
+		key: "occupancyRatePct",
+		header: "Загрузка (%)",
+		align: "center",
+		render: (chair) => <span className="font-mono font-semibold">{chair.occupancyRatePct}%</span>,
+	},
+	{
+		key: "revenueRub",
+		header: "Выручка",
+		align: "right",
+		render: (chair) => <DenteMoney kopecks={rublesToKopecks(chair.revenueRub)} size="xs" />,
+	},
+	{
+		key: "costRub",
+		header: "Расход",
+		align: "right",
+		render: (chair) => <DenteMoney kopecks={rublesToKopecks(chair.costRub)} size="xs" emphasize="muted" />,
+	},
+	{
+		key: "profitRub",
+		header: "Прибыль",
+		align: "right",
+		render: (chair) => (
+			<DenteMoney
+				kopecks={rublesToKopecks(chair.profitRub)}
+				size="xs"
+				emphasize={chair.profitRub >= 0 ? "positive" : "debt"}
+			/>
+		),
+	},
+];
 
 export const PnlChairEconomicsTable: React.FC<PnlChairEconomicsTableProps> = ({ chairEconomics }) => {
 	if (chairEconomics.chairs.length === 0) return null;
 
 	return (
 		<div className="pnl-table-wrapper">
-			<table className="pnl-table">
-				<thead>
-					<tr>
-						<th>Установка / Кабинет</th>
-						<th className="text-center">Часы фонда</th>
-						<th className="text-center">Часы приема</th>
-						<th className="text-center">Загрузка (%)</th>
-						<th className="text-right">Выручка (₽)</th>
-						<th className="text-right">Расход (₽)</th>
-						<th className="text-right">Прибыль (₽)</th>
-					</tr>
-				</thead>
-				<tbody>
-					{chairEconomics.chairs.map((chair) => (
-						<tr key={chair.chairId}>
-							<td className="font-semibold text-slate-800 dark:text-slate-100">
-								{chair.chairName} {chair.roomName ? `(${chair.roomName})` : ""}
-							</td>
-							<td className="text-center">{chair.operatingHours} ч</td>
-							<td className="text-center">{chair.occupiedHours} ч</td>
-							<td className="text-center">
-								<span className="font-semibold">{chair.occupancyRatePct}%</span>
-							</td>
-							<td className="text-right font-semibold">
-								{chair.revenueRub.toLocaleString("ru-RU")} ₽
-							</td>
-							<td className="text-right text-slate-500">
-								{chair.costRub.toLocaleString("ru-RU")} ₽
-							</td>
-							<td
-								className={`text-right font-bold ${
-									chair.profitRub >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-								}`}
-							>
-								{chair.profitRub.toLocaleString("ru-RU")} ₽
-							</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
+			<DenteVirtualTable
+				rows={chairEconomics.chairs}
+				columns={CHAIR_COLUMNS}
+				getRowKey={(chair) => chair.chairId}
+				rowHeightPx={46}
+				containerHeightPx={320}
+				ariaLabel="Экономика установок и кабинетов"
+				renderMobileCard={(chair) => (
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1.5 text-xs">
+						<div className="flex items-center justify-between gap-2">
+							<span className="font-semibold text-[var(--ink)]">{chair.chairName}</span>
+							<DenteMoney
+								kopecks={rublesToKopecks(chair.profitRub)}
+								size="sm"
+								emphasize={chair.profitRub >= 0 ? "positive" : "debt"}
+							/>
+						</div>
+						<div className="flex items-center justify-between text-[var(--muted)]">
+							<span>Загрузка: {chair.occupancyRatePct}% ({chair.occupiedHours}/{chair.operatingHours} ч)</span>
+							<DenteMoney kopecks={rublesToKopecks(chair.revenueRub)} size="xs" />
+						</div>
+					</div>
+				)}
+			/>
 		</div>
 	);
 };

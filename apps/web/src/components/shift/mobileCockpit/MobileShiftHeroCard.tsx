@@ -61,26 +61,30 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 			{!isDoctor && (
 				<div className="mobile-shift-channels-grid">
 					<div className="mobile-shift-channel-item">
-						<span className="mobile-shift-channel-title" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "3px" }}>
-							<Banknote size={11} /> Наличные
+						<span className="mobile-shift-channel-title">
+							<Banknote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+							<span>Наличные</span>
 						</span>
 						<span className="mobile-shift-channel-sum">{money(cashInDrawerRub)}</span>
 					</div>
 					<div className="mobile-shift-channel-item">
-						<span className="mobile-shift-channel-title" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "3px" }}>
-							<CreditCard size={11} /> POS карты
+						<span className="mobile-shift-channel-title">
+							<CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+							<span>POS карты</span>
 						</span>
 						<span className="mobile-shift-channel-sum">{money(cardSumRub)}</span>
 					</div>
 					<div className="mobile-shift-channel-item">
-						<span className="mobile-shift-channel-title" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "3px" }}>
-							<QrCode size={11} /> СБП QR
+						<span className="mobile-shift-channel-title">
+							<QrCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+							<span>СБП QR</span>
 						</span>
 						<span className="mobile-shift-channel-sum">{money(sbpSumRub)}</span>
 					</div>
 					<div className="mobile-shift-channel-item">
-						<span className="mobile-shift-channel-title" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "3px" }}>
-							<Wallet size={11} /> Депозиты
+						<span className="mobile-shift-channel-title">
+							<Wallet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+							<span>Депозиты</span>
 						</span>
 						<span className="mobile-shift-channel-sum">{money(depositSumRub)}</span>
 					</div>
@@ -89,7 +93,7 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 
 			<div className="mobile-shift-payout-strip">
 				<span className="mobile-shift-payout-label">
-					<Zap size={12} />
+					<Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 					Начислено врачу ({doctorCommissionPct}%):
 				</span>
 				<span className="mobile-shift-payout-amount">{money(estimatedDoctorPayoutRub)}</span>

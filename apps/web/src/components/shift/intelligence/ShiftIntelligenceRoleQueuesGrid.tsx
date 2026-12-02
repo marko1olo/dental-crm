@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { UserCheck } from "lucide-react";
 import type { RoleQueue } from "@dental/shared";
 import { countLabel } from "../../../lib/russianPlural";
+import { DenteButton } from "../../ui";
 
 export interface ShiftIntelligenceRoleQueuesGridProps {
 	readonly roleQueues?: readonly RoleQueue[] | undefined;
@@ -23,14 +24,14 @@ export const ShiftIntelligenceRoleQueuesGrid: React.FC<ShiftIntelligenceRoleQueu
 					Задачи по ролям
 				</h3>
 				{roleQueues.length > 1 && (
-					<button
-						className="secondary-button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={() => setShowOtherQueues((v) => !v)}
-						style={{ fontSize: "12px", height: "32px", padding: "0 12px", borderRadius: "8px", cursor: "pointer" }}
 					>
 						{showOtherQueues ? "Скрыть другие роли" : "Показать другие роли"}
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

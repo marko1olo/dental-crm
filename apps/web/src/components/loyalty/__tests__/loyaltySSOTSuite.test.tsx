@@ -162,7 +162,7 @@ describe("DENTE Dental Loyalty, Family Balance & Certificates SSOT Suite", () =>
 					currentInvoiceAmountKop: 200000,
 				}),
 			);
-			assert.equal(html.includes("disabled"), false, "Redemption and quick buttons must NOT have disabled attribute");
+			assert.equal(/\sdisabled(?:\s*=|[\s>])/i.test(html), false, "Redemption and quick buttons must NOT have disabled attribute");
 		});
 	});
 
@@ -337,8 +337,8 @@ describe("DENTE Dental Loyalty, Family Balance & Certificates SSOT Suite", () =>
 			);
 			const primaryCtas = html.match(/loyalty-primary-cta/g) ?? [];
 			assert.equal(primaryCtas.length, 1, "Visible balance tab must render strictly 1 Primary CTA");
-			assert.ok(html.includes("loyalty-modal-drag-handle"), "Must render Apple HIG drag handle");
-			assert.equal(html.includes("disabled"), false, "Doctor autonomy: no disabled buttons");
+			assert.ok(html.includes('data-dente-modal-surface="true"'), "Must render ResponsiveModalSurface with mobile drag handle");
+			assert.equal(/\sdisabled(?:\s*=|[\s>])/i.test(html), false, "Doctor autonomy: no disabled buttons");
 		});
 	});
 

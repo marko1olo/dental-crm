@@ -1,82 +1,134 @@
 import React from "react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteBadge, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import type { OneCExportItem } from "../OneCExportButton";
-import { formatMoney } from "./types";
 
 export interface OneCExportItemsTableProps {
 	readonly items: readonly OneCExportItem[];
 	readonly calculatedTotalRub: number;
 }
 
+interface IndexedOneCItem {
+	readonly index: number;
+	readonly item: OneCExportItem;
+	readonly qty: number;
+	readonly priceKopecks: number;
+	readonly discKopecks: number;
+	readonly totalKopecks: number;
+}
+
+const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
+	{
+		key: "num",
+		header: "№",
+		align: "center",
+		widthClass: "w-12",
+		render: (row) => <span className="font-mono text-[var(--muted)]">{row.index + 1}</span>,
+	},
+	{
+		key: "name",
+		header: "Код услуги и наименование",
+		widthClass: "min-w-[200px]",
+		render: (row) => (
+			<div className="flex items-center min-w-0" title={row.item.name}>
+				{row.item.code804n && (
+					<span className="text-xs text-[var(--muted)] font-mono mr-2 shrink-0">
+						{`[${row.item.code804n}]`}
+					</span>
+				)}
+				<span className="font-semibold text-[var(--ink)] truncate min-w-0">{row.item.name}</span>
+			</div>
+		),
+	},
+	{
+		key: "tooth",
+		header: "Зуб",
+		align: "center",
+		widthClass: "w-16",
+		render: (row) => <span className="font-mono font-bold text-[var(--ink)]">{row.item.toothNumber || "—"}</span>,
+	},
+	{
+		key: "qty",
+		header: "Кол-во",
+		align: "center",
+		widthClass: "w-16",
+		render: (row) => <span className="font-mono">{row.qty}</span>,
+	},
+	{
+		key: "price",
+		header: "Цена",
+		align: "right",
+		widthClass: "w-28",
+		render: (row) => <DenteMoney kopecks={row.priceKopecks} size="xs" />,
+	},
+	{
+		key: "discount",
+		header: "Скидка",
+		align: "right",
+		widthClass: "w-24",
+		render: (row) =>
+			row.discKopecks > 0 ? (
+				<DenteMoney kopecks={-row.discKopecks} showSign size="xs" emphasize="muted" />
+			) : (
+				<span className="text-[var(--muted)]">—</span>
+			),
+	},
+	{
+		key: "total",
+		header: "Сумма",
+		align: "right",
+		widthClass: "w-28",
+		render: (row) => <DenteMoney kopecks={row.totalKopecks} size="xs" emphasize="positive" />,
+	},
+	{
+		key: "vat",
+		header: "НДС",
+		align: "center",
+		widthClass: "w-24",
+		render: () => <DenteBadge tone="neutral">Без НДС</DenteBadge>,
+	},
+];
+
 export const OneCExportItemsTable: React.FC<OneCExportItemsTableProps> = ({
 	items,
 	calculatedTotalRub,
 }) => {
-	return (
-		<div className="rounded-2xl border border-[var(--border,#cbd5e1)] overflow-hidden bg-[var(--paper,#ffffff)] shadow-2xs">
-			<div className="overflow-x-auto touch-pan-x min-w-0 [WebkitOverflowScrolling:touch]">
-				<table className="w-full text-xs text-left min-w-[560px]">
-					<thead className="bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--border,#cbd5e1)] text-[var(--muted,#64748b)] font-bold text-xs">
-						<tr>
-							<th className="py-2.5 px-3 w-10 text-center">№</th>
-							<th className="py-2.5 px-3 min-w-[180px]">Код услуги / Наименование</th>
-							<th className="py-2.5 px-3 w-16 text-center whitespace-nowrap">Зуб</th>
-							<th className="py-2.5 px-3 w-14 text-center whitespace-nowrap">Кол-во</th>
-							<th className="py-2.5 px-3 min-w-[105px] text-right whitespace-nowrap">Цена</th>
-							<th className="py-2.5 px-3 min-w-[95px] text-right whitespace-nowrap">Скидка</th>
-							<th className="py-2.5 px-3 min-w-[115px] text-right whitespace-nowrap">Сумма</th>
-							<th className="py-2.5 px-3 w-24 text-center whitespace-nowrap">Ставка НДС</th>
-						</tr>
-					</thead>
-					<tbody className="divide-y divide-[var(--border,#cbd5e1)]">
-						{items.map((it, idx) => {
-							const qty = it.quantity && it.quantity > 0 ? it.quantity : 1;
-							const gross = it.priceRub * qty;
-							const disc = it.discountRub || 0;
-							const total = Math.max(0, gross - disc);
+	const indexedRows: IndexedOneCItem[] = items.map((item, index) => {
+		const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+		const priceKopecks = rublesToKopecks(item.priceRub);
+		const discKopecks = rublesToKopecks(item.discountRub || 0);
+		const totalKopecks = Math.max(0, priceKopecks * qty - discKopecks);
+		return { index, item, qty, priceKopecks, discKopecks, totalKopecks };
+	});
 
-							return (
-								<tr key={it.id || idx} className="hover:bg-[var(--paper-soft,#f8fafc)]/80 transition-colors">
-									<td className="py-2.5 px-3 text-center font-mono text-[var(--muted,#64748b)]">{idx + 1}</td>
-									<td className="py-2.5 px-3 max-w-[280px] min-w-0">
-										<div className="flex items-center min-w-0" title={it.name}>
-											{it.code804n && (
-												<span className="text-xs text-[var(--muted,#64748b)] font-mono mr-2 shrink-0">
-													{`[${it.code804n}]`}
-												</span>
-											)}
-											<span className="font-semibold text-[var(--ink,#0f172a)] truncate min-w-0">{it.name}</span>
-										</div>
-									</td>
-									<td className="py-2.5 px-3 text-center font-mono font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
-										{it.toothNumber || "—"}
-									</td>
-									<td className="py-2.5 px-3 text-center font-mono whitespace-nowrap">{qty}</td>
-									<td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">{formatMoney(it.priceRub)}</td>
-									<td className="py-2.5 px-3 text-right font-mono font-bold text-amber-700 dark:text-amber-400 whitespace-nowrap">
-										{disc > 0 ? `-${formatMoney(disc)}` : "—"}
-									</td>
-									<td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-										{formatMoney(total)}
-									</td>
-									<td className="py-2.5 px-3 text-center whitespace-nowrap">
-										<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--paper-soft,#f8fafc)] text-[var(--muted,#64748b)] border border-[var(--line,#e2e8f0)]">
-											Без НДС
-										</span>
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-					<tfoot className="bg-[var(--paper-soft,#f8fafc)] border-t border-[var(--border,#cbd5e1)] font-bold">
-						<tr>
-							<td colSpan={6} className="py-3 px-4 text-right whitespace-nowrap">ИТОГО К ВЫГРУЗКЕ В 1С:</td>
-							<td className="py-3 px-3 text-right font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-								{formatMoney(calculatedTotalRub)}
-							</td>
-							<td className="py-3 px-3 text-center text-[11px] text-[var(--muted,#64748b)] whitespace-nowrap">Без НДС</td>
-						</tr>
-					</tfoot>
-				</table>
+	return (
+		<div className="space-y-2">
+			<DenteVirtualTable
+				rows={indexedRows}
+				columns={ONE_C_COLUMNS}
+				getRowKey={(row) => row.item.id || `1c-item-${row.index}`}
+				rowHeightPx={46}
+				containerHeightPx={320}
+				ariaLabel="Позиции выгрузки в 1С"
+				renderMobileCard={(row) => (
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1.5 text-xs">
+						<div className="flex items-start justify-between gap-2">
+							<span className="font-semibold text-[var(--ink)]">{row.item.name}</span>
+							<DenteMoney kopecks={row.totalKopecks} size="sm" emphasize="positive" />
+						</div>
+						<div className="flex items-center justify-between gap-2 text-[var(--muted)]">
+							<span>{row.item.toothNumber ? `Зуб ${row.item.toothNumber} · ` : ""}{row.qty} шт.</span>
+							<DenteBadge tone="neutral">Без НДС</DenteBadge>
+						</div>
+					</div>
+				)}
+			/>
+			<div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-bold">
+				<span className="text-[var(--ink)]">Итого к выгрузке в 1С:</span>
+				<div className="flex items-center gap-3">
+					<DenteMoney kopecks={rublesToKopecks(calculatedTotalRub)} size="sm" emphasize="positive" />
+					<DenteBadge tone="neutral">Без НДС</DenteBadge>
+				</div>
 			</div>
 		</div>
 	);

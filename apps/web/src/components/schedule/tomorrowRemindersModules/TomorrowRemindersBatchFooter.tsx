@@ -46,7 +46,7 @@ export function TomorrowRemindersBatchFooter({
 					type="button"
 					onClick={(summary.dispatchableCount ?? 0) === 0 ? () => {} : onBatchDispatch}
 					aria-busy={isDispatching}
-					className="min-h-[44px] px-5 rounded-xl bg-[var(--teal,#0d9488)] text-white text-sm font-bold shadow-md hover:brightness-105 active:scale-95 transition-all cursor-pointer inline-flex items-center justify-center gap-2 w-full sm:w-auto whitespace-nowrap"
+					className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-bold shadow-md active:scale-95 transition-all cursor-pointer inline-flex items-center justify-center gap-2 w-full sm:w-auto whitespace-nowrap"
 				>
 					<Zap className="w-4 h-4 shrink-0" />
 					<span className="whitespace-nowrap">

@@ -17,7 +17,7 @@ export function TrainingTourTooltipStepBody({
 		<>
 			<div className="px-3.5 pt-3 pb-1 flex items-center justify-between gap-2">
 				<div className="flex items-center gap-1.5">
-					<span className="text-[10px] font-bold uppercase tracking-wider text-[var(--teal,#0d9488)]">
+					<span className="text-[10px] font-bold text-[var(--primary)]">
 						Шаг {currentStep.stepNumber} из {activeTrack.steps.length}
 					</span>
 					<span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-[var(--paper-subtle,#e2e8f0)] text-[var(--muted,#64748b)]">

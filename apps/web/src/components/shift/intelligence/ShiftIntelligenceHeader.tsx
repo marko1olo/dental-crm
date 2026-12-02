@@ -1,5 +1,6 @@
 import React from "react";
 import { Gauge } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface ShiftIntelligenceHeaderProps {
 	readonly showAnalytics: boolean;
@@ -26,7 +27,7 @@ export const ShiftIntelligenceHeader: React.FC<ShiftIntelligenceHeaderProps> = (
 					height: "32px",
 					borderRadius: "9px",
 					background: "var(--teal-soft)",
-					color: "var(--teal-dark)",
+					color: "var(--primary-text, var(--primary))",
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
@@ -44,23 +45,13 @@ export const ShiftIntelligenceHeader: React.FC<ShiftIntelligenceHeaderProps> = (
 				</p>
 			</div>
 		</div>
-		<button
-			className="secondary-button"
+		<DenteButton
+			variant="secondary"
 			type="button"
 			aria-expanded={showAnalytics}
 			onClick={onToggleAnalytics}
-			style={{
-				minHeight: "36px",
-				height: "36px",
-				padding: "0 14px",
-				fontSize: "13px",
-				fontWeight: 600,
-				flexShrink: 0,
-				borderRadius: "8px",
-				cursor: "pointer",
-			}}
 		>
 			{showAnalytics ? "Скрыть аналитику" : "Показать аналитику"}
-		</button>
+		</DenteButton>
 	</div>
 );

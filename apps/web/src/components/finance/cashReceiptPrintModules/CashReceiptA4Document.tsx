@@ -1,4 +1,6 @@
 import React from "react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface CashReceiptA4DocumentProps {
@@ -6,83 +8,121 @@ export interface CashReceiptA4DocumentProps {
 	readonly attendingDoctorName: string;
 }
 
+type ReceiptItemRow = FiscalReceipt54FzResult["items"][number] & { readonly index: number };
+
+const RECEIPT_COLUMNS: readonly DenteVirtualColumn<ReceiptItemRow>[] = [
+	{
+		key: "num",
+		header: "№",
+		widthClass: "w-10",
+		render: (item) => <span className="text-[var(--muted)]">{item.index + 1}</span>,
+	},
+	{
+		key: "code",
+		header: "Код услуги",
+		widthClass: "w-28",
+		render: (item) => <span className="font-mono text-xs text-[var(--primary-text,var(--accent-text))]">{item.code804n}</span>,
+	},
+	{
+		key: "name",
+		header: "Наименование услуги",
+		widthClass: "min-w-[160px]",
+		render: (item) => <span className="font-medium text-[var(--ink)]">{item.name}</span>,
+	},
+	{
+		key: "qty",
+		header: "Кол-во",
+		align: "center",
+		widthClass: "w-16",
+		render: (item) => <span className="text-[var(--ink)] font-mono">{item.quantity}</span>,
+	},
+	{
+		key: "unitPrice",
+		header: "Цена",
+		align: "right",
+		render: (item) => <DenteMoney kopecks={rublesToKopecks(item.unitPriceRub)} size="xs" />,
+	},
+	{
+		key: "amount",
+		header: "Сумма",
+		align: "right",
+		render: (item) => <DenteMoney kopecks={rublesToKopecks(item.amountRub)} size="xs" />,
+	},
+];
+
 export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 	effectiveReceipt,
 	attendingDoctorName,
 }) => {
+	const indexedItems: ReceiptItemRow[] = effectiveReceipt.items.map((item, index) => ({
+		...item,
+		index,
+	}));
+
 	return (
 		<div
 			className="w-full max-w-xl bg-[var(--paper)] border border-[var(--line)] rounded-xl p-6 text-xs space-y-4 shadow-sm"
 			data-testid="a4-receipt-document"
 		>
 			<div className="border-b border-[var(--line)] pb-4 space-y-1">
-				<div className="flex justify-between items-start">
+				<div className="flex justify-between items-start gap-3">
 					<div>
-						<h2 className="text-base font-extrabold text-[var(--ink)] uppercase tracking-wide">
+						<h2 className="text-base font-extrabold text-[var(--ink)] tracking-wide">
 							{effectiveReceipt.clinicLegalName}
 						</h2>
-						<p className="text-[11px] text-[var(--muted)]">
+						<p className="text-xs text-[var(--muted)]">
 							{effectiveReceipt.clinicInn ? `ИНН: ${effectiveReceipt.clinicInn} · ` : ""}
 							{effectiveReceipt.clinicAddress}
 						</p>
 					</div>
 					<div className="text-right">
-						<span className="font-mono font-bold text-sm text-teal-700 dark:text-teal-400">
+						<span className="font-mono font-bold text-sm text-[var(--primary-text,var(--accent-text))]">
 							{effectiveReceipt.isWarrantyZeroAct
-								? `АКТ ГАРАНТИИ № ${effectiveReceipt.receiptNumber}`
-								: `КВИТАНЦИЯ № ${effectiveReceipt.receiptNumber}`}
+								? `Акт гарантии № ${effectiveReceipt.receiptNumber}`
+								: `Квитанция № ${effectiveReceipt.receiptNumber}`}
 						</span>
-						<p className="text-[11px] text-[var(--muted)]">{effectiveReceipt.receiptDateRu}</p>
+						<p className="text-xs text-[var(--muted)]">{effectiveReceipt.receiptDateRu}</p>
 					</div>
 				</div>
 			</div>
 
-			<div className="grid grid-cols-2 gap-3 py-1 border-b border-[var(--line)] text-xs">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-1 border-b border-[var(--line)] text-xs">
 				<div>
 					<span className="text-[var(--muted)] block">Пациент:</span>
 					<strong className="text-[var(--ink)] text-sm">{effectiveReceipt.patientName}</strong>
 				</div>
 				<div>
-					<span className="text-[var(--muted)] block">Лечащий врач / Кассир:</span>
+					<span className="text-[var(--muted)] block">Лечащий врач и кассир:</span>
 					<strong className="text-[var(--ink)]">
-						{attendingDoctorName} / {effectiveReceipt.cashierFullName}
+						{attendingDoctorName} · {effectiveReceipt.cashierFullName}
 					</strong>
 				</div>
 			</div>
 
-			<table className="w-full text-left border-collapse">
-				<thead>
-					<tr className="border-b border-[var(--line)] text-[11px] text-[var(--muted)] font-bold">
-						<th className="py-1.5 pr-2">№</th>
-						<th className="py-1.5 pr-2">Код услуги</th>
-						<th className="py-1.5 pr-2">Наименование услуги</th>
-						<th className="py-1.5 text-center pr-2">Кол-во</th>
-						<th className="py-1.5 text-right pr-2">Цена</th>
-						<th className="py-1.5 text-right">Сумма</th>
-					</tr>
-				</thead>
-				<tbody className="divide-y divide-[var(--line)]">
-					{effectiveReceipt.items.map((item, idx) => (
-						<tr key={item.id || idx}>
-							<td className="py-2 text-[var(--muted)]">{idx + 1}</td>
-							<td className="py-2 font-mono text-[11px] text-teal-700 dark:text-teal-400">
-								{item.code804n}
-							</td>
-							<td className="py-2 font-medium text-[var(--ink)]">{item.name}</td>
-							<td className="py-2 text-center text-[var(--ink)]">{item.quantity}</td>
-							<td className="py-2 text-right font-mono">{item.unitPriceRub.toLocaleString("ru-RU")} ₽</td>
-							<td className="py-2 text-right font-mono font-bold">{item.amountRub.toLocaleString("ru-RU")} ₽</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
+			<DenteVirtualTable
+				rows={indexedItems}
+				columns={RECEIPT_COLUMNS}
+				getRowKey={(item) => item.id || `receipt-item-${item.index}`}
+				rowHeightPx={42}
+				containerHeightPx={1600}
+				ariaLabel="Позиции квитанции"
+				renderMobileCard={(item) => (
+					<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1 text-xs">
+						<div className="flex items-start justify-between gap-2">
+							<span className="font-medium text-[var(--ink)]">{item.name}</span>
+							<DenteMoney kopecks={rublesToKopecks(item.amountRub)} size="xs" />
+						</div>
+						<div className="text-[var(--muted)] font-mono">
+							{item.code804n} · {item.quantity} шт.
+						</div>
+					</div>
+				)}
+			/>
 
 			<div className="border-t-2 border-[var(--line)] pt-3 space-y-1.5">
 				<div className="flex justify-between items-baseline text-base font-extrabold text-[var(--ink)]">
-					<span>ИТОГО К ОПЛАТЕ:</span>
-					<span className="font-mono text-lg text-emerald-700 dark:text-emerald-400">
-						{effectiveReceipt.totalRub.toLocaleString("ru-RU")} ₽
-					</span>
+					<span>Итого к оплате:</span>
+					<DenteMoney kopecks={rublesToKopecks(effectiveReceipt.totalRub)} size="md" emphasize="positive" />
 				</div>
 				<div className="flex justify-between text-xs text-[var(--muted)]">
 					<span>Способ расчета:</span>

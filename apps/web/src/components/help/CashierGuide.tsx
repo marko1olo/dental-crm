@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
 
 export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [cashAmount, setCashAmount] = useState(5000);
@@ -120,27 +121,28 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 
 						<div className="flex items-center gap-1.5 flex-wrap">
 							<span className="text-[10px] text-[var(--muted)]">Быстрый пресет:</span>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => handleQuickFill("card")}
-								className="px-2 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] hover:border-emerald-500 text-[10px] font-semibold text-[var(--ink)] cursor-pointer"
 							>
 								100% Карта
-							</button>
-							<button
-								type="button"
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => handleQuickFill("cash")}
-								className="px-2 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] hover:border-emerald-500 text-[10px] font-semibold text-[var(--ink)] cursor-pointer"
 							>
 								100% Наличные
-							</button>
-							<button
-								type="button"
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={() => handleQuickFill("split")}
-								className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold cursor-pointer"
+								className="!bg-emerald-500/15 !border-emerald-500/30 !text-emerald-700 dark:!text-emerald-300"
 							>
-								Сплит (Нал+Карта+QR)
-							</button>
+								Сплит (Нал + Карта + QR)
+							</DenteButton>
 						</div>
 					</div>
 
@@ -213,15 +215,15 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						</div>
 
 						<div className="flex items-center gap-2">
-							<button
-								type="button"
+							<DenteButton
+								variant="primary"
+								size="md"
 								onClick={() => setIsReceiptPrinted(true)}
-								className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+								leftIcon={<Printer className="w-4 h-4" />}
 								title="Пробить фискальный чек (Enter / F9)"
 							>
-								<Printer size={14} />
-								<span>Пробить чек (Enter / F9)</span>
-							</button>
+								Пробить чек (Enter / F9)
+							</DenteButton>
 						</div>
 					</div>
 
@@ -400,14 +402,14 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						Отработайте проведение комбинированной сплит-оплаты на учебном счёте с подсказками.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

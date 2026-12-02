@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, ShieldAlert, Lock, Check, Copy } from 'lucide-react';
 import type { AuditVerificationResult } from './types';
+import { DenteButton } from '../../ui';
 
 export interface AuditTrailIntegrityBannerProps {
 	readonly verificationResult: AuditVerificationResult;
@@ -18,17 +19,17 @@ export function AuditTrailIntegrityBanner({
 
 	return (
 		<div className={`audit-integrity-banner ${verificationResult.isValid ? 'valid' : 'invalid'}`}>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+			<div className="flex items-center gap-2">
 				{verificationResult.isValid ? (
 					<>
-						<ShieldCheck size={18} />
+						<ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 						<span>
 							Цепочка криптографических хэшей SHA-256 валидна: {verificationResult.verifiedCount} блоков верифицировано. Несанкционированных изменений не обнаружено.
 						</span>
 					</>
 				) : (
 					<>
-						<ShieldAlert size={18} />
+						<ShieldAlert className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 						<span>
 							КРИТИЧЕСКИЙ СБОЙ: Нарушена целостность на блоке #{verificationResult.brokenAtIndex !== undefined ? verificationResult.brokenAtIndex + 1 : '?'}. {verificationResult.reason}
 						</span>
@@ -36,20 +37,16 @@ export function AuditTrailIntegrityBanner({
 				)}
 			</div>
 
-			<button
-				type="button"
-				className="audit-hash-pill"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => onCopyHash(latestHash)}
 				title="Нажмите, чтобы скопировать хэш последнего блока"
+				leftIcon={<Lock className="w-3.5 h-3.5" strokeWidth={1.75} />}
+				rightIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" strokeWidth={1.75} /> : <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />}
 			>
-				<Lock size={12} />
-				<span>{latestHash.slice(0, 10)}...{latestHash.slice(-6)}</span>
-				{isCopied ? (
-					<Check size={12} color="var(--ok-fg)" />
-				) : (
-					<Copy size={12} />
-				)}
-			</button>
+				<span className="font-mono text-xs">{latestHash.slice(0, 10)}...{latestHash.slice(-6)}</span>
+			</DenteButton>
 		</div>
 	);
 }

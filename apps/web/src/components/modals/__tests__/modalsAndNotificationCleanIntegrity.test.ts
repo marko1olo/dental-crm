@@ -3,16 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PatientNotificationCenter } from "../../notifications/PatientNotificationCenter";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test("Modals & Notifications Integrity — Wave 106 Verification", async (t) => {
 	const clinicalModalsPath = path.resolve(__dirname, "../ClinicalModalsHost.tsx");
 	const backofficeModalsPath = path.resolve(__dirname, "../BackofficeModalsHost.tsx");
-	const notifCenterPath = path.resolve(
-		__dirname,
-		"../../notifications/PatientNotificationCenter.tsx",
-	);
 	const offlineFiscalPath = path.resolve(
 		__dirname,
 		"../../finance/fiscal/OfflineFiscalBatchModal.tsx",
@@ -27,13 +26,12 @@ test("Modals & Notifications Integrity — Wave 106 Verification", async (t) => 
 	});
 
 	await t.test("PatientNotificationCenter — zero hardcoded mock patients & clean empty state", () => {
-		const content = fs.readFileSync(notifCenterPath, "utf8");
-		assert.ok(!content.includes("Иванов Иван Иванович"), "Mock Ivanov must be eliminated");
-		assert.ok(!content.includes("Смирнова Елена Васильевна"), "Mock Smirnova must be eliminated");
-		assert.ok(!content.includes("+7 (916) 123-45-67"), "Fake phone must be eliminated");
-		assert.ok(!content.includes("+7 (926) 987-65-43"), "Fake phone must be eliminated");
-		assert.ok(content.includes("callHistory"), "Should bind to callHistory");
-		assert.ok(content.includes("Нет новых уведомлений"), "Must contain clean empty state message");
+		const html = renderToStaticMarkup(React.createElement(PatientNotificationCenter));
+		assert.equal(html.includes("Иванов Иван Иванович"), false, "Mock Ivanov must be eliminated");
+		assert.equal(html.includes("Смирнова Елена Васильевна"), false, "Mock Smirnova must be eliminated");
+		assert.equal(html.includes("+7 (916) 123-45-67"), false, "Fake phone must be eliminated");
+		assert.equal(html.includes("+7 (926) 987-65-43"), false, "Fake phone must be eliminated");
+		assert.ok(html.includes("Нет новых уведомлений"), "Must render clean empty state message");
 	});
 
 	await t.test("OfflineFiscalBatchModal — eradicated legacy duplicate modal", () => {

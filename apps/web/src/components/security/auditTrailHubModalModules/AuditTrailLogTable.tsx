@@ -1,8 +1,10 @@
 import React from 'react';
+import { Shield } from 'lucide-react';
 import type { AuditTrailEntry } from './types';
 import { AUDIT_EVENT_METADATA } from '../auditTrailEngine';
 import { formatAuditDateTime, truncateHash } from './auditUtils';
 import { AuditTrailDetailDrawer } from './AuditTrailDetailDrawer';
+import { DenteBadge, DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from '../../ui';
 
 export interface AuditTrailLogTableProps {
 	readonly entries: readonly AuditTrailEntry[];
@@ -17,114 +19,165 @@ export function AuditTrailLogTable({
 	onSelectEntry,
 	onCopyHash,
 }: AuditTrailLogTableProps): React.JSX.Element {
+	const columns: readonly DenteVirtualColumn<AuditTrailEntry>[] = [
+		{
+			key: 'seq',
+			header: '№',
+			widthClass: 'w-[72px]',
+			render: (entry) => (
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={() => onSelectEntry(selectedEntry?.id === entry.id ? null : entry)}
+					className="!px-1.5 font-mono tabular-nums"
+				>
+					#{entry.sequenceNumber}
+				</DenteButton>
+			),
+		},
+		{
+			key: 'time',
+			header: 'Время (МСК)',
+			widthClass: 'w-[140px]',
+			render: (entry) => <span className="font-mono tabular-nums text-xs">{formatAuditDateTime(entry.timestamp)}</span>,
+		},
+		{
+			key: 'event',
+			header: 'Событие',
+			render: (entry) => {
+				const meta = AUDIT_EVENT_METADATA[entry.eventType];
+				return <DenteBadge tone="neutral">{meta.labelRu}</DenteBadge>;
+			},
+		},
+		{
+			key: 'actor',
+			header: 'Сотрудник',
+			render: (entry) => (
+				<div>
+					<div className="font-semibold text-[var(--ink)]">{entry.actor.fullName}</div>
+					<div className="text-xs text-[var(--ink-muted)]">{entry.actor.role}</div>
+				</div>
+			),
+		},
+		{
+			key: 'ip',
+			header: 'IP-адрес',
+			widthClass: 'w-[120px]',
+			render: (entry) => <span className="font-mono text-xs">{entry.actor.ipAddress}</span>,
+		},
+		{
+			key: 'entity',
+			header: 'Объект доступа',
+			render: (entry) => (
+				<div>
+					<div>{entry.entity.entityName ?? entry.entity.entityId}</div>
+					{entry.entity.patientNameMasked ? (
+						<div className="text-xs text-[var(--ink-muted)]">Пациент: {entry.entity.patientNameMasked}</div>
+					) : null}
+				</div>
+			),
+		},
+		{
+			key: 'payload',
+			header: 'Описание операции',
+			render: (entry) => (
+				<div>
+					<div>{entry.payload.actionDescriptionRu}</div>
+					{entry.payload.exportRecordCount ? (
+						<div className="text-xs text-[var(--bad-fg)] font-semibold">
+							Экспортировано: {entry.payload.exportRecordCount} записей
+						</div>
+					) : null}
+				</div>
+			),
+		},
+		{
+			key: 'severity',
+			header: 'Критичность',
+			widthClass: 'w-[110px]',
+			render: (entry) => (
+				<DenteBadge tone={entry.severity === 'critical' ? 'danger' : entry.severity === 'warning' ? 'warning' : 'neutral'}>
+					{entry.severity}
+				</DenteBadge>
+			),
+		},
+		{
+			key: 'hash',
+			header: 'Хэш SHA-256',
+			widthClass: 'w-[130px]',
+			render: (entry) => (
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={() => onCopyHash(entry.chainHash)}
+					title="Скопировать полный SHA-256 хэш"
+					className="font-mono text-xs !px-1.5"
+				>
+					{truncateHash(entry.chainHash, 8, 4)}
+				</DenteButton>
+			),
+		},
+	];
+
 	return (
-		<div className="audit-table-wrapper">
-			<table className="audit-table">
-				<thead>
-					<tr>
-						<th>№</th>
-						<th>Время (МСК)</th>
-						<th>Событие</th>
-						<th>Сотрудник</th>
-						<th>IP-адрес</th>
-						<th>Объект доступа</th>
-						<th>Описание операции</th>
-						<th>Критичность</th>
-						<th>Хэш SHA-256</th>
-					</tr>
-				</thead>
-				<tbody>
-					{entries.length === 0 ? (
-						<tr>
-							<td colSpan={9} style={{ textAlign: 'center', padding: '2rem' }}>
-								Событий по заданным критериям не найдено.
-							</td>
-						</tr>
-					) : (
-						entries.map((entry) => {
-							const isSelected = selectedEntry?.id === entry.id;
-							const timeFormatted = formatAuditDateTime(entry.timestamp);
-							const meta = AUDIT_EVENT_METADATA[entry.eventType];
+		<div className="space-y-3">
+			<DenteVirtualTable<AuditTrailEntry>
+				rows={[...entries]}
+				columns={columns}
+				getRowKey={(entry) => entry.id}
+				rowHeightPx={64}
+				containerHeightPx={420}
+				emptyState={
+					<DenteEmptyState
+						icon={<Shield className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
+						title="Событий по заданным критериям не найдено"
+					/>
+				}
+				renderMobileCard={(entry) => {
+					const isSelected = selectedEntry?.id === entry.id;
+					const meta = AUDIT_EVENT_METADATA[entry.eventType];
+					return (
+						<div className="space-y-2">
+							<div className="flex items-start justify-between gap-2">
+								<div>
+									<div className="font-semibold text-sm text-[var(--ink)]">{entry.actor.fullName}</div>
+									<div className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+										#{entry.sequenceNumber} • {formatAuditDateTime(entry.timestamp)}
+									</div>
+								</div>
+								<DenteBadge tone={entry.severity === 'critical' ? 'danger' : entry.severity === 'warning' ? 'warning' : 'neutral'}>
+									{meta.labelRu}
+								</DenteBadge>
+							</div>
+							<div className="text-xs text-[var(--ink)]">{entry.payload.actionDescriptionRu}</div>
+							<div className="flex items-center justify-between gap-2">
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									onClick={() => onCopyHash(entry.chainHash)}
+									className="font-mono text-xs"
+								>
+									{truncateHash(entry.chainHash, 8, 4)}
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => onSelectEntry(isSelected ? null : entry)}
+								>
+									{isSelected ? 'Свернуть' : 'Детали'}
+								</DenteButton>
+							</div>
+						</div>
+					);
+				}}
+			/>
 
-							return (
-								<React.Fragment key={entry.id}>
-									<tr
-										className={isSelected ? 'selected' : ''}
-										onClick={() => onSelectEntry(isSelected ? null : entry)}
-										style={{ cursor: 'pointer' }}
-									>
-										<td className="audit-col-seq">#{entry.sequenceNumber}</td>
-										<td className="audit-col-time">{timeFormatted}</td>
-										<td className="audit-col-event">
-											<span className={`audit-event-pill ${entry.eventCategory}`}>
-												{meta.labelRu}
-											</span>
-										</td>
-										<td>
-											<div>
-												<strong>{entry.actor.fullName}</strong>
-											</div>
-											<div className="audit-role-tag">{entry.actor.role}</div>
-										</td>
-										<td className="audit-ip-tag">{entry.actor.ipAddress}</td>
-										<td>
-											<div>{entry.entity.entityName ?? entry.entity.entityId}</div>
-											{entry.entity.patientNameMasked && (
-												<div className="audit-role-tag">Пациент: {entry.entity.patientNameMasked}</div>
-											)}
-										</td>
-										<td>
-											<div>{entry.payload.actionDescriptionRu}</div>
-											{entry.payload.exportRecordCount ? (
-												<div
-													style={{
-														fontSize: '0.6875rem',
-														color: 'var(--bad-fg, #ef4444)',
-														fontWeight: 600,
-													}}
-												>
-													Экспортировано: {entry.payload.exportRecordCount} записей
-												</div>
-											) : null}
-										</td>
-										<td>
-											<span className={`audit-severity-dot ${entry.severity}`} />
-											<span style={{ textTransform: 'capitalize' }}>{entry.severity}</span>
-										</td>
-										<td className="audit-hash-cell">
-											<span
-												onClick={(e) => {
-													e.stopPropagation();
-													onCopyHash(entry.chainHash);
-												}}
-												title="Скопировать полный SHA-256 хэш"
-												style={{ cursor: 'pointer', textDecoration: 'underline dotted' }}
-											>
-												{truncateHash(entry.chainHash, 8, 4)}
-											</span>
-										</td>
-									</tr>
-
-									{/* Row Detail Expand */}
-									{isSelected && (
-										<tr>
-											<td
-												colSpan={9}
-												style={{ background: 'var(--paper-strong, #f8fafc)', padding: '1rem' }}
-											>
-												<AuditTrailDetailDrawer
-													entry={entry}
-													onClose={() => onSelectEntry(null)}
-												/>
-											</td>
-										</tr>
-									)}
-								</React.Fragment>
-							);
-						})
-					)}
-				</tbody>
-			</table>
+			{selectedEntry ? (
+				<AuditTrailDetailDrawer
+					entry={selectedEntry}
+					onClose={() => onSelectEntry(null)}
+				/>
+			) : null}
 		</div>
 	);
 }

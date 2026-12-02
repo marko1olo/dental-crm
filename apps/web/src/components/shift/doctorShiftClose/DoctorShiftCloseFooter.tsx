@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Printer, Send } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftCloseFooterProps {
 	readonly onPrintShiftStatement: () => void;
@@ -21,99 +22,106 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 			{/* Desktop / Tablet Actions Bar */}
 			<div className="hidden sm:flex items-center justify-between gap-3">
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onPrintShiftStatement}
-						className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 						data-testid="btn-print-shift-statement"
 						title="Распечатать сводку смены врача и фискальные итоги"
 					>
 						<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Печать сводки смены</span>
-					</button>
+					</DenteButton>
 
 					{onSendTelegramSummary && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							loading={isSendingTelegram}
 							onClick={() => {
 								if (!isSendingTelegram) onSendTelegramSummary();
 							}}
 							aria-busy={isSendingTelegram}
-							className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 							data-testid="btn-send-telegram-shift-summary"
 							title="Отправить сводный отчёт смены руководству в Telegram"
 						>
 							<Send className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>{isSendingTelegram ? "Отправка..." : "Отправить в Telegram"}</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onClose}
-						className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 						data-testid="btn-cancel-close-shift"
 					>
 						<span>Отмена</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						data-testid="btn-confirm-close-shift-1click"
 						onClick={onConfirmClose}
-						className="h-9 px-4 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm cursor-pointer transition-colors"
-						title="Завершить смену врача, рассчитать заработок и сформировать Z-отчет"
+						title="Завершить смену врача, рассчитать заработок и сформировать Z-отчёт"
 					>
 						<CheckCircle2 className="w-4 h-4 shrink-0" />
 						<span>Завершить смену и рассчитать</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
 			{/* Mobile Bottom Thumb Zone Bar (Apple HIG: Touch targets >= 44x44px, safe-area-inset-bottom) */}
 			<div className="sm:hidden flex flex-col gap-2.5 pb-[env(safe-area-inset-bottom,0px)]">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
 					data-testid="btn-confirm-close-shift-1click-mobile"
 					onClick={onConfirmClose}
-					className="w-full min-h-[48px] h-12 px-4 rounded-xl text-base font-semibold shadow-md bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+					className="w-full"
 				>
-					<CheckCircle2 className="w-5 h-5 shrink-0" />
+					<CheckCircle2 className="w-4 h-4 shrink-0" />
 					<span>Завершить смену и сформировать отчёт</span>
-				</button>
+				</DenteButton>
 
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onPrintShiftStatement}
-						className="flex-1 min-h-[44px] h-11 px-3 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+						className="flex-1"
 					>
 						<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Печать</span>
-					</button>
+					</DenteButton>
 					{onSendTelegramSummary && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							loading={isSendingTelegram}
 							onClick={() => {
 								if (!isSendingTelegram) onSendTelegramSummary();
 							}}
 							aria-busy={isSendingTelegram}
-							className="flex-1 min-h-[44px] h-11 px-3 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+							className="flex-1"
 							data-testid="btn-send-telegram-shift-summary-mobile"
 						>
 							<Send className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>В Telegram</span>
-						</button>
+						</DenteButton>
 					)}
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={onClose}
-						className="flex-1 min-h-[44px] h-11 px-3 rounded-xl text-sm font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-center cursor-pointer transition-colors"
+						className="flex-1"
 					>
 						<span>Отмена</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
 import { money } from "../../../AppHelpers";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftCloseReconciliationCardProps {
 	readonly cashRub: number;
@@ -55,13 +56,15 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 					<div className="flex items-center justify-between">
 						<label htmlFor="counted-cash-input" className="text-[11px] text-[var(--muted,#64748b)]">Факт в денежном ящике</label>
 						{!isCashBalanced && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onSetCountedCashRub(cashRub)}
-								className="text-[10px] text-[var(--primary)] hover:underline font-semibold cursor-pointer"
+								className="text-[var(--primary-text,var(--primary))]"
 							>
 								Сверено (0 ₽)
-							</button>
+							</DenteButton>
 						)}
 					</div>
 					<div className="flex items-center gap-1.5 mt-1">
@@ -104,29 +107,25 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 				)}
 			</div>
 
-			{/* 1-Click Encashment Action Button */}
+			{/* Encashment Action Button */}
 			{onExecuteEncashment && (
 				<div className="pt-1 flex items-center justify-between gap-2 flex-wrap">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onExecuteEncashment}
-						className="secondary-button text-xs font-bold py-1.5 px-3 flex items-center gap-1.5 cursor-pointer"
-						style={{
-							border: "1px solid var(--line)",
-							background: isEncashmentDone ? "var(--primary-soft, var(--paper-soft))" : "var(--paper-soft)",
-							color: isEncashmentDone ? "var(--primary)" : "var(--ink)",
-							borderRadius: "8px",
-						}}
+						className={isEncashmentDone ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--primary))] !border-[var(--primary)]/30" : ""}
 						title="Сформировать чистый акт передачи денег владельцу клиники или банку"
 						data-testid="btn-modal-encashment"
 					>
-						<Wallet className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>
 							{isEncashmentDone
 								? "✓ Выручка инкассирована (акт сформирован)"
 								: `Инкассировать выручку (${money(encashmentTargetRub)})`}
 						</span>
-					</button>
+					</DenteButton>
 					<span className="text-[11px] text-[var(--muted)]">
 						Акт передачи выручки в сейф / банк
 					</span>

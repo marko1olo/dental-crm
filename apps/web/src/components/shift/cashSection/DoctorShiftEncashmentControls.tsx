@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Lock, Wallet } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { money } from "../../../AppHelpers";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { DoctorShiftEncashmentPresets } from "./DoctorShiftEncashmentPresets";
 
 export interface DoctorShiftEncashmentControlsProps {
@@ -18,6 +19,19 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 	const [encashmentAmount, setEncashmentAmount] = useState<number>(cashRub);
 	const [encashmentCompleted, setEncashmentCompleted] = useState<boolean>(false);
 	const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
+
+	useEffect(() => {
+		setEncashmentAmount(cashRub);
+	}, [cashRub]);
+
+	if (cashRub <= 0) {
+		return (
+			<div className="pt-3 border-t border-[var(--line)] flex items-center gap-2 text-xs text-[var(--muted)]" data-testid="shift-encashment-empty">
+				<Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
+				<span>Наличных к инкассации нет</span>
+			</div>
+		);
+	}
 
 	const handleExecuteEncashment = () => {
 		if (encashmentAmount <= 0) {
@@ -43,7 +57,7 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 		<div style={{ paddingTop: "12px", borderTop: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: "10px" }}>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<Wallet size={15} className="text-teal-600" />
+					<Wallet size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
 					<span style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--ink)" }}>
 						Инкассация наличной выручки в сейф / банк:
 					</span>
@@ -68,25 +82,24 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 					Остаток в денежном ящике на утро: <strong style={{ color: "var(--ink)" }}>{money(Math.max(0, cashRub - encashmentAmount))}</strong>
 				</span>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={handleExecuteEncashment}
-					className="secondary-button"
-					style={{ fontSize: "13px", padding: "0 16px", minHeight: "36px", height: "36px", display: "inline-flex", alignItems: "center", gap: "6px", background: "var(--paper)", border: "1px solid var(--line)", color: "var(--ink)" }}
 					data-testid="btn-execute-encashment"
 				>
 					{encashmentCompleted ? (
 						<>
-							<CheckCircle2 size={14} className="text-emerald-600" />
+							<CheckCircle2 className="w-4 h-4 text-[var(--success)] shrink-0" aria-hidden="true" />
 							<span>Инкассация зафиксирована</span>
 						</>
 					) : (
 						<>
-							<Lock size={14} />
+							<Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
 							<span>Провести инкассацию {money(encashmentAmount)}</span>
 						</>
 					)}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

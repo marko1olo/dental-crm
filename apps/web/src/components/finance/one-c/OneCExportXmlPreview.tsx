@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Copy } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface OneCExportXmlPreviewProps {
 	readonly generatedXml: string;
@@ -18,25 +19,21 @@ export const OneCExportXmlPreview: React.FC<OneCExportXmlPreviewProps> = ({
 				<span className="text-xs font-bold text-[var(--muted,#64748b)]">
 					Предпросмотр XML-структуры CommerceML 2.09:
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleCopyXml}
-					className="h-7 px-2.5 rounded-lg text-xs font-semibold bg-[var(--paper-soft,#f8fafc)] border border-[var(--border,#cbd5e1)] text-[var(--ink,#0f172a)] hover:bg-[var(--paper,#ffffff)] flex items-center gap-1 cursor-pointer transition-colors"
+					leftIcon={
+						isXmlCopied
+							? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+							: <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+					}
 				>
-					{isXmlCopied ? (
-						<>
-							<Check size={12} className="text-emerald-600" />
-							<span>Скопировано</span>
-						</>
-					) : (
-						<>
-							<Copy size={12} />
-							<span>Скопировать XML</span>
-						</>
-					)}
-				</button>
+					<span>{isXmlCopied ? "Скопировано" : "Скопировать XML"}</span>
+				</DenteButton>
 			</div>
-			<pre className="p-3.5 rounded-2xl bg-slate-950 text-slate-200 font-mono text-[11px] leading-relaxed overflow-x-auto max-h-[50vh] border border-slate-800 selection:bg-teal-800">
+			<pre className="p-3.5 rounded-2xl bg-slate-950 text-slate-200 font-mono text-xs leading-relaxed overflow-x-auto max-h-[50vh] border border-slate-800 selection:bg-teal-800">
 				<code>{generatedXml}</code>
 			</pre>
 		</div>

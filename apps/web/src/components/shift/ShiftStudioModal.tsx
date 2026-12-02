@@ -21,6 +21,7 @@ import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
+import { DenteButton, DenteSegmented } from "../ui";
 import {
 	type CashShiftRecord,
 	ACTIVE_SHIFT_PRESET,
@@ -172,7 +173,18 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 				]);
 
 				if (!cancelled && shiftRes.ok) {
-					const raw = (await shiftRes.json().catch(() => null)) as unknown;
+					let raw: unknown = null;
+					try {
+						raw = await shiftRes.json();
+					} catch (parseErr) {
+						showToast(
+							parseErr instanceof Error
+								? `Ошибка чтения смены: ${parseErr.message}`
+								: "Ошибка чтения данных кассовой смены",
+							"error",
+						);
+						return;
+					}
 					const snap = (
 						raw && typeof raw === "object" && "data" in raw
 							? (raw as { data?: ApiReconciliationSnapshot }).data
@@ -223,7 +235,18 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 				}
 
 				if (!cancelled && journalRes.ok) {
-					const rawJ = (await journalRes.json().catch(() => null)) as unknown;
+					let rawJ: unknown = null;
+					try {
+						rawJ = await journalRes.json();
+					} catch (parseErr) {
+						showToast(
+							parseErr instanceof Error
+								? `Ошибка чтения журнала смен: ${parseErr.message}`
+								: "Ошибка чтения журнала смен",
+							"error",
+						);
+						return;
+					}
 					const rows = (
 						rawJ && typeof rawJ === "object" && "data" in rawJ
 							? (rawJ as { data?: unknown }).data
@@ -350,16 +373,41 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 			});
 
 			if (!res.ok) {
-				const rawErr = (await res.json().catch(() => null)) as unknown;
-				const errJson = (rawErr != null && typeof rawErr === "object" && "data" in rawErr
-					? (rawErr as { data?: unknown }).data
-					: rawErr) as { message?: string; error?: string } | null;
+				let errorDetail = "";
+				try {
+					const rawErr: unknown = await res.json();
+					const unwrapped =
+						rawErr != null && typeof rawErr === "object" && "data" in rawErr
+							? (rawErr as { data?: unknown }).data
+							: rawErr;
+					if (unwrapped && typeof unwrapped === "object") {
+						const errObj = unwrapped as { message?: unknown; error?: unknown };
+						if (typeof errObj.message === "string" && errObj.message) errorDetail = errObj.message;
+						else if (typeof errObj.error === "string" && errObj.error) errorDetail = errObj.error;
+					}
+				} catch (parseErr) {
+					showToast(
+						parseErr instanceof Error
+							? `Ошибка чтения ответа кассы: ${parseErr.message}`
+							: "Некорректный ответ сервера",
+						"error",
+					);
+				}
 				throw new Error(
-					errJson?.message || errJson?.error || `Ошибка закрытия смены (HTTP ${res.status})`,
+					errorDetail || `Ошибка закрытия смены (HTTP ${res.status})`,
 				);
 			}
 
-			const rawSuccess = (await res.json().catch(() => null)) as unknown;
+			let rawSuccess: unknown = null;
+			try {
+				rawSuccess = await res.json();
+			} catch (parseErr) {
+				throw new Error(
+					parseErr instanceof Error
+						? `Некорректный JSON-ответ при закрытии смены: ${parseErr.message}`
+						: "Некорректный JSON-ответ при закрытии смены",
+				);
+			}
 			const responseData = (
 				rawSuccess != null && typeof rawSuccess === "object" && "data" in rawSuccess
 					? (rawSuccess as { data?: unknown }).data
@@ -420,43 +468,51 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 							</p>
 						</div>
 					</div>
-					<button type="button" onClick={onClose} className="shift-studio-close-btn" aria-label="Закрыть окно">
-						<X className="w-5 h-5" />
-					</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={onClose}
+						className="shift-studio-close-btn !px-2 shrink-0"
+						aria-label="Закрыть окно"
+					>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				{/* Navigation Tabs */}
 				<div className="shift-studio-nav-tabs">
-					<button
-						type="button"
-						onClick={() => setActiveTab("current")}
-						className={`shift-studio-tab-btn ${activeTab === "current" ? "active" : ""}`}
-						data-testid="tab-shift-current"
-					>
-						<Layers className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span className="hidden sm:inline">Текущая смена и выручка</span>
-						<span className="sm:hidden font-bold">Смена</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setActiveTab("closing")}
-						className={`shift-studio-tab-btn ${activeTab === "closing" ? "active" : ""}`}
-						data-testid="tab-shift-closing"
-					>
-						<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span className="hidden sm:inline">Закрытие смены и Z-отчёт</span>
-						<span className="sm:hidden font-bold">Z-отчёт</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setActiveTab("journal")}
-						className={`shift-studio-tab-btn ${activeTab === "journal" ? "active" : ""}`}
-						data-testid="tab-shift-journal"
-					>
-						<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span className="hidden sm:inline">Журнал смен ({shiftsJournal.length})</span>
-						<span className="sm:hidden font-bold">Журнал ({shiftsJournal.length})</span>
-					</button>
+					<DenteSegmented<"current" | "closing" | "journal">
+						size="sm"
+						fullWidth
+						value={activeTab}
+						onChange={setActiveTab}
+						ariaLabel="Разделы смены"
+						options={[
+							{
+								value: "current",
+								label: "Текущая смена и выручка",
+								shortLabel: "Смена",
+								icon: <Layers className="w-4 h-4 shrink-0" />,
+								testId: "tab-shift-current",
+							},
+							{
+								value: "closing",
+								label: "Закрытие смены и Z-отчёт",
+								shortLabel: "Z-отчёт",
+								icon: <FileText className="w-4 h-4 shrink-0" />,
+								testId: "tab-shift-closing",
+							},
+							{
+								value: "journal",
+								label: "Журнал смен",
+								shortLabel: "Журнал",
+								count: shiftsJournal.length,
+								icon: <Calendar className="w-4 h-4 shrink-0" />,
+								testId: "tab-shift-journal",
+							},
+						]}
+					/>
 				</div>
 
 				{/* Body Content */}
@@ -493,9 +549,9 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 							{errorMessage && (
 								<div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--danger)] text-xs flex items-center justify-between gap-2">
 									<span>{errorMessage}</span>
-									<button type="button" onClick={handleExecuteCloseShift} className="h-8 px-2.5 rounded-md bg-[var(--danger)] text-white font-medium text-xs shrink-0 cursor-pointer">
+									<DenteButton type="button" variant="destructive" size="sm" onClick={handleExecuteCloseShift}>
 										Повторить
-									</button>
+									</DenteButton>
 								</div>
 							)}
 
@@ -521,36 +577,39 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 
 				{/* Footer with exactly 1 Primary CTA button */}
 				<div className="shift-studio-footer">
-					<button type="button" onClick={onClose} className="shift-secondary-btn" aria-busy={isSubmitting}>
+					<DenteButton type="button" variant="secondary" onClick={onClose} aria-busy={isSubmitting}>
 						Отмена
-					</button>
+					</DenteButton>
 
 					{activeTab === "closing" ? (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							loading={isSubmitting}
 							onClick={handleExecuteCloseShift}
 							aria-busy={isSubmitting}
 							data-testid="btn-confirm-close-shift-z-report"
-							className="shift-primary-cta flex-1 max-w-md"
+							className="flex-1 max-w-md"
 						>
 							{isSubmitting ? (
 								<>
-									<RefreshCw className="w-4 h-4 animate-spin" />
+									<RefreshCw className="w-4 h-4 animate-spin shrink-0" />
 									<span>Закрытие смены и печать Z-отчёта...</span>
 								</>
 							) : (
 								<span>✓ Снять Z-отчёт и закрыть смену</span>
 							)}
-						</button>
+						</DenteButton>
 					) : (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={() => setActiveTab("closing")}
 							data-testid="btn-nav-to-closing-tab"
-							className="shift-primary-cta flex-1 max-w-md"
+							className="flex-1 max-w-md"
 						>
 							<span>Перейти к закрытию смены и Z-отчёту</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

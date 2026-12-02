@@ -138,7 +138,10 @@ export function PatientNotificationCenter({
 						priority: "critical",
 						actionType: "schedule",
 					});
-				} else if (apt.status === "confirmed" || (apt as { confirmationStatus?: string }).confirmationStatus === "confirmed") {
+				} else if (
+					apt.status === "confirmed" ||
+					("confirmationStatus" in apt && apt.confirmationStatus === "confirmed")
+				) {
 					items.push({
 						id: `appt-confirm-${apt.id}`,
 						category: "appointment",
@@ -332,21 +335,23 @@ export function PatientNotificationCenter({
 
 			{/* Фильтры по важности и категориям (<= 32px чипы) */}
 			<div className="flex items-center gap-1 px-3 py-1.5 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)] overflow-x-auto scrollbar-thin">
-				{[
-					{ id: "all", label: "Все", icon: <Filter size={11} /> },
-					{ id: "critical", label: "Критические", icon: <AlertTriangle size={11} /> },
-					{ id: "confirmed", label: "Подтверждения", icon: <CalendarCheck size={11} /> },
-					{ id: "call", label: "Звонки", icon: <Phone size={11} /> },
-					{ id: "appointment", label: "Записи", icon: <Calendar size={11} /> },
-					{ id: "financial", label: "Финансы", icon: <CreditCard size={11} /> },
-				].map((cat) => (
+				{(
+					[
+						{ id: "all", label: "Все", icon: <Filter size={11} /> },
+						{ id: "critical", label: "Критические", icon: <AlertTriangle size={11} /> },
+						{ id: "confirmed", label: "Подтверждения", icon: <CalendarCheck size={11} /> },
+						{ id: "call", label: "Звонки", icon: <Phone size={11} /> },
+						{ id: "appointment", label: "Записи", icon: <Calendar size={11} /> },
+						{ id: "financial", label: "Финансы", icon: <CreditCard size={11} /> },
+					] as const
+				).map((cat) => (
 					<button
 						key={cat.id}
 						type="button"
-						onClick={() => setActiveCategory(cat.id as NotificationCategory)}
+						onClick={() => setActiveCategory(cat.id)}
 						className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 flex-shrink-0 cursor-pointer ${
 							activeCategory === cat.id
-								? "bg-[var(--teal,#0d9488)] text-white shadow-xs"
+								? "bg-[var(--primary)] text-white shadow-xs"
 								: "bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f1f5f9)] border border-[var(--line,#e2e8f0)]"
 						}`}
 					>
@@ -453,7 +458,7 @@ export function PatientNotificationCenter({
 									<button
 										type="button"
 										onClick={() => handleNotificationAction(item)}
-										className="h-8 px-2.5 rounded-lg bg-[var(--teal,#0d9488)] hover:opacity-90 active:scale-95 text-white inline-flex items-center gap-1 text-xs font-semibold transition-all shadow-xs cursor-pointer"
+										className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-1 text-xs font-semibold transition-all border border-[var(--line)] hover:border-[var(--primary)] shadow-xs cursor-pointer"
 										title="Набрать номер"
 										aria-label="Набрать номер"
 									>
@@ -466,7 +471,7 @@ export function PatientNotificationCenter({
 									<button
 										type="button"
 										onClick={() => handleNotificationAction(item)}
-										className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white inline-flex items-center gap-1 text-xs font-semibold transition-all shadow-xs cursor-pointer"
+										className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-1 text-xs font-semibold transition-all border border-[var(--line)] hover:border-[var(--primary)] shadow-xs cursor-pointer"
 										title="Открыть диалог WhatsApp"
 										aria-label="Открыть диалог WhatsApp"
 									>

@@ -1,5 +1,6 @@
 import { ArrowLeftRight, MinusCircle, PlusCircle } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { CashFlowMode } from "./types";
 
 interface CashFlowModalFooterProps {
@@ -19,35 +20,32 @@ export const CashFlowModalFooter: React.FC<CashFlowModalFooterProps> = ({
 	const isTransfer = cashFlowMode === "transfer";
 	return (
 		<div className="flex items-center justify-end gap-3 min-h-16 py-3 px-4 sm:px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 shrink-0">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={onClose}
 				data-testid="btn-cancel-cash-operation"
-				className="h-11 sm:h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all cursor-pointer shrink-0"
 			>
 				Отмена
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant={cashFlowMode === "cash_out" ? "destructive" : "primary"}
 				onClick={() => {
 					if (!isProcessing) onSubmit();
 				}}
-				aria-busy={isProcessing}
+				loading={isProcessing}
 				data-testid="btn-confirm-cash-operation"
-				className={`h-11 sm:h-9 px-4 rounded-lg text-sm font-medium text-white shadow-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 flex-1 sm:flex-initial whitespace-nowrap ${
-					cashFlowMode === "cash_out"
-						? "bg-[var(--danger)] hover:opacity-90"
-						: "bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
-				}`}
+				className="flex-1 sm:flex-initial"
+				leftIcon={
+					isTransfer
+						? <ArrowLeftRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+						: isCashIn
+							? <PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+							: <MinusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+				}
 			>
-				{isTransfer ? (
-					<ArrowLeftRight size={16} className="shrink-0" />
-				) : isCashIn ? (
-					<PlusCircle size={16} className="shrink-0" />
-				) : (
-					<MinusCircle size={16} className="shrink-0" />
-				)}
 				<span>
 					{isTransfer
 						? "Перевести между кассами"
@@ -55,7 +53,7 @@ export const CashFlowModalFooter: React.FC<CashFlowModalFooterProps> = ({
 							? "Провести внесение"
 							: "Провести изъятие"}
 				</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

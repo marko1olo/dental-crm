@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { ChairOperationalStatus } from "./shiftControlBarTypes";
 
 export interface ChairStatusQuickToggleProps {
@@ -71,36 +72,23 @@ export const ChairStatusQuickToggle: React.FC<ChairStatusQuickToggleProps> = Rea
 					const Icon = item.icon;
 
 					return (
-						<button
+						<DenteButton
 							key={item.id}
 							type="button"
+							variant={isSelected ? "secondary" : "ghost"}
+							size="sm"
 							role="radio"
 							aria-checked={isSelected}
 							onClick={() => onChangeStatus?.(item.id)}
 							title={`Статус кресла: ${item.label}`}
 							data-testid={`chair-status-btn-${item.id}`}
 							style={{
-								minHeight: "28px",
-								minWidth: "32px",
-								padding: "0 8px",
-								borderRadius: "6px",
-								fontSize: "11px",
-								fontWeight: isSelected ? 700 : 500,
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-								gap: "4px",
-								border: isSelected ? "1px solid var(--line)" : "1px solid transparent",
-								background: isSelected ? "var(--paper)" : "transparent",
-								color: isSelected ? item.activeColor : "var(--muted)",
-								cursor: "pointer",
-								whiteSpace: "nowrap",
-								transition: "all 0.15s ease",
+								color: isSelected ? item.activeColor : undefined,
 							}}
 						>
 							<Icon size={12} style={{ flexShrink: 0, color: isSelected ? item.activeColor : "inherit" }} />
 							<span>{item.label}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

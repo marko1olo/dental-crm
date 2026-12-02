@@ -47,7 +47,7 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
     expect(html).not.toMatch(/disabled=""|disabled(?!=false)/);
   });
 
-  it("2. Touch ergonomics: action buttons enforce pointer-coarse:min-h-[44px] per Apple HIG", () => {
+  it("2. Touch ergonomics: action buttons enforce mobile-scoped max-md:min-h-[44px] without desktop coarse bloat (Mandate 8am)", () => {
     const html = renderToStaticMarkup(
       <PendingOnlineBookingCard
         booking={mockBooking}
@@ -58,7 +58,8 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
       />
     );
 
-    expect(html).toContain("pointer-coarse:min-h-[44px]");
+    expect(html).toContain("max-md:min-h-[44px]");
+    expect(html).not.toContain("pointer-coarse:min-h-[44px]");
     expect(html).toContain("Подтвердить и занять слот");
     expect(html).toContain("Детали записи");
   });
@@ -79,13 +80,33 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
     expect(htmlBusy).not.toContain("disabled");
   });
 
-  it("4. Mandate 8b Anti-monolith verification: all modules export valid React components and helpers", async () => {
-    const modalMod = await import("../PendingOnlineBookingsModal.js");
-    const cardMod = await import("../PendingOnlineBookingCard.js");
-    const emptyMod = await import("../PendingOnlineBookingsEmptyState.js");
+  it("4. Mandate 8b Anti-monolith verification: decomposed modules render concrete modal, card, and empty-state markup", async () => {
+    const { PendingOnlineBookingsModal } = await import("../PendingOnlineBookingsModal.js");
+    const { PendingOnlineBookingCard } = await import("../PendingOnlineBookingCard.js");
+    const { PendingOnlineBookingsEmptyState } = await import("../PendingOnlineBookingsEmptyState.js");
 
-    expect(typeof modalMod.PendingOnlineBookingsModal).toBe("function");
-    expect(typeof cardMod.PendingOnlineBookingCard).toBe("function");
-    expect(typeof emptyMod.PendingOnlineBookingsEmptyState).toBe("function");
+    const cardHtml = renderToStaticMarkup(
+      <PendingOnlineBookingCard
+        booking={mockBooking}
+        dashboard={defaultProps.dashboard}
+        isConfirming={false}
+        onConfirm={vi.fn()}
+      />
+    );
+    const emptyHtml = renderToStaticMarkup(<PendingOnlineBookingsEmptyState />);
+    const closedModalHtml = renderToStaticMarkup(
+      <PendingOnlineBookingsModal
+        isOpen={false}
+        onClose={vi.fn()}
+        pendingBookings={[]}
+        dashboard={defaultProps.dashboard}
+        confirmingId={null}
+        onConfirmBooking={vi.fn()}
+      />
+    );
+
+    expect(cardHtml).toContain(`pending-online-booking-card-${mockBooking.id}`);
+    expect(emptyHtml).toContain("Все онлайн-заявки подтверждены");
+    expect(closedModalHtml).toBe("");
   });
 });

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import {
 	BANK_INSTALLMENT_PROVIDERS,
 	type BankInstallmentProviderConfig,
@@ -26,7 +27,7 @@ export const BankInstallmentProviderSelector: React.FC<
 		<div className="space-y-4">
 			{/* Banking Partner Selector Tabs */}
 			<div className="space-y-2">
-				<span className="font-bold text-[var(--ink,#0f172a)] block">
+				<span className="font-bold text-[var(--ink)] block">
 					Выберите банк-партнер:
 				</span>
 				<div className="flex flex-wrap items-center gap-2">
@@ -38,19 +39,22 @@ export const BankInstallmentProviderSelector: React.FC<
 						const p = BANK_INSTALLMENT_PROVIDERS[pId];
 						const isActive = selectedProvider === pId;
 						return (
-							<button
+							<DenteButton
 								key={pId}
-								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onProviderChange(pId)}
-								className={`bank-provider-tab ${isActive ? "active" : ""}`}
+								className={`bank-provider-tab ${isActive ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : ""}`}
 								data-testid={`provider-tab-${pId}`}
+								leftIcon={
+									<span
+										className="w-2.5 h-2.5 rounded-full shrink-0"
+										style={{ backgroundColor: p.logoColor }}
+									/>
+								}
 							>
-								<div
-									className="w-2.5 h-2.5 rounded-full"
-									style={{ backgroundColor: p.logoColor }}
-								/>
-								<span>{p.name}</span>
-							</button>
+								{p.name}
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -59,20 +63,21 @@ export const BankInstallmentProviderSelector: React.FC<
 			{/* Term Selector */}
 			{activeProviderConfig.availableTermsMonths.length > 1 && (
 				<div className="space-y-2">
-					<span className="font-bold text-[var(--ink,#0f172a)] block">
+					<span className="font-bold text-[var(--ink)] block">
 						Срок рассрочки:
 					</span>
 					<div className="flex flex-wrap items-center gap-2">
 						{activeProviderConfig.availableTermsMonths.map((m) => (
-							<button
+							<DenteButton
 								key={m}
-								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onSelectTerm(m)}
-								className={`bank-term-chip ${selectedTerm === m ? "active" : ""}`}
+								className={`bank-term-chip ${selectedTerm === m ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : ""}`}
 								data-testid={`term-chip-${m}`}
 							>
 								{m} {m === 3 ? "месяца" : "месяцев"}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

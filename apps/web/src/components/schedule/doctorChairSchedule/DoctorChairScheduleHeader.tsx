@@ -65,16 +65,16 @@ export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps>
 			{/* Solo Doctor Fast Anchor Card (Mandate 8n) */}
 			{isSoloDoctor && soloDoctor && (
 				<div
-					className="p-3 rounded-2xl bg-[var(--teal-soft,#f0fdfa)] border border-[var(--teal,#0d9488)]/40 flex items-center justify-between gap-3"
+					className="p-3 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/40 flex items-center justify-between gap-3"
 					data-testid="solo-doctor-quick-anchor-card"
 				>
 					<div className="flex items-center gap-2">
-						<Zap className="w-5 h-5 text-[var(--teal,#0d9488)] shrink-0" />
+						<Zap className="w-5 h-5 text-[var(--primary)] shrink-0" />
 						<div>
-							<span className="text-xs font-bold text-[var(--ink,#0f172a)] block">
+							<span className="text-xs font-bold text-[var(--ink)] block">
 								Соло-врач:
 							</span>
-							<span className="text-[11px] text-[var(--muted,#64748b)]">
+							<span className="text-[11px] text-[var(--ink-muted)]">
 								Закрепить {formatDoctorShortName(soloDoctor.fullName || soloDoctor.name || "Врача")} на весь день
 							</span>
 						</div>
@@ -82,7 +82,7 @@ export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps>
 					<button
 						type="button"
 						onClick={onSoloDoctorQuickAnchor}
-						className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+						className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
 						data-testid="btn-solo-doctor-quick-anchor"
 						style={{ minHeight: "44px" }}
 					>

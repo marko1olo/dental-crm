@@ -46,7 +46,7 @@ export function AppointmentHoverHudStatusActions({
             }
             showToast(`Приём начат: ${appointmentPatientName} в кресле`, "success");
           }}
-          className="primary-button min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[var(--teal,var(--brand-primary))] text-[var(--on-teal,#ffffff)] hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+          className="primary-button min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
           title="Начать приём: перевести в статус «В кресле» и открыть медицинскую карту"
         >
           <Stethoscope size={14} className="shrink-0" />

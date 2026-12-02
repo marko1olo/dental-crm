@@ -25,6 +25,7 @@ import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
 import { getClinicAuthHeaders } from "../network/lanQrModal/lanConnectionHelpers";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { DenteButton } from "../ui/DenteButton";
 
 interface LiveMeshPeer {
 	readonly nodeId: string;
@@ -135,14 +136,14 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 					</div>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={handleOpenWizard}
-					className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+					leftIcon={<QrCode className="w-4 h-4" />}
 				>
-					<QrCode className="w-4 h-4 shrink-0" />
-					<span>Мастер подключения</span>
-				</button>
+					Мастер подключения
+				</DenteButton>
 			</div>
 
 			{/* Live Mesh Topology */}
@@ -154,14 +155,14 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 							Подключенные устройства клиники ({peers.length})
 						</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => void fetchLiveMesh()}
-						className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-1.5 cursor-pointer"
+						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />}
 					>
-						<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-						<span>Обновить</span>
-					</button>
+						Обновить
+					</DenteButton>
 				</div>
 
 				<div className="p-3.5">
@@ -256,14 +257,14 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						Короткое интерактивное знакомство с приёмом у кресла и автономным режимом.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 text-[var(--primary)]" />
-					<span>Запустить обзор</span>
-				</button>
+					Запустить обзор
+				</DenteButton>
 			</div>
 		</div>
 	);

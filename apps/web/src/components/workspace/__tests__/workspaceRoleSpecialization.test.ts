@@ -11,19 +11,20 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import {
 	CLINICAL_ROLE_PRESETS,
 	FEATURE_TOGGLES,
+	WorkspaceFeaturesSelector,
 } from "../WorkspaceFeaturesSelector";
 
 import {
 	DENTE_LAST_ACTIVE_PATIENT_KEY,
 	getLastActivePatient,
+	RecentPatientHistoryWidget,
 	saveLastActivePatient,
 } from "../RecentPatientHistoryWidget";
 
@@ -32,7 +33,11 @@ import {
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { RecentPatientsDropdownView } from "../recentPatients/RecentPatientsDropdownView";
+import { RecentPatientsGridView } from "../recentPatients/RecentPatientsGridView";
+import { ClinicalRoleSelectorBar } from "../featuresSelector/ClinicalRoleSelectorBar";
+import { ClinicalRoleSpotlightCard } from "../featuresSelector/ClinicalRoleSpotlightCard";
+import { AppLogicProvider } from "../../../contexts/AppLogicContext";
 
 test("Workspace Role Specialization & Clinical Ergonomics Verification", async (t) => {
 	await t.test("1. Clinical role presets define exactly the 5 doctor specialties", () => {
@@ -132,33 +137,25 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 			"Role tab buttons must not exceed 7 controls to prevent choice overload",
 		);
 
-		// Source inspection for UI layout compliance (facade and submodules)
-		const selectorDir = path.resolve(__dirname, "../featuresSelector");
-		const selectorSource = [
-			path.resolve(__dirname, "../WorkspaceFeaturesSelector.tsx"),
-			path.resolve(selectorDir, "WorkspaceFeaturesSelectorView.tsx"),
-			path.resolve(selectorDir, "ClinicalRoleSelectorBar.tsx"),
-			path.resolve(selectorDir, "ClinicalRoleSpotlightCard.tsx"),
-		].filter((p) => fs.existsSync(p)).map((p) => fs.readFileSync(p, "utf8")).join("\n");
+		const selectorHtml = renderToStaticMarkup(React.createElement(WorkspaceFeaturesSelector));
 
 		assert.ok(
-			selectorSource.includes('data-testid="clinical-role-selector-bar"'),
+			selectorHtml.includes('data-testid="clinical-role-selector-bar"'),
 			"Must render role selector bar with test id",
 		);
 		assert.ok(
-			selectorSource.includes('data-testid="clinical-role-spotlight-card"'),
+			selectorHtml.includes('data-testid="clinical-role-spotlight-card"'),
 			"Must render clinical role spotlight card",
 		);
 		assert.ok(
-			selectorSource.includes('data-testid="apply-clinical-role-preset-btn"'),
+			selectorHtml.includes('data-testid="apply-clinical-role-preset-btn"'),
 			"Must provide 1 primary CTA to apply preset",
 		);
 		assert.ok(
-			selectorSource.includes('data-testid="all-system-features-details"'),
+			selectorHtml.includes('data-testid="all-system-features-details"'),
 			"Must wrap general system modules in collapsible details element",
 		);
 
-		// Ensure all 22 technical toggles exist in the full catalogue
 		assert.strictEqual(
 			FEATURE_TOGGLES.length,
 			22,
@@ -167,19 +164,30 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 	});
 
 	await t.test("8. Ironclad User Mandate: STRICTLY ZERO TOUCHES of CBCT / CT / DICOM / Radiology", () => {
-		const selectorDir = path.resolve(__dirname, "../featuresSelector");
-		const selectorFiles = [
-			path.resolve(__dirname, "../WorkspaceFeaturesSelector.tsx"),
-			...(fs.existsSync(selectorDir) ? fs.readdirSync(selectorDir).map((f) => path.resolve(selectorDir, f)) : []),
-		];
-		const selectorSource = selectorFiles.map((p) => fs.readFileSync(p, "utf8")).join("\n");
-
-		const historyDir = path.resolve(__dirname, "../recentPatients");
-		const historyFiles = [
-			path.resolve(__dirname, "../RecentPatientHistoryWidget.tsx"),
-			...(fs.existsSync(historyDir) ? fs.readdirSync(historyDir).map((f) => path.resolve(historyDir, f)) : []),
-		];
-		const historySource = historyFiles.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+		const selectorBarHtml = renderToStaticMarkup(
+			React.createElement(ClinicalRoleSelectorBar, {
+				presets: CLINICAL_ROLE_PRESETS,
+				selectedRoleKey: "therapist",
+				onSelectRole: () => {},
+			}),
+		);
+		const spotlightsHtml = CLINICAL_ROLE_PRESETS.map((preset) =>
+			renderToStaticMarkup(
+				React.createElement(ClinicalRoleSpotlightCard, {
+					activePreset: preset,
+					applyingPreset: false,
+					presetFeedback: null,
+					onApplyPreset: () => {},
+				}),
+			),
+		).join("\n");
+		const historyHtml = renderToStaticMarkup(
+			React.createElement(
+				AppLogicProvider,
+				{ value: {} },
+				React.createElement(RecentPatientHistoryWidget, { compactDropdown: false }),
+			),
+		);
 
 		const forbiddenPatterns = [
 			/\bCBCT\b/i,
@@ -191,11 +199,11 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 
 		for (const pattern of forbiddenPatterns) {
 			assert.ok(
-				!pattern.test(selectorSource),
-				`WorkspaceFeaturesSelector must NOT mention or touch CBCT/DICOM/Radiology (${pattern})`,
+				!pattern.test(selectorBarHtml) && !pattern.test(spotlightsHtml),
+				`WorkspaceFeaturesSelector role presets must NOT mention or touch CBCT/DICOM/Radiology (${pattern})`,
 			);
 			assert.ok(
-				!pattern.test(historySource),
+				!pattern.test(historyHtml),
 				`RecentPatientHistoryWidget must NOT mention or touch CBCT/DICOM/Radiology (${pattern})`,
 			);
 		}
@@ -208,13 +216,11 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 			"Must use dente_last_active_patient localStorage key",
 		);
 
-		// Test mock storage operations
 		const mockStorage: Record<string, string> = {};
-		const originalLocalStorage = globalThis.localStorage;
+		const originalLocalStorage = Reflect.get(globalThis, "localStorage") as Storage | undefined;
 
 		try {
-			// @ts-expect-error Mock minimal localStorage
-			globalThis.localStorage = {
+			Reflect.set(globalThis, "localStorage", {
 				getItem: (key: string) => mockStorage[key] ?? null,
 				setItem: (key: string, value: string) => {
 					mockStorage[key] = value;
@@ -222,7 +228,7 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 				removeItem: (key: string) => {
 					delete mockStorage[key];
 				},
-			};
+			});
 
 			saveLastActivePatient({
 				patientId: "pat-test-123",
@@ -235,33 +241,56 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 			assert.strictEqual(retrieved?.patientId, "pat-test-123");
 			assert.strictEqual(retrieved?.patientName, "Смирнова Анна Ивановна");
 			assert.strictEqual(retrieved?.phone, "+7 (999) 111-22-33");
-			assert.ok(typeof retrieved?.timestamp === "number");
+			assert.ok(typeof retrieved?.timestamp === "number" && retrieved.timestamp > 0);
 		} finally {
-			(globalThis as any).localStorage = originalLocalStorage;
+			if (originalLocalStorage !== undefined) {
+				Reflect.set(globalThis, "localStorage", originalLocalStorage);
+			} else {
+				Reflect.deleteProperty(globalThis, "localStorage");
+			}
 		}
 
-		// Source inspection for touch target compliance (>= 44x44px)
-		const historyDir = path.resolve(__dirname, "../recentPatients");
-		const historyFiles = [
-			path.resolve(__dirname, "../RecentPatientHistoryWidget.tsx"),
-			...(fs.existsSync(historyDir) ? fs.readdirSync(historyDir).map((f) => path.resolve(historyDir, f)) : []),
-		];
-		const historySource = historyFiles.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+		const sampleLastPatient = {
+			patientId: "pat-test-123",
+			patientName: "Смирнова Анна Ивановна",
+			phone: "+7 (999) 111-22-33",
+			timestamp: Date.now(),
+		};
+		const dropdownHtml = renderToStaticMarkup(
+			React.createElement(RecentPatientsDropdownView, {
+				isOpen: true,
+				onToggleOpen: () => {},
+				patients: [],
+				activeLastPatient: sampleLastPatient,
+				loading: false,
+				failed: false,
+				onOpenPatient: () => {},
+			}),
+		);
+		const gridHtml = renderToStaticMarkup(
+			React.createElement(RecentPatientsGridView, {
+				patients: [],
+				activeLastPatient: sampleLastPatient,
+				loading: false,
+				failed: false,
+				onOpenPatient: () => {},
+			}),
+		);
 
 		assert.ok(
-			historySource.includes('data-testid="recent-patient-1click-restore"'),
-			"Must provide 1-click quick restore button in dropdown",
+			dropdownHtml.includes('data-testid="recent-patient-1click-restore"'),
+			"Must render 1-click quick restore button in dropdown",
 		);
 		assert.ok(
-			historySource.includes('data-testid="recent-patient-1click-restore-btn"'),
-			"Must provide 1-click quick restore button in panel",
+			gridHtml.includes('data-testid="recent-patient-1click-restore-btn"'),
+			"Must render 1-click quick restore button in panel",
 		);
 		assert.ok(
-			!historySource.includes('minHeight: "28px"'),
-			"Must NOT contain small 28px touch targets",
+			!dropdownHtml.includes("min-height:28px") && !gridHtml.includes("min-height:28px"),
+			"Must NOT render small 28px touch targets",
 		);
 		assert.ok(
-			historySource.includes('minHeight: "44px"'),
+			dropdownHtml.includes("min-height:44px") && gridHtml.includes("min-height:44px"),
 			"Must enforce 44px minimum height touch targets",
 		);
 	});

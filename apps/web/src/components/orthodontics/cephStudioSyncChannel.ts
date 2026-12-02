@@ -19,11 +19,10 @@ const CEPH_CHANNEL_NAME = "dente_ceph_sync";
 
 export function cacheActiveCephStudy(study: { patientId?: string } | unknown, explicitPatientId?: string): void {
 	if (typeof window === "undefined") return;
+	const studyPatientId =
+		typeof study === "object" && study !== null ? Reflect.get(study, "patientId") : undefined;
 	const resolvedPatientId =
-		explicitPatientId ??
-		(study && typeof study === "object" && "patientId" in study && typeof (study as { patientId?: string }).patientId === "string"
-			? (study as { patientId: string }).patientId
-			: undefined);
+		explicitPatientId ?? (typeof studyPatientId === "string" ? studyPatientId : undefined);
 
 	try {
 		const key = getCephSessionStorageKey(resolvedPatientId);
@@ -44,7 +43,10 @@ export function getActiveCephStudy<T = unknown>(patientId?: string): T | null {
 		const key = getCephSessionStorageKey(patientId);
 		const raw = window.sessionStorage.getItem(key);
 		return raw ? (JSON.parse(raw) as T) : null;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("cephStudioSyncChannel", "Failed to read cached ceph study", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return null;
 	}
 }
@@ -58,8 +60,10 @@ export function clearActiveCephStudy(patientId?: string): void {
 			type: "CEPH_STUDY_CLEARED",
 			patientId,
 		});
-	} catch {
-		// ignore
+	} catch (err: unknown) {
+		clientLogger.warn("cephStudioSyncChannel", "Failed to clear cached ceph study", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 	}
 }
 
@@ -69,8 +73,10 @@ export function broadcastCephSyncMessage(msg: CephSyncMessage): void {
 		const bc = new BroadcastChannel(CEPH_CHANNEL_NAME);
 		bc.postMessage(msg);
 		bc.close();
-	} catch {
-		// Офлайн
+	} catch (err: unknown) {
+		clientLogger.debug("cephStudioSyncChannel", "BroadcastChannel postMessage skipped", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 	}
 }
 
@@ -86,7 +92,10 @@ export function subscribeToCephSyncMessages(handler: (msg: CephSyncMessage) => v
 		return () => {
 			bc.close();
 		};
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("cephStudioSyncChannel", "BroadcastChannel subscribe failed", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return () => {};
 	}
 }

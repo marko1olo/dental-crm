@@ -8,6 +8,7 @@
 import React from "react";
 import type { PerioChartSummary } from "@dental/shared";
 import { Activity, Check, Info, Printer, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface PerioStudioHeaderProps {
 	readonly psrFormula: string;
@@ -64,51 +65,59 @@ export const PerioStudioHeader: React.FC<PerioStudioHeaderProps> = React.memo(({
 						{summary.deepPocketsCount}
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onPrintProtocol}
 					data-testid="perio-print-protocol-btn"
-					className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 sm:h-9 px-2.5 rounded-xl bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)] text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+					className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 sm:h-9 px-2.5 rounded-xl text-xs font-semibold hover:border-[var(--primary)]"
 					title="Печать карты"
 				>
-					<Printer className="w-4 h-4 shrink-0" />
 					<span className="hidden sm:inline">Печать</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onToggleIndices}
 					data-testid="perio-calc-indices-btn"
-					className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 sm:h-9 px-2.5 rounded-xl bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)] text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+					leftIcon={<Info className="w-4 h-4 shrink-0" />}
+					className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 sm:h-9 px-2.5 rounded-xl text-xs font-semibold hover:border-[var(--primary)]"
 					title="Индексы"
 				>
-					<Info className="w-4 h-4 shrink-0" />
 					<span className="hidden sm:inline">Индексы</span>
-				</button>
+				</DenteButton>
 				<div className="hidden sm:inline-flex shrink-0 perio-desktop-primary-cta">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={onSave}
 						aria-busy={syncStatus === "saving"}
 						data-testid="perio-save-draft-btn"
 						title="Сохранить пародонтограмму"
-						className="min-h-[36px] h-9 px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs cursor-pointer transition-all perio-primary-cta-btn"
+						leftIcon={<Check className="w-4 h-4 shrink-0" />}
+						className="min-h-[36px] h-9 px-3 rounded-xl text-xs font-bold shadow-xs perio-primary-cta-btn"
 					>
-						<Check className="w-4 h-4 shrink-0" />
 						{syncStatus === "saving" ? "Сохранение..." : "Сохранить пародонтограмму"}
 						<span className="sr-only">Сохранить периодонтограмму</span>
-					</button>
+					</DenteButton>
 				</div>
 				{onClose && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onClose}
 						data-testid="perio-modal-close-btn"
-						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 rounded-xl bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] border border-[var(--line)] flex items-center justify-center shrink-0 cursor-pointer transition-colors ml-auto sm:ml-0 perio-close-btn"
+						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)] ml-auto sm:ml-0 perio-close-btn"
 						aria-label={isModal ? "Закрыть" : "Свернуть перио-карту"}
 						title={isModal ? "Закрыть" : "Свернуть перио-карту"}
 					>
 						<X className="w-4 h-4" />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

@@ -1,9 +1,11 @@
 import React from "react";
+import { Shield } from "lucide-react";
 import type {
 	DmsBillableItem,
 	DmsSplitLineResult,
 	PatientPaymentMethod,
 } from "@dental/shared";
+import { DenteButton, DenteEmptyState, DenteInput, DenteSegmented, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 
 export interface DmsSplitBillingTabProps {
 	readonly availableInsurers: ReadonlyArray<{ id: string; shortNameRu: string }>;
@@ -33,7 +35,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 	letterRemainingLimitRub,
 	franchisePercent,
 	onSelectFranchisePercent,
-	effectiveBillItems,
+	effectiveBillItems: _effectiveBillItems,
 	lineItems,
 	totalDmsCoveredRub,
 	totalPatientCoPayRub,
@@ -46,207 +48,179 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 	selectedInsurerTitle,
 	formatDisplayRub,
 }) => {
+	const columns: readonly DenteVirtualColumn<DmsSplitLineResult>[] = [
+		{
+			key: "service",
+			header: "Услуга",
+			render: (item) => (
+				<div>
+					<div className="font-semibold text-[var(--ink)]">{item.serviceName}</div>
+					<div className="text-xs text-[var(--ink-muted)]">{item.splitReason}</div>
+				</div>
+			),
+		},
+		{
+			key: "tooth",
+			header: "Зуб",
+			widthClass: "w-[64px]",
+			render: (item) => <span className="text-[var(--ink-muted)]">{item.toothNumber || "—"}</span>,
+		},
+		{
+			key: "qty",
+			header: "Кол-во",
+			widthClass: "w-[72px]",
+			render: (item) => <span className="font-mono tabular-nums">{item.quantity}</span>,
+		},
+		{
+			key: "total",
+			header: "Всего",
+			align: "right",
+			widthClass: "w-[110px]",
+			render: (item) => <span className="font-mono tabular-nums font-semibold">{formatDisplayRub(item.totalPriceRub)}</span>,
+		},
+		{
+			key: "dms",
+			header: "Страховая",
+			align: "right",
+			widthClass: "w-[120px]",
+			render: (item) => <span className="font-mono tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(item.dmsCoveredRub)}</span>,
+		},
+		{
+			key: "patient",
+			header: "Пациент",
+			align: "right",
+			widthClass: "w-[120px]",
+			render: (item) => <span className="font-mono tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(item.patientCoPayRub)}</span>,
+		},
+	];
+
 	return (
-		<>
+		<div className="space-y-4">
 			{/* Top Insurers Bar */}
-			<div className="dms-chips-bar">
-				<span className="dms-chips-label">Страховые компании:</span>
-				{availableInsurers.map((ins) => (
-					<button
-						key={ins.id}
-						type="button"
-						onClick={() => onSelectInsurerId(ins.id)}
-						className={`dms-chip-btn ${selectedInsurerId === ins.id ? "dms-chip-btn-active" : ""}`}
-					>
-						{ins.shortNameRu}
-					</button>
-				))}
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="text-xs font-semibold text-[var(--ink-muted)]">Страховые компании:</span>
+				{availableInsurers.map((ins) => {
+					const active = selectedInsurerId === ins.id;
+					return (
+						<DenteButton
+							key={ins.id}
+							variant={active ? "secondary" : "ghost"}
+							size="sm"
+							onClick={() => onSelectInsurerId(ins.id)}
+							className={active ? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs text-[var(--ink)]" : ""}
+						>
+							{ins.shortNameRu}
+						</DenteButton>
+					);
+				})}
 			</div>
 
 			{/* Franchise and Letter Limit bar */}
-			<div className="dms-limit-franchise-bar">
+			<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5">
 				<div>
-					<div className="dms-limit-title">Остаток гарантийного письма</div>
-					<div className="dms-limit-value">
-						{letterRemainingLimitRub !== null
-							? formatDisplayRub(letterRemainingLimitRub)
-							: "Не ограничен"}
+					<div className="text-xs font-medium text-[var(--ink-muted)]">Остаток гарантийного письма</div>
+					<div className="text-lg font-bold font-mono tabular-nums text-[var(--ink)] mt-0.5">
+						{letterRemainingLimitRub !== null ? formatDisplayRub(letterRemainingLimitRub) : "Не ограничен"}
 					</div>
 				</div>
-				<div className="dms-franchise-controls">
-					<span className="dms-franchise-label">Франшиза полиса:</span>
-					{[0, 10, 20, 30, 50].map((pct) => (
-						<button
-							key={pct}
-							type="button"
-							onClick={() => onSelectFranchisePercent(pct)}
-							className={`dms-franchise-btn ${franchisePercent === pct ? "dms-franchise-btn-active" : ""}`}
-						>
-							{pct}%
-						</button>
-					))}
+				<div className="flex flex-wrap items-center gap-1.5">
+					<span className="text-xs font-medium text-[var(--ink-muted)] mr-1">Франшиза полиса:</span>
+					{[0, 10, 20, 30, 50].map((pct) => {
+						const active = franchisePercent === pct;
+						return (
+							<DenteButton
+								key={pct}
+								variant={active ? "secondary" : "ghost"}
+								size="sm"
+								onClick={() => onSelectFranchisePercent(pct)}
+								className={active ? "border-[var(--primary)] bg-[var(--paper)] shadow-xs text-[var(--ink)]" : ""}
+							>
+								{pct}%
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 
 			{lineItems.length === 0 ? (
-				<div
-					data-testid="dms-empty-bill-items"
-					style={{
-						padding: "24px 16px",
-						borderRadius: "14px",
-						border: "1px solid var(--line, #e2e8f0)",
-						background: "var(--paper-soft, #f8fafc)",
-						color: "var(--muted, #64748b)",
-						fontSize: "13px",
-						textAlign: "center",
-					}}
-				>
-					Нет услуг в счёте текущего визита для распределения ДМС
+				<div data-testid="dms-empty-bill-items">
+					<DenteEmptyState
+						icon={<Shield className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
+						title="Нет услуг в счёте текущего визита для распределения ДМС"
+					/>
 				</div>
 			) : (
-				<>
-					{/* Desktop Bill Items Breakdown Table */}
-					<div className="dms-table-container">
-						<table className="dms-table">
-							<thead>
-								<tr>
-									<th>Услуга</th>
-									<th style={{ width: "60px" }}>Зуб</th>
-									<th style={{ width: "70px" }}>Кол-во</th>
-									<th style={{ textAlign: "right", width: "100px" }}>Всего</th>
-									<th
-										style={{
-											textAlign: "right",
-											width: "110px",
-											color: "var(--dms-teal)",
-										}}
-									>
-										Страховая
-									</th>
-									<th
-										style={{
-											textAlign: "right",
-											width: "110px",
-											color: "var(--dms-amber-ink)",
-										}}
-									>
-										Пациент
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-								{lineItems.map((item) => (
-									<tr key={item.serviceId}>
-										<td>
-											<div style={{ fontWeight: 600, color: "var(--ink)" }}>
-												{item.serviceName}
-											</div>
-											<div style={{ fontSize: "11px", color: "var(--muted)" }}>
-												{item.splitReason}
-											</div>
-										</td>
-										<td style={{ color: "var(--muted)" }}>
-											{item.toothNumber || "—"}
-										</td>
-										<td>{item.quantity}</td>
-										<td style={{ textAlign: "right", fontWeight: 600 }}>
-											{formatDisplayRub(item.totalPriceRub)}
-										</td>
-										<td className="dms-col-dms">
-											{formatDisplayRub(item.dmsCoveredRub)}
-										</td>
-										<td className="dms-col-patient">
-											{formatDisplayRub(item.patientCoPayRub)}
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-
-					{/* Mobile Grouped List Cards (Apple HIG <= 768px) */}
-					<div className="dms-mobile-cards">
-						{lineItems.map((item) => (
-							<div key={item.serviceId} className="dms-mobile-card">
-								<div style={{ fontWeight: 600, fontSize: "14px", color: "var(--ink)" }}>
-									{item.serviceName}
-								</div>
-								<div style={{ fontSize: "12px", color: "var(--muted)" }}>
-									{item.toothNumber ? `Зуб ${item.toothNumber} • ` : ""}
-									Кол-во: {item.quantity} • {item.splitReason}
-								</div>
-								<div className="dms-mobile-card-row">
-									<span style={{ color: "var(--dms-teal)", fontWeight: 700 }}>
-										ДМС: {formatDisplayRub(item.dmsCoveredRub)}
-									</span>
-									<span style={{ color: "var(--dms-amber-ink)", fontWeight: 700 }}>
-										Пациент: {formatDisplayRub(item.patientCoPayRub)}
-									</span>
-								</div>
+				<DenteVirtualTable<DmsSplitLineResult>
+					rows={[...lineItems]}
+					columns={columns}
+					getRowKey={(item) => item.serviceId}
+					rowHeightPx={56}
+					containerHeightPx={320}
+					renderMobileCard={(item) => (
+						<div className="space-y-1.5">
+							<div className="font-semibold text-sm text-[var(--ink)]">{item.serviceName}</div>
+							<div className="text-xs text-[var(--ink-muted)]">
+								{item.toothNumber ? `Зуб ${item.toothNumber} • ` : ""}
+								Кол-во: {item.quantity} • {item.splitReason}
 							</div>
-						))}
-					</div>
-				</>
+							<div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums font-semibold pt-1">
+								<span className="text-[var(--primary)]">ДМС: {formatDisplayRub(item.dmsCoveredRub)}</span>
+								<span className="text-[var(--warn-fg)]">Пациент: {formatDisplayRub(item.patientCoPayRub)}</span>
+							</div>
+						</div>
+					)}
+				/>
 			)}
 
-			{/* Summary Totals & Payment Method (Sentence Case) */}
-			<div className="dms-summary-grid">
-				<div className="dms-summary-card dms-summary-card-dms">
-					<div className="dms-summary-title-dms">Покрывается страховкой</div>
-					<div className="dms-summary-amount-dms">
+			{/* Summary Totals & Payment Method */}
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+				<div className="rounded-xl border border-[var(--primary)]/25 bg-[var(--success-soft)] p-3.5">
+					<div className="text-xs font-semibold text-[var(--primary)]">Покрывается страховкой</div>
+					<div className="text-2xl font-bold font-mono tabular-nums text-[var(--primary)] mt-1">
 						{formatDisplayRub(totalDmsCoveredRub)}
 					</div>
-					<div
-						style={{
-							fontSize: "11px",
-							color: "var(--muted, #64748b)",
-							marginTop: "4px",
-						}}
-					>
+					<div className="text-xs text-[var(--ink-muted)] mt-1">
 						Безналичное перечисление от {selectedInsurerTitle}
 					</div>
 				</div>
 
-				<div className="dms-summary-card dms-summary-card-patient">
-					<div className="dms-summary-title-patient">Доплата пациента на кассе</div>
-					<div className="dms-summary-amount-patient">
-						{formatDisplayRub(totalPatientCoPayRub)}
+				<div className="rounded-xl border border-[var(--warn-fg)]/25 bg-[var(--warn-bg)] p-3.5 space-y-2.5">
+					<div>
+						<div className="text-xs font-semibold text-[var(--warn-fg)]">Доплата пациента на кассе</div>
+						<div className="text-2xl font-bold font-mono tabular-nums text-[var(--warn-fg)] mt-1">
+							{formatDisplayRub(totalPatientCoPayRub)}
+						</div>
 					</div>
-					<div className="dms-payment-method-selector">
-						{(["card", "cash", "mixed"] as const).map((m) => (
-							<button
-								key={m}
-								type="button"
-								onClick={() => onSelectPaymentMethod(m)}
-								className={`dms-payment-btn ${paymentMethod === m ? "dms-payment-btn-active" : ""}`}
-							>
-								{m === "card"
-									? "Карта"
-									: m === "cash"
-										? "Наличные"
-										: "Смешанная"}
-							</button>
-						))}
-					</div>
+					<DenteSegmented<PatientPaymentMethod>
+						ariaLabel="Способ оплаты доплаты"
+						size="sm"
+						value={paymentMethod}
+						onChange={onSelectPaymentMethod}
+						options={[
+							{ value: "card", label: "Карта" },
+							{ value: "cash", label: "Наличные" },
+							{ value: "mixed", label: "Смешанная" },
+						]}
+					/>
 					{paymentMethod === "mixed" && (
-						<div className="dms-mixed-input-row">
+						<div className="flex flex-wrap items-center gap-2 text-xs">
 							<span>Наличными (₽):</span>
-							<input
+							<DenteInput
 								type="number"
 								min={0}
 								max={patientDueRub}
 								value={mixedCashRubInput}
 								onChange={(e) => onChangeMixedCashRubInput(e.target.value)}
-								className="dms-mixed-input"
+								containerClassName="w-28"
 							/>
-							<span style={{ color: "var(--muted, #64748b)" }}>
+							<span className="text-[var(--ink-muted)] font-mono tabular-nums">
 								Картой: {formatDisplayRub(mixedCardRub)}
 							</span>
 						</div>
 					)}
 				</div>
 			</div>
-		</>
+		</div>
 	);
 };
 

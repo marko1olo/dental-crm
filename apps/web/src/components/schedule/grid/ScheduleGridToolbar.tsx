@@ -67,8 +67,8 @@ export function ScheduleGridTimeCorner({
   handleSetGridStep,
 }: ScheduleGridTimeCornerProps) {
   return (
-    <div className="px-1.5 h-full min-h-[58px] text-xs font-medium text-[var(--muted)] border-r border-[var(--line)] flex flex-col justify-center items-center py-1 gap-1 sticky left-0 z-20 bg-[var(--paper-soft)] select-none">
-      <span className="text-[10px] font-bold text-[var(--muted)] tracking-tight shrink-0 select-none">
+    <div className="px-1.5 h-full min-h-[64px] text-xs font-medium text-[var(--muted)] border-r border-[var(--line)] flex flex-col justify-center items-center py-1 gap-1 sticky left-0 z-20 bg-[var(--paper-soft)] select-none">
+      <span className="text-xs leading-snug font-bold text-[var(--muted)] tracking-tight shrink-0 select-none">
         Сетка
       </span>
       <div
@@ -80,7 +80,7 @@ export function ScheduleGridTimeCorner({
         <button
           type="button"
           onClick={() => handleSetGridStep(15)}
-          className={`schedule-grid-step-btn flex-1 min-w-[28px] px-1 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+          className={`schedule-grid-step-btn flex-1 min-w-[28px] min-h-[28px] h-7 px-1 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             gridStep === 15 ? "active" : ""
           }`}
           data-testid="btn-grid-step-15"
@@ -92,7 +92,7 @@ export function ScheduleGridTimeCorner({
         <button
           type="button"
           onClick={() => handleSetGridStep(30)}
-          className={`schedule-grid-step-btn flex-1 min-w-[28px] px-1 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+          className={`schedule-grid-step-btn flex-1 min-w-[28px] min-h-[28px] h-7 px-1 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             gridStep === 30 ? "active" : ""
           }`}
           data-testid="btn-grid-step-30"
@@ -104,7 +104,7 @@ export function ScheduleGridTimeCorner({
         <button
           type="button"
           onClick={() => handleSetGridStep(60)}
-          className={`schedule-grid-step-btn flex-1 min-w-[28px] px-1 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+          className={`schedule-grid-step-btn flex-1 min-w-[28px] min-h-[28px] h-7 px-1 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             gridStep === 60 ? "active" : ""
           }`}
           data-testid="btn-grid-step-60"

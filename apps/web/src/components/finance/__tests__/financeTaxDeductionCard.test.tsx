@@ -37,7 +37,7 @@ describe("FinanceTaxDeductionCard Component", () => {
 			/>
 		);
 		assert.ok(
-			htmlWithAction.includes("Сформировать справку для ФНС →"),
+			htmlWithAction.includes("Справка ФНС"),
 			"Should render action button to open certificate modal"
 		);
 
@@ -45,7 +45,7 @@ describe("FinanceTaxDeductionCard Component", () => {
 			<FinanceTaxDeductionCard taxDeductionEligibleRub={85000} />
 		);
 		assert.ok(
-			!htmlWithoutAction.includes("Сформировать справку для ФНС →"),
+			!htmlWithoutAction.includes("Справка ФНС"),
 			"Should not render action button when callback is omitted"
 		);
 	});

@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer, Receipt, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftCashHeaderProps {
 	readonly onPrintStatement: () => void;
@@ -24,7 +25,7 @@ export const DoctorShiftCashHeader: React.FC<DoctorShiftCashHeaderProps> = ({
 					height: "34px",
 					borderRadius: "8px",
 					background: "var(--teal-surface, rgba(13, 148, 136, 0.1))",
-					color: "var(--teal-dark, #0f766e)",
+					color: "var(--primary-text, var(--primary))",
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
@@ -57,30 +58,16 @@ export const DoctorShiftCashHeader: React.FC<DoctorShiftCashHeaderProps> = ({
 				<ShieldCheck size={12} aria-hidden="true" />
 				Касса онлайн
 			</span>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
 				onClick={onPrintStatement}
-				className="secondary-button"
-				style={{
-					fontSize: "13px",
-					fontWeight: 600,
-					padding: "0 14px",
-					height: "36px",
-					borderRadius: "8px",
-					display: "inline-flex",
-					alignItems: "center",
-					gap: "6px",
-					background: "var(--paper-soft)",
-					border: "1px solid var(--line)",
-					color: "var(--ink)",
-					cursor: "pointer",
-				}}
 				title="Распечатать сменную ведомость инкассации"
 				data-testid="btn-print-cash-statement"
 			>
-				<Printer size={14} aria-hidden="true" />
-				Ведомость смены
-			</button>
+				<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+				<span>Ведомость смены</span>
+			</DenteButton>
 		</div>
 	</div>
 );

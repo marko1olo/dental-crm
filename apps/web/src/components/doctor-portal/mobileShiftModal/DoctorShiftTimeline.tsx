@@ -224,7 +224,7 @@ export const DoctorShiftTimeline: React.FC<DoctorShiftTimelineProps> = ({
 								{/* Expandable Services Breakdown */}
 								{isExpanded && (
 									<div className="mt-2 pt-2 border-t border-[var(--line,#334155)] space-y-1.5">
-										<div className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+										<div className="text-xs font-semibold text-[var(--muted)]">
 											Оказанные медицинские услуги:
 										</div>
 										{apt.services.map((srv) => (

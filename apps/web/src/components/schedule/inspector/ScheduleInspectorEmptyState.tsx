@@ -87,17 +87,17 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
 
       {/* 2. Today's Appointments List */}
       <div className="flex flex-col gap-1.5 flex-1 min-h-0">
-        <div className="flex items-center justify-between text-[12px]">
+        <div className="flex items-center justify-between text-xs leading-snug">
           <span className="font-extrabold text-[var(--ink)] tracking-tight">
             Приёмы на дату ({totalCount})
           </span>
-          <span className="text-[10px] text-[var(--muted)]">Список визитов</span>
+          <span className="text-xs leading-snug text-[var(--muted)]">Список визитов</span>
         </div>
 
         {dayAppointments.length === 0 ? (
           <div className="p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/30 text-center flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
             <Calendar size={18} className="opacity-40" />
-            <p className="text-[11px]">На выбранный день записей нет</p>
+            <p className="text-xs leading-snug">На выбранный день записей нет</p>
           </div>
         ) : (
           <div className="flex flex-col gap-1 max-h-[300px] overflow-y-auto pr-0.5">
@@ -120,22 +120,22 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
                   title="Выбрать приём для детального просмотра"
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span className="font-mono font-bold text-[11px] text-[var(--ink)] shrink-0">
+                    <span className="font-mono font-bold text-xs text-[var(--ink)] shrink-0">
                       {aTime}
                     </span>
                     <div className="flex flex-col min-w-0">
-                      <span className="font-bold text-[12px] text-[var(--ink)] truncate">
+                      <span className="font-bold text-xs text-[var(--ink)] truncate">
                         {formatPatientDisplayFio(pName)}
                       </span>
                       {docName && (
-                        <span className="text-[10px] text-[var(--muted)] truncate">
+                        <span className="text-xs leading-snug text-[var(--muted)] truncate">
                           {formatDoctorShortName(docName)}
                         </span>
                       )}
                     </div>
                   </div>
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 ${getAppointmentStatusBadgeClasses(
+                    className={`px-1.5 py-0.5 rounded-full text-xs leading-snug font-bold shrink-0 ${getAppointmentStatusBadgeClasses(
                       a.status,
                     )}`}
                   >
@@ -148,7 +148,7 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
         )}
       </div>
 
-      <div className="p-2 rounded-lg bg-[var(--paper-soft)]/50 border border-[var(--line)] text-center text-[10px] text-[var(--muted)]">
+      <div className="p-2 rounded-lg bg-[var(--paper-soft)]/50 border border-[var(--line)] text-center text-xs leading-snug text-[var(--muted)]">
         Выберите приём в сетке для просмотра телефона, связи с пациентом и смены статуса.
       </div>
     </div>

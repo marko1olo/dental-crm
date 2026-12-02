@@ -1,6 +1,7 @@
 import React from "react";
-import { Download, Printer } from "lucide-react";
+import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import type { DmsRegistryServiceRecord } from "@dental/shared";
+import { DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 
 export interface DmsRegistryExportTabProps {
 	readonly registryRecords: readonly DmsRegistryServiceRecord[];
@@ -15,85 +16,99 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 	onPrintAct,
 	formatDisplayRub,
 }) => {
+	const columns: readonly DenteVirtualColumn<DmsRegistryServiceRecord>[] = [
+		{
+			key: "date",
+			header: "Дата",
+			widthClass: "w-[100px]",
+			render: (r) => <span className="font-mono tabular-nums text-xs">{r.visitDate}</span>,
+		},
+		{
+			key: "patient",
+			header: "Пациент",
+			render: (r) => <span className="font-semibold text-[var(--ink)]">{r.patientFullName}</span>,
+		},
+		{
+			key: "service",
+			header: "Услуга",
+			render: (r) => <span className="text-[var(--ink)]">{r.serviceName}</span>,
+		},
+		{
+			key: "total",
+			header: "Всего",
+			align: "right",
+			widthClass: "w-[110px]",
+			render: (r) => <span className="font-mono tabular-nums">{formatDisplayRub(r.totalPriceRub || 0)}</span>,
+		},
+		{
+			key: "dms",
+			header: "ДМС",
+			align: "right",
+			widthClass: "w-[110px]",
+			render: (r) => <span className="font-mono tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(r.dmsCoveredRub || 0)}</span>,
+		},
+		{
+			key: "patientPaid",
+			header: "Пациент",
+			align: "right",
+			widthClass: "w-[110px]",
+			render: (r) => <span className="font-mono tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(r.patientPaidRub || 0)}</span>,
+		},
+	];
+
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-			<div
-				style={{
-					display: "flex",
-					justifyContent: "space-between",
-					alignItems: "center",
-					flexWrap: "wrap",
-					gap: "10px",
-				}}
-			>
-				<div
-					style={{
-						fontSize: "14px",
-						fontWeight: 700,
-						color: "var(--ink)",
-					}}
-				>
+		<div className="flex flex-col gap-3.5">
+			<div className="flex flex-wrap items-center justify-between gap-2.5">
+				<div className="text-sm font-semibold text-[var(--ink)]">
 					Оказанные услуги по ДМС за текущий период
 				</div>
-				<div style={{ display: "flex", gap: "8px" }}>
-					<button
-						type="button"
+				<div className="flex flex-wrap gap-2">
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onExportCsv}
-						className="dms-btn-secondary dente-btn-secondary"
+						leftIcon={<Download className="w-3.5 h-3.5" strokeWidth={1.75} />}
 					>
-						<Download size={15} /> Экспорт реестра в CSV
-					</button>
-					<button
-						type="button"
+						Экспорт реестра в CSV
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onPrintAct}
-						className="dms-btn-secondary dente-btn-secondary"
+						leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
 					>
-						<Printer size={15} /> Печать акта для страховой
-					</button>
+						Печать акта для страховой
+					</DenteButton>
 				</div>
 			</div>
 
-			<div className="dms-table-container">
-				<table className="dms-table">
-					<thead>
-						<tr>
-							<th>Дата</th>
-							<th>Пациент</th>
-							<th>Услуга</th>
-							<th style={{ textAlign: "right" }}>Всего</th>
-							<th style={{ textAlign: "right", color: "var(--dms-teal)" }}>
-								ДМС
-							</th>
-							<th
-								style={{
-									textAlign: "right",
-									color: "var(--dms-amber-ink)",
-								}}
-							>
-								Пациент
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{registryRecords.map((r) => (
-							<tr key={r.id}>
-								<td>{r.visitDate}</td>
-								<td style={{ fontWeight: 600 }}>{r.patientFullName}</td>
-								<td>{r.serviceName}</td>
-								<td style={{ textAlign: "right" }}>
-									{formatDisplayRub(r.totalPriceRub || 0)}
-								</td>
-								<td className="dms-col-dms">
-									{formatDisplayRub(r.dmsCoveredRub || 0)}
-								</td>
-								<td className="dms-col-patient">
-									{formatDisplayRub(r.patientPaidRub || 0)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
+			<DenteVirtualTable<DmsRegistryServiceRecord>
+				rows={[...registryRecords]}
+				columns={columns}
+				getRowKey={(r) => r.id ?? `${r.visitDate}-${r.patientFullName}-${r.serviceName}`}
+				rowHeightPx={52}
+				containerHeightPx={380}
+				emptyState={
+					<DenteEmptyState
+						icon={<FileSpreadsheet className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
+						title="Нет услуг по ДМС за выбранный период"
+					/>
+				}
+				renderMobileCard={(r) => (
+					<div className="space-y-1.5">
+						<div className="flex items-center justify-between gap-2">
+							<span className="font-semibold text-sm text-[var(--ink)] truncate">{r.patientFullName}</span>
+							<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">{r.visitDate}</span>
+						</div>
+						<div className="text-xs text-[var(--ink-muted)]">{r.serviceName}</div>
+						<div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums pt-1">
+							<span>Всего: {formatDisplayRub(r.totalPriceRub || 0)}</span>
+							<span className="font-semibold text-[var(--primary)]">ДМС: {formatDisplayRub(r.dmsCoveredRub || 0)}</span>
+							<span className="font-semibold text-[var(--warn-fg)]">Пациент: {formatDisplayRub(r.patientPaidRub || 0)}</span>
+						</div>
+					</div>
+				)}
+			/>
 		</div>
 	);
 };

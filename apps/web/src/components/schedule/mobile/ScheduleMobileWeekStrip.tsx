@@ -15,15 +15,14 @@ export const ScheduleMobileWeekStrip: React.FC<ScheduleMobileWeekStripProps> = (
     <div
       className="schedule-mobile-day-strip schedule-mobile-week-strip"
       data-testid="schedule-mobile-week-strip"
-      role="tablist"
+      role="group"
       aria-label="Выбор дня недели"
     >
       {weekDays.map((day) => (
         <button
           key={day.dateIso}
           type="button"
-          role="tab"
-          aria-selected={day.isSelected}
+          aria-pressed={day.isSelected}
           className={`schedule-mobile-day-cell ${day.isSelected ? "is-selected" : ""} ${day.isToday ? "is-today" : ""}`}
           onClick={() => {
             useScheduleStore.getState().setScheduleDateFilter(day.dateIso);

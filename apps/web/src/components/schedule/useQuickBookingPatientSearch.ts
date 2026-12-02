@@ -247,7 +247,15 @@ export function useQuickBookingPatientSearch({
             const body = await resp.json();
             createdPatient = body.patient || body;
           } else if (resp.status === 409) {
-            const errBody = await resp.json().catch(() => null);
+            let errBody: { existingPatient?: Patient; existingPatientId?: string } | null = null;
+            try {
+              const parsed: unknown = await resp.json();
+              if (parsed && typeof parsed === "object") {
+                errBody = parsed as { existingPatient?: Patient; existingPatientId?: string };
+              }
+            } catch (parseErr) {
+              clientLogger.warn("[useQuickBookingPatientSearch] Failed to parse 409 JSON", parseErr);
+            }
             const existing =
               errBody?.existingPatient ||
               (errBody?.existingPatientId
@@ -262,22 +270,17 @@ export function useQuickBookingPatientSearch({
             if (existing?.id) {
               createdPatient = existing as Patient;
             }
+          } else {
+            showToast(`Не удалось создать пациента (HTTP ${resp.status})`, "error");
           }
         } catch (err) {
-          clientLogger.warn("[useQuickBookingPatientSearch] POST /api/patients failed, using local fallback:", err);
+          clientLogger.warn("[useQuickBookingPatientSearch] POST /api/patients failed:", err);
+          showToast("Ошибка сети при создании пациента", "error");
         }
       }
 
       if (!createdPatient || !createdPatient.id) {
-        createdPatient = {
-          id: crypto.randomUUID(),
-          fullName: nameCandidate,
-          phone: cleanPhone || newPatientPhone.trim() || null,
-          birthDate: newPatientBirthDate.trim() || null,
-          status: "active",
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        } as Patient;
+        return;
       }
 
       if (typeof setDashboard === "function" && dashboard) {

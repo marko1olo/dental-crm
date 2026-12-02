@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, ClipboardCheck, Monitor } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { appointmentsCountLabel } from "./visitsKpiTypes";
 
 export interface DoctorShiftVisitsHeaderProps {
@@ -22,27 +23,27 @@ export const DoctorShiftVisitsHeader: React.FC<DoctorShiftVisitsHeaderProps> = (
 				{appointmentsCountLabel(count)}
 			</span>
 			{onOpenQueueBoardModal && (
-				<button
+				<DenteButton
 					type="button"
-					className="secondary-button"
-					style={{ fontSize: "13px", fontWeight: 600, padding: "0 12px", height: "36px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
+					variant="secondary"
 					onClick={onOpenQueueBoardModal}
 					title="Открыть интерактивную доску очереди и ТВ-табло"
 					data-testid="btn-open-today-queue-board"
 				>
-					<Monitor size={14} aria-hidden="true" /> Доска очереди
-				</button>
+					<Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
+					<span>Доска очереди</span>
+				</DenteButton>
 			)}
 			{onOpenSchedule && (
-				<button
+				<DenteButton
 					type="button"
-					className="secondary-button"
-					style={{ fontSize: "13px", fontWeight: 600, padding: "0 12px", height: "36px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
+					variant="secondary"
 					onClick={onOpenSchedule}
 					title="Перейти к полной сетке расписания"
 				>
-					<Calendar size={14} aria-hidden="true" /> В расписание →
-				</button>
+					<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
+					<span>В расписание</span>
+				</DenteButton>
 			)}
 		</div>
 	</div>

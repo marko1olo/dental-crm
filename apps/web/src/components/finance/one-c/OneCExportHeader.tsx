@@ -1,5 +1,6 @@
 import React from "react";
 import { Code2, Database, FileText, Receipt, X } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../ui";
 import { formatMoney } from "./types";
 
 export interface OneCExportHeaderProps {
@@ -51,55 +52,43 @@ export const OneCExportHeader: React.FC<OneCExportHeaderProps> = ({
 					</div>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f1f5f9)] transition-colors cursor-pointer shrink-0"
+					className="!px-2 shrink-0"
 					aria-label="Закрыть модальное окно"
 				>
-					<X size={20} />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-2 border-b border-[var(--border,#cbd5e1)] bg-[var(--paper,#ffffff)] text-xs shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
-				<div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--border,#cbd5e1)] shrink-0 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-					<button
-						type="button"
-						onClick={() => setActiveSubTab("items")}
-						className={`min-h-[44px] sm:min-h-[36px] px-3 sm:px-3.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-							activeSubTab === "items"
-								? "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] shadow-xs"
-								: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] font-medium"
-						}`}
-					>
-						<Receipt size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
-						<span>Услуги ({itemsCount})</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setActiveSubTab("xml")}
-						className={`min-h-[44px] sm:min-h-[36px] px-3 sm:px-3.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-							activeSubTab === "xml"
-								? "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] shadow-xs"
-								: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] font-medium"
-						}`}
-					>
-						<Code2 size={14} className="text-[var(--muted,#64748b)] shrink-0" />
-						<span>XML</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setActiveSubTab("requisites")}
-						className={`min-h-[44px] sm:min-h-[36px] px-3 sm:px-3.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-							activeSubTab === "requisites"
-								? "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] shadow-xs"
-								: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] font-medium"
-						}`}
-					>
-						<FileText size={14} className="text-[var(--muted,#64748b)] shrink-0" />
-						<span>Реквизиты</span>
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					value={activeSubTab}
+					onChange={setActiveSubTab}
+					ariaLabel="Разделы экспорта в 1С"
+					options={[
+						{
+							value: "items",
+							label: "Услуги",
+							count: itemsCount,
+							icon: <Receipt className="w-4 h-4 shrink-0" />,
+						},
+						{
+							value: "xml",
+							label: "XML",
+							icon: <Code2 className="w-4 h-4 shrink-0" />,
+						},
+						{
+							value: "requisites",
+							label: "Реквизиты",
+							icon: <FileText className="w-4 h-4 shrink-0" />,
+						},
+					]}
+				/>
 
 				<div className="text-[11px] text-[var(--muted,#64748b)] hidden md:flex items-center gap-1 font-mono shrink-0">
 					<span>XML Schema:</span>

@@ -1,5 +1,6 @@
 import React from "react";
 import type { OneCDocumentType } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface OneCRequisitesStripProps {
 	readonly isEditingRequisites: boolean;
@@ -33,7 +34,9 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 			<div className="p-3.5 rounded-2xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--border,#cbd5e1)] text-xs space-y-2.5">
 				<div className="flex items-center justify-between border-b border-[var(--border,#cbd5e1)] pb-1.5">
 					<span className="font-bold text-xs text-[var(--ink,#0f172a)]">Реквизиты документа для выгрузки в 1С:</span>
-					<button type="button" onClick={() => setIsEditingRequisites(false)} className="text-[11px] font-bold text-[var(--teal,#0d9488)] hover:underline cursor-pointer px-2 py-0.5">Готово</button>
+					<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsEditingRequisites(false)}>
+						Готово
+					</DenteButton>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 					<div>
@@ -74,9 +77,9 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 					Врач: <strong className="text-[var(--ink,#0f172a)] font-semibold">{customDoctorName || "Не указан"}</strong>
 				</span>
 			</div>
-			<button type="button" onClick={() => setIsEditingRequisites(true)} className="text-[11px] font-bold text-[var(--teal,#0d9488)] hover:underline cursor-pointer shrink-0 ml-2 px-2 py-0.5 rounded-lg hover:bg-[var(--paper)] dark:hover:bg-[var(--paper-soft)] transition-colors">
-				[Изменить]
-			</button>
+			<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsEditingRequisites(true)} className="shrink-0 ml-2">
+				Изменить
+			</DenteButton>
 		</div>
 	);
 };

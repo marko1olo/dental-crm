@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, CalendarPlus } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftVisitsEmptyStateProps {
 	readonly hasAnyAppointments: boolean;
@@ -29,20 +30,15 @@ export const DoctorShiftVisitsEmptyState: React.FC<DoctorShiftVisitsEmptyStatePr
 				}}
 			>
 				В этой очереди сейчас нет пациентов.{" "}
-				<button
+				<DenteButton
 					type="button"
-					style={{
-						background: "none",
-						border: "none",
-						color: "var(--teal-dark, #0d9488)",
-						textDecoration: "underline",
-						cursor: "pointer",
-						fontWeight: 600,
-					}}
+					variant="ghost"
+					size="sm"
+					className="text-[var(--primary-text,var(--primary))] underline"
 					onClick={onResetFilter}
 				>
 					Показать все записи ({totalCount})
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}
@@ -67,7 +63,7 @@ export const DoctorShiftVisitsEmptyState: React.FC<DoctorShiftVisitsEmptyStatePr
 						height: "32px",
 						borderRadius: "8px",
 						background: "var(--teal-surface)",
-						color: "var(--teal-dark)",
+						color: "var(--primary-text, var(--primary))",
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",
@@ -87,14 +83,14 @@ export const DoctorShiftVisitsEmptyState: React.FC<DoctorShiftVisitsEmptyStatePr
 			</div>
 			<div>
 				{onOpenSchedule && (
-					<button
-						className="secondary-button"
-						style={{ fontSize: "13px", height: "36px", padding: "0 14px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px" }}
+					<DenteButton
+						variant="secondary"
 						type="button"
 						onClick={onOpenSchedule}
 					>
-						<CalendarPlus aria-hidden="true" size={14} /> Открыть расписание
-					</button>
+						<CalendarPlus aria-hidden="true" className="w-4 h-4 shrink-0" />
+						<span>Открыть расписание</span>
+					</DenteButton>
 				)}
 			</div>
 		</div>

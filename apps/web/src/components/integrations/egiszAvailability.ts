@@ -166,6 +166,10 @@ export function classifyFailedHttpStatus(
 	return { kind: "server_error", httpStatus };
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * Разбор тела /integration-status. Отсутствующее поле — это "unreadable",
  * а не configured:false: подставить здесь false значило бы соврать про настройку.
@@ -173,13 +177,12 @@ export function classifyFailedHttpStatus(
 export function readIntegrationStatus(
 	raw: unknown,
 ): EgiszEndpointOutcome<EgiszIntegrationStatus> {
-	if (!raw || typeof raw !== "object") return { kind: "unreadable" };
-	const body = raw as Record<string, unknown>;
+	if (!isPlainRecord(raw)) return { kind: "unreadable" };
+	const body = raw;
 	const capabilities = body.capabilities;
 	if (typeof body.configured !== "boolean") return { kind: "unreadable" };
-	if (!capabilities || typeof capabilities !== "object")
-		return { kind: "unreadable" };
-	const caps = capabilities as Record<string, unknown>;
+	if (!isPlainRecord(capabilities)) return { kind: "unreadable" };
+	const caps = capabilities;
 	if (
 		typeof caps.remdTransmission !== "boolean" ||
 		typeof caps.ukepSigning !== "boolean" ||
@@ -213,24 +216,19 @@ export function readVisitTransmission(
 	raw: unknown,
 	visitId: string,
 ): EgiszEndpointOutcome<EgiszVisitTransmission | null> {
-	if (!raw || typeof raw !== "object") return { kind: "unreadable" };
-	const logs = (raw as Record<string, unknown>).logs;
+	if (!isPlainRecord(raw)) return { kind: "unreadable" };
+	const logs = raw.logs;
 	if (!Array.isArray(logs)) return { kind: "unreadable" };
 	const match = logs.find(
-		(item) =>
-			item &&
-			typeof item === "object" &&
-			(item as Record<string, unknown>).visitId === visitId,
+		(item): item is Record<string, unknown> =>
+			isPlainRecord(item) && item.visitId === visitId,
 	);
 	if (!match) return { kind: "ok", data: null };
-	const row = match as Record<string, unknown>;
+	const row = match;
 	const status = TRANSMISSION_STATUSES.find((known) => known === row.status);
 	if (!status) return { kind: "unreadable" };
 	const details = row.errorDetails;
-	const detailsObject =
-		details && typeof details === "object"
-			? (details as Record<string, unknown>)
-			: null;
+	const detailsObject = isPlainRecord(details) ? details : null;
 	const errorMessage =
 		typeof details === "string"
 			? details

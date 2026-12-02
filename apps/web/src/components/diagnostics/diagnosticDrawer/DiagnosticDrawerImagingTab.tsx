@@ -48,7 +48,7 @@ export const DiagnosticDrawerImagingTab: React.FC = () => {
 	return (
 		<div className="dente-diagnostic-imaging-tab" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 			<div className="flex items-center justify-between pb-1">
-				<span className="text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">
+				<span className="text-xs font-semibold text-[var(--muted)]">
 					Радиодиагностика и снимки
 				</span>
 				<button

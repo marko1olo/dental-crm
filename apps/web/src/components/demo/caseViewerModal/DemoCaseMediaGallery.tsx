@@ -16,6 +16,7 @@ import {
 	ZoomIn,
 } from "lucide-react";
 import type { DemoCaseMediaItem } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export interface DemoCaseMediaGalleryProps {
 	readonly media: DemoCaseMediaItem[];
@@ -56,121 +57,84 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 			}}
 		>
 			{/* Переключатель вкладок медиа-файлов кейса */}
-			<div
-				style={{
-					display: "flex",
-					gap: "8px",
-					flexWrap: "wrap",
-					alignItems: "center",
-					justifyContent: "space-between",
-				}}
-			>
-				<div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+			<div className="flex gap-2 flex-wrap items-center justify-between">
+				<div className="flex gap-1.5 flex-wrap">
 					{media.map((item) => {
 						const isSelected = item.id === activeItem.id;
 						return (
-							<button
+							<DenteButton
 								key={item.id}
 								type="button"
+								variant={isSelected ? "secondary" : "ghost"}
+								size="sm"
 								onClick={() => {
 									setActiveMediaId(item.id);
 									if (item.currentSlice) {
 										setCurrentSlice(item.currentSlice);
 									}
 								}}
-								style={{
-									padding: "6px 12px",
-									borderRadius: "8px",
-									fontSize: "12px",
-									fontWeight: 600,
-									border: isSelected
-										? "1px solid var(--brand-accent, #6366f1)"
-										: "1px solid var(--line, #e2e8f0)",
-									background: isSelected
-										? "var(--brand-accent-bg, rgba(99, 102, 241, 0.1))"
-										: "var(--paper, #f8fafc)",
-									color: isSelected ? "var(--brand-accent, #6366f1)" : "var(--ink, #0f172a)",
-									cursor: "pointer",
-									display: "inline-flex",
-									alignItems: "center",
-									gap: "6px",
-									transition: "all 0.15s ease",
-								}}
+								className={
+									isSelected
+										? "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--accent-text))] font-semibold"
+										: "border border-[var(--line)]"
+								}
+								leftIcon={
+									item.type === "ct_slice"
+										? <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										: item.type === "photo_before_after"
+											? <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+											: item.type === "xray_visio"
+												? <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+												: item.type === "stl_3d"
+													? <Maximize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+													: undefined
+								}
 							>
-								{item.type === "ct_slice" && <Layers size={14} />}
-								{item.type === "photo_before_after" && <Camera size={14} />}
-								{item.type === "xray_visio" && <Eye size={14} />}
-								{item.type === "stl_3d" && <Maximize2 size={14} />}
 								{item.title}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 
 				{/* Панель режимов сравнения */}
-				<div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
-					<button
+				<div className="flex gap-1 items-center">
+					<DenteButton
 						type="button"
+						variant={viewMode === "split" ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => setViewMode("split")}
 						title="Сплит-шторка"
-						style={{
-							padding: "4px 8px",
-							borderRadius: "6px",
-							fontSize: "11px",
-							fontWeight: 600,
-							border: "1px solid var(--line, #e2e8f0)",
-							background: viewMode === "split" ? "var(--teal-soft, rgba(13, 148, 136, 0.15))" : "transparent",
-							color: viewMode === "split" ? "var(--teal, #0d9488)" : "var(--muted, #64748b)",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "4px",
-						}}
+						className={viewMode === "split" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
+						leftIcon={<Split className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<Split size={13} /> Сплит
-					</button>
+						Сплит
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant={viewMode === "side" ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => setViewMode("side")}
 						title="Бок о бок"
-						style={{
-							padding: "4px 8px",
-							borderRadius: "6px",
-							fontSize: "11px",
-							fontWeight: 600,
-							border: "1px solid var(--line, #e2e8f0)",
-							background: viewMode === "side" ? "var(--teal-soft, rgba(13, 148, 136, 0.15))" : "transparent",
-							color: viewMode === "side" ? "var(--teal, #0d9488)" : "var(--muted, #64748b)",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "4px",
-						}}
+						className={viewMode === "side" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
+						leftIcon={<Columns className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<Columns size={13} /> Бок о бок
-					</button>
+						Бок о бок
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant={viewMode === "toggle" ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => {
 							setViewMode("toggle");
 							setShowAfterOnly(!showAfterOnly);
 						}}
-						title="Переключение До / После"
-						style={{
-							padding: "4px 8px",
-							borderRadius: "6px",
-							fontSize: "11px",
-							fontWeight: 600,
-							border: "1px solid var(--line, #e2e8f0)",
-							background: viewMode === "toggle" ? "var(--teal-soft, rgba(13, 148, 136, 0.15))" : "transparent",
-							color: viewMode === "toggle" ? "var(--teal, #0d9488)" : "var(--muted, #64748b)",
-							cursor: "pointer",
-						}}
+						title="Переключение До и После"
+						className={viewMode === "toggle" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
 					>
-						{showAfterOnly ? "После ✓" : "До"}
-					</button>
+						{showAfterOnly ? "После" : "До"}
+					</DenteButton>
 				</div>
 			</div>
 

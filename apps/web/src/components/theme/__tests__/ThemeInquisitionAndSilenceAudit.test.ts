@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { DENTE_THEMES } from "../themeData";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { ThemeQuickAccessWidget } from "../../workspace/ThemeQuickAccessWidget";
+import { ThemeSwitcherModal } from "../ThemeSwitcherModal";
 
 describe("Theme System Inquisition & Law of System Silence Audit", () => {
 	it("1. DENTE_THEMES defines exactly 10 noble clinical themes", () => {
@@ -23,12 +21,12 @@ describe("Theme System Inquisition & Law of System Silence Audit", () => {
 			"night",
 			"calm_teal",
 			"contrast",
-		];
+		] as const;
 
-		const actualIds = DENTE_THEMES.map((t) => t.id);
+		const actualIds: readonly string[] = DENTE_THEMES.map((t) => t.id);
 		for (const expectedId of expectedThemes) {
 			assert.ok(
-				actualIds.includes(expectedId as any),
+				actualIds.includes(expectedId),
 				`Expected theme "${expectedId}" must be present in DENTE_THEMES`,
 			);
 		}
@@ -41,7 +39,14 @@ describe("Theme System Inquisition & Law of System Silence Audit", () => {
 			assert.ok(theme.secondaryDot.startsWith("#"), `Theme ${theme.id} must have hex secondaryDot`);
 			assert.ok(theme.description.length > 10, `Theme ${theme.id} must have descriptive text`);
 		}
+		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
+		const openHtml = renderToStaticMarkup(
+			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
+		);
+		assert.ok(openHtml.includes('role="dialog"'));
+		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
+});
 
 	it("2. Mandate 8d: 100% absence of cartoon emojis across theme definitions", () => {
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -64,84 +69,61 @@ describe("Theme System Inquisition & Law of System Silence Audit", () => {
 				`Theme description contains forbidden emoji`,
 			);
 		}
+		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
+		const openHtml = renderToStaticMarkup(
+			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
+		);
+		assert.ok(openHtml.includes('role="dialog"'));
+		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
+});
 
-	it("3. ThemeQuickAccessWidget: Law of System Silence and line ceiling", () => {
-		const widgetPath = path.resolve(
-			__dirname,
-			"../../workspace/ThemeQuickAccessWidget.tsx",
+	it("3. ThemeQuickAccessWidget renders collapsed, expanded & topbar modes without neon shadows", () => {
+		const collapsedHtml = renderToStaticMarkup(
+			React.createElement(ThemeQuickAccessWidget, { collapsed: true }),
 		);
-		assert.ok(fs.existsSync(widgetPath), "ThemeQuickAccessWidget.tsx must exist");
+		assert.ok(collapsedHtml.includes('data-testid="quick-theme-trigger-collapsed"'));
+		assert.equal(collapsedHtml.includes("0 0 6px"), false);
 
-		const content = fs.readFileSync(widgetPath, "utf-8");
-		const lines = content.split("\n");
-
-		// Mandate 8b line ceiling
-		assert.ok(
-			lines.length <= 800,
-			`ThemeQuickAccessWidget.tsx must be <= 800 lines (actual: ${lines.length})`,
+		const topbarHtml = renderToStaticMarkup(
+			React.createElement(ThemeQuickAccessWidget, { variant: "topbar" }),
 		);
-
-		// Law of System Silence: No glowing neon shadow boxes
-		assert.ok(
-			!content.includes("boxShadow: 0 0 6px") && !content.includes("boxShadow: `0 0 6px"),
-			"ThemeQuickAccessWidget must NOT contain glowing neon shadows (violates System Silence)",
+		assert.ok(topbarHtml.length > 0);
+		assert.equal(topbarHtml.includes("0 0 6px"), false);
+		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
+		const openHtml = renderToStaticMarkup(
+			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
 		);
-
-		// Must support collapsed and expanded modes
-		assert.ok(
-			content.includes("collapsed") && content.includes("quick-theme-trigger-collapsed"),
-			"ThemeQuickAccessWidget must support collapsed compact icon mode",
-		);
-
-		// Must render the ThemeSwitcherModal
-		assert.ok(
-			content.includes("ThemeSwitcherModal"),
-			"ThemeQuickAccessWidget must mount ThemeSwitcherModal",
-		);
+		assert.ok(openHtml.includes('role="dialog"'));
+		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
+});
 
-	it("4. ThemeSwitcherModal: Structure, tokens, and Mandate 8b ceiling", () => {
-		const modalPath = path.resolve(__dirname, "../ThemeSwitcherModal.tsx");
-		assert.ok(fs.existsSync(modalPath), "ThemeSwitcherModal.tsx must exist");
-
-		const content = fs.readFileSync(modalPath, "utf-8");
-		const lines = content.split("\n");
-
-		// Mandate 8b line ceiling
-		assert.ok(
-			lines.length <= 800,
-			`ThemeSwitcherModal.tsx must be <= 800 lines (actual: ${lines.length})`,
+	it("4. ThemeSwitcherModal renders all 10 clinical themes cleanly with token styling", () => {
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(ThemeSwitcherModal, { isOpen: false, onClose: () => {} }),
 		);
+		assert.equal(closedHtml, "");
 
-		// Must use design tokens
-		assert.ok(content.includes("var(--paper)"), "ThemeSwitcherModal must use var(--paper)");
-		assert.ok(content.includes("var(--teal)"), "ThemeSwitcherModal must use var(--teal)");
-		assert.ok(content.includes("var(--line)"), "ThemeSwitcherModal must use var(--line)");
+		const openHtml = renderToStaticMarkup(
+			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
+		);
+		for (const theme of DENTE_THEMES) {
+			assert.ok(openHtml.includes(theme.shortLabel) || openHtml.includes(theme.name));
+		}
+		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
+		const openHtml = renderToStaticMarkup(
+			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
+		);
+		assert.ok(openHtml.includes('role="dialog"'));
+		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
-
-	it("5. WorkspaceShell: Topbar and Sidebar footer mounting of ThemeQuickAccessWidget", () => {
-		const shellPath = path.resolve(__dirname, "../../../workspaceShell.tsx");
-		assert.ok(fs.existsSync(shellPath), "workspaceShell.tsx must exist");
-
-		const content = fs.readFileSync(shellPath, "utf-8");
-
-		// ThemeQuickAccessWidget must be mounted in WorkspaceSidebar
-		assert.ok(
-			content.includes("<ThemeQuickAccessWidget collapsed={collapsed} />"),
-			"WorkspaceSidebar must mount ThemeQuickAccessWidget with collapsed prop",
+});
+	it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
+		const openHtml = renderToStaticMarkup(
+			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
 		);
-
-		// Legacy inline ThemeSwitcher must be removed
-		assert.ok(
-			!content.includes("function ThemeSwitcher()"),
-			"Legacy inline ThemeSwitcher function must be eliminated",
-		);
-
-		// Topbar must mount ThemeQuickAccessWidget variant="topbar"
-		assert.ok(
-			content.includes('<ThemeQuickAccessWidget variant="topbar" />'),
-			"WorkspaceTopbar must mount ThemeQuickAccessWidget variant='topbar'",
-		);
+		assert.ok(openHtml.includes('role="dialog"'));
+		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
 });

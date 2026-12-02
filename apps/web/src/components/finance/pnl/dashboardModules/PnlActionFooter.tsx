@@ -1,6 +1,7 @@
 import type React from "react";
 import { Download, PlusCircle, Printer, ShieldCheck } from "lucide-react";
 import type { ManagerialPnlReport } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 export interface PnlActionFooterProps {
 	readonly report: ManagerialPnlReport | null;
@@ -63,35 +64,38 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 				</div>
 			</div>
 			<div className="pnl-footer-actions">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					className="pnl-footer-btn-secondary"
 					onClick={handlePrint}
-					title="Распечатать P&L отчет"
+					title="Распечатать отчёт о прибылях и убытках"
 				>
-					<Printer size={14} />
+					<Printer size={14} className="w-4 h-4 shrink-0" />
 					<span>Печать</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					className="pnl-footer-btn-secondary"
 					onClick={handleExportCsv}
-					title="Экспортировать отчет в CSV"
+					title="Экспортировать отчёт в CSV"
 				>
-					<Download size={14} />
+					<Download size={14} className="w-4 h-4 shrink-0" />
 					<span>Экспорт CSV</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					className="pnl-footer-btn-primary"
 					onClick={onOpenQuickExpense}
 					title="Внести операционный расход"
 				>
-					<PlusCircle size={15} />
-					<span>+ Внести расход</span>
-				</button>
+					<PlusCircle size={15} className="w-4 h-4 shrink-0" />
+					<span>Внести расход</span>
+				</DenteButton>
 			</div>
 		</div>
 	);

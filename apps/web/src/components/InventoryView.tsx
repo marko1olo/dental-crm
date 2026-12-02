@@ -200,22 +200,10 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 				handleQuickWriteoffShiftBundle={handleQuickWriteoffShiftBundle}
 				setIsInboundInvoiceModalOpen={() => setIsInboundWaybillOpen(true)}
 				openAddModal={openAddModal}
+				selectedCategory={selectedCategory}
+				onSelectCategory={(catId) => setSelectedCategory(catId as InventoryCategoryFilter)}
+				categoryOptions={INVENTORY_CATEGORIES}
 			/>
-
-			{activeSubTab === "inventory" && (
-				<div className="dente-filter-chips min-h-[36px] sm:h-9 px-3 py-1 bg-[var(--paper-soft)] border-b border-[var(--line-subtle)] flex items-center gap-1.5 overflow-x-auto no-scrollbar scrollbar-none flex-nowrap shrink-0" role="toolbar" aria-label="Фильтр по категориям материалов" data-testid="inventory-category-filters-row">
-					<span className="text-[11px] font-semibold text-[var(--muted)] mr-1 shrink-0">Категории:</span>
-					{INVENTORY_CATEGORIES.map((cat) => {
-						const Icon = cat.icon;
-						const isActive = selectedCategory === cat.id;
-						return (
-							<button key={cat.id} type="button" onClick={() => setSelectedCategory(cat.id)} className={`dente-filter-chip secondary-button ${isActive ? "active" : ""}`} aria-pressed={isActive} data-testid={`inventory-category-chip-${cat.id}`}>
-								<Icon size={13} className="shrink-0" /><span>{cat.label}</span>
-							</button>
-						);
-					})}
-				</div>
-			)}
 
 			{activeSubTab === "inventory" && isQuickPackagesOpen && (
 				<div className="p-2.5 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0">

@@ -61,11 +61,11 @@ export function useQuickAddDoctorSubmit({
 			if (typeof window !== "undefined" && finalPreferredChairId) {
 				const storedMap = safeLocalStorageGetJson<Record<string, string>>("dente_doctor_preferred_chairs", {});
 				storedMap[docId] = finalPreferredChairId;
-				safeLocalStorageSetJson("dente_doctor_preferred_chairs", storedMap);
+				safeLocalStorageSetJson("dente_doctor_preferred_chairs", storedMap, true);
 
 				const chairDefaultMap = safeLocalStorageGetJson<Record<string, string>>("dente_chair_default_doctors", {});
 				chairDefaultMap[finalPreferredChairId] = docId;
-				safeLocalStorageSetJson("dente_chair_default_doctors", chairDefaultMap);
+				safeLocalStorageSetJson("dente_chair_default_doctors", chairDefaultMap, true);
 			}
 
 			const addDoctorFn = onAddDoctor || onDoctorAdded;
@@ -86,8 +86,16 @@ export function useQuickAddDoctorSubmit({
 					}),
 				});
 				if (!res.ok) {
-					const errJson = (await res.json().catch(() => null)) as { message?: string } | null;
-					throw new Error(errJson?.message || `Ошибка добавления врача (${res.status})`);
+					let message = "";
+					try {
+						const errRaw: unknown = await res.json();
+						if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+							message = (errRaw as { message: string }).message;
+						}
+					} catch (parseErr) {
+						clientLogger.warn("[useQuickAddDoctorSubmit] Failed to parse error JSON", parseErr);
+					}
+					throw new Error(message || `Ошибка добавления врача (${res.status})`);
 				}
 			}
 

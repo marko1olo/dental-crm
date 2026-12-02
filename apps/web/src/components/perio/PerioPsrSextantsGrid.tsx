@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	PSR_CODES_CATALOG,
 	PSR_SEXTANTS_CATALOG,
@@ -43,34 +44,38 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 								</span>
 								<span className="text-[11px] text-[var(--muted)] block">{s.labelRu}</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onToggleAsterisk(s.id)}
-								className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-md font-bold text-xs cursor-pointer transition-all border shrink-0 ${
+								className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] h-auto px-2 rounded-md font-bold text-xs border shrink-0 ${
 									cur.asterisk
-										? "bg-[var(--danger,#e11d48)] text-white border-[var(--danger,#e11d48)] shadow-xs"
+										? "bg-[var(--danger,#e11d48)] hover:bg-[var(--danger,#e11d48)] text-white border-[var(--danger,#e11d48)] shadow-xs"
 										: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--danger,#e11d48)]"
 								}`}
 								title="Символ *: вовлечение фуркаций, подвижность II–III ст., рецессия >= 3.5 мм"
 							>
 								{cur.asterisk ? "* Фуркация / Рецессия" : "*"}
-							</button>
+							</DenteButton>
 						</div>
 						<div className="grid grid-cols-5 gap-2 sm:gap-1.5">
 							{([0, 1, 2, 3, 4] as PsrCode[]).map((code) => (
-								<button
+								<DenteButton
 									key={code}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => onUpdateSextant(s.id, code)}
 									aria-pressed={cur.code === code}
-									className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer transition-all border ${
+									className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] h-auto px-0 rounded-xl text-xs font-bold flex flex-col items-center justify-center border ${
 										cur.code === code
 											? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
 											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
 									}`}
 								>
 									<span className="text-sm font-extrabold">{code}</span>
-								</button>
+								</DenteButton>
 							))}
 						</div>
 						<div className="text-[11px] text-[var(--muted)] leading-tight pt-0.5" title={meta.criteriaRu}>

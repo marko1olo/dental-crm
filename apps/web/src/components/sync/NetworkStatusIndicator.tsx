@@ -18,6 +18,7 @@ import {
 	Wifi,
 	WifiOff,
 } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
 import { OfflineSyncGuardModal } from "./OfflineSyncGuardModal";
 
@@ -237,16 +238,17 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 
 				{/* Quick Sync Button if mutations are pending and we are online */}
 				{isOnline && pendingMutationCount > 0 && !isSyncing && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={handleSyncClick}
-						className="ml-1 p-1 rounded-full hover:opacity-80 transition-opacity cursor-pointer border-0 bg-transparent"
+						className="ml-1 p-1 h-6 rounded-full"
 						aria-label="Синхронизировать сейчас"
 						data-testid="quick-sync-button"
 						title="Синхронизировать очередь прямо сейчас"
 					>
 						<RefreshCw className="w-3 h-3 text-current" />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

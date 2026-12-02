@@ -7,7 +7,6 @@ import { staffRoleSchema } from "@dental/shared";
 import { ClinicalViewRouter } from "./ClinicalViewRouter";
 import { AdministrativeViewRouter } from "./AdministrativeViewRouter";
 import { ManagementViewRouter } from "./ManagementViewRouter";
-import { GlobalDoctorPayrollModal } from "./GlobalDoctorPayrollModal";
 import { useAppStore } from "../../../store/appStore";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
@@ -102,8 +101,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 				</>
 			)}
 
-			<GlobalDoctorPayrollModal clinicSettings={dashboard?.clinicSettings} />
-			{toastPortal}
+			{toastPortal ?? null}
 		</section>
 	);
 }

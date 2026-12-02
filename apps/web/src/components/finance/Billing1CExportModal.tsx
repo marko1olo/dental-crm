@@ -3,6 +3,7 @@
  * Decomposed into atomic components <= 120 lines (Mandate 8b).
  */
 import React from "react";
+import { DenteButton } from "../ui";
 import type { Billing1CExportModalProps } from "./one-c/types";
 import { useOneCExportModalState } from "./one-c/useOneCExportModalState";
 import { OneCExportHeader } from "./one-c/OneCExportHeader";
@@ -90,14 +91,15 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 										SHA-256: {state.serverSha256.slice(0, 10)}...
 									</span>
 								)}
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => void state.loadServerCommerceMl(state.startDateIso, state.endDateIso)}
-									className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0"
 									data-testid="btn-load-server-1c-commerceml"
 								>
 									{state.serverExportLoading ? "Загрузка..." : "Обновить из БД"}
-								</button>
+								</DenteButton>
 							</div>
 							{state.serverExportError && (
 								<div className="w-full text-[var(--danger)]">{state.serverExportError}</div>

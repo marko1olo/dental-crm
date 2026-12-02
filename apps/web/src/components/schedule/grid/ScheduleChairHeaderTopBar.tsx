@@ -41,14 +41,14 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
                 {baseTitle}
               </span>
               {subTitle ? (
-                <span className="truncate text-[10px] text-[var(--muted)] font-medium leading-none" title={subTitle}>
+                <span className="truncate text-xs text-[var(--muted)] font-medium leading-snug" title={subTitle}>
                   {subTitle}
                 </span>
               ) : null}
             </div>
           );
         })()}
-        <span className="hidden 2xl:inline text-[9px] px-1 py-0.5 rounded font-medium border shrink-0" data-chair-palette={chairPalette.nameRu}
+        <span className="hidden 2xl:inline text-xs px-1.5 py-0.5 rounded font-medium border shrink-0 leading-snug" data-chair-palette={chairPalette.nameRu}
           style={{ color: chairPalette.bright_code, borderColor: `${chairPalette.bright_code}50`, backgroundColor: "var(--paper)" }}
           title={`Рабочее место: ${chairPalette.nameRu}`} data-testid={`chair-palette-badge-${chair.id}`}>
           {chairPalette.nameRu}
@@ -65,7 +65,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
               activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
             );
           }}
-          className="min-h-[44px] min-w-[44px] px-2 py-1 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-[var(--ink)] flex items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors touch-manipulation"
+          className="min-h-[44px] min-w-[44px] px-2 py-1 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-[var(--ink)] flex items-center justify-center gap-1 text-xs font-medium cursor-pointer transition-colors touch-manipulation"
           title={`Быстрый выбор врача для ${chair.name}`}
           aria-label={`Быстрый выбор врача для ${chair.name}`}
           data-testid={`btn-chair-doctor-popover-${chair.id}`}
@@ -73,7 +73,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
           <UserPlus size={12} className="text-[var(--primary)] shrink-0" />
           {!hasDoctor && (
             <span
-              className="text-[10px] font-bold text-[var(--primary)]"
+              className="text-xs font-bold text-[var(--primary)] leading-snug"
               data-testid={`chair-grid-unstaffed-badge-${chair.id}`}
             >
               + Врач
@@ -93,9 +93,9 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
               specialization: chair.specialization || undefined,
               isActive: chair.active ?? chair.isActive ?? true,
             });
-          }} className="min-h-[22px] h-[22px] w-[22px] p-0 rounded hover:bg-[var(--line)]/50 text-[var(--muted)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+          }} className="min-h-[28px] min-w-[28px] h-7 w-7 p-0 rounded-lg hover:bg-[var(--line)]/50 text-[var(--muted)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           title={`Редактировать параметры кресла «${chair.name}»`} aria-label={`Редактировать параметры кресла ${chair.name}`} data-testid={`btn-edit-chair-${chair.id}`}>
-            <Settings size={12} className="opacity-70 hover:opacity-100" />
+            <Settings size={14} className="opacity-75 hover:opacity-100 shrink-0" />
           </button>
         )}
       </div>

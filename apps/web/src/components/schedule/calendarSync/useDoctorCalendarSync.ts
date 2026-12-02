@@ -36,8 +36,16 @@ export function useDoctorCalendarSync(
 				},
 			);
 			if (!res.ok) {
-				const errData = await res.json().catch(() => ({}));
-				throw new Error(errData.message || `Ошибка сервера (${res.status})`);
+				let errMessage = "";
+				try {
+					const errRaw: unknown = await res.json();
+					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+						errMessage = (errRaw as { message: string }).message;
+					}
+				} catch {
+					errMessage = `Ошибка сервера (${res.status})`;
+				}
+				throw new Error(errMessage || `Ошибка сервера (${res.status})`);
 			}
 			const data = (await res.json()) as CalendarFeedData;
 			setFeedData(data);
@@ -89,8 +97,16 @@ export function useDoctorCalendarSync(
 				},
 			);
 			if (!res.ok) {
-				const errData = await res.json().catch(() => ({}));
-				throw new Error(errData.message || "Не удалось отозвать токен");
+				let errMessage = "";
+				try {
+					const errRaw: unknown = await res.json();
+					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+						errMessage = (errRaw as { message: string }).message;
+					}
+				} catch {
+					errMessage = `Не удалось отозвать токен (HTTP ${res.status})`;
+				}
+				throw new Error(errMessage || "Не удалось отозвать токен");
 			}
 			const data = (await res.json()) as CalendarFeedData;
 			setFeedData(data);

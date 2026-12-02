@@ -199,23 +199,43 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 					notes: `Банковская рассрочка (${activeProviderConfig.name}): ${stageTitle}`,
 				}),
 			});
-			let json: {
+			let parsedBody: {
 				data?: { contract?: { id?: string; contractNumber?: string } };
 				contract?: { id?: string; contractNumber?: string };
 				message?: string;
 			} | null = null;
 			try {
-				json = (await res.json()) as typeof json;
+				const raw: unknown = await res.json();
+				if (raw && typeof raw === "object") {
+					const obj = raw as {
+						data?: unknown;
+						contract?: unknown;
+						message?: unknown;
+					};
+					const dataObj =
+						obj.data && typeof obj.data === "object"
+							? (obj.data as { contract?: { id?: string; contractNumber?: string } })
+							: undefined;
+					const contractObj =
+						obj.contract && typeof obj.contract === "object"
+							? (obj.contract as { id?: string; contractNumber?: string })
+							: undefined;
+					parsedBody = {
+						...(dataObj ? { data: dataObj } : {}),
+						...(contractObj ? { contract: contractObj } : {}),
+						...(typeof obj.message === "string" ? { message: obj.message } : {}),
+					};
+				}
 			} catch (parseErr) {
 				clientLogger.warn("[useBankInstallmentLogic] Failed to parse bank installment JSON:", parseErr);
 			}
 			if (!res.ok) {
 				throw new Error(
-					json?.message ||
+					parsedBody?.message ||
 						`Сервер отклонил подтверждение рассрочки (HTTP ${res.status})`,
 				);
 			}
-			const contract = json?.data?.contract ?? json?.contract;
+			const contract = parsedBody?.data?.contract ?? parsedBody?.contract;
 			const serverApprovalId = contract?.contractNumber || contract?.id;
 			if (!serverApprovalId) {
 				throw new Error("Сервер не вернул номер договора рассрочки");

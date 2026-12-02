@@ -45,7 +45,7 @@ export const ScheduleInspectorActionsAndFooter: React.FC<ScheduleInspectorAction
       <button
         type="button"
         onClick={onOpenVisitClick}
-        className="schedule-inspector-start-visit-btn primary-button dente-btn dente-btn-primary h-9 min-h-[36px] pointer-coarse:min-h-[44px] w-full rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] text-white"
+        className="schedule-inspector-start-visit-btn primary-button dente-btn dente-btn-primary h-9 min-h-[36px] max-md:min-h-[44px] w-full rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"
         data-testid="schedule-inspector-open-visit-btn"
         data-action-testid="schedule-inspector-start-visit-btn"
         title="Открыть карту приёма и начать приём"

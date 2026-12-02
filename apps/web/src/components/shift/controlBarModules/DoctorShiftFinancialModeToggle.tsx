@@ -1,5 +1,6 @@
 import React from "react";
-import { Briefcase, Calculator } from "lucide-react";
+import { Briefcase } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { DoctorShiftFinancialMode } from "./shiftControlBarTypes";
 
 export interface DoctorShiftFinancialModeToggleProps {
@@ -29,31 +30,18 @@ export const DoctorShiftFinancialModeToggle: React.FC<DoctorShiftFinancialModeTo
 				}}
 				data-testid="shift-financial-mode-toggle"
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant={!isChairRental ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={!isChairRental}
 					onClick={() => onChangeFinancialMode("piece_rate")}
 					data-testid="shift-mode-piece-rate"
-					style={{
-						height: "28px",
-						padding: "0 8px",
-						borderRadius: "6px",
-						fontSize: "11.5px",
-						fontWeight: 600,
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "4px",
-						border: !isChairRental ? "1px solid var(--line)" : "1px solid transparent",
-						background: !isChairRental ? "var(--paper)" : "transparent",
-						color: !isChairRental ? "var(--ink)" : "var(--muted)",
-						cursor: "pointer",
-						whiteSpace: "nowrap",
-					}}
 				>
-					<Briefcase size={12} style={{ flexShrink: 0 }} />
+					<Briefcase className="w-3.5 h-3.5 shrink-0" />
 					<span>На проценте</span>
-				</button>
+				</DenteButton>
 			</div>
 		);
 	},

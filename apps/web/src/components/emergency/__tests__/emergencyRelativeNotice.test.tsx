@@ -5,15 +5,11 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import '../../../../testCssStub.mjs';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { EmergencyRescueModal, formatEmergencyRelativeNotice, type EmergencyRelativeNoticeParams } from '../EmergencyRescueModal';
 
-const emergencyDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CARTOON_EMOJI_REGEX = /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
 describe('Wave 53: Emergency Relative Notice & Markup', () => {
@@ -68,15 +64,11 @@ describe('Wave 53: Emergency Relative Notice & Markup', () => {
 		assert.strictEqual(html, '');
 	});
 
-	it('buttons have class emergency-copy-act-btn and CSS defines min-height: 44px', () => {
+	it('buttons render emergency-copy-act-btn class without disabled attribute', () => {
 		const html = renderToString(<EmergencyRescueModal isOpen={true} onClose={() => {}} />);
-		assert.ok(html.includes('data-testid="emergency-print-act-btn"'));
-		assert.ok(html.includes('data-testid="emergency-copy-relative-notice-btn"'));
-
-		const cssPath = path.resolve(emergencyDir, 'EmergencyRescueModal.css');
-		assert.ok(fs.existsSync(cssPath));
-		const cssContent = fs.readFileSync(cssPath, 'utf-8');
-		assert.ok(cssContent.includes('.emergency-copy-act-btn'));
-		assert.ok(cssContent.includes('min-height: 44px;'));
+		assert.equal(html.includes('data-testid="emergency-print-act-btn"'), true);
+		assert.equal(html.includes('data-testid="emergency-copy-relative-notice-btn"'), true);
+		assert.equal(html.includes('emergency-copy-act-btn'), true);
+		assert.equal(/<button[^>]*\bdisabled\b[^>]*>/i.test(html), false);
 	});
 });

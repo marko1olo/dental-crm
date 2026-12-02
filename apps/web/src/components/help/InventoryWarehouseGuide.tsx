@@ -29,6 +29,9 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteBadge } from "../ui/DenteBadge";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
 
 export const InventoryWarehouseGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [carpoolStock, setCarpoolStock] = useState(48);
@@ -76,104 +79,140 @@ export const InventoryWarehouseGuide: React.FC<ClinicalGuideProps> = ({ onLaunch
 					</div>
 
 					{/* 1-Click Deduct CTA */}
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleDeductCarpool}
-						className="px-2.5 py-1 rounded bg-teal-500/15 border border-teal-500/30 text-teal-700 dark:text-teal-300 font-bold text-[10px] flex items-center gap-1 hover:bg-teal-500/25 transition-all cursor-pointer"
+						leftIcon={<Minus className="w-3.5 h-3.5" />}
+						className="!bg-[var(--primary-soft)] !border-[var(--primary)]/30 !text-[var(--primary)]"
 						title="Списать 1 карпулу анестетика без комиссии"
 					>
-						<Minus size={11} />
-						<span>Списать 1 карпулу</span>
-					</button>
+						Списать 1 карпулу
+					</DenteButton>
 				</div>
 
 				{/* Visual Mockup Table Window */}
 				<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] overflow-hidden shadow-xs space-y-0">
-					<div className="overflow-x-auto">
-						<table className="w-full text-[11px] text-left">
-							<thead>
-								<tr className="border-b border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] text-xs font-semibold">
-									<th className="py-2 px-3 font-semibold">Артикул</th>
-									<th className="py-2 px-3 font-semibold">Наименование</th>
-									<th className="py-2 px-3 font-semibold">Партия FEFO</th>
-									<th className="py-2 px-3 font-semibold">Срок годности</th>
-									<th className="py-2 px-3 font-semibold">Остаток</th>
-									<th className="py-2 px-3 font-semibold">Резерв</th>
-									<th className="py-2 px-3 font-semibold text-right">Статус</th>
-								</tr>
-							</thead>
-							<tbody className="divide-y divide-[var(--line)]/50 bg-[var(--paper)]">
-								{/* Row 1: Carpools */}
-								<tr className="hover:bg-[var(--paper-soft)]/60 transition-colors">
-									<td className="py-2 px-3 font-mono text-[10px] text-[var(--muted)]">ART-100</td>
-									<td className="py-2 px-3 font-medium text-[var(--ink)]">
-										Артикаин 1:100 000 с адреналином (карпулы 1.7 мл)
-									</td>
-									<td className="py-2 px-3">
-										<span className="px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 font-mono text-[10px]">
-											#2411 (FEFO-1)
-										</span>
-									</td>
-									<td className="py-2 px-3 text-[var(--muted)]">12.2026</td>
-									<td className="py-2 px-3 font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-										{carpoolStock} шт
-									</td>
-									<td className="py-2 px-3 text-[var(--muted)] font-mono">10 шт</td>
-									<td className="py-2 px-3 text-right">
-										<span className="px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
-											✓ В наличии
-										</span>
-									</td>
-								</tr>
-
-								{/* Row 2: Soft Overdraft Demo */}
-								<tr className="hover:bg-[var(--paper-soft)]/60 transition-colors bg-amber-500/5">
-									<td className="py-2 px-3 font-mono text-[10px] text-[var(--muted)]">CMP-FIL</td>
-									<td className="py-2 px-3 font-medium text-[var(--ink)]">
-										Filtek Z250 (Универсальный композит шприц 4г, A2)
-									</td>
-									<td className="py-2 px-3">
-										<span className="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono text-[10px]">
-											#9082
-										</span>
-									</td>
-									<td className="py-2 px-3 text-[var(--muted)]">08.2027</td>
-									<td className="py-2 px-3 font-bold text-amber-600 dark:text-amber-400 font-mono">
-										{compositeStock} шт
-									</td>
-									<td className="py-2 px-3 text-[var(--muted)] font-mono">3 шт</td>
-									<td className="py-2 px-3 text-right">
-										<span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold text-[10px] border border-amber-500/30">
-											⚠ Мягкий овердрафт
-										</span>
-									</td>
-								</tr>
-
-								{/* Row 3: Bonding agent */}
-								<tr className="hover:bg-[var(--paper-soft)]/60 transition-colors">
-									<td className="py-2 px-3 font-mono text-[10px] text-[var(--muted)]">BND-SLP</td>
-									<td className="py-2 px-3 font-medium text-[var(--ink)]">
-										Single Bond Universal (Адгезив флакон 5мл)
-									</td>
-									<td className="py-2 px-3">
-										<span className="px-1.5 py-0.2 rounded bg-[var(--paper-soft)] text-[var(--muted)] font-mono text-[10px]">
-											#5512
-										</span>
-									</td>
-									<td className="py-2 px-3 text-[var(--muted)]">04.2026</td>
-									<td className="py-2 px-3 font-bold text-[var(--ink)] font-mono">
-										4 шт
-									</td>
-									<td className="py-2 px-3 text-[var(--muted)] font-mono">2 шт</td>
-									<td className="py-2 px-3 text-right">
-										<span className="px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
-											✓ В наличии
-										</span>
-									</td>
-								</tr>
-							</tbody>
-						</table>
-					</div>
+					<DenteVirtualTable
+						ariaLabel="Складская номенклатура"
+						containerHeightPx={210}
+						rowHeightPx={46}
+						getRowKey={(row) => row.sku}
+						rows={[
+							{
+								sku: "ART-100",
+								name: "Артикаин 1:100 000 с адреналином (карпулы 1.7 мл)",
+								batch: "#2411 (FEFO-1)",
+								expiry: "12.2026",
+								stock: `${carpoolStock} шт`,
+								reserved: "10 шт",
+								status: "ok" as const,
+							},
+							{
+								sku: "CMP-FIL",
+								name: "Композит светоотверждаемый универсальный (шприц 4 г, A2)",
+								batch: "#9082",
+								expiry: "08.2027",
+								stock: `${compositeStock} шт`,
+								reserved: "3 шт",
+								status: "overdraft" as const,
+							},
+							{
+								sku: "BND-SLP",
+								name: "Универсальная адгезивная система (флакон 5 мл)",
+								batch: "#5512",
+								expiry: "04.2026",
+								stock: "4 шт",
+								reserved: "2 шт",
+								status: "ok" as const,
+							},
+						]}
+						columns={[
+							{
+								key: "sku",
+								header: "Артикул",
+								render: (r) => <span className="font-mono text-[10px] text-[var(--muted)]">{r.sku}</span>,
+							},
+							{
+								key: "name",
+								header: "Наименование",
+								render: (r) => <span className="font-medium text-xs text-[var(--ink)]">{r.name}</span>,
+							},
+							{
+								key: "batch",
+								header: "Партия FEFO",
+								render: (r) => (
+									<DenteBadge tone={r.status === "overdraft" ? "warning" : "accent"}>
+										<span className="font-mono text-[10px]">{r.batch}</span>
+									</DenteBadge>
+								),
+							},
+							{
+								key: "expiry",
+								header: "Срок годности",
+								render: (r) => <span className="text-xs text-[var(--muted)]">{r.expiry}</span>,
+							},
+							{
+								key: "stock",
+								header: "Остаток",
+								align: "right",
+								render: (r) => (
+									<span
+										className={`font-bold font-mono text-xs ${
+											r.status === "overdraft"
+												? "text-[var(--warn-fg)]"
+												: "text-[var(--ok-fg)]"
+										}`}
+									>
+										{r.stock}
+									</span>
+								),
+							},
+							{
+								key: "reserved",
+								header: "Резерв",
+								align: "right",
+								render: (r) => <span className="text-xs text-[var(--muted)] font-mono">{r.reserved}</span>,
+							},
+							{
+								key: "status",
+								header: "Статус",
+								align: "right",
+								render: (r) => (
+									<DenteBadge tone={r.status === "overdraft" ? "warning" : "success"}>
+										{r.status === "overdraft" ? "Мягкий овердрафт" : "В наличии"}
+									</DenteBadge>
+								),
+							},
+						] satisfies DenteVirtualColumn<{
+							sku: string;
+							name: string;
+							batch: string;
+							expiry: string;
+							stock: string;
+							reserved: string;
+							status: "ok" | "overdraft";
+						}>[]}
+						renderMobileCard={(r) => (
+							<div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] space-y-1.5">
+								<div className="flex items-start justify-between gap-2">
+									<div>
+										<div className="font-medium text-xs text-[var(--ink)]">{r.name}</div>
+										<div className="text-[11px] font-mono text-[var(--muted)]">
+											{r.sku} · {r.batch} · до {r.expiry}
+										</div>
+									</div>
+									<DenteBadge tone={r.status === "overdraft" ? "warning" : "success"}>
+										{r.status === "overdraft" ? "Овердрафт" : "В наличии"}
+									</DenteBadge>
+								</div>
+								<div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--line-subtle)]">
+									<span className="text-[var(--muted)]">Резерв: {r.reserved}</span>
+									<span className="font-mono font-bold text-[var(--ink)]">Остаток: {r.stock}</span>
+								</div>
+							</div>
+						)}
+					/>
 
 					{/* Bottom Notice: Mandate 8e Autonomy */}
 					<div className="px-4 py-2 bg-[var(--paper)] border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--muted)]">
@@ -311,14 +350,14 @@ export const InventoryWarehouseGuide: React.FC<ClinicalGuideProps> = ({ onLaunch
 						Узнайте, как работает фоновое списание материалов и почему склад никогда не останавливает приём.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

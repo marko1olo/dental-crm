@@ -8,6 +8,7 @@
 
 import React, { useEffect } from 'react';
 import { showToast } from '../GlobalToast';
+import { clientLogger } from '../../services/logging/clientLogger';
 import { calculateAllEmergencyDosages } from './emergencyRescueEngine';
 import {
 	formatEmergencyRelativeNotice,
@@ -48,14 +49,35 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 
 	if (!isOpen) return null;
 
-	const handleCopyCheatSheet = async () => {
-		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-			await navigator.clipboard.writeText(logic.generatedCheatSheetText).catch(() => {});
+	const copyTextToClipboard = async (
+		text: string,
+		successMessage: string,
+		setCopied: (copied: boolean) => void,
+		timeoutRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>,
+	) => {
+		if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+			showToast("Буфер обмена недоступен в текущем браузере", "warning");
+			return;
 		}
-		logic.timers.setIsCopiedCheatSheet(true);
-		showToast("Шпаргалка для диспетчера 112 скопирована в буфер обмена", "success");
-		if (copyCheatSheetTimeoutRef.current) clearTimeout(copyCheatSheetTimeoutRef.current);
-		copyCheatSheetTimeoutRef.current = setTimeout(() => logic.timers.setIsCopiedCheatSheet(false), 2500);
+		try {
+			await navigator.clipboard.writeText(text);
+			setCopied(true);
+			showToast(successMessage, "success");
+			if (timeoutRef.current) clearTimeout(timeoutRef.current);
+			timeoutRef.current = setTimeout(() => setCopied(false), 2500);
+		} catch (err: unknown) {
+			clientLogger.warn("[EmergencyRescueModal] Clipboard write failed", err, { module: "Emergency" });
+			showToast("Не удалось скопировать в буфер обмена — разрешите доступ к буферу", "warning");
+		}
+	};
+
+	const handleCopyCheatSheet = async () => {
+		await copyTextToClipboard(
+			logic.generatedCheatSheetText,
+			"Шпаргалка для диспетчера 112 скопирована в буфер обмена",
+			logic.timers.setIsCopiedCheatSheet,
+			copyCheatSheetTimeoutRef,
+		);
 	};
 
 	const handlePrintEmergencyAct = () => {
@@ -73,23 +95,21 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 			scenarioTitleRu: logic.activeScenario.nameRu,
 			doctorFullName: doctorFullName || 'Лечащий врач-стоматолог'
 		});
-		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-			await navigator.clipboard.writeText(noticeText).catch(() => {});
-		}
-		logic.timers.setIsCopiedRelative(true);
-		showToast("Извещение для родственников скопировано в буфер обмена", "success");
-		if (copyRelativeTimeoutRef.current) clearTimeout(copyRelativeTimeoutRef.current);
-		copyRelativeTimeoutRef.current = setTimeout(() => logic.timers.setIsCopiedRelative(false), 2500);
+		await copyTextToClipboard(
+			noticeText,
+			"Извещение для родственников скопировано в буфер обмена",
+			logic.timers.setIsCopiedRelative,
+			copyRelativeTimeoutRef,
+		);
 	};
 
 	const handleCopyAct = async () => {
-		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-			await navigator.clipboard.writeText(logic.generatedActText).catch(() => {});
-		}
-		logic.timers.setIsCopiedAct(true);
-		showToast("Акт оказания экстренной помощи скопирован в буфер обмена", "success");
-		if (copyActTimeoutRef.current) clearTimeout(copyActTimeoutRef.current);
-		copyActTimeoutRef.current = setTimeout(() => logic.timers.setIsCopiedAct(false), 2500);
+		await copyTextToClipboard(
+			logic.generatedActText,
+			"Акт оказания экстренной помощи скопирован в буфер обмена",
+			logic.timers.setIsCopiedAct,
+			copyActTimeoutRef,
+		);
 	};
 
 	const handleApplyToForm043 = () => {

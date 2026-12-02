@@ -7,6 +7,7 @@ import {
   rublesToKopecks,
 } from '@dental/shared';
 import { showToast } from '../GlobalToast';
+import { DenteButton } from '../ui';
 
 const Billing1CExportModal = React.lazy(() =>
   import('./Billing1CExportModal').then((m) => ({ default: m.Billing1CExportModal }))
@@ -171,33 +172,27 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
     }
   };
 
-  const variantStyles = {
-    primary: 'bg-teal-600 hover:bg-teal-700 text-white shadow-xs font-bold',
-    secondary: 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700/50 font-semibold',
-    outline: 'border border-[var(--border,#cbd5e1)] bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)]',
-    compact: 'p-1.5 text-xs rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
-  };
-
   return (
     <>
-      <button
+      <DenteButton
         type="button"
+        variant={variant === 'primary' ? 'primary' : variant === 'compact' ? 'secondary' : 'secondary'}
+        size={variant === 'compact' ? 'sm' : 'md'}
         onClick={(e) => {
           if (!isExporting) void handleExport(e);
         }}
         aria-busy={isExporting}
-        title="Сформировать и скачать официальный файл выгрузки в 1С:Бухгалтерия 8.3 / УТ (CommerceML 2.09) (Shift+Click: расширенная студия 1С)"
+        title="Сформировать и скачать официальный файл выгрузки в 1С:Бухгалтерия 8.3 и УТ (CommerceML 2.09) (Shift+Click: расширенная студия 1С)"
         data-testid="1c-export-xml-button"
-        className={`h-9 px-3.5 rounded-xl text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 select-none whitespace-nowrap ${variantStyles[variant]} ${className}`.trim()}
-        style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}
+        leftIcon={
+          isExported
+            ? <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            : <FileCode2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+        }
+        className={className}
       >
-        {isExported ? (
-          <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        ) : (
-          <FileCode2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        )}
         <span className="whitespace-nowrap">{isExported ? '1C XML Скачан' : label}</span>
-      </button>
+      </DenteButton>
 
       {isModalOpen && (
         <React.Suspense fallback={null}>

@@ -13,6 +13,7 @@ import {
 	QrCode,
 	ShieldCheck,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	type CashShiftRecord,
 	buildZReportPrintData,
@@ -43,15 +44,16 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 						ОФД: Доставлен ✓
 					</span>
 					{onPrint && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onPrint}
-							className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[11px] font-semibold text-[var(--ink)] flex items-center gap-1 transition-colors"
 							title="Печать бумажного Z-отчёта"
 						>
-							<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />
-							Печать
-						</button>
+							<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<span>Печать</span>
+						</DenteButton>
 					)}
 				</div>
 			</div>

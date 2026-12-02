@@ -58,7 +58,7 @@ export const ScheduleMobileSheetActions: React.FC<
 			<button
 				type="button"
 				onClick={handleOpenVisitCard}
-				className="primary-button w-full min-h-[48px] rounded-2xl bg-[var(--teal,var(--brand-primary))] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-98 transition-all"
+				className="primary-button w-full min-h-[48px] rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-98 transition-all"
 				data-testid={`mobile-sheet-open-visit-${selectedMobileAppt.id}`}
 				title="Открыть карту приёма пациента в Дневнике/ЭМК (#visit)"
 			>

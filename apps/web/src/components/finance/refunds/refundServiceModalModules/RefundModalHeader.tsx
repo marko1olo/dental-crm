@@ -1,5 +1,6 @@
 import React from "react";
 import { RotateCcw, X } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface RefundModalHeaderProps {
 	readonly invoiceNumber: string;
@@ -27,14 +28,16 @@ export const RefundModalHeader: React.FC<RefundModalHeaderProps> = ({
 					</p>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
-				className="w-9 h-9 max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg max-sm:rounded-xl bg-[var(--paper,#ffffff)] dark:bg-white/5 border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+				className="!px-2"
 				aria-label="Закрыть"
 			>
-				<X className="w-4 h-4" />
-			</button>
+				<X className="w-4 h-4 shrink-0" />
+			</DenteButton>
 		</div>
 	);
 };

@@ -18,12 +18,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Plus, Search, ShieldCheck } from "lucide-react";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteEmptyState,
+	DenteInput,
+	DenteMoney,
+	DenteSegmented,
+	ResponsiveModalSurface,
+} from "../ui/index";
 import { LabOrdersFilterBar } from "../lab/ordersView/LabOrdersFilterBar";
 import { LabOrderCardsGrid } from "../lab/ordersView/LabOrderCardsGrid";
 import { LabOrdersSegmentedNav } from "../lab/ordersView/LabOrdersSegmentedNav";
 import { LabOrdersTable } from "../lab/ordersView/LabOrdersTable";
 import type { DentalLabOrderData } from "../lab/labMath";
 import { WheelerToothArch } from "../odontogram/WheelerToothArch";
+
+function formatDiagnostic(
+	what: string,
+	whyClinic: string,
+	whatFailed: string,
+	howToFix: string,
+): string {
+	return `[ЧТО ПРОВЕРЕНО: ${what} -> ПОЧЕМУ ЭТО ВАЖНО В КЛИНИКЕ: ${whyClinic} -> ЧТО ИМЕННО ПОШЛО НЕ ТАК: ${whatFailed} -> КАК ИСПРАВИТЬ: ${howToFix}]`;
+}
 
 function collectTagMatches(html: string, tagName: string): Array<{ attrs: string; innerHtml: string; text: string }> {
 	const results: Array<{ attrs: string; innerHtml: string; text: string }> = [];
@@ -45,7 +64,7 @@ function getClassAttr(attrs: string): string {
 
 function isPrimaryClass(cls: string): boolean {
 	return (
-		cls.includes("bg-[var(--primary)]") ||
+		/(?:^|\s)bg-\[var\(--primary\)\](?:\s|$)/.test(cls) ||
 		cls.includes("primary-button") ||
 		cls.includes("dente-btn-primary") ||
 		(/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/"))
@@ -59,17 +78,32 @@ function assertCleanRenderedUiHtml(html: string, contextName: string, opts: { ma
 	assert.equal(
 		/(?:043\/у|804н|54-ФЗ|257\/у)/i.test(visibleText),
 		false,
-		`[${contextName}] В отрендеренном UI утекли канцелярские номера приказов! HTML text: ${visibleText.slice(0, 200)}`,
+		formatDiagnostic(
+			`отсутствие канцеляризмов (043/у, 804н, 54-ФЗ, 257/у) в ${contextName}`,
+			"врач и пациент в частной клинике не должны видеть шифры госприказов в кнопках и карточках",
+			`обнаружен запрещённый код приказа в тексте: ${visibleText.slice(0, 200)}`,
+			"заменить на живые клинические названия («Медкарта приёма», «Прейскурант», «Касса», «Журнал автоклавирования»)",
+		),
 	);
 	assert.equal(
 		/(?:в\s*1\s*клик|1-клик|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност)/i.test(visibleText),
 		false,
-		`[${contextName}] В отрендеренном UI утечка дев-сленга («1 клик» / indexeddb / копеечная точность)!`,
+		formatDiagnostic(
+			`отсутствие дев-жаргона в видимом UI (${contextName})`,
+			"программистский сленг вроде «1 клик» или «IndexedDB» подрывает доверие персонала",
+			`в тексте экрана найдена утечка сленга: ${visibleText.slice(0, 200)}`,
+			"заменить на «Норма», «Готовые комплексы», «Локальная очередь»",
+		),
 	);
 	assert.equal(
 		/[А-Яа-яЁё]+\s+&\s+[А-Яа-яЁё]+/.test(visibleText),
 		false,
-		`[${contextName}] В русском UI торчит англицизм '&' вместо «и»!`,
+		formatDiagnostic(
+			`отсутствие англицизма '&' в русской фразе (${contextName})`,
+			"знак & посреди кириллицы выглядит как непереведённый шаблон",
+			`обнаружен символ '&' между русскими словами в ${contextName}`,
+			"заменить '&' на русский союз «и»",
+		),
 	);
 	const allClasses = [...html.matchAll(/\bclass="([^"]*)"/gi)].map((m) => m[1] || "");
 	for (const cls of allClasses) {
@@ -79,17 +113,32 @@ function assertCleanRenderedUiHtml(html: string, contextName: string, opts: { ma
 		);
 		if (badCls) {
 			assert.fail(
-				`[${contextName}] Синяя/неоновая поверхность "${badCls[0]}" в классе "${cls}"! Запрещены #1e293b/slate-800/#2dd4bf в DENTE — переведи на var(--paper) / var(--primary).`,
+				formatDiagnostic(
+					`цветовая чистота поверхностей (${contextName})`,
+					"синие гробы #1e293b и неон #2dd4bf слепят глаза в Dark Mode и ломают дизайн-систему",
+					`найден запрещённый класс "${badCls[0]}" в "${cls}"`,
+					"перевести на семантические токены var(--paper), var(--paper-soft), var(--primary)",
+				),
 			);
 		}
 		if (!isTinyHairlineDivider && /\bbg-gradient-to-/.test(cls)) {
 			assert.fail(
-				`[${contextName}] Запрещённый градиент "${cls}" на UI-элементе! Используй чистые поверхности var(--paper)/var(--primary) без градиентного мусора.`,
+				formatDiagnostic(
+					`запрет градиентов на контролах (${contextName})`,
+					"градиенты создают визуальный шум и выбиваются из сдержанного клинического стиля",
+					`обнаружен класс градиента "${cls}"`,
+					"заменить на ровную поверхность var(--paper) или var(--primary)",
+				),
 			);
 		}
 		if (/\buppercase\b/.test(cls) && !/\bprint:/.test(cls)) {
 			assert.fail(
-				`[${contextName}] Найден класс КАПСЛОКА "uppercase" (${cls})! По стандарту DENTE весь UI пишется строго в Sentence case.`,
+				formatDiagnostic(
+					`запрет КАПСЛОКА в интерфейсе (${contextName})`,
+					"сплошной верхний регистр замедляет чтение заголовков и выглядит как крик",
+					`обнаружен класс "uppercase" (${cls})`,
+					"убрать uppercase и писать текст строго в Sentence case",
+				),
 			);
 		}
 	}
@@ -98,23 +147,50 @@ function assertCleanRenderedUiHtml(html: string, contextName: string, opts: { ma
 	let primaryCount = 0;
 	for (const btn of buttons) {
 		const cls = getClassAttr(btn.attrs);
+		const nonClassAttrs = btn.attrs.replace(/\bclass="[^"]*"/gi, "");
 		if (/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/")) {
-			assert.fail(`[${contextName}] Кнопка «${btn.text}» использует bg-[var(--teal)] (кислотный неон #2dd4bf в Dark Mode)! Требуется bg-[var(--primary)] text-white.`);
+			assert.fail(
+				formatDiagnostic(
+					`контраст Primary-кнопки «${btn.text}» (${contextName})`,
+					"токен --teal в тёмной теме становится ядовитым #2dd4bf и нечитабелен с белым шрифтом",
+					`использован bg-[var(--teal)] в классе "${cls}"`,
+					"использовать DenteButton variant='primary' или bg-[var(--primary)] text-white",
+				),
+			);
 		}
 		if (isPrimaryClass(cls)) {
 			primaryCount++;
 		}
-		if (/\bdisabled\b/.test(btn.attrs) && /^(?:Сохранить|Печать|Оплатить|Создать|Записать|Новый наряд)/i.test(btn.text)) {
-			assert.fail(`[${contextName}] Критическая кнопка «${btn.text}» заблокирована атрибутом disabled (нарушение Мандата 8e)!`);
+		if (/\bdisabled\b/i.test(nonClassAttrs) && /^(?:Сохранить|Печать|Оплатить|Создать|Записать|Новый наряд|Завершить)/i.test(btn.text)) {
+			assert.fail(
+				formatDiagnostic(
+					`клиническая автономия кнопки «${btn.text}» (${contextName})`,
+					"врач/админ не должен быть заблокирован в рутине из-за необязательных полей (Мандат 8e)",
+					`кнопка «${btn.text}» отрендерена с атрибутом disabled`,
+					"снять disabled и использовать DenteButton с clinicalAutonomy",
+				),
+			);
 		}
 		if (/(?:^|\s)(?:->|=>)(?:\s|$)|\s>\s/.test(btn.text)) {
-			assert.fail(`[${contextName}] Кнопка «${btn.text}» содержит ASCII-стрелку '>' / '->' вместо иконки Lucide!`);
+			assert.fail(
+				formatDiagnostic(
+					`отсутствие ASCII-стрелок на кнопке «${btn.text}» (${contextName})`,
+					"сырые символы '->' и '>' в UI удешевляют интерфейс",
+					`в подписи кнопки найдена текстовая стрелка: «${btn.text}»`,
+					"заменить на иконку Lucide (ArrowRight / ChevronRight)",
+				),
+			);
 		}
 	}
 
 	assert.ok(
 		primaryCount <= maxPrimary,
-		`[${contextName}] Забор Primary CTA: отрендерено ${primaryCount} залитых Primary-кнопок (максимум ${maxPrimary})!`,
+		formatDiagnostic(
+			`единственный Primary CTA в ${contextName}`,
+			"более одной залитой кнопки рассеивает внимание на смене и нарушает иерархию действий (Мандат 8am)",
+			`отрендерено ${primaryCount} залитых Primary-кнопок при потолке ${maxPrimary}`,
+			"оставить 1 залитую Primary CTA, остальные кнопки перевести на Secondary или Ghost",
+		),
 	);
 }
 
@@ -193,7 +269,7 @@ test("LabOrdersFilterBar + LabOrdersSegmentedNav render cleanly with <= 1 Primar
 
 	const combined = `${barHtml}\n${navHtml}`;
 	assertCleanRenderedUiHtml(combined, "LabOrdersHeader+SegmentedNav", { maxPrimaryCtas: 1 });
-	assert.ok(barHtml.includes("Новый наряд в лабораторию"), "Primary CTA должна рендериться в хедере");
+	assert.ok(barHtml.includes("Новый наряд"), "Primary CTA должна рендериться в хедере");
 });
 
 test("LabOrdersTable renders unique order codes and ZERO Primary CTA fences inside tbody rows", () => {
@@ -329,7 +405,398 @@ test("LabOrderCardsGrid renders cards cleanly with unique codes, ZERO Primary CT
 
 	assertCleanRenderedUiHtml(cardsHtml, "LabOrderCardsGrid", { maxPrimaryCtas: 0 });
 	for (const order of SAMPLE_LAB_ORDERS) {
-		assert.ok(cardsHtml.includes(String(order.patientName)), `Карточка потеряла пациента ${order.patientName}`);
-		assert.ok(cardsHtml.includes(String(order.toothFdi)), `Карточка потеряла зуб ${order.toothFdi}`);
+		assert.ok(
+			cardsHtml.includes(String(order.patientName)),
+			formatDiagnostic(
+				"отображение ФИО пациента в карточке наряда ЗТЛ",
+				"техник и врач на мобильном экране обязаны видеть, чья коронка в работе",
+				`в HTML карточек потерян пациент ${order.patientName}`,
+				"проверить рендер patientName в LabOrderCardsGrid.tsx",
+			),
+		);
+		assert.ok(
+			cardsHtml.includes(String(order.toothFdi)),
+			formatDiagnostic(
+				"отображение номера зуба FDI в карточке наряда ЗТЛ",
+				"без номера зуба возможна путаница при примерке ортопедической конструкции",
+				`в HTML карточек потерян зуб ${order.toothFdi}`,
+				"проверить рендер toothFdi в LabOrderCardsGrid.tsx",
+			),
+		);
 	}
+});
+
+test("DenteButton enforces Mandate 8e Primary CTA autonomy, desktop density and <=768px 44px touch targets without pointer:coarse", () => {
+	const primaryEvenWithDisabledHtml = renderToStaticMarkup(
+		React.createElement(
+			DenteButton,
+			{
+				variant: "primary",
+				size: "md",
+				disabled: true,
+				leftIcon: React.createElement(Plus, null),
+			},
+			"Сохранить приём",
+		),
+	);
+
+	assertCleanRenderedUiHtml(primaryEvenWithDisabledHtml, "DenteButton.Primary", { maxPrimaryCtas: 1 });
+	const [primaryBtn] = collectTagMatches(primaryEvenWithDisabledHtml, "button");
+	assert.ok(primaryBtn, "DenteButton обязан отрендерить <button>");
+	const primaryNonClassAttrs = primaryBtn.attrs.replace(/\bclass="[^"]*"/gi, "");
+	assert.equal(
+		/\bdisabled\b/i.test(primaryNonClassAttrs),
+		false,
+		formatDiagnostic(
+			"разблокированный Primary CTA по Мандату 8e",
+			"даже при переданном disabled=true главная клиническая кнопка по умолчанию остаётся доступной врачу",
+			`кнопка «${primaryBtn.text}» получила атрибут disabled`,
+			"проверить default isAutonomous = clinicalAutonomy ?? variant === 'primary' в DenteButton.tsx",
+		),
+	);
+	const primaryCls = getClassAttr(primaryBtn.attrs);
+	assert.ok(
+		primaryCls.includes("h-9") && primaryCls.includes("min-h-[36px]"),
+		formatDiagnostic(
+			"десктопная высота Primary-кнопки (36px)",
+			"на мониторе 1440x900 кнопки должны сохранять плотность Studio HIG (h-9 = 36px)",
+			`классы кнопки не содержат h-9 min-h-[36px]: ${primaryCls}`,
+			"проверить SIZE_CLASSES.md в DenteButton.tsx",
+		),
+	);
+	assert.ok(
+		primaryCls.includes("max-md:h-11") && primaryCls.includes("max-md:min-h-[44px]"),
+		formatDiagnostic(
+			"мобильный тач-таргет >=44px на <=768px без раздувания ПК-моноблоков",
+			"врач в перчатках на смартфоне 390px обязан уверенно попадать по кнопке, не ломая десктоп через (pointer: coarse)",
+			`отсутствуют классы max-md:h-11 / max-md:min-h-[44px] в ${primaryCls}`,
+			"задать max-md:min-h-[44px] max-md:h-11 в SIZE_CLASSES.md",
+		),
+	);
+	assert.equal(
+		primaryCls.includes("pointer: coarse") || primaryCls.includes("pointer:coarse"),
+		false,
+		formatDiagnostic(
+			"запрет глобального (pointer: coarse) на кнопках",
+			"сенсорные моноблоки >=1024px при pointer:coarse раздуваются в детские подушки",
+			`обнаружен pointer:coarse в классах кнопки: ${primaryCls}`,
+			"ограничить тач-размеры строго брейкпоинтом max-md:",
+		),
+	);
+
+	const secondaryDisabledHtml = renderToStaticMarkup(
+		React.createElement(
+			DenteButton,
+			{ variant: "secondary", size: "sm", disabled: true },
+			"Обновить",
+		),
+	);
+	assert.ok(
+		/\bdisabled\b/.test(secondaryDisabledHtml),
+		formatDiagnostic(
+			"поддержка disabled на Secondary кнопках",
+			"вспомогательные кнопки без clinicalAutonomy должны уметь блокироваться на время запроса",
+			"Secondary кнопка с disabled=true не получила атрибут disabled",
+			"проверить effectiveDisabled для variant !== 'primary' в DenteButton.tsx",
+		),
+	);
+
+	const iconOnlyHtml = renderToStaticMarkup(
+		React.createElement(DenteButton, {
+			variant: "ghost",
+			size: "md",
+			"aria-label": "Проверить статус",
+			leftIcon: React.createElement(ShieldCheck, null),
+		}),
+	);
+	assert.ok(
+		iconOnlyHtml.includes("max-md:w-11") && iconOnlyHtml.includes("max-md:min-w-[44px]"),
+		formatDiagnostic(
+			"мобильный хитбокс >=44x44px для icon-only кнопки",
+			"мелкие иконочные кнопки <44px на смартфоне приводят к промахам",
+			`в icon-only кнопке отсутствуют max-md:w-11 max-md:min-w-[44px]: ${iconOnlyHtml}`,
+			"проверить iconOnlySizeClass в DenteButton.tsx",
+		),
+	);
+});
+
+test("DenteMoney formats bigint, 0n, negative debt, large kopecks without float drift and renders '—' for null/NaN", () => {
+	const zeroHtml = renderToStaticMarkup(React.createElement(DenteMoney, { kopecks: 0n }));
+	const zeroText = zeroHtml.replace(/<[^>]+>/g, "").trim();
+	assert.match(
+		zeroText,
+		/^0[\s\u00a0]*₽$/,
+		formatDiagnostic(
+			"рендер нулевого баланса 0n в DenteMoney",
+			"нулевой баланс должен честно отображаться как «0 ₽», а не пропадать",
+			`получено «${zeroText}» вместо «0 ₽»`,
+			"проверить formatDisplayAmount(0n) в DenteMoney.tsx",
+		),
+	);
+
+	const nullHtml = renderToStaticMarkup(React.createElement(DenteMoney, { kopecks: null }));
+	const nanHtml = renderToStaticMarkup(React.createElement(DenteMoney, { kopecks: Number.NaN }));
+	assert.equal(
+		nullHtml.replace(/<[^>]+>/g, "").trim(),
+		"—",
+		formatDiagnostic(
+			"рендер null суммы как '—' вместо ложного '0 ₽' (Мандат 8bi)",
+			"незагруженная сумма не должна вводить кассира в заблуждение, будто долг равен 0 ₽",
+			`для kopecks=null отрендерено «${nullHtml}»`,
+			"возвращать '—' при kopecks === null || kopecks === undefined",
+		),
+	);
+	assert.equal(
+		nanHtml.replace(/<[^>]+>/g, "").trim(),
+		"—",
+		formatDiagnostic(
+			"защита DenteMoney от NaN/Infinity",
+			"нечисловые значения не должны превращаться в 'NaN ₽'",
+			`для kopecks=NaN отрендерено «${nanHtml}»`,
+			"проверять Number.isFinite(kopecks) в DenteMoney.tsx",
+		),
+	);
+
+	const debtHtml = renderToStaticMarkup(
+		React.createElement(DenteMoney, {
+			kopecks: -125050n,
+			showKopecks: true,
+			emphasize: "debt",
+		}),
+	);
+	const debtText = debtHtml.replace(/<[^>]+>/g, "").trim();
+	assert.ok(
+		debtText.includes("1") && debtText.includes("250") && debtText.includes("50") && debtText.includes("₽"),
+		formatDiagnostic(
+			"форматирование отрицательного долга -125050n с копейками в DenteMoney",
+			"потеря знака минус или копеек искажает долг пациента в кассе",
+			`получена строка «${debtText}»`,
+			"проверить formatKopecksToRub для отрицательных bigint",
+		),
+	);
+	assert.ok(
+		debtText.startsWith("-") || debtText.startsWith("−"),
+		formatDiagnostic(
+			"сохранение знака минус у отрицательного долга",
+			"долг пациента нельзя показывать как положительный депозит",
+			`отсутствует знак минус в начале: «${debtText}»`,
+			"сохранять префикс минуса в formatKopecksToRub",
+		),
+	);
+
+	const hugeBigintHtml = renderToStaticMarkup(
+		React.createElement(DenteMoney, { kopecks: 123456789012345n, showKopecks: true }),
+	);
+	const hugeText = hugeBigintHtml.replace(/<[^>]+>/g, "").trim();
+	assert.ok(
+		hugeText.includes("45") && hugeText.includes("123"),
+		formatDiagnostic(
+			"отсутствие потери точности float на крупных bigint суммах",
+			"IEEE 754 float теряет копейки при >9e15 / делении на 100 (Мандат 8bm)",
+			`крупное bigint значение исказилось: «${hugeText}»`,
+			"использовать formatKopecksToRub(exact) для bigint без Number()",
+		),
+	);
+	assert.ok(
+		debtHtml.includes("font-mono") && debtHtml.includes("tabular-nums") && debtHtml.includes("text-right"),
+		formatDiagnostic(
+			"табулярное моноширинное выравнивание сумм в DenteMoney",
+			"без tabular-nums цифры в колонках счетов и ведомости прыгают по горизонтали",
+			`отсутствуют классы font-mono tabular-nums text-right: ${debtHtml}`,
+			"проверить базовые классы DenteMoney.tsx",
+		),
+	);
+});
+
+test("ResponsiveModalSurface enforces strictly ONE [X] button, Cancel-left-of-CTA order, unique useId() and BottomSheet geometry", () => {
+	const modalA = renderToStaticMarkup(
+		React.createElement(
+			ResponsiveModalSurface,
+			{
+				open: true,
+				onClose: () => {},
+				title: "Закрытие кассовой смены",
+				subtitle: "Смена №12 · Администратор",
+				primaryAction: {
+					label: "Закрыть смену",
+					onClick: () => {},
+				},
+			},
+			React.createElement("p", null, "Сверка наличных и эквайринга"),
+		),
+	);
+	const dualModalsHtml = renderToStaticMarkup(
+		React.createElement(
+			React.Fragment,
+			null,
+			React.createElement(
+				ResponsiveModalSurface,
+				{
+					open: true,
+					onClose: () => {},
+					title: "Закрытие кассовой смены",
+				},
+				React.createElement("p", null, "Первая модалка"),
+			),
+			React.createElement(
+				ResponsiveModalSurface,
+				{
+					open: true,
+					onClose: () => {},
+					title: "Новый наряд в ЗТЛ",
+				},
+				React.createElement("p", null, "Вторая модалка"),
+			),
+		),
+	);
+
+	assertCleanRenderedUiHtml(modalA, "ResponsiveModalSurface", { maxPrimaryCtas: 1 });
+	const buttons = collectTagMatches(modalA, "button");
+	const closeButtons = buttons.filter(
+		(b) => b.attrs.includes("close-btn") || b.attrs.includes('aria-label="Закрыть"') || b.text === "Закрыть",
+	);
+	assert.equal(
+		closeButtons.length,
+		1,
+		formatDiagnostic(
+			"единственная кнопка закрытия [X] в ResponsiveModalSurface",
+			"дублирование [X] в шапке и второй кнопки «Закрыть» в футере загромождает модалку (Мандат 8al)",
+			`найдено кнопок закрытия: ${closeButtons.length}`,
+			"оставить ровно одну кнопку [X] в шапке модалки",
+		),
+	);
+
+	const cancelIdx = modalA.indexOf(">Отмена<");
+	const ctaIdx = modalA.indexOf(">Закрыть смену<");
+	assert.ok(
+		cancelIdx > 0 && ctaIdx > cancelIdx,
+		formatDiagnostic(
+			"порядок кнопок футера «Отмена» слева от Primary CTA",
+			"по стандарту macOS/DENTE безопасное действие «Отмена» всегда слева от подтверждения",
+			`cancelIdx=${cancelIdx}, ctaIdx=${ctaIdx}`,
+			"разместить кнопку Отмена перед primaryAction в футере ResponsiveModalSurface",
+		),
+	);
+
+	assert.ok(
+		modalA.includes("dente-modal-backdrop") && modalA.includes("max-md:rounded-t-[24px]"),
+		formatDiagnostic(
+			"z-index слой и мобильный BottomSheet в ResponsiveModalSurface",
+			"на <=768px модалка должна выезжать снизу со скруглением 24px и слоем z-[var(--z-studio,100)]",
+			"отсутствуют dente-modal-backdrop или max-md:rounded-t-[24px]",
+			"проверить классы modalTree в ResponsiveModalSurface.tsx",
+		),
+	);
+
+	const labelledIds = [...dualModalsHtml.matchAll(/aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
+	assert.equal(labelledIds.length, 2);
+	assert.notEqual(
+		labelledIds[0],
+		labelledIds[1],
+		formatDiagnostic(
+			"уникальный aria-labelledby через useId() между модалками",
+			"совпадающие id ломают доступность и скринридеры при переключении окон",
+			`получены id: A=${labelledIds[0]}, B=${labelledIds[1]}`,
+			"генерировать titleId через React.useId()",
+		),
+	);
+
+	const closedHtml = renderToStaticMarkup(
+		React.createElement(
+			ResponsiveModalSurface,
+			{ open: false, onClose: () => {}, title: "Скрытая" },
+			"content",
+		),
+	);
+	assert.equal(closedHtml, "", "При open={false} модалка не должна оставлять мусорных узлов в DOM");
+});
+
+test("DenteEmptyState, DenteSegmented, DenteInput, DenteBadge adhere strictly to Design System 1.0 & HIG", () => {
+	const emptyHtml = renderToStaticMarkup(
+		React.createElement(DenteEmptyState, {
+			title: "Счетов за смену пока нет",
+			description: "Оформите первый приём или примите аванс от пациента.",
+			actionLabel: "Создать счёт",
+			onAction: () => {},
+		}),
+	);
+	assertCleanRenderedUiHtml(emptyHtml, "DenteEmptyState", { maxPrimaryCtas: 0 });
+	assert.equal(
+		emptyHtml.includes("backdrop-blur"),
+		false,
+		formatDiagnostic(
+			"запрет backdrop-blur на пустых состояниях (DenteEmptyState)",
+			"GPU-размытие на карточках вешает моноблоки на 4 ГБ ОЗУ (Мандат 8t)",
+			"в DenteEmptyState обнаружен backdrop-blur",
+			"использовать спокойную подложку bg-[var(--paper-soft)] без blur",
+		),
+	);
+	assert.ok(emptyHtml.includes("py-12") && emptyHtml.includes("w-10 h-10"));
+
+	const segmentedHtml = renderToStaticMarkup(
+		React.createElement(DenteSegmented, {
+			value: "optimum",
+			onChange: () => {},
+			options: [
+				{ value: "economy", label: "Эконом", count: 2 },
+				{ value: "optimum", label: "Оптимум", count: 4 },
+				{ value: "premium", label: "Премиум", count: 1 },
+			],
+		}),
+	);
+	assertCleanRenderedUiHtml(segmentedHtml, "DenteSegmented", { maxPrimaryCtas: 0 });
+	assert.ok(
+		segmentedHtml.includes('role="tablist"') &&
+			segmentedHtml.includes("bg-[var(--paper-soft)]") &&
+			segmentedHtml.includes("max-md:min-h-[44px]"),
+		formatDiagnostic(
+			"канонические токены и мобильные таргеты в DenteSegmented",
+			"сегментный переключатель должен использовать --paper/--paper-soft без Primary-заливки и >=44px на мобильных",
+			`классы DenteSegmented не соответствуют стандарту: ${segmentedHtml}`,
+			"проверить DenteSegmented.tsx",
+		),
+	);
+
+	const inputHtml = renderToStaticMarkup(
+		React.createElement(DenteInput, {
+			label: "Поиск пациента",
+			value: "Иванов",
+			leftIcon: React.createElement(Search, null),
+			onClear: () => {},
+			onVoiceTrigger: () => {},
+			error: "Укажите минимум 2 символа",
+		}),
+	);
+	assertCleanRenderedUiHtml(inputHtml, "DenteInput", { maxPrimaryCtas: 0 });
+	assert.ok(
+		inputHtml.includes("pl-10") &&
+			inputHtml.includes("h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px]") &&
+			inputHtml.includes('aria-invalid="true"'),
+		formatDiagnostic(
+			"защита от наезда иконки на текст и доступность ошибок в DenteInput",
+			"при leftIcon обязателен pl-10, иначе иконка лупы наезжает на ФИО пациента; ошибка должна отмечаться aria-invalid",
+			`проверьте классы DenteInput: ${inputHtml}`,
+			"задавать pl-10 при leftIcon и aria-invalid='true' при error",
+		),
+	);
+
+	const badgeHtml = renderToStaticMarkup(
+		React.createElement(
+			DenteBadge,
+			{ tone: "success", dot: true },
+			"Оплачено",
+		),
+	);
+	assertCleanRenderedUiHtml(badgeHtml, "DenteBadge", { maxPrimaryCtas: 0 });
+	assert.ok(
+		badgeHtml.includes("h-6 px-2 text-xs") &&
+			badgeHtml.includes("rounded-full") &&
+			badgeHtml.includes('data-badge-dot="true"'),
+		formatDiagnostic(
+			"геометрия статус-пилюли DenteBadge",
+			"статусы обязаны быть спокойными пилюлями h-6 px-2 text-xs rounded-full в Sentence case",
+			`неверные классы DenteBadge: ${badgeHtml}`,
+			"проверить DenteBadge.tsx",
+		),
+	);
 });

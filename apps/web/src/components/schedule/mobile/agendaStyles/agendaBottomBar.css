@@ -8,21 +8,10 @@
   z-index: 40;
   display: flex;
   align-items: center;
-  padding: 8px 12px;
-  background: var(--paper-strong);
-  border-top: 1px solid var(--line);
+  padding: 6px 12px 8px;
+  background: transparent;
+  border-top: none;
   box-sizing: border-box;
-}
-
-/* Гарантированное перекрытие щелей между плавающей кнопкой и нижним таббаром */
-.schedule-mobile-bottom-bar::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: 24px;
-  background: var(--paper-strong);
   pointer-events: none;
 }
 

@@ -207,7 +207,8 @@ export class KioskManager {
 		try {
 			const desktopState = await toggleDesktopKioskMode(true);
 			fsSuccess = desktopState.isFullScreen || desktopState.isKiosk;
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[KioskMode] Desktop kiosk toggle failed, trying browser fullscreen:", err);
 			fsSuccess = false;
 		}
 
@@ -219,8 +220,9 @@ export class KioskManager {
 				} else {
 					fsSuccess = true;
 				}
-			} catch {
+			} catch (err: unknown) {
 				// User gesture required or forbidden in iframe
+				clientLogger.warn("[KioskMode] Browser requestFullscreen unavailable:", err);
 				fsSuccess = false;
 			}
 		}
@@ -416,7 +418,8 @@ export class KioskManager {
 				await (this.wakeLockSentinel as { release: () => Promise<void> }).release();
 				this.wakeLockSentinel = null;
 				return true;
-			} catch {
+			} catch (err) {
+				clientLogger.debug("WakeLock release skipped", err, { module: "kioskMode" });
 				this.wakeLockSentinel = null;
 				return false;
 			}

@@ -1,6 +1,7 @@
 import React from "react";
 import { Award, ChevronRight, FileText, TrendingUp } from "lucide-react";
 import { money } from "../../../AppHelpers";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftEarningsCardProps {
 	readonly totalRevenueRub: number;
@@ -89,24 +90,17 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						{doctorCommissionPct}% гонорар
 					</span>
 					{onPrintStatement && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onPrintStatement}
-							className="secondary-button"
-							style={{
-								height: "30px",
-								fontSize: "12px",
-								padding: "0 10px",
-								display: "inline-flex",
-								alignItems: "center",
-								gap: "5px",
-							}}
 							data-testid="btn-doctor-statement"
-							title="Печать расчетного листа за смену"
+							title="Печать расчётного листа за смену"
 						>
-							<FileText size={13} aria-hidden="true" />
+							<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>Ведомость смены</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -205,25 +199,16 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 			>
 				<span>Личный расчет ведётся автоматически по прайс-листу клиники</span>
 				{onPrintStatement && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onPrintStatement}
-						style={{
-							background: "transparent",
-							border: "none",
-							color: "var(--teal)",
-							fontSize: "12px",
-							fontWeight: 600,
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "4px",
-							padding: 0,
-						}}
+						className="text-[var(--primary-text,var(--primary))]"
 					>
 						<span>Расчётный лист</span>
-						<ChevronRight size={13} aria-hidden="true" />
-					</button>
+						<ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+					</DenteButton>
 				)}
 			</div>
 		</section>

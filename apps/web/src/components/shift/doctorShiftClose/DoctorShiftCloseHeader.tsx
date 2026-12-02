@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftCloseHeaderProps {
 	readonly doctorFullName: string;
@@ -42,15 +43,17 @@ export const DoctorShiftCloseHeader: React.FC<DoctorShiftCloseHeaderProps> = ({
 					</div>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="icon-button min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-xl text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] shrink-0"
+					className="!px-2 shrink-0"
 					aria-label="Закрыть модальное окно"
 					data-testid="shift-close-modal-close-btn"
 				>
-					<X className="w-5 h-5" />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 		</div>
 	);

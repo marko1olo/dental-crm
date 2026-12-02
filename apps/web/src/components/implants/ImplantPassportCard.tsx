@@ -7,6 +7,7 @@ import React, { useMemo } from "react";
 import { Activity, Award, Copy, Printer, QrCode, Send, Share2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { generateCode128Svg, generateQrCodeSvg } from "@dental/shared";
 import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
+import { DenteButton } from "../ui/DenteButton";
 import { showToast } from "../GlobalToast";
 import { DentalImplant } from "../icons/DentalIcons";
 import type { FastImplantPassportData } from "./implantQuickPresets";
@@ -212,20 +213,26 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 						{data.toothFdi ? `Зуб FDI #${data.toothFdi}` : "Зуб FDI #____"}
 					</span>
 					<div className="flex items-center gap-2 print:hidden">
-						<button type="button" onClick={handleShareWhatsApp} className="icon-button min-h-[44px] min-w-[44px] text-[var(--primary)]" title="Поделиться в WhatsApp" data-testid="btn-share-whatsapp">
+						<DenteButton variant="ghost" size="md" onClick={handleShareWhatsApp} className="text-[var(--primary)]" title="Поделиться в WhatsApp" aria-label="Поделиться в WhatsApp" data-testid="btn-share-whatsapp">
 							<Share2 size={16} />
-						</button>
-						<button type="button" onClick={handleShareTelegram} className="icon-button min-h-[44px] min-w-[44px] text-[var(--primary)]" title="Поделиться в Telegram" data-testid="btn-share-telegram">
+						</DenteButton>
+						<DenteButton variant="ghost" size="md" onClick={handleShareTelegram} className="text-[var(--primary)]" title="Поделиться в Telegram" aria-label="Поделиться в Telegram" data-testid="btn-share-telegram">
 							<Send size={16} />
-						</button>
-						<button type="button" onClick={handleCopy} className="icon-button min-h-[44px] min-w-[44px] text-[var(--ink)]" title="Скопировать данные паспорта" data-testid="btn-copy-passport-card">
+						</DenteButton>
+						<DenteButton variant="ghost" size="md" onClick={handleCopy} title="Скопировать данные паспорта" aria-label="Скопировать данные паспорта" data-testid="btn-copy-passport-card">
 							<Copy size={16} />
-						</button>
-						<button type="button" onClick={handlePrint} className="dente-btn dente-btn-primary min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 py-1.5 text-xs sm:text-sm inline-flex items-center gap-2 font-medium rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm cursor-pointer active:scale-95 transition-all" title="Распечатать паспорт / гарантийный сертификат А5" data-testid="btn-print-passport-card">
-							<Printer size={16} className="shrink-0 text-white" />
+						</DenteButton>
+						<DenteButton
+							variant="primary"
+							size="md"
+							onClick={handlePrint}
+							title="Распечатать паспорт / гарантийный сертификат А5"
+							data-testid="btn-print-passport-card"
+							leftIcon={<Printer size={16} className="shrink-0" />}
+						>
 							<span className="hidden sm:inline">Распечатать паспорт (А5)</span>
 							<span className="sm:hidden">Печать А5</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>

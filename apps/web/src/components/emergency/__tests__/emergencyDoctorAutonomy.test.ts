@@ -5,26 +5,27 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import '../../../../testCssStub.mjs';
-import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { EmergencyRescueModal } from '../EmergencyRescueModal';
 import { calculateAllEmergencyDosages, calculateLipidRescueDoses, generateSmpDispatchCheatSheet, type EmergencyIncidentInput } from '../emergencyRescueEngine';
 
-const emergencyDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
 describe('Red Team Inquisition: Doctor Autonomy (Mandate 8e)', () => {
 	it('Has zero disabled buttons or blocked controls on critical rescue path', () => {
-		const modalPath = path.join(emergencyDir, 'EmergencyRescueModal.tsx');
-		const content = fs.readFileSync(modalPath, 'utf8');
-		const buttonMatches = content.match(/<button[^>]*disabled[^>]*>/gi) || [];
-		assert.equal(buttonMatches.length, 0, 'No buttons in EmergencyRescueModal may be disabled');
-
-		const html = renderToString(React.createElement(EmergencyRescueModal, { isOpen: true, onClose: () => {} }));
-		assert.ok(!html.includes('disabled=""') && !html.includes('disabled '), 'Rendered HTML must have zero disabled buttons');
+		const html = renderToString(
+			React.createElement(EmergencyRescueModal, {
+				isOpen: true,
+				onClose: () => {},
+				onApplyToDiary: () => {},
+				clinicName: 'Тест Клиника',
+				initialPatientName: 'Пациент Тест',
+			})
+		);
+		const buttonTags = html.match(/<button\b[^>]*>/gi) ?? [];
+		assert.ok(buttonTags.length > 0, 'EmergencyRescueModal must render actionable buttons');
+		const disabledButtons = buttonTags.filter((tag) => /\bdisabled\b/i.test(tag));
+		assert.equal(disabledButtons.length, 0, 'Rendered HTML must have zero disabled buttons');
+		const closedHtml = renderToString(React.createElement(EmergencyRescueModal, { isOpen: false, onClose: () => {} }));
+		assert.equal(closedHtml, '', 'Closed modal must render empty markup');
 	});
 
 	it('Provides 1-click weight preset chips for instantaneous dose recalculation without keyboard typing', () => {

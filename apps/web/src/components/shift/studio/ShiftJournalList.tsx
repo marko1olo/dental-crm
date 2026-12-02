@@ -6,6 +6,7 @@
 
 import React from "react";
 import { Printer } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../ui";
 import { type CashShiftRecord, formatKopecksToRub } from "../shiftCatalogData";
 
 export interface ShiftJournalListProps {
@@ -34,26 +35,17 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 			data-shift-journal-count={visibleShifts.length}
 		>
 			<div className="flex items-center justify-between gap-2">
-				<div className="flex gap-1.5">
-					{(["all", "open", "closed"] as const).map((mode) => (
-						<button
-							key={mode}
-							type="button"
-							onClick={() => onFilterChange(mode)}
-							className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-								filter === mode
-									? "bg-[var(--primary)] text-white"
-									: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)]"
-							}`}
-						>
-							{mode === "all"
-								? "Все"
-								: mode === "open"
-									? "Открытые"
-									: "Закрытые"}
-						</button>
-					))}
-				</div>
+				<DenteSegmented<"all" | "open" | "closed">
+					size="sm"
+					value={filter}
+					onChange={onFilterChange}
+					ariaLabel="Фильтр смен"
+					options={[
+						{ value: "all", label: "Все" },
+						{ value: "open", label: "Открытые" },
+						{ value: "closed", label: "Закрытые" },
+					]}
+				/>
 				<span className="text-xs text-[var(--muted)]">
 					Всего смен: <b>{visibleShifts.length}</b>
 				</span>
@@ -105,15 +97,16 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 							</div>
 
 							{shift.status === "closed" && (
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => (onPrintZReport ? onPrintZReport(shift) : window.print())}
-									className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
 									title="Распечатать Z-отчёт смены"
 								>
-									<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />
+									<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 									<span>Z-отчёт</span>
-								</button>
+								</DenteButton>
 							)}
 						</div>
 					</div>

@@ -17,6 +17,7 @@ import {
 	RefreshCw,
 } from "lucide-react";
 import { kopecksToRub } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { formatKopecksToRub } from "../shiftCatalogData";
 
 export interface ShiftDrawerActionsProps {
@@ -109,18 +110,20 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						<CreditCard className="w-3.5 h-3.5 text-sky-600" />
 						Сверка терминала эквайринга ({formatKopecksToRub(cardRevenueKop)})
 					</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsTerminalReconciled(!isTerminalReconciled)}
-						className={`min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+						className={
 							isTerminalReconciled
-								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
-								: "border-[var(--line)] text-[var(--muted)]"
-						}`}
+								? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+								: ""
+						}
 					>
-						<CheckCircle2 className="w-3.5 h-3.5" />
-						{isTerminalReconciled ? "Терминал сверен ✓" : "Подтвердить сверку"}
-					</button>
+						<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+						<span>{isTerminalReconciled ? "Терминал сверен ✓" : "Подтвердить сверку"}</span>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -132,35 +135,37 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 				</span>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => setEncashmentOption("retain_change")}
-						className={`min-h-[44px] p-2.5 rounded-xl border text-left flex flex-col justify-center transition-colors cursor-pointer ${
+						className={`!min-h-[44px] !h-auto !p-2.5 !rounded-xl !flex-col !items-start !justify-center !text-left ${
 							encashmentOption === "retain_change"
-								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold"
-								: "border-[var(--line)] text-[var(--muted)]"
+								? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+								: ""
 						}`}
 					>
 						<span>Оставить размен на утро</span>
 						<span className="text-[11px] font-normal opacity-80">
 							Инкассировать только прибыль
 						</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => setEncashmentOption("full")}
-						className={`min-h-[44px] p-2.5 rounded-xl border text-left flex flex-col justify-center transition-colors cursor-pointer ${
+						className={`!min-h-[44px] !h-auto !p-2.5 !rounded-xl !flex-col !items-start !justify-center !text-left ${
 							encashmentOption === "full"
-								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold"
-								: "border-[var(--line)] text-[var(--muted)]"
+								? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+								: ""
 						}`}
 					>
 						<span>Полная инкассация в сейф</span>
 						<span className="text-[11px] font-normal opacity-80">
 							Изъять всю наличность
 						</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				{encashmentOption === "retain_change" && (
@@ -184,25 +189,25 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 			<div className="shift-card space-y-3">
 				<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onPrintXReport || (() => window.print())}
-							className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
 							title="Печать промежуточного X-отчёта без гашения"
 						>
-							<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>Промежуточный X-отчёт</span>
-						</button>
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onExportJournal || (() => window.print())}
-							className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
 							title="Экспорт ведомости смены"
 						>
-							<Download className="w-3.5 h-3.5" />
+							<Download className="w-4 h-4 shrink-0" />
 							<span>Экспорт</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					<label className="flex items-center gap-2 text-xs font-medium text-[var(--ink)] cursor-pointer select-none">

@@ -1,5 +1,6 @@
 import type React from "react";
 import { BarChart3, RefreshCw, X } from "lucide-react";
+import { DenteBadge, DenteButton, DenteSegmented } from "../../../ui";
 import type { ManagerialPnlPeriodPreset } from "../useManagerialPnl";
 
 export interface PnlHeaderProps {
@@ -12,11 +13,11 @@ export interface PnlHeaderProps {
 	readonly expenseCount?: number | undefined;
 }
 
-const PERIOD_BUTTONS: Array<{ preset: ManagerialPnlPeriodPreset; label: string }> = [
-	{ preset: "current_month", label: "Текущий месяц" },
-	{ preset: "prev_month", label: "Прошлый месяц" },
-	{ preset: "quarter", label: "Квартал" },
-	{ preset: "year", label: "Год" },
+const PERIOD_BUTTONS: Array<{ value: ManagerialPnlPeriodPreset; label: string }> = [
+	{ value: "current_month", label: "Текущий месяц" },
+	{ value: "prev_month", label: "Прошлый месяц" },
+	{ value: "quarter", label: "Квартал" },
+	{ value: "year", label: "Год" },
 ];
 
 export const PnlHeader: React.FC<PnlHeaderProps> = ({
@@ -31,52 +32,53 @@ export const PnlHeader: React.FC<PnlHeaderProps> = ({
 	const badgeText =
 		cashBoxCount !== undefined
 			? `${cashBoxCount} касс · ${expenseCount ?? 0} статей расходов`
-			: "Управленческий учет";
+			: "Управленческий учёт";
 
 	return (
 		<div className="pnl-header">
 			<div className="pnl-header-title-box">
 				<h2 className="pnl-title">
-					<BarChart3 size={18} className="pnl-title-icon" />
-					<span>Управленческий отчет P&L (Прибыли и убытки)</span>
+					<BarChart3 className="w-4 h-4 pnl-title-icon shrink-0" aria-hidden="true" />
+					<span>Управленческий отчёт P&L (Прибыли и убытки)</span>
 				</h2>
-				<span className="pnl-badge hidden xl:inline-flex">{badgeText}</span>
+				<div className="hidden xl:inline-flex">
+					<DenteBadge tone="neutral">{badgeText}</DenteBadge>
+				</div>
 			</div>
 
 			<div className="pnl-header-actions">
-				<div className="pnl-period-switcher" role="group" aria-label="Период отчета">
-					{PERIOD_BUTTONS.map(({ preset, label }) => (
-						<button
-							key={preset}
-							type="button"
-							className={`pnl-date-btn ${periodPreset === preset ? "active" : ""}`}
-							onClick={() => onSetPeriodPreset(preset)}
-						>
-							{label}
-						</button>
-					))}
-				</div>
+				<DenteSegmented
+					size="sm"
+					value={periodPreset}
+					onChange={onSetPeriodPreset}
+					options={PERIOD_BUTTONS}
+					ariaLabel="Период отчёта"
+				/>
 
-				<button
+				<DenteButton
 					type="button"
-					className="pnl-date-btn pnl-icon-btn"
+					variant="secondary"
+					size="sm"
 					onClick={onRefresh}
 					disabled={loading}
-					title="Обновить расчет"
-					aria-label="Обновить расчет"
+					title="Обновить расчёт"
+					aria-label="Обновить расчёт"
+					className="!w-8 !h-8 !p-0"
 				>
-					<RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-				</button>
+					<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
-					className="pnl-btn-close"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
 					title="Закрыть"
 					aria-label="Закрыть"
+					className="!w-8 !h-8 !p-0"
 				>
-					<X size={16} />
-				</button>
+					<X className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			</div>
 		</div>
 	);

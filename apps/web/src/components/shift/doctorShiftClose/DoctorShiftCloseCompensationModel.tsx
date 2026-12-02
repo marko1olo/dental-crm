@@ -1,6 +1,7 @@
 import React from "react";
 import { Calculator } from "lucide-react";
 import { money } from "../../../AppHelpers";
+import { DenteSegmented } from "../../ui";
 import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
 import type { DoctorShiftCompensationModel as CompensationModelType } from "./doctorShiftCloseTypes";
 import { DoctorShiftCompensationInputs } from "./DoctorShiftCompensationInputs";
@@ -43,32 +44,29 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
 					<Calculator className="w-3.5 h-3.5 text-[var(--primary)]" /> Модель расчёта заработка
 				</span>
-				<div className="dente-segmented-bar" role="group" aria-label="Модель начисления смены">
-					<button
-						type="button"
-						className={`dente-segmented-item ${compensationModel === "piece_rate" ? "active" : ""}`}
-						onClick={() => onSetCompensationModel("piece_rate")}
-						data-testid="shift-model-piece-rate"
-					>
-						Сдельщина (% от услуг)
-					</button>
-					<button
-						type="button"
-						className={`dente-segmented-item ${compensationModel === "chair_rental" ? "active" : ""}`}
-						onClick={() => onSetCompensationModel("chair_rental")}
-						data-testid="shift-model-chair-rental"
-					>
-						Аренда кресла (фикс)
-					</button>
-					<button
-						type="button"
-						className={`dente-segmented-item ${compensationModel === "salary_plus_bonus" ? "active" : ""}`}
-						onClick={() => onSetCompensationModel("salary_plus_bonus")}
-						data-testid="shift-model-salary-bonus"
-					>
-						Оклад + %
-					</button>
-				</div>
+				<DenteSegmented<CompensationModelType>
+					size="sm"
+					value={compensationModel}
+					onChange={onSetCompensationModel}
+					ariaLabel="Модель начисления смены"
+					options={[
+						{
+							value: "piece_rate",
+							label: "Сдельщина (% от услуг)",
+							testId: "shift-model-piece-rate",
+						},
+						{
+							value: "chair_rental",
+							label: "Аренда кресла (фикс)",
+							testId: "shift-model-chair-rental",
+						},
+						{
+							value: "salary_plus_bonus",
+							label: "Оклад + %",
+							testId: "shift-model-salary-bonus",
+						},
+					]}
+				/>
 			</div>
 
 			<DoctorShiftCompensationInputs

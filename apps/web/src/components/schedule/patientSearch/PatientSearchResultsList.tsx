@@ -49,7 +49,7 @@ export const PatientSearchResultsList: React.FC<Props> = ({
 									type="button"
 									data-testid="search-modal-instant-book-enter-btn"
 									onClick={() => onQuickSubmit()}
-									className="h-9 px-4 rounded-xl bg-[var(--teal,var(--brand-primary))] hover:brightness-110 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+									className="h-9 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
 									title="Записать сразу по нажатию клавиши Enter"
 								>
 									<CalendarPlus className="w-4 h-4" />

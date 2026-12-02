@@ -25,7 +25,9 @@ import { isAppView } from "../../utils/routeUtils.js";
 import { DemoCaseViewerModal } from "./DemoCaseViewerModal.js";
 import { useAppStore } from "../../store/appStore.js";
 import { usePatientStore } from "../../store/patientStore.js";
+import { logger } from "../../utils/logger.js";
 import { showToast } from "../GlobalToast.js";
+import { DenteButton } from "../ui";
 
 export interface DemoModeBannerProps {
 	readonly onExitDemo?: () => void;
@@ -41,7 +43,8 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 		if (typeof window !== "undefined") {
 			try {
 				return localStorage.getItem("dente_demo_banner_dismissed") === "true";
-			} catch {
+			} catch (err: unknown) {
+				logger.warn("[DemoModeBanner] Failed to read dismiss flag from localStorage:", err);
 				return false;
 			}
 		}
@@ -57,8 +60,8 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 				if (savedRole && DEMO_CLINICAL_ROLE_PROFILES[savedRole]) {
 					setActiveRoleKey(savedRole);
 				}
-			} catch {
-				// storage restricted
+			} catch (err: unknown) {
+				logger.warn("[DemoModeBanner] Failed to read saved demo role:", err);
 			}
 		}
 	}, []);
@@ -91,8 +94,8 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 				localStorage.removeItem("dente_staff_token");
 				localStorage.removeItem("dente_demo_showcase");
 				localStorage.removeItem("dente_demo_active_role");
-			} catch {
-				// storage error
+			} catch (err: unknown) {
+				logger.warn("[DemoModeBanner] Failed to clear demo storage keys:", err);
 			}
 			syncAuthTokensFromStorage();
 			const url = new URL(window.location.href);
@@ -125,8 +128,8 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						patientState.setSelectedPatientId(result.profile.targetPatientId);
 					}
 				}
-			} catch {
-				// non-react context
+			} catch (err: unknown) {
+				logger.debug("[DemoModeBanner] Store role sync skipped outside mounted store:", err);
 			}
 
 			showToast(
@@ -225,141 +228,78 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						const Icon = r.icon;
 						const isSelected = activeRoleKey === r.key;
 						return (
-							<button
+							<DenteButton
 								key={r.key}
 								type="button"
+								variant={isSelected ? "secondary" : "ghost"}
+								size="sm"
 								data-testid={`demo-role-btn-${r.key}`}
 								onClick={() => handleRoleSwitch(r.key)}
-								style={{
-									display: "inline-flex",
-									alignItems: "center",
-									gap: "3px",
-									height: "26px",
-									minHeight: "26px",
-									padding: "0 6px",
-									fontSize: "11.5px",
-									fontWeight: isSelected ? 700 : 500,
-									borderRadius: "4px",
-									border: isSelected
-										? "1px solid var(--teal, #0d9488)"
-										: "1px solid transparent",
-									background: isSelected
-										? "var(--teal-surface, rgba(13,148,136,0.1))"
-										: "transparent",
-									color: isSelected ? "var(--teal-dark, #0f766e)" : "var(--ink, #334155)",
-									cursor: "pointer",
-									whiteSpace: "nowrap",
-									transition: "all 0.15s ease",
-								}}
+								className={`!h-7 !min-h-[28px] !px-2 !text-xs ${
+									isSelected
+										? "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--accent-text))] font-bold"
+										: ""
+								}`}
+								leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 								title={`Переключить на роль: ${r.label}`}
 							>
-								<Icon size={12} />
 								<span>{r.label}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 
 				<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
 					{/* Кнопка открытия деталей клинического кейса */}
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsCaseModalOpen(true)}
 						data-testid="open-demo-case-btn"
-						style={{
-							background: "var(--paper-strong, #ffffff)",
-							color: "var(--ink, #1e293b)",
-							border: "1px solid var(--line, #cbd5e1)",
-							borderRadius: "4px",
-							height: "26px",
-							minHeight: "26px",
-							padding: "0 8px",
-							fontSize: "11.5px",
-							fontWeight: 600,
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "4px",
-							whiteSpace: "nowrap",
-						}}
+						className="!h-7 !min-h-[28px] !px-2.5 !text-xs"
+						leftIcon={<HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						title="Посмотреть клинический кейс роли, медицинскую карту и смету"
 					>
-						<HelpCircle size={13} aria-hidden="true" />
 						Кейс роли
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={handleRegisterClinic}
 						data-testid="create-clinic-free-btn"
-						style={{
-							background: "var(--teal, #0d9488)",
-							color: "#ffffff",
-							border: "none",
-							borderRadius: "4px",
-							height: "26px",
-							minHeight: "26px",
-							padding: "0 10px",
-							fontSize: "11.5px",
-							fontWeight: 600,
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "4px",
-							whiteSpace: "nowrap",
-						}}
+						className="!h-7 !min-h-[28px] !px-2.5 !text-xs"
+						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						title="Создать свою клинику бесплатно"
 					>
-						<Sparkles size={13} aria-hidden="true" />
 						<span>Создать клинику</span>
 						<span style={{ display: "none" }}>Создать свою клинику бесплатно</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleExitDemo}
 						data-testid="exit-demo-button"
-						style={{
-							background: "var(--paper-strong, #ffffff)",
-							color: "var(--muted, #64748b)",
-							border: "1px solid var(--line, #cbd5e1)",
-							borderRadius: "4px",
-							height: "26px",
-							minHeight: "26px",
-							padding: "0 8px",
-							fontSize: "11.5px",
-							fontWeight: 600,
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							whiteSpace: "nowrap",
-						}}
+						className="!h-7 !min-h-[28px] !px-2.5 !text-xs"
 					>
 						Выйти
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setIsDismissed(true)}
 						aria-label="Скрыть предупреждение"
 						title="Скрыть"
-						style={{
-							background: "transparent",
-							border: "none",
-							color: "var(--muted, #64748b)",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							width: "24px",
-							height: "24px",
-							minWidth: "24px",
-							minHeight: "24px",
-							borderRadius: "4px",
-						}}
+						className="!w-7 !h-7 !min-w-[28px] !min-h-[28px] !p-0"
 					>
-						<X size={14} />
-					</button>
+						<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+					</DenteButton>
 				</div>
 			</aside>
 

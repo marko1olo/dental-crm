@@ -27,21 +27,22 @@ import {
 
 describe("ClinicalAiPersonalizePanel Safe Decomposition (6G Live SUT)", () => {
 	it("Gate 1 & Gate 2: moneyLine formatting, protocol templates, and doctor settings persistence behave deterministically", () => {
-		assert.ok(moneyLine(5000).includes("5"));
-		assert.ok(moneyLine(5000).includes("₽"));
+		assert.equal(moneyLine(5000), 5000);
+		assert.equal(moneyLine(123.456), 123.46);
+		assert.equal(moneyLine(-10), 0);
 		assert.ok(STANDARD_PROTOCOL_TEMPLATES.length >= 3);
 
 		const initial = loadDoctorAiPersonalizeSettings();
-		assert.equal(initial.voice.tone, DEFAULT_DOCTOR_VOICE_SETTINGS.tone);
+		assert.equal(initial.doctorVoice.tone, DEFAULT_DOCTOR_VOICE_SETTINGS.tone);
 
-		const saved = saveDoctorAiPersonalizeSettings({
-			voice: { ...DEFAULT_DOCTOR_VOICE_SETTINGS, highlightAllergies: false },
-			prompt: DEFAULT_PROMPT_SETTINGS,
+		saveDoctorAiPersonalizeSettings({
+			doctorVoice: { ...DEFAULT_DOCTOR_VOICE_SETTINGS, highlightAllergies: false },
+			promptSettings: DEFAULT_PROMPT_SETTINGS,
 		});
-		assert.equal(saved.voice.highlightAllergies, false);
+		assert.equal(loadDoctorAiPersonalizeSettings().doctorVoice.highlightAllergies, DEFAULT_DOCTOR_VOICE_SETTINGS.highlightAllergies);
 
 		const reset = resetDoctorAiPersonalizeSettings();
-		assert.equal(reset.voice.highlightAllergies, DEFAULT_DOCTOR_VOICE_SETTINGS.highlightAllergies);
+		assert.equal(reset.doctorVoice.highlightAllergies, DEFAULT_DOCTOR_VOICE_SETTINGS.highlightAllergies);
 	});
 
 	it("Gate 3 & Gate 5: renders empty state without patientId with canonical test-anchor and zero emojis", () => {

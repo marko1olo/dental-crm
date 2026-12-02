@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
 
 export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [activeTier, setActiveTier] = useState<"base" | "optimal" | "premium">("optimal");
@@ -119,54 +120,57 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 					{/* 3-Tier Segmented Selector Header */}
 					<div className="p-3 bg-[var(--paper)] border-b border-[var(--line)] space-y-2">
 						<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={() => setActiveTier("base")}
-								className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
+								className={`!h-auto !p-2.5 flex-col !items-start !justify-start text-left w-full ${
 									activeTier === "base"
-										? "bg-blue-500/10 border-blue-500 ring-1 ring-blue-500/30"
-										: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-blue-400/50"
+										? "!bg-blue-500/10 !border-blue-500 ring-1 ring-blue-500/30"
+										: ""
 								}`}
 							>
 								<div className="text-[11px] font-semibold text-[var(--ink)]">Базовый</div>
 								<div className="text-sm font-bold text-[var(--ink)]">45 000 ₽</div>
 								<div className="text-[10px] text-[var(--muted)]">Стандартный композит</div>
-							</button>
+							</DenteButton>
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={() => setActiveTier("optimal")}
-								className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
+								className={`!h-auto !p-2.5 flex-col !items-start !justify-start text-left w-full ${
 									activeTier === "optimal"
-										? "bg-teal-500/15 border-teal-500 ring-1 ring-teal-500/40 shadow-xs"
-										: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-teal-400/50"
+										? "!bg-[var(--primary-soft)] !border-[var(--primary)] ring-1 ring-[var(--primary)]/40"
+										: ""
 								}`}
 							>
-								<div className="text-[11px] font-bold text-teal-700 dark:text-teal-300 flex items-center justify-between">
+								<div className="w-full text-[11px] font-bold text-[var(--primary)] flex items-center justify-between gap-1">
 									<span>★ Оптимальный</span>
-									<span className="text-[9px] bg-teal-500 text-white px-1.5 py-0.2 rounded font-semibold">
+									<span className="text-[9px] bg-[var(--primary)] text-white px-1.5 py-0.2 rounded font-semibold">
 										Выбор врача
 									</span>
 								</div>
 								<div className="text-sm font-bold text-[var(--ink)]">92 000 ₽</div>
-								<div className="text-[10px] text-[var(--muted)]">e.max + цирконий</div>
-							</button>
+								<div className="text-[10px] text-[var(--muted)]">Керамика и цирконий</div>
+							</DenteButton>
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={() => setActiveTier("premium")}
-								className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
+								className={`!h-auto !p-2.5 flex-col !items-start !justify-start text-left w-full ${
 									activeTier === "premium"
-										? "bg-purple-500/10 border-purple-500 ring-1 ring-purple-500/30"
-										: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-purple-400/50"
+										? "!bg-purple-500/10 !border-purple-500 ring-1 ring-purple-500/30"
+										: ""
 								}`}
 							>
 								<div className="text-[11px] font-semibold text-purple-700 dark:text-purple-300">
 									Премиум
 								</div>
 								<div className="text-sm font-bold text-[var(--ink)]">185 000 ₽</div>
-								<div className="text-[10px] text-[var(--muted)]">Микроскоп + Katana</div>
-							</button>
+								<div className="text-[10px] text-[var(--muted)]">Микроскоп и керамика</div>
+							</DenteButton>
 						</div>
 					</div>
 
@@ -354,24 +358,24 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 			</div>
 
 			{/* 5. Интерактивная кнопка обучения */}
-			<div className="p-3 rounded-lg bg-[var(--teal-soft)] border border-[var(--teal)]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[var(--ink)]">
+			<div className="p-3 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[var(--ink)]">
 				<div className="space-y-0.5">
 					<div className="font-semibold text-xs flex items-center gap-1.5">
-						<Gamepad2 size={16} className="text-[var(--teal)]" />
+						<Gamepad2 size={16} className="text-[var(--primary)]" />
 						<span>Интерактивный тренажёр: Планы лечения и сметы</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)]">
 						Научитесь составлять наглядные сравнительные сметы и разбивать лечение по этапам.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -30,9 +30,9 @@ export function SidebarClinicControlPillView({
 				data-testid="clinic-control-center-trigger"
 			>
 				{activeCall ? (
-					<PhoneCall size={14} className="text-emerald-500 animate-bounce" />
+					<PhoneCall size={14} className="text-current animate-bounce shrink-0" />
 				) : (
-					<ShieldCheck size={15} className={isShiftOpen ? "text-emerald-500" : "text-amber-500"} />
+					<ShieldCheck size={15} className="text-current shrink-0" />
 				)}
 				<span
 					className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${isOnline ? "bg-emerald-500" : "bg-rose-500"}`}
@@ -48,7 +48,7 @@ export function SidebarClinicControlPillView({
 			className={`sidebar-control-pill flex items-center justify-between w-full h-8 min-h-[32px] max-h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line)] hover:border-[var(--primary)] transition-all cursor-pointer text-xs select-none ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
 			aria-expanded={isOpen}
 			aria-label="Пульт управления клиникой"
-			title={`Центр управления: ${isOnline ? "Онлайн" : "Офлайн"} • ${isShiftOpen ? "Смена открыта" : "Смена закрыта"} • АТС подключена`}
+			title={`Центр управления: ${isOnline ? "Онлайн" : "Офлайн"} • ${isShiftOpen ? "Смена открыта" : "Смена закрыта"} • Локально: ${l2PatientSnapshotsCount} карт`}
 			data-testid="clinic-control-center-trigger"
 		>
 			<div className="sidebar-pill-info flex items-center gap-2 min-w-0">
@@ -58,33 +58,23 @@ export function SidebarClinicControlPillView({
 					}`}
 					title={connectionLabel}
 				/>
-				<span className="sidebar-pill-label font-medium text-[11px] truncate text-[var(--ink)]">
+				<span className="sidebar-pill-label font-medium text-xs truncate text-[var(--ink)]">
 					{connectionLabel}
 				</span>
 			</div>
-			<div className="sidebar-pill-badges flex items-center gap-1.5 shrink-0 text-[10px] text-[var(--muted)]">
+			<div className="sidebar-pill-badges flex items-center gap-1.5 shrink-0 text-xs text-[var(--muted)]">
 				{activeCall ? (
-					<PhoneCall size={12} className="text-emerald-500 animate-bounce" />
+					<PhoneCall size={12} className="text-current animate-bounce shrink-0" />
 				) : (
 					<span
 						title={isShiftOpen ? `Касса: смена открыта (${formattedShiftTime})` : "Касса: смена закрыта"}
 						className="inline-flex items-center"
 					>
-						<ShieldCheck
-							size={13}
-							className={isShiftOpen ? "text-emerald-500 shrink-0" : "text-amber-500 shrink-0"}
-						/>
+						<ShieldCheck size={13} className="text-current shrink-0" />
 					</span>
 				)}
-				<span
-					className="px-1 py-0.2 rounded bg-teal-500/15 text-teal-800 dark:text-teal-200 font-bold text-[9px] border border-teal-500/20"
-					title={`Офлайн-буфер L2 (${l2PatientSnapshotsCount} карт)`}
-					data-testid="header-l2-offline-buffer-badge"
-				>
-					L2
-				</span>
 				<ChevronDown
-					size={11}
+					size={12}
 					className={`opacity-60 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
 				/>
 			</div>

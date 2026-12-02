@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { type CashBoxSummary, type CashFlowMode, formatMoneyRu } from "./types";
 
 interface CashFlowFormInputsProps {
@@ -121,23 +122,26 @@ export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
 
 				<div className="flex items-center gap-1.5 mt-2 flex-wrap">
 					{[500, 1000, 5000, 10000].map((amt) => (
-						<button
+						<DenteButton
 							key={amt}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setCashFlowAmount(String(amt))}
-							className="min-h-[44px] sm:min-h-[32px] px-3 py-1 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] transition-all cursor-pointer"
 						>
 							+{amt.toLocaleString("ru-RU")} ₽
-						</button>
+						</DenteButton>
 					))}
 					{!isCashIn && effectiveAvailableRub > 0 && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setCashFlowAmount(String(effectiveAvailableRub))}
-							className="min-h-[44px] sm:min-h-[32px] px-3 py-1 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--warning-soft)] text-[var(--ink)] hover:opacity-90 transition-all cursor-pointer"
+							className="!bg-[var(--warning-soft)]"
 						>
 							Вся сумма ({formatMoneyRu(effectiveAvailableRub)})
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

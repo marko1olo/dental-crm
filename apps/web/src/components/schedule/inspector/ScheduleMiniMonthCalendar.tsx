@@ -181,11 +181,11 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
         <span className="font-bold text-[13px] text-[var(--ink)] tracking-tight">
           {`${MONTH_NAMES_RU[viewMonth]} ${viewYear}`}
         </span>
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="w-6 h-6 rounded-md bg-transparent hover:bg-[var(--paper)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+            className="w-7 h-7 min-w-[28px] min-h-[28px] rounded-md bg-transparent hover:bg-[var(--paper)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
             title="Предыдущий месяц"
             aria-label="Предыдущий месяц"
           >
@@ -202,7 +202,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
               }
               onSelectDate(todayKey);
             }}
-            className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
+            className="h-7 min-h-[28px] px-2 rounded-md text-xs leading-snug font-semibold bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
             title="Текущий месяц"
           >
             Сегодня
@@ -210,7 +210,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
           <button
             type="button"
             onClick={handleNextMonth}
-            className="w-6 h-6 rounded-md bg-transparent hover:bg-[var(--paper)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+            className="w-7 h-7 min-w-[28px] min-h-[28px] rounded-md bg-transparent hover:bg-[var(--paper)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
             title="Следующий месяц"
             aria-label="Следующий месяц"
           >
@@ -224,7 +224,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
         {WEEKDAYS_SHORT_RU.map((wd, i) => (
           <span
             key={wd}
-            className={`text-[10px] font-bold ${
+            className={`text-xs leading-snug font-bold ${
               i >= 5 ? "text-rose-500/80 dark:text-rose-400/80" : "text-[var(--muted)]"
             }`}
           >
@@ -270,7 +270,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
               title={`${cell.dateIso}${cell.clinicLoadCount > 0 ? ` · записей: ${cell.clinicLoadCount}` : ""}`}
               aria-label={`Дата ${cell.dateIso}`}
             >
-              <span className="text-[11px] leading-none tabular-nums">{cell.dayNumber}</span>
+              <span className="text-xs leading-snug tabular-nums">{cell.dayNumber}</span>
               {cell.hasAppointments && (
                 <span
                   className={`mt-0.5 rounded-full ${
@@ -285,7 +285,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
 
       {showClinicLoad && (
         <div
-          className="mt-2 pt-1.5 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--ink-muted)]"
+          className="mt-2 pt-1.5 border-t border-[var(--line)] flex items-center justify-between text-xs leading-snug text-[var(--ink-muted)]"
           data-testid="schedule-mini-calendar-load-legend"
         >
           <span>Загрузка дня:</span>

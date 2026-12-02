@@ -171,10 +171,12 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 					completed: "Завершен",
 					cancelled: "Отменен",
 					no_show: "Не явился",
-				} as any,
-			} as any),
+				},
+			}),
 		);
 
-		assert.ok(html.length > 0, "ScheduleGrid must render HTML output");
+		assert.equal(html.includes('data-testid="btn-grid-quick-add-doctor"'), true, "ScheduleGrid must render quick-add-doctor trigger");
+		assert.equal(html.includes('data-testid="chair-header-chair-1"'), true, "ScheduleGrid must render chair header");
+		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false, "ScheduleGrid must have 0 disabled buttons");
 	});
 });

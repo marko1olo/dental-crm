@@ -18,9 +18,7 @@ import {
 	Check,
 	Clock,
 	FileSpreadsheet,
-	Shield,
 	Split,
-	X,
 	Zap,
 } from "lucide-react";
 import {
@@ -36,6 +34,7 @@ import {
 	DmsRegistryExportTab,
 	useDmsStudioState,
 } from "./studio/index.js";
+import { DenteBadge, DenteButton, DenteSegmented, ResponsiveModalSurface } from "../ui";
 import "./insurance.css";
 
 export interface DmsStudioModalProps {
@@ -126,89 +125,84 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 			letterRemainingLimitRub <= 0);
 	const isLetterCancelled = selectedLetter?.status === "cancelled";
 
-	let badgeClass = "dms-badge dms-badge-active";
-	let badgeIcon = <Zap size={12} />;
+	let badgeTone: "success" | "warning" | "danger" | "neutral" = "success";
+	let badgeIcon = <Zap className="w-3.5 h-3.5" strokeWidth={1.75} />;
 	let badgeText = "Активен";
 
 	if (isLetterCancelled) {
-		badgeClass = "dms-badge dms-badge-cancelled";
-		badgeIcon = <AlertTriangle size={12} />;
+		badgeTone = "neutral";
+		badgeIcon = <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />;
 		badgeText = "Отозван";
 	} else if (isLetterExhausted) {
-		badgeClass = "dms-badge dms-badge-exhausted";
-		badgeIcon = <AlertTriangle size={12} />;
+		badgeTone = "warning";
+		badgeIcon = <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />;
 		badgeText = "Исчерпан";
 	} else if (isLetterExpired) {
-		badgeClass = "dms-badge dms-badge-expired";
-		badgeIcon = <Clock size={12} />;
+		badgeTone = "danger";
+		badgeIcon = <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />;
 		badgeText = "Истёк";
 	}
 
 	if (!isOpen) return null;
 
 	return (
-		<div className="dms-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-			<div className="dms-modal-window" onClick={(e) => e.stopPropagation()}>
-				{/* Apple HIG Drag Handle for mobile */}
-				<div className="dms-bottom-sheet-handle" />
-
-				{/* Header */}
-				<div className="dms-header">
-					<div className="dms-header-info">
-						<div className="dms-header-icon">
-							<Shield size={22} />
-						</div>
-						<div className="dms-header-text">
-							<h2 className="dms-header-title">
-								ДМС: {patient.fullName}
-							</h2>
-							<div className="dms-header-meta">
-								{patient.birthDate ? `Дата рождения: ${patient.birthDate} • ` : ""}
-								Полис: {patient.policyNumber || "Не указан"} • Статус:{" "}
-								<span className={badgeClass}>
-									{badgeIcon} {badgeText}
-								</span>
-							</div>
-						</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={`ДМС: ${patient.fullName}`}
+			subtitle={`${patient.birthDate ? `Дата рождения: ${patient.birthDate} • ` : ""}Полис: ${patient.policyNumber || "Не указан"}`}
+			size="xl"
+			testId="dms-studio-modal"
+			footer={
+				<div className="flex flex-wrap items-center justify-between gap-3 w-full">
+					<div className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+						Итого к сплиту: <strong className="text-[var(--ink)]">{formatDisplayRub(totalBillRub)}</strong> (Страховая: {formatDisplayRub(totalDmsCoveredRub)} • Пациент: {formatDisplayRub(totalPatientCoPayRub)})
 					</div>
-					<button type="button" onClick={onClose} className="dms-close-btn" aria-label="Закрыть">
-						<X size={18} />
-					</button>
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={handleApplySplit}
+						className="dms-primary-cta dente-btn-primary max-md:w-full"
+						leftIcon={<Check className="w-4 h-4" strokeWidth={1.75} />}
+					>
+						{isSplitApproved ? "Сплит утвержден в кассе" : "Утвердить ДМС-сплит"}
+					</DenteButton>
+				</div>
+			}
+		>
+			<div className="space-y-4">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<DenteSegmented<"split" | "policies" | "registry">
+						ariaLabel="Разделы ДМС"
+						value={activeTab}
+						onChange={setActiveTab}
+						options={[
+							{
+								value: "split",
+								label: "Сплит оплаты",
+								shortLabel: "Сплит",
+								icon: <Split className="w-4 h-4" strokeWidth={1.75} />,
+							},
+							{
+								value: "policies",
+								label: "Гарантийное письмо",
+								shortLabel: "Гарантии",
+								icon: <Building2 className="w-4 h-4" strokeWidth={1.75} />,
+							},
+							{
+								value: "registry",
+								label: "Реестр счетов",
+								shortLabel: "Реестр",
+								icon: <FileSpreadsheet className="w-4 h-4" strokeWidth={1.75} />,
+							},
+						]}
+					/>
+					<DenteBadge tone={badgeTone} icon={badgeIcon}>
+						{badgeText}
+					</DenteBadge>
 				</div>
 
-				{/* Navigation Tabs */}
-				<div className="dms-tabs-bar">
-					<button
-						type="button"
-						onClick={() => setActiveTab("split")}
-						className={`dms-tab-btn ${activeTab === "split" ? "dms-tab-btn-active" : ""}`}
-					>
-						<Split size={16} />
-						<span className="dms-tab-label-full">Сплит оплаты</span>
-						<span className="dms-tab-label-short">Сплит</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setActiveTab("policies")}
-						className={`dms-tab-btn ${activeTab === "policies" ? "dms-tab-btn-active" : ""}`}
-					>
-						<Building2 size={16} />
-						<span className="dms-tab-label-full">Гарантийное письмо</span>
-						<span className="dms-tab-label-short">Гарантии</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setActiveTab("registry")}
-						className={`dms-tab-btn ${activeTab === "registry" ? "dms-tab-btn-active" : ""}`}
-					>
-						<FileSpreadsheet size={16} />
-						<span className="dms-tab-label-full">Реестр счетов</span>
-						<span className="dms-tab-label-short">Реестр</span>
-					</button>
-				</div>
-
-				{/* Modal Body */}
-				<div className="dms-body">
+				<div>
 					{activeTab === "split" && (
 						<DmsSplitBillingTab
 							availableInsurers={availableInsurers}
@@ -254,25 +248,8 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 						/>
 					)}
 				</div>
-
-				{/* Footer with EXACTLY ONE PRIMARY CTA BUTTON */}
-				<div className="dms-footer">
-					<div className="dms-footer-summary">
-						Итого к сплиту: <strong>{formatDisplayRub(totalBillRub)}</strong> (Страховая: {formatDisplayRub(totalDmsCoveredRub)} • Пациент: {formatDisplayRub(totalPatientCoPayRub)})
-					</div>
-					<div className="dms-footer-actions">
-						{/* EXACTLY ONE PRIMARY CTA: Mandate 8am & 8e */}
-						<button
-							type="button"
-							onClick={handleApplySplit}
-							className="dms-primary-cta dente-btn-primary"
-						>
-							<Check size={18} /> {isSplitApproved ? "Сплит утвержден в кассе" : "Утвердить ДМС-сплит"}
-						</button>
-					</div>
-				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
 

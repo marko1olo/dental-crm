@@ -64,11 +64,11 @@ export function sha256Bytes(bytes: Uint8Array): string {
 			W[i] = view.getInt32(chunk + i * 4, false);
 		}
 		for (let i = 16; i < 64; i++) {
-			const w15 = W[i - 15]!;
-			const w2 = W[i - 2]!;
+			const w15 = W[i - 15] ?? 0;
+			const w2 = W[i - 2] ?? 0;
 			const s0 = rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3);
 			const s1 = rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10);
-			W[i] = ((W[i - 16]! + s0 + W[i - 7]! + s1) | 0);
+			W[i] = (((W[i - 16] ?? 0) + s0 + (W[i - 7] ?? 0) + s1) | 0);
 		}
 
 		let a = h0;
@@ -83,7 +83,7 @@ export function sha256Bytes(bytes: Uint8Array): string {
 		for (let i = 0; i < 64; i++) {
 			const s1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
 			const ch = (e & f) ^ (~e & g);
-			const temp1 = ((h + s1 + ch + SHA256_K[i]! + W[i]!) | 0);
+			const temp1 = ((h + s1 + ch + (SHA256_K[i] ?? 0) + (W[i] ?? 0)) | 0);
 			const s0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
 			const maj = (a & b) ^ (a & c) ^ (b & c);
 			const temp2 = ((s0 + maj) | 0);
@@ -227,7 +227,8 @@ export function verifyAuditChain(entries: readonly AuditTrailEntry[]): AuditChai
 	let expectedPreviousHash = GENESIS_HASH;
 
 	for (let i = 0; i < entries.length; i++) {
-		const entry = entries[i]!;
+		const entry = entries[i];
+		if (!entry) continue;
 
 		// Проверка порядкового номера (1-indexed, монотонно возрастает)
 		if (entry.sequenceNumber !== i + 1) {

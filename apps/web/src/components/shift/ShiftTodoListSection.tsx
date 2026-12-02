@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import type { Patient, RecommendedAction } from "@dental/shared";
 import { countLabel } from "../../lib/russianPlural";
+import { DenteButton } from "../ui";
 
 export type ShiftTodoPatient = Pick<Patient, "fullName">;
 
@@ -13,7 +14,7 @@ export interface ShiftTodoListSectionProps {
 }
 
 /**
- * ShiftTodoListSection — Блок «Что сделать сейчас» с приоритетами и 1-клик переходами.
+ * ShiftTodoListSection — Блок «Что сделать сейчас» с приоритетами и быстрыми переходами.
  * Mandate 8e: нулевой заслон в работе врача, быстрый переход к задаче.
  */
 export const ShiftTodoListSection: React.FC<ShiftTodoListSectionProps> = ({
@@ -49,7 +50,7 @@ export const ShiftTodoListSection: React.FC<ShiftTodoListSectionProps> = ({
 									className={`shift-todo-priority priority-${action.priority} shrink-0`}
 								>
 									{recommendedActionPriorityLabels?.[action.priority] ??
-										"без пометки"}
+										"Настройка"}
 								</span>
 								<div className="shift-todo-text min-w-0">
 									<strong className="break-words leading-tight">{action.title}</strong>
@@ -60,13 +61,15 @@ export const ShiftTodoListSection: React.FC<ShiftTodoListSectionProps> = ({
 										</span>
 									) : null}
 								</div>
-								<button
-									className="secondary-button shift-todo-go min-h-[44px] md:min-h-[32px] md:h-8 px-3 py-2 md:py-1 shrink-0"
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="shift-todo-go shrink-0"
 									type="button"
 									onClick={() => onRunRecommendedAction(action)}
 								>
 									{action.actionLabel || "Открыть"}
-								</button>
+								</DenteButton>
 							</li>
 						);
 					})}

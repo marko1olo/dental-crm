@@ -100,12 +100,12 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 					type="button"
 					data-testid={`quick-book-patient-${patient.id}`}
 					onClick={onSelect}
-					className="h-9 min-h-[36px] min-w-[44px] px-4 rounded-xl bg-[var(--teal,var(--brand-primary))] hover:bg-[var(--teal-dark,var(--brand-primary))] active:scale-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer shrink-0"
-					title="+ Записать на приём"
-					aria-label="+ Записать на приём"
+					className="h-9 min-h-[36px] min-w-[44px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer shrink-0"
+					title="Записать на приём"
+					aria-label="Записать на приём"
 				>
-					<CalendarPlus className="w-4 h-4" />
-					<span>+ Записать на приём</span>
+					<CalendarPlus className="w-4 h-4 shrink-0" />
+					<span>Записать на приём</span>
 				</button>
 			</div>
 		</div>

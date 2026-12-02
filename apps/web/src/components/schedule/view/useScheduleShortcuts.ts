@@ -413,18 +413,21 @@ export function useScheduleShortcuts({
         return;
       }
       if (!response.ok) {
-        const body = await response.json().catch((err) => {
+        let serverMessage = "";
+        try {
+          const parsed: unknown = await response.json();
+          if (parsed && typeof parsed === "object" && "message" in parsed && typeof (parsed as { message?: unknown }).message === "string") {
+            serverMessage = (parsed as { message: string }).message.trim();
+          }
+        } catch (parseErr) {
           showToast(
             actionFailureToast(
-              "Не удалось прочитать ответ сервера",
-              (err as { status?: number })?.status ?? null,
+              parseErr instanceof Error ? "Не удалось прочитать ответ сервера" : "Ошибка ответа сервера",
+              response.status,
             ),
             "error",
           );
-          return null;
-        });
-        const serverMessage =
-          body && typeof body.message === "string" ? body.message.trim() : "";
+        }
         if (serverMessage && /[а-яё]/i.test(serverMessage)) {
           showToast(serverMessage, "error");
         } else if (response.status === 401 || response.status === 403) {

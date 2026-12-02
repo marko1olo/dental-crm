@@ -43,8 +43,19 @@ export function useMobileShiftCashOperations({
 				}),
 			});
 			if (!res.ok) {
-				const err = await res.json().catch(() => null);
-				throw new Error(err?.message || `Ошибка внесения (${res.status})`);
+				let message = "";
+				try {
+					const errRaw: unknown = await res.json();
+					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+						message = (errRaw as { message: string }).message;
+					}
+				} catch (parseErr) {
+					showToast(
+						parseErr instanceof Error ? `Ошибка чтения ответа (${res.status})` : `Ошибка внесения (${res.status})`,
+						"error",
+					);
+				}
+				throw new Error(message || `Ошибка внесения (${res.status})`);
 			}
 			showToast(`Внесено в кассу: ${cashInAmount} ₽ (${cashInReason})`, "success");
 			setIsCashInSheetOpen(false);
@@ -81,8 +92,19 @@ export function useMobileShiftCashOperations({
 					}),
 				});
 				if (!withdrawRes.ok) {
-					const err = await withdrawRes.json().catch(() => null);
-					throw new Error(err?.message || `Ошибка инкассации (${withdrawRes.status})`);
+					let message = "";
+					try {
+						const errRaw: unknown = await withdrawRes.json();
+						if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+							message = (errRaw as { message: string }).message;
+						}
+					} catch (parseErr) {
+						showToast(
+							parseErr instanceof Error ? `Ошибка чтения ответа (${withdrawRes.status})` : `Ошибка инкассации (${withdrawRes.status})`,
+							"error",
+						);
+					}
+					throw new Error(message || `Ошибка инкассации (${withdrawRes.status})`);
 				}
 			}
 
@@ -98,8 +120,19 @@ export function useMobileShiftCashOperations({
 				}),
 			});
 			if (!resClose.ok) {
-				const err = await resClose.json().catch(() => null);
-				throw new Error(err?.message || `Ошибка закрытия смены (${resClose.status})`);
+				let message = "";
+				try {
+					const errRaw: unknown = await resClose.json();
+					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+						message = (errRaw as { message: string }).message;
+					}
+				} catch (parseErr) {
+					showToast(
+						parseErr instanceof Error ? `Ошибка чтения ответа (${resClose.status})` : `Ошибка закрытия смены (${resClose.status})`,
+						"error",
+					);
+				}
+				throw new Error(message || `Ошибка закрытия смены (${resClose.status})`);
 			}
 
 			showToast(`Фискальный Z-отчёт смены снят. Инкассировано: ${withdrawAmount} ₽`, "success");

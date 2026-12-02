@@ -241,7 +241,11 @@ function placementSnapshot(): WorkspaceActionPlacement {
 }
 
 function useWorkspaceActionPlacement(): WorkspaceActionPlacement {
-	return useSyncExternalStore(subscribePlacement, placementSnapshot);
+	return useSyncExternalStore(
+		subscribePlacement,
+		placementSnapshot,
+		() => "header",
+	);
 }
 
 /**
@@ -389,6 +393,7 @@ export function WorkspaceActionsMount(): React.ReactElement {
 export function useWorkspaceActionSlot(
 	slot: WorkspaceActionSlotId,
 ): HTMLElement | null {
+	if (typeof document === "undefined") return null;
 	const dom = ensureHost();
 	return dom.slots.get(slot) ?? null;
 }

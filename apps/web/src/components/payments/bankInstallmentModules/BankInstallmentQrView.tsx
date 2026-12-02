@@ -1,5 +1,6 @@
 import { Check, Copy, QrCode, Send } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import { TreatmentPlanQrCode } from "../../treatment-plans/qr/TreatmentPlanQrCode";
 import type { BankInstallmentProviderConfig } from "../bankInstallmentEngine";
 
@@ -26,7 +27,7 @@ export const BankInstallmentQrView: React.FC<BankInstallmentQrViewProps> = ({
 			data-testid="bank-installment-qr-box"
 		>
 			<div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-				<QrCode size={15} className="text-[var(--teal,var(--brand-primary))]" />
+				<QrCode size={15} className="text-[var(--primary)]" />
 				<span>Сканируйте камерой телефона</span>
 			</div>
 
@@ -38,40 +39,34 @@ export const BankInstallmentQrView: React.FC<BankInstallmentQrViewProps> = ({
 				/>
 			</div>
 
-			<p className="text-[11px] text-center text-[var(--muted,#64748b)] max-w-xs leading-snug">
+			<p className="text-[11px] text-center text-[var(--ink-muted)] max-w-xs leading-snug">
 				Пациент открывает приложение {activeProviderConfig.name} и подтверждает
 				рассрочку без документов.
 			</p>
 
 			{/* Actions: Copy & SMS */}
 			<div className="flex items-center gap-2 w-full pt-1">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onCopyLink}
-					className="min-h-[44px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] transition cursor-pointer"
+					className="flex-1"
 					data-testid="copy-installment-link-btn"
+					leftIcon={isCopied ? <Check size={14} className="text-emerald-500 shrink-0" /> : <Copy size={14} className="shrink-0" />}
 				>
-					{isCopied ? (
-						<Check size={14} className="text-emerald-500" />
-					) : (
-						<Copy size={14} />
-					)}
-					<span>{isCopied ? "Скопировано" : "Копировать"}</span>
-				</button>
+					{isCopied ? "Скопировано" : "Копировать"}
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onSendSms}
-					className="min-h-[44px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] transition cursor-pointer"
+					className="flex-1"
 					data-testid="send-installment-sms-btn"
+					leftIcon={isSmsSent ? <Check size={14} className="text-emerald-500 shrink-0" /> : <Send size={14} className="shrink-0" />}
 				>
-					{isSmsSent ? (
-						<Check size={14} className="text-emerald-500" />
-					) : (
-						<Send size={14} />
-					)}
-					<span>{isSmsSent ? "Отправлено" : "СМС на телефон"}</span>
-				</button>
+					{isSmsSent ? "Отправлено" : "СМС на телефон"}
+				</DenteButton>
 			</div>
 		</div>
 	);

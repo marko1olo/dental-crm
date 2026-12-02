@@ -1,5 +1,6 @@
 import React from "react";
 import { ClipboardCheck, CreditCard, UserCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	formatClockTime,
 	STATUS_LABELS,
@@ -66,36 +67,36 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 				</span>
 
 				{isDone ? (
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button"
-						style={{ fontSize: "13px", height: "36px", padding: "0 14px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
+						variant="secondary"
 						onClick={() => patient && onOpenCashier?.(patient.id)}
 						title="Перейти к оплате на кассе"
 					>
-						<CreditCard size={14} aria-hidden="true" /> На кассу
-					</button>
+						<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
+						<span>На кассу</span>
+					</DenteButton>
 				) : isInChair ? (
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button"
-						style={{ fontSize: "13px", height: "36px", padding: "0 14px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px", background: "var(--paper)", border: "1px solid var(--line)", color: "var(--ink)", cursor: "pointer" }}
+						variant="secondary"
 						onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
-						title="Открыть карту и продолжить прием"
+						title="Открыть карту и продолжить приём"
 					>
-						<ClipboardCheck size={14} aria-hidden="true" /> ЭМК
-					</button>
+						<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+						<span>ЭМК</span>
+					</DenteButton>
 				) : (
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button"
-						style={{ fontSize: "13px", height: "36px", padding: "0 14px", borderRadius: "8px", display: "inline-flex", alignItems: "center", gap: "6px", background: "var(--paper)", border: "1px solid var(--line)", color: "var(--ink)", cursor: "pointer" }}
+						variant="secondary"
 						onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
 						title="Принять пациента в кресло"
 						data-testid="btn-call-to-chair"
 					>
-						<UserCheck size={14} aria-hidden="true" /> Вызвать в кабинет
-					</button>
+						<UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+						<span>Вызвать в кабинет</span>
+					</DenteButton>
 				)}
 			</div>
 		</div>

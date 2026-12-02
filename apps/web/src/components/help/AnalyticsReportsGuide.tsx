@@ -30,6 +30,10 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteMoney } from "../ui/DenteMoney";
+import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
 
 export const AnalyticsReportsGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [selectedPeriod, setSelectedPeriod] = useState<"today" | "week" | "month">("today");
@@ -93,55 +97,31 @@ export const AnalyticsReportsGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTo
 						</span>
 					</div>
 
-					<div className="flex items-center gap-1.5">
-						<div className="flex items-center rounded-md border border-[var(--line)] bg-[var(--paper)] p-0.5 text-[10px]">
-							<button
-								type="button"
-								onClick={() => setSelectedPeriod("today")}
-								className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition-all ${
-									selectedPeriod === "today"
-										? "bg-indigo-600 text-white shadow-2xs"
-										: "text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								Сегодня
-							</button>
-							<button
-								type="button"
-								onClick={() => setSelectedPeriod("week")}
-								className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition-all ${
-									selectedPeriod === "week"
-										? "bg-indigo-600 text-white shadow-2xs"
-										: "text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								Неделя
-							</button>
-							<button
-								type="button"
-								onClick={() => setSelectedPeriod("month")}
-								className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition-all ${
-									selectedPeriod === "month"
-										? "bg-indigo-600 text-white shadow-2xs"
-										: "text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								Месяц
-							</button>
-						</div>
+					<div className="flex items-center gap-1.5 flex-wrap">
+						<DenteSegmented
+							size="sm"
+							ariaLabel="Период отчёта"
+							value={selectedPeriod}
+							onChange={setSelectedPeriod}
+							options={[
+								{ value: "today", label: "Сегодня" },
+								{ value: "week", label: "Неделя" },
+								{ value: "month", label: "Месяц" },
+							]}
+						/>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								setIsExported(true);
 								setTimeout(() => setIsExported(false), 2000);
 							}}
-							className="h-7 px-2 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] text-[10px] font-semibold inline-flex items-center gap-1 hover:bg-[var(--paper-soft)] cursor-pointer"
+							leftIcon={<Download className="w-3.5 h-3.5" />}
 							title="Экспорт проводок в 1С Бухгалтерию"
 						>
-							<Download size={11} />
-							<span>{isExported ? "Экспорт готов!" : "1С CommerceML"}</span>
-						</button>
+							{isExported ? "Экспорт готов!" : "1С CommerceML"}
+						</DenteButton>
 					</div>
 				</div>
 
@@ -188,59 +168,99 @@ export const AnalyticsReportsGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTo
 							<span>Гонорарная ведомость: Расчёт вознаграждения врача с вычетом ЗТЛ</span>
 						</div>
 
-						<div className="flex items-center gap-1 text-[11px]">
+						<div className="flex items-center gap-1.5 text-[11px]">
 							<span className="text-[var(--muted)]">Ставка врача:</span>
-							<div className="inline-flex rounded border border-[var(--line)] bg-[var(--paper)] p-0.5">
-								{[25, 30, 35].map((rate) => (
-									<button
-										key={rate}
-										type="button"
-										onClick={() => setDoctorRatePercent(rate)}
-										className={`px-1.5 py-0.2 rounded text-[10px] font-bold cursor-pointer transition-all ${
-											doctorRatePercent === rate
-												? "bg-indigo-600 text-white"
-												: "text-[var(--muted)] hover:text-[var(--ink)]"
-										}`}
-									>
-										{rate}%
-									</button>
-								))}
-							</div>
+							<DenteSegmented
+								size="sm"
+								ariaLabel="Ставка врача"
+								value={String(doctorRatePercent)}
+								onChange={(val) => setDoctorRatePercent(Number(val))}
+								options={[
+									{ value: "25", label: "25%" },
+									{ value: "30", label: "30%" },
+									{ value: "35", label: "35%" },
+								]}
+							/>
 						</div>
 					</div>
 
 					<div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] overflow-hidden">
-						<table className="w-full text-left text-[11px] border-collapse">
-							<thead>
-								<tr className="bg-[var(--paper-soft)] border-b border-[var(--line)] text-[10px] text-[var(--muted)]">
-									<th className="p-2 font-semibold">Сотрудник / Специализация</th>
-									<th className="p-2 font-semibold text-right">Грязная выручка</th>
-									<th className="p-2 font-semibold text-right">Вычет счетов ЗТЛ</th>
-									<th className="p-2 font-semibold text-right">База начисления</th>
-									<th className="p-2 font-semibold text-right">К выплате ({doctorRatePercent}%)</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr className="border-b border-[var(--line)]/50">
-									<td className="p-2 font-semibold text-[var(--ink)]">
-										<div>Барабаш С.В.</div>
-										<span className="text-[9px] text-[var(--muted)] font-normal">Врач стоматолог-терапевт</span>
-									</td>
-									<td className="p-2 text-right font-mono text-[var(--ink)]">
-										{doctorGrossRevenue.toLocaleString("ru-RU")} ₽
-									</td>
-									<td className="p-2 text-right font-mono text-rose-600 dark:text-rose-400">
-										-{labDeductionZtl.toLocaleString("ru-RU")} ₽
-									</td>
-									<td className="p-2 text-right font-mono text-[var(--muted)]">
-										{netCommissionBase.toLocaleString("ru-RU")} ₽
-									</td>
-									<td className="p-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-										{calculatedPayroll.toLocaleString("ru-RU")} ₽
-									</td>
-								</tr>
-							</tbody>
-						</table>
+						<DenteVirtualTable
+							ariaLabel="Гонорарная ведомость врача"
+							containerHeightPx={120}
+							rowHeightPx={48}
+							getRowKey={(r) => r.id}
+							rows={[
+								{
+									id: "doc-1",
+									name: "Барабаш С.В.",
+									specialty: "Врач стоматолог-терапевт",
+									grossKop: rublesToKopecks(doctorGrossRevenue),
+									labKop: rublesToKopecks(labDeductionZtl),
+									netKop: rublesToKopecks(netCommissionBase),
+									payoutKop: rublesToKopecks(calculatedPayroll),
+								},
+							]}
+							columns={[
+								{
+									key: "doctor",
+									header: "Сотрудник / Специализация",
+									render: (r) => (
+										<div>
+											<div className="font-semibold text-[var(--ink)]">{r.name}</div>
+											<span className="text-[10px] text-[var(--muted)] font-normal">{r.specialty}</span>
+										</div>
+									),
+								},
+								{
+									key: "gross",
+									header: "Грязная выручка",
+									align: "right",
+									render: (r) => <DenteMoney kopecks={r.grossKop} size="xs" />,
+								},
+								{
+									key: "lab",
+									header: "Вычет счетов ЗТЛ",
+									align: "right",
+									render: (r) => <DenteMoney kopecks={-r.labKop} showSign emphasize="debt" size="xs" />,
+								},
+								{
+									key: "net",
+									header: "База начисления",
+									align: "right",
+									render: (r) => <DenteMoney kopecks={r.netKop} emphasize="muted" size="xs" />,
+								},
+								{
+									key: "payout",
+									header: `К выплате (${doctorRatePercent}%)`,
+									align: "right",
+									render: (r) => <DenteMoney kopecks={r.payoutKop} emphasize="positive" size="xs" className="font-bold" />,
+								},
+							] satisfies DenteVirtualColumn<{
+								id: string;
+								name: string;
+								specialty: string;
+								grossKop: number;
+								labKop: number;
+								netKop: number;
+								payoutKop: number;
+							}>[]}
+							renderMobileCard={(r) => (
+								<div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5 text-xs">
+									<div className="flex items-center justify-between gap-2">
+										<div>
+											<div className="font-semibold text-[var(--ink)]">{r.name}</div>
+											<div className="text-[11px] text-[var(--muted)]">{r.specialty}</div>
+										</div>
+										<DenteMoney kopecks={r.payoutKop} emphasize="positive" size="sm" className="font-bold" />
+									</div>
+									<div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
+										<span>База: <DenteMoney kopecks={r.netKop} size="xs" /></span>
+										<span>Ставка {doctorRatePercent}%</span>
+									</div>
+								</div>
+							)}
+						/>
 					</div>
 
 					<div className="text-[10px] text-[var(--muted)] flex items-center justify-between">
@@ -362,14 +382,14 @@ export const AnalyticsReportsGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTo
 						Изучите структуру дашборда выручки, загрузки кресел и расчёта сдельной оплаты труда.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

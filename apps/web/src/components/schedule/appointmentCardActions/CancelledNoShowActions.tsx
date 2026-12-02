@@ -35,7 +35,7 @@ export function CancelledNoShowActions({
 						e.stopPropagation();
 						repeatAppointment?.(appointment);
 					}}
-					className="primary-button h-8 px-2.5 rounded-lg bg-[var(--teal)] hover:opacity-90 active:scale-95 text-white font-semibold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs whitespace-nowrap"
+					className="primary-button h-8 px-2.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-white font-semibold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs whitespace-nowrap"
 					title="Записать на другое время (Клавиша R)"
 					data-testid="appointment-action-repeat-btn"
 				>

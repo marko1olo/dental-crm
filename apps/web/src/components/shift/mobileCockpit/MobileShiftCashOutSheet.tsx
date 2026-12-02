@@ -1,6 +1,7 @@
 import React from "react";
 import { Printer, X } from "lucide-react";
 import { money } from "../../../AppHelpers";
+import { DenteButton } from "../../ui";
 
 export type CashOutMode = "full" | "keep_float" | "z_only";
 
@@ -35,7 +36,16 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 				<div className="mobile-shift-sheet-handle" />
 				<div className="mobile-shift-sheet-header">
 					<h3 className="mobile-shift-sheet-title">Инкассация и Z-отчёт</h3>
-					<button type="button" className="mobile-shift-sheet-close-btn" onClick={onClose} aria-label="Закрыть"><X size={16} /></button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="mobile-shift-sheet-close-btn"
+						onClick={onClose}
+						aria-label="Закрыть"
+					>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<div className="mobile-shift-sheet-body">
@@ -52,7 +62,7 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 								style={{
 									display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", borderRadius: "10px",
 									background: cashOutMode === opt.mode ? "var(--teal-surface)" : "var(--paper)",
-									border: `1px solid ${cashOutMode === opt.mode ? "var(--teal-dark)" : "var(--line)"}`, cursor: "pointer",
+									border: `1px solid ${cashOutMode === opt.mode ? "var(--primary)" : "var(--line)"}`, cursor: "pointer",
 								}}
 							>
 								<input type="radio" name="cashOutMode" checked={cashOutMode === opt.mode} onChange={() => setCashOutMode(opt.mode)} />
@@ -70,9 +80,19 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 				</div>
 
 				<div className="mobile-shift-sheet-footer">
-					<button type="button" className="mobile-shift-btn-primary-cta" onClick={handleConfirmCashOutAndZReport} aria-busy={isSubmittingCashOut} data-testid="btn-confirm-cash-out-z">
-						<Printer size={18} /><span>Снять Z-отчет и закрыть смену</span>
-					</button>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="lg"
+						className="w-full"
+						loading={isSubmittingCashOut}
+						onClick={handleConfirmCashOutAndZReport}
+						aria-busy={isSubmittingCashOut}
+						data-testid="btn-confirm-cash-out-z"
+					>
+						<Printer className="w-4 h-4 shrink-0" />
+						<span>Снять Z-отчет и закрыть смену</span>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

@@ -224,16 +224,32 @@ export function useAppointmentTrackController(
         });
 
         if (waitlistItem.id) {
-          void fetch(`/api/waitlist/${encodeURIComponent(waitlistItem.id)}`, {
-            method: "PUT",
-            headers: denteClinicalMutationHeaders({
-              "Content-Type": "application/json",
-              "Idempotency-Key": generateUuidV7(),
-            }),
-            body: JSON.stringify({ status: "fulfilled" }),
-          }).catch((err) => {
-            clientLogger.warn("Failed to fulfill waitlist item", err, { module: "useAppointmentTrackController" });
-          });
+          const itemId = waitlistItem.id;
+          void (async () => {
+            try {
+              const waitlistRes = await fetch(
+                `/api/waitlist/${encodeURIComponent(itemId)}`,
+                {
+                  method: "PUT",
+                  headers: denteClinicalMutationHeaders({
+                    "Content-Type": "application/json",
+                    "Idempotency-Key": generateUuidV7(),
+                  }),
+                  body: JSON.stringify({ status: "fulfilled" }),
+                },
+              );
+              if (!waitlistRes.ok) {
+                clientLogger.warn("Failed to fulfill waitlist item", {
+                  module: "useAppointmentTrackController",
+                  status: waitlistRes.status,
+                });
+              }
+            } catch (err) {
+              clientLogger.warn("Failed to fulfill waitlist item", err, {
+                module: "useAppointmentTrackController",
+              });
+            }
+          })();
         }
 
         showToast(

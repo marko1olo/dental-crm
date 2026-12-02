@@ -17,6 +17,7 @@ import type { StaffRole } from "@dental/shared";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
+import { DenteButton } from "../../ui";
 import type { FinanceToolbarMenuProps } from "./FinanceToolbarMenu";
 
 const PNL_ALLOWED_ROLES: ReadonlySet<StaffRole> = new Set([
@@ -50,16 +51,18 @@ function MenuItemBtn({ onClick, icon, label, testId, isDanger }: {
 }): React.JSX.Element {
 	const textCls = isDanger ? "text-[var(--danger-ink)] font-semibold" : "text-[var(--ink)] font-medium";
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="ghost"
+			size="sm"
 			onClick={onClick}
-			className={`w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-[var(--paper-soft)] ${textCls} flex items-center gap-2 cursor-pointer transition-colors min-h-[36px] sm:min-h-[32px]`}
+			className={`!w-full !justify-start !px-2.5 !py-1.5 text-xs ${textCls}`}
 			role="menuitem"
 			data-testid={testId}
 		>
 			{icon}
 			<span>{label}</span>
-		</button>
+		</DenteButton>
 	);
 }
 
@@ -80,6 +83,9 @@ export function FinanceToolbarMenuItems(
 
 	return (
 		<>
+			{p.onOpenInvoices && (
+				<MenuItemBtn onClick={wrap(p.onOpenInvoices)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Счета и акты" testId="menuitem-finance-invoices" />
+			)}
 			{p.onOpenQuickExpense && (
 				<MenuItemBtn
 					onClick={wrap(p.onOpenQuickExpense)}

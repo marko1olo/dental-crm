@@ -30,6 +30,8 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
 
 export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [activePreset, setActivePreset] = useState<"bone" | "teeth" | "soft">("bone");
@@ -91,40 +93,26 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 						</div>
 
 						{/* Contrast Presets & Ruler Toggle */}
-						<div className="flex items-center gap-1.5">
-							<div className="flex items-center bg-[var(--paper-soft)] p-0.5 rounded border border-[var(--line)] text-[10px]">
-								<button
-									type="button"
-									onClick={() => setActivePreset("bone")}
-									className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition-all ${
-										activePreset === "bone" ? "bg-purple-600 text-white shadow-xs" : "text-[var(--muted)]"
-									}`}
-								>
-									Кость (Bone)
-								</button>
-								<button
-									type="button"
-									onClick={() => setActivePreset("teeth")}
-									className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition-all ${
-										activePreset === "teeth" ? "bg-purple-600 text-white shadow-xs" : "text-[var(--muted)]"
-									}`}
-								>
-									Зубы (Teeth)
-								</button>
-							</div>
+						<div className="flex items-center gap-1.5 flex-wrap">
+							<DenteSegmented
+								size="sm"
+								ariaLabel="Пресет визуализации"
+								value={activePreset}
+								onChange={setActivePreset}
+								options={[
+									{ value: "bone", label: "Кость (Bone)" },
+									{ value: "teeth", label: "Зубы (Teeth)" },
+								]}
+							/>
 
-							<button
-								type="button"
+							<DenteButton
+								variant={isRulerActive ? "primary" : "secondary"}
+								size="sm"
 								onClick={() => setIsRulerActive((prev) => !prev)}
-								className={`px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-									isRulerActive
-										? "bg-purple-600 text-white shadow-xs"
-										: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]"
-								}`}
+								leftIcon={<Ruler className="w-3.5 h-3.5" />}
 							>
-								<Ruler size={11} />
-								<span>Линейка (R)</span>
-							</button>
+								Линейка (R)
+							</DenteButton>
 						</div>
 					</div>
 
@@ -451,14 +439,14 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 						Пройдите интерактивный тур по срезам реального томографического исследования с замером гребня.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

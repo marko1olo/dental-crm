@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, X } from "lucide-react";
 import { money } from "../../../AppHelpers";
+import { DenteButton } from "../../ui";
 
 export interface MobileShiftCashInSheetProps {
 	readonly isOpen: boolean;
@@ -32,9 +33,16 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 				<div className="mobile-shift-sheet-handle" />
 				<div className="mobile-shift-sheet-header">
 					<h3 className="mobile-shift-sheet-title">Внесение наличных (Размен)</h3>
-					<button type="button" className="mobile-shift-sheet-close-btn" onClick={onClose} aria-label="Закрыть">
-						<X size={16} />
-					</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="mobile-shift-sheet-close-btn"
+						onClick={onClose}
+						aria-label="Закрыть"
+					>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<div className="mobile-shift-sheet-body">
@@ -48,14 +56,16 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 						</span>
 						<div className="mobile-shift-chip-row">
 							{[1000, 3000, 5000, 10000].map((amt) => (
-								<button
+								<DenteButton
 									key={amt}
 									type="button"
+									variant={cashInAmount === amt ? "secondary" : "ghost"}
+									size="sm"
 									className={`mobile-shift-chip ${cashInAmount === amt ? "active" : ""}`}
 									onClick={() => setCashInAmount(amt)}
 								>
 									{money(amt)}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -92,16 +102,19 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 				</div>
 
 				<div className="mobile-shift-sheet-footer">
-					<button
+					<DenteButton
 						type="button"
-						className="mobile-shift-btn-primary-cta"
+						variant="primary"
+						size="lg"
+						className="w-full"
+						loading={isSubmittingCashIn}
 						onClick={handleConfirmCashIn}
 						aria-busy={isSubmittingCashIn}
 						data-testid="btn-confirm-cash-in"
 					>
-						<Check size={18} />
+						<Check className="w-4 h-4 shrink-0" />
 						<span>Внести {money(cashInAmount)} в кассу</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

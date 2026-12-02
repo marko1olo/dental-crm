@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { money } from "../../../AppHelpers";
 import type { DoctorShiftStats } from "./shiftControlBarTypes";
 import { ShiftKpiItem } from "./ShiftKpiItem";
@@ -56,28 +57,22 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 		<ShiftKpiItem label={isChairRental ? "Чистый доход (субаренда)" : `Гонорар врача (${shiftStats.doctorCommissionPct}%)`} isHighlight>
 			<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
 				<strong
-					style={{ fontSize: "14px", fontWeight: 800, color: "var(--teal-dark, #0f766e)", fontVariantNumeric: "tabular-nums" }}
+					style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text, var(--accent-text, #0f766e))", fontVariantNumeric: "tabular-nums" }}
 					data-testid="topbar-doctor-net-income"
 				>
 					{money(isChairRental ? chairRentalNetIncomeRub : shiftStats.estimatedDoctorPayoutRub)}
 				</strong>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={isChairRental ? onOpenChairRentalAct : onOpenPayrollModal}
-					style={{
-						border: "none",
-						background: "transparent",
-						color: "var(--teal-dark, #0f766e)",
-						padding: "0 2px",
-						cursor: "pointer",
-						display: "inline-flex",
-						alignItems: "center",
-					}}
+					className="!w-8 !h-8 !min-w-[32px] !min-h-[32px] !p-0 text-[var(--primary-text,var(--accent-text))]"
 					title={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
 					aria-label={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
 				>
-					<ChevronRight size={13} />
-				</button>
+					<ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			</div>
 		</ShiftKpiItem>
 	</div>

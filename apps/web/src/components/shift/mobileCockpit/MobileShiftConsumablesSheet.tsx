@@ -1,5 +1,6 @@
 import React from "react";
 import { Package, Minus, Plus, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { MobileShiftConsumableItem } from "./types";
 
 export interface MobileShiftConsumablesSheetProps {
@@ -27,9 +28,16 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 						<Package size={18} className="text-teal-600" />
 						<h3 className="mobile-shift-sheet-title">Расходные материалы смены</h3>
 					</div>
-					<button type="button" className="mobile-shift-sheet-close-btn" onClick={onClose} aria-label="Закрыть">
-						<X size={16} />
-					</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="mobile-shift-sheet-close-btn"
+						onClick={onClose}
+						aria-label="Закрыть"
+					>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<div className="mobile-shift-sheet-body">
@@ -53,26 +61,17 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 								</div>
 
 								<div className="mobile-shift-stepper">
-									<button
+									<DenteButton
 										type="button"
-										className="mobile-shift-step-btn"
+										variant="secondary"
+										size="sm"
+										className="!px-2"
 										onClick={() => handleAdjustConsumable(item.id, -1)}
 										aria-label={`Уменьшить ${item.name}`}
 										data-testid={`btn-dec-${item.id}`}
-										style={{
-											width: "32px",
-											height: "32px",
-											borderRadius: "8px",
-											border: "none",
-											background: "var(--paper)",
-											display: "flex",
-											alignItems: "center",
-											justifyContent: "center",
-											cursor: "pointer",
-										}}
 									>
-										<Minus size={14} />
-									</button>
+										<Minus className="w-3.5 h-3.5 shrink-0" />
+									</DenteButton>
 									<span
 										style={{
 											minWidth: "28px",
@@ -85,26 +84,17 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 									>
 										{item.deductedCount}
 									</span>
-									<button
+									<DenteButton
 										type="button"
-										className="mobile-shift-step-btn"
+										variant="secondary"
+										size="sm"
+										className="!px-2"
 										onClick={() => handleAdjustConsumable(item.id, 1)}
 										aria-label={`Увеличить ${item.name}`}
 										data-testid={`btn-inc-${item.id}`}
-										style={{
-											width: "32px",
-											height: "32px",
-											borderRadius: "8px",
-											border: "none",
-											background: "var(--paper)",
-											display: "flex",
-											alignItems: "center",
-											justifyContent: "center",
-											cursor: "pointer",
-										}}
 									>
-										<Plus size={14} />
-									</button>
+										<Plus className="w-3.5 h-3.5 shrink-0" />
+									</DenteButton>
 								</div>
 							</div>
 						))}
@@ -112,14 +102,16 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 				</div>
 
 				<div className="mobile-shift-sheet-footer" style={{ padding: "12px 18px", borderTop: "1px solid var(--line-subtle)" }}>
-					<button
+					<DenteButton
 						type="button"
-						className="mobile-shift-btn-primary-cta"
+						variant="primary"
+						size="lg"
+						className="w-full"
 						onClick={onClose}
 						data-testid="btn-close-consumables-sheet"
 					>
 						<span>Готово</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

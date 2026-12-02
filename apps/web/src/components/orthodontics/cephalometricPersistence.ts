@@ -116,8 +116,8 @@ export function saveCephalometricAnalysisToEmr(study: Partial<CephalometricSaved
 			// DEF-ORTHO-SEV1-04 (Мандаты 8zq, 8bn): Изоляция ТРГ строго по patientId без глобальных сливов
 			const key = getCephStorageKey(study.patientId);
 			localStorage.setItem(key, JSON.stringify(record));
-		} catch {
-			// ignore storage errors
+		} catch (err: unknown) {
+			clientLogger.warn("Local ceph storage write failed", err, { module: "cephalometricPersistence" });
 		}
 
 		// Фоновая сетевая синхронизация с Fastify API и PostgreSQL 18
@@ -141,7 +141,8 @@ export function loadLatestCephalometricStudy(patientId?: string): CephalometricS
 			return null;
 		}
 		return parsed;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("Local ceph storage read failed", err, { module: "cephalometricPersistence" });
 		return null;
 	}
 }
@@ -151,8 +152,8 @@ export function clearPatientCephalometricStudy(patientId?: string): void {
 	try {
 		const key = getCephStorageKey(patientId);
 		localStorage.removeItem(key);
-	} catch {
-		// ignore
+	} catch (err: unknown) {
+		clientLogger.warn("Local ceph storage remove failed", err, { module: "cephalometricPersistence" });
 	}
 }
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { money } from "../../../AppHelpers";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftEncashmentPresetsProps {
 	readonly cashRub: number;
@@ -24,57 +25,52 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 	const is5k = !isCustomMode && cashRub >= 5000 && encashmentAmount === Math.max(0, cashRub - 5000);
 	const is10k = !isCustomMode && cashRub >= 10000 && encashmentAmount === Math.max(0, cashRub - 10000);
 
-	const btnStyle = (active: boolean): React.CSSProperties => ({
-		fontSize: "12px",
-		padding: "0 12px",
-		height: "32px",
-		borderRadius: "8px",
-		fontWeight: active ? 700 : 500,
-		background: active ? "var(--teal-surface, rgba(13, 148, 136, 0.12))" : "var(--paper-soft)",
-		border: active ? "1px solid var(--teal, #0d9488)" : "1px solid var(--line)",
-		color: active ? "var(--teal-dark, #0f766e)" : "var(--ink)",
-		cursor: "pointer",
-		display: "inline-flex",
-		alignItems: "center",
-		whiteSpace: "nowrap",
-		transition: "all 0.15s ease",
-	});
+	const activeCls =
+		"!bg-[var(--teal-surface,rgba(13,148,136,0.12))] !border-[var(--primary)] !text-[var(--primary-text,var(--primary))] !font-semibold";
 
 	return (
 		<>
 			<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-				<button
+				<DenteButton
 					type="button"
-					style={btnStyle(isFull)}
+					variant="secondary"
+					size="sm"
+					className={isFull ? activeCls : ""}
 					onClick={onFullEncashment}
 					data-testid="btn-encashment-100"
 				>
 					100% наличности
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					style={btnStyle(is5k)}
+					variant="secondary"
+					size="sm"
+					className={is5k ? activeCls : ""}
 					onClick={() => onKeepFloat(5000)}
 					data-testid="btn-encashment-float-5k"
 				>
 					Размен 5 000 ₽
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					style={btnStyle(is10k)}
+					variant="secondary"
+					size="sm"
+					className={is10k ? activeCls : ""}
 					onClick={() => onKeepFloat(10000)}
 					data-testid="btn-encashment-float-10k"
 				>
 					Размен 10 000 ₽
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					style={btnStyle(isCustomMode)}
+					variant="secondary"
+					size="sm"
+					className={isCustomMode ? activeCls : ""}
 					onClick={onToggleCustomMode}
 					data-testid="btn-encashment-custom"
 				>
 					{isCustomMode ? "Скрыть ввод" : "Другая сумма"}
-				</button>
+				</DenteButton>
 			</div>
 
 		{isCustomMode && (

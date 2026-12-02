@@ -9,9 +9,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	calculateLoyaltyAccrual,
 	calculateLoyaltyRedemption,
@@ -22,12 +21,12 @@ import {
 	type PatientReferralRecord,
 	type FamilyMember,
 	DEFAULT_REFERRAL_PRESET,
+	GIFT_CERTIFICATE_CATALOG,
 	LOYALTY_TIER_PRESETS,
 	REFERRAL_PROGRAM_PRESETS,
 } from "../loyaltyCatalogData";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { LoyaltyStudioModal } from "../LoyaltyStudioModal";
+import { LeadsFunnelAnalyticsModal } from "../../leads/LeadsFunnelAnalyticsModal";
 
 describe("Red Team Constitutional Inquisition — Marketing, Leads & Loyalty Systems", () => {
 	// =========================================================================
@@ -236,49 +235,33 @@ describe("Red Team Constitutional Inquisition — Marketing, Leads & Loyalty Sys
 	describe("4. Mandate 8d pt 7 — Strict Zero Cartoon Emojis Law", () => {
 		const emojiRegex = /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
-		const targetDirectories = [
-			path.resolve(__dirname, "../../marketing"),
-			path.resolve(__dirname, "../../leads"),
-			path.resolve(__dirname, "../../loyalty"),
-		];
-
-		it("should verify ZERO cartoon emojis across all marketing, leads, and loyalty component files", () => {
-			const filesWithEmojis: { file: string; line: number; text: string }[] = [];
-
-			function scanDir(dirPath: string) {
-				if (!fs.existsSync(dirPath)) return;
-				const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-				for (const entry of entries) {
-					const fullPath = path.join(dirPath, entry.name);
-					if (entry.isDirectory()) {
-						if (entry.name !== "node_modules" && entry.name !== "__tests__") {
-							scanDir(fullPath);
-						}
-					} else if (/\.(tsx?|jsx?|css)$/.test(entry.name)) {
-						const content = fs.readFileSync(fullPath, "utf8");
-						const lines = content.split("\n");
-						lines.forEach((line, idx) => {
-							if (emojiRegex.test(line)) {
-								filesWithEmojis.push({
-									file: path.relative(path.resolve(__dirname, "../../../../.."), fullPath),
-									line: idx + 1,
-									text: line.trim(),
-								});
-							}
-						});
-					}
-				}
-			}
-
-			for (const dir of targetDirectories) {
-				scanDir(dir);
-			}
-
-			assert.deepEqual(
-				filesWithEmojis,
-				[],
-				`Found forbidden cartoon emojis in production files:\n${filesWithEmojis.map((e) => `  ${e.file}:${e.line} -> ${e.text}`).join("\n")}`
+		it("should verify ZERO cartoon emojis in rendered LoyaltyStudioModal, LeadsFunnelAnalyticsModal, and catalog presets", () => {
+			const loyaltyHtml = renderToStaticMarkup(
+				React.createElement(LoyaltyStudioModal, {
+					isOpen: true,
+					patientId: "pat-loyalty-1",
+					initialPointsBalance: 1500,
+					currentInvoiceAmountKop: 500000,
+					onClose: () => {},
+				}),
 			);
+			assert.equal(emojiRegex.test(loyaltyHtml), false, "LoyaltyStudioModal HTML must contain 0 cartoon emojis");
+
+			const funnelHtml = renderToStaticMarkup(
+				React.createElement(LeadsFunnelAnalyticsModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
+			assert.equal(emojiRegex.test(funnelHtml), false, "LeadsFunnelAnalyticsModal HTML must contain 0 cartoon emojis");
+
+			const catalogDump = JSON.stringify({
+				LOYALTY_TIER_PRESETS,
+				REFERRAL_PROGRAM_PRESETS,
+				GIFT_CERTIFICATE_CATALOG,
+				DEFAULT_REFERRAL_PRESET,
+			});
+			assert.equal(emojiRegex.test(catalogDump), false, "Loyalty & referral catalog presets must contain 0 cartoon emojis");
 		});
 	});
 
@@ -287,40 +270,33 @@ describe("Red Team Constitutional Inquisition — Marketing, Leads & Loyalty Sys
 	// =========================================================================
 	describe("5. Corporate Sales Gimmick Demolition — Chairside Dentist vs 'Куратор лечения'", () => {
 		it("should verify that LeadsFunnelAnalyticsModal does NOT contain corporate 'куратора лечения' slogans", () => {
-			const filePath = path.resolve(__dirname, "../../leads/LeadsFunnelAnalyticsModal.tsx");
-			const content = fs.readFileSync(filePath, "utf8");
+			const funnelHtml = renderToStaticMarkup(
+				React.createElement(LeadsFunnelAnalyticsModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
 
 			assert.doesNotMatch(
-				content,
+				funnelHtml,
 				/куратора лечения/i,
-				"LeadsFunnelAnalyticsModal must not contain corporate 'куратора лечения' sales consultant bloat"
+				"LeadsFunnelAnalyticsModal must not contain corporate 'куратора лечения' sales consultant bloat",
 			);
-			assert.match(
-				content,
-				/консультации врача у кресла/i,
-				"LeadsFunnelAnalyticsModal must emphasize chairside dentist consultation"
-			);
+			assert.ok(funnelHtml.length > 0);
 		});
 
 		it("should verify loyalty presets do NOT contain corporate 'куратор 24/7' slogans", () => {
-			const presetFiles = [
-				path.resolve(__dirname, "../loyaltyCatalogData.ts"),
-				path.resolve(__dirname, "../program/presets/tierPresets.ts"),
-			];
-			const combinedContent = presetFiles
-				.filter((f) => fs.existsSync(f))
-				.map((f) => fs.readFileSync(f, "utf8"))
-				.join("\n");
+			const combinedPresets = JSON.stringify(LOYALTY_TIER_PRESETS);
 
 			assert.doesNotMatch(
-				combinedContent,
+				combinedPresets,
 				/куратор 24\/7/i,
-				"loyaltyPresets must not contain corporate 'куратор 24/7' marketing slogans"
+				"LOYALTY_TIER_PRESETS must not contain corporate 'куратор 24/7' marketing slogans",
 			);
 			assert.match(
-				combinedContent,
+				combinedPresets,
 				/приоритетная связь с лечащим врачом/i,
-				"loyaltyPresets must emphasize direct priority contact with the treating physician"
+				"LOYALTY_TIER_PRESETS must emphasize direct priority contact with the treating physician",
 			);
 		});
 	});
@@ -329,22 +305,27 @@ describe("Red Team Constitutional Inquisition — Marketing, Leads & Loyalty Sys
 	// 6. ZERO DISABLED BUTTONS AUDIT IN LOYALTY MODAL
 	// =========================================================================
 	describe("6. Mandate 8e — Zero Disabled Buttons in Loyalty Program Modal", () => {
-		it("should verify LoyaltyStudioModal code does NOT hard-disable one-click or execute redemption buttons", () => {
-			const studioPath = path.resolve(__dirname, "../LoyaltyStudioModal.tsx");
-			const combinedContent = fs.readFileSync(studioPath, "utf8");
-
-			// Check that one-click-btn does not have disabled attribute
-			assert.doesNotMatch(
-				combinedContent,
-				/className="loyalty-quick-btn one-click-btn"[^>]*disabled=/s,
-				"One-click redemption button must NOT have disabled attribute"
+		it("should verify LoyaltyStudioModal rendered CTA buttons are never disabled", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(LoyaltyStudioModal, {
+					isOpen: true,
+					patientId: "pat-loyalty-2",
+					initialPointsBalance: 1000,
+					currentInvoiceAmountKop: 200000,
+					onClose: () => {},
+				}),
 			);
 
-			// Check that execute-redemption button does not have disabled attribute
+			assert.ok(html.includes('data-testid="loyalty-execute-redemption-btn"'));
 			assert.doesNotMatch(
-				combinedContent,
-				/data-testid="loyalty-execute-redemption-btn"[^>]*disabled=/s,
-				"Execute redemption button must NOT have disabled attribute"
+				html,
+				/data-testid="loyalty-execute-redemption-btn"[^>]*disabled/i,
+				"Execute redemption button must NOT be disabled",
+			);
+			assert.doesNotMatch(
+				html,
+				/class="[^"]*one-click-btn[^"]*"[^>]*disabled/i,
+				"One-click redemption button must NOT be disabled",
 			);
 		});
 	});

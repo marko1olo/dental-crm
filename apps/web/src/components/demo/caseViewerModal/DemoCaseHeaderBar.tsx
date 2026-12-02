@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { DemoClinicalCase } from "./types.js";
 import { DEMO_CLINICAL_CASES } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export interface DemoCaseHeaderBarProps {
 	readonly activeRoleKey: string;
@@ -162,86 +163,44 @@ export const DemoCaseHeaderBar: React.FC<DemoCaseHeaderBarProps> = ({
 					</div>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onClose}
-					style={{
-						background: "transparent",
-						border: "none",
-						cursor: "pointer",
-						color: "var(--muted, #64748b)",
-						minWidth: "44px",
-						minHeight: "44px",
-						padding: "10px",
-						borderRadius: "8px",
-						display: "inline-flex",
-						alignItems: "center",
-						justifyContent: "center",
-						flexShrink: 0,
-						transition: "background 0.15s ease",
-					}}
+					className="!w-10 !h-10 !p-0 shrink-0"
 					aria-label="Закрыть модальное окно"
 				>
-					<X size={20} />
-				</button>
+					<X className="w-5 h-5 shrink-0" aria-hidden="true" />
+				</DenteButton>
 			</div>
 
 			{/* Быстрые фильтры выбора демонстрационного кейса (без сжатия и наездов) */}
-			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					gap: "8px",
-					overflowX: "auto",
-					paddingTop: "2px",
-					paddingBottom: "2px",
-					WebkitOverflowScrolling: "touch",
-					scrollbarWidth: "none",
-				}}
-			>
-				<span
-					style={{
-						fontSize: "11px",
-						fontWeight: 700,
-						color: "var(--muted, #64748b)",
-						flexShrink: 0,
-					}}
-				>
+			<div className="flex items-center gap-2 overflow-x-auto py-0.5 scrollbar-none">
+				<span className="text-xs font-semibold text-[var(--muted)] shrink-0">
 					Кейсы:
 				</span>
 				{Object.values(DEMO_CLINICAL_CASES).map((c) => {
 					const isActive = c.id === selectedCaseId;
 					return (
-						<button
+						<DenteButton
 							key={c.id}
 							type="button"
+							variant={isActive ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => {
 								onSelectCase(c.id);
 								if (onSelectRole && c.roleKey) {
 									onSelectRole(c.roleKey);
 								}
 							}}
-							style={{
-								flexShrink: 0,
-								minHeight: "32px",
-								padding: "4px 12px",
-								borderRadius: "6px",
-								fontSize: "12px",
-								fontWeight: 600,
-								border: isActive
-									? "1px solid var(--brand-accent, #6366f1)"
-									: "1px solid var(--line, #e2e8f0)",
-								background: isActive
-									? "var(--brand-accent-bg, rgba(99, 102, 241, 0.12))"
-									: "var(--paper-strong, #ffffff)",
-								color: isActive ? "var(--brand-accent, #6366f1)" : "var(--ink, #0f172a)",
-								cursor: "pointer",
-								whiteSpace: "nowrap",
-								transition: "all 0.15s ease",
-							}}
+							className={
+								isActive
+									? "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--accent-text))] font-semibold"
+									: "border border-[var(--line)]"
+							}
 						>
 							{c.title.split("(")[0]?.trim() || c.title}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

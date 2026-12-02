@@ -2,6 +2,7 @@ import React from "react";
 import { Bell, Calendar, ClipboardCheck, Printer, RotateCcw } from "lucide-react";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftActionsDropdownProps {
 	readonly onPrintPreliminaryReport?: (() => void) | undefined;
@@ -9,22 +10,6 @@ export interface DoctorShiftActionsDropdownProps {
 	readonly onOpenT13Timesheet?: (() => void) | undefined;
 	readonly onClose: () => void;
 }
-
-const itemStyle: React.CSSProperties = {
-	width: "100%",
-	textAlign: "left",
-	padding: "7px 10px",
-	borderRadius: "6px",
-	fontSize: "12px",
-	fontWeight: 500,
-	color: "var(--ink)",
-	background: "transparent",
-	border: "none",
-	cursor: "pointer",
-	display: "flex",
-	alignItems: "center",
-	gap: "8px",
-};
 
 export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProps> = ({
 	onPrintPreliminaryReport,
@@ -53,50 +38,78 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 		data-testid="shift-actions-menu-dropdown"
 	>
 		{onPrintPreliminaryReport && (
-			<button type="button" role="menuitem" onClick={() => { onClose(); onPrintPreliminaryReport(); }} style={itemStyle} className="hover:bg-[var(--paper-soft)]" data-testid="shift-action-print-report">
-				<Printer size={13} className="text-[var(--muted)]" />
-				<span>Печать отчета смены</span>
-			</button>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				role="menuitem"
+				onClick={() => { onClose(); onPrintPreliminaryReport(); }}
+				className="!w-full !justify-start !px-2.5"
+				data-testid="shift-action-print-report"
+			>
+				<Printer className="w-4 h-4 shrink-0" />
+				<span>Печать отчёта смены</span>
+			</DenteButton>
 		)}
 		{onCallAssistant && (
-			<button type="button" role="menuitem" onClick={() => { onClose(); onCallAssistant(); }} style={itemStyle} className="hover:bg-[var(--paper-soft)]" data-testid="shift-action-call-assistant">
-				<Bell size={13} className="text-[var(--warn-fg, #c2410c)]" />
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				role="menuitem"
+				onClick={() => { onClose(); onCallAssistant(); }}
+				className="!w-full !justify-start !px-2.5"
+				data-testid="shift-action-call-assistant"
+			>
+				<Bell className="w-4 h-4 text-[var(--warn-fg,#c2410c)] shrink-0" />
 				<span>Вызов ассистента</span>
-			</button>
+			</DenteButton>
 		)}
 		{onOpenT13Timesheet && (
-			<button type="button" role="menuitem" onClick={() => { onClose(); onOpenT13Timesheet(); }} style={itemStyle} className="hover:bg-[var(--paper-soft)]" data-testid="shift-action-timesheet" data-alias="shift-action-t13" aria-label="Табель смен">
-				<Calendar size={13} className="text-[var(--teal)]" />
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				role="menuitem"
+				onClick={() => { onClose(); onOpenT13Timesheet(); }}
+				className="!w-full !justify-start !px-2.5"
+				data-testid="shift-action-timesheet"
+				data-alias="shift-action-t13"
+				aria-label="Табель смен"
+			>
+				<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				<span>Табель смен</span>
-			</button>
+			</DenteButton>
 		)}
-		<button
+		<DenteButton
 			type="button"
+			variant="ghost"
+			size="sm"
 			role="menuitem"
 			onClick={() => {
 				onClose();
 				useModalOrchestratorStore.getState().open({ kind: "clinical_tasks" });
 			}}
-			style={itemStyle}
-			className="hover:bg-[var(--paper-soft)]"
+			className="!w-full !justify-start !px-2.5"
 			data-testid="shift-action-clinical-tasks"
 		>
-			<ClipboardCheck size={13} className="text-[var(--teal)]" />
+			<ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 			<span>Клинические задачи (этапы)</span>
-		</button>
-		<button
+		</DenteButton>
+		<DenteButton
 			type="button"
+			variant="ghost"
+			size="sm"
 			role="menuitem"
 			onClick={() => {
 				onClose();
 				emitClinicEvent("patient:open-recalls-hub");
 			}}
-			style={itemStyle}
-			className="hover:bg-[var(--paper-soft)]"
+			className="!w-full !justify-start !px-2.5"
 			data-testid="shift-action-recalls-hub"
 		>
-			<RotateCcw size={13} className="text-[var(--teal)]" />
-			<span>Профосмотры (повторный Recall)</span>
-		</button>
+			<RotateCcw className="w-4 h-4 text-[var(--primary)] shrink-0" />
+			<span>Профосмотры и реколлы</span>
+		</DenteButton>
 	</div>
 );

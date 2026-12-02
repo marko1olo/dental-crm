@@ -1,27 +1,27 @@
+import { rublesToKopecks } from "@dental/shared";
 import {
-	AlertTriangle,
 	ArrowDownToLine,
 	ArrowUpFromLine,
 	CheckCircle2,
 	Clock,
-	FileText,
-	Filter,
 	Package,
 	Search,
 	ShieldAlert,
-	Sparkles,
-	Syringe,
 	Trash2,
 	X,
 } from "lucide-react";
-import React, { useMemo, useState } from "react";
-import { money } from "../AppHelpers.js";
-import {
-	getExpiryTrafficLight,
-	type ExpiryTrafficLightInfo,
-	type ExpiryTrafficStatus,
-} from "./inventory/WarehouseStockTable.js";
+import React, { useCallback, useMemo, useState } from "react";
+import { getExpiryTrafficLight } from "./inventory/WarehouseStockTable.js";
 import type { InventoryItem } from "./inventory/useInventoryLogic.js";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteMoney,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "./ui/index.js";
 
 export interface InventoryBatchFefoPanelProps {
 	readonly items: readonly InventoryItem[];
@@ -142,71 +142,259 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 			});
 	}, [itemsWithFefo, searchQuery, activeFilter]);
 
+	type FefoRowEntry = (typeof filteredBatches)[number];
+
+	const renderRowActions = useCallback(
+		(entry: FefoRowEntry) => {
+			const { item, status } = entry;
+			return (
+				<div
+					className="flex items-center justify-center gap-1.5"
+					onClick={(e) => e.stopPropagation()}
+				>
+					{status === "expired" ? (
+						<DenteButton
+							variant="destructive-ghost"
+							size="sm"
+							onClick={() => {
+								if (onWriteOffExpired) {
+									onWriteOffExpired(item);
+								} else {
+									onDeductItem(item, 1);
+								}
+							}}
+							title="Списать просроченный материал (утилизация)"
+							data-testid={`btn-fefo-dispose-${item.id}`}
+							leftIcon={<Trash2 size={12} />}
+						>
+							Списать просрочку
+						</DenteButton>
+					) : (
+						<>
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={() => onDeductItem(item, 1)}
+								title="Списать материал в первоочередном порядке по сроку годности"
+								data-testid={`btn-fefo-deduct-${item.id}`}
+								leftIcon={<ArrowUpFromLine size={12} className="text-[var(--warn-fg)]" />}
+							>
+								Списать
+							</DenteButton>
+
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={() => onReceiveItem(item, 1)}
+								title="Оприходовать партию материала на склад"
+								data-testid={`btn-fefo-receive-${item.id}`}
+								leftIcon={<ArrowDownToLine size={12} className="text-[var(--primary)]" />}
+							>
+								Приход
+							</DenteButton>
+						</>
+					)}
+				</div>
+			);
+		},
+		[onDeductItem, onReceiveItem, onWriteOffExpired],
+	);
+
+	const fefoColumns = useMemo<readonly DenteVirtualColumn<FefoRowEntry>[]>(
+		() => [
+			{
+				key: "name",
+				header: "Материал",
+				render: ({ item }) => (
+					<div className="flex flex-col min-w-0">
+						<span className="font-semibold text-xs text-[var(--ink)] truncate">
+							{item.name}
+						</span>
+						{item.sku ? (
+							<span className="text-xs text-[var(--ink-muted)] font-mono">
+								Арт: {item.sku}
+							</span>
+						) : null}
+					</div>
+				),
+			},
+			{
+				key: "lotNumber",
+				header: "Номер партии",
+				render: ({ item }) =>
+					item.lotNumber ? (
+						<DenteBadge tone="neutral" className="font-mono font-semibold">
+							{item.lotNumber}
+						</DenteBadge>
+					) : (
+						<span className="text-[var(--ink-muted)] text-xs">—</span>
+					),
+			},
+			{
+				key: "expirationDate",
+				header: "Срок годности",
+				render: ({ item }) =>
+					item.expirationDate ? (
+						<span className="font-mono text-xs text-[var(--ink)] whitespace-nowrap">
+							{item.expirationDate}
+						</span>
+					) : (
+						<span className="text-[var(--ink-muted)] text-xs">Не указан</span>
+					),
+			},
+			{
+				key: "status",
+				header: "Статус срока",
+				render: ({ fefoInfo, status }) => {
+					const tone =
+						status === "expired"
+							? "danger"
+							: status === "warning_soon"
+								? "warning"
+								: status === "good" || status === "normal"
+									? "success"
+									: "neutral";
+					const icon =
+						status === "expired" ? (
+							<ShieldAlert size={12} />
+						) : status === "warning_soon" ? (
+							<Clock size={12} />
+						) : status === "good" || status === "normal" ? (
+							<CheckCircle2 size={12} />
+						) : undefined;
+					return (
+						<DenteBadge tone={tone} icon={icon}>
+							{fefoInfo.labelRu}
+						</DenteBadge>
+					);
+				},
+			},
+			{
+				key: "stock",
+				header: "Текущий остаток",
+				align: "right",
+				render: ({ item }) => {
+					const qty = Number(item.stockQuantity) || 0;
+					const isLow = qty <= (Number(item.criticalThreshold) || 0);
+					const isOverdraft = qty <= 0;
+					return (
+						<div className="flex flex-col items-end">
+							<span
+								className={`font-mono font-bold text-xs ${
+									isOverdraft
+										? "text-[var(--bad-fg)]"
+										: isLow
+											? "text-[var(--warn-fg)]"
+											: "text-[var(--ink)]"
+								}`}
+							>
+								{qty} {item.unit || "шт."}
+							</span>
+							{isOverdraft ? (
+								<span
+									className="text-xs text-[var(--bad-fg)] font-medium"
+									data-testid={`fefo-overdraft-badge-${item.id}`}
+								>
+									Овердрафт
+								</span>
+							) : null}
+						</div>
+					);
+				},
+			},
+			{
+				key: "unitCost",
+				header: "Цена за ед.",
+				align: "right",
+				render: ({ item }) => (
+					<DenteMoney
+						kopecks={item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null}
+						size="xs"
+						align="right"
+						emphasize="muted"
+					/>
+				),
+			},
+			{
+				key: "actions",
+				header: "Действия",
+				align: "center",
+				render: renderRowActions,
+			},
+		],
+		[renderRowActions],
+	);
+
 	return (
 		<div className="flex flex-col h-full w-full overflow-hidden bg-[var(--paper)] text-[var(--ink)]">
 			{/* Верхняя статусная полоса и быстрые фильтры FEFO */}
 			<div className="p-3 bg-[var(--paper-soft)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
 				{/* KPI чипы */}
 				<div className="dente-filter-chips flex flex-wrap items-center gap-1.5 text-xs">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => setActiveFilter("all")}
-						className={`dente-filter-chip ${activeFilter === "all" ? "active" : ""}`}
+						className={`dente-filter-chip ${activeFilter === "all" ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : ""}`}
 						data-testid="fefo-filter-all"
+						leftIcon={<Package size={13} className="text-[var(--primary)]" />}
 					>
-						<Package size={13} className="text-teal-600 dark:text-teal-400 shrink-0" />
 						<span>Все партии:</span>
 						<strong className="font-mono">{stats.total}</strong>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => setActiveFilter("expired")}
 						className={`dente-filter-chip ${
 							activeFilter === "expired"
-								? "!bg-rose-500/15 !text-rose-700 dark:!text-rose-300 !border-rose-500/40 shadow-xs active"
-								: "hover:!text-rose-600"
+								? "active border-[var(--bad-fg)]/40 bg-[var(--bad-bg)] text-[var(--bad-fg)] shadow-xs"
+								: ""
 						}`}
 						data-testid="fefo-filter-expired"
+						leftIcon={<ShieldAlert size={13} className="text-[var(--bad-fg)]" />}
 					>
-						<ShieldAlert size={13} className="text-rose-600 dark:text-rose-400 shrink-0" />
 						<span>Просрочено:</span>
-						<strong className="font-mono text-rose-600 dark:text-rose-400">{stats.expiredCount}</strong>
-					</button>
+						<strong className="font-mono text-[var(--bad-fg)]">{stats.expiredCount}</strong>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => setActiveFilter("warning_soon")}
 						className={`dente-filter-chip ${
 							activeFilter === "warning_soon"
-								? "!bg-amber-500/15 !text-amber-800 dark:!text-amber-200 !border-amber-500/40 shadow-xs active"
-								: "hover:!text-amber-600"
+								? "active border-[var(--warn-fg)]/40 bg-[var(--warn-bg)] text-[var(--warn-fg)] shadow-xs"
+								: ""
 						}`}
 						data-testid="fefo-filter-warning"
+						leftIcon={<Clock size={13} className="text-[var(--warn-fg)]" />}
 					>
-						<Clock size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
 						<span>1–6 мес (FEFO отпуск):</span>
-						<strong className="font-mono text-amber-600 dark:text-amber-400">{stats.warningCount}</strong>
-					</button>
+						<strong className="font-mono text-[var(--warn-fg)]">{stats.warningCount}</strong>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => setActiveFilter("good")}
 						className={`dente-filter-chip ${
 							activeFilter === "good"
-								? "!bg-emerald-500/15 !text-emerald-800 dark:!text-emerald-200 !border-emerald-500/40 shadow-xs active"
-								: "hover:!text-emerald-600"
+								? "active border-[var(--ok-fg)]/40 bg-[var(--success-soft)] text-[var(--ok-fg)] shadow-xs"
+								: ""
 						}`}
 						data-testid="fefo-filter-good"
+						leftIcon={<CheckCircle2 size={13} className="text-[var(--ok-fg)]" />}
 					>
-						<CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
 						<span>&gt; 6 мес:</span>
-						<strong className="font-mono text-emerald-600 dark:text-emerald-400">{stats.goodCount}</strong>
-					</button>
+						<strong className="font-mono text-[var(--ok-fg)]">{stats.goodCount}</strong>
+					</DenteButton>
 
 					{stats.expiredCount > 0 && (
-						<button
-							type="button"
+						<DenteButton
+							variant="destructive"
+							size="sm"
 							onClick={() => {
 								const expired = itemsWithFefo.filter((e) => e.status === "expired").map((e) => e.item);
 								for (const expItem of expired) {
@@ -217,13 +405,12 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 									}
 								}
 							}}
-							className="h-7 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/40 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-xs"
 							data-testid="btn-fefo-batch-dispose"
 							title="Списать все просроченные партии по FEFO"
+							leftIcon={<Trash2 size={12} />}
 						>
-							<Trash2 size={12} className="shrink-0" />
-							<span>Списать всю просрочку ({stats.expiredCount})</span>
-						</button>
+							Списать всю просрочку ({stats.expiredCount})
+						</DenteButton>
 					)}
 				</div>
 
@@ -239,14 +426,15 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						data-testid="fefo-search-input"
 					/>
 					{searchQuery && (
-						<button
-							type="button"
-							className="dente-search-clear"
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							className="dente-search-clear h-6 w-6 min-h-0 px-0"
 							onClick={() => setSearchQuery("")}
 							aria-label="Очистить поиск"
 						>
 							<X size={12} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -254,177 +442,74 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 			{/* Основной список / таблица партий */}
 			<div className="flex-1 overflow-y-auto p-3">
 				{isLoading ? (
-					<div className="flex items-center justify-center h-48 text-xs text-[var(--muted)] gap-2">
-						<Clock className="animate-spin text-teal-600" size={18} />
+					<div className="flex items-center justify-center h-48 text-xs text-[var(--ink-muted)] gap-2">
+						<Clock className="animate-spin text-[var(--primary)]" size={18} />
 						<span>Загрузка данных партий и сроков годности...</span>
 					</div>
-				) : filteredBatches.length === 0 ? (
-					<div className="flex flex-col items-center justify-center h-64 text-center text-xs text-[var(--muted)] gap-2">
-						<Package size={32} className="text-[var(--muted)] opacity-50" />
-						<p className="font-medium text-[var(--ink)]">Партии материалов не найдены</p>
-						<p className="text-[11px]">Попробуйте изменить поисковый запрос или сбросить фильтры</p>
-					</div>
 				) : (
-					<div className="border border-[var(--line)] rounded-xl overflow-hidden shadow-xs bg-[var(--paper)]">
-						<table className="w-full text-left text-xs border-collapse">
-							<thead>
-								<tr className="bg-[var(--paper-soft)] border-b border-[var(--line)] text-[var(--muted)] font-semibold">
-									<th className="py-2.5 px-3">Материал</th>
-									<th className="py-2.5 px-3">Номер партии (Lot)</th>
-									<th className="py-2.5 px-3">Срок годности</th>
-									<th className="py-2.5 px-3">Статус срока</th>
-									<th className="py-2.5 px-3 text-right">Текущий остаток</th>
-									<th className="py-2.5 px-3 text-right">Цена за ед.</th>
-									<th className="py-2.5 px-3 text-center">Действия</th>
-								</tr>
-							</thead>
-							<tbody className="divide-y divide-[var(--line)]">
-								{filteredBatches.map(({ item, fefoInfo, daysLeft, status }) => {
-									const qty = Number(item.stockQuantity) || 0;
-									const isLow = qty <= (Number(item.criticalThreshold) || 0);
-									const isOverdraft = qty <= 0;
-
-									return (
-										<tr
-											key={item.id}
-											className="hover:bg-[var(--paper-soft)] transition-colors group cursor-pointer"
-											onClick={() => onSelectItem(item)}
-											data-testid={`fefo-row-${item.id}`}
-										>
-											{/* Наименование и артикул */}
-											<td className="py-2.5 px-3 font-medium text-[var(--ink)]">
-												<div className="flex flex-col">
-													<span className="font-semibold text-xs text-[var(--ink)]">
-														{item.name}
-													</span>
-													{item.sku && (
-														<span className="text-[10px] text-[var(--muted)] font-mono">
-															Арт: {item.sku}
-														</span>
-													)}
+					<DenteVirtualTable
+						rows={filteredBatches}
+						columns={fefoColumns}
+						getRowKey={(entry) => entry.item.id}
+						rowHeightPx={56}
+						containerHeightPx={460}
+						onRowClick={(entry) => onSelectItem(entry.item)}
+						ariaLabel="Контроль партий и сроков годности FEFO"
+						emptyState={
+							<DenteEmptyState
+								icon={<Package className="w-10 h-10" strokeWidth={1.5} />}
+								title="Партии материалов не найдены"
+								description="Попробуйте изменить поисковый запрос или сбросить фильтры"
+							/>
+						}
+						renderMobileCard={(entry) => {
+							const { item, fefoInfo, status } = entry;
+							const qty = Number(item.stockQuantity) || 0;
+							const isOverdraft = qty <= 0;
+							const tone =
+								status === "expired"
+									? "danger"
+									: status === "warning_soon"
+										? "warning"
+										: status === "good" || status === "normal"
+											? "success"
+											: "neutral";
+							return (
+								<DenteCard
+									key={item.id}
+									onClick={() => onSelectItem(item)}
+									className="space-y-2"
+									data-testid={`fefo-row-${item.id}`}
+								>
+									<div className="flex items-start justify-between gap-2">
+										<div className="min-w-0">
+											<div className="font-semibold text-sm text-[var(--ink)] truncate">
+												{item.name}
+											</div>
+											{item.lotNumber ? (
+												<div className="text-xs text-[var(--ink-muted)] font-mono">
+													Партия: {item.lotNumber}
 												</div>
-											</td>
-
-											{/* Партия */}
-											<td className="py-2.5 px-3 font-mono text-[var(--ink)]">
-												{item.lotNumber ? (
-													<span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-bold">
-														{item.lotNumber}
-													</span>
-												) : (
-													<span className="text-[var(--muted)] text-[11px]">—</span>
-												)}
-											</td>
-
-											{/* Срок годности */}
-											<td className="py-2.5 px-3 font-mono text-[var(--ink)] whitespace-nowrap">
-												{item.expirationDate ? (
-													<span className="text-[11px]">
-														{item.expirationDate}
-													</span>
-												) : (
-													<span className="text-[var(--muted)] text-[11px]">Не указан</span>
-												)}
-											</td>
-
-											{/* Светофор FEFO */}
-											<td className="py-2.5 px-3">
-												<span
-													className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${fefoInfo.className}`}
-												>
-													{status === "expired" && <ShieldAlert size={12} className="shrink-0" />}
-													{status === "warning_soon" && <Clock size={12} className="shrink-0" />}
-													{status === "good" && <CheckCircle2 size={12} className="shrink-0" />}
-													<span>{fefoInfo.labelRu}</span>
-												</span>
-											</td>
-
-											{/* Остаток */}
-											<td className="py-2.5 px-3 text-right font-mono">
-												<div className="flex flex-col items-end">
-													<span
-														className={`font-bold text-xs ${
-															isOverdraft
-																? "text-rose-600 dark:text-rose-400"
-																: isLow
-																	? "text-amber-600 dark:text-amber-400"
-																	: "text-[var(--ink)]"
-														}`}
-													>
-														{qty} {item.unit || "шт."}
-													</span>
-													{isOverdraft && (
-														<span
-															className="text-[10px] text-rose-500 font-sans font-medium"
-															data-testid={`fefo-overdraft-badge-${item.id}`}
-														>
-															Овердрафт
-														</span>
-													)}
-												</div>
-											</td>
-
-											{/* Цена */}
-											<td className="py-2.5 px-3 text-right font-mono text-[var(--muted)] whitespace-nowrap">
-												{item.unitCostRub ? money(Number(item.unitCostRub) * 100) : "—"}
-											</td>
-
-											{/* Действия FEFO */}
-											<td
-												className="py-2.5 px-3 text-center"
-												onClick={(e) => e.stopPropagation()}
-											>
-												<div className="flex items-center justify-center gap-1.5">
-													{status === "expired" ? (
-														<button
-															type="button"
-															onClick={() => {
-																if (onWriteOffExpired) {
-																	onWriteOffExpired(item);
-																} else {
-																	onDeductItem(item, 1);
-																}
-															}}
-															className="h-7 px-2 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
-															title="Списать просроченный материал (утилизация)"
-															data-testid={`btn-fefo-dispose-${item.id}`}
-														>
-															<Trash2 size={12} className="shrink-0" />
-															<span>Списать просрочку</span>
-														</button>
-													) : (
-														<>
-															<button
-																type="button"
-																onClick={() => onDeductItem(item, 1)}
-																className="h-7 px-2 rounded bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] border border-[var(--line)] text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
-																title="Списать материал в первоочередном порядке по сроку годности"
-																data-testid={`btn-fefo-deduct-${item.id}`}
-															>
-																<ArrowUpFromLine size={12} className="text-amber-600 dark:text-amber-400 shrink-0" />
-																<span>Списать</span>
-															</button>
-
-															<button
-																type="button"
-																onClick={() => onReceiveItem(item, 1)}
-																className="h-7 px-2 rounded bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] border border-[var(--line)] text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
-																title="Оприходовать партию материала на склад"
-																data-testid={`btn-fefo-receive-${item.id}`}
-															>
-																<ArrowDownToLine size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />
-																<span>+ Приход</span>
-															</button>
-														</>
-													)}
-												</div>
-											</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</table>
-					</div>
+											) : null}
+										</div>
+										<DenteBadge tone={tone}>{fefoInfo.labelRu}</DenteBadge>
+									</div>
+									<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+										<span>
+											Остаток: <strong className="font-mono text-[var(--ink)]">{qty} {item.unit || "шт."}</strong>
+											{isOverdraft ? " (Овердрафт)" : ""}
+										</span>
+										<DenteMoney
+											kopecks={item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null}
+											size="xs"
+											align="right"
+										/>
+									</div>
+									<div className="pt-1">{renderRowActions(entry)}</div>
+								</DenteCard>
+							);
+						}}
+					/>
 				)}
 			</div>
 		</div>

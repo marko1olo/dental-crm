@@ -1,6 +1,7 @@
 import { formatKopecksRu, type Kopecks } from "@dental/shared";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface BankInstallmentFooterProps {
 	readonly isApprovedState: boolean;
@@ -31,20 +32,21 @@ export const BankInstallmentFooter: React.FC<BankInstallmentFooterProps> = ({
 						</p>
 					</div>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={onClose}
-					className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer shrink-0"
+					className="shrink-0"
 				>
 					Готово
-				</button>
+				</DenteButton>
 			</div>
 		);
 	}
 
 	return (
-		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--border,#cbd5e1)]">
-			<div className="text-[11px] text-[var(--muted,#64748b)] flex items-center gap-1.5">
+		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--line)]">
+			<div className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
 				<ShieldCheck size={14} className="text-emerald-500 shrink-0" />
 				<span>
 					Деньги поступают на счет клиники сразу после подтверждения банком
@@ -53,22 +55,23 @@ export const BankInstallmentFooter: React.FC<BankInstallmentFooterProps> = ({
 
 			<div className="flex items-center gap-2">
 				{onApprove && (
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="md"
+						clinicalAutonomy
 						onClick={onApprove}
 						data-testid="approve-installment-btn"
-						className="min-h-[44px] sm:min-h-[36px] sm:h-9 flex items-center justify-center px-4 rounded-lg text-sm font-medium text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] shadow-sm transition cursor-pointer"
 					>
 						Подтвердить одобрение банком
-					</button>
+					</DenteButton>
 				)}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onClose}
-					className="min-h-[44px] sm:min-h-[36px] sm:h-9 flex items-center justify-center px-3.5 rounded-lg text-sm font-medium text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] transition cursor-pointer"
 				>
 					Закрыть
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

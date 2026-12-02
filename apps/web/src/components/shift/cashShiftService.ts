@@ -51,8 +51,16 @@ export async function executeCloseShiftDbTransaction(payload: CloseShiftPayload)
 		if (res.ok) {
 			succeeded = true;
 		} else {
-			const errJson = await res.json().catch(() => null);
-			errorReason = errJson?.message || `Ошибка сервера (${res.status})`;
+			let parsedMessage = "";
+			try {
+				const errRaw: unknown = await res.json();
+				if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+					parsedMessage = (errRaw as { message: string }).message;
+				}
+			} catch (parseErr: unknown) {
+				clientLogger.warn(`[executeCloseShiftDbTransaction] Ошибка разбора JSON ответа ${canonicalEndpoint}`, parseErr, { module: "Shift" });
+			}
+			errorReason = parsedMessage || `Ошибка сервера (${res.status})`;
 		}
 	} catch (endpointErr: unknown) {
 		clientLogger.warn(`[executeCloseShiftDbTransaction] Сбой при вызове ${canonicalEndpoint}`, endpointErr, { module: "Shift" });

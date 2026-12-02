@@ -14,6 +14,9 @@ import React, { useState } from "react";
 import { Check, CheckCircle2, Gamepad2, HelpCircle, MousePointer, RotateCcw, Sparkles, Zap } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
 
 interface MockTooth {
 	readonly fdi: number;
@@ -184,43 +187,30 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 						<MousePointer size={14} className="text-teal-500" />
 						<span>Интерактивная зубная дуга (FDI Международный стандарт)</span>
 					</div>
-					<div className="flex items-center gap-2">
+					<div className="flex items-center gap-2 flex-wrap">
 						{/* Dentition selector */}
-						<div className="flex items-center bg-[var(--paper-soft)] p-0.5 rounded-lg border border-[var(--line)] text-[10px]">
-							<button
-								type="button"
-								onClick={() => handleToggleDentition("adult")}
-								className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition-all ${
-									dentitionType === "adult"
-										? "bg-teal-500 text-white shadow-xs"
-										: "text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								Взрослый (11–48)
-							</button>
-							<button
-								type="button"
-								onClick={() => handleToggleDentition("child")}
-								className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition-all ${
-									dentitionType === "child"
-										? "bg-teal-500 text-white shadow-xs"
-										: "text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								Детский (51–85)
-							</button>
-						</div>
+						<DenteSegmented
+							size="sm"
+							ariaLabel="Прикус"
+							value={dentitionType}
+							onChange={handleToggleDentition}
+							options={[
+								{ value: "adult", label: "Взрослый (11–48)" },
+								{ value: "child", label: "Детский (51–85)" },
+							]}
+						/>
 
 						{/* 1-Click Autonorm CTA */}
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={handleApplyAutonorm}
-							className="px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-[10px] flex items-center gap-1 hover:bg-emerald-500/25 transition-all cursor-pointer"
+							leftIcon={<Check className="w-3.5 h-3.5" />}
+							className="!bg-emerald-500/15 !border-emerald-500/30 !text-emerald-700 dark:!text-emerald-300"
 							title="Заполнить все зубы физиологической нормой (Shift+N)"
 						>
-							<Check size={12} />
-							<span>✓ Норма (Shift+N)</span>
-						</button>
+							Норма (Shift+N)
+						</DenteButton>
 					</div>
 				</div>
 
@@ -235,13 +225,14 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 							{teeth
 								.filter((t) => (dentitionType === "adult" ? t.fdi <= 28 : t.fdi <= 65))
 								.map((t) => (
-									<button
+									<DenteButton
 										key={t.fdi}
-										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => setSelectedFdi(t.fdi)}
-										className={`w-9 h-11 rounded border flex flex-col items-center justify-between p-1 transition-all cursor-pointer relative ${getToothStatusColor(
+										className={`!w-9 !h-11 !min-h-0 !px-1 !py-1 flex-col !justify-between !gap-0 relative ${getToothStatusColor(
 											t.status,
-										)} ${selectedFdi === t.fdi ? "ring-2 ring-teal-500 scale-105 z-10" : "hover:border-teal-500/50"}`}
+										)} ${selectedFdi === t.fdi ? "ring-2 ring-[var(--primary)] scale-105 z-10" : "hover:!border-[var(--primary)]/50"}`}
 										title={`${t.fdi} · ${t.name}: ${getStatusBadge(t.status)}`}
 									>
 										<span className="text-[9px] font-mono font-bold leading-none">{t.fdi}</span>
@@ -252,7 +243,7 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 										<span className="text-[8px] font-medium leading-none truncate max-w-full">
 											{t.surface || ""}
 										</span>
-									</button>
+									</DenteButton>
 								))}
 						</div>
 					</div>
@@ -266,13 +257,14 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 							{teeth
 								.filter((t) => (dentitionType === "adult" ? t.fdi >= 31 : t.fdi >= 71))
 								.map((t) => (
-									<button
+									<DenteButton
 										key={t.fdi}
-										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => setSelectedFdi(t.fdi)}
-										className={`w-9 h-11 rounded border flex flex-col items-center justify-between p-1 transition-all cursor-pointer relative ${getToothStatusColor(
+										className={`!w-9 !h-11 !min-h-0 !px-1 !py-1 flex-col !justify-between !gap-0 relative ${getToothStatusColor(
 											t.status,
-										)} ${selectedFdi === t.fdi ? "ring-2 ring-teal-500 scale-105 z-10" : "hover:border-teal-500/50"}`}
+										)} ${selectedFdi === t.fdi ? "ring-2 ring-[var(--primary)] scale-105 z-10" : "hover:!border-[var(--primary)]/50"}`}
 										title={`${t.fdi} · ${t.name}: ${getStatusBadge(t.status)}`}
 									>
 										<span className="text-[8px] font-medium leading-none truncate max-w-full">
@@ -282,7 +274,7 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 											{t.status === "missing" ? "✕" : t.status === "caries" ? "C" : t.status === "pulpitis" ? "P" : t.status === "crown" ? "K" : t.status === "filling" ? "F" : "N"}
 										</div>
 										<span className="text-[9px] font-mono font-bold leading-none">{t.fdi}</span>
-									</button>
+									</DenteButton>
 								))}
 						</div>
 						<div className="text-xs font-semibold text-[var(--muted)] text-center">
@@ -294,7 +286,7 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 					{selectedTooth && (
 						<div className="p-2.5 bg-[var(--paper)] rounded-md border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
 							<div className="flex items-center gap-2">
-								<span className="w-6 h-6 rounded bg-teal-500 text-white font-mono font-bold flex items-center justify-center text-xs">
+								<span className="w-6 h-6 rounded bg-[var(--primary)] text-white font-mono font-bold flex items-center justify-center text-xs">
 									{selectedTooth.fdi}
 								</span>
 								<div>
@@ -308,41 +300,45 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 							{/* Quick Status Action Buttons */}
 							<div className="flex items-center gap-1 flex-wrap">
 								<span className="text-[10px] text-[var(--muted)] mr-1">Назначить:</span>
-								<button
-									type="button"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => handleUpdateStatus(selectedTooth.fdi, "caries")}
-									className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold text-[10px] hover:bg-amber-500/25 cursor-pointer"
+									className="!bg-amber-500/15 !text-amber-700 dark:!text-amber-300 !border-amber-500/30"
 								>
 									Кариес (C)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => handleUpdateStatus(selectedTooth.fdi, "pulpitis")}
-									className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold text-[10px] hover:bg-rose-500/25 cursor-pointer"
+									className="!bg-rose-500/15 !text-rose-700 dark:!text-rose-300 !border-rose-500/30"
 								>
 									Пульпит (P)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => handleUpdateStatus(selectedTooth.fdi, "crown")}
-									className="px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 font-semibold text-[10px] hover:bg-blue-500/25 cursor-pointer"
+									className="!bg-blue-500/15 !text-blue-700 dark:!text-blue-300 !border-blue-500/30"
 								>
 									Коронка (K)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => handleUpdateStatus(selectedTooth.fdi, "filling")}
-									className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px] hover:bg-emerald-500/25 cursor-pointer"
+									className="!bg-emerald-500/15 !text-emerald-700 dark:!text-emerald-300 !border-emerald-500/30"
 								>
 									Пломба (F)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => handleUpdateStatus(selectedTooth.fdi, "normal")}
-									className="px-2 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold text-[10px] hover:bg-[var(--line)]/50 cursor-pointer"
 								>
 									Норма (N)
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					)}
@@ -416,80 +412,101 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 					<span>Справочник горячих клавиш и статусов зуба</span>
 					<span className="text-[10px] text-[var(--muted)]">Номенклатура FDI / МКБ</span>
 				</div>
-				<div className="overflow-x-auto">
-					<table className="w-full text-[11px] text-left">
-						<thead>
-							<tr className="border-b border-[var(--line)] text-[var(--muted)]">
-								<th className="pb-1.5 font-medium">Статус / Патология</th>
-								<th className="pb-1.5 font-medium">Клавиша</th>
-								<th className="pb-1.5 font-medium">Цвет</th>
-								<th className="pb-1.5 font-medium">Клиническое действие</th>
-							</tr>
-						</thead>
-						<tbody className="divide-y divide-[var(--line)]/50">
-							<tr>
-								<td className="py-1.5 font-medium text-emerald-600 dark:text-emerald-400">Норма здоровья (Все интактны)</td>
-								<td className="py-1.5">
-									<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono font-bold text-teal-600 dark:text-teal-400">
-										Shift + N
-									</kbd>
-								</td>
-								<td className="py-1.5 text-[var(--muted)]">Белый / Нейтральный</td>
-								<td className="py-1.5 text-[var(--muted)]">Заполняет всю формулу физиологической нормой</td>
-							</tr>
-							<tr>
-								<td className="py-1.5 font-medium text-amber-600 dark:text-amber-400">Кариес эмали / дентина</td>
-								<td className="py-1.5">
-									<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono font-bold">
-										C
-									</kbd>
-								</td>
-								<td className="py-1.5 text-[var(--muted)]">Янтарный</td>
-								<td className="py-1.5 text-[var(--muted)]">Поражение твердых тканей зуба</td>
-							</tr>
-							<tr>
-								<td className="py-1.5 font-medium text-rose-600 dark:text-rose-400">Пульпит / Эндодонтия</td>
-								<td className="py-1.5">
-									<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono font-bold">
-										P
-									</kbd>
-								</td>
-								<td className="py-1.5 text-[var(--muted)]">Красный</td>
-								<td className="py-1.5 text-[var(--muted)]">Воспаление пульпы, обработка и пломбировка каналов</td>
-							</tr>
-							<tr>
-								<td className="py-1.5 font-medium text-blue-600 dark:text-blue-400">Искусственная коронка</td>
-								<td className="py-1.5">
-									<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono font-bold">
-										K
-									</kbd>
-								</td>
-								<td className="py-1.5 text-[var(--muted)]">Синий</td>
-								<td className="py-1.5 text-[var(--muted)]">Одиночная коронка или опора мостовидного протеза</td>
-							</tr>
-							<tr>
-								<td className="py-1.5 font-medium text-[var(--muted)]">Отсутствует (Удален)</td>
-								<td className="py-1.5">
-									<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono font-bold">
-										X
-									</kbd>
-								</td>
-								<td className="py-1.5 text-[var(--muted)]">Серый крест</td>
-								<td className="py-1.5 text-[var(--muted)]">Адентия, экстракция ранее или плановое удаление</td>
-							</tr>
-							<tr>
-								<td className="py-1.5 font-medium text-emerald-600 dark:text-emerald-400">Пломба (Реставрация)</td>
-								<td className="py-1.5">
-									<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono font-bold">
-										F
-									</kbd>
-								</td>
-								<td className="py-1.5 text-[var(--muted)]">Изумрудный</td>
-								<td className="py-1.5 text-[var(--muted)]">Ранее установленная состоятельная пломба</td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
+				<DenteVirtualTable
+					ariaLabel="Справочник горячих клавиш и статусов зуба"
+					containerHeightPx={290}
+					rowHeightPx={42}
+					getRowKey={(r) => r.key}
+					rows={[
+						{
+							key: "Shift + N",
+							label: "Норма здоровья (Все интактны)",
+							toneClass: "text-[var(--ok-fg)]",
+							colorLabel: "Белый / Нейтральный",
+							action: "Заполняет всю формулу физиологической нормой",
+						},
+						{
+							key: "C",
+							label: "Кариес эмали / дентина",
+							toneClass: "text-[var(--warn-fg)]",
+							colorLabel: "Янтарный",
+							action: "Поражение твёрдых тканей зуба",
+						},
+						{
+							key: "P",
+							label: "Пульпит / Эндодонтия",
+							toneClass: "text-[var(--bad-fg)]",
+							colorLabel: "Красный",
+							action: "Воспаление пульпы, обработка и пломбировка каналов",
+						},
+						{
+							key: "K",
+							label: "Искусственная коронка",
+							toneClass: "text-[var(--info-fg)]",
+							colorLabel: "Синий",
+							action: "Одиночная коронка или опора мостовидного протеза",
+						},
+						{
+							key: "X",
+							label: "Отсутствует (Удалён)",
+							toneClass: "text-[var(--muted)]",
+							colorLabel: "Серый крест",
+							action: "Адентия, экстракция ранее или плановое удаление",
+						},
+						{
+							key: "F",
+							label: "Пломба (Реставрация)",
+							toneClass: "text-[var(--ok-fg)]",
+							colorLabel: "Изумрудный",
+							action: "Ранее установленная состоятельная пломба",
+						},
+					]}
+					columns={[
+						{
+							key: "label",
+							header: "Статус / Патология",
+							render: (r) => <span className={`font-medium ${r.toneClass}`}>{r.label}</span>,
+						},
+						{
+							key: "hotkey",
+							header: "Клавиша",
+							render: (r) => (
+								<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono font-bold text-[var(--primary)]">
+									{r.key}
+								</kbd>
+							),
+						},
+						{
+							key: "color",
+							header: "Цвет",
+							render: (r) => <span className="text-[var(--muted)]">{r.colorLabel}</span>,
+						},
+						{
+							key: "action",
+							header: "Клиническое действие",
+							render: (r) => <span className="text-[var(--muted)]">{r.action}</span>,
+						},
+					] satisfies DenteVirtualColumn<{
+						key: string;
+						label: string;
+						toneClass: string;
+						colorLabel: string;
+						action: string;
+					}>[]}
+					renderMobileCard={(r) => (
+						<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1 text-xs">
+							<div className="flex items-center justify-between gap-2">
+								<span className={`font-semibold ${r.toneClass}`}>{r.label}</span>
+								<kbd className="px-1.5 py-0.5 bg-[var(--paper)] rounded border border-[var(--line)] font-mono font-bold text-[var(--primary)]">
+									{r.key}
+								</kbd>
+							</div>
+							<div className="text-[11px] text-[var(--muted)]">
+								{r.colorLabel} · {r.action}
+							</div>
+						</div>
+					)}
+				/>
 			</div>
 
 			{/* 4. Частые вопросы и ошибки */}
@@ -515,24 +532,24 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 			</div>
 
 			{/* 5. Интерактивная кнопка обучения */}
-			<div className="p-3 rounded-lg bg-teal-500/10 border border-teal-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+			<div className="p-3 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
 				<div className="space-y-0.5">
-					<div className="font-semibold text-xs text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
-						<Gamepad2 size={16} className="text-teal-600 dark:text-teal-400" />
+					<div className="font-semibold text-xs text-[var(--primary)] flex items-center gap-1.5">
+						<Gamepad2 size={16} className="text-[var(--primary)]" />
 						<span>Интерактивный тренажёр: Зубная формула</span>
 					</div>
-					<p className="text-[11px] text-teal-700/80 dark:text-teal-300/80">
+					<p className="text-[11px] text-[var(--muted)]">
 						Запустите интерактивный квест для отработки навыка быстрой маркировки патологий и автонормы.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

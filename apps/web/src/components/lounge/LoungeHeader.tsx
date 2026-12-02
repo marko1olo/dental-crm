@@ -1,5 +1,6 @@
 import React from "react";
 import { LogOut, Maximize2, Minimize2, Sparkles, Stethoscope, Volume2, VolumeX } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import "./loungeHeader.css";
 
 export interface LoungeHeaderProps {
@@ -42,35 +43,38 @@ export const LoungeHeader: React.FC<LoungeHeaderProps> = ({
 					<span>Приём пациентов</span>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={onToggleSound}
 					className="lounge-icon-btn"
 					title={isSoundEnabled ? "Звуковой сигнал включен" : "Включить звук оповещений"}
 					aria-label={isSoundEnabled ? "Выключить звук" : "Включить звук"}
 				>
 					{isSoundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={onToggleFullscreen}
 					className="lounge-icon-btn"
 					title={isFullscreen ? "Выйти из полноэкранного режима" : "Полноэкранный режим ТВ"}
 					aria-label="Полноэкранный режим"
 				>
 					{isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-				</button>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={onExit}
 					className="lounge-icon-btn"
 					title="Вернуться в расписание клиники"
 					aria-label="Выход в CRM"
 				>
 					<LogOut size={18} />
-				</button>
+				</DenteButton>
 			</div>
 		</header>
 	);

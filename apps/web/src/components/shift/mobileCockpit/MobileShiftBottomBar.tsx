@@ -1,5 +1,6 @@
 import React from "react";
 import { Banknote, Package, CheckCircle2, Unlock } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface MobileShiftBottomBarProps {
 	readonly isShiftOpen: boolean;
@@ -34,46 +35,46 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 		<footer className="mobile-shift-bottom-bar" data-testid="mobile-shift-bottom-bar">
 			<div className="mobile-shift-quick-actions-row">
 				{!isDoctor && (
-					<button
+					<DenteButton
 						type="button"
-						className="mobile-shift-btn-secondary cash-ops"
+						variant="secondary"
+						className="mobile-shift-btn-secondary cash-ops !w-full"
 						onClick={handleCashOpsClick}
+						leftIcon={<Banknote className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						data-testid="btn-mobile-cash-ops"
 					>
-						<Banknote size={15} />
 						<span>Касса</span>
-					</button>
+					</DenteButton>
 				)}
 
-				<button
+				<DenteButton
 					type="button"
-					className="mobile-shift-btn-secondary consumables"
+					variant="secondary"
+					className="mobile-shift-btn-secondary consumables !w-full"
 					onClick={onOpenConsumablesSheet}
+					leftIcon={<Package className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					data-testid="btn-mobile-consumables"
 				>
-					<Package size={15} />
 					<span>Расходники</span>
-				</button>
+				</DenteButton>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="lg"
+				fullWidth
 				className="mobile-shift-btn-primary-cta"
 				onClick={onToggleShift}
+				leftIcon={
+					isShiftOpen
+						? <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+						: <Unlock className="w-4 h-4 shrink-0" aria-hidden="true" />
+				}
 				data-testid="btn-mobile-primary-shift-toggle"
 			>
-				{isShiftOpen ? (
-					<>
-						<CheckCircle2 size={19} />
-						<span>Закрыть смену и Z-отчёт</span>
-					</>
-				) : (
-					<>
-						<Unlock size={19} />
-						<span>Открыть рабочую смену врача</span>
-					</>
-				)}
-			</button>
+				<span>{isShiftOpen ? "Закрыть смену и сверить кассу" : "Открыть рабочую смену врача"}</span>
+			</DenteButton>
 		</footer>
 	);
 };

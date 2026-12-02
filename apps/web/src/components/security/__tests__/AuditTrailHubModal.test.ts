@@ -34,7 +34,7 @@ describe('AuditTrailHubModal Decomposed Module Parity', () => {
 				initialEntries: entries,
 			}),
 		);
-		assert.strictEqual(openHtml.includes('audit-modal-container'), true);
+		assert.strictEqual(openHtml.includes('data-dente-modal-surface="true"'), true);
 		assert.strictEqual(openHtml.includes('Журнал аудита доступа и безопасности ПДн'), true);
 		assert.strictEqual(openHtml.includes('Безопасность персональных данных'), true);
 		assert.strictEqual(openHtml.includes('Смирнов А. В.'), true);

@@ -17,7 +17,7 @@ export function ClinicalRoleSelectorBar({
 }: ClinicalRoleSelectorBarProps) {
 	return (
 		<div
-			className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 p-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+			className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 p-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]"
 			data-testid="clinical-role-selector-bar"
 			role="tablist"
 			aria-label="Выбор клинической специализации врача"
@@ -35,8 +35,8 @@ export function ClinicalRoleSelectorBar({
 						onClick={() => onSelectRole(preset.key)}
 						className={`flex flex-col sm:flex-row items-center justify-center gap-1 px-1.5 sm:px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold tracking-tight transition-all select-none cursor-pointer ${
 							isSelected
-								? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs border border-slate-200/80 dark:border-slate-700 font-bold"
-								: "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
+								? "bg-[var(--paper)] text-[var(--ink)] shadow-xs border border-[var(--line)] font-bold"
+								: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60"
 						}`}
 						style={{ minHeight: "44px" }}
 					>

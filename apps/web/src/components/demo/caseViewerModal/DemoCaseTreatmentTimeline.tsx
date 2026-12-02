@@ -20,6 +20,7 @@ import {
 	User,
 } from "lucide-react";
 import type { DemoTreatmentStage } from "./types.js";
+import { DenteButton } from "../../ui";
 import type {
 	DemoOdontogramToothState,
 	DemoSoapDiary,
@@ -131,22 +132,14 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 				<span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink, #0f172a)" }}>
 					Клинический маршрут пациента ({stages.length} этапа)
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setShowRoleDetails(!showRoleDetails)}
-					style={{
-						padding: "4px 10px",
-						borderRadius: "6px",
-						fontSize: "11px",
-						fontWeight: 600,
-						border: "1px solid var(--line, #e2e8f0)",
-						background: showRoleDetails ? "var(--teal-soft, rgba(13, 148, 136, 0.1))" : "transparent",
-						color: showRoleDetails ? "var(--teal, #0d9488)" : "var(--muted, #64748b)",
-						cursor: "pointer",
-					}}
 				>
 					{showRoleDetails ? "Скрыть детали протокола" : "Показать протокол приёма"}
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Список шагов таймлайна */}

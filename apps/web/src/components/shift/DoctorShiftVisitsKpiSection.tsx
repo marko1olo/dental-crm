@@ -43,7 +43,7 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 			<DoctorShiftVisitsHeader
 				count={todayAppointments.length}
 				onOpenQueueBoardModal={onOpenQueueBoardModal}
-				onOpenSchedule={onOpenSchedule}
+				onOpenSchedule={todayAppointments.length > 0 ? onOpenSchedule : undefined}
 			/>
 
 			<DoctorShiftQueueFilterTabs

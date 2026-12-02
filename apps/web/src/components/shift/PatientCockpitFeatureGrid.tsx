@@ -3,6 +3,7 @@ import { CreditCard, FileText, History, Image as ImageIcon, MessageSquare } from
 import type { Dashboard } from "@dental/shared";
 import { money } from "../../AppHelpers";
 import { countLabel } from "../../lib/russianPlural";
+import { DenteButton } from "../ui";
 
 export interface PatientCockpitFeatureGridProps {
 	readonly activeUsableDocuments: readonly unknown[];
@@ -82,26 +83,20 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 	return (
 		<div className="patient-feature-grid" data-testid="patient-feature-grid">
 			{tiles.map((tile) => (
-				<button
+				<DenteButton
 					key={tile.id}
 					type="button"
+					variant="secondary"
 					aria-label={tile.label}
-					className="clickable-card min-h-[44px] p-3 min-w-0"
-					style={{ textAlign: "left" }}
+					className="clickable-card !h-auto !min-h-[44px] !p-3 min-w-0 !justify-start !text-left !whitespace-normal"
 					onClick={() => handleNavigate(tile.hash)}
-					onKeyDown={(e) => {
-						if (e.key === "Enter" || e.key === " ") {
-							e.preventDefault();
-							handleNavigate(tile.hash);
-						}
-					}}
 				>
 					{tile.icon}
 					<div className="min-w-0">
 						<h3 className="break-words leading-tight">{tile.title}</h3>
 						<p className="tile-meta break-words leading-tight">{tile.meta}</p>
 					</div>
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

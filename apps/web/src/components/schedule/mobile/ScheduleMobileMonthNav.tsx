@@ -54,7 +54,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
         >
           <ChevronLeft className="w-4 h-4 shrink-0" />
         </button>
-        <div className="schedule-mobile-month-title" title={monthHeaderTitle}>
+        <div className="schedule-mobile-month-title px-1.5" title={monthHeaderTitle}>
           {compactTitle}
         </div>
         <button
@@ -80,20 +80,19 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
 
       {onViewModeChange && (
         <div
-          className="schedule-mobile-view-segmented p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] inline-flex items-center gap-0.5 shrink-0"
-          role="tablist"
+          className="schedule-mobile-view-segmented p-0.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] inline-flex items-center gap-0.5 shrink-0"
+          role="group"
           aria-label="Режим отображения расписания"
         >
           <button
             type="button"
-            role="tab"
             data-testid="schedule-mobile-view-mode-agenda"
-            aria-selected={viewMode === "agenda"}
+            aria-pressed={viewMode === "agenda"}
             onClick={() => onViewModeChange("agenda")}
-            className={`min-h-[38px] px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+            className={`min-h-[44px] h-11 px-2.5 rounded-lg text-xs font-medium border-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
               viewMode === "agenda"
                 ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
             }`}
           >
             <ListFilter className="w-3.5 h-3.5 shrink-0" />
@@ -101,14 +100,13 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
           </button>
           <button
             type="button"
-            role="tab"
             data-testid="schedule-mobile-view-mode-grid"
-            aria-selected={viewMode === "grid"}
+            aria-pressed={viewMode === "grid"}
             onClick={() => onViewModeChange("grid")}
-            className={`min-h-[38px] px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+            className={`min-h-[44px] h-11 px-2.5 rounded-lg text-xs font-medium border-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
               viewMode === "grid"
                 ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5 shrink-0" />

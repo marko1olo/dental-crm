@@ -87,7 +87,7 @@ export const SlotConflictDialogView: React.FC<SlotConflictDialogViewProps> = ({
 							type="button"
 							data-testid="slot-conflict-overbook-btn"
 							onClick={() => { onOverbook(); onClose(); }}
-							className="primary-button dente-btn dente-btn-primary min-h-[44px] px-4 py-2 rounded-xl bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+							className="primary-button dente-btn dente-btn-primary min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
 							title="Записать в это же время (совмещение слотов для острой боли)"
 						>
 							<Zap className="w-4 h-4 fill-current" />

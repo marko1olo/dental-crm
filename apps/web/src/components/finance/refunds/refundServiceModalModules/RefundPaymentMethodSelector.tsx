@@ -1,6 +1,7 @@
 import React from "react";
 import { Coins, CreditCard, QrCode, Wallet } from "lucide-react";
 import { REFUND_REASON_LABELS, type RefundReasonCategory } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 import type { RefundPaymentMethod } from "./types";
 
 export interface RefundPaymentMethodSelectorProps {
@@ -9,6 +10,17 @@ export interface RefundPaymentMethodSelectorProps {
 	readonly paymentMethod: RefundPaymentMethod;
 	readonly setPaymentMethod: (method: RefundPaymentMethod) => void;
 }
+
+const REFUND_PAYMENT_METHODS: ReadonlyArray<{
+	readonly value: RefundPaymentMethod;
+	readonly label: string;
+	readonly icon: React.ReactNode;
+}> = [
+	{ value: "card", label: "Карта", icon: <CreditCard className="w-4 h-4 shrink-0" /> },
+	{ value: "sbp", label: "СБП", icon: <QrCode className="w-4 h-4 shrink-0" /> },
+	{ value: "cash", label: "Нал", icon: <Coins className="w-4 h-4 shrink-0" /> },
+	{ value: "advance_deposit", label: "Аванс", icon: <Wallet className="w-4 h-4 shrink-0" /> },
+];
 
 export const RefundPaymentMethodSelector: React.FC<RefundPaymentMethodSelectorProps> = ({
 	reasonCategory,
@@ -40,54 +52,27 @@ export const RefundPaymentMethodSelector: React.FC<RefundPaymentMethodSelectorPr
 					3. Способ возврата средств:
 				</label>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-					<button
-						type="button"
-						onClick={() => setPaymentMethod("card")}
-						className={`h-9 max-md:h-11 max-md:min-h-[44px] px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-all ${
-							paymentMethod === "card"
-								? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]"
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)]"
-						}`}
-					>
-						<CreditCard className="w-3.5 h-3.5 shrink-0" />
-						<span>Карта</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setPaymentMethod("sbp")}
-						className={`h-9 max-md:h-11 max-md:min-h-[44px] px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-all ${
-							paymentMethod === "sbp"
-								? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]"
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)]"
-						}`}
-					>
-						<QrCode className="w-3.5 h-3.5 shrink-0" />
-						<span>СБП</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setPaymentMethod("cash")}
-						className={`h-9 max-md:h-11 max-md:min-h-[44px] px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-all ${
-							paymentMethod === "cash"
-								? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]"
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)]"
-						}`}
-					>
-						<Coins className="w-3.5 h-3.5 shrink-0" />
-						<span>Нал</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => setPaymentMethod("advance_deposit")}
-						className={`h-9 max-md:h-11 max-md:min-h-[44px] px-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-all ${
-							paymentMethod === "advance_deposit"
-								? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]"
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)]"
-						}`}
-					>
-						<Wallet className="w-3.5 h-3.5 shrink-0" />
-						<span>Аванс</span>
-					</button>
+					{REFUND_PAYMENT_METHODS.map((item) => {
+						const active = paymentMethod === item.value;
+						return (
+							<DenteButton
+								key={item.value}
+								type="button"
+								variant={active ? "secondary" : "ghost"}
+								size="sm"
+								onClick={() => setPaymentMethod(item.value)}
+								aria-pressed={active}
+								className={
+									active
+										? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary-text,var(--primary))]"
+										: "border border-[var(--line)] bg-[var(--paper)]"
+								}
+							>
+								{item.icon}
+								<span>{item.label}</span>
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 		</div>

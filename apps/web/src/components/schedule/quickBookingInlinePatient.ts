@@ -67,7 +67,15 @@ export async function resolveOrAutoCreateSubmitPatient(
         const body = await resp.json();
         inlinePat = body.patient || body;
       } else if (resp.status === 409) {
-        const errBody = await resp.json().catch(() => null);
+        let errBody: { existingPatient?: Patient; existingPatientId?: string } | null = null;
+        try {
+          const parsed: unknown = await resp.json();
+          if (parsed && typeof parsed === "object") {
+            errBody = parsed as { existingPatient?: Patient; existingPatientId?: string };
+          }
+        } catch (parseErr) {
+          logger.warn("[QuickBookingInlinePatient] Failed to parse 409 conflict JSON", parseErr);
+        }
         const existingId = errBody?.existingPatient?.id || errBody?.existingPatientId;
         if (existingId) {
           inlinePat = (errBody?.existingPatient || {
@@ -77,6 +85,8 @@ export async function resolveOrAutoCreateSubmitPatient(
             status: "active",
           }) as Patient;
         }
+      } else {
+        showToast(`Не удалось создать пациента (HTTP ${resp.status})`, "error");
       }
     } catch (err) {
       logger.error("[QuickBookingInlinePatient] Ошибка создания пациента:", err);

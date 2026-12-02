@@ -133,7 +133,12 @@ export function useScheduleChairDoctorOps({
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
-        const createdData = await res.json().catch(() => null);
+        let createdData: unknown = null;
+        try {
+          createdData = await res.json();
+        } catch (parseErr) {
+          logger.warn("Added doctor, but response JSON parse failed:", parseErr);
+        }
         if (typeof loadDashboard === "function") {
           await loadDashboard();
         }

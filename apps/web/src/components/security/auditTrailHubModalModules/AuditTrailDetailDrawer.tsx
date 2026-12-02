@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AuditTrailEntry } from './types';
+import { DenteButton } from '../../ui';
 
 export interface AuditTrailDetailDrawerProps {
 	readonly entry: AuditTrailEntry;
@@ -16,14 +17,9 @@ export function AuditTrailDetailDrawer({
 				<span>
 					Детали события #{entry.sequenceNumber} ({entry.id})
 				</span>
-				<button
-					type="button"
-					className="audit-btn"
-					style={{ minHeight: '28px', padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
-					onClick={onClose}
-				>
+				<DenteButton variant="ghost" size="sm" onClick={onClose}>
 					Свернуть
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="audit-detail-grid">

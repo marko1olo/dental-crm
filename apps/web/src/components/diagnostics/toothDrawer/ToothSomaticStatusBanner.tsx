@@ -44,7 +44,7 @@ export const ToothSomaticStatusBanner: React.FC<ToothSomaticStatusBannerProps> =
 					onInsertToProtocol?.("Соматический статус: Соматически здоров / физиологическая норма. Аллергологический анамнез не отягощен.");
 					showToast("Соматическая норма внесена в медицинскую карту", "success", 2000);
 				}}
-				className="px-2 py-1 text-[11px] font-bold rounded-md bg-[var(--teal-surface)] text-[var(--teal)] hover:bg-[var(--teal)] hover:text-white transition-colors shrink-0 ml-2 cursor-pointer"
+				className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)] transition-colors shrink-0 ml-2 cursor-pointer"
 				title="Вставить соматическую норму в медицинскую карту"
 				data-testid="tooth-somatic-norm-btn"
 			>

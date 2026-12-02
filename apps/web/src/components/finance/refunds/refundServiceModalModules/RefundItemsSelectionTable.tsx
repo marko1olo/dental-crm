@@ -1,6 +1,7 @@
 import React from "react";
 import { kopecksToRubles, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
 import { AlertCircle, Check } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { RefundServiceItem } from "./types";
 
 export interface RefundItemsSelectionTableProps {
@@ -47,14 +48,15 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 						);
 
 						return (
-							<button
+							<DenteButton
 								key={srv.id}
 								type="button"
+								variant="secondary"
 								onClick={() => toggleSelectItem(srv.id)}
-								className={`w-full text-left p-3 rounded-xl border transition-all flex items-start gap-3 min-h-[48px] ${
+								className={`!w-full !h-auto !min-h-[48px] !p-3 !rounded-xl !justify-start !items-start !text-left !font-normal !whitespace-normal gap-3 ${
 									isSelected
-										? "bg-amber-500/10 border-amber-500/40 text-[var(--ink,#0f172a)] shadow-sm"
-										: "bg-[var(--paper,#ffffff)] border-[var(--border,#e2e8f0)] text-[var(--muted,#64748b)] hover:border-slate-300"
+										? "!bg-amber-500/10 !border-amber-500/40 text-[var(--ink,#0f172a)] shadow-sm"
+										: "!bg-[var(--paper,#ffffff)] border-[var(--border,#e2e8f0)] text-[var(--muted,#64748b)] hover:border-slate-300"
 								}`}
 							>
 								<div
@@ -92,7 +94,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 										</span>
 									</div>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

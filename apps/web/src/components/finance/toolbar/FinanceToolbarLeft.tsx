@@ -1,5 +1,7 @@
 import React from "react";
 import type { Patient } from "@dental/shared";
+import { useIsMobile } from "../../../hooks/useIsMobile";
+import { DenteButton } from "../../ui";
 
 export interface FinanceToolbarLeftProps {
 	readonly documentPatient: Patient | null;
@@ -14,26 +16,32 @@ export function FinanceToolbarLeft({
 	onToggleCashShift,
 	isShiftOpen,
 }: FinanceToolbarLeftProps): React.JSX.Element {
+	const isCompactScreen = useIsMobile(640);
+	const shiftLabel = isShiftOpen ? "Смена открыта" : "Смена закрыта";
+
 	return (
 		<div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
 			<span className="text-xs sm:text-sm font-bold text-[var(--ink)] shrink-0 whitespace-nowrap">
-				<span className="sm:hidden">Оплаты</span>
-				<span className="hidden sm:inline">Оплаты и план</span>
+				{isCompactScreen ? "Оплаты" : "Оплаты и план"}
 			</span>
-			<span
-				className="text-[11px] sm:text-xs text-[var(--muted)] min-w-0 flex-1 truncate font-normal hidden sm:inline"
-				title={documentPatient?.fullName ?? "пациент не выбран"}
-			>
-				· {documentPatient?.fullName ?? "пациент не выбран"}
-			</span>
-			<button
+			{!isCompactScreen && (
+				<span
+					className="text-xs text-[var(--muted)] min-w-0 flex-1 truncate font-normal"
+					title={documentPatient?.fullName ?? "пациент не выбран"}
+				>
+					· {documentPatient?.fullName ?? "пациент не выбран"}
+				</span>
+			)}
+			<DenteButton
 				type="button"
+				variant={isCashShiftOpen ? "secondary" : "ghost"}
+				size="sm"
 				onClick={onToggleCashShift}
-				className={`inline-flex items-center gap-1.5 px-2.5 py-1 sm:py-0.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer shrink-0 select-none whitespace-nowrap min-h-[44px] sm:min-h-[28px] ${
+				className={
 					isCashShiftOpen
-						? "bg-[var(--teal-surface,rgba(13,148,136,0.1))] border-[var(--teal,#0d9488)] text-[var(--teal-strong,#0f766e)] dark:text-[var(--teal,#2dd4bf)]"
-						: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong,rgba(0,0,0,0.15))]"
-				}`}
+						? "bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal-text,var(--primary))] border-[var(--primary)]/25"
+						: ""
+				}
 				title={
 					isCashShiftOpen
 						? "Скрыть панель кассовой смены"
@@ -44,12 +52,12 @@ export function FinanceToolbarLeft({
 			>
 				<span
 					className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-						isShiftOpen ? "bg-emerald-500" : "bg-rose-500"
+						isShiftOpen ? "bg-emerald-500" : "bg-[var(--ink-muted)]"
 					}`}
+					aria-hidden="true"
 				/>
-				<span className="sm:hidden">Касса</span>
-				<span className="hidden sm:inline">Касса онлайн</span>
-			</button>
+				<span>{shiftLabel}</span>
+			</DenteButton>
 		</div>
 	);
 }

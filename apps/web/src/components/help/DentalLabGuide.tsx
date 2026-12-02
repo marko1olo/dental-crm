@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
+import { DenteButton } from "../ui/DenteButton";
 
 export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [selectedShade, setSelectedShade] = useState("A2");
@@ -123,23 +124,24 @@ export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 
 						<div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
 							{shades.map((sh) => (
-								<button
+								<DenteButton
 									key={sh.code}
-									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setSelectedShade(sh.code)}
-									className={`p-1.5 rounded-lg border text-center transition-all cursor-pointer ${
+									className={`!h-auto !p-1.5 flex-col !gap-1 ${
 										selectedShade === sh.code
-											? "border-teal-500 bg-teal-500/15 ring-2 ring-teal-500/30 scale-102"
-											: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-teal-500/50"
+											? "!border-[var(--primary)] !bg-[var(--primary-soft)] ring-2 ring-[var(--primary)]/30"
+											: "hover:!border-[var(--primary)]/50"
 									}`}
 								>
 									{/* Color Swatch Dot */}
 									<div
-										className="w-full h-3 rounded-xs mb-1 border border-black/20"
+										className="w-full h-3 rounded-xs border border-black/20"
 										style={{ backgroundColor: sh.hex }}
 									/>
 									<span className="font-bold text-xs text-[var(--ink)]">{sh.code}</span>
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -155,28 +157,29 @@ export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 								const isDone = idx < activeStage;
 								const isCurrent = idx === activeStage;
 								return (
-									<button
+									<DenteButton
 										key={st.title}
-										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => setActiveStage(idx)}
-										className={`p-2 rounded-md border text-left transition-all cursor-pointer space-y-1 ${
+										className={`!h-auto !p-2 flex-col !items-start !justify-start text-left !gap-1 ${
 											isCurrent
-												? "border-amber-500 bg-amber-500/15 ring-1 ring-amber-500/30"
+												? "!border-amber-500 !bg-amber-500/15 ring-1 ring-amber-500/30"
 												: isDone
-													? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-													: "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] opacity-70"
+													? "!border-emerald-500/30 !bg-emerald-500/10 !text-emerald-800 dark:!text-emerald-300"
+													: "opacity-70"
 										}`}
 									>
-										<div className="flex items-center justify-between text-[10px] font-bold">
+										<div className="w-full flex items-center justify-between text-[10px] font-bold">
 											<span>Шаг {idx + 1}</span>
-											{isDone && <CheckCircle2 size={11} className="text-emerald-600 dark:text-emerald-400" />}
+											{isDone && <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />}
 											{isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />}
 										</div>
-										<div className="text-[11px] font-semibold leading-tight text-[var(--ink)]">
+										<div className="text-[11px] font-semibold leading-tight text-[var(--ink)] whitespace-normal">
 											{st.title}
 										</div>
 										<div className="text-[9px] font-medium opacity-80">{st.status}</div>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -335,14 +338,14 @@ export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 						Отработайте оформление электронного наряда в лабораторию с выбором цвета и установкой даты примерки.
 					</p>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleLaunchTour}
-					className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					<span>Запустить обучение</span>
-				</button>
+					Запустить обучение
+				</DenteButton>
 			</div>
 		</div>
 	);

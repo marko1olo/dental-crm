@@ -10,6 +10,7 @@
 
 import React from "react";
 import { AlertTriangle, Bell, Check, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { ActiveCitoAlert } from "../../hooks/useLanP2P";
 
 export interface LanCitoEmergencyBannerProps {
@@ -84,24 +85,24 @@ export const LanCitoEmergencyBanner: React.FC<LanCitoEmergencyBannerProps> = ({
 
 						<div className="flex items-center gap-2 shrink-0">
 							{onAcknowledge && (
-								<button
-									type="button"
+								<DenteButton
+									variant="primary"
+									size="lg"
 									onClick={() => onAcknowledge(alert.alertId)}
-									className="min-h-[44px] h-11 px-4 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-sm transition-colors cursor-pointer touch-manipulation"
+									leftIcon={<Check className="w-4 h-4 shrink-0" />}
 								>
-									<Check className="w-4 h-4 shrink-0" />
-									<span>Принять</span>
-								</button>
+									Принять
+								</DenteButton>
 							)}
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="lg"
 								onClick={() => onDismiss(alert.alertId)}
 								aria-label="Скрыть экстренное оповещение"
-								className="min-w-[44px] min-h-[44px] h-11 px-3 rounded-xl inline-flex items-center justify-center border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer touch-manipulation"
 							>
 								<X className="w-4 h-4 shrink-0" />
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				);

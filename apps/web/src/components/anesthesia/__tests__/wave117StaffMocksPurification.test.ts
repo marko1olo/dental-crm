@@ -15,85 +15,59 @@ describe("Wave 117: Staff Mocks Purification (Mandates 8a–8q)", () => {
 	const __dirname = path.dirname(__filename);
 	const repoRoot = path.resolve(__dirname, "../../../../../..");
 
-	it("4. PatientBillingModal.tsx: absence of synthetic doctor mock «Кузнецов П. С.» in completed acts", () => {
+	it("4. PatientBillingModal.tsx: legacy billing duplicate remains removed in favor of CashRegisterStudioModal", () => {
 		const modalPath = path.join(repoRoot, "apps/web/src/components/finance/PatientBillingModal.tsx");
-		if (!fs.existsSync(modalPath)) {
-			// Legacy duplicate removed in favor of CashRegisterStudioModal SSOT
-			return;
-		}
-		const dataPath = path.join(repoRoot, "apps/web/src/components/finance/usePatientBillingData.ts");
-		const modalContent = fs.readFileSync(modalPath, "utf-8");
-		const dataContent = fs.existsSync(dataPath) ? fs.readFileSync(dataPath, "utf-8") : modalContent;
-
-		assert.ok(
-			!modalContent.includes("Кузнецов П. С.") && !dataContent.includes("Кузнецов П. С."),
-			"PatientBillingModal.tsx must not contain synthetic mock 'Кузнецов П. С.'",
-		);
-		assert.ok(
-			dataContent.includes('fullName: doctor?.fullName || "Лечащий врач"') ||
-				modalContent.includes('fullName: doctor?.fullName || "Лечащий врач"'),
-			"Must use neutral fallback 'Лечащий врач'",
+		assert.equal(
+			fs.existsSync(modalPath),
+			false,
+			"Legacy PatientBillingModal duplicate must remain deleted in favor of CashRegisterStudioModal SSOT",
 		);
 	});
 
 	it("5. sickLeaveElnEngine.ts: absence of synthetic staff names and clinical fallbacks", () => {
-		const filePath = path.join(
-			repoRoot,
-			"apps/web/src/components/documents/sickLeave/sickLeaveElnEngine.ts",
-		);
-		let content = fs.readFileSync(filePath, "utf-8");
-		const modulePath = path.join(
-			repoRoot,
-			"apps/web/src/components/documents/sickLeave/elnEngineModules/elnEmrSnippet.ts",
-		);
-		if (fs.existsSync(modulePath)) {
-			content += "\n" + fs.readFileSync(modulePath, "utf-8");
-		}
+		const baseForm = {
+			elnNumber: "999000111222",
+			issueDate: "2026-09-11",
+			isDuplicate: false,
+			reasonCode: "01" as const,
+			regimeType: "ambulatory" as const,
+			icd10Code: "K04.0",
+			diagnosisText: "Острый пульпит",
+			closingCode: "31" as const,
+			isVkRequired: false,
+			organizationName: "Стоматологическая клиника",
+			organizationOgrn: "1234567890123",
+			organizationAddress: "г. Москва",
+			medicalLicenceNumber: "ЛО-77-01-012345",
+			periods: [
+				{
+					id: "period-1",
+					dateFrom: "2026-09-11",
+					dateTo: "2026-09-15",
+					doctorSpecialty: "Врач-стоматолог",
+					doctorFio: "",
+					doctorSnils: "123-456-789 00",
+					doctorRole: "attending" as const,
+				},
+			],
+		};
+		const patient = {
+			patientFio: "Тестовый Пациент",
+			patientBirthDate: "1990-01-01",
+			patientSnils: "123-456-789 00",
+			patientGender: "male" as const,
+			employerName: "ООО Тест",
+			isPrimaryWorkplace: true,
+		};
 
-		assert.ok(!content.includes("Иванова Е.В."), "Must not contain 'Иванова Е.В.'");
-		assert.ok(!content.includes("Соколов А.М."), "Must not contain 'Соколов А.М.'");
-		assert.ok(
-			content.includes("Председатель ВК") && content.includes("Лечащий врач"),
-			"Must use clinical fallbacks 'Председатель ВК' and 'Лечащий врач'",
-		);
+		const entryAttending = generateForm036uEntry(baseForm, patient);
+		assert.equal(entryAttending.chairpersonSign, "Лечащий врач");
+		assert.equal(entryAttending.chairpersonSign.includes("Иванова Е.В."), false);
+		assert.equal(entryAttending.chairpersonSign.includes("Соколов А.М."), false);
 
-		const entry = generateForm036uEntry(
-			{
-				elnNumber: "999000111222",
-				issueDate: "2026-09-11",
-				isDuplicate: false,
-				reasonCode: "01",
-				regimeType: "ambulatory",
-				icd10Code: "K04.0",
-				diagnosisText: "Острый пульпит",
-				closingCode: "31",
-				isVkRequired: false,
-				organizationName: "Стоматологическая клиника",
-				organizationOgrn: "1234567890123",
-				organizationAddress: "г. Москва",
-				medicalLicenceNumber: "ЛО-77-01-012345",
-				periods: [
-					{
-						id: "period-1",
-						dateFrom: "2026-09-11",
-						dateTo: "2026-09-15",
-						doctorSpecialty: "Врач-стоматолог",
-						doctorFio: "",
-						doctorSnils: "123-456-789 00",
-						doctorRole: "attending",
-					},
-				],
-			},
-			{
-				patientFio: "Тестовый Пациент",
-				patientBirthDate: "1990-01-01",
-				patientSnils: "123-456-789 00",
-				patientGender: "male",
-				employerName: "ООО Тест",
-				isPrimaryWorkplace: true,
-			},
-		);
-
-		assert.equal(entry.chairpersonSign, "Лечащий врач");
+		const entryVk = generateForm036uEntry({ ...baseForm, isVkRequired: true }, patient);
+		assert.equal(entryVk.chairpersonSign, "Председатель ВК");
+		assert.equal(entryVk.chairpersonSign.includes("Иванова Е.В."), false);
+		assert.equal(entryVk.chairpersonSign.includes("Соколов А.М."), false);
 	});
 });

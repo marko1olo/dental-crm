@@ -4,18 +4,13 @@
 
 import React, { Suspense } from "react";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry";
+import { ScheduleView } from "../../../ScheduleView";
+import { PatientsView } from "../../../PatientsView";
 import { viewLabels } from "../../../workspaceShell";
-import { AppLoadingState } from "../../../AppBootState";
 import { WorkspaceRouteErrorBoundary } from "../../../workspaceRouteErrorBoundary";
 import { ClinicalErrorBoundary } from "../../common/ClinicalErrorBoundary";
 import type { AppViewRouterProps } from "../types";
 
-const ScheduleView = lazyWithRetry(() =>
-	import("../../../ScheduleView").then((m) => ({ default: m.ScheduleView })),
-);
-const PatientsView = lazyWithRetry(() =>
-	import("../../../PatientsView").then((m) => ({ default: m.PatientsView })),
-);
 const DocumentsView = lazyWithRetry(() =>
 	import("../../../DocumentsView").then((m) => ({ default: m.DocumentsView })),
 );
@@ -26,26 +21,31 @@ const CommunicationsView = lazyWithRetry(() =>
 	import("../../../CommunicationsView").then((m) => ({ default: m.CommunicationsView })),
 );
 
+function AdministrativeViewSkeleton({ title }: { readonly title: string }) {
+	return (
+		<div className="p-4 flex flex-col gap-3 w-full" aria-busy="true" aria-label={title}>
+			<div className="h-10 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] animate-pulse" />
+			<div className="h-64 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] animate-pulse" />
+		</div>
+	);
+}
+
 export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 	if (currentView === "schedule") {
 		return (
-			<WorkspaceRouteErrorBoundary view="schedule" label={viewLabels.schedule} panelClassName="panel schedule-panel" panelId="schedule">
-				<Suspense fallback={<AppLoadingState message="Подготовка модулей расписания..." />}>
-					<ClinicalErrorBoundary workspaceName="Расписание приёмов" workspaceKey="schedule">
-						<ScheduleView />
-					</ClinicalErrorBoundary>
-				</Suspense>
+			<WorkspaceRouteErrorBoundary view="schedule" label={viewLabels.schedule} panelClassName="schedule-panel border-0 bg-transparent p-0 shadow-none" panelId="schedule">
+				<ClinicalErrorBoundary workspaceName="Расписание приёмов" workspaceKey="schedule">
+					<ScheduleView />
+				</ClinicalErrorBoundary>
 			</WorkspaceRouteErrorBoundary>
 		);
 	}
 
 	if (currentView === "patients") {
 		return (
-			<WorkspaceRouteErrorBoundary view="patients" label={viewLabels.patients} panelClassName="panel patients-panel" panelId="patients">
+			<WorkspaceRouteErrorBoundary view="patients" label={viewLabels.patients} panelClassName="patients-panel border-0 bg-transparent p-0 shadow-none" panelId="patients">
 				<ClinicalErrorBoundary workspaceName="Реестр пациентов" workspaceKey="patients">
-					<Suspense fallback={<AppLoadingState message="Подготовка картотеки пациентов..." />}>
-						<PatientsView />
-					</Suspense>
+					<PatientsView />
 				</ClinicalErrorBoundary>
 			</WorkspaceRouteErrorBoundary>
 		);
@@ -54,7 +54,7 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 	if (currentView === "documents") {
 		return (
 			<WorkspaceRouteErrorBoundary view="documents" label={viewLabels.documents} panelClassName="panel documents-panel" panelId="documents">
-				<Suspense fallback={<AppLoadingState message="Загрузка документов..." />}>
+				<Suspense fallback={<AdministrativeViewSkeleton title="Документы клиники" />}>
 					<DocumentsView />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>
@@ -64,7 +64,7 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 	if (currentView === "finance") {
 		return (
 			<WorkspaceRouteErrorBoundary view="finance" label={viewLabels.finance} panelClassName="finance-panel border-0 bg-transparent p-0 shadow-none" panelId="finance">
-				<Suspense fallback={<AppLoadingState message="Загрузка кассы и оплат..." />}>
+				<Suspense fallback={<AdministrativeViewSkeleton title="Касса и оплаты" />}>
 					<FinanceView />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>
@@ -74,7 +74,7 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 	if (currentView === "communications") {
 		return (
 			<WorkspaceRouteErrorBoundary view="communications" label={viewLabels.communications} panelClassName="panel communications-panel" panelId="communications">
-				<Suspense fallback={<AppLoadingState message="Загрузка обращений..." />}>
+				<Suspense fallback={<AdministrativeViewSkeleton title="Обращения и звонки" />}>
 					<CommunicationsView />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>

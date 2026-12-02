@@ -85,7 +85,7 @@ export const PendingOnlineBookingCard: React.FC<PendingOnlineBookingCardProps> =
           <button
             type="button"
             onClick={() => onSelectAppointment(booking)}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--line)]/50 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer min-h-[36px] pointer-coarse:min-h-[44px]"
+            className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--line)]/50 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer min-h-[36px] max-md:min-h-[44px]"
             data-testid={`view-online-booking-details-btn-${booking.id}`}
           >
             Детали записи
@@ -96,7 +96,7 @@ export const PendingOnlineBookingCard: React.FC<PendingOnlineBookingCardProps> =
           disabled={false}
           onClick={handleDebouncedConfirm}
           aria-busy={isConfirming}
-          className="primary-button dente-btn dente-btn-primary px-3.5 py-1.5 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer min-h-[36px] pointer-coarse:min-h-[44px] bg-[var(--teal)] hover:bg-[var(--teal-dark)]"
+          className="primary-button dente-btn dente-btn-primary px-3.5 py-1.5 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer min-h-[36px] max-md:min-h-[44px] bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
           data-testid={`confirm-online-booking-btn-${booking.id}`}
           data-test-confirm="slot"
         >

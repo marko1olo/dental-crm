@@ -54,7 +54,7 @@ export function GridAppointmentInChairActions({
 					<button
 						type="button"
 						onClick={handleOpenVisit}
-						className="icon-button primary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white border border-[var(--teal)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-xs shrink-0"
+						className="icon-button primary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-[var(--primary)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-xs shrink-0"
 						title="Открыть карту приёма пациента у кресла (#visit)"
 						data-testid={`dente-quick-open-visit-${a.id}`}
 					>
@@ -81,7 +81,7 @@ export function GridAppointmentInChairActions({
 					title="Перейти к оплате на кассе"
 					data-testid={`dente-quick-pay-${a.id}`}
 				>
-					<CreditCard size={12} className="text-[var(--teal)] shrink-0" />
+					<CreditCard size={12} className="text-[var(--primary)] shrink-0" />
 					<span className="sr-only">Касса</span>
 				</button>
 			)}

@@ -39,7 +39,7 @@ export function PlannedConfirmedActions({
 					if (isQuickStatusUpdating) return;
 					void handleStartTreatmentAndOpenVisit(appointment, appointmentPatient, handleQuickStatusChange, onOpenVisit);
 				}}
-				className="primary-button h-8 px-2.5 rounded-lg bg-[var(--teal)] hover:bg-[var(--teal-strong,#0f766e)] active:scale-95 text-white font-semibold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs whitespace-nowrap pointer-coarse:min-h-[44px]"
+				className="primary-button h-8 px-2.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-white font-semibold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs whitespace-nowrap max-md:min-h-[44px]"
 				title="Начать приём в кресле (Клавиша 2)"
 				data-testid="appointment-action-in-treatment-btn"
 			>

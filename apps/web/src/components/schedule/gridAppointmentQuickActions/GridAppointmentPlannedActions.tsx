@@ -56,43 +56,45 @@ export function GridAppointmentPlannedActions({
 		showToast(`Пациент ${pName} приглашен в кресло: открыта медкарта`, "info");
 	};
 
+	const rawStatus: string = a.status;
+
 	return (
 		<>
-			{(a.status === "planned" || a.status === "confirmed") && (
+			{(rawStatus === "planned" || rawStatus === "confirmed") && (
 				<>
 					<button
 						type="button"
 						onClick={handleArrived}
-						className="icon-button secondary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] border border-[var(--line)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0 touch:min-h-[44px] touch:min-w-[44px]"
+						className="icon-button secondary-button h-7 w-7 min-h-[28px] min-w-[28px] p-0 rounded-md text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] border border-[var(--line)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0"
 						title="Пациент пришёл — перевести «В холл» и подать сигнал в интерком"
 						data-testid={`dente-quick-arrived-${a.id}`}
 					>
-						<UserCheck size={12} className="shrink-0 text-[var(--teal)]" />
+						<UserCheck size={14} className="shrink-0 text-[var(--primary)]" />
 						<span className="sr-only">Прибыл</span>
 					</button>
 					<button
 						type="button"
 						onClick={handleStartTreatment}
-						className="icon-button primary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white border border-[var(--teal)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-xs shrink-0"
+						className="icon-button secondary-button h-7 w-7 min-h-[28px] min-w-[28px] p-0 rounded-md text-xs font-semibold bg-[var(--paper)] hover:bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0"
 						title="Начать приём у кресла (#visit)"
 						data-testid={`dente-quick-start-treatment-${a.id}`}
 					>
-						<Stethoscope size={12} className="shrink-0" />
+						<Stethoscope size={14} className="shrink-0" />
 						<span className="sr-only">Приём</span>
 					</button>
 				</>
 			)}
-			{(a.status === "arrived" ||
-				(a.status as string) === "in_clinic" ||
-				(a.status as string) === "waiting") && (
+			{(rawStatus === "arrived" ||
+				rawStatus === "in_clinic" ||
+				rawStatus === "waiting") && (
 				<button
 					type="button"
 					onClick={handleInviteToChair}
-					className="icon-button primary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white border border-[var(--teal)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-xs shrink-0 animate-pulse"
+					className="icon-button secondary-button h-7 w-7 min-h-[28px] min-w-[28px] p-0 rounded-md text-xs font-semibold bg-[var(--paper)] hover:bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0"
 					title="Пригласить в кабинет — перевести в статус «В кресле» и начать приём (#visit)"
 					data-testid={`dente-quick-in-chair-${a.id}`}
 				>
-					<CalendarCheck size={12} className="shrink-0" />
+					<CalendarCheck size={14} className="shrink-0" />
 					<span className="sr-only">В кресло</span>
 				</button>
 			)}

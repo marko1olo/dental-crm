@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface DmsGuaranteeLettersTabProps {
 	readonly availableInsurers: ReadonlyArray<{ id: string; shortNameRu: string }>;
@@ -23,69 +24,55 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 	onAddLetter,
 }) => {
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-			<div
-				style={{
-					fontSize: "13px",
-					fontWeight: 700,
-					color: "var(--ink)",
-				}}
-			>
+		<div className="flex flex-col gap-4">
+			<div className="text-xs font-semibold text-[var(--ink)]">
 				Выберите страховую компанию РФ:
 			</div>
-			<div className="dms-chips-bar">
-				{availableInsurers.map((ins) => (
-					<button
-						key={ins.id}
-						type="button"
-						onClick={() => onSelectInsurerId(ins.id)}
-						className={`dms-chip-btn ${selectedInsurerId === ins.id ? "dms-chip-btn-active" : ""}`}
-					>
-						{ins.shortNameRu}
-					</button>
-				))}
+			<div className="flex flex-wrap gap-2">
+				{availableInsurers.map((ins) => {
+					const active = selectedInsurerId === ins.id;
+					return (
+						<DenteButton
+							key={ins.id}
+							variant={active ? "secondary" : "ghost"}
+							size="sm"
+							onClick={() => onSelectInsurerId(ins.id)}
+							className={active ? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs text-[var(--ink)]" : ""}
+						>
+							{ins.shortNameRu}
+						</DenteButton>
+					);
+				})}
 			</div>
 
-			<div className="dms-form-card">
-				<div
-					style={{
-						fontSize: "14px",
-						fontWeight: 700,
-						color: "var(--ink)",
-					}}
-				>
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 flex flex-col gap-3">
+				<div className="text-sm font-semibold text-[var(--ink)]">
 					Прикрепить новое гарантийное письмо
 				</div>
-				<div className="dms-form-grid">
-					<div>
-						<label className="dms-form-label">Номер гарантийного письма</label>
-						<input
-							type="text"
-							value={newLetterNumber}
-							onChange={(e) => onChangeNewLetterNumber(e.target.value)}
-							className="dms-input"
-						/>
-					</div>
-					<div>
-						<label className="dms-form-label">Лимит покрытия (₽)</label>
-						<input
-							type="number"
-							value={newLetterLimitRub}
-							onChange={(e) =>
-								onChangeNewLetterLimitRub(Number(e.target.value) || 0)
-							}
-							className="dms-input"
-						/>
-					</div>
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<DenteInput
+						label="Номер гарантийного письма"
+						type="text"
+						value={newLetterNumber}
+						onChange={(e) => onChangeNewLetterNumber(e.target.value)}
+					/>
+					<DenteInput
+						label="Лимит покрытия (₽)"
+						type="number"
+						value={newLetterLimitRub}
+						onChange={(e) => onChangeNewLetterLimitRub(Number(e.target.value) || 0)}
+					/>
 				</div>
-				<button
-					type="button"
-					onClick={onAddLetter}
-					className="dms-btn-secondary dente-btn-secondary"
-					style={{ alignSelf: "flex-start" }}
-				>
-					<Plus size={16} /> Прикрепить гарантийное письмо
-				</button>
+				<div>
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={onAddLetter}
+						leftIcon={<Plus className="w-4 h-4" strokeWidth={1.75} />}
+					>
+						Прикрепить гарантийное письмо
+					</DenteButton>
+				</div>
 			</div>
 		</div>
 	);

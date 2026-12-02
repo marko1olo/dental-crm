@@ -57,7 +57,7 @@ export function TrainingTourTooltipFooter({
 					<button
 						type="button"
 						onClick={onStepAccomplished}
-						className="min-h-[44px] px-3.5 rounded-md bg-[var(--teal,#0d9488)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+						className="min-h-[44px] px-3.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
 						aria-label="Следующий шаг"
 						data-testid="coach-mark-next-btn"
 					>
@@ -68,7 +68,7 @@ export function TrainingTourTooltipFooter({
 					<button
 						type="button"
 						onClick={onStepAccomplished}
-						className="min-h-[44px] px-3.5 rounded-md bg-emerald-600 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 hover:bg-emerald-500 active:scale-95 transition-all cursor-pointer shadow-2xs"
+						className="min-h-[44px] px-3.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs"
 						aria-label="Завершить квест"
 						data-testid="coach-mark-finish-btn"
 					>

@@ -16,6 +16,7 @@ import {
 	simulateDemoAppointmentStatusChange,
 } from "../../../utils/demo/demoInteractiveSimulation.js";
 import { showToast } from "../../GlobalToast.js";
+import { DenteButton, DenteSegmented } from "../../ui";
 
 import type { DemoCaseViewerModalProps } from "./types.js";
 import { DEMO_CLINICAL_CASES } from "./types.js";
@@ -96,39 +97,15 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 
 	return (
 		<div
-			className="demo-case-modal-overlay"
+			className="demo-case-modal-overlay fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-slate-900/75 backdrop-blur-xs"
 			data-testid="demo-case-modal"
-			style={{
-				position: "fixed",
-				inset: 0,
-				background: "rgba(15, 23, 42, 0.75)",
-				backdropFilter: "blur(4px)",
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "center",
-				zIndex: 10000,
-				padding: "clamp(4px, 2vw, 16px)",
-			}}
 			onClick={onClose}
 		>
 			<div
-				className="demo-case-modal-card"
+				className="demo-case-modal-card bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl w-full max-w-[880px] max-h-[95vh] overflow-hidden flex flex-col shadow-2xl text-[var(--ink)]"
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="demo-case-title"
-				style={{
-					background: "var(--paper-strong, #ffffff)",
-					border: "1px solid var(--line, #e2e8f0)",
-					borderRadius: "clamp(8px, 2vw, 12px)",
-					width: "100%",
-					maxWidth: "880px",
-					maxHeight: "95vh",
-					overflow: "hidden",
-					display: "flex",
-					flexDirection: "column",
-					boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
-					color: "var(--ink, #0f172a)",
-				}}
 				onClick={(e) => e.stopPropagation()}
 			>
 				{/* 1. Модульная шапка кейса */}
@@ -143,127 +120,20 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 					profileDescription={profile.description}
 				/>
 
-				{/* 2. Навигационные вкладки модалки (с защитой от сжатия и наездов) */}
-				<div
-					style={{
-						display: "flex",
-						gap: "8px",
-						padding: "8px 16px",
-						borderBottom: "1px solid var(--line, #e2e8f0)",
-						background: "var(--paper, #f8fafc)",
-						overflowX: "auto",
-						scrollbarWidth: "none",
-						WebkitOverflowScrolling: "touch",
-						alignItems: "center",
-					}}
-				>
-					<button
-						type="button"
-						data-testid="demo-tab-case"
-						onClick={() => setActiveTab("case")}
-						style={{
-							flexShrink: 0,
-							minHeight: "36px",
-							padding: "6px 12px",
-							borderRadius: "6px",
-							fontSize: "12px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							background:
-								activeTab === "case"
-									? "var(--brand-accent, #6366f1)"
-									: "transparent",
-							color: activeTab === "case" ? "#ffffff" : "var(--ink, #0f172a)",
-							whiteSpace: "nowrap",
-							transition: "all 0.15s ease",
-						}}
-					>
-						Клинический кейс и протокол
-					</button>
-
-					<button
-						type="button"
-						data-testid="demo-tab-media"
-						onClick={() => setActiveTab("media")}
-						style={{
-							flexShrink: 0,
-							minHeight: "36px",
-							padding: "6px 12px",
-							borderRadius: "6px",
-							fontSize: "12px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							background:
-								activeTab === "media"
-									? "var(--brand-accent, #6366f1)"
-									: "transparent",
-							color: activeTab === "media" ? "#ffffff" : "var(--ink, #0f172a)",
-							whiteSpace: "nowrap",
-							transition: "all 0.15s ease",
-						}}
-					>
-						КТ и фотопротокол До/После ({currentCase.media.length})
-					</button>
-
-					<button
-						type="button"
-						data-testid="demo-tab-estimate"
-						onClick={() => setActiveTab("estimate")}
-						style={{
-							flexShrink: 0,
-							minHeight: "36px",
-							padding: "6px 12px",
-							borderRadius: "6px",
-							fontSize: "12px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							background:
-								activeTab === "estimate"
-									? "var(--brand-accent, #6366f1)"
-									: "transparent",
-							color: activeTab === "estimate" ? "#ffffff" : "var(--ink, #0f172a)",
-							whiteSpace: "nowrap",
-							transition: "all 0.15s ease",
-						}}
-					>
-						Смета приёма ({currentCase.totalNetRub.toLocaleString("ru-RU")} ₽)
-					</button>
-
-					<button
-						type="button"
-						data-testid="demo-tab-diploma"
-						onClick={() => setActiveTab("diploma")}
-						style={{
-							flexShrink: 0,
-							minHeight: "36px",
-							padding: "6px 12px",
-							borderRadius: "6px",
-							fontSize: "12px",
-							fontWeight: 600,
-							border: "none",
-							cursor: "pointer",
-							display: "inline-flex",
-							alignItems: "center",
-							background:
-								activeTab === "diploma"
-									? "var(--brand-accent, #6366f1)"
-									: "transparent",
-							color: activeTab === "diploma" ? "#ffffff" : "var(--ink, #0f172a)",
-							whiteSpace: "nowrap",
-							transition: "all 0.15s ease",
-						}}
-					>
-						Диплом за храбрость
-					</button>
+				{/* 2. Навигационные вкладки модалки */}
+				<div className="px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] overflow-x-auto scrollbar-none">
+					<DenteSegmented
+						size="sm"
+						value={activeTab}
+						onChange={setActiveTab}
+						ariaLabel="Вкладки демонстрационного кейса"
+						options={[
+							{ value: "case", label: "Клинический кейс и протокол", testId: "demo-tab-case" },
+							{ value: "media", label: `КТ и фотопротокол До/После (${currentCase.media.length})`, testId: "demo-tab-media" },
+							{ value: "estimate", label: `Смета приёма (${currentCase.totalNetRub.toLocaleString("ru-RU")} ₽)`, testId: "demo-tab-estimate" },
+							{ value: "diploma", label: "Диплом за храбрость", testId: "demo-tab-diploma" },
+						]}
+					/>
 				</div>
 
 				{/* 3. Рабочая область модалки */}
@@ -350,93 +220,29 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 								<div>Дата: {new Date().toLocaleDateString("ru-RU")}</div>
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
 								onClick={handleAwardDiploma}
-								style={{
-									marginTop: "16px",
-									background: "#d97706",
-									color: "#ffffff",
-									border: "none",
-									borderRadius: "6px",
-									padding: "8px 18px",
-									fontWeight: 700,
-									fontSize: "13px",
-									cursor: "pointer",
-									display: "inline-flex",
-									alignItems: "center",
-									gap: "6px",
-								}}
+								className="mt-4"
+								leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
 							>
-								<Printer size={16} /> Распечатать диплом
-							</button>
+								Распечатать диплом
+							</DenteButton>
 						</div>
 					)}
 				</div>
 
 				{/* 4. Подвал с интерактивными действиями (Zero Dead-Ends, Apple HIG Touch >= 44px) */}
-				<div
-					style={{
-						padding: "12px 20px",
-						borderTop: "1px solid var(--line, #e2e8f0)",
-						background: "var(--paper, #f8fafc)",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						gap: "12px",
-						flexWrap: "wrap",
-					}}
-				>
-					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<button
-							type="button"
-							onClick={handleSimulateStatusComplete}
-							disabled={statusUpdated}
-							style={{
-								minHeight: "44px",
-								background: statusUpdated
-									? "var(--ok-fg, #10b981)"
-									: "var(--brand-accent, #6366f1)",
-								color: "#ffffff",
-								border: "none",
-								borderRadius: "8px",
-								padding: "10px 18px",
-								fontSize: "13px",
-								fontWeight: 600,
-								cursor: "pointer",
-								display: "inline-flex",
-								alignItems: "center",
-								gap: "8px",
-								boxShadow: "0 1px 2px rgba(0, 0, 0, 0.05)",
-								transition: "all 0.15s ease",
-							}}
-						>
-							<CheckCircle size={16} />
-							{statusUpdated ? "Приём завершён ✓" : "Симулировать: Завершить приём"}
-						</button>
-					</div>
-
-					<button
+				<div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--paper)] flex items-center justify-end gap-3 flex-wrap">
+					<DenteButton
 						type="button"
-						onClick={onClose}
-						style={{
-							minHeight: "44px",
-							background: "var(--paper-strong, #ffffff)",
-							border: "1px solid var(--line, #e2e8f0)",
-							borderRadius: "8px",
-							padding: "10px 18px",
-							fontSize: "13px",
-							fontWeight: 600,
-							cursor: "pointer",
-							color: "var(--ink, #0f172a)",
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							transition: "all 0.15s ease",
-						}}
+						variant={statusUpdated ? "secondary" : "primary"}
+						onClick={handleSimulateStatusComplete}
+						leftIcon={<CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						Закрыть
-					</button>
+						{statusUpdated ? "Приём завершён ✓" : "Симулировать: Завершить приём"}
+					</DenteButton>
 				</div>
 			</div>
 		</div>

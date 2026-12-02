@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { AuditAnomalyAlert } from './types';
 import { formatAuditTimeShort } from './auditUtils';
+import { DenteButton } from '../../ui';
 
 export interface AuditTrailAnomaliesBoxProps {
 	readonly anomalies: readonly AuditAnomalyAlert[];
@@ -19,18 +20,18 @@ export function AuditTrailAnomaliesBox({
 	return (
 		<div className="audit-anomalies-box">
 			<div className="audit-anomalies-header">
-				<div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-					<AlertTriangle size={16} />
+				<div className="flex items-center gap-2">
+					<AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 					<span>Обнаружено аномальных событий доступа ({anomalies.length}):</span>
 				</div>
-				<button
-					type="button"
-					className={`audit-filter-toggle-btn ${onlyAnomalies ? 'active' : ''}`}
+				<DenteButton
+					variant={onlyAnomalies ? 'secondary' : 'ghost'}
+					size="sm"
 					onClick={onToggleOnlyAnomalies}
-					style={{ minHeight: '28px', padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
+					className={onlyAnomalies ? 'border-[var(--primary)] bg-[var(--paper)] shadow-xs text-[var(--ink)]' : ''}
 				>
 					{onlyAnomalies ? 'Показать все записи' : 'Фильтровать только аномалии'}
-				</button>
+				</DenteButton>
 			</div>
 
 			<div

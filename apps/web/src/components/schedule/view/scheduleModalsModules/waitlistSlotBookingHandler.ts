@@ -67,10 +67,16 @@ export async function handleBookWaitlistSlot({
       );
 
       if (!patchRes.ok) {
-        const errData = await patchRes.json().catch(() => ({}));
-        throw new Error(
-          errData?.message || `Ошибка обновления слота (${patchRes.status})`,
-        );
+        let errMessage = "";
+        try {
+          const errRaw: unknown = await patchRes.json();
+          if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+            errMessage = (errRaw as { message: string }).message;
+          }
+        } catch (parseErr) {
+          clientLogger.warn("[waitlistSlotBookingHandler] Failed to parse patch error JSON", parseErr);
+        }
+        throw new Error(errMessage || `Ошибка обновления слота (${patchRes.status})`);
       }
     } else {
       // 2. Если appointmentId нет — создаем новую полноценную запись приема через POST /api/appointments
@@ -118,10 +124,16 @@ export async function handleBookWaitlistSlot({
       });
 
       if (!createRes.ok) {
-        const errData = await createRes.json().catch(() => ({}));
-        throw new Error(
-          errData?.message || `Ошибка создания записи (${createRes.status})`,
-        );
+        let errMessage = "";
+        try {
+          const errRaw: unknown = await createRes.json();
+          if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
+            errMessage = (errRaw as { message: string }).message;
+          }
+        } catch (parseErr) {
+          clientLogger.warn("[waitlistSlotBookingHandler] Failed to parse create error JSON", parseErr);
+        }
+        throw new Error(errMessage || `Ошибка создания записи (${createRes.status})`);
       }
     }
 
@@ -146,16 +158,23 @@ export async function handleBookWaitlistSlot({
 
       if (!patchStatusRes.ok) {
         // Запасной вызов PUT /api/waitlist/:id со статусом fulfilled
-        await fetch(`/api/waitlist/${encodeURIComponent(entryId)}`, {
-          method: "PUT",
-          headers: {
-            ...headers,
-            "Idempotency-Key": generateUuidV7(),
-          },
-          body: JSON.stringify({ status: "fulfilled" }),
-        }).catch((err) => {
+        try {
+          const putRes = await fetch(`/api/waitlist/${encodeURIComponent(entryId)}`, {
+            method: "PUT",
+            headers: {
+              ...headers,
+              "Idempotency-Key": generateUuidV7(),
+            },
+            body: JSON.stringify({ status: "fulfilled" }),
+          });
+          if (!putRes.ok) {
+            clientLogger.warn(
+              `[waitlistSlotBookingHandler] Fallback PUT /api/waitlist failed with status ${putRes.status}`,
+            );
+          }
+        } catch (err) {
           clientLogger.warn("[waitlistSlotBookingHandler] Fallback PUT /api/waitlist failed:", err);
-        });
+        }
       }
     }
 

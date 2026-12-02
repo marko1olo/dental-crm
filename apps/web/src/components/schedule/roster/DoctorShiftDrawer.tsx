@@ -167,14 +167,14 @@ export function DoctorShiftDrawer({
 				className="roster-drawer-panel"
 				onClick={(e) => e.stopPropagation()}
 			>
-				<div className="flex items-center justify-between border-b border-[var(--line,#e2e8f0)] dark:border-slate-700 pb-3">
-					<h3 className="m-0 text-lg font-bold text-[var(--ink,#0f172a)] dark:text-slate-100">
+				<div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+					<h3 className="m-0 text-lg font-bold text-[var(--ink)]">
 						{isNewShift ? "Назначение новой смены" : "Редактирование смены"}
 					</h3>
 					<button
 						type="button"
 						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] dark:hover:bg-slate-800 transition-colors"
+						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors"
 						aria-label="Закрыть панель"
 					>
 						<X size={20} />
@@ -183,11 +183,11 @@ export function DoctorShiftDrawer({
 
 				{/* Doctor select */}
 				<div>
-					<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+					<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 						Врач
 					</label>
 					<select
-						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 						value={editingShift.doctorId || ""}
 						onChange={(e) => {
 							const doc = staffList.find((s) => s.id === e.target.value);
@@ -216,11 +216,11 @@ export function DoctorShiftDrawer({
 
 				{/* Assistant select */}
 				<div>
-					<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+					<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 						Ассистент / Медсестра
 					</label>
 					<select
-						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 						value={editingShift.assistantId || ""}
 						onChange={(e) => {
 							const asst = staffList.find((s) => s.id === e.target.value);
@@ -245,11 +245,11 @@ export function DoctorShiftDrawer({
 				{/* Cabinet & Chair select */}
 				<div className="grid grid-cols-2 gap-3">
 					<div>
-						<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 							Кабинет
 						</label>
 						<select
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 							value={editingShift.cabinetId || "cab-1"}
 							onChange={(e) => {
 								const cab = cabinets.find((c) => c.id === e.target.value);
@@ -268,11 +268,11 @@ export function DoctorShiftDrawer({
 						</select>
 					</div>
 					<div>
-						<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 							Кресло
 						</label>
 						<select
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 							value={editingShift.chairId || "chair-1a"}
 							onChange={(e) =>
 								onChangeEditingShift((prev) => ({
@@ -295,12 +295,12 @@ export function DoctorShiftDrawer({
 				{/* Date & Shift Template */}
 				<div className="grid grid-cols-2 gap-3">
 					<div>
-						<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 							Дата
 						</label>
 						<input
 							type="date"
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 							value={editingShift.dateIso || ""}
 							onChange={(e) =>
 								onChangeEditingShift((prev) => ({
@@ -311,11 +311,11 @@ export function DoctorShiftDrawer({
 						/>
 					</div>
 					<div>
-						<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 							Шаблон
 						</label>
 						<select
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 							value={editingShift.archetypeId || "morning_shift"}
 							onChange={(e) => {
 								const archId = e.target.value as ShiftArchetypeId;
@@ -344,12 +344,12 @@ export function DoctorShiftDrawer({
 				{/* Times */}
 				<div className="grid grid-cols-2 gap-3">
 					<div>
-						<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 							Начало смены
 						</label>
 						<input
 							type="time"
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 							value={editingShift.startTime || "08:30"}
 							onChange={(e) =>
 								onChangeEditingShift((prev) => ({
@@ -360,12 +360,12 @@ export function DoctorShiftDrawer({
 						/>
 					</div>
 					<div>
-						<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 							Окончание
 						</label>
 						<input
 							type="time"
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 							value={editingShift.endTime || "14:30"}
 							onChange={(e) =>
 								onChangeEditingShift((prev) => ({
@@ -379,13 +379,13 @@ export function DoctorShiftDrawer({
 
 				{/* Notes */}
 				<div>
-					<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1">
+					<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
 						Примечание
 					</label>
 					<input
 						type="text"
 						placeholder="например, только консультации или сложная хирургия"
-						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper,#ffffff)] dark:bg-slate-800 text-[var(--ink,#0f172a)] dark:text-slate-100 placeholder-[var(--muted,#94a3b8)] dark:placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)] transition-colors"
+						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 						value={editingShift.customNotes || ""}
 						onChange={(e) =>
 							onChangeEditingShift((prev) => ({
@@ -397,7 +397,7 @@ export function DoctorShiftDrawer({
 				</div>
 
 				{/* Drawer Footer Actions */}
-				<div className="flex items-center justify-between mt-auto pt-4 border-t border-[var(--line,#e2e8f0)] dark:border-slate-700">
+				<div className="flex items-center justify-between mt-auto pt-4 border-t border-[var(--line)]">
 					{!isNewShift && editingShift.id ? (
 						<button
 							type="button"

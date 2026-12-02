@@ -15,13 +15,13 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 			data-testid="mobile-shift-cockpit"
 			aria-label="Мобильная смена врача и кассовый узел"
 		>
-			<ShiftMetricsHeader {...props} {...state} topbarOnly />
-
 			<div className="mobile-shift-body">
+				<ShiftMetricsHeader {...props} {...state} topbarOnly />
 				<ShiftMetricsHeader {...props} {...state} heroOnly />
-				<ShiftActionsToolbar {...props} {...state} />
 				<MobileShiftCockpitUI {...props} {...state} />
 			</div>
+
+			<ShiftActionsToolbar {...props} {...state} />
 		</main>
 	);
 };
