@@ -3,6 +3,8 @@
  * CommerceML 2.09 Fastify Integration Routes.
  */
 
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -12,7 +14,6 @@ import {
 	oneCCommerceMlPackageSchema,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
-	sha256Hex,
 	todayDateKeyInTimeZone,
 	validatePackageIntegrity,
 } from "@dental/shared";
@@ -25,6 +26,56 @@ import {
 	oneCSyncPayloadSchema,
 	type OneCSyncPayload,
 } from "../services/finance/commerceMlService.js";
+
+interface SaxOpenTag {
+	readonly name: string;
+	readonly attributes: Record<string, string>;
+	readonly isSelfClosing: boolean;
+}
+
+interface SaxParserInstance {
+	onerror: ((err: Error) => void) | null;
+	onopentag: ((node: SaxOpenTag) => void) | null;
+	onclosetag: ((tagName: string) => void) | null;
+	ontext: ((text: string) => void) | null;
+	oncdata: ((cdata: string) => void) | null;
+	ondoctype: ((doctype: string) => void) | null;
+	onsgmldeclaration: ((decl: string) => void) | null;
+	write: (chunk: string) => SaxParserInstance;
+	close: () => SaxParserInstance;
+}
+
+interface SaxModuleShape {
+	parser: (
+		strict?: boolean,
+		opt?: {
+			readonly trim?: boolean;
+			readonly normalize?: boolean;
+			readonly lowercase?: boolean;
+			readonly xmlns?: boolean;
+			readonly position?: boolean;
+		},
+	) => SaxParserInstance;
+}
+
+const requireNode = createRequire(import.meta.url);
+
+function isSaxModuleShape(value: unknown): value is SaxModuleShape {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"parser" in value &&
+		typeof value.parser === "function"
+	);
+}
+
+function loadSaxModule(): SaxModuleShape {
+	const loaded: unknown = requireNode("sax");
+	if (isSaxModuleShape(loaded)) {
+		return loaded;
+	}
+	throw new Error("SAX XML parser dependency ('sax') is unavailable");
+}
 
 const DATE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -145,147 +196,395 @@ function commerceMlPermission(
 	};
 }
 
-function decodeXmlBody(body: string | Buffer): string {
-	if (typeof body === "string") {
-		return body.replace(/^\uFEFF/, "");
-	}
-	const asciiHead = body.subarray(0, 256).toString("latin1");
+const SAX_XML_CHUNK_SIZE = 64 * 1024;
+const MAX_XML_DEPTH = 64;
+const MAX_TAG_TEXT_CHARS = 1024 * 1024;
+const FORBIDDEN_XXE_PATTERN = /<!(?:DOCTYPE|ENTITY)\b/i;
+
+function localXmlTagName(rawName: string): string {
+	const idx = rawName.indexOf(":");
+	return idx >= 0 ? rawName.slice(idx + 1) : rawName;
+}
+
+function detectXmlBufferEncoding(headChunk: Buffer): "utf-8" | "windows-1251" {
+	const asciiHead = headChunk.subarray(0, 512).toString("latin1");
 	const encMatch = asciiHead.match(/encoding\s*=\s*["']([^"']+)["']/i);
 	const encoding = encMatch?.[1]?.toLowerCase() ?? "utf-8";
 	if (encoding === "windows-1251" || encoding === "cp1251" || encoding === "cp-1251") {
-		const cp1251Text = new TextDecoder("windows-1251").decode(body).replace(/^\uFEFF/, "");
-		if (/<КоммерческаяИнформация(?:\s|>)/i.test(cp1251Text)) {
-			return cp1251Text;
+		const sample = headChunk.subarray(0, 2048);
+		const cp1251Sample = new TextDecoder("windows-1251").decode(sample);
+		if (cp1251Sample.includes("<КоммерческаяИнформация")) {
+			return "windows-1251";
 		}
-		const utf8Text = new TextDecoder("utf-8").decode(body).replace(/^\uFEFF/, "");
-		if (/<КоммерческаяИнформация(?:\s|>)/i.test(utf8Text)) {
-			return utf8Text;
+		const utf8Sample = new TextDecoder("utf-8").decode(sample);
+		if (utf8Sample.includes("<КоммерческаяИнформация")) {
+			return "utf-8";
 		}
-		return cp1251Text;
+		return "windows-1251";
 	}
-	return new TextDecoder("utf-8").decode(body).replace(/^\uFEFF/, "");
+	return "utf-8";
 }
 
-function extractXmlTagValue(block: string, tagName: string): string | undefined {
-	const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const match = block.match(new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, "i"));
-	return match?.[1]?.trim() || undefined;
-}
+function createCommerceMlSaxAggregator(organizationId: string) {
+	const saxMod = loadSaxModule();
+	const saxParser = saxMod.parser(true, {
+		trim: false,
+		normalize: false,
+		lowercase: false,
+		xmlns: false,
+		position: true,
+	});
 
-function extractXmlBlocks(xml: string, tagName: string): string[] {
-	const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const regex = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, "gi");
-	const blocks: string[] = [];
-	let m = regex.exec(xml);
-	while (m) {
-		if (m[1]) blocks.push(m[1]);
-		m = regex.exec(xml);
-	}
-	return blocks;
-}
+	const tagStack: string[] = [];
+	let rootChecked = false;
+	let rootValid = false;
+	let failureMessage: string | null = null;
+	let explicitSyncId: string | undefined;
 
-function parseInboundCommerceMlSyncXml(
-	xmlText: string,
-	organizationId: string,
-): { ok: true; payload: OneCSyncPayload } | { ok: false; message: string } {
-	const trimmed = xmlText.trim();
-	if (!trimmed.startsWith("<") || !/<КоммерческаяИнформация(?:\s|>)/i.test(trimmed)) {
-		return {
-			ok: false,
-			message: "Некорректный XML CommerceML 2.09: отсутствует корневой элемент <КоммерческаяИнформация>.",
-		};
-	}
+	let activeTagDepth = 0;
+	let activeTagName = "";
+	let activeText = "";
 
-	const normalizedForHash = trimmed.replace(/\r\n/g, "\n");
-	const explicitSyncId =
-		extractXmlTagValue(trimmed, "ИдПакета") ||
-		`1c-xml-${sha256Hex(normalizedForHash).slice(0, 24)}`;
+	type ActiveBlock =
+		| {
+				readonly kind: "document";
+				readonly depth: number;
+				id?: string;
+				number?: string;
+				postedAtIso?: string;
+				postedRaw?: string;
+				requisiteName?: string | undefined;
+				requisiteValue?: string | undefined;
+		  }
+		| {
+				readonly kind: "offer";
+				readonly depth: number;
+				id?: string;
+				sku?: string;
+				qtyRaw?: string;
+				priceRaw?: string;
+		  }
+		| {
+				readonly kind: "payment";
+				readonly depth: number;
+				id?: string;
+				receiptNumber?: string;
+				status?: string;
+		  };
 
-	const postedDocumentConfirmations = extractXmlBlocks(trimmed, "Документ")
-		.map((docBlock) => {
-			const documentId = extractXmlTagValue(docBlock, "Ид");
-			const documentNumber = extractXmlTagValue(docBlock, "Номер");
-			if (!documentId || !documentNumber) return null;
-			const postedDate = extractXmlTagValue(docBlock, "Дата");
-			const postedRaw = extractXmlTagValue(docBlock, "Проведен");
-			const isPosted = postedRaw ? postedRaw.toLowerCase() !== "false" : true;
-			return {
-				documentId,
-				documentNumber,
-				isPosted,
-				oneCDocumentNumber: documentNumber,
-				...(postedDate ? { postedAtIso: postedDate } : {}),
-			};
-		})
-		.filter((item): item is NonNullable<typeof item> => item !== null);
+	let currentBlock: ActiveBlock | null = null;
 
-	const inventoryStockUpdates = extractXmlBlocks(trimmed, "Предложение")
-		.map((offerBlock) => {
-			const idVal = extractXmlTagValue(offerBlock, "Ид");
-			const skuVal = extractXmlTagValue(offerBlock, "Артикул");
-			const qtyRaw = extractXmlTagValue(offerBlock, "Количество");
-			if ((!idVal && !skuVal) || qtyRaw === undefined) return null;
-			const updatedQty = Number(qtyRaw.replace(",", "."));
-			if (!Number.isFinite(updatedQty) || updatedQty < 0) return null;
-			const priceRaw = extractXmlTagValue(offerBlock, "ЦенаЗаЕдиницу");
-			const priceNum = priceRaw ? Number(priceRaw.replace(",", ".")) : undefined;
-			const unitCostKopecks =
-				priceNum !== undefined && Number.isFinite(priceNum) && priceNum >= 0
-					? rublesToKopecks(priceNum)
-					: undefined;
-			return {
-				...(idVal && UUID_REGEX.test(idVal) ? { itemId: idVal } : {}),
-				...(skuVal ? { sku: skuVal } : idVal ? { sku: idVal } : {}),
-				updatedQty,
-				...(unitCostKopecks !== undefined ? { unitCostKopecks } : {}),
-			};
-		})
-		.filter((item): item is NonNullable<typeof item> => item !== null);
+	const postedDocumentConfirmations: OneCSyncPayload["postedDocumentConfirmations"] = [];
+	const inventoryStockUpdates: OneCSyncPayload["inventoryStockUpdates"] = [];
+	const reconciledPayments: OneCSyncPayload["reconciledPayments"] = [];
+	const normalizedHasher = createHash("sha256");
 
-	const reconciledPayments = extractXmlBlocks(trimmed, "Оплата")
-		.map((payBlock) => {
-			const paymentId = extractXmlTagValue(payBlock, "Ид");
-			if (!paymentId || !UUID_REGEX.test(paymentId)) return null;
-			const fiscalReceiptNumber = extractXmlTagValue(payBlock, "НомерЧека");
-			const status = extractXmlTagValue(payBlock, "Статус") || "reconciled";
-			return {
-				paymentId,
-				status,
-				...(fiscalReceiptNumber ? { fiscalReceiptNumber } : {}),
-			};
-		})
-		.filter((item): item is NonNullable<typeof item> => item !== null);
-
-	if (
-		postedDocumentConfirmations.length === 0 &&
-		inventoryStockUpdates.length === 0 &&
-		reconciledPayments.length === 0
-	) {
-		return {
-			ok: false,
-			message:
-				"XML CommerceML 2.09 не содержит распознаваемых элементов синхронизации (<Документ>, <Предложение> или <Оплата>).",
-		};
-	}
-
-	const candidate: OneCSyncPayload = {
-		organizationId,
-		syncTransactionId: explicitSyncId,
-		syncTimestamp: new Date().toISOString(),
-		postedDocumentConfirmations,
-		inventoryStockUpdates,
-		reconciledPayments,
+	const fail = (message: string): void => {
+		if (!failureMessage) {
+			failureMessage = message;
+		}
 	};
 
-	const validated = oneCSyncPayloadSchema.safeParse(candidate);
-	if (!validated.success) {
-		return {
-			ok: false,
-			message: validated.error.issues[0]?.message ?? "Ошибка валидации распарсенного XML-пакета 1С.",
-		};
+	const appendText = (chunk: string): void => {
+		if (failureMessage) return;
+		if (activeText.length + chunk.length > MAX_TAG_TEXT_CHARS) {
+			fail("Превышен допустимый размер текстового значения XML-тега CommerceML.");
+			return;
+		}
+		activeText += chunk;
+	};
+
+	saxParser.ondoctype = () => {
+		fail("Запрещена декларация DOCTYPE/ENTITY в XML CommerceML (защита от XXE).");
+	};
+
+	saxParser.onsgmldeclaration = () => {
+		fail("Запрещена SGML/ENTITY декларация в XML CommerceML (защита от XXE).");
+	};
+
+	saxParser.onerror = (err: Error) => {
+		fail(`Некорректный синтаксис XML CommerceML 2.09: ${err.message}`);
+	};
+
+	saxParser.onopentag = (node: SaxOpenTag) => {
+		if (failureMessage) return;
+		const name = localXmlTagName(node.name);
+		tagStack.push(name);
+		if (tagStack.length > MAX_XML_DEPTH) {
+			fail("Превышена максимальная глубина вложенности XML CommerceML.");
+			return;
+		}
+
+		if (!rootChecked) {
+			rootChecked = true;
+			rootValid = name === "КоммерческаяИнформация";
+			if (!rootValid) {
+				fail("Некорректный XML CommerceML 2.09: отсутствует корневой элемент <КоммерческаяИнформация>.");
+				return;
+			}
+		}
+
+		const depth = tagStack.length;
+		activeTagDepth = depth;
+		activeTagName = name;
+		activeText = "";
+
+		if (!currentBlock) {
+			if (name === "Документ") {
+				currentBlock = { kind: "document", depth };
+			} else if (name === "Предложение") {
+				currentBlock = { kind: "offer", depth };
+			} else if (name === "Оплата") {
+				currentBlock = { kind: "payment", depth };
+			}
+		}
+	};
+
+	saxParser.ontext = appendText;
+	saxParser.oncdata = appendText;
+
+	saxParser.onclosetag = (rawName: string) => {
+		if (failureMessage) {
+			tagStack.pop();
+			return;
+		}
+		const name = localXmlTagName(rawName);
+		const depth = tagStack.length;
+		const trimmedText = activeTagDepth === depth && activeTagName === name ? activeText.trim() : "";
+
+		if (!currentBlock && name === "ИдПакета" && trimmedText) {
+			explicitSyncId = trimmedText;
+		}
+
+		if (currentBlock) {
+			if (currentBlock.kind === "document") {
+				if (depth === currentBlock.depth + 1) {
+					if (name === "Ид" && trimmedText) currentBlock.id = trimmedText;
+					else if (name === "Номер" && trimmedText) currentBlock.number = trimmedText;
+					else if (name === "Дата" && trimmedText) currentBlock.postedAtIso = trimmedText;
+					else if (name === "Проведен" && trimmedText) currentBlock.postedRaw = trimmedText;
+				} else if (depth === currentBlock.depth + 3 && tagStack[currentBlock.depth + 1] === "ЗначениеРеквизита") {
+					if (name === "Наименование") currentBlock.requisiteName = trimmedText;
+					else if (name === "Значение") currentBlock.requisiteValue = trimmedText;
+				} else if (depth === currentBlock.depth + 2 && name === "ЗначениеРеквизита") {
+					if (currentBlock.requisiteName === "Проведен" && currentBlock.requisiteValue) {
+						currentBlock.postedRaw = currentBlock.requisiteValue;
+					}
+					currentBlock.requisiteName = undefined;
+					currentBlock.requisiteValue = undefined;
+				} else if (depth === currentBlock.depth && name === "Документ") {
+					if (currentBlock.id && currentBlock.number) {
+						const isPosted = currentBlock.postedRaw
+							? currentBlock.postedRaw.toLowerCase() !== "false"
+							: true;
+						postedDocumentConfirmations.push({
+							documentId: currentBlock.id,
+							documentNumber: currentBlock.number,
+							isPosted,
+							oneCDocumentNumber: currentBlock.number,
+							...(currentBlock.postedAtIso ? { postedAtIso: currentBlock.postedAtIso } : {}),
+						});
+					}
+					currentBlock = null;
+				}
+			} else if (currentBlock.kind === "offer") {
+				if (depth === currentBlock.depth + 1) {
+					if (name === "Ид" && trimmedText) currentBlock.id = trimmedText;
+					else if (name === "Артикул" && trimmedText) currentBlock.sku = trimmedText;
+					else if (name === "Количество" && trimmedText) currentBlock.qtyRaw = trimmedText;
+					else if (name === "ЦенаЗаЕдиницу" && trimmedText) currentBlock.priceRaw = trimmedText;
+				} else if (
+					depth === currentBlock.depth + 3 &&
+					name === "ЦенаЗаЕдиницу" &&
+					trimmedText &&
+					!currentBlock.priceRaw
+				) {
+					currentBlock.priceRaw = trimmedText;
+				} else if (depth === currentBlock.depth && name === "Предложение") {
+					if ((currentBlock.id || currentBlock.sku) && currentBlock.qtyRaw !== undefined) {
+						const updatedQty = Number(currentBlock.qtyRaw.replace(",", "."));
+						if (Number.isFinite(updatedQty) && updatedQty >= 0) {
+							const priceNum = currentBlock.priceRaw
+								? Number(currentBlock.priceRaw.replace(",", "."))
+								: undefined;
+							const unitCostKopecks =
+								priceNum !== undefined && Number.isFinite(priceNum) && priceNum >= 0
+									? rublesToKopecks(priceNum)
+									: undefined;
+							inventoryStockUpdates.push({
+								...(currentBlock.id && UUID_REGEX.test(currentBlock.id)
+									? { itemId: currentBlock.id }
+									: {}),
+								...(currentBlock.sku
+									? { sku: currentBlock.sku }
+									: currentBlock.id
+										? { sku: currentBlock.id }
+										: {}),
+								updatedQty,
+								...(unitCostKopecks !== undefined ? { unitCostKopecks } : {}),
+							});
+						}
+					}
+					currentBlock = null;
+				}
+			} else if (currentBlock.kind === "payment") {
+				if (depth === currentBlock.depth + 1) {
+					if (name === "Ид" && trimmedText) currentBlock.id = trimmedText;
+					else if (name === "НомерЧека" && trimmedText) currentBlock.receiptNumber = trimmedText;
+					else if (name === "Статус" && trimmedText) currentBlock.status = trimmedText;
+				} else if (depth === currentBlock.depth && name === "Оплата") {
+					if (currentBlock.id && UUID_REGEX.test(currentBlock.id)) {
+						reconciledPayments.push({
+							paymentId: currentBlock.id,
+							status: currentBlock.status || "reconciled",
+							...(currentBlock.receiptNumber ? { fiscalReceiptNumber: currentBlock.receiptNumber } : {}),
+						});
+					}
+					currentBlock = null;
+				}
+			}
+		}
+
+		activeText = "";
+		activeTagDepth = 0;
+		activeTagName = "";
+		tagStack.pop();
+	};
+
+	let seenFirstChunk = false;
+	let prevEndedWithCr = false;
+
+	return {
+		feedTextChunk(rawChunk: string): void {
+			if (failureMessage) return;
+			let text = rawChunk;
+			if (!seenFirstChunk) {
+				seenFirstChunk = true;
+				text = text.replace(/^\uFEFF/, "");
+				if (text.trimStart().length > 0 && !text.trimStart().startsWith("<")) {
+					fail("Некорректный XML CommerceML 2.09: отсутствует корневой элемент <КоммерческаяИнформация>.");
+					return;
+				}
+			}
+			if (FORBIDDEN_XXE_PATTERN.test(text)) {
+				fail("Запрещена декларация DOCTYPE/ENTITY в XML CommerceML (защита от XXE).");
+				return;
+			}
+			let normalizedChunk = text.replace(/\r\n/g, "\n");
+			if (prevEndedWithCr && normalizedChunk.startsWith("\n")) {
+				normalizedChunk = normalizedChunk.slice(1);
+			}
+			prevEndedWithCr = text.endsWith("\r");
+			if (normalizedChunk.endsWith("\r")) {
+				normalizedChunk = `${normalizedChunk.slice(0, -1)}\n`;
+			}
+			normalizedHasher.update(normalizedChunk, "utf8");
+			saxParser.write(text);
+		},
+		finalize(): { ok: true; payload: OneCSyncPayload } | { ok: false; message: string } {
+			if (!failureMessage) {
+				saxParser.close();
+			}
+			if (failureMessage) {
+				return { ok: false, message: failureMessage };
+			}
+			if (!rootValid) {
+				return {
+					ok: false,
+					message: "Некорректный XML CommerceML 2.09: отсутствует корневой элемент <КоммерческаяИнформация>.",
+				};
+			}
+			if (
+				postedDocumentConfirmations.length === 0 &&
+				inventoryStockUpdates.length === 0 &&
+				reconciledPayments.length === 0
+			) {
+				return {
+					ok: false,
+					message:
+						"XML CommerceML 2.09 не содержит распознаваемых элементов синхронизации (<Документ>, <Предложение> или <Оплата>).",
+				};
+			}
+			const candidate: OneCSyncPayload = {
+				organizationId,
+				syncTransactionId: explicitSyncId || `1c-xml-${normalizedHasher.digest("hex").slice(0, 24)}`,
+				syncTimestamp: new Date().toISOString(),
+				postedDocumentConfirmations,
+				inventoryStockUpdates,
+				reconciledPayments,
+			};
+			const validated = oneCSyncPayloadSchema.safeParse(candidate);
+			if (!validated.success) {
+				return {
+					ok: false,
+					message: validated.error.issues[0]?.message ?? "Ошибка валидации распарсенного XML-пакета 1С.",
+				};
+			}
+			return { ok: true, payload: validated.data };
+		},
+	};
+}
+
+export function parseInboundCommerceMlSyncXml(
+	xmlInput: string | Buffer,
+	organizationId: string,
+): { ok: true; payload: OneCSyncPayload } | { ok: false; message: string } {
+	const aggregator = createCommerceMlSaxAggregator(organizationId);
+	if (typeof xmlInput === "string") {
+		for (let offset = 0; offset < xmlInput.length; offset += SAX_XML_CHUNK_SIZE) {
+			aggregator.feedTextChunk(xmlInput.slice(offset, offset + SAX_XML_CHUNK_SIZE));
+		}
+		return aggregator.finalize();
 	}
 
-	return { ok: true, payload: validated.data };
+	const encoding = detectXmlBufferEncoding(xmlInput);
+	const decoder = new TextDecoder(encoding);
+	for (let offset = 0; offset < xmlInput.byteLength; offset += SAX_XML_CHUNK_SIZE) {
+		const slice = xmlInput.subarray(offset, Math.min(offset + SAX_XML_CHUNK_SIZE, xmlInput.byteLength));
+		const isLast = offset + SAX_XML_CHUNK_SIZE >= xmlInput.byteLength;
+		const textChunk = decoder.decode(slice, { stream: !isLast });
+		if (textChunk.length > 0) {
+			aggregator.feedTextChunk(textChunk);
+		}
+	}
+	const tail = decoder.decode();
+	if (tail.length > 0) {
+		aggregator.feedTextChunk(tail);
+	}
+	return aggregator.finalize();
+}
+
+export async function parseInboundCommerceMlSyncXmlStream(
+	xmlStream: AsyncIterable<Buffer | string>,
+	organizationId: string,
+): Promise<{ ok: true; payload: OneCSyncPayload } | { ok: false; message: string }> {
+	const aggregator = createCommerceMlSaxAggregator(organizationId);
+	let decoder: TextDecoder | null = null;
+	for await (const rawChunk of xmlStream) {
+		if (typeof rawChunk === "string") {
+			for (let offset = 0; offset < rawChunk.length; offset += SAX_XML_CHUNK_SIZE) {
+				aggregator.feedTextChunk(rawChunk.slice(offset, offset + SAX_XML_CHUNK_SIZE));
+			}
+			continue;
+		}
+		if (!decoder) {
+			decoder = new TextDecoder(detectXmlBufferEncoding(rawChunk));
+		}
+		for (let offset = 0; offset < rawChunk.byteLength; offset += SAX_XML_CHUNK_SIZE) {
+			const slice = rawChunk.subarray(offset, Math.min(offset + SAX_XML_CHUNK_SIZE, rawChunk.byteLength));
+			const textChunk = decoder.decode(slice, { stream: true });
+			if (textChunk.length > 0) {
+				aggregator.feedTextChunk(textChunk);
+			}
+		}
+	}
+	if (decoder) {
+		const tail = decoder.decode();
+		if (tail.length > 0) {
+			aggregator.feedTextChunk(tail);
+		}
+	}
+	return aggregator.finalize();
 }
 
 async function resolveTodayIsoInClinicZone(organizationId: string): Promise<string> {
@@ -556,15 +855,24 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 			Buffer.isBuffer(request.body) ||
 			typeof request.body === "string"
 		) {
-			const decoded = decodeXmlBody(request.body);
-			const trimmed = decoded.trim();
-			const looksLikeJson = !contentType.includes("xml") && trimmed.startsWith("{");
+			const headText = (
+				Buffer.isBuffer(request.body)
+					? request.body.subarray(0, 64).toString("utf8")
+					: request.body.slice(0, 64)
+			)
+				.replace(/^\uFEFF/, "")
+				.trimStart();
+			const looksLikeJson = !contentType.includes("xml") && headText.startsWith("{");
 
 			if (looksLikeJson) {
+				const rawText = Buffer.isBuffer(request.body)
+					? request.body.toString("utf8").replace(/^\uFEFF/, "")
+					: request.body.replace(/^\uFEFF/, "");
 				let parsedJson: unknown;
 				try {
-					parsedJson = JSON.parse(trimmed);
-				} catch {
+					parsedJson = JSON.parse(rawText);
+				} catch (err: unknown) {
+					request.log.warn({ err }, "Invalid JSON in CommerceML sync payload");
 					return reply.code(400).send({
 						error: "ValidationError",
 						message: "Некорректный JSON в запросе синхронизации 1С.",
@@ -596,7 +904,7 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 				}
 				payloadToSync = safeJson.data;
 			} else {
-				const xmlResult = parseInboundCommerceMlSyncXml(decoded, access.organizationId);
+				const xmlResult = parseInboundCommerceMlSyncXml(request.body, access.organizationId);
 				if (!xmlResult.ok) {
 					return reply.code(400).send({
 						error: "InvalidXmlPayload",

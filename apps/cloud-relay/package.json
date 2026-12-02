@@ -1,0 +1,25 @@
+{
+	"name": "@dental/cloud-relay",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"typecheck": "node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+		"typecheck:tests": "node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.tests.json --noEmit",
+		"start": "node --max-old-space-size=512 dist/server.js",
+		"test": "node --max-old-space-size=1024 --test-timeout=10000 --import tsx --test \"tests/*.test.ts\""
+	},
+	"dependencies": {
+		"ws": "^8.21.0",
+		"zod": "^3.24.4"
+	},
+	"devDependencies": {
+		"@types/node": "^26.0.0",
+		"@types/ws": "^8.5.14",
+		"tsx": "^4.19.4",
+		"typescript": "^5.8.3"
+	}
+}

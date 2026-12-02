@@ -21,6 +21,7 @@
     "dente:doctor": "node --max-old-space-size=2048 scripts/dente-cli.mjs doctor",
     "dente:preflight": "node --max-old-space-size=2048 scripts/dente-cli.mjs preflight",
     "dente:info": "node --max-old-space-size=2048 scripts/dente-cli.mjs info",
+    "openapi:generate": "node --max-old-space-size=2048 scripts/generate-openapi.mjs",
     "audit:dice": "node --max-old-space-size=2048 scripts/dice-audit.mjs",
     "test:dice": "node --max-old-space-size=2048 --test-timeout=10000 --test scripts/tests/dice-audit.test.mjs",
     "typecheck": "node --max-old-space-size=2048 scripts/guarded-typecheck.mjs",

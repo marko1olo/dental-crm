@@ -190,6 +190,11 @@
 			"types": "./dist/settings/index.d.ts",
 			"import": "./dist/settings/index.js",
 			"default": "./dist/settings/index.js"
+		},
+		"./api-client": {
+			"types": "./dist/apiClient/index.d.ts",
+			"import": "./dist/apiClient/index.js",
+			"default": "./dist/apiClient/index.js"
 		}
 	},
 	"scripts": {

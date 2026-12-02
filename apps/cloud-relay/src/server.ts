@@ -1,0 +1,710 @@
+/**
+ * Stateless Edge Relay Server (RF contour).
+ * Bridges external portal, webhook (Telegram / SBP / ProDoctorov), and mobile requests
+ * to local clinics behind CGNAT using 64 KiB binary chunked streams + Ed25519 signatures.
+ */
+
+import { createHash, randomUUID, type KeyObject } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { pipeline } from "node:stream/promises";
+import { WebSocketServer, type WebSocket } from "ws";
+import { z } from "zod";
+import {
+	decodeBinaryFrame,
+	encodeBinaryFrame,
+	FrameType,
+	isDcr1BinaryBuffer,
+	isRouteAllowedForRelay,
+	RELAY_CHUNK_SIZE_BYTES,
+	sanitizeRelayHeaders,
+	streamAbortMetadataSchema,
+	streamEndMetadataSchema,
+	streamPayloadsAsBinaryFrames,
+	streamResponseHeadSchema,
+	verifyDecodedBinaryFrame,
+} from "./chunkProtocol.js";
+import {
+	parseEd25519PrivateKey,
+	parseEd25519PublicKey,
+	verifyBearerTokenTimingSafe,
+	verifyHandshakeProof,
+} from "./ed25519Auth.js";
+import { createRelayLogger, serializeRelayError, type RelayLogger } from "./logger.js";
+import { RelayRegistry, type EdgeClinicConnection } from "./relayRegistry.js";
+
+export interface CloudRelayServerConfig {
+	readonly host?: string | undefined;
+	readonly port?: number | undefined;
+	readonly authToken?: string | undefined;
+	readonly relayPrivateKeyPem?: string | undefined;
+	readonly relayPublicKeyPem?: string | undefined;
+	readonly clinicPublicKeys?: Readonly<Record<string, string>> | undefined;
+	readonly requireEd25519Signatures?: boolean | undefined;
+	readonly requestTimeoutMs?: number | undefined;
+	readonly heartbeatIntervalMs?: number | undefined;
+	readonly silentLogs?: boolean | undefined;
+}
+
+const edgeHelloSchema = z
+	.object({
+		type: z.literal("EDGE_HELLO"),
+		clinicId: z.string().min(1).max(128),
+		appVersion: z.string().max(64).optional(),
+		protocolVersion: z.number().int().min(1).max(10).optional(),
+		authProof: z
+			.object({
+				clinicId: z.string().min(1).max(128),
+				keyId: z.string().min(1).max(64),
+				timestampMs: z.number().finite(),
+				nonce: z.string().min(8).max(128),
+				signatureBase64Url: z.string().min(16).max(512),
+			})
+			.strict()
+			.optional(),
+	})
+	.passthrough();
+
+const pingPongSchema = z
+	.object({
+		type: z.enum(["PING", "PONG"]),
+		timestamp: z.number().finite().optional(),
+	})
+	.passthrough();
+
+const legacyResponseSchema = z
+	.object({
+		type: z.literal("HTTP_RESPONSE"),
+		id: z.string().min(1).max(128),
+		statusCode: z.number().int().min(100).max(599),
+		headers: z.record(z.string()).optional(),
+		body: z.string().nullable().optional(),
+		isBase64: z.boolean().optional(),
+	})
+	.passthrough();
+
+function sendJson(res: ServerResponse, statusCode: number, body: Record<string, unknown>): void {
+	if (res.headersSent) return;
+	const json = JSON.stringify(body);
+	res.writeHead(statusCode, {
+		"content-type": "application/json; charset=utf-8",
+		"content-length": Buffer.byteLength(json, "utf8"),
+	});
+	res.end(json);
+}
+
+function toRawBuffer(data: Buffer | ArrayBuffer | Buffer[]): Buffer {
+	if (Buffer.isBuffer(data)) return data;
+	if (Array.isArray(data)) return Buffer.concat(data);
+	return Buffer.from(data);
+}
+
+function parseForwardTarget(urlPathnameAndQuery: string): {
+	readonly clinicId: string;
+	readonly targetUrl: string;
+	readonly kind: "portal" | "relay" | "webhook";
+} | null {
+	const parsed = new URL(urlPathnameAndQuery, "http://relay.local");
+	const segments = parsed.pathname.split("/").filter((s) => s.length > 0);
+	if (segments.length < 2) return null;
+
+	const prefix = segments[0];
+	const clinicId = segments[1];
+	if (!clinicId || clinicId.includes("..")) return null;
+
+	if (prefix === "portal" || prefix === "relay") {
+		const restPath = `/${segments.slice(2).join("/")}`;
+		return {
+			clinicId,
+			targetUrl: `${restPath}${parsed.search}`,
+			kind: prefix,
+		};
+	}
+
+	if (prefix === "webhooks" && segments.length >= 3) {
+		const provider = segments[2];
+		const rest = segments.slice(3).join("/");
+		const webhookTarget =
+			provider === "v1" && rest
+				? `/api/v1/webhooks/${rest}${parsed.search}`
+				: `/api/${provider}/webhook${rest ? `/${rest}` : ""}${parsed.search}`;
+		return {
+			clinicId,
+			targetUrl: webhookTarget,
+			kind: "webhook",
+		};
+	}
+
+	return null;
+}
+
+export class CloudRelayServer {
+	private readonly config: CloudRelayServerConfig;
+	private readonly logger: RelayLogger;
+	private readonly registry: RelayRegistry;
+	private readonly httpServer: Server;
+	private readonly wss: WebSocketServer;
+	private readonly relayPrivateKey: KeyObject | undefined;
+	private readonly relayPublicKey: KeyObject | undefined;
+	private heartbeatTimer: NodeJS.Timeout | null = null;
+	private started = false;
+
+	constructor(config: CloudRelayServerConfig = {}) {
+		this.config = config;
+		this.logger = createRelayLogger("cloud-relay", Boolean(config.silentLogs));
+		this.registry = new RelayRegistry();
+		this.relayPrivateKey = config.relayPrivateKeyPem
+			? parseEd25519PrivateKey(config.relayPrivateKeyPem)
+			: undefined;
+		this.relayPublicKey = config.relayPublicKeyPem
+			? parseEd25519PublicKey(config.relayPublicKeyPem)
+			: undefined;
+
+		this.httpServer = createServer((req, res) => {
+			void this.handleHttpRequest(req, res).catch((err) => {
+				this.logger.error({ err: serializeRelayError(err) }, "Unhandled HTTP error in cloud relay");
+				if (!res.headersSent) {
+					sendJson(res, 500, { error: "InternalRelayError", message: "Cloud relay error" });
+				} else if (!res.destroyed) {
+					res.destroy();
+				}
+			});
+		});
+
+		this.wss = new WebSocketServer({ noServer: true });
+		this.httpServer.on("upgrade", (req, socket, head) => {
+			this.handleWsUpgrade(req, socket, head);
+		});
+	}
+
+	public getRegistry(): RelayRegistry {
+		return this.registry;
+	}
+
+	public getAddress(): { readonly host: string; readonly port: number } | null {
+		const addr = this.httpServer.address();
+		if (!addr || typeof addr === "string") return null;
+		return { host: addr.address, port: addr.port };
+	}
+
+	public async start(): Promise<{ readonly host: string; readonly port: number }> {
+		if (this.started) {
+			const addr = this.getAddress();
+			if (addr) return addr;
+		}
+		const host = this.config.host ?? "127.0.0.1";
+		const port = this.config.port ?? 0;
+
+		await new Promise<void>((resolve, reject) => {
+			const onError = (err: Error): void => {
+				this.httpServer.off("error", onError);
+				reject(err);
+			};
+			this.httpServer.once("error", onError);
+			this.httpServer.listen(port, host, () => {
+				this.httpServer.off("error", onError);
+				resolve();
+			});
+		});
+
+		this.started = true;
+		this.startHeartbeatLoop();
+		const addr = this.getAddress();
+		if (!addr) {
+			throw new Error("Cloud relay failed to resolve listening address");
+		}
+		this.logger.info({ host: addr.host, port: addr.port }, "Cloud relay listening");
+		return addr;
+	}
+
+	public async stop(): Promise<void> {
+		if (this.heartbeatTimer) {
+			clearInterval(this.heartbeatTimer);
+			this.heartbeatTimer = null;
+		}
+		this.registry.clearAll();
+		await new Promise<void>((resolve) => {
+			this.wss.close(() => {
+				if (!this.httpServer.listening) {
+					resolve();
+					return;
+				}
+				this.httpServer.close(() => resolve());
+			});
+		});
+		this.started = false;
+	}
+
+	private startHeartbeatLoop(): void {
+		if (this.heartbeatTimer) {
+			clearInterval(this.heartbeatTimer);
+		}
+		const intervalMs = this.config.heartbeatIntervalMs ?? 20_000;
+		const timer = setInterval(() => {
+			const now = Date.now();
+			const payload = JSON.stringify({ type: "PING", timestamp: now });
+			for (const [, conn] of this.registry.clinics.entries()) {
+				if (conn.ws.readyState === conn.ws.OPEN) {
+					conn.ws.send(payload);
+				}
+			}
+		}, intervalMs);
+		timer.unref();
+		this.heartbeatTimer = timer;
+	}
+
+	private handleWsUpgrade(
+		req: IncomingMessage,
+		socket: import("node:stream").Duplex,
+		head: Buffer,
+	): void {
+		const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+		if (parsedUrl.pathname !== "/edge") {
+			socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+
+		// Never allow secret tokens in URL query string
+		if (parsedUrl.searchParams.has("token") || parsedUrl.searchParams.has("authToken")) {
+			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+
+		const clinicIdHeader = req.headers["x-dente-clinic-id"];
+		const clinicId = typeof clinicIdHeader === "string" ? clinicIdHeader.trim() : "";
+		if (!clinicId || clinicId.length > 128) {
+			socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+
+		const authHeader = req.headers.authorization;
+		const presentedBearer =
+			typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+				? authHeader.slice(7).trim()
+				: undefined;
+
+		if (this.config.authToken && !verifyBearerTokenTimingSafe(presentedBearer, this.config.authToken)) {
+			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+
+		// Optional Ed25519 upgrade-level handshake verification when configured
+		const clinicPubPem = this.config.clinicPublicKeys?.[clinicId];
+		const sigHeader = req.headers["x-dente-ed25519-signature"];
+		const tsHeader = req.headers["x-dente-ed25519-timestamp"];
+		const nonceHeader = req.headers["x-dente-ed25519-nonce"];
+		const keyIdHeader = req.headers["x-dente-ed25519-key-id"];
+
+		if (clinicPubPem && typeof sigHeader === "string") {
+			const verifyRes = verifyHandshakeProof({
+				clinicId,
+				keyId: typeof keyIdHeader === "string" ? keyIdHeader : "default",
+				timestampMs: Number(tsHeader),
+				nonce: typeof nonceHeader === "string" ? nonceHeader : "",
+				signatureBase64Url: sigHeader,
+				publicKeyPem: clinicPubPem,
+				seenNonces: this.registry.seenNonces,
+			});
+			if (!verifyRes.ok) {
+				this.logger.warn({ clinicId, reason: verifyRes.reason }, "Rejected edge upgrade Ed25519 handshake");
+				socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+				socket.destroy();
+				return;
+			}
+		} else if (this.config.requireEd25519Signatures && !clinicPubPem && !this.config.authToken) {
+			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+
+		this.wss.handleUpgrade(req, socket, head, (ws) => {
+			this.onEdgeConnection(ws, clinicId, clinicPubPem);
+		});
+	}
+
+	private onEdgeConnection(ws: WebSocket, clinicId: string, clinicPubPem?: string): void {
+		const conn: EdgeClinicConnection = {
+			clinicId,
+			ws,
+			connectedAtMs: Date.now(),
+			protocolVersion: 1,
+			publicKey: clinicPubPem ? parseEd25519PublicKey(clinicPubPem) : undefined,
+			lastHeartbeatAtMs: Date.now(),
+		};
+		this.registry.registerClinic(conn);
+
+		ws.on("message", (data, isBinary) => {
+			const buf = toRawBuffer(data);
+			if (isBinary || isDcr1BinaryBuffer(buf)) {
+				this.handleBinaryEdgeFrame(conn, buf);
+				return;
+			}
+			this.handleTextEdgeMessage(conn, buf.toString("utf8"));
+		});
+
+		ws.on("close", () => {
+			this.registry.removeClinicIfMatches(clinicId, ws);
+			for (const [streamId, pending] of this.registry.pendingStreams.entries()) {
+				if (pending.clinicId === clinicId && !pending.completed) {
+					this.registry.failPendingStream(streamId, new Error("Edge clinic WebSocket disconnected"));
+				}
+			}
+		});
+
+		ws.on("error", (err) => {
+			this.logger.warn({ clinicId, err: serializeRelayError(err) }, "Edge WebSocket error");
+		});
+	}
+
+	private handleTextEdgeMessage(conn: EdgeClinicConnection, rawText: string): void {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(rawText);
+		} catch (err) {
+			this.logger.warn({ clinicId: conn.clinicId, err: serializeRelayError(err) }, "Invalid JSON from edge");
+			return;
+		}
+
+		const hello = edgeHelloSchema.safeParse(parsed);
+		if (hello.success) {
+			if (hello.data.clinicId !== conn.clinicId) {
+				conn.ws.close(1008, "Clinic ID mismatch");
+				return;
+			}
+			const updated: EdgeClinicConnection = {
+				...conn,
+				protocolVersion: hello.data.protocolVersion ?? 1,
+				appVersion: hello.data.appVersion,
+				lastHeartbeatAtMs: Date.now(),
+			};
+			if (hello.data.authProof && conn.publicKey && typeof this.config.clinicPublicKeys?.[conn.clinicId] === "string") {
+				const check = verifyHandshakeProof({
+					...hello.data.authProof,
+					publicKeyPem: this.config.clinicPublicKeys[conn.clinicId] ?? "",
+					seenNonces: this.registry.seenNonces,
+				});
+				if (!check.ok) {
+					conn.ws.close(1008, check.reason);
+					return;
+				}
+			}
+			this.registry.clinics.set(conn.clinicId, updated);
+			return;
+		}
+
+		const pingPong = pingPongSchema.safeParse(parsed);
+		if (pingPong.success) {
+			conn.lastHeartbeatAtMs = Date.now();
+			if (pingPong.data.type === "PING") {
+				conn.ws.send(JSON.stringify({ type: "PONG", timestamp: Date.now() }));
+			}
+			return;
+		}
+
+		const legacyRes = legacyResponseSchema.safeParse(parsed);
+		if (legacyRes.success) {
+			const pending = this.registry.pendingStreams.get(legacyRes.data.id);
+			if (!pending || pending.completed) return;
+			const hdrs = legacyRes.data.headers ?? { "content-type": "application/json" };
+			pending.headerReceived = true;
+			if (legacyRes.data.body) {
+				const buf = legacyRes.data.isBase64
+					? Buffer.from(legacyRes.data.body, "base64")
+					: Buffer.from(legacyRes.data.body, "utf8");
+				pending.onHead(legacyRes.data.statusCode, hdrs, true);
+				pending.bodyStream.write(buf);
+			} else {
+				pending.onHead(legacyRes.data.statusCode, hdrs, false);
+			}
+			this.registry.completePendingStream(legacyRes.data.id);
+		}
+	}
+
+	private handleBinaryEdgeFrame(conn: EdgeClinicConnection, rawBuf: Buffer): void {
+		const decoded = decodeBinaryFrame(rawBuf);
+		if (!decoded.ok) {
+			this.logger.warn({ clinicId: conn.clinicId, reason: decoded.reason }, "Malformed DCR1 frame from edge");
+			return;
+		}
+		const { frame } = decoded;
+		const requireSig = Boolean(this.config.requireEd25519Signatures || conn.publicKey);
+		const sigCheck = verifyDecodedBinaryFrame(frame, conn.publicKey, requireSig);
+		if (!sigCheck.ok) {
+			this.logger.warn(
+				{ clinicId: conn.clinicId, streamId: frame.streamId, reason: sigCheck.reason },
+				"Rejected binary frame with invalid Ed25519 signature",
+			);
+			this.registry.failPendingStream(frame.streamId, new Error(`SecurityError: ${sigCheck.reason}`));
+			return;
+		}
+
+		const pending = this.registry.pendingStreams.get(frame.streamId);
+		if (!pending || pending.completed) {
+			return;
+		}
+		if (pending.clinicId !== conn.clinicId) {
+			this.registry.failPendingStream(frame.streamId, new Error("Cross-tenant streamId spoofing blocked"));
+			return;
+		}
+		if (frame.seq !== pending.expectedSeq) {
+			this.registry.failPendingStream(
+				frame.streamId,
+				new Error(`Out-of-order frame seq=${frame.seq}, expected=${pending.expectedSeq}`),
+			);
+			return;
+		}
+		pending.expectedSeq++;
+
+		if (frame.frameType === FrameType.RES_HEAD) {
+			let headObj: unknown;
+			try {
+				headObj = JSON.parse(frame.payload.toString("utf8"));
+			} catch (err) {
+				this.registry.failPendingStream(frame.streamId, err instanceof Error ? err : new Error(String(err)));
+				return;
+			}
+			const parsedHead = streamResponseHeadSchema.safeParse(headObj);
+			if (!parsedHead.success) {
+				this.registry.failPendingStream(frame.streamId, new Error("Invalid RES_HEAD schema"));
+				return;
+			}
+			pending.headerReceived = true;
+			pending.onHead(parsedHead.data.statusCode, parsedHead.data.headers, parsedHead.data.hasBody);
+			return;
+		}
+
+		if (frame.frameType === FrameType.RES_CHUNK) {
+			if (!pending.headerReceived) {
+				this.registry.failPendingStream(frame.streamId, new Error("Received RES_CHUNK before RES_HEAD"));
+				return;
+			}
+			if (frame.payload.byteLength > 0 && !pending.bodyStream.destroyed) {
+				const canContinue = pending.bodyStream.write(frame.payload);
+				if (!canContinue) {
+					conn.ws.pause();
+					pending.bodyStream.once("drain", () => {
+						if (conn.ws.readyState === conn.ws.OPEN) {
+							conn.ws.resume();
+						}
+					});
+				}
+			}
+			return;
+		}
+
+		if (frame.frameType === FrameType.RES_END) {
+			let endObj: unknown;
+			try {
+				endObj = JSON.parse(frame.payload.toString("utf8"));
+			} catch (err) {
+				this.registry.failPendingStream(frame.streamId, err instanceof Error ? err : new Error(String(err)));
+				return;
+			}
+			const parsedEnd = streamEndMetadataSchema.safeParse(endObj);
+			if (!parsedEnd.success) {
+				this.registry.failPendingStream(frame.streamId, new Error("Invalid RES_END schema"));
+				return;
+			}
+			this.registry.completePendingStream(frame.streamId);
+			return;
+		}
+
+		if (frame.frameType === FrameType.STREAM_ABORT) {
+			let abortObj: unknown;
+			try {
+				abortObj = JSON.parse(frame.payload.toString("utf8"));
+			} catch {
+				this.registry.failPendingStream(frame.streamId, new Error("Stream aborted by edge clinic"));
+				return;
+			}
+			const parsedAbort = streamAbortMetadataSchema.safeParse(abortObj);
+			const msg = parsedAbort.success ? parsedAbort.data.message : "Stream aborted by edge clinic";
+			this.registry.failPendingStream(frame.streamId, new Error(msg));
+		}
+	}
+
+	private async handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+		const rawUrl = req.url || "/";
+		if (req.method === "GET" && rawUrl === "/health") {
+			sendJson(res, 200, {
+				ok: true,
+				service: "dente-cloud-relay",
+				activeClinics: this.registry.clinics.size,
+				pendingStreams: this.registry.pendingStreams.size,
+				chunkSizeBytes: RELAY_CHUNK_SIZE_BYTES,
+			});
+			return;
+		}
+
+		const forwardTarget = parseForwardTarget(rawUrl);
+		if (!forwardTarget) {
+			sendJson(res, 404, { error: "NotFound", message: "Unknown cloud relay path" });
+			return;
+		}
+
+		if (!isRouteAllowedForRelay(forwardTarget.targetUrl)) {
+			sendJson(res, 403, {
+				error: "ForbiddenTunnelRoute",
+				message: "Route is not permitted via cloud relay.",
+			});
+			return;
+		}
+
+		const clinicConn = this.registry.clinics.get(forwardTarget.clinicId);
+		if (!clinicConn || clinicConn.ws.readyState !== clinicConn.ws.OPEN) {
+			sendJson(res, 503, {
+				error: "ClinicOffline",
+				message: `Clinic ${forwardTarget.clinicId} edge tunnel is offline.`,
+			});
+			return;
+		}
+
+		const streamId = randomUUID();
+		const timeoutMs = this.config.requestTimeoutMs ?? 60_000;
+		const method = (req.method || "GET").toUpperCase();
+		const sanitizedHeaders = sanitizeRelayHeaders(req.headers);
+
+		let headResolved = false;
+		let pendingEntry: ReturnType<RelayRegistry["createPendingStream"]> | null = null;
+		const headPromise = new Promise<{
+			readonly statusCode: number;
+			readonly headers: Record<string, string>;
+			readonly hasBody: boolean;
+		}>((resolve, reject) => {
+			const pending = this.registry.createPendingStream({
+				streamId,
+				clinicId: forwardTarget.clinicId,
+				timeoutMs,
+				onHead: (statusCode, headers, hasBody) => {
+					if (headResolved) return;
+					headResolved = true;
+					resolve({ statusCode, headers, hasBody });
+				},
+				onError: (err) => {
+					if (!headResolved) {
+						headResolved = true;
+						reject(err);
+					}
+				},
+			});
+			pendingEntry = pending;
+
+			res.on("close", () => {
+				if (!pending.completed && !res.writableFinished) {
+					this.registry.failPendingStream(streamId, new Error("Downstream HTTP client closed connection"));
+				}
+			});
+		});
+
+		const hasRequestBody = method !== "GET" && method !== "HEAD";
+		const activePending = pendingEntry ?? this.registry.pendingStreams.get(streamId) ?? null;
+		const signal = activePending?.controller.signal;
+
+		const sendRequestPromise = streamPayloadsAsBinaryFrames({
+			ws: clinicConn.ws,
+			streamId,
+			headFrameType: FrameType.REQ_HEAD,
+			chunkFrameType: FrameType.REQ_CHUNK,
+			endFrameType: FrameType.REQ_END,
+			headPayload: {
+				id: streamId,
+				clinicId: forwardTarget.clinicId,
+				method,
+				url: forwardTarget.targetUrl,
+				headers: sanitizedHeaders,
+				hasBody: hasRequestBody,
+				ts: Date.now(),
+			},
+			bodyChunks: hasRequestBody ? req : null,
+			privateKey: this.relayPrivateKey,
+			signal,
+		}).catch((sendErr) => {
+			const err = sendErr instanceof Error ? sendErr : new Error(String(sendErr));
+			this.registry.failPendingStream(streamId, err);
+			const abortFrame = encodeBinaryFrame({
+				frameType: FrameType.STREAM_ABORT,
+				streamId,
+				seq: 0,
+				payload: Buffer.from(JSON.stringify({ code: "RELAY_SEND_ERROR", message: err.message }), "utf8"),
+				privateKey: this.relayPrivateKey,
+			});
+			if (clinicConn.ws.readyState === clinicConn.ws.OPEN) {
+				clinicConn.ws.send(abortFrame);
+			}
+		});
+
+		try {
+			const [head] = await Promise.all([headPromise, sendRequestPromise]);
+			const responseHeaders = sanitizeRelayHeaders(head.headers);
+			res.writeHead(head.statusCode, responseHeaders);
+
+			if (!head.hasBody) {
+				res.end();
+				this.registry.completePendingStream(streamId);
+				return;
+			}
+			if (activePending) {
+				await pipeline(activePending.bodyStream, res);
+			} else if (!res.writableEnded) {
+				res.end();
+			}
+		} catch (err) {
+			this.logger.warn(
+				{ streamId, clinicId: forwardTarget.clinicId, err: serializeRelayError(err) },
+				"Cloud relay request failed",
+			);
+			const msg = err instanceof Error ? err.message : String(err);
+			const status = msg.includes("SecurityError") ? 401 : 502;
+			if (!res.headersSent) {
+				sendJson(res, status, { error: "RelayStreamFailed", message: msg });
+			} else if (!res.destroyed) {
+				res.destroy();
+			}
+		}
+	}
+}
+
+export function createCloudRelayServer(config: CloudRelayServerConfig = {}): CloudRelayServer {
+	return new CloudRelayServer(config);
+}
+
+/**
+ * Helper to stream a large Buffer or Readable through SHA-256 verification without loading into Base64.
+ */
+export async function computeStreamSha256(chunks: AsyncIterable<Uint8Array>): Promise<{
+	readonly totalBytes: number;
+	readonly sha256: string;
+}> {
+	const hash = createHash("sha256");
+	let totalBytes = 0;
+	for await (const chunk of chunks) {
+		hash.update(chunk);
+		totalBytes += chunk.byteLength;
+	}
+	return { totalBytes, sha256: hash.digest("hex") };
+}
+
+export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
+	const clinicKeysRaw = process.env.CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON;
+	let clinicPublicKeys: Record<string, string> | undefined;
+	if (clinicKeysRaw && clinicKeysRaw.trim().length > 0) {
+		const parsed: unknown = JSON.parse(clinicKeysRaw);
+		const validated = z.record(z.string()).safeParse(parsed);
+		if (validated.success) {
+			clinicPublicKeys = validated.data;
+		}
+	}
+	return {
+		host: process.env.CLOUD_RELAY_HOST || "127.0.0.1",
+		port: Number(process.env.CLOUD_RELAY_PORT || 4050),
+		authToken: process.env.CLOUD_RELAY_TOKEN || process.env.EDGE_AUTH_TOKEN || undefined,
+		relayPrivateKeyPem: process.env.CLOUD_RELAY_PRIVATE_KEY_PEM || undefined,
+		relayPublicKeyPem: process.env.CLOUD_RELAY_PUBLIC_KEY_PEM || undefined,
+		clinicPublicKeys,
+		requireEd25519Signatures: process.env.CLOUD_RELAY_REQUIRE_ED25519 === "true",
+		requestTimeoutMs: Number(process.env.CLOUD_RELAY_TIMEOUT_MS || 60_000),
+	};
+}

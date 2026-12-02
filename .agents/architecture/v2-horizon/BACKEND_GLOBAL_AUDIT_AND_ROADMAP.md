@@ -922,23 +922,23 @@ flowchart TD
 
 ---
 
-#### Волна B8 — Коммерческая экосистема: ДМС-реестры, Hybrid Cloud Edge Relay, SaaS Licensing и OpenAPI 3.1 SDK [Tier 3 / P2]
-- **Связанные дефекты:** `FIN-4` (ДМС реестры и акты сверки), `CloudRelay` Base64 OOM + нет серверной части, `SaaS Control Plane / Licensing`, `API Surface 1221 -> OpenAPI 3.1`, `CommerceML XML regex -> SAX`.
+#### Волна B8 — Коммерческая экосистема: ДМС-реестры, Hybrid Cloud Edge Relay, SaaS Licensing и OpenAPI 3.1 SDK [Tier 3 / P2 — Подволна CloudRelay/SAX/OpenAPI ✅ DONE `03.12.2026`]
+- **Связанные дефекты:** `FIN-4` (ДМС реестры и акты сверки — *остаётся*), `CloudRelay` Base64 OOM + нет серверной части (`✅ DONE`), `SaaS Control Plane / Licensing` (*остаётся*), `API Surface -> OpenAPI 3.1` (`✅ генерируется SDK`), `CommerceML XML regex -> SAX` (`✅ DONE`).
 - **Граница владения файлами:**
-  - Новый пакет/приложение `apps/cloud-relay/` + пересборка `apps/api/src/services/cloudRelayClient.ts`
-  - `apps/api/src/db/schema/licensing.ts`, `apps/api/src/services/licensing/*`, `apps/api/src/routes/insuranceRoutes/dmsRegistries/*`
-  - `apps/api/src/routes/commerceMl.ts` (перевод на SAX-парсер)
-  - `scripts/generate-openapi.mjs` + `packages/shared/src/apiClient/*`.
+  - ✅ `apps/cloud-relay/` + `apps/api/src/services/cloudRelayClient.ts` (`DCR1` `64 KiB` streaming + Ed25519)
+  - ⏳ `apps/api/src/db/schema/licensing.ts`, `apps/api/src/services/licensing/*`, `apps/api/src/routes/insuranceRoutes/dmsRegistries/*` *(ждут финала `DDL 0314` / `B7`)*
+  - ✅ `apps/api/src/routes/commerceMl.ts` (переведён на потоковый `sax`)
+  - ✅ `scripts/generate-openapi.mjs` (`openapi.generated.json`) + `packages/shared/src/apiClient/*` (`@dental/shared/api-client`).
 - **Точный порядок шагов:**
-  1. Спроектировать и реализовать `DmsClaimsRegistry` (`dms_billing_registries` + `dms_registry_items` + дефектура МЭЭ + привязка выписок).
-  2. Создать легковесный stateless `apps/cloud-relay` (РФ-контур) и переписать `cloudRelayClient.ts` на потоковый чанковый протокол (64 KiB чанки, 0 Base64 в RAM, mTLS/Ed25519, проброс портала пациента, вебхуков TG/СБП/ProDoctorov и мобильного кабинета врача).
-  3. Реализовать `LicensingService` (`organization_subscriptions` + офлайн Ed25519 сертификат с 14-дневным Grace Period без блокировки существующих карт и кассы).
-  4. Провести санацию API: перевести дубли `/api/v1/X <-> /api/X` и 4-кратные маунты в `Deprecation` -> удаление, подтвердить и зачистить мёртвые эндпоинты из ~560 невызываемых, включить автогенерацию OpenAPI 3.1 из Zod-схем `routeFactories` + единый типизированный SDK-клиент.
-  5. Заменить самописный регэксп-парсер XML в `routes/commerceMl.ts:154-170` на потоковый SAX-парсер (`saxes`/`sax`).
+  1. ⏳ Спроектировать и реализовать `DmsClaimsRegistry` (`dms_billing_registries` + `dms_registry_items` + дефектура МЭЭ + привязка выписок).
+  2. ✅ Создать легковесный stateless `apps/cloud-relay` (РФ-контур) и переписать `cloudRelayClient.ts` на потоковый чанковый протокол (`DCR1` `64 KiB` чанки, 0 Base64 в RAM, Ed25519, backpressure, `BoundedTtlMap`, `AbortSignal.timeout`).
+  3. ⏳ Реализовать `LicensingService` (`organization_subscriptions` + офлайн Ed25519 сертификат с 14-дневным Grace Period без блокировки существующих карт и кассы).
+  4. 🟡 **Частично DONE (`✅ OpenAPI 3.1 + SDK`):** включена автогенерация OpenAPI 3.1 из Zod/TS AST (`npm run openapi:generate`: `1504` операций, `1272` путей, `0` предупреждений) + `@dental/shared/api-client`; выявлены **`214`** дублей `/api/v1/X <-> /api/X` (`deprecated: true`) — ⏳ физическое удаление дублей/мёртвых эндпоинтов после цикла Deprecation.
+  5. ✅ Заменить самописный регэксп-парсер XML в `routes/commerceMl.ts:154-170` на потоковый SAX-парсер (`sax` strict mode, XXE guard).
 - **Машинные DoD-гейты волны B8:**
-  - Тест потоковой передачи 50 МБ PDF/DICOM через `cloud-relay`: пик V8 heap < +15 МБ.
-  - Тест оффлайн-лицензии: при истёкшем сертификате и отсутствии интернета врач свободно открывает медкарты, сохраняет приём и пробивает чек в кассе в течение Grace Period.
-  - `npm run openapi:generate` выдаёт валидный OpenAPI 3.1 без предупреждений; 0 дублей `/api/v1/X <-> /api/X`.
+  - ✅ Тест потоковой передачи `50 MiB` через `apps/cloud-relay` + `cloudRelayClient`: пик V8 `heapUsed` **`+1.03 MiB`** (`< +15 МБ`), `16/16 + 5/5 + 35/35 PASS`.
+  - ⏳ Тест оффлайн-лицензии: при истёкшем сертификате и отсутствии интернета врач свободно открывает медкарты, сохраняет приём и пробивает чек в кассе в течение Grace Period.
+  - 🟡 `npm run openapi:generate -- --check` выдаёт валидный OpenAPI 3.1 (`0` предупреждений, ✅); ⏳ физически удалить помеченные `214` `/api/v1/X <-> /api/X` дублей.
 
 ---
 
