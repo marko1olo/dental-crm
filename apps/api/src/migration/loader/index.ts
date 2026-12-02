@@ -3,7 +3,7 @@
  * Layer 5: Master Aggregator & Dispatcher.
  */
 
-import type { MigrationEntityKind } from "@dental/shared";
+import type { MigrationEntityKind, MigrationSyncMode } from "@dental/shared";
 import { loadAppointments, loadVisits } from "./entityLoaderAppointments.js";
 import { loadPatients } from "./entityLoaderPatients.js";
 import { loadPayments } from "./entityLoaderPayments.js";
@@ -29,6 +29,7 @@ export function loaderFor(
 			sourceName: string;
 			rows: StagedRow[];
 			dryRun: boolean;
+			syncMode?: MigrationSyncMode | undefined;
 	  }) => Promise<LoadOutcome>)
 	| null {
 	switch (entityKind) {

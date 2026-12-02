@@ -296,6 +296,7 @@ export * from "./payroll/index.js";
 
 // --- Utilities & Migration Re-exports ---
 export * from "./migration.js";
+export * from "./migration/bundleContracts.js";
 export * from "./utils/dates.js";
 export * from "./utils/strings.js";
 

@@ -1,11 +1,23 @@
 import type {
+	AnonymizedTableProfile,
+	FkGraphSnapshot,
+	MigrationBundleClarificationAnswers,
+	MigrationBundleEntityKind,
+	MigrationBundleLlmTelemetry,
+	MigrationBundleSourceKind,
+	MigrationBundleSpec,
+	MigrationBundleStatus,
+	MigrationConfidenceRoute,
+	MigrationConnectorKind,
 	MigrationEntityBreakdown,
 	MigrationFieldLineage,
 	MigrationMappingSnapshot,
 	MigrationReconciliationCheck,
+	MigrationSyncMode,
 } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import {
+	type AnyPgColumn,
 	bigint,
 	boolean,
 	index,
@@ -195,6 +207,67 @@ export const biAnalyticsSnapshots = pgTable(
 	}),
 );
 
+export const migrationBundles = pgTable(
+	"migration_bundles",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id),
+		title: text("title").notNull(),
+		detectedVendorCode: text("detected_vendor_code"),
+		connectorKind: text("connector_kind")
+			.$type<MigrationConnectorKind>()
+			.notNull(),
+		syncMode: text("sync_mode")
+			.$type<MigrationSyncMode>()
+			.notNull()
+			.default("initial"),
+		parentBundleId: uuid("parent_bundle_id").references(
+			(): AnyPgColumn => migrationBundles.id,
+			{ onDelete: "set null" },
+		),
+		specJson: jsonb("spec_json").$type<MigrationBundleSpec | null>(),
+		fkGraphJson: jsonb("fk_graph_json").$type<FkGraphSnapshot | null>(),
+		confidenceRoute: text("confidence_route")
+			.$type<MigrationConfidenceRoute>()
+			.notNull()
+			.default("human_quiz"),
+		overallConfidence: real("overall_confidence").notNull().default(0),
+		clarificationAnswersJson: jsonb(
+			"clarification_answers_json",
+		).$type<MigrationBundleClarificationAnswers | null>(),
+		llmTelemetryJson: jsonb(
+			"llm_telemetry_json",
+		).$type<MigrationBundleLlmTelemetry | null>(),
+		status: text("status")
+			.$type<MigrationBundleStatus>()
+			.notNull()
+			.default("draft"),
+		startedByUserId: uuid("started_by_user_id").references(() => users.id, {
+			onDelete: "set null",
+		}),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => ({
+		idxMigrationBundlesOrgCreated: index(
+			"idx_migration_bundles_org_created",
+		).on(table.organizationId, table.createdAt),
+		idxMigrationBundlesOrgStatus: index("idx_migration_bundles_org_status").on(
+			table.organizationId,
+			table.status,
+		),
+		idxMigrationBundlesParent: index("idx_migration_bundles_parent").on(
+			table.parentBundleId,
+		),
+	}),
+);
+
 export const migrationRuns = pgTable(
 	"migration_runs",
 	{
@@ -202,6 +275,13 @@ export const migrationRuns = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
+		bundleId: uuid("bundle_id").references(() => migrationBundles.id, {
+			onDelete: "set null",
+		}),
+		syncMode: text("sync_mode")
+			.$type<MigrationSyncMode>()
+			.notNull()
+			.default("initial"),
 		sourceName: text("source_name").notNull(),
 		sourceKind: migrationSourceKind("source_kind").notNull(),
 		/** sha256 исходных байт — узнаёт повторно загружаемый файл, но не запрещает его. */
@@ -247,6 +327,15 @@ export const migrationRuns = pgTable(
 		progressDone: integer("progress_done").notNull().default(0),
 		/** Сколько раз прогон подбирался после падения владельца. */
 		resumeCount: integer("resume_count").notNull().default(0),
+		sourceMoneyTotalKopecks: bigint("source_money_total_kopecks", {
+			mode: "bigint",
+		}),
+		sourceAdvancesKopecks: bigint("source_advances_kopecks", {
+			mode: "bigint",
+		}),
+		sourceDebtsKopecks: bigint("source_debts_kopecks", {
+			mode: "bigint",
+		}),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -262,6 +351,9 @@ export const migrationRuns = pgTable(
 			),
 			startedByUserIdIdx: index("migration_runs_startedByUserId_idx").on(
 				table.startedByUserId,
+			),
+			idxMigrationRunsBundleId: index("idx_migration_runs_bundle_id").on(
+				table.bundleId,
 			),
 		};
 	},
@@ -393,6 +485,12 @@ export const migrationEntityLinks = pgTable(
 			() => migrationRuns.id,
 			{ onDelete: "set null" },
 		),
+		lastSyncedHash: text("last_synced_hash"),
+		lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+		lastUpdatedByRunId: uuid("last_updated_by_run_id").references(
+			() => migrationRuns.id,
+			{ onDelete: "set null" },
+		),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -417,6 +515,9 @@ export const migrationEntityLinks = pgTable(
 			idxEntityLinksRun: index("migration_entity_links_run_idx").on(
 				table.createdByRunId,
 			),
+			idxEntityLinksLastUpdatedRun: index(
+				"idx_migration_entity_links_last_updated_run",
+			).on(table.lastUpdatedByRunId),
 		};
 	},
 );
@@ -510,6 +611,97 @@ export const systemBackgroundJobs = pgTable(
 		),
 	}),
 );
+
+export const migrationBundleSources = pgTable(
+	"migration_bundle_sources",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id),
+		bundleId: uuid("bundle_id")
+			.notNull()
+			.references(() => migrationBundles.id, { onDelete: "cascade" }),
+		runId: uuid("run_id").references(() => migrationRuns.id, {
+			onDelete: "set null",
+		}),
+		sourceKey: text("source_key").notNull(),
+		sourceKind: text("source_kind")
+			.$type<MigrationBundleSourceKind>()
+			.notNull(),
+		detectedEntityKind: text("detected_entity_kind")
+			.$type<MigrationBundleEntityKind>()
+			.notNull()
+			.default("unknown"),
+		loadOrder: integer("load_order").notNull().default(100),
+		estimatedRows: integer("estimated_rows").notNull().default(0),
+		profileJson: jsonb("profile_json").$type<AnonymizedTableProfile | null>(),
+		uploadPath: text("upload_path"),
+		sha256: text("sha256"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => ({
+		uqBundleKey: unique("uq_migration_bundle_sources_bundle_key").on(
+			table.bundleId,
+			table.sourceKey,
+		),
+		idxOrg: index("idx_migration_bundle_sources_org").on(table.organizationId),
+		idxBundleOrder: index("idx_migration_bundle_sources_bundle_order").on(
+			table.bundleId,
+			table.loadOrder,
+		),
+		idxRun: index("idx_migration_bundle_sources_run").on(table.runId),
+	}),
+);
+
+export const migrationDeltaWatermarks = pgTable(
+	"migration_delta_watermarks",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id),
+		sourceSystem: text("source_system").notNull(),
+		sourceTable: text("source_table").notNull(),
+		entityKind: text("entity_kind").notNull(),
+		lastBundleId: uuid("last_bundle_id").references(() => migrationBundles.id, {
+			onDelete: "set null",
+		}),
+		highWatermarkTs: timestamp("high_watermark_ts", { withTimezone: true }),
+		highWatermarkId: text("high_watermark_id"),
+		syncedRowCount: integer("synced_row_count").notNull().default(0),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => ({
+		uqOrgSrcTbl: unique("uq_migration_delta_watermarks_org_src_tbl").on(
+			table.organizationId,
+			table.sourceSystem,
+			table.sourceTable,
+		),
+		idxOrgSys: index("idx_migration_delta_watermarks_org_sys").on(
+			table.organizationId,
+			table.sourceSystem,
+		),
+		idxBundle: index("idx_migration_delta_watermarks_bundle").on(
+			table.lastBundleId,
+		),
+	}),
+);
+
+export type MigrationBundleRow = typeof migrationBundles.$inferSelect;
+export type NewMigrationBundleRow = typeof migrationBundles.$inferInsert;
+export type MigrationBundleSourceRow =
+	typeof migrationBundleSources.$inferSelect;
+export type NewMigrationBundleSourceRow =
+	typeof migrationBundleSources.$inferInsert;
+export type MigrationDeltaWatermarkRow =
+	typeof migrationDeltaWatermarks.$inferSelect;
+export type NewMigrationDeltaWatermarkRow =
+	typeof migrationDeltaWatermarks.$inferInsert;
 
 export type SystemBackgroundJob = typeof systemBackgroundJobs.$inferSelect;
 export type NewSystemBackgroundJob = typeof systemBackgroundJobs.$inferInsert;

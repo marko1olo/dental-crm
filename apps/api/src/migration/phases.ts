@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import {
 	type MigrationAnalyzeResponse,
 	type MigrationColumnMapping,
@@ -76,6 +77,7 @@ export interface PhaseContext {
 	organizationId: string;
 	allowLlm: boolean;
 	sourceSystem: string;
+	preferredTable?: string | undefined;
 	requestedEntityKind?: MigrationEntityKind | undefined;
 	requestedVendorProfile?: string | undefined;
 	mappingOverrides: Array<{
@@ -140,11 +142,19 @@ export async function mapRunPhase(
 		phase: "Определение колонок",
 	});
 
+	const byteSize =
+		run.sourceBytes && run.sourceBytes > 0
+			? run.sourceBytes
+			: (await stat(run.uploadPath)).size;
+
 	const shape = await detectSourceShape({
 		filePath: run.uploadPath,
 		fileName: run.uploadFileName ?? run.sourceName,
-		byteSize: run.sourceBytes ?? 0,
+		byteSize,
 		forcedKind: undefined,
+		...(context.preferredTable
+			? { preferredTable: context.preferredTable }
+			: {}),
 	});
 
 	if (shape.columns.length === 0) {
@@ -484,6 +494,7 @@ export async function stageRunPhase(
 		quarantinedRows: counts.quarantined,
 		progressTotal: counts.total,
 		progressDone: counts.total - counts.ready,
+		sourceMoneyTotalKopecks: moneySummary.totalKopecks,
 	});
 
 	return {
@@ -532,6 +543,8 @@ export async function executeRunPhase(
 		entitiesWithoutLoader: [],
 	};
 
+	const runRecord = await findRun(context.runId, context.organizationId);
+	const syncMode = runRecord?.syncMode ?? "initial";
 	const kinds = await readyEntityKinds(context.runId, context.organizationId);
 	const totalBefore = await countStagingByStatus(
 		context.runId,
@@ -581,6 +594,7 @@ export async function executeRunPhase(
 				sourceName: context.sourceName,
 				rows,
 				dryRun: context.dryRun,
+				syncMode,
 			});
 
 			result.created += outcome.created;

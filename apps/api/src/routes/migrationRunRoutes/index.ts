@@ -25,12 +25,14 @@ export async function registerMigrationRunRoutes(
 	 *
 	 * Парсер отдаёт сам поток, не читая его: обработчик льёт его прямо на диск.
 	 */
-	app.addContentTypeParser(
-		"application/octet-stream",
-		(_request, payload, done) => {
-			done(null, payload);
-		},
-	);
+	if (!app.hasContentTypeParser("application/octet-stream")) {
+		app.addContentTypeParser(
+			"application/octet-stream",
+			(_request, payload, done) => {
+				done(null, payload);
+			},
+		);
+	}
 
 	registerMigrationValidationRoutes(app);
 	registerMigrationRunCoreRoutes(app);

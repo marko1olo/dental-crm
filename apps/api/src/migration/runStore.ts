@@ -4,6 +4,7 @@ import type {
 	MigrationFieldLineage,
 	MigrationMappingSnapshot,
 	MigrationRunStatus,
+	MigrationSyncMode,
 } from "@dental/shared";
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { transactionStorage } from "../db/client.js";
@@ -121,6 +122,11 @@ export interface CreateRunInput {
 	uploadFileName: string;
 	detectedEncoding: string;
 	encodingConfidence: number;
+	bundleId?: string | null | undefined;
+	syncMode?: MigrationSyncMode | undefined;
+	sourceMoneyTotalKopecks?: bigint | null | undefined;
+	sourceAdvancesKopecks?: bigint | null | undefined;
+	sourceDebtsKopecks?: bigint | null | undefined;
 }
 
 /** Создаёт прогон в состоянии draft: файл залит, ничего ещё не разобрано. */
@@ -135,6 +141,8 @@ export async function createRun(
 			.insert(migrationRuns)
 			.values({
 				organizationId: input.organizationId,
+				bundleId: input.bundleId ?? null,
+				syncMode: input.syncMode ?? "initial",
 				sourceName: input.sourceName,
 				sourceKind: input.sourceKind,
 				sourceFingerprint: input.sourceFingerprint,
@@ -143,6 +151,9 @@ export async function createRun(
 				uploadFileName: input.uploadFileName,
 				detectedEncoding: input.detectedEncoding,
 				encodingConfidence: input.encodingConfidence,
+				sourceMoneyTotalKopecks: input.sourceMoneyTotalKopecks ?? null,
+				sourceAdvancesKopecks: input.sourceAdvancesKopecks ?? null,
+				sourceDebtsKopecks: input.sourceDebtsKopecks ?? null,
 				status: "draft",
 				phase: "Файл принят, ожидает сопоставления",
 				dryRun: true,
@@ -155,6 +166,8 @@ export async function createRun(
 }
 
 export interface UpdateRunPatch {
+	bundleId?: string | null | undefined;
+	syncMode?: MigrationSyncMode | undefined;
 	status?: MigrationRunStatus;
 	phase?: string;
 	mappingJson?: MigrationMappingSnapshot | null;
@@ -184,6 +197,9 @@ export interface UpdateRunPatch {
 	errorMessage?: string | null;
 	resumeCount?: number;
 	uploadPath?: string | null;
+	sourceMoneyTotalKopecks?: bigint | null | undefined;
+	sourceAdvancesKopecks?: bigint | null | undefined;
+	sourceDebtsKopecks?: bigint | null | undefined;
 }
 
 /**

@@ -84,7 +84,7 @@ export async function loadAppointments(input: {
 						row,
 						outcome,
 						"запись расписания",
-						async (_sp) => {
+						async (sp) => {
 							const values = row.transformed.values;
 							const patientRef = values.patientRef as string | undefined;
 							const patientId = patientRef
@@ -103,7 +103,7 @@ export async function loadAppointments(input: {
 										"Перенесите сначала таблицу пациентов, затем повторите загрузку расписания.",
 								});
 								if (!input.dryRun) {
-									await tx
+									await sp
 										.update(migrationStagingRecords)
 										.set({ status: "quarantined", updatedAt: new Date() })
 										.where(eq(migrationStagingRecords.id, row.stagingId));
@@ -159,7 +159,7 @@ export async function loadAppointments(input: {
 							if (existingId) {
 								outcome.duplicates += 1;
 								if (!input.dryRun) {
-									await tx
+									await sp
 										.update(migrationStagingRecords)
 										.set({
 											status: "duplicate",
@@ -176,7 +176,7 @@ export async function loadAppointments(input: {
 								return;
 							}
 
-							const [created] = await tx
+							const [created] = await sp
 								.insert(appointments)
 								.values({
 									organizationId: input.organizationId,
@@ -197,7 +197,7 @@ export async function loadAppointments(input: {
 							}
 
 							if (linkKey) {
-								await tx
+								await sp
 									.insert(migrationEntityLinks)
 									.values({
 										organizationId: input.organizationId,
@@ -207,12 +207,15 @@ export async function loadAppointments(input: {
 										naturalKey: row.naturalKey,
 										targetEntityId: created.id,
 										createdByRunId: input.runId,
+										lastSyncedHash: row.rawHash,
+										lastSyncedAt: new Date(),
+										lastUpdatedByRunId: input.runId,
 									})
 									.onConflictDoNothing();
 								appointmentLinks.set(linkKey, created.id);
 							}
 
-							await tx
+							await sp
 								.update(migrationStagingRecords)
 								.set({
 									status: "loaded",
@@ -300,7 +303,7 @@ export async function loadVisits(input: {
 			await withTenantCtx(input.organizationId, async (tx) => {
 				for (const row of batch) {
 					// Каждая строка в своей точке сохранения: отказ по одной не уносит партию.
-					await loadRowInSavepoint(tx, row, outcome, "приём", async (_sp) => {
+					await loadRowInSavepoint(tx, row, outcome, "приём", async (sp) => {
 						const values = row.transformed.values;
 						const patientRef = values.patientRef as string | undefined;
 						const patientId = patientRef
@@ -319,7 +322,7 @@ export async function loadVisits(input: {
 									"Перенесите таблицу пациентов, затем повторите загрузку приёмов.",
 							});
 							if (!input.dryRun) {
-								await tx
+								await sp
 									.update(migrationStagingRecords)
 									.set({ status: "quarantined", updatedAt: new Date() })
 									.where(eq(migrationStagingRecords.id, row.stagingId));
@@ -333,7 +336,7 @@ export async function loadVisits(input: {
 						if (existingId) {
 							outcome.duplicates += 1;
 							if (!input.dryRun) {
-								await tx
+								await sp
 									.update(migrationStagingRecords)
 									.set({
 										status: "duplicate",
@@ -356,7 +359,7 @@ export async function loadVisits(input: {
 						 * дописывает. Черновик в списке «незакрытые приёмы» через год после
 						 * переноса — ложная задача для врача.
 						 */
-						const [created] = await tx
+						const [created] = await sp
 							.insert(visits)
 							.values({
 								organizationId: input.organizationId,
@@ -424,7 +427,7 @@ export async function loadVisits(input: {
 						}
 
 						if (linkKey) {
-							await tx
+							await sp
 								.insert(migrationEntityLinks)
 								.values({
 									organizationId: input.organizationId,
@@ -434,12 +437,15 @@ export async function loadVisits(input: {
 									naturalKey: row.naturalKey,
 									targetEntityId: created.id,
 									createdByRunId: input.runId,
+									lastSyncedHash: row.rawHash,
+									lastSyncedAt: new Date(),
+									lastUpdatedByRunId: input.runId,
 								})
 								.onConflictDoNothing();
 							visitLinks.set(linkKey, created.id);
 						}
 
-						await tx
+						await sp
 							.update(migrationStagingRecords)
 							.set({
 								status: "loaded",

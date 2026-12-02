@@ -93,7 +93,7 @@ export async function loadPayments(input: {
 									"Перенесите таблицу пациентов, затем повторите загрузку платежей.",
 							});
 							if (!input.dryRun) {
-								await tx
+								await sp
 									.update(migrationStagingRecords)
 									.set({ status: "quarantined", updatedAt: new Date() })
 									.where(eq(migrationStagingRecords.id, row.stagingId));
@@ -112,7 +112,7 @@ export async function loadPayments(input: {
 						if (existingId) {
 							outcome.duplicates += 1;
 							if (!input.dryRun) {
-								await tx
+								await sp
 									.update(migrationStagingRecords)
 									.set({
 										status: "duplicate",
@@ -170,7 +170,7 @@ export async function loadPayments(input: {
 						}
 
 						const amountKopecks = rublesToKopecks(amountRub);
-						const [created] = await tx
+						const [created] = await sp
 							.insert(payments)
 							.values({
 								organizationId: input.organizationId,
@@ -196,7 +196,7 @@ export async function loadPayments(input: {
 						}
 
 						if (linkKey) {
-							await tx
+							await sp
 								.insert(migrationEntityLinks)
 								.values({
 									organizationId: input.organizationId,
@@ -206,12 +206,15 @@ export async function loadPayments(input: {
 									naturalKey: row.naturalKey,
 									targetEntityId: created.id,
 									createdByRunId: input.runId,
+									lastSyncedHash: row.rawHash,
+									lastSyncedAt: new Date(),
+									lastUpdatedByRunId: input.runId,
 								})
 								.onConflictDoNothing();
 							paymentLinks.set(linkKey, created.id);
 						}
 
-						await tx
+						await sp
 							.update(migrationStagingRecords)
 							.set({
 								status: "loaded",

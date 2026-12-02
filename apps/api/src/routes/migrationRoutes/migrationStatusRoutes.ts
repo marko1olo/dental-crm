@@ -7,9 +7,8 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireClinicalReadContext } from "../../accessGuard.js";
+import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	migrationReconciliations,
 	migrationRuns,
@@ -18,20 +17,35 @@ import { listQuarantine, listRuns } from "../../migration/engine.js";
 import { reconciliationReportCsv } from "../../migration/reconcile.js";
 import { failIfInvalidRunId } from "../migrationRunRoutes/types.js";
 
+const MIGRATION_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const runIdParamsSchema = z.object({ runId: z.string() }).strict();
+
+const quarantineQuerySchema = z
+	.object({
+		limit: z.coerce.number().int().min(1).max(500).optional(),
+		offset: z.coerce.number().int().min(0).optional(),
+	})
+	.strict();
+
 export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 	/** Список прогонов организации. */
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/migration/runs",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"migration runs list",
-			);
-			if (!context) return reply;
-			return { runs: await listRuns(context.organizationId) };
+		permission: "settings.read",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
+			}
+			return { runs: await listRuns(organizationId) };
 		},
 	});
 
@@ -39,50 +53,48 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/migration/runs/:runId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const params = request.params as { runId: string };
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"migration run detail",
-			);
-			if (!context) return reply;
+		permission: "settings.read",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		paramsSchema: runIdParamsSchema,
+		handler: async ({ organizationId, params, runReadTx, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
+			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
-			const { run, reconciliation } = await withTenantReadCtx(
-				context.organizationId,
-				async (tx) => {
-					const [runRow] = await tx
-						.select()
-						.from(migrationRuns)
-						.where(
-							and(
-								eq(migrationRuns.id, params.runId),
-								eq(migrationRuns.organizationId, context.organizationId),
-							),
-						);
+			const { run, reconciliation } = await runReadTx(async (tx) => {
+				const [runRow] = await tx
+					.select()
+					.from(migrationRuns)
+					.where(
+						and(
+							eq(migrationRuns.id, params.runId),
+							eq(migrationRuns.organizationId, organizationId),
+						),
+					);
 
-					if (!runRow) {
-						return { run: undefined, reconciliation: undefined };
-					}
+				if (!runRow) {
+					return { run: undefined, reconciliation: undefined };
+				}
 
-					const [recRow] = await tx
-						.select()
-						.from(migrationReconciliations)
-						.where(
-							and(
-								eq(migrationReconciliations.runId, runRow.id),
-								eq(migrationReconciliations.organizationId, context.organizationId),
-							),
-						)
-						.orderBy(desc(migrationReconciliations.generatedAt))
-						.limit(1);
+				const [recRow] = await tx
+					.select()
+					.from(migrationReconciliations)
+					.where(
+						and(
+							eq(migrationReconciliations.runId, runRow.id),
+							eq(migrationReconciliations.organizationId, organizationId),
+						),
+					)
+					.orderBy(desc(migrationReconciliations.generatedAt))
+					.limit(1);
 
-					return { run: runRow, reconciliation: recRow };
-				},
-			);
+				return { run: runRow, reconciliation: recRow };
+			});
 
 			if (!run) {
 				return reply.code(404).send({
@@ -94,6 +106,8 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 			return {
 				run: {
 					runId: run.id,
+					bundleId: run.bundleId,
+					syncMode: run.syncMode,
 					sourceName: run.sourceName,
 					sourceKind: run.sourceKind,
 					vendorProfile: run.vendorProfile,
@@ -108,6 +122,10 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 					duplicateRows: run.duplicateRows,
 					quarantinedRows: run.quarantinedRows,
 					skippedRows: run.skippedRows,
+					sourceMoneyTotalKopecks:
+						run.sourceMoneyTotalKopecks !== null
+							? run.sourceMoneyTotalKopecks.toString()
+							: null,
 					llmCalls: run.llmCalls,
 					llmRejectedSuggestions: run.llmRejectedSuggestions,
 					startedAt: run.startedAt?.toISOString() ?? null,
@@ -144,26 +162,24 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/migration/runs/:runId/quarantine",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const params = request.params as { runId: string };
-			const query = request.query as { limit?: string; offset?: string };
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"migration quarantine",
-			);
-			if (!context) return reply;
+		permission: "settings.read",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		paramsSchema: runIdParamsSchema,
+		querySchema: quarantineQuerySchema,
+		handler: async ({ organizationId, params, query, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
+			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
-			const limit = Math.min(
-				Math.max(Number(query.limit ?? "200") || 200, 1),
-				500,
-			);
-			const offset = Math.max(Number(query.offset ?? "0") || 0, 0);
+			const limit = query.limit ?? 200;
+			const offset = query.offset ?? 0;
 			const items = await listQuarantine(
-				context.organizationId,
+				organizationId,
 				params.runId,
 				limit,
 				offset,
@@ -179,49 +195,47 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/migration/runs/:runId/reconciliation.csv",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const params = request.params as { runId: string };
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"migration reconciliation report",
-			);
-			if (!context) return reply;
+		permission: "settings.read",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		paramsSchema: runIdParamsSchema,
+		handler: async ({ organizationId, params, runReadTx, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
+			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
-			const { run, reconciliation } = await withTenantReadCtx(
-				context.organizationId,
-				async (tx) => {
-					const [runRow] = await tx
-						.select({ id: migrationRuns.id })
-						.from(migrationRuns)
-						.where(
-							and(
-								eq(migrationRuns.id, params.runId),
-								eq(migrationRuns.organizationId, context.organizationId),
-							),
-						);
-					if (!runRow) {
-						return { run: undefined, reconciliation: undefined };
-					}
+			const { run, reconciliation } = await runReadTx(async (tx) => {
+				const [runRow] = await tx
+					.select({ id: migrationRuns.id })
+					.from(migrationRuns)
+					.where(
+						and(
+							eq(migrationRuns.id, params.runId),
+							eq(migrationRuns.organizationId, organizationId),
+						),
+					);
+				if (!runRow) {
+					return { run: undefined, reconciliation: undefined };
+				}
 
-					const [recRow] = await tx
-						.select()
-						.from(migrationReconciliations)
-						.where(
-							and(
-								eq(migrationReconciliations.runId, runRow.id),
-								eq(migrationReconciliations.organizationId, context.organizationId),
-							),
-						)
-						.orderBy(desc(migrationReconciliations.generatedAt))
-						.limit(1);
+				const [recRow] = await tx
+					.select()
+					.from(migrationReconciliations)
+					.where(
+						and(
+							eq(migrationReconciliations.runId, runRow.id),
+							eq(migrationReconciliations.organizationId, organizationId),
+						),
+					)
+					.orderBy(desc(migrationReconciliations.generatedAt))
+					.limit(1);
 
-					return { run: runRow, reconciliation: recRow };
-				},
-			);
+				return { run: runRow, reconciliation: recRow };
+			});
 
 			if (!run) {
 				return reply.code(404).send({
@@ -262,7 +276,7 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 				"Content-Disposition",
 				`attachment; filename="reconciliation-${run.id.slice(0, 8)}.csv"`,
 			);
-			return reply.send(`﻿${csv}`);
+			return reply.send(`\uFEFF${csv}`);
 		},
 	});
 }

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { requireClinicalMutationContext } from "../../accessGuard.js";
+import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { mapRunPhase, stageRunPhase } from "../../migration/phases.js";
 import {
@@ -17,6 +17,13 @@ import {
 	mapRequestSchema,
 } from "./types.js";
 
+const MIGRATION_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const runIdParamsSchema = z.object({ runId: z.string() }).strict();
+
 /**
  * Обработчики основных фаз прогона миграции:
  * сопоставление (map), стейджинг (stage), постановка на выполнение (execute).
@@ -26,15 +33,13 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/:runId/map",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const params = request.params as { runId: string };
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration map",
-			);
-			if (!context) return reply;
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		paramsSchema: runIdParamsSchema,
+		handler: async ({ organizationId, params, request, reply }) => {
+			if (!organizationId) {
+				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
+			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
@@ -51,7 +56,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 			try {
 				const result = await mapRunPhase({
 					runId: params.runId,
-					organizationId: context.organizationId,
+					organizationId,
 					allowLlm: parsed.data.allowLlm,
 					sourceSystem: "legacy",
 					...(parsed.data.entityKind === undefined
@@ -85,38 +90,29 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 
 	/**
 	 * Укладка в стейджинг отдельным вызовом.
-	 *
-	 * Обычно её делает воркер внутри выполнения, но отдельный маршрут нужен, чтобы
-	 * оператор мог увидеть карантин ДО записи в боевые таблицы: уложить, посмотреть,
-	 * что отсеялось, поправить карту и уложить заново.
 	 */
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/:runId/stage",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const params = request.params as { runId: string };
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration stage",
-			);
-			if (!context) return reply;
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		paramsSchema: runIdParamsSchema,
+		handler: async ({ organizationId, params, request, reply }) => {
+			if (!organizationId) {
+				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
+			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
 			try {
 				const result = await stageRunPhase({
 					runId: params.runId,
-					organizationId: context.organizationId,
+					organizationId,
 					allowLlm: false,
 					sourceSystem: "legacy",
 					mappingOverrides: [],
 				});
-				const counts = await countStagingByStatus(
-					params.runId,
-					context.organizationId,
-				);
+				const counts = await countStagingByStatus(params.runId, organizationId);
 				reply.code(200);
 				return {
 					runId: params.runId,
@@ -132,23 +128,17 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 
 	/**
 	 * Постановка выполнения в очередь.
-	 *
-	 * Отвечает 202 Accepted и идентификатором задачи: загрузка идёт в фоне, а
-	 * клиент опрашивает GET /api/migration/:runId. Возвращать 200 здесь было бы
-	 * неправдой — работа не выполнена, а только принята.
 	 */
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/:runId/execute",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const params = request.params as { runId: string };
-			const context = await requireClinicalMutationContext(
-				request,
-				reply,
-				"migration execute",
-			);
-			if (!context) return reply;
+		permission: "settings.write",
+		authOptions: MIGRATION_AUTH_OPTIONS,
+		paramsSchema: runIdParamsSchema,
+		handler: async ({ organizationId, params, request, reply }) => {
+			if (!organizationId) {
+				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
+			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
@@ -162,7 +152,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 				);
 			}
 
-			const run = await findRun(params.runId, context.organizationId);
+			const run = await findRun(params.runId, organizationId);
 			if (!run) {
 				return fail(
 					reply,
@@ -203,7 +193,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 
 			const queued = await enqueueRun(
 				params.runId,
-				context.organizationId,
+				organizationId,
 				parsed.data.dryRun,
 			);
 			if (!queued) {
@@ -216,10 +206,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 				);
 			}
 
-			const queuedRun = await findRun(
-				params.runId,
-				context.organizationId,
-			);
+			const queuedRun = await findRun(params.runId, organizationId);
 			reply.code(202);
 			return {
 				accepted: true,

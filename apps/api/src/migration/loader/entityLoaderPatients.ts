@@ -3,6 +3,7 @@
  * Layer 2: Patients Entity Loader.
  */
 
+import type { MigrationSyncMode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { withTenantCtx } from "../../db/rls.js";
 import {
@@ -11,11 +12,12 @@ import {
 	migrationStagingRecords,
 	patients,
 } from "../../db/schema.js";
+import { loadEntityLinkStates } from "../deltaWatermarkStore.js";
 import {
 	type IdentityCandidate,
 	IdentityIndex,
 } from "../recordResolution.js";
-import { loadEntityLinks, loadRowInSavepoint } from "./batchPipeline.js";
+import { loadRowInSavepoint } from "./batchPipeline.js";
 import { LOAD_BATCH_SIZE } from "./constants.js";
 import type { LoadOutcome, StagedRow } from "./types.js";
 
@@ -83,6 +85,7 @@ export async function loadPatients(input: {
 	sourceName: string;
 	rows: StagedRow[];
 	dryRun: boolean;
+	syncMode?: MigrationSyncMode | undefined;
 }): Promise<LoadOutcome> {
 	const outcome: LoadOutcome = {
 		created: 0,
@@ -92,10 +95,13 @@ export async function loadPatients(input: {
 		issuesByStagingId: new Map(),
 	};
 
-	const links = await loadEntityLinks(
+	const linkStates = await loadEntityLinkStates(
 		input.organizationId,
 		input.sourceSystem,
 		"patient",
+	);
+	const links = new Map(
+		[...linkStates.entries()].map(([k, v]) => [k, v.targetEntityId]),
 	);
 	const identityIndex = await buildPatientIdentityIndex(input.organizationId);
 
@@ -138,6 +144,24 @@ export async function loadPatients(input: {
 						// ---- Уровень 1 и 2: сущность уже переносилась.
 						const linkedId = linkKey ? links.get(linkKey) : undefined;
 						if (linkedId) {
+							const linkedState = linkKey ? linkStates.get(linkKey) : undefined;
+							if (
+								input.syncMode === "delta_cutover" &&
+								linkedState?.lastSyncedHash === row.rawHash
+							) {
+								outcome.duplicates += 1;
+								if (!input.dryRun) {
+									await sp
+										.update(migrationStagingRecords)
+										.set({
+											status: "duplicate",
+											targetEntityId: linkedId,
+											updatedAt: new Date(),
+										})
+										.where(eq(migrationStagingRecords.id, row.stagingId));
+								}
+								return;
+							}
 							if (input.dryRun) {
 								outcome.duplicates += 1;
 								return;
@@ -162,6 +186,22 @@ export async function loadPatients(input: {
 									and(
 										eq(patients.id, linkedId),
 										eq(patients.organizationId, input.organizationId),
+									),
+								);
+							await sp
+								.update(migrationEntityLinks)
+								.set({
+									lastSyncedHash: row.rawHash,
+									lastSyncedAt: new Date(),
+									lastUpdatedByRunId: input.runId,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(migrationEntityLinks.organizationId, input.organizationId),
+										eq(migrationEntityLinks.entityKind, "patient"),
+										eq(migrationEntityLinks.sourceSystem, input.sourceSystem),
+										eq(migrationEntityLinks.targetEntityId, linkedId),
 									),
 								);
 							await sp
@@ -194,6 +234,9 @@ export async function loadPatients(input: {
 									naturalKey: row.naturalKey,
 									targetEntityId: match.record.id,
 									createdByRunId: input.runId,
+									lastSyncedHash: row.rawHash,
+									lastSyncedAt: new Date(),
+									lastUpdatedByRunId: input.runId,
 								})
 								.onConflictDoNothing();
 							await sp
@@ -310,6 +353,9 @@ export async function loadPatients(input: {
 								naturalKey: row.naturalKey,
 								targetEntityId: created.id,
 								createdByRunId: input.runId,
+								lastSyncedHash: row.rawHash,
+								lastSyncedAt: new Date(),
+								lastUpdatedByRunId: input.runId,
 							})
 							.onConflictDoNothing();
 
