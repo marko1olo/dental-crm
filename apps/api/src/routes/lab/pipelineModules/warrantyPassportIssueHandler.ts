@@ -1,0 +1,139 @@
+import { generateUuidV7 } from "@dental/shared";
+import { eq } from "drizzle-orm";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantTxRunner } from "../../../core/routeFactories.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
+import { warrantyCertificates } from "../../../db/schema.js";
+import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
+import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import {
+	buildWarrantyPassportSnapshotInTx,
+	resolvePassportRequestParams,
+} from "./warrantyPassportHandler.js";
+
+/**
+ * POST /api/clinical/lab-orders/:id/warranty-passport & POST /api/lab/orders/:id/warranty-passport
+ * Идемпотентная регистрация гарантийного сертификата в PG18 в рамках единой write-транзакции.
+ */
+export async function handleIssueWarrantyPassport(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+) {
+	const resolved = await resolvePassportRequestParams(
+		request,
+		reply,
+		ctx?.organizationId,
+		"clinical.write",
+		"оформлении",
+	);
+	if (!resolved) return;
+	const { orgId, id } = resolved;
+
+	const rawIdempotencyKey = extractIdempotencyKey(request);
+	if (rawIdempotencyKey && !isValidUuid(rawIdempotencyKey)) {
+		return reply.code(400).send({
+			error: "InvalidIdempotencyKey",
+			message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
+		});
+	}
+	const idempotencyKey = rawIdempotencyKey ?? generateUuidV7();
+	if (typeof reply.header === "function") {
+		reply.header("Idempotency-Key", idempotencyKey);
+	}
+
+	const writeTx: TenantTxRunner =
+		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+
+	try {
+		const txResult = await writeTx(async (tx) => {
+			const snapshot = await buildWarrantyPassportSnapshotInTx(tx, orgId, id);
+			if (snapshot.kind === "not_found") {
+				return snapshot;
+			}
+
+			let certificateId = snapshot.existingCertificateId;
+			if (
+				!certificateId &&
+				snapshot.patientId &&
+				(!snapshot.isDraft || snapshot.isLockedInstalled || snapshot.completedAt)
+			) {
+				const [registered] = await tx
+					.insert(warrantyCertificates)
+					.values({
+						organizationId: orgId,
+						patientId: snapshot.patientId,
+						visitId: snapshot.appointmentId || null,
+						certificateNumber: snapshot.certificateNumber,
+						status: "active",
+						itemsJson: snapshot.itemsPayload,
+						warrantyMonths: snapshot.generalTerms.warrantyMonths,
+						serviceLifeMonths: snapshot.generalTerms.serviceLifeMonths,
+						issuedAt: snapshot.fixationDateObj,
+						expiresAt: snapshot.expirationDateObj,
+						nextRecallDate: snapshot.nextRecallDateObj,
+						integritySha256: snapshot.integritySha256,
+						notes: `Гарантийный паспорт ортопедической конструкции ${snapshot.certificateNumber}. Наряд ЗТЛ: ${snapshot.formattedOrderNum}.`,
+						createdAt: new Date(),
+						updatedAt: new Date(),
+					})
+					.onConflictDoUpdate({
+						target: warrantyCertificates.certificateNumber,
+						setWhere: eq(warrantyCertificates.organizationId, orgId),
+						set: {
+							status: "active",
+							itemsJson: snapshot.itemsPayload,
+							warrantyMonths: snapshot.generalTerms.warrantyMonths,
+							serviceLifeMonths: snapshot.generalTerms.serviceLifeMonths,
+							expiresAt: snapshot.expirationDateObj,
+							nextRecallDate: snapshot.nextRecallDateObj,
+							integritySha256: snapshot.integritySha256,
+							updatedAt: new Date(),
+						},
+					})
+					.returning({ id: warrantyCertificates.id });
+				if (registered?.id) {
+					certificateId = registered.id;
+				}
+			}
+
+			return {
+				...snapshot,
+				existingCertificateId: certificateId,
+			};
+		});
+
+		if (txResult.kind === "not_found") {
+			return reply.code(404).send({
+				error: "LabOrderNotFound",
+				message: "Заказ-наряд лаборатории не найден.",
+			});
+		}
+
+		await auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			action: "ISSUE_WARRANTY_PASSPORT",
+			diagnosis: "Оформление гарантийного паспорта ортопедической конструкции (СтАР / Минздрав РФ)",
+			metadata: { labOrderId: txResult.orderId, toothFdi: txResult.toothFdi },
+		});
+
+		return reply.send({
+			success: true,
+			hasCertificate: Boolean(txResult.existingCertificateId),
+			certificateNumber: txResult.certificateNumber,
+			certificateId: txResult.existingCertificateId,
+			passport: txResult.passport,
+			integritySha256: txResult.integritySha256,
+		});
+	} catch (err: unknown) {
+		request.log.error(
+			{ err, id, orgId },
+			"Failed to issue prosthetic warranty passport in handleIssueWarrantyPassport",
+		);
+		return reply.code(500).send({
+			error: "DatabaseError",
+			message: "Не удалось оформить гарантийный паспорт ортопедической конструкции.",
+			details: err instanceof Error ? err.message : String(err),
+		});
+	}
+}

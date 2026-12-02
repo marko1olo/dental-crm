@@ -1,9 +1,7 @@
 import { calculateDmsCoverage, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { requireResolvedOrganizationId } from "../../../accessGuard.js";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../../db/rls.js";
 import { insuranceContracts } from "../../../db/schema.js";
 import {
 	INSURANCE_CONTRACT_NOT_FOUND,
@@ -12,25 +10,23 @@ import {
 import {
 	formatInsuranceContractResponse,
 	isValidUuid,
-	resolveDbKopecks,
 } from "../guaranteeLetterModules/guaranteeLetterFormatters.js";
 import { calculateCoverageBodySchema } from "../types.js";
+
+const INSURANCE_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 	// GET all insurance contracts for the organization
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/insurance/contracts",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"insurance contracts read",
-			);
-			if (!orgId) return;
-
-			const contracts = await withTenantReadCtx(orgId, (tx) =>
+		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
+		authOptions: INSURANCE_READ_AUTH,
+		handler: async ({ organizationId: orgId, runReadTx }) => {
+			const contracts = await runReadTx((tx) =>
 				tx
 					.select()
 					.from(insuranceContracts)
@@ -51,16 +47,10 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/insurance/insurers",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"insurance insurers read",
-			);
-			if (!orgId) return;
-
-			const activeContracts = await withTenantReadCtx(orgId, (tx) =>
+		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
+		authOptions: INSURANCE_READ_AUTH,
+		handler: async ({ organizationId: orgId, reply, runReadTx }) => {
+			const activeContracts = await runReadTx((tx) =>
 				tx
 					.select()
 					.from(insuranceContracts)
@@ -108,16 +98,17 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/insurance/contracts/:contractId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"insurance contract read",
-			);
-			if (!orgId) return;
-
-			const { contractId } = request.params as { contractId: string };
+		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
+		authOptions: INSURANCE_READ_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
+			const rawParams = request.params;
+			const contractId =
+				typeof rawParams === "object" &&
+				rawParams !== null &&
+				"contractId" in rawParams &&
+				typeof rawParams.contractId === "string"
+					? rawParams.contractId
+					: "";
 			if (!isValidUuid(contractId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -125,7 +116,7 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const [contract] = await withTenantReadCtx(orgId, (tx) =>
+			const [contract] = await runReadTx((tx) =>
 				tx
 					.select()
 					.from(insuranceContracts)
@@ -151,16 +142,17 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/insurance/contracts/:contractId/calculate-coverage",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"insurance calculate coverage",
-			);
-			if (!orgId) return;
-
-			const { contractId } = request.params as { contractId: string };
+		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
+		authOptions: INSURANCE_READ_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
+			const rawParams = request.params;
+			const contractId =
+				typeof rawParams === "object" &&
+				rawParams !== null &&
+				"contractId" in rawParams &&
+				typeof rawParams.contractId === "string"
+					? rawParams.contractId
+					: "";
 			if (!isValidUuid(contractId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -168,7 +160,7 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const [contract] = await withTenantReadCtx(orgId, (tx) =>
+			const [contract] = await runReadTx((tx) =>
 				tx
 					.select()
 					.from(insuranceContracts)

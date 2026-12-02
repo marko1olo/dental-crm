@@ -9,12 +9,7 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import {
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { dmsGuaranteeLetters, insuranceContracts, patients } from "../../db/schema.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { INSURER_NAMES } from "./constants.js";
@@ -25,20 +20,23 @@ import {
 	transitionStatusBodySchema,
 } from "./types.js";
 
+const INSURANCE_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const INSURANCE_WRITE_AUTH = {
+	allowAdminSecretBypass: true,
+} as const;
+
 export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 	// POST /api/insurance/split-invoice: calculate exact split between DMS share and patient co-pay
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/insurance/split-invoice",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"insurance split invoice",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
+		authOptions: INSURANCE_READ_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
 			const parsed = splitInvoiceBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				const msg = parsed.error.issues[0]?.message ?? "Проверьте перечень услуг для разделения счёта.";
@@ -51,7 +49,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 
 			const { letterId, contractId, visitDate, items } = parsed.data;
 
-			const { letter, contract, clinicTz } = await withTenantReadCtx(orgId, async (tx) => {
+			const { letter, contract, clinicTz } = await runReadTx(async (tx) => {
 			const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 			let resolvedLetter: DmsGuaranteeLetter | null = null;
 			if (letterId) {
@@ -155,15 +153,9 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/insurance/claims/transition-status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"insurance status transition",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["patients.write", "finance.write", "clinical.write"] },
+		authOptions: INSURANCE_WRITE_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runWriteTx }) => {
 			const parsed = transitionStatusBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				const msg = parsed.error.issues[0]?.message ?? "Проверьте параметры перехода статуса гарантийного письма.";
@@ -176,7 +168,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 
 			const { letterId, status, notes, resolutionReason } = parsed.data;
 
-			const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+			const txResult = await runWriteTx(async (tx) => {
 				const [letter] = await tx
 					.select()
 					.from(dmsGuaranteeLetters)
@@ -259,15 +251,9 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/insurance/pre-auth/request",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"insurance pre-auth request",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["patients.write", "finance.write", "clinical.write"] },
+		authOptions: INSURANCE_WRITE_AUTH,
+		handler: async ({ organizationId: orgId, request, reply, runWriteTx }) => {
 			const parsed = preAuthRequestBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				const msg = parsed.error.issues[0]?.message ?? "Проверьте данные запроса на предварительное согласование.";
@@ -283,7 +269,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 			if (d.letterId) {
 				const targetLetterId = d.letterId;
 				// Update existing letter to pending_approval in ACID transaction
-				const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+				const txResult = await runWriteTx(async (tx) => {
 					const [existing] = await tx
 						.select()
 						.from(dmsGuaranteeLetters)
@@ -361,7 +347,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 				return reply.code(200).send(txResult.data);
 			} else {
 				// Create a draft pre-auth letter in pending_approval in ACID transaction
-				const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+				const txResult = await runWriteTx(async (tx) => {
 					const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 					const todayIso = todayDateKeyInTimeZone(clinicTz);
 					const nextMonthIso = shiftCalendarDay(todayIso, 30);

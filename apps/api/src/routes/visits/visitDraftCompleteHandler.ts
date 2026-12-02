@@ -2,14 +2,11 @@ import { generateUuidV7, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import {
-	ensureClinicalStaffAccess,
-	requireClinicalMutationContext,
-} from "../../security/tenantContext.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import type { TenantTxRunner, VerifiedPrincipal } from "../../core/routeFactories.js";
+import { ensureClinicalStaffAccess } from "../../security/tenantContext.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import { appointments, visits } from "../../db/schema.js";
 import { acceptVisitDraftInDb } from "../../db/visitsQuery.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { buildEffectiveDraft } from "./buildEffectiveDraft.js";
@@ -35,18 +32,19 @@ const completeVisitBodySchema = z
 	.strict();
 
 export async function handleCompleteVisit(
+	principal: VerifiedPrincipal | null,
+	orgId: string,
+	runReadTx: TenantTxRunner,
+	runWriteTx: TenantTxRunner,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
-	const context = await requireClinicalMutationContext(
-		request,
-		reply,
-		"visit complete",
-	);
-	if (!context) return;
 	if (!ensureClinicalStaffAccess(request, reply, "завершению приёма")) return;
-	const orgId = context.organizationId;
-	const { visitId } = request.params as { visitId: string };
+	const rawVisitId =
+		typeof request.params === "object" && request.params !== null
+			? Reflect.get(request.params, "visitId")
+			: undefined;
+	const visitId = typeof rawVisitId === "string" ? rawVisitId : "";
 
 	if (!visitId || visitId === noActiveVisitId) {
 		return { ok: true, status: "completed", visitId: visitId || null };
@@ -73,7 +71,7 @@ export async function handleCompleteVisit(
 	}
 
 	try {
-		const lookup = await withTenantWriteCtx(orgId, async (tx) => {
+		const lookup = await runWriteTx(async (tx) => {
 			const [existingVisit] = await tx
 				.select()
 				.from(visits)
@@ -151,7 +149,7 @@ export async function handleCompleteVisit(
 			clientSavedAt: new Date().toISOString(),
 		};
 
-		const result = await withTenantWriteCtx(orgId, () =>
+		const result = await runWriteTx(() =>
 			acceptVisitDraftInDb(orgId, acceptInput),
 		);
 
@@ -159,18 +157,17 @@ export async function handleCompleteVisit(
 		let doctorTodayTotalKopecks: number | undefined;
 
 		if (result?.visit) {
-			const identity = getRequestIdentity(request);
 			await executeVisitCompletionSideEffects({
 				orgId,
 				visit: result.visit,
-				doctorId: identity.userId ?? null,
+				doctorId: principal?.userId ?? null,
 				log: request.log,
 			});
 
-			let doctorUserIdForSummary = identity.userId ?? null;
+			let doctorUserIdForSummary = principal?.userId ?? null;
 			const visitAppointmentId = result.visit.appointmentId;
 			if (!doctorUserIdForSummary && visitAppointmentId) {
-				const apptRow = await withTenantReadCtx(orgId, async (tx) =>
+				const apptRow = await runReadTx(async (tx) =>
 					tx
 						.select({ doctorUserId: appointments.doctorUserId })
 						.from(appointments)
@@ -187,7 +184,7 @@ export async function handleCompleteVisit(
 
 			if (doctorUserIdForSummary) {
 				try {
-					const computed = await withTenantReadCtx(orgId, async (tx) => {
+					const computed = await runReadTx(async (tx) => {
 						const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 						const todayIso = todayDateKeyInTimeZone(tz);
 						return computeDoctorTodayEarningsInTx({

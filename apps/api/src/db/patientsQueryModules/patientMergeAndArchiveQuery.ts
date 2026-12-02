@@ -167,12 +167,12 @@ export async function queryPatientDuplicateCandidates(
 	}));
 }
 
-export async function createPatientSafeInDb(
+export async function createPatientSafeInDb<TDup = unknown>(
 	organizationId: string,
 	input: CreatePatientInput,
-	duplicateCheckFn: (patients: readonly PatientDuplicateCandidate[], input: CreatePatientInput) => unknown,
+	duplicateCheckFn: (patients: readonly PatientDuplicateCandidate[], input: CreatePatientInput) => TDup | null | undefined,
 	options?: { allowDuplicate?: boolean },
-): Promise<CreatePatientSafeResult> {
+): Promise<CreatePatientSafeResult<TDup>> {
 	if (useInMemory()) {
 		if (!options?.allowDuplicate) {
 			const dbPatients = await getPatientsFromDb(organizationId);

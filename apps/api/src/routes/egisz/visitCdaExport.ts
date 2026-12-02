@@ -6,11 +6,8 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { generateDentalCdaXml } from "../../services/egiszCdaGenerator.js";
 import { extractIcd10, readGatewayConfig, readGenderFromProfile, readSnilsFromProfile, splitFullName } from "./helpers.js";
@@ -24,34 +21,34 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/egisz/visits/:visitId/cda",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz cda export"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
-			const identity = getRequestIdentity(request);
-			const staffRole = identity.role ?? request.user?.role ?? null;
-			const evalAccess = evaluateClinicalAccess(staffRole);
+		permission: { anyOf: ["egisz.submit", "clinical.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		paramsSchema: visitCdaParamsSchema,
+		validationErrorMessage: "Идентификатор приёма должен быть UUID.",
+		handler: async ({ principal, organizationId, runReadTx, params, reply }) => {
+			if (!organizationId || !principal) {
+				return reply.code(401).send({ ok: false, error: "AuthRequired", message: "Требуется авторизация." });
+			}
+			const staffRole = principal.role ?? null;
+			const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal.isMedicalWorker });
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({ ok: false, error: "PermissionDenied", message: `Отказ в выгрузке СЭМД CDA: ${evalAccess.reason}` });
 			}
 
-			const parsedParams = visitCdaParamsSchema.safeParse(request.params);
-			if (!parsedParams.success) {
-				return reply.status(400).send({ ok: false, error: "ValidationError", message: "Идентификатор приёма должен быть UUID." });
-			}
-			const { visitId } = parsedParams.data;
+			const { visitId } = params;
 
-			const dbData = await withTenantReadCtx(orgId, async (tx) => {
-				const row = await fetchVisitRow(visitId, orgId, tx);
+			const dbData = await runReadTx(async (tx) => {
+				const row = await fetchVisitRow(visitId, organizationId, tx);
 				if (!row) return null;
-				const diaryRow = await fetchDiaryRow(visitId, orgId, tx);
-				const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, orgId, tx);
+				const diaryRow = await fetchDiaryRow(visitId, organizationId, tx);
+				const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
 				const [clinicRow] = await tx
 					.select({ address: schema.clinics.address, phone: schema.clinics.phone })
 					.from(schema.clinics)
-					.where(eq(schema.clinics.organizationId, orgId))
+					.where(eq(schema.clinics.organizationId, organizationId))
 					.limit(1);
 				return { row, diaryRow, doctorRes, clinicRow };
 			});
@@ -85,11 +82,11 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 			});
 			if (validationErr) return reply.status(422).send(validationErr);
 
-			const params = assembleVisitCdaParams({
+			const cdaParams = assembleVisitCdaParams({
 				row, clinicRow, diaryRow, doctorName: doctorRes.doctorName, doctorContact: doctorRes.doctorContact,
 				doctorPosition: doctorRes.doctorPosition, doctorPositionCode: doctorRes.doctorPositionCode,
 				resolvedIcd10, effectiveDiagnosis, encounterDate, clinicOid: clinicOid ?? "", clinicName,
-				patientNameParts, patientSnilsDigits, birthStr, patientGender: patientGender as "male" | "female",
+				patientNameParts, patientSnilsDigits, birthStr, patientGender: patientGender === "female" ? "female" : "male",
 				anamnesis: (typeof diaryRow?.anamnesis === "string" ? diaryRow.anamnesis.trim() : "") || (typeof row.visit.anamnesis === "string" ? row.visit.anamnesis.trim() : ""),
 				objectiveStatus: (typeof diaryRow?.statusLocalis === "string" ? diaryRow.statusLocalis.trim() : "") || (typeof row.visit.objectiveStatus === "string" ? row.visit.objectiveStatus.trim() : ""),
 				complications: typeof diaryRow?.complications === "string" ? diaryRow.complications.trim() : undefined,
@@ -99,7 +96,7 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 				treatmentPlan: (typeof diaryRow?.treatmentDescription === "string" ? diaryRow.treatmentDescription.trim() : "") || (typeof row.visit.treatmentPlan === "string" ? row.visit.treatmentPlan.trim() : ""),
 			});
 
-			const cdaResult = generateDentalCdaXml(params);
+			const cdaResult = generateDentalCdaXml(cdaParams);
 			if (!cdaResult.success) {
 				return reply.status(422).send({ error: "CdaGenerationFailed", message: "Ошибка схемы CDA.", details: cdaResult.error.issues });
 			}

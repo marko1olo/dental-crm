@@ -51,8 +51,8 @@ export interface FactoryRouteConfig {
 }
 
 export interface TenantQueryContext<
-	TParams extends ZodTypeAny | undefined,
-	TQuery extends ZodTypeAny | undefined,
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
 > {
 	tx: TenantDb;
 	principal: VerifiedPrincipal;
@@ -130,15 +130,19 @@ export interface TenantMutationRouteSpec<
 	) => Promise<TResult>) | undefined;
 }
 
+export type { VerifiedPrincipal };
+
+export type TenantTxRunner = <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+
 export interface StreamRouteContext<
-	TParams extends ZodTypeAny | undefined,
-	TQuery extends ZodTypeAny | undefined,
-	TBody extends ZodTypeAny | undefined,
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
 > {
-	principal: VerifiedPrincipal | null;
-	organizationId: string | null;
-	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
-	runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+	principal: VerifiedPrincipal;
+	organizationId: string;
+	runReadTx: TenantTxRunner;
+	runWriteTx: TenantTxRunner;
 	params: InferOrUndefined<TParams>;
 	query: InferOrUndefined<TQuery>;
 	body: InferOrUndefined<TBody>;
@@ -146,7 +150,35 @@ export interface StreamRouteContext<
 	reply: FastifyReply;
 }
 
-export interface StreamRouteSpec<
+export type TenantStreamRouteContext<
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
+> = StreamRouteContext<TParams, TQuery, TBody>;
+
+export type TenantStreamHandlerContext<
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
+> = StreamRouteContext<TParams, TQuery, TBody>;
+
+export interface PublicStreamRouteContext<
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
+> {
+	principal: VerifiedPrincipal | null;
+	organizationId: string | null;
+	runReadTx: TenantTxRunner;
+	runWriteTx: TenantTxRunner;
+	params: InferOrUndefined<TParams>;
+	query: InferOrUndefined<TQuery>;
+	body: InferOrUndefined<TBody>;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}
+
+export interface TenantStreamRouteSpec<
 	TParams extends ZodTypeAny | undefined = undefined,
 	TQuery extends ZodTypeAny | undefined = undefined,
 	TBody extends ZodTypeAny | undefined = undefined,
@@ -154,7 +186,7 @@ export interface StreamRouteSpec<
 > {
 	method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 	path: string;
-	permission: TenantPermissionRequirement | LegacyPublicStreamPermission;
+	permission: TenantPermissionRequirement;
 	authOptions?: PrincipalAuthOptions | undefined;
 	bodyLimit?: number | undefined;
 	schema?: Record<string, unknown> | undefined;
@@ -168,10 +200,32 @@ export interface StreamRouteSpec<
 	) => Promise<TResult>;
 }
 
+export interface StreamRouteSpec<
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
+	TResult = unknown,
+> {
+	method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+	path: string;
+	permission: LegacyPublicStreamPermission;
+	authOptions?: PrincipalAuthOptions | undefined;
+	bodyLimit?: number | undefined;
+	schema?: Record<string, unknown> | undefined;
+	paramsSchema?: TParams | undefined;
+	querySchema?: TQuery | undefined;
+	bodySchema?: TBody | undefined;
+	validationErrorCode?: string | undefined;
+	validationErrorMessage?: string | undefined;
+	handler: (
+		ctx: PublicStreamRouteContext<TParams, TQuery, TBody>,
+	) => Promise<TResult>;
+}
+
 export interface PublicRouteContext<
-	TParams extends ZodTypeAny | undefined,
-	TQuery extends ZodTypeAny | undefined,
-	TBody extends ZodTypeAny | undefined,
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
 > {
 	params: InferOrUndefined<TParams>;
 	query: InferOrUndefined<TQuery>;
@@ -188,6 +242,7 @@ export interface PublicRouteSpec<
 > {
 	method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 	path: string;
+	reason?: string | undefined;
 	bodyLimit?: number | undefined;
 	schema?: Record<string, unknown> | undefined;
 	rateLimit?: FastifyContextConfig["rateLimit"] | undefined;
@@ -492,7 +547,27 @@ export function defineStreamRoute<
 	TResult = unknown,
 >(
 	app: FastifyInstance,
+	spec: TenantStreamRouteSpec<TParams, TQuery, TBody, TResult>,
+): void;
+export function defineStreamRoute<
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
+	TResult = unknown,
+>(
+	app: FastifyInstance,
 	spec: StreamRouteSpec<TParams, TQuery, TBody, TResult>,
+): void;
+export function defineStreamRoute<
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
+	TResult = unknown,
+>(
+	app: FastifyInstance,
+	spec:
+		| TenantStreamRouteSpec<TParams, TQuery, TBody, TResult>
+		| StreamRouteSpec<TParams, TQuery, TBody, TResult>,
 ): void {
 	app.route({
 		method: spec.method,
@@ -512,17 +587,6 @@ export function defineStreamRoute<
 				return reply;
 			});
 			try {
-				let principal: VerifiedPrincipal | null = null;
-				if (spec.permission !== "public") {
-					principal = await requireVerifiedPrincipal(
-						request,
-						reply,
-						spec.permission,
-						spec.authOptions,
-					);
-					if (!principal) return reply;
-				}
-
 				const paramsRes = parseSchemaOrReply(
 					spec.paramsSchema,
 					request.params,
@@ -550,30 +614,61 @@ export function defineStreamRoute<
 				);
 				if (!bodyRes.ok) return reply;
 
-				const organizationId = principal?.organizationId ?? null;
-				const requireOrg = (): string => {
-					if (!organizationId) {
+				if (spec.permission === "public") {
+					const requireOrg = (): string => {
 						throw new Error(
-							`Stream route ${spec.path} attempted tenant DB transaction without verified organizationId`,
+							`Public stream route ${spec.path} attempted tenant DB transaction without verified organizationId`,
 						);
-					}
-					return organizationId;
-				};
+					};
+					const result = await runWithStrictUnscopedDbTrap(() =>
+						spec.handler({
+							principal: null,
+							organizationId: null,
+							runReadTx: (fn) =>
+								runScopedTxWithBufferedReply(
+									reply,
+									(wrapped) => withTenantReadCtx(requireOrg(), wrapped),
+									fn,
+								),
+							runWriteTx: (fn) =>
+								runScopedTxWithBufferedReply(
+									reply,
+									(wrapped) => withTenantWriteCtx(requireOrg(), wrapped),
+									fn,
+								),
+							params: paramsRes.data,
+							query: queryRes.data,
+							body: bodyRes.data,
+							request,
+							reply,
+						}),
+					);
+					return finalizeFactoryResponse(reply, result, sendCalled);
+				}
 
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					spec.permission,
+					spec.authOptions,
+				);
+				if (!principal) return reply;
+
+				const orgId = principal.organizationId;
 				const result = await runWithStrictUnscopedDbTrap(() =>
 					spec.handler({
 						principal,
-						organizationId,
+						organizationId: orgId,
 						runReadTx: (fn) =>
 							runScopedTxWithBufferedReply(
 								reply,
-								(wrapped) => withTenantReadCtx(requireOrg(), wrapped),
+								(wrapped) => withTenantReadCtx(orgId, wrapped),
 								fn,
 							),
 						runWriteTx: (fn) =>
 							runScopedTxWithBufferedReply(
 								reply,
-								(wrapped) => withTenantWriteCtx(requireOrg(), wrapped),
+								(wrapped) => withTenantWriteCtx(orgId, wrapped),
 								fn,
 							),
 						params: paramsRes.data,

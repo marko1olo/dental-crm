@@ -30,6 +30,6 @@ export interface PatientConsentRecordInput {
 	visitId?: string | null | undefined;
 }
 
-export type CreatePatientSafeResult =
-	| { type: "duplicate"; duplicate: unknown }
+export type CreatePatientSafeResult<TDup = unknown> =
+	| { type: "duplicate"; duplicate: TDup }
 	| { type: "success"; patient: Patient };

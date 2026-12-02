@@ -1,16 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	namedDevelopmentModeActive,
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { db, type TenantDb } from "../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { canonicalizeCdaXml, egiszRemdPackageSchema, type EgiszRemdPackage } from "../../services/cda/index.js";
 import { createDemonstrationGostSignature } from "@dental/shared/cda";
 import { isValidUuid } from "@dental/shared";
@@ -57,13 +51,42 @@ function normalizeBlankLabel(code: string, title: string): { formCode: string; f
 	return { formCode: code, fieldName: title };
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const EGISZ_AUTH_OPTIONS = {
+	allowAdminSecretBypass: true,
+	allowClinicTokenWithoutStaff: true,
+} as const;
+
+const EGISZ_READ_PERMISSION = {
+	anyOf: ["egisz.submit" as const, "clinical.read" as const],
+};
+
+const EGISZ_WRITE_PERMISSION = {
+	anyOf: ["egisz.submit" as const, "clinical.write" as const],
+};
+
+const egiszBlankPermissionIdParamsSchema = z
+	.object({
+		id: z.string().trim().uuid(),
+	})
+	.strict();
+
+const egiszPackagesQuerySchema = z
+	.object({
+		sync: z.enum(["true", "false"]).optional(),
+	})
+	.strict();
+
 async function checkEgiszBlankPermissionsAndOptOut(params: {
 	orgId: string;
 	patientId: string;
 	docTypeNsiCode?: string | undefined;
-	targetDb?: TenantDb;
+	targetDb: TenantDb;
 }): Promise<{ allowed: true } | { allowed: false; status: 403; error: string; message: string }> {
-	const { orgId, patientId, docTypeNsiCode, targetDb = db } = params;
+	const { orgId, patientId, docTypeNsiCode, targetDb } = params;
 	const permissionRows = await targetDb
 		.select({
 			blankCode: schema.egiszBlankPermissions.blankCode,
@@ -148,11 +171,13 @@ async function checkEgiszBlankPermissionsAndOptOut(params: {
 			return false;
 		});
 
-		const adminProfile = patientRows[0]?.administrativeProfile as Record<string, unknown> | null | undefined;
-		const consentSignatures = adminProfile?.consentSignatures as Record<string, unknown> | null | undefined;
+		const rawProfile = patientRows[0]?.administrativeProfile;
+		const adminProfile = isPlainRecord(rawProfile) ? rawProfile : null;
+		const rawConsentSignatures = adminProfile?.consentSignatures;
+		const consentSignatures = isPlainRecord(rawConsentSignatures) ? rawConsentSignatures : null;
 		const hasProfileOptOut =
-			adminProfile?.egiszOptOut === true ||
-			adminProfile?.otkazVPeredacheDannykhVEgisz === true ||
+			(adminProfile !== null && Reflect.get(adminProfile, "egiszOptOut") === true) ||
+			(adminProfile !== null && Reflect.get(adminProfile, "otkazVPeredacheDannykhVEgisz") === true) ||
 			consentSignatures?.egiszOptOut === true ||
 			consentSignatures?.otkaz_v_peredache_dannykh_v_egisz === true;
 
@@ -175,9 +200,9 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/clinical/egisz/integration-status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz status check"))) return;
+		permission: EGISZ_READ_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		handler: async ({ reply }) => {
 			return reply.status(200).send(resolveEgiszIntegrationStatus());
 		},
 	});
@@ -185,27 +210,23 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/egisz/validate-doctor-snils",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz snils validation"))) return;
+		permission: EGISZ_READ_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
 			const parsed = validateDoctorSnilsBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.status(400).send({ ok: false, error: "ValidationError", message: "Тело запроса должно быть JSON-объектом с полем snils или doctorId." });
 			}
-			const identity = getRequestIdentity(request);
-			const orgId = identity.organizationId;
-			const targetDoctorId = parsed.data.doctorId || (parsed.data.snils ? undefined : identity.userId);
+			const targetDoctorId = parsed.data.doctorId || (parsed.data.snils ? undefined : principal?.userId);
 
 			// Если передан doctorId или проверяется текущий вошедший пользователь — делаем глубокую проверку в БД users
 			if (targetDoctorId) {
 				const verifyParams = {
 					doctorId: targetDoctorId,
 					snils: parsed.data.snils,
-					organizationId: orgId || undefined,
+					organizationId,
 				};
-				const profileRes = orgId
-					? await withTenantReadCtx(orgId, (tx) => verifyDoctorFrmrProfile(tx, verifyParams))
-					: await withSuperuserBypass((tx) => verifyDoctorFrmrProfile(tx, verifyParams));
+				const profileRes = await runReadTx((tx) => verifyDoctorFrmrProfile(tx, verifyParams));
 				if (!profileRes.valid) {
 					return reply.status(200).send({
 						ok: false,
@@ -237,48 +258,45 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/integrations/egisz-blank-permissions",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz permissions check"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
-			let rows = await withTenantReadCtx(orgId, (tx) =>
+		permission: EGISZ_READ_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		handler: async ({ organizationId, runReadTx, runWriteTx, reply }) => {
+			let rows = await runReadTx((tx) =>
 				tx
 					.select()
 					.from(schema.egiszBlankPermissions)
-					.where(eq(schema.egiszBlankPermissions.organizationId, orgId)),
+					.where(eq(schema.egiszBlankPermissions.organizationId, organizationId)),
 			);
 
 			if (rows.length === 0) {
-				rows = await withTenantWriteCtx(orgId, async (tx) => {
+				rows = await runWriteTx(async (tx) => {
 					const existing = await tx
 						.select()
 						.from(schema.egiszBlankPermissions)
-						.where(eq(schema.egiszBlankPermissions.organizationId, orgId));
+						.where(eq(schema.egiszBlankPermissions.organizationId, organizationId));
 					if (existing.length > 0) return existing;
 
 					const [org] = await tx
 						.select({ id: schema.organizations.id })
 						.from(schema.organizations)
-						.where(eq(schema.organizations.id, orgId))
+						.where(eq(schema.organizations.id, organizationId))
 						.limit(1);
 
 					if (org) {
 						const [doc] = await tx
 							.select({ id: schema.users.id })
 							.from(schema.users)
-							.where(eq(schema.users.organizationId, orgId))
+							.where(eq(schema.users.organizationId, organizationId))
 							.limit(1);
 
 						const doctorId = doc?.id;
 						if (doctorId) {
 							const defaults = [
-								{ organizationId: orgId, doctorId, blankCode: "Медицинская карта приёма", blankTitle: "Анамнез, дневник приёма и зубная формула", isAllowed: true, patientOptOutRespect: true },
-								{ organizationId: orgId, doctorId, blankCode: "Протокол консультации и осмотра", blankTitle: "Первичный и повторный осмотр врача-стоматолога", isAllowed: true, patientOptOutRespect: true },
-								{ organizationId: orgId, doctorId, blankCode: "Протокол КЛКТ 3D и рентген-снимков", blankTitle: "Описание КЛКТ 3D, панорамных и прицельных снимков", isAllowed: true, patientOptOutRespect: true },
-								{ organizationId: orgId, doctorId, blankCode: "Информированное добровольное согласие (ИДС)", blankTitle: "Согласие пациента на стоматологическое вмешательство", isAllowed: true, patientOptOutRespect: true },
-								{ organizationId: orgId, doctorId, blankCode: "Справка об оплате медицинских услуг для налогового вычета", blankTitle: "Данные об оплаченных услугах для оформления вычета", isAllowed: false, patientOptOutRespect: true },
+								{ organizationId, doctorId, blankCode: "Медицинская карта приёма", blankTitle: "Анамнез, дневник приёма и зубная формула", isAllowed: true, patientOptOutRespect: true },
+								{ organizationId, doctorId, blankCode: "Протокол консультации и осмотра", blankTitle: "Первичный и повторный осмотр врача-стоматолога", isAllowed: true, patientOptOutRespect: true },
+								{ organizationId, doctorId, blankCode: "Протокол КЛКТ 3D и рентген-снимков", blankTitle: "Описание КЛКТ 3D, панорамных и прицельных снимков", isAllowed: true, patientOptOutRespect: true },
+								{ organizationId, doctorId, blankCode: "Информированное добровольное согласие (ИДС)", blankTitle: "Согласие пациента на стоматологическое вмешательство", isAllowed: true, patientOptOutRespect: true },
+								{ organizationId, doctorId, blankCode: "Справка об оплате медицинских услуг для налогового вычета", blankTitle: "Данные об оплаченных услугах для оформления вычета", isAllowed: false, patientOptOutRespect: true },
 							];
 
 							await tx
@@ -289,7 +307,7 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 							return tx
 								.select()
 								.from(schema.egiszBlankPermissions)
-								.where(eq(schema.egiszBlankPermissions.organizationId, orgId));
+								.where(eq(schema.egiszBlankPermissions.organizationId, organizationId));
 						}
 					}
 					return existing;
@@ -303,123 +321,129 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/integrations/egisz-blank-permissions/:id",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalMutationAccess(request, reply, "egisz permissions update"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
-			const rawParams = request.params as { id?: string };
-			const permissionId = rawParams.id?.trim();
-			if (!permissionId || !isValidUuid(permissionId)) {
-				return reply.status(400).send({
+		permission: EGISZ_WRITE_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
+			const parsedParams = egiszBlankPermissionIdParamsSchema.safeParse(request.params);
+			if (!parsedParams.success) {
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Идентификатор правила выгрузки бланка должен быть валидным UUID.",
-				});
+				};
 			}
+			const permissionId = parsedParams.data.id;
 
 			const parsed = egiszBlankPermissionsPatchSchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
-				return reply.status(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Некорректные параметры обновления прав выгрузки бланка ЕГИСЗ.",
 					details: parsed.error.issues,
-				});
+				};
 			}
 			const body = parsed.data;
-			const updated = await withTenantWriteCtx(orgId, async (tx) => {
-				const [existing] = await tx
-					.select()
-					.from(schema.egiszBlankPermissions)
-					.where(and(eq(schema.egiszBlankPermissions.id, permissionId), eq(schema.egiszBlankPermissions.organizationId, orgId)))
-					.limit(1);
-				if (!existing) {
-					return "not_found" as const;
-				}
-
-				const [saved] = await tx
-					.update(schema.egiszBlankPermissions)
-					.set({
-						...(typeof body.isExportAllowed === "boolean" && { isAllowed: body.isExportAllowed }),
-						...(typeof body.patientOptOutRespect === "boolean" && { patientOptOutRespect: body.patientOptOutRespect }),
-					})
-					.where(and(eq(schema.egiszBlankPermissions.id, permissionId), eq(schema.egiszBlankPermissions.organizationId, orgId)))
-					.returning();
-				return saved ?? null;
-			});
-
-			if (updated === "not_found") {
-				return reply.status(404).send({ error: "PermissionNotFound", message: "Правило выгрузки бланка ЕГИСЗ не найдено в вашей клинике." });
+			const [existing] = await tx
+				.select()
+				.from(schema.egiszBlankPermissions)
+				.where(and(eq(schema.egiszBlankPermissions.id, permissionId), eq(schema.egiszBlankPermissions.organizationId, organizationId)))
+				.limit(1);
+			if (!existing) {
+				reply.code(404);
+				return { error: "PermissionNotFound", message: "Правило выгрузки бланка ЕГИСЗ не найдено в вашей клинике." };
 			}
-			if (!updated) {
-				return reply.status(500).send({ error: "UpdateFailed", message: "Не удалось сохранить правило выгрузки бланка в ЕГИСЗ." });
+
+			const [saved] = await tx
+				.update(schema.egiszBlankPermissions)
+				.set({
+					...(typeof body.isExportAllowed === "boolean" && { isAllowed: body.isExportAllowed }),
+					...(typeof body.patientOptOutRespect === "boolean" && { patientOptOutRespect: body.patientOptOutRespect }),
+				})
+				.where(and(eq(schema.egiszBlankPermissions.id, permissionId), eq(schema.egiszBlankPermissions.organizationId, organizationId)))
+				.returning();
+			if (!saved) {
+				reply.code(500);
+				return { error: "UpdateFailed", message: "Не удалось сохранить правило выгрузки бланка в ЕГИСЗ." };
 			}
-			return reply.status(200).send({ id: updated.id, formCode: updated.blankCode, fieldName: updated.blankTitle, isExportAllowed: updated.isAllowed, patientOptOutRespect: updated.patientOptOutRespect, requiredStaffRole: "Врач-стоматолог / Главный врач" });
+			reply.code(200);
+			return {
+				id: saved.id,
+				formCode: saved.blankCode,
+				fieldName: saved.blankTitle,
+				isExportAllowed: saved.isAllowed,
+				patientOptOutRespect: saved.patientOptOutRespect,
+				requiredStaffRole: "Врач-стоматолог / Главный врач",
+			};
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/egisz/multiple-diagnoses",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz multiple diagnoses read"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
+		permission: EGISZ_READ_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsedQuery = egiszMultipleDiagnosesQuerySchema.safeParse(request.query);
 			if (!parsedQuery.success) {
-				return reply.status(400).send({
+				reply.code(400);
+				return {
 					error: "ValidationError",
 					message: "Параметр patientId обязателен и должен быть валидным UUID.",
-				});
+				};
 			}
 
 			// Запрещаем утечку врачебной тайны: строгая изоляция по organizationId и patientId
-			const diagnoses = await withTenantReadCtx(orgId, (tx) =>
-				tx
-					.select()
-					.from(schema.egiszMultipleDiagnoses)
-					.where(
-						and(
-							eq(schema.egiszMultipleDiagnoses.organizationId, orgId),
-							eq(schema.egiszMultipleDiagnoses.patientId, parsedQuery.data.patientId),
-						),
+			return tx
+				.select()
+				.from(schema.egiszMultipleDiagnoses)
+				.where(
+					and(
+						eq(schema.egiszMultipleDiagnoses.organizationId, organizationId),
+						eq(schema.egiszMultipleDiagnoses.patientId, parsedQuery.data.patientId),
 					),
-			);
-			return reply.send(diagnoses);
+				);
 		},
 	});
 
 	registerVisitCdaExportRoute(app);
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/egisz/logs/:patientId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "egisz logs read"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
+		permission: EGISZ_READ_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = egiszLogsParamsSchema.safeParse(request.params);
-			if (!parsed.success) return reply.status(400).send({ error: "ValidationError", message: "Идентификатор пациента в адресе должен быть UUID." });
+			if (!parsed.success) {
+				reply.code(400);
+				return { error: "ValidationError", message: "Идентификатор пациента в адресе должен быть UUID." };
+			}
 
-			const logs = await withTenantReadCtx(orgId, (tx) =>
-				tx.select({ id: schema.egiszLogs.id, visitId: schema.egiszLogs.visitId, status: schema.egiszLogs.status, errorDetails: schema.egiszLogs.errorDetails, createdAt: schema.egiszLogs.createdAt })
-					.from(schema.egiszLogs).where(and(eq(schema.egiszLogs.patientId, parsed.data.patientId), eq(schema.egiszLogs.organizationId, orgId))),
-			);
-			return reply.status(200).send({ logs });
+			const logs = await tx
+				.select({
+					id: schema.egiszLogs.id,
+					visitId: schema.egiszLogs.visitId,
+					status: schema.egiszLogs.status,
+					errorDetails: schema.egiszLogs.errorDetails,
+					createdAt: schema.egiszLogs.createdAt,
+				})
+				.from(schema.egiszLogs)
+				.where(and(eq(schema.egiszLogs.patientId, parsed.data.patientId), eq(schema.egiszLogs.organizationId, organizationId)));
+			return { logs };
 		},
 	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/egisz/send",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: EGISZ_WRITE_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.status(400).send({
@@ -428,29 +452,26 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				});
 			}
 
-			if (!(await requireClinicalMutationAccess(request, reply, "egisz send"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
 			const body = egiszSendBodySchema.parse(request.body);
 
 			const reqPkgMeta =
-				body.pkg && typeof body.pkg.metadata === "object" && body.pkg.metadata !== null
-					? (body.pkg.metadata as Record<string, unknown>)
+				body.pkg && isPlainRecord(body.pkg.metadata)
+					? body.pkg.metadata
 					: null;
 			const reqDocTypeCode =
 				typeof reqPkgMeta?.docTypeNsiCode === "string" ? reqPkgMeta.docTypeNsiCode : "108";
-			const identity = getRequestIdentity(request);
+			const actorUserId = principal?.userId ?? undefined;
 
-			const preflight = await withTenantReadCtx(orgId, async (tx) => {
-				const [patient] = await tx.select({ id: schema.patients.id }).from(schema.patients).where(and(eq(schema.patients.id, body.patientId), eq(schema.patients.organizationId, orgId))).limit(1);
+			const preflight = await runReadTx(async (tx) => {
+				const [patient] = await tx.select({ id: schema.patients.id }).from(schema.patients).where(and(eq(schema.patients.id, body.patientId), eq(schema.patients.organizationId, organizationId))).limit(1);
 				if (!patient) return { kind: "err" as const, status: 404, payload: { error: "PatientNotFound", message: "Пациент не найден в текущей клинике." } };
 
-				const row = await fetchVisitRow(body.visitId, orgId, tx);
+				const row = await fetchVisitRow(body.visitId, organizationId, tx);
 				if (!row) return { kind: "err" as const, status: 404, payload: { error: "VisitNotFound", message: "Приём не найден в текущей клинике." } };
 				if (row.visit.patientId !== body.patientId) return { kind: "err" as const, status: 400, payload: { error: "VisitPatientMismatch", message: "Указанный приём принадлежит другому пациенту." } };
 
 				const permissionCheck = await checkEgiszBlankPermissionsAndOptOut({
-					orgId,
+					orgId: organizationId,
 					patientId: body.patientId,
 					docTypeNsiCode: reqDocTypeCode,
 					targetDb: tx,
@@ -459,14 +480,14 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					return { kind: "err" as const, status: permissionCheck.status, payload: { error: permissionCheck.error, message: permissionCheck.message } };
 				}
 
-				const diaryRow = await fetchDiaryRow(body.visitId, orgId, tx);
-				const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, orgId, tx);
-				let doctorId = diaryRow?.doctorId || identity.userId || null;
+				const diaryRow = await fetchDiaryRow(body.visitId, organizationId, tx);
+				const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
+				let doctorId = diaryRow?.doctorId || actorUserId || null;
 				if (!doctorId) {
 					const [fallbackDoc] = await tx
 						.select({ id: schema.users.id })
 						.from(schema.users)
-						.where(eq(schema.users.organizationId, orgId))
+						.where(eq(schema.users.organizationId, organizationId))
 						.limit(1);
 					doctorId = fallbackDoc?.id ?? null;
 				}
@@ -481,10 +502,10 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					};
 				}
 
-				const n3Res = body.pkg ? null : await resolveN3HealthConfig(orgId, tx);
+				const n3Res = body.pkg ? null : await resolveN3HealthConfig(organizationId, tx);
 				const [clinicRow] = body.pkg
 					? [undefined]
-					: await tx.select({ address: schema.clinics.address, phone: schema.clinics.phone }).from(schema.clinics).where(eq(schema.clinics.organizationId, orgId)).limit(1);
+					: await tx.select({ address: schema.clinics.address, phone: schema.clinics.phone }).from(schema.clinics).where(eq(schema.clinics.organizationId, organizationId)).limit(1);
 
 				return { kind: "ok" as const, row, diaryRow, doctorRes, doctorId, n3Res, clinicRow };
 			});
@@ -580,13 +601,13 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 			}
 
 			const enqueueRes = await dispatcher.enqueueSignedPackage({
-				organizationId: orgId,
+				organizationId,
 				patientId: body.patientId,
 				visitId: body.visitId,
 				doctorId,
 				documentId: pkg.documentId || body.visitId,
 				pkg,
-				actorUserId: identity.userId || undefined,
+				actorUserId,
 			});
 
 			if (idempotencyKey) {
@@ -605,8 +626,9 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/egisz/packages",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: EGISZ_WRITE_PERMISSION,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.status(400).send({
@@ -615,23 +637,17 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				});
 			}
 
-			if (!(await requireClinicalMutationAccess(request, reply, "egisz package submit"))) return;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return;
-
-			const rawInput =
-				request.body && typeof request.body === "object" && !Array.isArray(request.body)
-					? (request.body as Record<string, unknown>)
-					: null;
+			const rawInput = isPlainRecord(request.body) ? request.body : null;
 			const preservedVisitId =
 				rawInput && typeof rawInput.visitId === "string" ? rawInput.visitId : undefined;
 
 			let bodyToParse: Record<string, unknown> | unknown = request.body;
 			if (rawInput && (rawInput.cdaXml || rawInput.visitId) && (!rawInput.xmlCanonicalPayload || !rawInput.documentId)) {
-				const metadata =
-					rawInput.metadata && typeof rawInput.metadata === "object"
-						? (rawInput.metadata as Record<string, unknown>)
-						: {};
+				const metadata = isPlainRecord(rawInput.metadata) ? rawInput.metadata : {};
+				const needsDbClinicOid = !metadata.clinicOid && !rawInput.clinicOid;
+				const dbClinicOid = needsDbClinicOid
+					? await runReadTx(async (tx) => (await resolveN3HealthConfig(organizationId, tx)).config?.clinicOid)
+					: undefined;
 				bodyToParse = {
 					documentId: rawInput.documentId || rawInput.visitId,
 					documentVersion: typeof rawInput.documentVersion === "number" ? rawInput.documentVersion : 1,
@@ -640,7 +656,7 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					...(rawInput.moSignature || rawInput.clinicSignature ? { moSignature: rawInput.moSignature || rawInput.clinicSignature } : {}),
 					metadata: {
 						patientSnils: String(metadata.patientSnils || rawInput.patientSnils || "").replace(/\D/g, ""),
-						clinicOid: String(metadata.clinicOid || rawInput.clinicOid || (await resolveN3HealthConfig(orgId)).config?.clinicOid || readGatewayConfig().clinicOid || ""),
+						clinicOid: String(metadata.clinicOid || rawInput.clinicOid || dbClinicOid || readGatewayConfig().clinicOid || ""),
 						...(metadata.clinicOgrn || rawInput.clinicOgrn ? { clinicOgrn: String(metadata.clinicOgrn || rawInput.clinicOgrn) } : {}),
 						docTypeNsiCode: String(metadata.docTypeNsiCode || rawInput.docType || "108"),
 					},
@@ -659,19 +675,19 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				return reply.status(404).send({ error: "VisitNotFound", message: "Идентификатор приёма должен быть валидным UUID." });
 			}
 
-			const parsedQuery = z.object({ sync: z.enum(["true", "false"]).optional() }).strict().safeParse(request.query ?? {});
+			const parsedQuery = egiszPackagesQuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
 				return reply.status(400).send({ error: "ValidationError", message: "Некорректные параметры запроса sync." });
 			}
 			const isSync = parsedQuery.data.sync === "true";
-			const identity = getRequestIdentity(request);
+			const actorUserId = principal?.userId ?? undefined;
 
-			const pkgPreflight = await withTenantReadCtx(orgId, async (tx) => {
-				const [visit] = await tx.select({ id: schema.visits.id, patientId: schema.visits.patientId }).from(schema.visits).where(and(eq(schema.visits.id, rawVisitId), eq(schema.visits.organizationId, orgId))).limit(1);
+			const pkgPreflight = await runReadTx(async (tx) => {
+				const [visit] = await tx.select({ id: schema.visits.id, patientId: schema.visits.patientId }).from(schema.visits).where(and(eq(schema.visits.id, rawVisitId), eq(schema.visits.organizationId, organizationId))).limit(1);
 				if (!visit) return { kind: "err" as const, status: 404, payload: { error: "VisitNotFound", message: "Приём не найден в текущей клинике." } };
 
 				const pkgPermissionCheck = await checkEgiszBlankPermissionsAndOptOut({
-					orgId,
+					orgId: organizationId,
 					patientId: visit.patientId,
 					docTypeNsiCode: pkg.metadata?.docTypeNsiCode || "108",
 					targetDb: tx,
@@ -680,12 +696,12 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					return { kind: "err" as const, status: pkgPermissionCheck.status, payload: { error: pkgPermissionCheck.error, message: pkgPermissionCheck.message } };
 				}
 
-				let resolvedDoctorId = identity.userId ?? null;
+				let resolvedDoctorId = actorUserId ?? null;
 				if (!resolvedDoctorId) {
 					const [fallbackDoc] = await tx
 						.select({ id: schema.users.id })
 						.from(schema.users)
-						.where(eq(schema.users.organizationId, orgId))
+						.where(eq(schema.users.organizationId, organizationId))
 						.limit(1);
 					resolvedDoctorId = fallbackDoc?.id ?? null;
 				}
@@ -701,12 +717,12 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 			}
 
 			const result = await dispatchPackageToVimis({
-				organizationId: orgId,
+				organizationId,
 				patientId: pkgPreflight.visit.patientId,
 				visitId: pkgPreflight.visit.id,
 				doctorId: pkgPreflight.resolvedDoctorId,
 				pkg,
-				actorUserId: identity.userId || undefined,
+				actorUserId,
 				isSync,
 			});
 

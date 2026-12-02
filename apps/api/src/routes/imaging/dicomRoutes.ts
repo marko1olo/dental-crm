@@ -15,18 +15,33 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dicomCrawlerDaemon, type DicomCrawlerDaemonConfig } from "../../services/dicom/DicomCrawlerDaemon.js";
-import { requireClinicalMutationAccess, requireClinicalReadAccess, requireNonDoctorAccess } from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { and, eq, inArray, desc, ne } from "drizzle-orm";
 import { mapImagingStudy } from "../../db/imaging/imagingMappers.js";
 import { recordStudySanpinDose } from "../../services/dicom/ingest/metadataParser.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
-import { getImagingOrganizationId } from "./imagingHelpers.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
+
+function rejectDoctorImagingAction(
+	principal: VerifiedPrincipal | null,
+	reply: import("fastify").FastifyReply,
+	protectedArea: string,
+): boolean {
+	if (principal?.role === "doctor") {
+		reply.code(403).send({
+			error: "DoctorsNotAllowed",
+			protectedArea,
+			message:
+				"Врачам это действие в программе клиники закрыто. " +
+				"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
+		});
+		return true;
+	}
+	return false;
+}
 
 const DICOM_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -50,8 +65,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/status",
 		permission: DICOM_READ_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "dicom daemon status"))) return;
+		handler: async ({ reply }) => {
 			const status = dicomCrawlerDaemon.getStatus();
 			return reply.send({ success: true, status });
 		},
@@ -65,10 +79,8 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/start",
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-			if (!(await requireNonDoctorAccess(request, reply, "start dicom daemon"))) return;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return;
+		handler: async ({ principal, request, reply }) => {
+			if (rejectDoctorImagingAction(principal, reply, "start dicom daemon")) return;
 
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -98,10 +110,8 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/stop",
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-			if (!(await requireNonDoctorAccess(request, reply, "stop dicom daemon"))) return;
-			const orgId = getImagingOrganizationId(request, reply);
-			if (!orgId) return;
+		handler: async ({ principal, request, reply }) => {
+			if (rejectDoctorImagingAction(principal, reply, "stop dicom daemon")) return;
 
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -131,12 +141,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/scan-now",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "manual dicom scan"))) return;
-
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
-
+		handler: async ({ organizationId, request, reply }) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -165,7 +170,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		let explicitPaths: string[] | undefined;
 		if (rawPaths && rawPaths.length > 0) {
 			try {
-				explicitPaths = rawPaths.map((p) => validateAndResolvePacsLocalFilePath(orgId, p));
+				explicitPaths = rawPaths.map((p) => validateAndResolvePacsLocalFilePath(organizationId, p));
 			} catch (err: unknown) {
 				const message = err instanceof Error ? err.message : "Недопустимый путь к папке КТ.";
 				return reply.code(400).send({
@@ -193,12 +198,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/config",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "configure dicom daemon"))) return;
-
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
-
+		handler: async ({ organizationId, request, reply }) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -233,7 +233,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		if (parsed.data.watchPaths !== undefined) {
 			try {
 				updatePayload.watchPaths = parsed.data.watchPaths.map((p) =>
-					validateAndResolvePacsLocalFilePath(orgId, p),
+					validateAndResolvePacsLocalFilePath(organizationId, p),
 				);
 			} catch (err: unknown) {
 				const message = err instanceof Error ? err.message : "Недопустимый путь для мониторинга КТ.";
@@ -269,12 +269,9 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/pending",
 		permission: DICOM_READ_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalReadAccess(request, reply, "pending dicom studies"))) return;
-
-		const identity = getRequestIdentity(request);
-		const staffRole = identity.role ?? request.user?.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
+		const staffRole = principal?.role ?? request.user?.role ?? null;
+		const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 		if (!evalAccess.hasClinicalAccess) {
 			return reply.code(403).send({
 				error: "PermissionDenied",
@@ -284,10 +281,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
-
-		const studies = await withTenantReadCtx(orgId, async (tx) =>
+		const studies = await runReadTx(async (tx) =>
 			tx
 				.select({
 					id: schema.imagingStudies.id,
@@ -313,13 +307,13 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 				.leftJoin(
 					schema.patients,
 					and(
-						eq(schema.patients.organizationId, orgId),
+						eq(schema.patients.organizationId, organizationId),
 						eq(schema.patients.id, schema.imagingStudies.patientId),
 					),
 				)
 				.where(
 					and(
-						eq(schema.imagingStudies.organizationId, orgId),
+						eq(schema.imagingStudies.organizationId, organizationId),
 						inArray(schema.imagingStudies.bindingStatus, ["pending_review", "unassigned"]),
 						ne(schema.imagingStudies.status, "failed"),
 					),
@@ -345,12 +339,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/bind-patient",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "bind study to patient"))) return;
-
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
-
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -379,13 +368,12 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		}
 
 		const { studyId, patientId } = parsed.data;
-		const identity = getRequestIdentity(request);
 
-		const txResult = await withTenantWriteCtx(orgId, async (tx) => {
+		const txResult = await runWriteTx(async (tx) => {
 			const [patient] = await tx
 				.select({ id: schema.patients.id, fullName: schema.patients.fullName })
 				.from(schema.patients)
-				.where(and(eq(schema.patients.organizationId, orgId), eq(schema.patients.id, patientId)))
+				.where(and(eq(schema.patients.organizationId, organizationId), eq(schema.patients.id, patientId)))
 				.limit(1);
 
 			if (!patient) {
@@ -400,7 +388,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 					bindingConfidence: 100,
 					aiSummary: `Вручную привязано врачом к пациенту: ${patient.fullName}`,
 				})
-				.where(and(eq(schema.imagingStudies.organizationId, orgId), eq(schema.imagingStudies.id, studyId)))
+				.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, studyId)))
 				.returning();
 
 			if (!updatedStudy) {
@@ -408,10 +396,10 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			}
 
 			await recordStudySanpinDose(
-				orgId,
+				organizationId,
 				patient.id,
 				mapImagingStudy(updatedStudy, patient.fullName),
-				identity.userId ?? null,
+				principal?.userId ?? null,
 				tx,
 			);
 
@@ -450,12 +438,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/dismiss",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "dismiss study"))) return;
-
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
-
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -481,7 +464,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const [dismissed] = await withTenantWriteCtx(orgId, async (tx) =>
+		const [dismissed] = await runWriteTx(async (tx) =>
 			tx
 				.update(schema.imagingStudies)
 				.set({
@@ -489,7 +472,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 					bindingStatus: "unassigned",
 					aiSummary: "Отклонено врачом (скрыто из очереди автодетекта КТ)",
 				})
-				.where(and(eq(schema.imagingStudies.organizationId, orgId), eq(schema.imagingStudies.id, parsed.data.studyId)))
+				.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, parsed.data.studyId)))
 				.returning({ id: schema.imagingStudies.id }),
 		);
 

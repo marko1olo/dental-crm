@@ -1,12 +1,8 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationAccess, requireClinicalReadAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
 import { getImagingAnnotationsForStudy, saveImagingMeasurementsForStudy } from "../../../db/imagingMeasurementsQuery.js";
 import { getImagingStudyById } from "../../../db/imagingQuery.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
-import { getImagingOrganizationId, sendImagingStudyNotFound } from "../imagingHelpers.js";
+import { extractRouteIdParam, sendImagingStudyNotFound, type StudiesReadContext, type StudiesWriteContext } from "../imagingHelpers.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 
 const measurementItemSchema = z
@@ -30,12 +26,9 @@ const saveMeasurementsBodySchema = z.union([
 	z.array(measurementItemSchema),
 ]);
 
-export async function getMeasurementsHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "imaging measurements read"))) return;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
-	const evalAccess = evaluateClinicalAccess(staffRole);
+export async function getMeasurementsHandler({ principal, organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
+	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied", permission: "clinical.imaging.read", role: staffRole,
@@ -43,26 +36,21 @@ export async function getMeasurementsHandler(request: FastifyRequest, reply: Fas
 		});
 	}
 
-	const { id } = request.params as { id: string };
+	const id = extractRouteIdParam(request.params, "id");
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
 
-	const study = await withTenantCtx(orgId, (tx) => getImagingStudyById(orgId, id, tx));
+	const study = await runReadTx((tx) => getImagingStudyById(orgId, id, tx));
 	if (!study) return sendImagingStudyNotFound(reply);
 
 	const measurements = await getImagingAnnotationsForStudy(orgId, id);
 	return reply.code(200).send(measurements);
 }
 
-export async function saveMeasurementsHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging measurements save"))) return;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
-	const evalAccess = evaluateClinicalAccess(staffRole);
+export async function saveMeasurementsHandler({ principal, organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
+	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
+	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied", permission: "clinical.imaging.write", role: staffRole,
@@ -70,12 +58,10 @@ export async function saveMeasurementsHandler(request: FastifyRequest, reply: Fa
 		});
 	}
 
-	const { id } = request.params as { id: string };
+	const id = extractRouteIdParam(request.params, "id");
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
 
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -95,7 +81,7 @@ export async function saveMeasurementsHandler(request: FastifyRequest, reply: Fa
 		});
 	}
 
-	const txResult = await withTenantCtx(orgId, async (tx) => {
+	const txResult = await runWriteTx(async (tx) => {
 		const study = await getImagingStudyById(orgId, id, tx);
 		if (!study) return { status: "not_found" as const };
 		if (!study.patientId) return { status: "missing_patient" as const };

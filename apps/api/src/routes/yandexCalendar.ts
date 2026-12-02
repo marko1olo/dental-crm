@@ -15,8 +15,14 @@ import {
 	validateIcsRFC5545,
 	type IcalAppointmentItem,
 } from "@dental/shared";
-import { definePublicRoute, defineStreamRoute } from "../core/routeFactories.js";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import {
+	definePublicRoute,
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
+import type { TenantDb } from "../db/client.js";
+import { withSuperuserBypass, withTenantReadCtx } from "../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -25,7 +31,7 @@ import {
 	yandexCalendarSyncs,
 } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { requireStaffIdentity } from "../security/identity.js";
+import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
 
 // Re-export shared functions for module and test backward compatibility
@@ -288,17 +294,24 @@ async function handleIcalFeedRequest(
 	}
 }
 
+const doctorIdOptionalParamsSchema = z
+	.object({
+		doctorId: z.string().optional(),
+	})
+	.strict();
+
 export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 	// OAuth URL для Яндекс.Календаря
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/integrations/yandex-calendar/auth",
-		permission: "public",
+		permission: "schedule.read",
+		authOptions: {
+			requireStaffToken: true,
+			allowUnverifiedHeaderRead: true,
+		},
 		handler: async ({ request, reply }) => {
 			try {
-				const identity = await requireStaffIdentity(request, reply);
-				if (!identity?.organizationId) return;
-
 				return {
 					authUrl:
 						"https://oauth.yandex.ru/authorize?response_type=code&client_id=dente_crm",
@@ -315,100 +328,103 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 	});
 
 	// Сохранение настроек Яндекс.Календаря для врача
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/integrations/yandex-calendar/settings",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identity = await requireStaffIdentity(request, reply);
-			if (!identity?.userId || !identity?.organizationId) return;
-			const staffId = identity.userId;
-			const orgId = identity.organizationId;
-
-			try {
-				const body = SettingsSchema.parse(request.body);
-				await withTenantWriteCtx(orgId, async (tx) => {
-					const [existingUser] = await tx
-						.select({ yandexCalendarToken: users.yandexCalendarToken })
-						.from(users)
-						.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
-						.limit(1);
-
-					const prevMeta = extractDoctorTokenMeta(existingUser?.yandexCalendarToken);
-					let nextTokenValue: unknown = body.yandexCalendarToken;
-
-					if (body.yandexCalendarToken === null) {
-						nextTokenValue =
-							prevMeta.tokenVersion !== undefined || prevMeta.rotatedAt !== undefined
-								? {
-										...(prevMeta.tokenVersion !== undefined
-											? { tokenVersion: prevMeta.tokenVersion }
-											: {}),
-										...(prevMeta.rotatedAt !== undefined
-											? { rotatedAt: prevMeta.rotatedAt }
-											: {}),
-									}
-								: null;
-					} else if (typeof body.yandexCalendarToken === "string") {
-						nextTokenValue =
-							prevMeta.tokenVersion !== undefined || prevMeta.rotatedAt !== undefined
-								? {
-										...prevMeta,
-										oauthToken: body.yandexCalendarToken,
-									}
-								: body.yandexCalendarToken;
-					} else {
-						nextTokenValue = {
-							...prevMeta,
-							...body.yandexCalendarToken,
-						};
-					}
-
-					await tx
-						.update(users)
-						.set({
-							yandexCalendarId: body.yandexCalendarId,
-							yandexCalendarToken: nextTokenValue,
-						})
-						.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)));
+		permission: { anyOf: ["schedule.write", "settings.write"] },
+		authOptions: {
+			requireStaffToken: true,
+		},
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
+			const staffId = principal.userId;
+			if (!staffId) {
+				return reply.code(401).send({
+					error: "StaffAuthRequired",
+					message: "Требуется вход сотрудника.",
 				});
+			}
 
-				return { success: true };
-			} catch (err: unknown) {
-				request.log.error(err, "Failed to update Yandex Calendar settings");
+			const parsed = SettingsSchema.safeParse(request.body);
+			if (!parsed.success) {
 				return reply.code(400).send({
 					error: "InvalidPayload",
 					message: "Некорректные параметры настроек Яндекс.Календаря.",
 				});
 			}
+			const body = parsed.data;
+
+			const [existingUser] = await tx
+				.select({ yandexCalendarToken: users.yandexCalendarToken })
+				.from(users)
+				.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
+				.limit(1);
+
+			const prevMeta = extractDoctorTokenMeta(existingUser?.yandexCalendarToken);
+			let nextTokenValue: unknown = body.yandexCalendarToken;
+
+			if (body.yandexCalendarToken === null) {
+				nextTokenValue =
+					prevMeta.tokenVersion !== undefined || prevMeta.rotatedAt !== undefined
+						? {
+								...(prevMeta.tokenVersion !== undefined
+									? { tokenVersion: prevMeta.tokenVersion }
+									: {}),
+								...(prevMeta.rotatedAt !== undefined
+									? { rotatedAt: prevMeta.rotatedAt }
+									: {}),
+							}
+						: null;
+			} else if (typeof body.yandexCalendarToken === "string") {
+				nextTokenValue =
+					prevMeta.tokenVersion !== undefined || prevMeta.rotatedAt !== undefined
+						? {
+								...prevMeta,
+								oauthToken: body.yandexCalendarToken,
+							}
+						: body.yandexCalendarToken;
+			} else {
+				nextTokenValue = {
+					...prevMeta,
+					...body.yandexCalendarToken,
+				};
+			}
+
+			await tx
+				.update(users)
+				.set({
+					yandexCalendarId: body.yandexCalendarId,
+					yandexCalendarToken: nextTokenValue,
+				})
+				.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)));
+
+			return { success: true };
 		},
 	});
 
 	// Список синхронизаций с Яндекс Календарём
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/integrations/yandex-calendar-syncs",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "schedule.read",
+		authOptions: {
+			requireStaffToken: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {
-				const identity = await requireStaffIdentity(request, reply);
-				if (!identity?.organizationId) return;
-				const orgId = identity.organizationId;
-
-				const syncs = await withTenantReadCtx(orgId, (tx) =>
-					tx
-						.select({
-							id: yandexCalendarSyncs.id,
-							organizationId: yandexCalendarSyncs.organizationId,
-							doctorName: users.fullName,
-							yandexCalendarId: yandexCalendarSyncs.yandexCalendarId,
-							syncStatus: yandexCalendarSyncs.syncStatus,
-							lastSyncedAt: yandexCalendarSyncs.lastSyncAt,
-						})
-						.from(yandexCalendarSyncs)
-						.innerJoin(users, eq(yandexCalendarSyncs.doctorId, users.id))
-						.where(eq(yandexCalendarSyncs.organizationId, orgId)),
-				);
+				const syncs = await tx
+					.select({
+						id: yandexCalendarSyncs.id,
+						organizationId: yandexCalendarSyncs.organizationId,
+						doctorName: users.fullName,
+						yandexCalendarId: yandexCalendarSyncs.yandexCalendarId,
+						syncStatus: yandexCalendarSyncs.syncStatus,
+						lastSyncedAt: yandexCalendarSyncs.lastSyncAt,
+					})
+					.from(yandexCalendarSyncs)
+					.innerJoin(users, eq(yandexCalendarSyncs.doctorId, users.id))
+					.where(eq(yandexCalendarSyncs.organizationId, orgId));
 
 				return syncs;
 			} catch (error: unknown) {
@@ -422,18 +438,24 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 	});
 
 	// Ручной запуск синхронизации
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/integrations/yandex-calendar/sync",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["schedule.write", "settings.write"] },
+		authOptions: {
+			requireStaffToken: true,
+		},
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			try {
-				const identity = await requireStaffIdentity(request, reply);
-				if (!identity?.userId || !identity?.organizationId) return;
-				const staffId = identity.userId;
-				const orgId = identity.organizationId;
+				const staffId = principal.userId;
+				if (!staffId) {
+					return reply.code(401).send({
+						error: "StaffAuthRequired",
+						message: "Требуется вход сотрудника.",
+					});
+				}
 
-				const outcome = await withTenantWriteCtx(orgId, async (tx) => {
 				const [staffInfo] = await tx
 					.select({
 						yandexCalendarId: users.yandexCalendarId,
@@ -443,7 +465,10 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)));
 
 				if (!staffInfo?.yandexCalendarId || !staffInfo?.yandexCalendarToken) {
-					return { notConnected: true as const };
+					return reply.code(400).send({
+						error: "YandexCalendarNotConnected",
+						message: "Яндекс.Календарь не подключен для данного сотрудника.",
+					});
 				}
 
 				const [existingSync] = await tx
@@ -481,84 +506,88 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					});
 				}
 
-				return { notConnected: false as const };
-			});
-
-			if (outcome.notConnected) {
-				return reply.code(400).send({
-					error: "YandexCalendarNotConnected",
-					message: "Яндекс.Календарь не подключен для данного сотрудника.",
+				return { success: true, message: "Синхронизация с Яндекс.Календарем успешно запущена." };
+			} catch (error: unknown) {
+				request.log.error(error);
+				return reply.status(500).send({
+					error: "InternalServerError",
+					message: "Ошибка при синхронизации с Яндекс.Календарем.",
 				});
 			}
-
-			return { success: true, message: "Синхронизация с Яндекс.Календарем успешно запущена." };
-		} catch (error: unknown) {
-			request.log.error(error);
-			return reply.status(500).send({
-				error: "InternalServerError",
-				message: "Ошибка при синхронизации с Яндекс.Календарем.",
-			});
-		}
 		},
 	});
 
 	// Получение защищенной ссылки на iCal фид текущего авторизованного врача
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/integrations/yandex-calendar/feed-url",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identity = await requireStaffIdentity(request, reply);
-			if (!identity?.userId || !identity?.organizationId) return;
+		permission: "schedule.read",
+		authOptions: {
+			requireStaffToken: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ tx, principal, organizationId: orgId, reply }) => {
+			const staffId = principal.userId;
+			if (!staffId) {
+				return reply.code(401).send({
+					error: "StaffAuthRequired",
+					message: "Требуется вход сотрудника.",
+				});
+			}
 
-			const orgId = identity.organizationId;
-			const staffId = identity.userId;
-			const user = await withTenantReadCtx(orgId, (tx) =>
-				tx
-					.select({
-						id: users.id,
-						fullName: users.fullName,
-						yandexCalendarToken: users.yandexCalendarToken,
-					})
-					.from(users)
-					.where(
-						and(
-							eq(users.id, staffId),
-							eq(users.organizationId, orgId),
-						),
-					)
-					.then((r) => r[0]),
-			);
+			const user = await tx
+				.select({
+					id: users.id,
+					fullName: users.fullName,
+					yandexCalendarToken: users.yandexCalendarToken,
+				})
+				.from(users)
+				.where(
+					and(
+						eq(users.id, staffId),
+						eq(users.organizationId, orgId),
+					),
+				)
+				.then((r) => r[0]);
 
-			const tokenMeta = user?.yandexCalendarToken as DoctorTokenMeta | null;
-			const version = tokenMeta?.tokenVersion ?? 1;
+			const tokenMeta = extractDoctorTokenMeta(user?.yandexCalendarToken);
+			const version = tokenMeta.tokenVersion ?? 1;
 
 			const token = generateDoctorIcalToken({
-				doctorId: identity.userId,
-				organizationId: identity.organizationId,
+				doctorId: staffId,
+				organizationId: orgId,
 				tokenVersion: version,
 			});
 
 			return {
 				feedUrl: `/api/schedule/ical/doctor/${token}.ics`,
-				doctorId: identity.userId,
-				doctorName: user?.fullName || identity.fullName,
+				doctorId: staffId,
+				doctorName: user?.fullName || principal.fullName,
 				tokenVersion: version,
 			};
 		},
 	});
 
 	// Получение защищенной ссылки на iCal фид для конкретного врача (доступно врачу или владельцу)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule/ical/doctor/:doctorId/feed-url",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identity = await requireStaffIdentity(request, reply);
-			if (!identity?.userId || !identity?.organizationId) return;
+		permission: "schedule.read",
+		authOptions: {
+			requireStaffToken: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		paramsSchema: doctorIdOptionalParamsSchema,
+		handler: async ({ tx, principal, organizationId: orgId, params, request, reply }) => {
+			const staffId = principal.userId;
+			if (!staffId) {
+				return reply.code(401).send({
+					error: "StaffAuthRequired",
+					message: "Требуется вход сотрудника.",
+				});
+			}
 
-			const params = request.params as { doctorId?: string };
-			const targetDoctorId = params.doctorId || identity.userId;
+			const targetDoctorId = params.doctorId || staffId;
 			if (!UUID_REGEX.test(targetDoctorId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -567,11 +596,11 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 			}
 
 			// Проверка прав: только сам врач или администратор/владелец
-			const isSelf = identity.userId === targetDoctorId;
+			const isSelf = staffId === targetDoctorId;
 			const isPrivileged =
-				identity.role === "owner" ||
-				identity.role === "admin" ||
-				identity.role === "administrator";
+				principal.role === "owner" ||
+				principal.role === "admin" ||
+				principal.role === "administrator";
 			if (!isSelf && !isPrivileged) {
 				return reply.code(403).send({
 					error: "Forbidden",
@@ -579,81 +608,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const orgId = identity.organizationId;
-			const targetUser = await withTenantReadCtx(orgId, (tx) =>
-				tx
-					.select({
-						id: users.id,
-						fullName: users.fullName,
-						isActive: users.isActive,
-						yandexCalendarToken: users.yandexCalendarToken,
-					})
-					.from(users)
-					.where(
-						and(
-							eq(users.id, targetDoctorId),
-							eq(users.organizationId, orgId),
-						),
-					)
-					.then((r) => r[0]),
-			);
-
-			if (!targetUser || !targetUser.isActive) {
-				return reply.code(404).send({
-					error: "DoctorNotFound",
-					message: "Врач не найден или не активен в этой организации.",
-				});
-			}
-
-			const tokenMeta = targetUser.yandexCalendarToken as DoctorTokenMeta | null;
-			const version = tokenMeta?.tokenVersion ?? 1;
-
-			const token = generateDoctorIcalToken({
-				doctorId: targetUser.id,
-				organizationId: identity.organizationId,
-				tokenVersion: version,
-			});
-
-			return {
-				doctorId: targetUser.id,
-				doctorName: targetUser.fullName,
-				feedUrl: `/api/schedule/ical/doctor/${token}.ics`,
-				webcalUrl: `webcal://${request.headers.host || "localhost"}/api/schedule/ical/doctor/${token}.ics`,
-				tokenVersion: version,
-				tokenCreatedAt: tokenMeta?.rotatedAt || null,
-			};
-		},
-	});
-
-	async function performDoctorIcalRotate(
-		request: FastifyRequest,
-		reply: FastifyReply,
-		identity: NonNullable<Awaited<ReturnType<typeof requireStaffIdentity>>>,
-		targetDoctorId: string,
-	) {
-		if (!identity.userId || !identity.organizationId) return;
-		if (!UUID_REGEX.test(targetDoctorId)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный идентификатор врача (ожидается UUID).",
-			});
-		}
-
-		const isSelf = identity.userId === targetDoctorId;
-		const isPrivileged =
-			identity.role === "owner" ||
-			identity.role === "admin" ||
-			identity.role === "administrator";
-		if (!isSelf && !isPrivileged) {
-			return reply.code(403).send({
-				error: "Forbidden",
-				message: "Недостаточно прав для ротации ссылки расписания другого врача.",
-			});
-		}
-
-		const orgId = identity.organizationId;
-		const rotateResult = await withTenantWriteCtx(orgId, async (tx) => {
-			const [targetUser] = await tx
+			const targetUser = await tx
 				.select({
 					id: users.id,
 					fullName: users.fullName,
@@ -666,49 +621,112 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 						eq(users.id, targetDoctorId),
 						eq(users.organizationId, orgId),
 					),
-				);
+				)
+				.then((r) => r[0]);
 
 			if (!targetUser || !targetUser.isActive) {
-				return null;
+				return reply.code(404).send({
+					error: "DoctorNotFound",
+					message: "Врач не найден или не активен в этой организации.",
+				});
 			}
 
-			const prevMeta = extractDoctorTokenMeta(targetUser.yandexCalendarToken);
-			const newVersion = (prevMeta.tokenVersion ?? 1) + 1;
-			const rotatedAt = new Date().toISOString();
+			const tokenMeta = extractDoctorTokenMeta(targetUser.yandexCalendarToken);
+			const version = tokenMeta.tokenVersion ?? 1;
 
-			const newMeta: DoctorTokenMeta = {
-				...prevMeta,
-				tokenVersion: newVersion,
-				rotatedAt,
+			const token = generateDoctorIcalToken({
+				doctorId: targetUser.id,
+				organizationId: orgId,
+				tokenVersion: version,
+			});
+
+			return {
+				doctorId: targetUser.id,
+				doctorName: targetUser.fullName,
+				feedUrl: `/api/schedule/ical/doctor/${token}.ics`,
+				webcalUrl: `webcal://${request.headers.host || "localhost"}/api/schedule/ical/doctor/${token}.ics`,
+				tokenVersion: version,
+				tokenCreatedAt: tokenMeta.rotatedAt || null,
 			};
+		},
+	});
 
-			await tx
-				.update(users)
-				.set({
-					yandexCalendarToken: newMeta,
-				})
-				.where(
-					and(
-						eq(users.id, targetDoctorId),
-						eq(users.organizationId, orgId),
-					),
-				);
+	async function performDoctorIcalRotate(
+		tx: TenantDb,
+		request: FastifyRequest,
+		reply: FastifyReply,
+		principal: VerifiedPrincipal,
+		targetDoctorId: string,
+	) {
+		const staffId = principal.userId;
+		const orgId = principal.organizationId;
+		if (!staffId || !orgId) return;
+		if (!UUID_REGEX.test(targetDoctorId)) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный идентификатор врача (ожидается UUID).",
+			});
+		}
 
-			return { targetUser, newVersion, rotatedAt };
-		});
+		const isSelf = staffId === targetDoctorId;
+		const isPrivileged =
+			principal.role === "owner" ||
+			principal.role === "admin" ||
+			principal.role === "administrator";
+		if (!isSelf && !isPrivileged) {
+			return reply.code(403).send({
+				error: "Forbidden",
+				message: "Недостаточно прав для ротации ссылки расписания другого врача.",
+			});
+		}
 
-		if (!rotateResult) {
+		const [targetUser] = await tx
+			.select({
+				id: users.id,
+				fullName: users.fullName,
+				isActive: users.isActive,
+				yandexCalendarToken: users.yandexCalendarToken,
+			})
+			.from(users)
+			.where(
+				and(
+					eq(users.id, targetDoctorId),
+					eq(users.organizationId, orgId),
+				),
+			);
+
+		if (!targetUser || !targetUser.isActive) {
 			return reply.code(404).send({
 				error: "DoctorNotFound",
 				message: "Врач не найден в организации.",
 			});
 		}
 
-		const { targetUser, newVersion, rotatedAt } = rotateResult;
+		const prevMeta = extractDoctorTokenMeta(targetUser.yandexCalendarToken);
+		const newVersion = (prevMeta.tokenVersion ?? 1) + 1;
+		const rotatedAt = new Date().toISOString();
+
+		const newMeta: DoctorTokenMeta = {
+			...prevMeta,
+			tokenVersion: newVersion,
+			rotatedAt,
+		};
+
+		await tx
+			.update(users)
+			.set({
+				yandexCalendarToken: newMeta,
+			})
+			.where(
+				and(
+					eq(users.id, targetDoctorId),
+					eq(users.organizationId, orgId),
+				),
+			);
 
 		const newToken = generateDoctorIcalToken({
 			doctorId: targetDoctorId,
-			organizationId: identity.organizationId,
+			organizationId: orgId,
 			tokenVersion: newVersion,
 		});
 
@@ -728,29 +746,33 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 	}
 
 	// Мгновенная ротация токена подписки iCal (при компрометации ссылки)
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/schedule/ical/doctor/:doctorId/rotate",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identity = await requireStaffIdentity(request, reply);
-			if (!identity?.userId || !identity?.organizationId) return;
-
-			const params = request.params as { doctorId?: string };
-			const targetDoctorId = params.doctorId || identity.userId;
-			return performDoctorIcalRotate(request, reply, identity, targetDoctorId);
+		permission: { anyOf: ["schedule.write", "settings.write", "schedule.read"] },
+		authOptions: {
+			requireStaffToken: true,
+		},
+		idempotency: "optional_header",
+		paramsSchema: doctorIdOptionalParamsSchema,
+		handler: async ({ tx, principal, params, request, reply }) => {
+			const targetDoctorId = params.doctorId || principal.userId || "";
+			return performDoctorIcalRotate(tx, request, reply, principal, targetDoctorId);
 		},
 	});
 
 	// Ротация для текущего пользователя
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/schedule/ical/rotate",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const identity = await requireStaffIdentity(request, reply);
-			if (!identity?.userId || !identity?.organizationId) return;
-			return performDoctorIcalRotate(request, reply, identity, identity.userId);
+		permission: { anyOf: ["schedule.write", "settings.write", "schedule.read"] },
+		authOptions: {
+			requireStaffToken: true,
+		},
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, request, reply }) => {
+			const targetDoctorId = principal.userId || "";
+			return performDoctorIcalRotate(tx, request, reply, principal, targetDoctorId);
 		},
 	});
 

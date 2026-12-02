@@ -302,7 +302,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		assert.strictEqual(res.statusCode, 403, "Маркетолог не имеет доступа к снимкам приёма");
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.visit.attachments.read");
+		assert.strictEqual(body.permission, "clinical.read");
 	});
 
 	await suite.test("3. GET /api/files/visits/:visitId/attachments — врач успешно получает доступ к снимкам приёма", async () => {
@@ -516,7 +516,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.prescription.write");
+		assert.strictEqual(body.permission, "clinical.write");
 	});
 
 	await suite.test("12. GET /api/dicomweb/studies — маркетолог блокируется с 403 при попытке поиска КТ / DICOM исследований", async () => {
@@ -556,7 +556,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.tasks.read");
+		assert.strictEqual(body.permission, "clinical.read");
 	});
 
 	await suite.test("14. POST /api/clinical/phase-completions — маркетолог блокируется с 403 при попытке закрытия клинического этапа", async () => {
@@ -581,7 +581,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.phase.write");
+		assert.strictEqual(body.permission, "clinical.write");
 	});
 
 	await suite.test("15. POST /api/clinical/rules — маркетолог блокируется с 403 при попытке создания клинических правил", async () => {
@@ -608,7 +608,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.rules.write");
+		assert.strictEqual(body.permission, "clinical.write");
 	});
 
 	await suite.test("16. GET /api/anesthesia/patients/:id/logs — маркетолог блокируется с 403 при чтении протоколов анестезии", async () => {
@@ -628,7 +628,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.anesthesia.read");
+		assert.strictEqual(body.permission, "clinical.read");
 	});
 
 	await suite.test("17. POST /api/anesthesia/patients/:id/logs — маркетолог блокируется с 403 при создании протокола анестезии", async () => {
@@ -653,7 +653,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.anesthesia.write");
+		assert.strictEqual(body.permission, "clinical.write");
 	});
 
 	await suite.test("18. POST /api/anesthesia/calculate-safety — маркетолог блокируется с 403 при вызове клинического калькулятора доз", async () => {
@@ -677,7 +677,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.anesthesia.calculate");
+		assert.strictEqual(body.permission, "clinical.read");
 	});
 
 	await suite.test("19. DELETE /api/anesthesia/logs/:id — маркетолог блокируется с 403 при попытке удаления протокола анестезии", async () => {
@@ -697,7 +697,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.anesthesia.delete");
+		assert.strictEqual(body.permission, "clinical.write");
 	});
 
 	await suite.test("20. GET /api/clinical/lab-orders — маркетолог блокируется с 403 при чтении нарядов ЗТЛ", async () => {

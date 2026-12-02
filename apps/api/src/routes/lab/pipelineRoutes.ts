@@ -7,15 +7,22 @@ import {
 } from "./pipelineModules/labOrderEventsHandlers.js";
 import { handleUpdatePipelineStage } from "./pipelineModules/pipelineStageHandler.js";
 import { handleGetWarrantyPassport } from "./pipelineModules/warrantyPassportHandler.js";
+import { handleIssueWarrantyPassport } from "./pipelineModules/warrantyPassportIssueHandler.js";
 
 const LAB_PIPELINE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
 } as const;
 
-const LAB_PIPELINE_READ_PERMISSION = labClinicalPermission("clinical.lab_order.read");
-const LAB_PIPELINE_PASSPORT_PERMISSION = labClinicalPermission("clinical.lab_order.passport.read");
-const LAB_PIPELINE_WRITE_PERMISSION = labClinicalPermission("clinical.lab_order.write");
+const LAB_PIPELINE_READ_PERMISSION = {
+	...labClinicalPermission("clinical.lab_order.read"),
+} as const;
+const LAB_PIPELINE_PASSPORT_PERMISSION = {
+	...labClinicalPermission("clinical.lab_order.passport.read"),
+} as const;
+const LAB_PIPELINE_WRITE_PERMISSION = {
+	...labClinicalPermission("clinical.lab_order.write"),
+} as const;
 
 export async function registerLabPipelineRoutes(app: FastifyInstance) {
 	// Журнал этапов наряда ЗТЛ и аудит событий (READ ONLY)
@@ -62,22 +69,47 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 			handleCreateLabOrderEvent(request, reply, { organizationId, runWriteTx }),
 	});
 
-	// Официальный гарантийный паспорт ортопедической конструкции
+	// Официальный гарантийный паспорт ортопедической конструкции (строго READ ONLY на GET)
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/clinical/lab-orders/:id/warranty-passport",
 		permission: LAB_PIPELINE_PASSPORT_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleGetWarrantyPassport(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ organizationId, runReadTx, request, reply }) =>
+			handleGetWarrantyPassport(request, reply, { organizationId, runReadTx }),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/lab/orders/:id/warranty-passport",
 		permission: LAB_PIPELINE_PASSPORT_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
+		handler: async ({ organizationId, runReadTx, request, reply }) =>
+			handleGetWarrantyPassport(request, reply, { organizationId, runReadTx }),
+	});
+
+	const issueWarrantyPassportSchema = {
+		headers: {
+			type: "object",
+			description: "Оформление гарантийного паспорта ЗТЛ в PG18 с проверкой Idempotency-Key",
+		},
+	} as const;
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/clinical/lab-orders/:id/warranty-passport",
+		permission: LAB_PIPELINE_WRITE_PERMISSION,
+		authOptions: LAB_PIPELINE_AUTH,
+		schema: issueWarrantyPassportSchema,
 		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleGetWarrantyPassport(request, reply, { organizationId, runWriteTx }),
+			handleIssueWarrantyPassport(request, reply, { organizationId, runWriteTx }),
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/lab/orders/:id/warranty-passport",
+		permission: LAB_PIPELINE_WRITE_PERMISSION,
+		authOptions: LAB_PIPELINE_AUTH,
+		schema: issueWarrantyPassportSchema,
+		handler: async ({ organizationId, runWriteTx, request, reply }) =>
+			handleIssueWarrantyPassport(request, reply, { organizationId, runWriteTx }),
 	});
 
 	// Перевод заказа ЗТЛ по каноническому 5-этапному пайплайну

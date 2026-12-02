@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { requireResolvedOrganizationId } from "../../accessGuard.js";
-import { withTenantCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
 import {
 	denteMaxBotConfigs,
 	denteTelegramAccountConfigs,
@@ -13,6 +12,13 @@ import {
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { testConnectionSchema } from "./schemas.js";
+
+export interface StreamOverviewContext {
+	organizationId: string;
+	request: FastifyRequest;
+	reply: FastifyReply;
+	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+}
 
 const logger = createApiLogger("messengersOverview");
 const PROBE_TIMEOUT_MS = 8000;
@@ -60,8 +66,12 @@ function safeResolveToken(
 	}
 }
 
-async function resolveProbeTarget(orgId: string, channelId: string): Promise<ProbeTarget> {
-	return withTenantCtx(orgId, async (tx): Promise<ProbeTarget> => {
+async function resolveProbeTarget(
+	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>,
+	orgId: string,
+	channelId: string,
+): Promise<ProbeTarget> {
+	return runReadTx(async (tx): Promise<ProbeTarget> => {
 		if (channelId === "tg_bot" || channelId === "telegram") {
 			const label = "Telegram";
 			const rows = await tx
@@ -388,11 +398,8 @@ async function runExternalConnectionProbe(
  * Обзорный статус всех каналов мессенджеров клиники.
  * Все токены гарантированно маскируются через OmnichannelTokenVault.
  */
-export async function getMessengersOverviewHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "messengers overview read");
-	if (!orgId) return;
-
-	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await withTenantCtx(orgId, async (tx) =>
+export async function getMessengersOverviewHandler({ organizationId: orgId, reply, runReadTx }: StreamOverviewContext) {
+	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await runReadTx(async (tx) =>
 		Promise.all([
 			tx
 				.select()
@@ -594,10 +601,7 @@ export async function getMessengersOverviewHandler(request: FastifyRequest, repl
  * POST /api/messengers/test-connection
  * Честная HTTP-проверка связи с выбранным шлюзом мессенджера (токен расшифровывается короткой TX, HTTP-запрос идёт строго вне PG TX).
  */
-export async function handleTestConnection(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "messengers test connection");
-	if (!orgId) return;
-
+export async function handleTestConnection({ organizationId: orgId, request, reply, runReadTx }: StreamOverviewContext) {
 	const parse = testConnectionSchema.safeParse(request.body);
 	if (!parse.success) {
 		return reply.code(400).send({
@@ -607,7 +611,7 @@ export async function handleTestConnection(request: FastifyRequest, reply: Fasti
 	}
 
 	const { channelId } = parse.data;
-	const target = await resolveProbeTarget(orgId, channelId);
+	const target = await resolveProbeTarget(runReadTx, orgId, channelId);
 
 	if (target.kind === "unconfigured") {
 		return reply.send({

@@ -1,15 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalReadAccess } from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import {
-	getRequestIdentity,
-	requireOrganizationId,
-	requireStaffIdentity,
-} from "../../security/identity.js";
+import { definePublicRoute, defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { recentPatientViewBodySchema } from "./types.js";
+
+const CLINICAL_DIAGNOSIS_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 const catalog804nQuerySchema = z
 	.object({
@@ -53,23 +51,20 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 		return reply.status(200).send(items);
 	};
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/clinical/804n",
-		permission: "public",
 		handler: async ({ request, reply }) => handleGet804nCatalog(request, reply),
 	});
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/clinical/nomenclature",
-		permission: "public",
 		handler: async ({ request, reply }) => handleGet804nCatalog(request, reply),
 	});
 
-	defineStreamRoute(app, {
+	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/clinical/icd10",
-		permission: "public",
 		handler: async ({ request, reply }) => {
 			const parsedQuery = icd10QuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
@@ -93,24 +88,22 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/hr/recent-patients",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["clinical.read", "patients.read"] },
+		authOptions: { requireStaffToken: true },
+		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
 			try {
-				const identity = await requireStaffIdentity(request, reply);
-				if (!identity) return reply;
-				if (!identity.organizationId || !identity.userId) {
+				const userId = principal?.userId;
+				if (!organizationId || !userId) {
 					return reply.status(401).send({
 						error: "Unauthorized",
 						message: "Не удалось определить организацию или идентификатор сотрудника.",
 					});
 				}
-				const orgId = identity.organizationId;
-				const userId = identity.userId;
 				const { getRecentPatientHistoryFromDb } = await import(
 					"../../db/recentPatientHistoryQuery.js"
 				);
-				const rows = await withTenantReadCtx(orgId, () =>
-					getRecentPatientHistoryFromDb(orgId, userId),
+				const rows = await runReadTx(() =>
+					getRecentPatientHistoryFromDb(organizationId, userId),
 				);
 				return reply.status(200).send(rows);
 			} catch (error: unknown) {
@@ -126,12 +119,12 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/hr/recent-patients",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: { anyOf: ["clinical.read", "patients.read", "patients.write"] },
+		authOptions: { requireStaffToken: true },
+		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
 			try {
-				const identity = await requireStaffIdentity(request, reply);
-				if (!identity) return reply;
-				if (!identity.organizationId || !identity.userId) {
+				const userId = principal?.userId;
+				if (!organizationId || !userId) {
 					return reply.status(401).send({
 						error: "Unauthorized",
 						message: "Не удалось определить организацию или идентификатор сотрудника.",
@@ -156,13 +149,11 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 						message: "Не указан пациент, карточку которого открыли.",
 					});
 				}
-				const orgId = identity.organizationId;
-				const userId = identity.userId;
 				const { recordPatientViewInDb } = await import(
 					"../../db/recentPatientHistoryQuery.js"
 				);
-				const result = await withTenantWriteCtx(orgId, () =>
-					recordPatientViewInDb(orgId, userId, patientId),
+				const result = await runWriteTx(() =>
+					recordPatientViewInDb(organizationId, userId, patientId),
 				);
 				if (!result.recorded) {
 					return reply.status(404).send({
@@ -182,56 +173,39 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 	});
 
 	// COMPETITOR FEATURE #6: маркетинг::фильтр_потерянных_пациентов_в_отчете
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/analytics/lost-patients-filters",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.read",
+		authOptions: CLINICAL_DIAGNOSIS_AUTH,
+		handler: async ({ principal, tx, organizationId, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalReadAccess(
-						request,
-						reply,
-						"lost patients filters",
-					))
-				) {
-					return reply;
-				}
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
-
-				const identity = getRequestIdentity(request);
-				const staffRole = identity.role ?? request.user?.role ?? null;
+				const staffRole = principal?.role ?? request.user?.role ?? null;
 				if (staffRole) {
-					const evalAccess = evaluateClinicalAccess(staffRole, {
-						clinicalRole: identity.clinicalRole ?? null,
-						canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-						specialties: identity.specialties ?? null,
-					});
+					const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 					if (!evalAccess.hasClinicalAccess) {
-						return reply.code(403).send({
+						reply.code(403);
+						return {
 							error: "PermissionDenied",
 							permission: "clinical.analytics.read",
 							role: staffRole,
 							message:
 								"Доступ к фильтрам потерянных пациентов ограничен 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
-						});
+						};
 					}
 				}
 
 				const { getLostPatientsFiltersFromDb } = await import(
 					"../../db/lostPatientsFiltersQuery.js"
 				);
-				const filters = await withTenantReadCtx(orgId, (tx) =>
-					getLostPatientsFiltersFromDb(orgId, tx),
-				);
-				return reply.status(200).send(filters);
+				return getLostPatientsFiltersFromDb(organizationId, tx);
 			} catch (error: unknown) {
 				request.log.error(error);
-				return reply.status(500).send({
+				reply.code(500);
+				return {
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при фильтрации потерянных пациентов.",
-				});
+				};
 			}
 		},
 	});

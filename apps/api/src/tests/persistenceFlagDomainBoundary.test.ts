@@ -468,7 +468,7 @@ const DECLARED_RESPECTING: {
 	},
 	{
 		module: "appointmentsQueryModules/scheduleReservationLockHelpers.ts",
-		kinds: [],
+		kinds: ["память"],
 		behaviour:
 			"При =off acquireCanonicalScheduleAdvisoryLocks пропускает pg_advisory_xact_lock, не требуя PostgreSQL-транзакции для операций расписания и слот-лизов в режиме памяти.",
 	},

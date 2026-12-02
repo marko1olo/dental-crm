@@ -1,10 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import {
-	requireNonDoctorAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	denteMaxBotConfigs,
 	denteTelegramBotConfigs,
@@ -18,16 +15,21 @@ import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault
 import type { BotChannel } from "../../services/bots/types.js";
 import { saveBotConfigSchema } from "./schemas.js";
 
+export interface StreamBotContext {
+	organizationId: string;
+	principal: VerifiedPrincipal;
+	request: FastifyRequest;
+	reply: FastifyReply;
+	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+	runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+}
+
 /**
  * GET /api/bots/configs
  * Получение настроек всех ботов клиники (токены отдаются в замаскированном виде).
  */
-export async function getBotConfigsHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "bots configs read");
-	if (!orgId) return;
-
-	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await withTenantReadCtx(
-		orgId,
+export async function getBotConfigsHandler({ organizationId: orgId, reply, runReadTx }: StreamBotContext) {
+	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await runReadTx(
 		async (tx) =>
 			Promise.all([
 				tx
@@ -106,12 +108,16 @@ export async function getBotConfigsHandler(request: FastifyRequest, reply: Fasti
  * POST /api/bots/configs
  * Сохранение / обновление конфигурации бота любого канала в 2 клика с шифрованием AES-256-GCM.
  */
-export async function saveBotConfigHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "bots config save");
-	if (!orgId) return;
-
-	const allowed = await requireNonDoctorAccess(request, reply);
-	if (!allowed) return reply;
+export async function saveBotConfigHandler({ organizationId: orgId, principal, request, reply, runWriteTx }: StreamBotContext) {
+	if (principal.role === "doctor") {
+		return reply.code(403).send({
+			error: "DoctorsNotAllowed",
+			protectedArea: "non-doctor mutation",
+			message:
+				"Врачам это действие в программе клиники закрыто. " +
+				"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
+		});
+	}
 
 	const parseResult = saveBotConfigSchema.safeParse(request.body);
 	if (!parseResult.success) {
@@ -144,7 +150,7 @@ export async function saveBotConfigHandler(request: FastifyRequest, reply: Fasti
 			: OmnichannelTokenVault.encrypt(body.greenApiToken, orgId);
 	}
 
-	await withTenantCtx(orgId, async (tx) => {
+	await runWriteTx(async (tx) => {
 		if (body.channel === "vk") {
 			const existing = await tx
 				.select({ id: denteVkBotConfigs.id })
@@ -343,11 +349,15 @@ export async function saveBotConfigHandler(request: FastifyRequest, reply: Fasti
  * GET /api/bots/:botId/status
  * Телеметрия, состояние задержек и счетчики сообщений рантайма бота.
  */
-export async function getBotStatusHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "bot status read");
-	if (!orgId) return;
-
-	const { botId } = request.params as { botId: string };
+export async function getBotStatusHandler({ organizationId: orgId, request, reply }: StreamBotContext) {
+	const rawParams = request.params;
+	const botId =
+		typeof rawParams === "object" &&
+		rawParams !== null &&
+		"botId" in rawParams &&
+		typeof rawParams.botId === "string"
+			? rawParams.botId
+			: "";
 	const parts = botId.split(":");
 	const channel = (parts[0] || "telegram") as BotChannel;
 	const targetOrgId = parts.length >= 3 ? parts[1] : orgId;
@@ -402,10 +412,7 @@ export async function getBotStatusHandler(request: FastifyRequest, reply: Fastif
  * GET /api/bots/metrics
  * Общие метрики движка ботов по всей системе.
  */
-export async function getEngineMetricsHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "bots engine metrics");
-	if (!orgId) return;
-
+export async function getEngineMetricsHandler({ reply }: StreamBotContext) {
 	const metrics = omnichannelBotEngine.getEngineMetrics();
 	return reply.send(metrics);
 }
@@ -414,11 +421,15 @@ export async function getEngineMetricsHandler(request: FastifyRequest, reply: Fa
  * GET /api/bots/:botId/export-source & GET /api/bots/:botId/export-zip
  * Выгрузка автономного ZIP-архива с исходным кодом демона бота (Node.js/Docker/Systemd).
  */
-export async function exportZipHandler(request: FastifyRequest, reply: FastifyReply) {
-	const orgId = await requireResolvedOrganizationId(request, reply, "export bot source");
-	if (!orgId) return;
-
-	const { botId } = request.params as { botId: string };
+export async function exportZipHandler({ organizationId: orgId, request, reply, runReadTx }: StreamBotContext) {
+	const rawParams = request.params;
+	const botId =
+		typeof rawParams === "object" &&
+		rawParams !== null &&
+		"botId" in rawParams &&
+		typeof rawParams.botId === "string"
+			? rawParams.botId
+			: "";
 	const parts = botId.split(":");
 	const channel = (parts[0] || "telegram") as BotChannel;
 	const targetOrgId = parts.length >= 3 ? parts[1] : orgId;
@@ -431,7 +442,7 @@ export async function exportZipHandler(request: FastifyRequest, reply: FastifyRe
 	}
 
 	let clinicName = "Клиника ДЕНТЕ";
-	const orgRecords = await withTenantCtx(orgId, (tx) =>
+	const orgRecords = await runReadTx((tx) =>
 		tx
 			.select({ name: organizations.name })
 			.from(organizations)

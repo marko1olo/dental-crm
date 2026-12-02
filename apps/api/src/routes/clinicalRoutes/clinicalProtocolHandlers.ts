@@ -7,12 +7,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	requireResolvedOrganizationId,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	createClinicalRuleInDb,
 	deleteClinicalRuleInDb,
@@ -20,8 +15,6 @@ import {
 	getClinicalRules,
 	updateClinicalRuleInDb,
 } from "../../db/clinicalQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { requireOrganizationId } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
 	UUID_PATTERN,
@@ -31,6 +24,11 @@ import {
 	resolveClinicalStaffRole,
 } from "./types.js";
 
+const CLINICAL_PROTOCOL_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
 /**
  * Clinical protocols, statutory evaluation rules, EMR templates, and security enforcements.
  */
@@ -38,17 +36,10 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/rules/evaluate",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.read",
+		authOptions: CLINICAL_PROTOCOL_AUTH,
+		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalReadAccess(
-						request,
-						reply,
-						"clinical rule evaluate",
-					))
-				)
-					return reply;
 				const input = parseClinicalPayload(
 					clinicalRuleEvaluationInputSchema,
 					request.body,
@@ -59,9 +50,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 						message: clinicalRuleEvaluationValidationMessage,
 					});
 				}
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
-				const evaluation = await withTenantReadCtx(orgId, (tx) =>
+				const evaluation = await runReadTx((tx) =>
 					evaluateClinicalRulesInDb(orgId, input, tx),
 				);
 				const blockingRule = evaluation.evaluations.find(
@@ -93,33 +82,21 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/rules",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.read",
+		authOptions: CLINICAL_PROTOCOL_AUTH,
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalReadAccess(
-						request,
-						reply,
-						"clinical rules read",
-					))
-				)
-					return reply;
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
-
-				const rules = await withTenantReadCtx(orgId, (tx) =>
-					getClinicalRules(orgId, tx),
-				);
-				return reply.status(200).send(rules);
+				return await getClinicalRules(orgId, tx);
 			} catch (error: unknown) {
 				request.log.error(error);
-				return reply.status(500).send({
+				reply.code(500);
+				return {
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при получении клинических правил.",
-				});
+				};
 			}
 		},
 	});
@@ -127,22 +104,12 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/rules",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.write",
+		authOptions: CLINICAL_PROTOCOL_AUTH,
+		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalMutationAccess(
-						request,
-						reply,
-						"clinical rule create",
-					))
-				)
-					return reply;
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
-
-				const staffRole = resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -162,7 +129,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 						message: clinicalRuleMutationValidationMessage,
 					});
 				}
-				const created = await withTenantWriteCtx(orgId, (tx) =>
+				const created = await runWriteTx((tx) =>
 					createClinicalRuleInDb(orgId, input, tx),
 				);
 				return reply.send(clinicalRuleSchema.parse(created));
@@ -179,22 +146,12 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/clinical/rules/:ruleId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.write",
+		authOptions: CLINICAL_PROTOCOL_AUTH,
+		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalMutationAccess(
-						request,
-						reply,
-						"clinical rule update",
-					))
-				)
-					return reply;
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
-
-				const staffRole = resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -231,7 +188,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 						message: clinicalRuleMutationValidationMessage,
 					});
 				}
-				const updated = await withTenantWriteCtx(orgId, (tx) =>
+				const updated = await runWriteTx((tx) =>
 					updateClinicalRuleInDb(orgId, input, tx),
 				);
 				return reply.send(clinicalRuleSchema.parse(updated));
@@ -248,17 +205,10 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/clinical/rules/:ruleId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.write",
+		authOptions: CLINICAL_PROTOCOL_AUTH,
+		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalMutationAccess(
-						request,
-						reply,
-						"clinical rule delete",
-					))
-				)
-					return reply;
 				const rawParams = request.params;
 				const ruleId =
 					rawParams &&
@@ -273,11 +223,9 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 						message: clinicalRuleMutationValidationMessage,
 					});
 				}
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
 
-				const staffRole = resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -288,7 +236,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 					});
 				}
 
-				const deleted = await withTenantWriteCtx(orgId, (tx) =>
+				const deleted = await runWriteTx((tx) =>
 					deleteClinicalRuleInDb(orgId, ruleId, tx),
 				);
 				if (!deleted) {
@@ -318,24 +266,9 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/emr/templates",
-		permission: "public",
+		permission: "clinical.read",
+		authOptions: CLINICAL_PROTOCOL_AUTH,
 		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalReadAccess(
-					request,
-					reply,
-					"emr templates read",
-				))
-			) {
-				return reply;
-			}
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"emr templates read",
-			);
-			if (!orgId) return reply;
-
 			const parsed = emrTemplatesQuerySchema.safeParse(request.query ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({

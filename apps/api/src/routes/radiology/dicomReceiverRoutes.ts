@@ -4,17 +4,11 @@
  */
 
 import path from "node:path";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-	requireNonDoctorAccess,
-} from "../../accessGuard.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
-import { getImagingOrganizationId } from "../imaging/imagingHelpers.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
 import {
 	dicomCStoreScpServer,
@@ -23,17 +17,30 @@ import {
 } from "../../services/dicom/index.js";
 
 const DICOM_ADMIN_ROLES = new Set(["owner", "admin", "director", "superadmin"]);
+const RADIOLOGY_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+const RADIOLOGY_ADMIN_PERM = {
+	anyOf: ["clinical.write", "settings.write", "workstation.write"],
+} as const;
 
-async function requireDicomServiceAdminAccess(
-	request: FastifyRequest,
+function requireDicomServiceAdminAccess(
+	principal: VerifiedPrincipal,
 	reply: FastifyReply,
 	protectedArea: string,
-): Promise<boolean> {
-	if (!(await requireNonDoctorAccess(request, reply, protectedArea))) {
+): boolean {
+	if (principal.role === "doctor") {
+		reply.code(403).send({
+			error: "DoctorsNotAllowed",
+			protectedArea,
+			message:
+				"Врачам это действие в программе клиники закрыто. " +
+				"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
+		});
 		return false;
 	}
-	const identity = getRequestIdentity(request);
-	if (identity.verified && (!identity.role || !DICOM_ADMIN_ROLES.has(identity.role))) {
+	if (principal.userId && (!principal.role || !DICOM_ADMIN_ROLES.has(principal.role))) {
 		reply.code(403).send({
 			error: "AdminRoleRequired",
 			protectedArea,
@@ -84,12 +91,9 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/radiology/dicom/server/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (!(await requireClinicalReadAccess(request, reply, "radiology dicom status"))) return;
-			const organizationId = getImagingOrganizationId(request, reply);
-			if (!organizationId) return;
-
+		permission: "clinical.read",
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId, reply }) => {
 			const scpStats = sanitizeScpStatsForTenant(
 				organizationId,
 				dicomCStoreScpServer.getStats(),
@@ -115,11 +119,10 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/radiology/dicom/server/start",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireDicomServiceAdminAccess(request, reply, "start dicom scp server"))) return;
-		const organizationId = getImagingOrganizationId(request, reply);
-		if (!organizationId) return;
+		permission: RADIOLOGY_ADMIN_PERM,
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId, principal, request, reply }) => {
+		if (!requireDicomServiceAdminAccess(principal, reply, "start dicom scp server")) return;
 
 		const currentStats = dicomCStoreScpServer.getStats();
 		if (
@@ -183,11 +186,10 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/radiology/dicom/server/stop",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireDicomServiceAdminAccess(request, reply, "stop dicom scp server"))) return;
-		const organizationId = getImagingOrganizationId(request, reply);
-		if (!organizationId) return;
+		permission: RADIOLOGY_ADMIN_PERM,
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId, principal, request, reply }) => {
+		if (!requireDicomServiceAdminAccess(principal, reply, "stop dicom scp server")) return;
 
 		const currentStats = dicomCStoreScpServer.getStats();
 		if (
@@ -236,14 +238,10 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/radiology/dicom/server/ingest",
-		permission: "public",
+		permission: RADIOLOGY_ADMIN_PERM,
+		authOptions: RADIOLOGY_AUTH,
 		bodyLimit: 34 * 1024 * 1024,
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "ingest dicom study"))) return;
-
-		const organizationId = getImagingOrganizationId(request, reply);
-		if (!organizationId) return;
-
+		handler: async ({ organizationId, request, reply }) => {
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -307,12 +305,10 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/radiology/dicom/bridge/start",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireDicomServiceAdminAccess(request, reply, "start vatech bridge"))) return;
-
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
+		permission: RADIOLOGY_ADMIN_PERM,
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId: orgId, principal, request, reply }) => {
+		if (!requireDicomServiceAdminAccess(principal, reply, "start vatech bridge")) return;
 
 		const currentBridge = vatechDirectBridgeService.getStatus();
 		if (
@@ -386,12 +382,10 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/radiology/dicom/bridge/stop",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireDicomServiceAdminAccess(request, reply, "stop vatech bridge"))) return;
-
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
+		permission: RADIOLOGY_ADMIN_PERM,
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId: orgId, principal, request, reply }) => {
+		if (!requireDicomServiceAdminAccess(principal, reply, "stop vatech bridge")) return;
 
 		const currentBridge = vatechDirectBridgeService.getStatus();
 		if (
@@ -440,12 +434,9 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/radiology/dicom/bridge/scan-now",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		if (!(await requireClinicalMutationAccess(request, reply, "scan vatech directory"))) return;
-
-		const orgId = getImagingOrganizationId(request, reply);
-		if (!orgId) return;
+		permission: RADIOLOGY_ADMIN_PERM,
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {

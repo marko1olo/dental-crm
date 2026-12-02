@@ -5,43 +5,50 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
-import { assembleStaffProfile, extractHrProfile, resolveOrganizationId } from "./staffHelpers.js";
+import { assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import { evaluatePasswordBodySchema, staffCandidateSchema } from "./staffSchemas.js";
-import type { ExtendedHrProfileStorage, StaffSessionTelemetry } from "./types.js";
+import type { StaffSessionTelemetry } from "./types.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const STAFF_QUERY_PERMISSION = {
+	anyOf: ["settings.read", "clinical.read", "schedule.read"],
+} as const;
+
+const STAFF_QUERY_READ_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+	allowUnverifiedHeaderRead: true,
+	missingAuthCode: "Unauthorized",
+} as const;
+
+const STAFF_QUERY_POST_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+	missingAuthCode: "Unauthorized",
+} as const;
 
 export async function registerStaffQueryRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/staff/extended — Список сотрудников клиники с расширенным профилем
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/staff/extended",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const auth = await resolveOrganizationId(request, reply);
-			if (!auth) return;
+		permission: STAFF_QUERY_PERMISSION,
+		authOptions: STAFF_QUERY_READ_AUTH,
+		handler: async ({ organizationId: orgId, principal, tx }) => {
+			const staffRows = await tx
+				.select()
+				.from(schema.users)
+				.where(eq(schema.users.organizationId, orgId));
 
-			const { staffRows, commissions } = await withTenantReadCtx(
-				auth.orgId,
-				async (tx) => {
-					const rows = await tx
-						.select()
-						.from(schema.users)
-						.where(eq(schema.users.organizationId, auth.orgId));
-
-					const commRows = await tx
-						.select()
-						.from(schema.doctorCommissions)
-						.where(eq(schema.doctorCommissions.organizationId, auth.orgId));
-
-					return { staffRows: rows, commissions: commRows };
-				},
-			);
+			const commissions = await tx
+				.select()
+				.from(schema.doctorCommissions)
+				.where(eq(schema.doctorCommissions.organizationId, orgId));
 
 			const commissionMap = new Map<string, (typeof commissions)[0]>();
 			for (const comm of commissions) {
@@ -49,65 +56,52 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 				if (targetId) commissionMap.set(targetId, comm);
 			}
 
-			const results = staffRows.map((user) =>
+			const callerRole = principal.userId ? principal.role : null;
+			const callerUserId = principal.userId ?? null;
+
+			return staffRows.map((user) =>
 				assembleStaffProfile(
 					user,
 					commissionMap.get(user.id),
-					auth.callerRole,
-					auth.callerUserId,
+					callerRole,
+					callerUserId,
 				),
 			);
-
-			return results;
 		},
 	});
 
 	/**
 	 * GET /api/staff/:staffId/profile — Карточка конкретного сотрудника
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/staff/:staffId/profile",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const auth = await resolveOrganizationId(request, reply);
-			if (!auth) return;
-
-			const params = request.params as { staffId: string };
-			if (!UUID_PATTERN.test(params.staffId)) {
+		permission: STAFF_QUERY_PERMISSION,
+		authOptions: STAFF_QUERY_READ_AUTH,
+		handler: async ({ organizationId: orgId, principal, tx, request, reply }) => {
+			const rawStaffId =
+				typeof request.params === "object" && request.params !== null && "staffId" in request.params
+					? Reflect.get(request.params, "staffId")
+					: undefined;
+			const staffId = typeof rawStaffId === "string" ? rawStaffId : "";
+			if (!UUID_PATTERN.test(staffId)) {
 				reply.code(400);
 				return {
 					error: "ValidationError",
 					message: "Некорректный идентификатор сотрудника.",
 				};
 			}
-			const { user, commissionRow } = await withTenantReadCtx(auth.orgId, async (tx) => {
-				const [u] = await tx
-					.select()
-					.from(schema.users)
-					.where(
-						and(
-							eq(schema.users.id, params.staffId),
-							eq(schema.users.organizationId, auth.orgId),
-						),
-					)
-					.limit(1);
 
-				if (!u) return { user: null, commissionRow: undefined };
-
-				const [comm] = await tx
-					.select()
-					.from(schema.doctorCommissions)
-					.where(
-						and(
-							eq(schema.doctorCommissions.organizationId, auth.orgId),
-							eq(schema.doctorCommissions.userId, params.staffId),
-						),
-					)
-					.limit(1);
-
-				return { user: u, commissionRow: comm };
-			});
+			const [user] = await tx
+				.select()
+				.from(schema.users)
+				.where(
+					and(
+						eq(schema.users.id, staffId),
+						eq(schema.users.organizationId, orgId),
+					),
+				)
+				.limit(1);
 
 			if (!user) {
 				reply.code(404);
@@ -117,11 +111,25 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 				};
 			}
 
+			const [commissionRow] = await tx
+				.select()
+				.from(schema.doctorCommissions)
+				.where(
+					and(
+						eq(schema.doctorCommissions.organizationId, orgId),
+						eq(schema.doctorCommissions.userId, staffId),
+					),
+				)
+				.limit(1);
+
+			const callerRole = principal.userId ? principal.role : null;
+			const callerUserId = principal.userId ?? null;
+
 			return assembleStaffProfile(
 				user,
 				commissionRow,
-				auth.callerRole,
-				auth.callerUserId,
+				callerRole,
+				callerUserId,
 			);
 		},
 	});
@@ -129,14 +137,12 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 	/**
 	 * POST /api/staff/validate-duplicates — Проверка кандидата на дублирование
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/staff/validate-duplicates",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const auth = await resolveOrganizationId(request, reply);
-			if (!auth) return;
-
+		permission: STAFF_QUERY_PERMISSION,
+		authOptions: STAFF_QUERY_POST_AUTH,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsed = staffCandidateSchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
@@ -146,19 +152,17 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 				};
 			}
 
-			const staffRows = await withTenantReadCtx(auth.orgId, (tx) =>
-				tx
-					.select({
-						id: schema.users.id,
-						fullName: schema.users.fullName,
-						snils: schema.users.snils,
-						email: schema.users.email,
-						phone: schema.users.phone,
-						uiPreferences: schema.users.uiPreferences,
-					})
-					.from(schema.users)
-					.where(eq(schema.users.organizationId, auth.orgId)),
-			);
+			const staffRows = await tx
+				.select({
+					id: schema.users.id,
+					fullName: schema.users.fullName,
+					snils: schema.users.snils,
+					email: schema.users.email,
+					phone: schema.users.phone,
+					uiPreferences: schema.users.uiPreferences,
+				})
+				.from(schema.users)
+				.where(eq(schema.users.organizationId, orgId));
 
 			const candidateList: StaffMemberSearchCandidate[] = staffRows.map((u) => {
 				const hr = extractHrProfile(u.uiPreferences);
@@ -196,11 +200,9 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/staff/evaluate-password",
-		permission: "public",
+		permission: STAFF_QUERY_PERMISSION,
+		authOptions: STAFF_QUERY_POST_AUTH,
 		handler: async ({ request, reply }) => {
-			const auth = await resolveOrganizationId(request, reply);
-			if (!auth) return;
-
 			const parsed = evaluatePasswordBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
@@ -217,63 +219,65 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/staff/:staffId/sessions — Журнал телеметрии сессий сотрудника
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/staff/:staffId/sessions",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const auth = await resolveOrganizationId(request, reply);
-			if (!auth) return;
-
-			const params = request.params as { staffId: string };
-			if (!UUID_PATTERN.test(params.staffId)) {
+		permission: STAFF_QUERY_PERMISSION,
+		authOptions: STAFF_QUERY_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
+			const rawStaffId =
+				typeof request.params === "object" && request.params !== null && "staffId" in request.params
+					? Reflect.get(request.params, "staffId")
+					: undefined;
+			const staffId = typeof rawStaffId === "string" ? rawStaffId : "";
+			if (!UUID_PATTERN.test(staffId)) {
 				reply.code(400);
 				return {
 					error: "ValidationError",
 					message: "Некорректный идентификатор сотрудника.",
 				};
 			}
-			const { user, liveEnforcements } = await withTenantReadCtx(
-				auth.orgId,
-				async (tx) => {
-					const [u] = await tx
-						.select({
-							id: schema.users.id,
-							fullName: schema.users.fullName,
-							currentSessionId: schema.users.currentSessionId,
-							createdAt: schema.users.createdAt,
-						})
-						.from(schema.users)
-						.where(
-							and(
-								eq(schema.users.id, params.staffId),
-								eq(schema.users.organizationId, auth.orgId),
-							),
-						)
-						.limit(1);
 
-					if (!u) return { user: null, liveEnforcements: [] };
+			const [user] = await tx
+				.select({
+					id: schema.users.id,
+					fullName: schema.users.fullName,
+					currentSessionId: schema.users.currentSessionId,
+					createdAt: schema.users.createdAt,
+				})
+				.from(schema.users)
+				.where(
+					and(
+						eq(schema.users.id, staffId),
+						eq(schema.users.organizationId, orgId),
+					),
+				)
+				.limit(1);
 
-					const enforcements = await tx
-						.select({
-							id: schema.singleSessionEnforcements.id,
-							activeSessionToken:
-								schema.singleSessionEnforcements.activeSessionToken,
-							clientIp: schema.singleSessionEnforcements.clientIp,
-							userAgent: schema.singleSessionEnforcements.userAgent,
-							lastActiveAt: schema.singleSessionEnforcements.lastActiveAt,
-						})
-						.from(schema.singleSessionEnforcements)
-						.where(
-							and(
-								eq(schema.singleSessionEnforcements.userId, params.staffId),
-								eq(schema.singleSessionEnforcements.organizationId, auth.orgId),
-							),
-						);
+			if (!user) {
+				reply.code(404);
+				return {
+					error: "StaffNotFound",
+					message: "Сотрудник не найден.",
+				};
+			}
 
-					return { user: u, liveEnforcements: enforcements };
-				},
-			);
+			const liveEnforcements = await tx
+				.select({
+					id: schema.singleSessionEnforcements.id,
+					activeSessionToken:
+						schema.singleSessionEnforcements.activeSessionToken,
+					clientIp: schema.singleSessionEnforcements.clientIp,
+					userAgent: schema.singleSessionEnforcements.userAgent,
+					lastActiveAt: schema.singleSessionEnforcements.lastActiveAt,
+				})
+				.from(schema.singleSessionEnforcements)
+				.where(
+					and(
+						eq(schema.singleSessionEnforcements.userId, staffId),
+						eq(schema.singleSessionEnforcements.organizationId, orgId),
+					),
+				);
 
 			if (!user) {
 				reply.code(404);

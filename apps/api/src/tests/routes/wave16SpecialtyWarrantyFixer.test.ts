@@ -324,8 +324,50 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 		}
 	});
 
-	it("W16-SPEC-04: warranty passport generation runs in single TX and respects orgId setWhere on conflict", async (t) => {
+	it("W16-SPEC-04: GET warranty passport runs READ ONLY and POST persists certificate in single TX with orgId setWhere", async (t) => {
 		if (!dbAvailable) return t.skip();
+
+		const getBeforeRes = await app.inject({
+			method: "GET",
+			url: `/api/lab/orders/${LAB_ORDER_A}/warranty-passport`,
+			headers: {
+				"x-dente-clinic-token": tokenDoctorA,
+				"x-dente-staff-token": tokenDoctorA,
+			},
+		});
+		assert.equal(getBeforeRes.statusCode, 200);
+		const getBeforeJson = getBeforeRes.json<{
+			success: boolean;
+			hasCertificate: boolean;
+			certificateNumber: string;
+			certificateId: string | null;
+			integritySha256: string;
+		}>();
+		assert.equal(getBeforeJson.success, true);
+		assert.equal(getBeforeJson.hasCertificate, false);
+		assert.equal(getBeforeJson.certificateId, null);
+		assert.ok(getBeforeJson.certificateNumber);
+		assert.ok(getBeforeJson.integritySha256);
+
+		const issueRes = await app.inject({
+			method: "POST",
+			url: `/api/lab/orders/${LAB_ORDER_A}/warranty-passport`,
+			headers: {
+				"x-dente-clinic-token": tokenDoctorA,
+				"x-dente-staff-token": tokenDoctorA,
+				"Idempotency-Key": generateUuidV7(),
+			},
+		});
+		assert.equal(issueRes.statusCode, 200);
+		const issueJson = issueRes.json<{
+			success: boolean;
+			hasCertificate: boolean;
+			certificateNumber: string;
+			certificateId: string | null;
+		}>();
+		assert.equal(issueJson.success, true);
+		assert.equal(issueJson.hasCertificate, true);
+		assert.ok(issueJson.certificateId);
 
 		const passportRes = await app.inject({
 			method: "GET",
@@ -344,7 +386,7 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 		}>();
 		assert.equal(passportJson.success, true);
 		assert.equal(passportJson.hasCertificate, true);
-		assert.ok(passportJson.certificateId);
+		assert.equal(passportJson.certificateId, issueJson.certificateId);
 
 		const sharedCertNumber = `WAR-SHARED-${FIXTURE.slice(0, 6)}`;
 		const certARes = await app.inject({

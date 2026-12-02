@@ -11,20 +11,17 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	requireNonDoctorAccess,
-	requireResolvedOrganizationId,
-	requireResolvedStaffOrAdminOrganizationId,
-} from "../accessGuard.js";
-import {
 	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
 	defineWebhookRoute,
 } from "../core/routeFactories.js";
 import {
 	onTenantTxCommit,
 	withSuperuserBypass,
-	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../db/rls.js";
+import { getRequestIdentity } from "../security/identity.js";
 import {
 	communicationEvents,
 	denteMaxBotConfigs,
@@ -165,8 +162,14 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			}
 			return;
 		}
-		const allowed = await requireNonDoctorAccess(request, reply);
-		if (!allowed) {
+		if (getRequestIdentity(request).role === "doctor") {
+			reply.code(403).send({
+				error: "DoctorsNotAllowed",
+				protectedArea: "non-doctor mutation",
+				message:
+					"Врачам это действие в программе клиники закрыто. " +
+					"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
+			});
 			return reply;
 		}
 	});
@@ -175,26 +178,21 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 	 * GET /api/max/settings
 	 * Returns the MAX bot config. Raw API token never returned.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/max/settings",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"max settings read",
-			);
-			if (!orgId) return;
-
-			const config = await withTenantReadCtx(orgId, async (tx) => {
-				const [row] = await tx
-					.select()
-					.from(denteMaxBotConfigs)
-					.where(eq(denteMaxBotConfigs.organizationId, orgId))
-					.limit(1);
-				return row ?? null;
-			});
+		permission: { anyOf: ["communications.read", "settings.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ tx, organizationId, request, reply }) => {
+			const [config] = await tx
+				.select()
+				.from(denteMaxBotConfigs)
+				.where(eq(denteMaxBotConfigs.organizationId, organizationId))
+				.limit(1);
 
 			if (!config) {
 				return reply.code(404).send({
@@ -228,18 +226,16 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 	 * PUT /api/max/settings
 	 * Creates or updates the MAX bot config.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/max/settings",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"max settings write",
-			);
-			if (!orgId) return;
-
+		permission: { anyOf: ["communications.write", "settings.write"] },
+		authOptions: {
+			allowAdminSecretBypass: true,
+			requireStaffToken: true,
+		},
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = updateMaxConfigSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -251,64 +247,62 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			const input = parsed.data;
 			const now = new Date();
 
-			await withTenantWriteCtx(orgId, async (tx) => {
-				const [existing] = await tx
-					.select({ id: denteMaxBotConfigs.id })
-					.from(denteMaxBotConfigs)
-					.where(eq(denteMaxBotConfigs.organizationId, orgId))
-					.limit(1);
+			const [existing] = await tx
+				.select({ id: denteMaxBotConfigs.id })
+				.from(denteMaxBotConfigs)
+				.where(eq(denteMaxBotConfigs.organizationId, organizationId))
+				.limit(1);
 
-				if (existing) {
-					const updateValues: Partial<typeof denteMaxBotConfigs.$inferInsert> = {
-						updatedAt: now,
-					};
+			if (existing) {
+				const updateValues: Partial<typeof denteMaxBotConfigs.$inferInsert> = {
+					updatedAt: now,
+				};
 
-					if (input.botId !== undefined) updateValues.botId = input.botId;
-					if (input.apiToken) {
-						const encToken = OmnichannelTokenVault.isEncrypted(input.apiToken)
-							? input.apiToken
-							: OmnichannelTokenVault.encrypt(input.apiToken, orgId);
-						updateValues.maxBotToken = encToken;
-						updateValues.tokenSecretRef = encToken;
-					}
-					if (input.webhookUrl !== undefined) updateValues.webhookUrl = input.webhookUrl;
-					if (input.enabledFeatures !== undefined) {
-						updateValues.enabledFeaturesJson = JSON.stringify(input.enabledFeatures);
-					}
-					if (input.staffRouting !== undefined) {
-						updateValues.staffRoutingJson = JSON.stringify(input.staffRouting);
-					}
-					if (input.isActive !== undefined) {
-						updateValues.isActive = input.isActive;
-						updateValues.isEnabled = input.isActive;
-					}
-
-					await tx
-						.update(denteMaxBotConfigs)
-						.set(updateValues)
-						.where(eq(denteMaxBotConfigs.organizationId, orgId));
-				} else {
-					const encToken = input.apiToken
-						? OmnichannelTokenVault.isEncrypted(input.apiToken)
-							? input.apiToken
-							: OmnichannelTokenVault.encrypt(input.apiToken, orgId)
-						: null;
-
-					await tx.insert(denteMaxBotConfigs).values({
-						organizationId: orgId,
-						botId: input.botId ?? null,
-						maxBotToken: encToken,
-						tokenSecretRef: encToken,
-						webhookUrl: input.webhookUrl ?? null,
-						enabledFeaturesJson: JSON.stringify(input.enabledFeatures ?? []),
-						staffRoutingJson: JSON.stringify(
-							input.staffRouting ?? { defaultUserId: null, rules: [] },
-						),
-						isActive: input.isActive ?? false,
-						isEnabled: input.isActive ?? false,
-					});
+				if (input.botId !== undefined) updateValues.botId = input.botId;
+				if (input.apiToken) {
+					const encToken = OmnichannelTokenVault.isEncrypted(input.apiToken)
+						? input.apiToken
+						: OmnichannelTokenVault.encrypt(input.apiToken, organizationId);
+					updateValues.maxBotToken = encToken;
+					updateValues.tokenSecretRef = encToken;
 				}
-			});
+				if (input.webhookUrl !== undefined) updateValues.webhookUrl = input.webhookUrl;
+				if (input.enabledFeatures !== undefined) {
+					updateValues.enabledFeaturesJson = JSON.stringify(input.enabledFeatures);
+				}
+				if (input.staffRouting !== undefined) {
+					updateValues.staffRoutingJson = JSON.stringify(input.staffRouting);
+				}
+				if (input.isActive !== undefined) {
+					updateValues.isActive = input.isActive;
+					updateValues.isEnabled = input.isActive;
+				}
+
+				await tx
+					.update(denteMaxBotConfigs)
+					.set(updateValues)
+					.where(eq(denteMaxBotConfigs.organizationId, organizationId));
+			} else {
+				const encToken = input.apiToken
+					? OmnichannelTokenVault.isEncrypted(input.apiToken)
+						? input.apiToken
+						: OmnichannelTokenVault.encrypt(input.apiToken, organizationId)
+					: null;
+
+				await tx.insert(denteMaxBotConfigs).values({
+					organizationId,
+					botId: input.botId ?? null,
+					maxBotToken: encToken,
+					tokenSecretRef: encToken,
+					webhookUrl: input.webhookUrl ?? null,
+					enabledFeaturesJson: JSON.stringify(input.enabledFeatures ?? []),
+					staffRoutingJson: JSON.stringify(
+						input.staffRouting ?? { defaultUserId: null, rules: [] },
+					),
+					isActive: input.isActive ?? false,
+					isEnabled: input.isActive ?? false,
+				});
+			}
 
 			return reply.code(200).send({ ok: true });
 		},
@@ -318,26 +312,21 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 	 * GET /api/max/status
 	 * Returns whether MAX bot config is present and active.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/max/status",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"max status",
-			);
-			if (!orgId) return;
-
-			const config = await withTenantReadCtx(orgId, async (tx) => {
-				const [row] = await tx
-					.select()
-					.from(denteMaxBotConfigs)
-					.where(eq(denteMaxBotConfigs.organizationId, orgId))
-					.limit(1);
-				return row ?? null;
-			});
+		permission: { anyOf: ["communications.read", "settings.read"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+			allowUnverifiedHeaderRead: true,
+		},
+		handler: async ({ tx, organizationId }) => {
+			const [config] = await tx
+				.select()
+				.from(denteMaxBotConfigs)
+				.where(eq(denteMaxBotConfigs.organizationId, organizationId))
+				.limit(1);
 
 			if (!config?.botId || (!config.tokenSecretRef && !config.maxBotToken)) {
 				return {
@@ -507,14 +496,12 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/max/send",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"max message send",
-			);
-			if (!orgId) return;
+		permission: { anyOf: ["communications.write", "settings.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
 
 			const parsed = maxSendBodySchema.safeParse(request.body);
 			if (!parsed.success) {
@@ -526,7 +513,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 
 			const { patientId, message } = parsed.data;
 
-			const preflight = await withTenantReadCtx(orgId, async (tx) => {
+			const preflight = await runReadTx(async (tx) => {
 				const [patient] = await tx
 					.select()
 					.from(patients)

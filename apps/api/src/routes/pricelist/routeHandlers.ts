@@ -78,21 +78,21 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		path: "/api/pricelists",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleGetPricelists(request, reply),
+		handler: ({ organizationId, request, reply }) => handleGetPricelists(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/pricelist",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleGetPricelists(request, reply),
+		handler: ({ organizationId, request, reply }) => handleGetPricelists(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/pricing/catalog",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleGetPricelists(request, reply),
+		handler: ({ organizationId, request, reply }) => handleGetPricelists(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
@@ -109,7 +109,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		schema: pricelistMutationSchema,
-		handler: ({ request, reply }) => handleCreateCatalogItem(request, reply),
+		handler: ({ organizationId, request, reply }) => handleCreateCatalogItem(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -117,28 +117,28 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		schema: pricelistMutationSchema,
-		handler: ({ request, reply }) => handleCreateCatalogItem(request, reply),
+		handler: ({ organizationId, request, reply }) => handleCreateCatalogItem(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/pricelist/:serviceId",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleGetCatalogItem(request, reply),
+		handler: ({ organizationId, request, reply }) => handleGetCatalogItem(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/pricelist/:serviceId",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleUpdateCatalogItem(request, reply),
+		handler: ({ organizationId, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/pricelist/:serviceId",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleUpdateCatalogItem(request, reply),
+		handler: ({ organizationId, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "DELETE",
@@ -146,7 +146,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		schema: pricelistMutationSchema,
-		handler: ({ request, reply }) => handleDeactivateCatalogItem(request, reply),
+		handler: ({ organizationId, request, reply }) => handleDeactivateCatalogItem(request, reply, organizationId),
 	});
 
 	// BOM / Техкарты списания материалов (Мандаты 8b, 8aa)
@@ -155,14 +155,14 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		path: "/api/pricelist/:serviceId/bom",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleGetServiceBom(request, reply),
+		handler: ({ organizationId, request, reply }) => handleGetServiceBom(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/pricelist/:serviceId/bom",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleUpdateServiceBom(request, reply),
+		handler: ({ organizationId, request, reply }) => handleUpdateServiceBom(request, reply, organizationId),
 	});
 
 	defineStreamRoute(app, {
@@ -171,7 +171,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		bodyLimit: 5 * 1024 * 1024,
-		handler: ({ request, reply }) => handleAnalyzePricelist(request, reply),
+		handler: ({ organizationId, request, reply }) => handleAnalyzePricelist(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -179,7 +179,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		bodyLimit: 10 * 1024 * 1024,
-		handler: ({ request, reply }) => handleIngestPricelist(request, reply),
+		handler: ({ organizationId, request, reply }) => handleIngestPricelist(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -187,7 +187,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		bodyLimit: 15 * 1024 * 1024,
-		handler: ({ request, reply }) => handleParseFile(request, reply),
+		handler: ({ organizationId, request, reply }) => handleParseFile(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -195,7 +195,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		bodyLimit: 20 * 1024 * 1024,
-		handler: ({ request, reply }) => handleScanAndImport(request, reply),
+		handler: ({ organizationId, request, reply }) => handleScanAndImport(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -203,7 +203,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		bodyLimit: 15 * 1024 * 1024,
-		handler: ({ request, reply }) => handleBatchImport(request, reply),
+		handler: ({ organizationId, request, reply }) => handleBatchImport(request, reply, organizationId),
 	});
 
 	defineStreamRoute(app, {
@@ -211,28 +211,28 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		path: "/api/pricelist/seed-standard-catalog",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleSeedStandardCatalog(request, reply),
+		handler: ({ organizationId, request, reply }) => handleSeedStandardCatalog(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/pricelist/seed-baseline-804n",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleSeedBaseline804n(request, reply),
+		handler: ({ organizationId, request, reply }) => handleSeedBaseline804n(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/pricelist/seed-baseline",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleSeedBaseline804n(request, reply),
+		handler: ({ organizationId, request, reply }) => handleSeedBaseline804n(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/pricelist/seed",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleSeedBaseline804n(request, reply),
+		handler: ({ organizationId, request, reply }) => handleSeedBaseline804n(request, reply, organizationId),
 	});
 
 	defineStreamRoute(app, {
@@ -240,7 +240,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		path: "/api/pricelist/export",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
-		handler: ({ request, reply }) => handleExportPricelist(request, reply),
+		handler: ({ organizationId, request, reply }) => handleExportPricelist(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -248,7 +248,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		schema: pricelistMutationSchema,
-		handler: ({ request, reply }) => handleBatchReprice(request, reply),
+		handler: ({ organizationId, request, reply }) => handleBatchReprice(request, reply, organizationId),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -256,6 +256,6 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		schema: pricelistMutationSchema,
-		handler: ({ request, reply }) => handleBatchReprice(request, reply),
+		handler: ({ organizationId, request, reply }) => handleBatchReprice(request, reply, organizationId),
 	});
 }

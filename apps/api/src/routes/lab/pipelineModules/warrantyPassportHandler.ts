@@ -10,8 +10,9 @@ import {
 } from "@dental/shared";
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantDb } from "../../../db/client.js";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -39,41 +40,47 @@ function formatLocalDateToYmd(
 	return formatDateKeyInTimeZone(d, timeZone);
 }
 
-export async function handleGetWarrantyPassport(
+const ALLOWED_PASSPORT_ROLES = new Set([
+	"owner",
+	"admin",
+	"administrator",
+	"receptionist",
+	"doctor",
+	"assistant",
+	"dental_technician",
+	"curator",
+]);
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function resolvePassportRequestParams(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
-) {
-	let orgId = ctx?.organizationId;
+	preverifiedOrgId: string | undefined,
+	permission: "clinical.read" | "clinical.write",
+	actionLabel: string,
+): Promise<{ orgId: string; id: string } | null> {
+	let orgId = preverifiedOrgId;
 	if (!orgId) {
-		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
+		const principal = await requireVerifiedPrincipal(request, reply, permission, {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		});
-		if (!principal) return;
+		if (!principal) return null;
 		orgId = principal.organizationId;
 	}
 
 	const identity = getRequestIdentity(request);
 	const rawRole = (identity.role ?? request.user?.role ?? "").trim().toLowerCase();
-	const allowedStaffRoles = new Set([
-		"owner",
-		"admin",
-		"administrator",
-		"receptionist",
-		"doctor",
-		"assistant",
-		"dental_technician",
-		"curator",
-	]);
 	const evalAccess = evaluateClinicalAccess(rawRole);
-	if (!evalAccess.hasClinicalAccess && !allowedStaffRoles.has(rawRole)) {
-		return reply.code(403).send({
+	if (!evalAccess.hasClinicalAccess && !ALLOWED_PASSPORT_ROLES.has(rawRole)) {
+		reply.code(403).send({
 			error: "PermissionDenied",
-			permission: "clinical.lab_order.passport.read",
+			permission,
 			role: rawRole,
-			message: `Отказ в доступе к гарантийному паспорту ортопедической конструкции: ${evalAccess.reason}`,
+			message: `Отказ в ${actionLabel} гарантийного паспорта ортопедической конструкции: ${evalAccess.reason}`,
 		});
+		return null;
 	}
 
 	const rawId =
@@ -81,19 +88,22 @@ export async function handleGetWarrantyPassport(
 			? request.params.id
 			: undefined;
 	const id = typeof rawId === "string" ? rawId : "";
-	const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 	if (!id || !UUID_REGEX.test(id)) {
-		return reply.code(400).send({
+		reply.code(400).send({
 			error: "ValidationError",
 			message: "Идентификатор заказа ЗТЛ должен быть валидным UUID.",
 		});
+		return null;
 	}
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
+	return { orgId, id };
+}
 
-	try {
-		const txResult = await writeTx(async (tx) => {
+export async function buildWarrantyPassportSnapshotInTx(
+	tx: TenantDb,
+	orgId: string,
+	id: string,
+) {
 			const resolvedClinicTimeZone = resolveValidIanaTimeZone(
 				await clinicTimeZone(orgId, tx),
 			);
@@ -295,7 +305,6 @@ export async function handleGetWarrantyPassport(
 				integritySha256,
 			});
 
-			// Гарантированная регистрация сертификата в warrantyCertificates в рамках единой транзакции (Мандаты 8e, 8x)
 			let existingCertificateId: string | null = null;
 			if (order.patientId) {
 				const [existingCert] = await tx
@@ -311,61 +320,59 @@ export async function handleGetWarrantyPassport(
 						),
 					)
 					.limit(1);
-
-				const targetPatientId = order.patientId;
 				if (existingCert?.id) {
 					existingCertificateId = existingCert.id;
-				} else if (targetPatientId && (!isDraft || order.isLockedInstalled || order.completedAt)) {
-					const [registered] = await tx
-						.insert(warrantyCertificates)
-						.values({
-							organizationId: orgId,
-							patientId: targetPatientId,
-							visitId: order.appointmentId || null,
-							certificateNumber,
-							status: "active",
-							itemsJson: itemsPayload,
-							warrantyMonths: generalTerms.warrantyMonths,
-							serviceLifeMonths: generalTerms.serviceLifeMonths,
-							issuedAt: fixationDateObj,
-							expiresAt: expirationDateObj,
-							nextRecallDate: nextRecallDateObj,
-							integritySha256,
-							notes: `Гарантийный паспорт ортопедической конструкции ${certificateNumber}. Наряд ЗТЛ: ${formattedOrderNum}.`,
-							createdAt: new Date(),
-							updatedAt: new Date(),
-						})
-						.onConflictDoUpdate({
-							target: warrantyCertificates.certificateNumber,
-							setWhere: eq(warrantyCertificates.organizationId, orgId),
-							set: {
-								status: "active",
-								itemsJson: itemsPayload,
-								warrantyMonths: generalTerms.warrantyMonths,
-								serviceLifeMonths: generalTerms.serviceLifeMonths,
-								expiresAt: expirationDateObj,
-								nextRecallDate: nextRecallDateObj,
-								integritySha256,
-								updatedAt: new Date(),
-							},
-						})
-						.returning({ id: warrantyCertificates.id });
-					if (registered?.id) {
-						existingCertificateId = registered.id;
-					}
 				}
 			}
 
 			return {
 				kind: "ok" as const,
 				orderId: order.id,
+				patientId: order.patientId,
+				appointmentId: order.appointmentId,
 				toothFdi: order.toothFdi,
+				isDraft,
+				isLockedInstalled: order.isLockedInstalled,
+				completedAt: order.completedAt,
+				formattedOrderNum,
+				itemsPayload,
+				generalTerms,
+				fixationDateObj,
+				expirationDateObj,
+				nextRecallDateObj,
 				existingCertificateId,
 				certificateNumber,
 				passport,
 				integritySha256,
 			};
-		});
+}
+
+/**
+ * GET /api/clinical/lab-orders/:id/warranty-passport & GET /api/lab/orders/:id/warranty-passport
+ * Формирует гарантийный паспорт в строго READ ONLY транзакции без записи в БД.
+ */
+export async function handleGetWarrantyPassport(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	ctx?: { organizationId?: string; runReadTx?: TenantTxRunner },
+) {
+	const resolved = await resolvePassportRequestParams(
+		request,
+		reply,
+		ctx?.organizationId,
+		"clinical.read",
+		"доступе к",
+	);
+	if (!resolved) return;
+	const { orgId, id } = resolved;
+
+	const readTx: TenantTxRunner =
+		ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn));
+
+	try {
+		const txResult = await readTx((tx) =>
+			buildWarrantyPassportSnapshotInTx(tx, orgId, id),
+		);
 
 		if (txResult.kind === "not_found") {
 			return reply.code(404).send({

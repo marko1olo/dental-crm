@@ -8,11 +8,11 @@
  * 3. Настройка обязательности полей карточки пациента (Телефон, Рекламный источник, СНИЛС).
  */
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { and, desc, eq, gte, inArray, lte, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
-import { withSavepoint, withTenantReadCtx } from "../db/rls.js";
+import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
+import { withSavepoint } from "../db/rls.js";
 import { clinicTimeZone } from "../services/reports/managerReports/timezone.js";
 import { resolveExecutiveDateRange } from "./analytics/executiveKpiDateUtils.js";
 import {
@@ -24,7 +24,7 @@ import {
 	patients,
 	payments,
 } from "../db/schema.js";
-import { requireMarketingReadAccess } from "./marketingModules/marketingAccessGuard.js";
+import { MARKETING_READ_PERMISSION } from "./marketingModules/marketingAccessGuard.js";
 import {
 	aggregateCrmMarketingMetrics,
 	kopecksToRubles,
@@ -181,6 +181,16 @@ function resolveMarketingBounds(
 	};
 }
 
+const MARKETING_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const MARKETING_READ_AUTH = {
+	...MARKETING_WRITE_AUTH,
+	allowUnverifiedHeaderRead: true,
+} as const;
+
 export async function registerMarketingRoutes(app: FastifyInstance) {
 	await registerMarketingPromosRoutes(app);
 
@@ -188,14 +198,12 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	 * GET /api/marketing/attribution
 	 * Сводная сквозная аналитика: онлайн-самозапись vs телефония регистратуры + каналы ROMI (Фича #28)
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/marketing/attribution",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireMarketingReadAccess(request, reply, "marketing attribution");
-			if (!orgId) return;
-
+		permission: MARKETING_READ_PERMISSION,
+		authOptions: MARKETING_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedQuery = marketingAnalyticsQuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
 				return reply.code(400).send({
@@ -205,99 +213,97 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 			}
 
 			try {
+				const tz = await clinicTimeZone(orgId, tx);
+				const { startDate, endDate, apptEndDate, rowLimit } = resolveMarketingBounds(parsedQuery.data, tz);
 				const [allLeads, allAppts, allPayments, allPatients, allCallEvents, allMarketingExpenses] =
-					await withTenantReadCtx(orgId, async (tx) => {
-						const tz = await clinicTimeZone(orgId, tx);
-						const { startDate, endDate, apptEndDate, rowLimit } = resolveMarketingBounds(parsedQuery.data, tz);
-						return Promise.all([
-							tx.select({
-								id: crmLeads.id,
-								patientId: crmLeads.patientId,
-								phone: crmLeads.phone,
-								source: crmLeads.source,
-								status: crmLeads.status,
-								createdAt: crmLeads.createdAt,
-							}).from(crmLeads).where(
-								and(
-									eq(crmLeads.organizationId, orgId),
-									startDate ? gte(crmLeads.createdAt, startDate) : sql`true`,
-									endDate ? lte(crmLeads.createdAt, endDate) : sql`true`,
-								),
-							).orderBy(desc(crmLeads.createdAt)).limit(rowLimit),
-							tx.select({
-								id: appointments.id,
-								patientId: appointments.patientId,
-								status: appointments.status,
-								startsAt: appointments.startsAt,
-							}).from(appointments).where(
-								and(
-									eq(appointments.organizationId, orgId),
-									startDate ? gte(appointments.startsAt, startDate) : sql`true`,
-									apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
-								),
-							).orderBy(desc(appointments.startsAt)).limit(rowLimit),
-							tx.select({
-								id: payments.id,
-								patientId: payments.patientId,
-								amountKopecks: payments.amountKopecks,
-								status: payments.status,
-							}).from(payments).where(
-								and(
-									eq(payments.organizationId, orgId),
-									inArray(payments.status, ["paid", "refunded"]),
-									startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
-									endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
-									notExists(
-										tx.select({ id: patientInvoices.id })
-											.from(patientInvoices)
-											.where(
-												and(
-													eq(patientInvoices.id, payments.documentId),
-													eq(patientInvoices.organizationId, orgId),
-													inArray(patientInvoices.status, ["voided", "cancelled"]),
-												),
+					await Promise.all([
+						tx.select({
+							id: crmLeads.id,
+							patientId: crmLeads.patientId,
+							phone: crmLeads.phone,
+							source: crmLeads.source,
+							status: crmLeads.status,
+							createdAt: crmLeads.createdAt,
+						}).from(crmLeads).where(
+							and(
+								eq(crmLeads.organizationId, orgId),
+								startDate ? gte(crmLeads.createdAt, startDate) : sql`true`,
+								endDate ? lte(crmLeads.createdAt, endDate) : sql`true`,
+							),
+						).orderBy(desc(crmLeads.createdAt)).limit(rowLimit),
+						tx.select({
+							id: appointments.id,
+							patientId: appointments.patientId,
+							status: appointments.status,
+							startsAt: appointments.startsAt,
+						}).from(appointments).where(
+							and(
+								eq(appointments.organizationId, orgId),
+								startDate ? gte(appointments.startsAt, startDate) : sql`true`,
+								apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
+							),
+						).orderBy(desc(appointments.startsAt)).limit(rowLimit),
+						tx.select({
+							id: payments.id,
+							patientId: payments.patientId,
+							amountKopecks: payments.amountKopecks,
+							status: payments.status,
+						}).from(payments).where(
+							and(
+								eq(payments.organizationId, orgId),
+								inArray(payments.status, ["paid", "refunded"]),
+								startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
+								endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
+								notExists(
+									tx.select({ id: patientInvoices.id })
+										.from(patientInvoices)
+										.where(
+											and(
+												eq(patientInvoices.id, payments.documentId),
+												eq(patientInvoices.organizationId, orgId),
+												inArray(patientInvoices.status, ["voided", "cancelled"]),
 											),
-									),
+										),
 								),
-							).orderBy(desc(payments.createdAt)).limit(rowLimit),
-							tx.select({
-								id: patients.id,
-								fullName: patients.fullName,
-								phone: patients.phone,
-								notes: patients.notes,
-								administrativeProfile: patients.administrativeProfile,
-								createdAt: patients.createdAt,
-							}).from(patients).where(eq(patients.organizationId, orgId))
-								.orderBy(desc(patients.createdAt)).limit(rowLimit),
-							tx.select({
-								id: communicationEvents.id,
-								channel: communicationEvents.channel,
-								direction: communicationEvents.direction,
-								durationSeconds: communicationEvents.durationSeconds,
-								status: communicationEvents.status,
-							}).from(communicationEvents).where(
-								and(
-									eq(communicationEvents.organizationId, orgId),
-									eq(communicationEvents.channel, "phone"),
-									startDate ? gte(communicationEvents.createdAt, startDate) : sql`true`,
-									endDate ? lte(communicationEvents.createdAt, endDate) : sql`true`,
-								),
-							).orderBy(desc(communicationEvents.createdAt)).limit(rowLimit),
-							tx.select({
-								amountKopecks: cashOperations.amountKopecks,
-								metadata: cashOperations.metadata,
-								reasonCode: cashOperations.reasonCode,
-							}).from(cashOperations).where(
-								and(
-									eq(cashOperations.organizationId, orgId),
-									eq(cashOperations.operationType, "expense"),
-									sql`(${cashOperations.reasonCode} = 6 or (${cashOperations.metadata}->>'category') = 'marketing')`,
-									startDate ? gte(cashOperations.createdAt, startDate) : sql`true`,
-									endDate ? lte(cashOperations.createdAt, endDate) : sql`true`,
-								),
-							).orderBy(desc(cashOperations.createdAt)).limit(rowLimit),
-						]);
-					});
+							),
+						).orderBy(desc(payments.createdAt)).limit(rowLimit),
+						tx.select({
+							id: patients.id,
+							fullName: patients.fullName,
+							phone: patients.phone,
+							notes: patients.notes,
+							administrativeProfile: patients.administrativeProfile,
+							createdAt: patients.createdAt,
+						}).from(patients).where(eq(patients.organizationId, orgId))
+							.orderBy(desc(patients.createdAt)).limit(rowLimit),
+						tx.select({
+							id: communicationEvents.id,
+							channel: communicationEvents.channel,
+							direction: communicationEvents.direction,
+							durationSeconds: communicationEvents.durationSeconds,
+							status: communicationEvents.status,
+						}).from(communicationEvents).where(
+							and(
+								eq(communicationEvents.organizationId, orgId),
+								eq(communicationEvents.channel, "phone"),
+								startDate ? gte(communicationEvents.createdAt, startDate) : sql`true`,
+								endDate ? lte(communicationEvents.createdAt, endDate) : sql`true`,
+							),
+						).orderBy(desc(communicationEvents.createdAt)).limit(rowLimit),
+						tx.select({
+							amountKopecks: cashOperations.amountKopecks,
+							metadata: cashOperations.metadata,
+							reasonCode: cashOperations.reasonCode,
+						}).from(cashOperations).where(
+							and(
+								eq(cashOperations.organizationId, orgId),
+								eq(cashOperations.operationType, "expense"),
+								sql`(${cashOperations.reasonCode} = 6 or (${cashOperations.metadata}->>'category') = 'marketing')`,
+								startDate ? gte(cashOperations.createdAt, startDate) : sql`true`,
+								endDate ? lte(cashOperations.createdAt, endDate) : sql`true`,
+							),
+						).orderBy(desc(cashOperations.createdAt)).limit(rowLimit),
+					]);
 
 				const report = calculateMarketingAttributionReport({
 					organizationId: orgId,
@@ -347,14 +353,12 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	 * GET /api/marketing/romi
 	 * Прямая сводная таблица окупаемости маркетинга (ROMI) из реальных данных БД CRM.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/marketing/romi",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireMarketingReadAccess(request, reply, "marketing romi");
-			if (!orgId) return;
-
+		permission: MARKETING_READ_PERMISSION,
+		authOptions: MARKETING_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedQuery = marketingAnalyticsQuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
 				return reply.code(400).send({
@@ -364,94 +368,83 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 			}
 
 			try {
-				const { allPatients, allAppts, allPayments, allCallEvents, customBudgetsKopecks } =
-					await withTenantReadCtx(orgId, async (tx) => {
-						const tz = await clinicTimeZone(orgId, tx);
-						const { startDate, endDate, apptEndDate, rowLimit } = resolveMarketingBounds(parsedQuery.data, tz);
-						const [patientsRows, apptsRows, paymentsRows, callRows] = await Promise.all([
-							tx.select({
-								id: patients.id,
-								fullName: patients.fullName,
-								phone: patients.phone,
-								notes: patients.notes,
-								administrativeProfile: patients.administrativeProfile,
-								createdAt: patients.createdAt,
-							}).from(patients).where(eq(patients.organizationId, orgId))
-								.orderBy(desc(patients.createdAt)).limit(rowLimit),
-							tx.select({
-								id: appointments.id,
-								patientId: appointments.patientId,
-								status: appointments.status,
-							}).from(appointments).where(
-								and(
-									eq(appointments.organizationId, orgId),
-									startDate ? gte(appointments.startsAt, startDate) : sql`true`,
-									apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
-								),
-							).orderBy(desc(appointments.startsAt)).limit(rowLimit),
-							tx.select({
-								id: payments.id,
-								patientId: payments.patientId,
-								amountKopecks: payments.amountKopecks,
-								status: payments.status,
-							}).from(payments).where(
-								and(
-									eq(payments.organizationId, orgId),
-									inArray(payments.status, ["paid", "refunded"]),
-									startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
-									endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
-									notExists(
-										tx.select({ id: patientInvoices.id })
-											.from(patientInvoices)
-											.where(
-												and(
-													eq(patientInvoices.id, payments.documentId),
-													eq(patientInvoices.organizationId, orgId),
-													inArray(patientInvoices.status, ["voided", "cancelled"]),
-												),
-											),
+				const tz = await clinicTimeZone(orgId, tx);
+				const { startDate, endDate, apptEndDate, rowLimit } = resolveMarketingBounds(parsedQuery.data, tz);
+				const [allPatients, allAppts, allPayments, allCallEvents] = await Promise.all([
+					tx.select({
+						id: patients.id,
+						fullName: patients.fullName,
+						phone: patients.phone,
+						notes: patients.notes,
+						administrativeProfile: patients.administrativeProfile,
+						createdAt: patients.createdAt,
+					}).from(patients).where(eq(patients.organizationId, orgId))
+						.orderBy(desc(patients.createdAt)).limit(rowLimit),
+					tx.select({
+						id: appointments.id,
+						patientId: appointments.patientId,
+						status: appointments.status,
+					}).from(appointments).where(
+						and(
+							eq(appointments.organizationId, orgId),
+							startDate ? gte(appointments.startsAt, startDate) : sql`true`,
+							apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
+						),
+					).orderBy(desc(appointments.startsAt)).limit(rowLimit),
+					tx.select({
+						id: payments.id,
+						patientId: payments.patientId,
+						amountKopecks: payments.amountKopecks,
+						status: payments.status,
+					}).from(payments).where(
+						and(
+							eq(payments.organizationId, orgId),
+							inArray(payments.status, ["paid", "refunded"]),
+							startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
+							endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
+							notExists(
+								tx.select({ id: patientInvoices.id })
+									.from(patientInvoices)
+									.where(
+										and(
+											eq(patientInvoices.id, payments.documentId),
+											eq(patientInvoices.organizationId, orgId),
+											inArray(patientInvoices.status, ["voided", "cancelled"]),
+										),
 									),
-								),
-							).orderBy(desc(payments.createdAt)).limit(rowLimit),
-							tx.select({
-								id: communicationEvents.id,
-								channel: communicationEvents.channel,
-								direction: communicationEvents.direction,
-								durationSeconds: communicationEvents.durationSeconds,
-								status: communicationEvents.status,
-							}).from(communicationEvents).where(
-								and(
-									eq(communicationEvents.organizationId, orgId),
-									startDate ? gte(communicationEvents.createdAt, startDate) : sql`true`,
-									endDate ? lte(communicationEvents.createdAt, endDate) : sql`true`,
-								),
-							).orderBy(desc(communicationEvents.createdAt)).limit(rowLimit),
-						]);
+							),
+						),
+					).orderBy(desc(payments.createdAt)).limit(rowLimit),
+					tx.select({
+						id: communicationEvents.id,
+						channel: communicationEvents.channel,
+						direction: communicationEvents.direction,
+						durationSeconds: communicationEvents.durationSeconds,
+						status: communicationEvents.status,
+					}).from(communicationEvents).where(
+						and(
+							eq(communicationEvents.organizationId, orgId),
+							startDate ? gte(communicationEvents.createdAt, startDate) : sql`true`,
+							endDate ? lte(communicationEvents.createdAt, endDate) : sql`true`,
+						),
+					).orderBy(desc(communicationEvents.createdAt)).limit(rowLimit),
+				]);
 
-						let budgets: Record<string, number> | undefined;
-						try {
-							const { channels: persistedChannels } = await withSavepoint(
-								tx,
-								(spTx) => readOrSeedOrganizationRomiChannels(orgId, spTx),
-							);
-							budgets = {};
-							for (const ch of persistedChannels) {
-								if (ch.spentKopecks > 0) {
-									budgets[ch.channelKey] = ch.spentKopecks;
-								}
-							}
-						} catch (romiSeedErr) {
-							request.log.warn({ romiSeedErr }, "[Marketing] Non-critical: could not load persisted custom budgets, using CRM default aggregation");
+				let customBudgetsKopecks: Record<string, number> | undefined;
+				try {
+					const { channels: persistedChannels } = await withSavepoint(
+						tx,
+						(spTx) => readOrSeedOrganizationRomiChannels(orgId, spTx),
+					);
+					customBudgetsKopecks = {};
+					for (const ch of persistedChannels) {
+						if (ch.spentKopecks > 0) {
+							customBudgetsKopecks[ch.channelKey] = ch.spentKopecks;
 						}
-
-						return {
-							allPatients: patientsRows,
-							allAppts: apptsRows,
-							allPayments: paymentsRows,
-							allCallEvents: callRows,
-							customBudgetsKopecks: budgets,
-						};
-					});
+					}
+				} catch (romiSeedErr) {
+					request.log.warn({ romiSeedErr }, "[Marketing] Non-critical: could not load persisted custom budgets, using CRM default aggregation");
+				}
 
 				const romiChannels = aggregateCrmMarketingMetrics({
 					patients: allPatients.map((p) => ({
@@ -491,14 +484,12 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	 * GET /api/marketing/online-booking/funnel
 	 * Пошаговая воронка конверсии самозаписи (Фича №28)
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/marketing/online-booking/funnel",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireMarketingReadAccess(request, reply, "online booking funnel");
-			if (!orgId) return;
-
+		permission: MARKETING_READ_PERMISSION,
+		authOptions: MARKETING_READ_AUTH,
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedQuery = marketingAnalyticsQuerySchema.safeParse(request.query ?? {});
 			if (!parsedQuery.success) {
 				return reply.code(400).send({
@@ -508,69 +499,67 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 			}
 
 			try {
-				const [allLeads, allAppts, allPayments, allPatients] = await withTenantReadCtx(orgId, async (tx) => {
-					const tz = await clinicTimeZone(orgId, tx);
-					const { startDate, endDate, apptEndDate, rowLimit } = resolveMarketingBounds(parsedQuery.data, tz);
-					return Promise.all([
-						tx.select({
-							id: crmLeads.id,
-							patientId: crmLeads.patientId,
-							phone: crmLeads.phone,
-							source: crmLeads.source,
-							status: crmLeads.status,
-						}).from(crmLeads).where(
-							and(
-								eq(crmLeads.organizationId, orgId),
-								startDate ? gte(crmLeads.createdAt, startDate) : sql`true`,
-								endDate ? lte(crmLeads.createdAt, endDate) : sql`true`,
-							),
-						).orderBy(desc(crmLeads.createdAt)).limit(rowLimit),
-						tx.select({
-							id: appointments.id,
-							patientId: appointments.patientId,
-							status: appointments.status,
-						}).from(appointments).where(
-							and(
-								eq(appointments.organizationId, orgId),
-								startDate ? gte(appointments.startsAt, startDate) : sql`true`,
-								apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
-							),
-						).orderBy(desc(appointments.startsAt)).limit(rowLimit),
-						tx.select({
-							id: payments.id,
-							patientId: payments.patientId,
-							amountKopecks: payments.amountKopecks,
-							status: payments.status,
-						}).from(payments).where(
-							and(
-								eq(payments.organizationId, orgId),
-								inArray(payments.status, ["paid", "refunded"]),
-								startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
-								endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
-								notExists(
-									tx.select({ id: patientInvoices.id })
-										.from(patientInvoices)
-										.where(
-											and(
-												eq(patientInvoices.id, payments.documentId),
-												eq(patientInvoices.organizationId, orgId),
-												inArray(patientInvoices.status, ["voided", "cancelled"]),
-											),
+				const tz = await clinicTimeZone(orgId, tx);
+				const { startDate, endDate, apptEndDate, rowLimit } = resolveMarketingBounds(parsedQuery.data, tz);
+				const [allLeads, allAppts, allPayments, allPatients] = await Promise.all([
+					tx.select({
+						id: crmLeads.id,
+						patientId: crmLeads.patientId,
+						phone: crmLeads.phone,
+						source: crmLeads.source,
+						status: crmLeads.status,
+					}).from(crmLeads).where(
+						and(
+							eq(crmLeads.organizationId, orgId),
+							startDate ? gte(crmLeads.createdAt, startDate) : sql`true`,
+							endDate ? lte(crmLeads.createdAt, endDate) : sql`true`,
+						),
+					).orderBy(desc(crmLeads.createdAt)).limit(rowLimit),
+					tx.select({
+						id: appointments.id,
+						patientId: appointments.patientId,
+						status: appointments.status,
+					}).from(appointments).where(
+						and(
+							eq(appointments.organizationId, orgId),
+							startDate ? gte(appointments.startsAt, startDate) : sql`true`,
+							apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
+						),
+					).orderBy(desc(appointments.startsAt)).limit(rowLimit),
+					tx.select({
+						id: payments.id,
+						patientId: payments.patientId,
+						amountKopecks: payments.amountKopecks,
+						status: payments.status,
+					}).from(payments).where(
+						and(
+							eq(payments.organizationId, orgId),
+							inArray(payments.status, ["paid", "refunded"]),
+							startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
+							endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
+							notExists(
+								tx.select({ id: patientInvoices.id })
+									.from(patientInvoices)
+									.where(
+										and(
+											eq(patientInvoices.id, payments.documentId),
+											eq(patientInvoices.organizationId, orgId),
+											inArray(patientInvoices.status, ["voided", "cancelled"]),
 										),
-								),
+									),
 							),
-						).orderBy(desc(payments.createdAt)).limit(rowLimit),
-						tx.select({
-							id: patients.id,
-							fullName: patients.fullName,
-							phone: patients.phone,
-							notes: patients.notes,
-							administrativeProfile: patients.administrativeProfile,
-							createdAt: patients.createdAt,
-						}).from(patients).where(eq(patients.organizationId, orgId))
-							.orderBy(desc(patients.createdAt)).limit(rowLimit),
-					]);
-				});
+						),
+					).orderBy(desc(payments.createdAt)).limit(rowLimit),
+					tx.select({
+						id: patients.id,
+						fullName: patients.fullName,
+						phone: patients.phone,
+						notes: patients.notes,
+						administrativeProfile: patients.administrativeProfile,
+						createdAt: patients.createdAt,
+					}).from(patients).where(eq(patients.organizationId, orgId))
+						.orderBy(desc(patients.createdAt)).limit(rowLimit),
+				]);
 
 				const funnel = calculateOnlineBookingFunnel({
 					allLeads,
@@ -597,11 +586,9 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/marketing/cohort-segments",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireMarketingReadAccess(request, reply, "marketing cohort segments");
-			if (!orgId) return;
-
+		permission: MARKETING_READ_PERMISSION,
+		authOptions: MARKETING_READ_AUTH,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			try {
 				const report = await calculateRealMarketingCohorts(orgId);
 				return reply.code(200).send(report);
@@ -622,9 +609,10 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/marketing/patient-field-requirements",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleGetPatientFieldRequirements(request, reply),
+		permission: MARKETING_READ_PERMISSION,
+		authOptions: MARKETING_READ_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			handleGetPatientFieldRequirements(request, reply, organizationId),
 	});
 
 	/**
@@ -634,9 +622,10 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/marketing/patient-field-requirements",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handlePutPatientFieldRequirements(request, reply),
+		permission: { anyOf: ["settings.write", "clinical.write", "communications.write"] },
+		authOptions: MARKETING_WRITE_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			handlePutPatientFieldRequirements(request, reply, organizationId),
 	});
 
 	/**
@@ -646,8 +635,9 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/marketing/reports",
-		permission: "public",
-		handler: async ({ request, reply }) =>
-			handleGetMarketingReports(request, reply),
+		permission: MARKETING_READ_PERMISSION,
+		authOptions: MARKETING_READ_AUTH,
+		handler: async ({ organizationId, request, reply }) =>
+			handleGetMarketingReports(request, reply, organizationId),
 	});
 }

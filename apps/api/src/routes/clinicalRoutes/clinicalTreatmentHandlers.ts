@@ -1,16 +1,7 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	requireClinicalMutationAccess,
-	requireClinicalReadAccess,
-} from "../../accessGuard.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery, type TenantStreamHandlerContext } from "../../core/routeFactories.js";
 import { ClinicalTaskOwnershipError } from "../../db/clinicalTasksQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import {
-	getRequestIdentity,
-	requireOrganizationId,
-} from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
 	ClinicalRouter,
@@ -21,6 +12,11 @@ import {
 	resolveClinicalStaffRole,
 	UUID_PATTERN,
 } from "./types.js";
+
+const CLINICAL_TREATMENT_AUTH = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
 
 const clinicalTaskStatusUpdateSchema = z
 	.object({
@@ -48,30 +44,15 @@ const clinicalTaskParamsSchema = z
 export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 	/**
 	 * Завершение клинического этапа и передача пациента следующему врачу.
-	 *
-	 * БЫЛО: роута не существовало. Сервис ClinicalRouter собирал задачу-передачу
-	 * в памяти, печатал её в консоль и возвращал вызывающему, которого не было:
-	 * класс не был подключён ни к одному эндпоинту. Передача между этапами
-	 * лечения не доходила ни до базы, ни до следующего врача.
 	 */
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/clinical/phase-completions",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			if (
-				!(await requireClinicalMutationAccess(
-					request,
-					reply,
-					"clinical phase completion",
-				))
-			)
-				return reply;
-			const orgId = requireOrganizationId(request, reply);
-			if (!orgId) return reply;
-
-			const staffRole = resolveClinicalStaffRole(request);
-			const evalAccess = evaluateClinicalAccess(staffRole);
+		permission: "clinical.write",
+		authOptions: CLINICAL_TREATMENT_AUTH,
+		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
+			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+			const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
 					error: "PermissionDenied",
@@ -102,7 +83,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 			} = parsed.data;
 
 			try {
-				const task = await withTenantWriteCtx(orgId, () =>
+				const task = await runWriteTx(() =>
 					new ClinicalRouter().handlePhaseCompletion(orgId, {
 						patientId,
 						completedPhaseCode,
@@ -136,23 +117,12 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/clinical/tasks",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.read",
+		authOptions: CLINICAL_TREATMENT_AUTH,
+		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalReadAccess(
-						request,
-						reply,
-						"clinical tasks read",
-					))
-				)
-					return reply;
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
-
-				const identity = getRequestIdentity(request);
-				const staffRole = identity.role ?? request.user?.role ?? null;
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const staffRole = principal?.role ?? request.user?.role ?? null;
+				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 				if (staffRole && !evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -172,7 +142,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 					});
 				}
 				const { patientId } = parsedQuery.data;
-				const tasks = await withTenantReadCtx(orgId, () =>
+				const tasks = await runReadTx(() =>
 					new ClinicalRouter().listTasks(orgId, patientId),
 				);
 				return reply.code(200).send(tasks);
@@ -186,23 +156,15 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		},
 	});
 
-	const handleClinicalTaskStatusUpdate = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		if (
-			!(await requireClinicalMutationAccess(
-				request,
-				reply,
-				"clinical task status update",
-			))
-		)
-			return reply;
-		const orgId = requireOrganizationId(request, reply);
-		if (!orgId) return reply;
-
-		const staffRole = resolveClinicalStaffRole(request);
-		const evalAccess = evaluateClinicalAccess(staffRole);
+	const handleClinicalTaskStatusUpdate = async ({
+		principal,
+		organizationId: orgId,
+		runWriteTx,
+		request,
+		reply,
+	}: TenantStreamHandlerContext) => {
+		const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+		const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 		if (!evalAccess.hasClinicalAccess) {
 			return reply.code(403).send({
 				error: "PermissionDenied",
@@ -236,7 +198,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		const { status } = parsedBody.data;
 
 		try {
-			const updated = await withTenantWriteCtx(orgId, () =>
+			const updated = await runWriteTx(() =>
 				new ClinicalRouter().updateTaskStatus(
 					orgId,
 					taskId,
@@ -262,69 +224,53 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/clinical/tasks/:taskId",
-		permission: "public",
-		handler: async ({ request, reply }) => handleClinicalTaskStatusUpdate(request, reply),
+		permission: "clinical.write",
+		authOptions: CLINICAL_TREATMENT_AUTH,
+		handler: handleClinicalTaskStatusUpdate,
 	});
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/clinical/tasks/:taskId",
-		permission: "public",
-		handler: async ({ request, reply }) => handleClinicalTaskStatusUpdate(request, reply),
+		permission: "clinical.write",
+		authOptions: CLINICAL_TREATMENT_AUTH,
+		handler: handleClinicalTaskStatusUpdate,
 	});
 
 	// COMPETITOR FEATURE #47: crm::конструктор_типов_задач_без_привязки_к_визиту
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/crm/custom-task-types",
-		permission: "public",
-		handler: async ({ request, reply }) => {
+		permission: "clinical.read",
+		authOptions: CLINICAL_TREATMENT_AUTH,
+		handler: async ({ principal, tx, organizationId: orgId, request, reply }) => {
 			try {
-				if (
-					!(await requireClinicalReadAccess(
-						request,
-						reply,
-						"crm custom task types",
-					))
-				) {
-					return reply;
-				}
-				const orgId = requireOrganizationId(request, reply);
-				if (!orgId) return reply;
-
-				const identity = getRequestIdentity(request);
-				const staffRole = identity.role ?? request.user?.role ?? null;
+				const staffRole = principal?.role ?? request.user?.role ?? null;
 				if (staffRole) {
-					const evalAccess = evaluateClinicalAccess(staffRole, {
-						clinicalRole: identity.clinicalRole ?? null,
-						canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-						specialties: identity.specialties ?? null,
-					});
+					const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 					if (!evalAccess.hasClinicalAccess) {
-						return reply.code(403).send({
+						reply.code(403);
+						return {
 							error: "PermissionDenied",
 							permission: "clinical.tasks.read",
 							role: staffRole,
 							message:
 								"Доступ к типам CRM-задач ограничен 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
-						});
+						};
 					}
 				}
 
 				const { getCustomCrmTaskTypesFromDb } = await import(
 					"../../db/customCrmTaskTypesQuery.js"
 				);
-				const taskTypes = await withTenantReadCtx(orgId, (tx) =>
-					getCustomCrmTaskTypesFromDb(orgId, tx),
-				);
-				return reply.status(200).send(taskTypes);
+				return getCustomCrmTaskTypesFromDb(orgId, tx);
 			} catch (error: unknown) {
 				request.log.error(error);
-				return reply.status(500).send({
+				reply.code(500);
+				return {
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при получении типов CRM-задач.",
-				});
+				};
 			}
 		},
 	});
-
 }

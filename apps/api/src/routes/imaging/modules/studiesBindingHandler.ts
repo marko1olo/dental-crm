@@ -4,8 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { imagingStudySchema, isValidToothFdi } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireClinicalMutationAccess, requireClinicalReadAccess } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import { xrayScans } from "../../../db/schema.js";
 import {
 	bindPatientToStudyInDb,
@@ -20,10 +19,14 @@ import {
 	TenantIsolationError,
 } from "../../../services/imaging/localPacsStorageService.js";
 import { autoBindUnassignedStudies } from "../patientFioBindingEngine.js";
-import { getImagingOrganizationId, sendImagingStudyNotFound } from "../imagingHelpers.js";
+import {
+	getImagingOrganizationId,
+	sendImagingStudyNotFound,
+	type StudiesReadContext,
+	type StudiesWriteContext,
+} from "../imagingHelpers.js";
 import { parseDicomHeader, readFilePrefixAsync } from "../dicomParsing.js";
 import { isDemoOperationAllowed } from "../../demo/demoRoutes.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
@@ -32,15 +35,12 @@ const studyIdParamSchema = z.object({
 	id: z.string().uuid("Некорректный идентификатор снимка (ожидается UUID)."),
 });
 
-export async function bindPatientHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging bind patient"))) return;
+export async function bindPatientHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
 
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -64,7 +64,7 @@ export async function bindPatientHandler(request: FastifyRequest, reply: Fastify
 	}
 
 	try {
-		const updated = await withTenantCtx(orgId, async (tx) => {
+		const updated = await runWriteTx(async (tx) => {
 			const study = await bindPatientToStudyInDb(orgId, id, parsed.data.patientId, tx);
 			if (study) {
 				const [existingXray] = await tx
@@ -111,15 +111,12 @@ export async function bindPatientHandler(request: FastifyRequest, reply: Fastify
 	}
 }
 
-export async function bindToothHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging bind tooth"))) return;
+export async function bindToothHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
 
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -149,7 +146,7 @@ export async function bindToothHandler(request: FastifyRequest, reply: FastifyRe
 		}
 	}
 
-	const updated = await withTenantCtx(orgId, async (tx) => {
+	const updated = await runWriteTx(async (tx) => {
 		const study = await updateImagingStudyInDb(
 			orgId,
 			id,
@@ -168,15 +165,41 @@ export async function bindToothHandler(request: FastifyRequest, reply: FastifyRe
 	return reply.code(200).send(imagingStudySchema.parse(updated));
 }
 
-export async function bindVisitHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging bind visit"))) return;
+function isDirectFastifyArgs(
+	ctxOrReq: StudiesWriteContext | FastifyRequest,
+	maybeReply: FastifyReply | undefined,
+): ctxOrReq is FastifyRequest {
+	return maybeReply !== undefined && !("organizationId" in ctxOrReq);
+}
+
+export async function bindVisitHandler(
+	ctxOrReq: StudiesWriteContext | FastifyRequest,
+	maybeReply?: FastifyReply,
+) {
+	let orgId: string;
+	let runWriteTx: StudiesWriteContext["runWriteTx"];
+	let request: FastifyRequest;
+	let reply: FastifyReply;
+	if (isDirectFastifyArgs(ctxOrReq, maybeReply) && maybeReply) {
+		request = ctxOrReq;
+		reply = maybeReply;
+		const resolvedOrgId = getImagingOrganizationId(request, reply);
+		if (!resolvedOrgId) return;
+		orgId = resolvedOrgId;
+		runWriteTx = (fn) => withTenantWriteCtx(orgId, fn);
+	} else if (!("organizationId" in ctxOrReq)) {
+		return;
+	} else {
+		orgId = ctxOrReq.organizationId;
+		runWriteTx = ctxOrReq.runWriteTx;
+		request = ctxOrReq.request;
+		reply = ctxOrReq.reply;
+	}
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
 
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -218,7 +241,7 @@ export async function bindVisitHandler(request: FastifyRequest, reply: FastifyRe
 	}
 
 	try {
-		const updated = await withTenantCtx(orgId, async (tx) => {
+		const updated = await runWriteTx(async (tx) => {
 			const updatePayload: {
 				visitId?: string | null | undefined;
 				toothCode?: string | null | undefined;
@@ -259,15 +282,12 @@ export async function bindVisitHandler(request: FastifyRequest, reply: FastifyRe
 	}
 }
 
-export async function unbindPatientHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging unbind patient"))) return;
+export async function unbindPatientHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
 
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -281,7 +301,7 @@ export async function unbindPatientHandler(request: FastifyRequest, reply: Fasti
 	}
 
 	try {
-		const updated = await withTenantCtx(orgId, async (tx) => {
+		const updated = await runWriteTx(async (tx) => {
 			const study = await unbindPatientFromStudyInDb(orgId, id, tx);
 			if (study) {
 				await tx
@@ -297,11 +317,7 @@ export async function unbindPatientHandler(request: FastifyRequest, reply: Fasti
 	}
 }
 
-export async function autoBindHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalMutationAccess(request, reply, "imaging auto bind scan"))) return;
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return;
-
+export async function autoBindHandler({ organizationId: orgId, request, reply }: StudiesWriteContext) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
@@ -322,12 +338,9 @@ const cbctTunerQuerySchema = z.object({
 	id: z.string().optional(),
 }).strict();
 
-export async function cbctTunerPatientsHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "cbct tuner patients"))) return;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
-	const evalAccess = evaluateClinicalAccess(staffRole);
+export async function cbctTunerPatientsHandler({ principal, organizationId: orgId, request, reply }: StudiesReadContext) {
+	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
+	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",
@@ -354,9 +367,6 @@ export async function cbctTunerPatientsHandler(request: FastifyRequest, reply: F
 		});
 	}
 
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return reply.send({ ok: true, patients: [] });
-
 	try {
 		const studies = await getImagingStudiesWithFilters(orgId, { limit: 50 });
 		const ctStudies = studies.filter(
@@ -382,12 +392,9 @@ export async function cbctTunerPatientsHandler(request: FastifyRequest, reply: F
 	}
 }
 
-export async function cbctTunerVolumeHandler(request: FastifyRequest, reply: FastifyReply) {
-	if (!(await requireClinicalReadAccess(request, reply, "cbct tuner volume"))) return;
-
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
-	const evalAccess = evaluateClinicalAccess(staffRole);
+export async function cbctTunerVolumeHandler({ principal, organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
+	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",
@@ -426,13 +433,11 @@ export async function cbctTunerVolumeHandler(request: FastifyRequest, reply: Fas
 		return reply.code(404).send({ error: "NotFound", message: "КТ-исследование не найдено." });
 	}
 
-	const orgId = getImagingOrganizationId(request, reply);
-	if (!orgId) return reply.code(401).send({ error: "Unauthorized", message: "Требуется авторизация." });
-
 	let study;
 	try {
-		study = await withTenantCtx(orgId, (tx) => getImagingStudyById(orgId, requestedStudyId, tx));
-	} catch {
+		study = await runReadTx((tx) => getImagingStudyById(orgId, requestedStudyId, tx));
+	} catch (err) {
+		request.log.warn({ err, requestedStudyId }, "Failed to read CBCT volume study metadata");
 		return reply.code(404).send({ error: "NotFound", message: "КТ-исследование не найдено." });
 	}
 	if (!study || !study.storagePath) {
