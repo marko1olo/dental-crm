@@ -223,11 +223,58 @@ describe('SensorStudy Clinical Tools, Multi-Brand Hardware & Gauss Lesion Engine
     assert.ok(embossPreset.description.includes('Emboss'));
   });
 
-  it('exports valid canvas drawing functions for rulers, canals, lesion contours, and loupe', () => {
-    assert.equal(typeof drawRuler, 'function');
-    assert.equal(typeof drawCurvedCanal, 'function');
-    assert.equal(typeof drawLesionContour, 'function');
-    assert.equal(typeof drawMagnifierOverlay, 'function');
-    assert.equal(typeof renderClinicalExportBlob, 'function');
+  it('renders rulers, curved canals, and lesion contours onto canvas context and handles empty export input', async () => {
+    const calls: string[] = [];
+    const mockCtx = {
+      save: () => { calls.push('save'); },
+      restore: () => { calls.push('restore'); },
+      beginPath: () => { calls.push('beginPath'); },
+      moveTo: () => { calls.push('moveTo'); },
+      lineTo: () => { calls.push('lineTo'); },
+      closePath: () => { calls.push('closePath'); },
+      rect: () => { calls.push('rect'); },
+      arc: () => { calls.push('arc'); },
+      stroke: () => { calls.push('stroke'); },
+      fill: () => { calls.push('fill'); },
+      setLineDash: () => {},
+      measureText: (t: string) => ({ width: t.length * 7 }),
+      fillText: (text: string) => { calls.push(`fillText:${text}`); },
+      strokeStyle: '',
+      fillStyle: '',
+      lineWidth: 1,
+      font: '',
+      textBaseline: 'alphabetic',
+    } as unknown as CanvasRenderingContext2D;
+
+    drawRuler(mockCtx, { x: 10, y: 10 }, { x: 110, y: 10 }, '3.50 мм');
+    assert.ok(calls.includes('fillText:3.50 мм'), 'drawRuler must render millimeter label');
+
+    drawCurvedCanal(mockCtx, [{ x: 0, y: 0 }, { x: 0, y: 50 }, { x: 25, y: 50 }], 18.4, '18.4 мм');
+    assert.ok(calls.includes('fillText:18.4 мм'), 'drawCurvedCanal must render working length badge');
+
+    drawLesionContour(mockCtx, [{ x: 10, y: 10 }, { x: 40, y: 10 }, { x: 25, y: 40 }], 6.2);
+    assert.ok(calls.includes('closePath'), 'drawLesionContour must close polygon for 3+ points');
+    assert.ok(calls.includes('fillText:6.2 мм²'), 'drawLesionContour must draw area badge');
+
+    drawMagnifierOverlay({
+      ctx: mockCtx,
+      canvasWidth: 200,
+      canvasHeight: 200,
+      img: { width: 0, height: 0 } as HTMLImageElement,
+      filteredCanvas: null,
+      magnifierPos: { x: 100, y: 100 },
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+    });
+
+    const nullExport = await renderClinicalExportBlob({
+      rawImage: { width: 0, height: 0 } as HTMLImageElement,
+      filteredCanvas: null,
+      measurements: [],
+      curvedCanals: [],
+      calibratedMmPerPx: 0.035,
+    });
+    assert.equal(nullExport, null, 'renderClinicalExportBlob must return null on empty image');
   });
 });

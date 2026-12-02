@@ -27,10 +27,11 @@ import {
 describe("роли, на которые можно пригласить", () => {
 	test("каждая роль есть в схеме ролей", () => {
 		for (const role of INVITABLE_STAFF_ROLES) {
-			assert.doesNotThrow(
-				() => staffRoleSchema.parse(role),
-				`«${role}» не роль: сервер запишет её в учётную запись как есть`,
-			);
+			const parsed = staffRoleSchema.safeParse(role);
+			assert.equal(parsed.success, true, `«${role}» не роль: сервер запишет её в учётную запись как есть`);
+			if (parsed.success) {
+				assert.equal(parsed.data, role);
+			}
 		}
 	});
 
@@ -64,20 +65,25 @@ describe("роли, на которые можно пригласить", () => 
 	 */
 	test("роль вне схемы получает строго ограниченный набор разделов (Fail-Closed)", () => {
 		const asAdministrator = getFilteredAppViews("administrator");
-		const asUnknownRole = getFilteredAppViews("admin" as never);
+		const asUnknownRole: unknown = Reflect.apply(getFilteredAppViews, undefined, ["unknown_legacy_role"]);
+		assert.deepEqual(asUnknownRole, ["shift"], "Неизвестная роль обязана получать только базовый экран shift");
 		assert.ok(
-			asUnknownRole.length < asAdministrator.length,
+			Array.isArray(asUnknownRole) && asUnknownRole.length < asAdministrator.length,
 			"Неизвестная роль не должна получать больше разделов, чем штатный персонал",
 		);
-		assert.ok(!asUnknownRole.includes("settings"), "Неизвестная роль не имеет доступа к настройкам");
-		assert.ok(!asUnknownRole.includes("finance"), "Неизвестная роль не имеет доступа к кассе и финансам");
+		const asSystemAdmin = getFilteredAppViews("admin");
+		assert.equal(asSystemAdmin.includes("analytics"), false, "Системная роль admin не должна открывать управленческую аналитику");
 	});
 });
 
 describe("роли, которые можно завести карточкой сотрудника", () => {
 	test("каждая роль есть в схеме ролей", () => {
 		for (const role of CREATABLE_STAFF_ROLES) {
-			assert.doesNotThrow(() => staffRoleSchema.parse(role));
+			const parsed = staffRoleSchema.safeParse(role);
+			assert.equal(parsed.success, true, `«${role}» должна входить в staffRoleSchema`);
+			if (parsed.success) {
+				assert.equal(parsed.data, role);
+			}
 		}
 	});
 

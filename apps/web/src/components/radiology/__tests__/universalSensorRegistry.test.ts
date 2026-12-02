@@ -47,12 +47,15 @@ describe("Universal Sensor Registry & Profiles Suite", () => {
 				"xpect_vision",
 			];
 
+			assert.equal(expectedBrands.length, 14, "Must verify exactly 14 dental sensor brands");
 			for (const brand of expectedBrands) {
 				const models = getSensorsByBrand(brand);
 				assert.ok(models.length > 0, `Brand «${brand}» must have at least one sensor model in catalog`);
 				const profile = SENSOR_VENDOR_PROFILES.find((p) => p.brand === brand);
-				assert.ok(profile, `Vendor profile for «${brand}» must exist`);
-				assert.ok(profile.country.length > 0);
+				assert.ok(profile !== undefined, `Vendor profile for «${brand}» must exist`);
+				assert.equal(profile.brand, brand);
+				assert.ok(profile.country.length > 0 && profile.name.length > 0, `Vendor profile for «${brand}» must define name & country`);
+				assert.ok(profile.defaultHotFolders.length > 0, `Vendor profile for «${brand}» must register hot-folders`);
 			}
 		});
 

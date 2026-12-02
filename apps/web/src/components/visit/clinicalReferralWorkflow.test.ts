@@ -145,11 +145,20 @@ describe("Clinical Visit Integration — Form 107-1/u & Radiology Referrals", ()
 	describe("3. Canonical Dental Radiology Modalities & Studies (Mandate 8e)", () => {
 		it("should have canonical dental radiology study labels defined in @dental/shared", async () => {
 			const { dentalRadiologyStudyLabels } = await import("@dental/shared");
-			assert.ok(dentalRadiologyStudyLabels.cbct_jaw_8x8);
-			assert.ok(dentalRadiologyStudyLabels.intraoral_radiovisiography);
-			assert.ok(dentalRadiologyStudyLabels.optg_digital_panoramic);
-			assert.ok(dentalRadiologyStudyLabels.trg_cephalometric_lateral);
-			assert.ok(dentalRadiologyStudyLabels.cbct_segment_5x5);
+			assert.equal(dentalRadiologyStudyLabels.cbct_jaw_8x8, "КЛКТ челюстей (FOV 8x8 см)");
+			assert.equal(
+				dentalRadiologyStudyLabels.intraoral_radiovisiography,
+				"Прицельная радиовизиография (цифровая)",
+			);
+			assert.equal(
+				dentalRadiologyStudyLabels.optg_digital_panoramic,
+				"Ортопантомограмма (цифровая ОПТГ)",
+			);
+			assert.equal(
+				dentalRadiologyStudyLabels.trg_cephalometric_lateral,
+				"Телерентгенограмма ТРГ (боковая проекция)",
+			);
+			assert.equal(dentalRadiologyStudyLabels.cbct_segment_5x5, "КЛКТ сегмента зубного ряда (FOV 5x5 см)");
 		});
 	});
 });

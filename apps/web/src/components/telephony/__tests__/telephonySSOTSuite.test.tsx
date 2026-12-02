@@ -8,9 +8,9 @@
 import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
+import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
+import { resolveClinicRoute } from "../../../router/routeResolver";
 import {
 	normalizePhoneRu,
 	formatPhoneRu,
@@ -60,11 +60,10 @@ describe("Telephony SSOT & Studio Inquisitor Suite", () => {
 		assert.equal(formatCallDuration(3600), "60:00");
 	});
 
-	it("5. Safe Web Audio tone synthesis executes without throwing", () => {
-		assert.doesNotThrow(() => {
-			playSafeWebAudioTone(520, 100);
-			playSafeWebAudioTone(880, 200);
-		});
+	it("5. Safe Web Audio tone synthesis executes safely and returns void without blocking", () => {
+		assert.equal(playSafeWebAudioTone(520, 100), undefined);
+		assert.equal(playSafeWebAudioTone(880, 200), undefined);
+		assert.equal(resolveCanonicalCallStatus("busy", 0), "missed");
 	});
 
 	it("6. Messaging URLs generate 100% clean Russian texts with 0 emojis", () => {
@@ -134,37 +133,11 @@ describe("Telephony SSOT & Studio Inquisitor Suite", () => {
 	});
 
 	it("10. Telephony studio is mounted via WorkspaceStudioOverlayHost & routeResolver (Mandate 8aq)", () => {
-		const resolveFile = (subPath: string) => {
-			const candidate1 = path.resolve(process.cwd(), subPath);
-			if (fs.existsSync(candidate1)) return candidate1;
-			const candidate2 = path.resolve(process.cwd(), "apps/web", subPath);
-			if (fs.existsSync(candidate2)) return candidate2;
-			const candidate3 = path.resolve(process.cwd(), subPath.replace(/^apps\/web\//, ""));
-			if (fs.existsSync(candidate3)) return candidate3;
-			return candidate1;
-		};
+		const telephonyRoute = resolveClinicRoute("", "#telephony");
+		assert.equal(telephonyRoute.studio?.kind, "telephony");
+		assert.equal(resolveClinicRoute("?calls=1", "#calls").studio?.kind, "telephony");
 
-		const hostPath = resolveFile(
-			"apps/web/src/components/appLayout/WorkspaceStudioOverlayHost.tsx",
-		);
-		const hostContent = fs.readFileSync(hostPath, "utf-8");
-		assert.ok(
-			hostContent.includes("TelephonyStudioModal"),
-			"WorkspaceStudioOverlayHost.tsx must import and render TelephonyStudioModal",
-		);
-
-		const resolverPath = resolveFile("apps/web/src/router/routeResolver.ts");
-		const resolverContent = fs.readFileSync(resolverPath, "utf-8");
-		assert.ok(
-			resolverContent.includes("#telephony") || resolverContent.includes('"telephony"'),
-			"routeResolver.ts must handle telephony hash/query deep links",
-		);
-
-		const containerPath = resolveFile("apps/web/src/components/appLayout/AppModalsContainer.tsx");
-		const containerContent = fs.readFileSync(containerPath, "utf-8");
-		assert.ok(
-			containerContent.includes("WorkspaceStudioOverlayHost"),
-			"AppModalsContainer.tsx must import and mount WorkspaceStudioOverlayHost",
-		);
+		const html = renderToStaticMarkup(React.createElement(WorkspaceStudioOverlayHost));
+		assert.equal(html, "", "Closed WorkspaceStudioOverlayHost must render empty markup cleanly");
 	});
 });

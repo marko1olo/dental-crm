@@ -27,9 +27,6 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
 	ClinicalTasksPanel,
@@ -40,9 +37,6 @@ import {
 import { WorkspaceContinuityStrip } from "../../../workspaceContinuityStrip";
 import { SomaticAnamnesisCard } from "../../clinical/SomaticAnamnesisCard";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const mockAppContext = {
 	dashboard: {
@@ -66,35 +60,25 @@ const mockAppContext = {
 } as unknown as AppLogicContextType;
 
 describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm Autonomy", () => {
-	const clinicalTasksPanelPath = path.resolve(__dirname, "../../../ClinicalTasksPanel.tsx");
-	const clinicalTasksPanelSource = fs.readFileSync(clinicalTasksPanelPath, "utf8");
-
-	const workspaceContinuityStripPath = path.resolve(
-		__dirname,
-		"../../../workspaceContinuityStrip.tsx",
-	);
-	const workspaceContinuityStripSource = fs.readFileSync(
-		workspaceContinuityStripPath,
-		"utf8",
-	);
-
 	describe("1. ClinicalTasksPanel Autonomy & Chairside Presets (Mandates 8e, 8k, 8n)", () => {
-		it("eliminates disabled={submittingPhase !== null} locks on textarea and phase buttons in source", () => {
-			assert.ok(
-				!clinicalTasksPanelSource.includes(
-					'id="clinical-tasks-notes"\n\t\t\t\t\tclassName="ops-textarea"\n\t\t\t\t\trows={2}\n\t\t\t\t\tvalue={notes}\n\t\t\t\t\tonChange={(event) => setNotes(event.target.value)}\n\t\t\t\t\tplaceholder="Например: зубы 16 и 17 готовы к препарированию под коронки"\n\t\t\t\t\tdisabled={submittingPhase !== null}',
-				),
-				"Textarea must not be blocked by submittingPhase !== null",
+		it("renders textarea and preset phase buttons without disabled locks", () => {
+			const html = renderToString(
+				<AppLogicProvider value={mockAppContext}>
+					<ClinicalTasksPanel patientId="pat-wave41" />
+				</AppLogicProvider>,
 			);
-			assert.ok(
-				!clinicalTasksPanelSource.includes(
-					"disabled={submittingPhase !== null}\n\t\t\t\t\t\t\tonClick={() => void completePhase(option.code)}",
-				),
-				"Phase buttons must not be globally blocked by submittingPhase !== null",
-			);
+			const notesTag = html.match(/<textarea[^>]*id="clinical-tasks-notes"[^>]*>/)?.[0] ?? "";
+			assert.ok(notesTag.length > 0, "Notes textarea must be rendered");
+			assert.equal(/\bdisabled\b/i.test(notesTag), false, "Notes textarea must not be disabled");
+
+			const presetTags = html.match(/<button[^>]*data-testid="preset-task-[^"]*"[^>]*>/g) ?? [];
+			assert.ok(presetTags.length >= 4, "Preset task buttons must be rendered");
+			for (const tag of presetTags) {
+				assert.equal(/\bdisabled\b/i.test(tag), false, `Preset button must not be disabled: ${tag}`);
+			}
 		});
 
-		it("contains all required 1-click clinical task presets with correct metadata and due date calculators", () => {
+		it("contains all required quick clinical task presets with correct metadata and due date calculators", () => {
 			assert.ok(
 				CLINICAL_TASK_PRESETS.length >= 5,
 				"Must define at least 5 chairside task presets",
@@ -191,7 +175,7 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 			assert.strictEqual(ct.taskType, "ct_planning");
 		});
 
-		it("creates clinical task in 1 click without manual typing of 5 fields via executeClinicalPresetTaskAutonomy", async () => {
+		it("creates clinical task quickly without manual typing of 5 fields via executeClinicalPresetTaskAutonomy", async () => {
 			let capturedTasks: ClinicalTask[] = [];
 			let capturedToast = "";
 
@@ -268,22 +252,7 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 	});
 
 	describe("2. WorkspaceContinuityStrip Non-Blocking Sync (Mandate 8e)", () => {
-		it("eliminates disabled={!effectiveOnline} locks on sync and visit flush buttons", () => {
-			assert.ok(
-				!workspaceContinuityStripSource.includes(
-					"disabled={!effectiveOnline || isSyncingMutations}",
-				),
-				"Sync mutations button must not be disabled by !effectiveOnline",
-			);
-			assert.ok(
-				!workspaceContinuityStripSource.includes(
-					"disabled={!effectiveOnline || isPendingVisitSyncing}",
-				),
-				"Flush visits button must not be disabled by !effectiveOnline",
-			);
-		});
-
-		it("allows 1-click forced sync and clear mutations even when offline / unstable network", () => {
+		it("allows forced sync and flush visits without disabled locks even when offline", () => {
 			const htmlOffline = renderToString(
 				<WorkspaceContinuityStrip
 					browserContinuityCritical={false}
@@ -302,39 +271,21 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 				/>,
 			);
 
-			// In offline mode with pending mutations:
-			// The button must NOT be disabled (no disabled attribute on sync button)
-			assert.ok(
-				htmlOffline.includes('data-testid="btn-sync-mutations"'),
-				"Must render sync button",
-			);
-			assert.ok(
-				htmlOffline.includes("Синхронизировать принудительно"),
-				"Offline mode must offer forced synchronization in 1 click",
-			);
-			assert.ok(
-				htmlOffline.includes('data-testid="btn-clear-mutations"'),
-				"Must render clear mutations button",
-			);
-			assert.ok(
-				htmlOffline.includes('data-testid="btn-flush-visits"'),
-				"Must render flush visits button",
-			);
+			assert.ok(htmlOffline.includes('data-testid="btn-sync-mutations"'), "Must render sync button");
+			assert.ok(htmlOffline.includes("Синхронизировать принудительно"), "Offline mode must offer forced synchronization");
+			assert.ok(htmlOffline.includes('data-testid="btn-clear-mutations"'), "Must render clear mutations button");
+			assert.ok(htmlOffline.includes('data-testid="btn-flush-visits"'), "Must render flush visits button");
 
-			// Verify that sync button does NOT have disabled attribute when not syncing
-			const syncBtnPart = htmlOffline.slice(
-				htmlOffline.indexOf('data-testid="btn-sync-mutations"'),
-			);
-			const syncBtnTag = syncBtnPart.slice(0, syncBtnPart.indexOf(">"));
-			assert.ok(
-				!syncBtnTag.includes("disabled"),
-				"Sync button must NOT be disabled when offline",
-			);
+			for (const testId of ["btn-sync-mutations", "btn-flush-visits", "btn-clear-mutations"]) {
+				const btnTag = htmlOffline.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? "";
+				assert.ok(btnTag.length > 0, `${testId} button must be present`);
+				assert.equal(/\bdisabled\b/i.test(btnTag), false, `${testId} must NOT be disabled when offline`);
+			}
 		});
 	});
 
 	describe("3. Somatic Anamnesis Healthy Norm (Mandates 8e, 8k, 8n)", () => {
-		it("renders SomaticAnamnesisCard with 1-click 'Соматически здоров / норма' button", () => {
+		it("renders SomaticAnamnesisCard with 'Соматически здоров / норма' button", () => {
 			const html = renderToString(
 				<SomaticAnamnesisCard
 					patientId="pat-wave41"
@@ -344,7 +295,7 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 
 			assert.ok(
 				html.includes('data-testid="mark-somatic-norm-btn"'),
-				"Must render 1-click somatic healthy norm button",
+				"Must render somatic healthy norm button",
 			);
 			assert.ok(
 				html.includes("Соматически здоров / норма"),

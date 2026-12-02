@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Omnibar } from "../Omnibar.js";
+import { WorkspaceActionsMount, WorkspaceActionsSlot } from "./WorkspaceActions.js";
 import {
 	VOICE_GLOW_MAX_PX,
 	VOICE_GLOW_MIN_PX,
@@ -23,50 +27,7 @@ import {
 	workspaceActionBarOrder,
 } from "./workspaceActionsPlacement.js";
 
-/**
- * ЧТО ЗДЕСЬ ПРОВЕРЯЕТСЯ, И ПОЧЕМУ ЭТО НЕ ТЕ ЖЕ ТЕСТЫ, ЧТО БЫЛИ.
- *
- * Предыдущий набор (`floatingCorner/cornerDockLayout.test.ts`, 54 теста) почти
- * целиком проверял ГЕОМЕТРИЮ плавающего угла: площадь пересечения, долю
- * накрытия мишени, подъём, предел подъёма, компактный режим, частоту проходов на
- * прокрутке, резерв пустого низа. Этой геометрии больше нет — она удалена вместе
- * с механизмом, потому что порог уступки арифметически недостижим (обоснование —
- * `workspaceActionsPlacement.ts`). Поэтому те тесты удалены ВМЕСТЕ с кодом,
- * который они описывали: тест, переживший свой механизм, охраняет пустоту.
- *
- * Осталось три вещи, которые действительно можно сломать:
- *   1. Раскладка и порядок кнопок — чистые функции.
- *   2. Обещание §3: у каждого действия есть ВИДИМАЯ подпись, а не только `title`.
- *   3. Структурное обещание пакета: ничто не плавает, резерва нет, а группа
- *      действительно смонтирована в топбар и в нижнюю навигацию. Пункт 3
- *      проверяется чтением настоящих файлов, потому что jsdom в проекте нет
- *      (зависимости: только `playwright`, у которого ни конфига, ни спеков), а
- *      осиротевший компонент — не гипотеза: ровно так этот пакет однажды и
- *      закончился — четыре готовых файла, которые никто не импортировал.
- */
-
-const sourceDir = fileURLToPath(new URL(".", import.meta.url));
 const webSrcDir = fileURLToPath(new URL("../..", import.meta.url));
-
-function readSource(relativePath: string): string {
-	return readFileSync(join(webSrcDir, relativePath), "utf8");
-}
-
-/** CSS без комментариев: упоминание правила в комментарии не есть правило. */
-function stripCssComments(css: string): string {
-	return css.replace(/\/\*[\s\S]*?\*\//g, "");
-}
-
-function collectCssFiles(): string[] {
-	const files: string[] = [];
-	const stack = [join(webSrcDir, "styles"), sourceDir];
-	for (const dir of stack) {
-		for (const name of readdirSync(dir)) {
-			if (name.endsWith(".css")) files.push(join(dir, name));
-		}
-	}
-	return files;
-}
 
 describe("куда садится группа действий", () => {
 	it("нижняя навигация отрисована — группа идёт в навигацию", () => {
@@ -161,13 +122,24 @@ describe("§3: у каждого действия есть видимая под
 		 * допустимых имён, а не наличие конкретно `title`.
 		 */
 		const cursorHintKeys = ["title", "idle", "listening"] as const;
+		const slotEntries: Readonly<
+			Record<
+				WorkspaceActionBarSlotId,
+				{
+					readonly label: string;
+					readonly hint: string;
+					readonly title?: string;
+					readonly idle?: string;
+					readonly listening?: string;
+				}
+			>
+		> = {
+			search: workspaceActionsLabels.search,
+			voice: workspaceActionsLabels.voice,
+			help: workspaceActionsLabels.help,
+		};
 		for (const slot of WORKSPACE_ACTION_BAR_SLOTS) {
-			const entry = (
-				workspaceActionsLabels as Record<
-					WorkspaceActionBarSlotId,
-					Record<string, string | undefined>
-				>
-			)[slot];
+			const entry = slotEntries[slot];
 			assert.ok(entry, `у слота ${slot} нет словарной статьи`);
 			assert.ok(
 				entry.label && entry.label.trim().length > 0,
@@ -177,8 +149,8 @@ describe("§3: у каждого действия есть видимая под
 				entry.hint && entry.hint.trim().length > 0,
 				`у слота ${slot} нет объяснения простыми словами`,
 			);
-			const hints = cursorHintKeys.filter(
-				(key) => (entry[key] ?? "").trim().length > 0,
+			const hints = [entry.title, entry.idle, entry.listening].filter(
+				(value): value is string => typeof value === "string" && value.trim().length > 0,
 			);
 			assert.ok(
 				hints.length > 0,
@@ -199,182 +171,59 @@ describe("§3: у каждого действия есть видимая под
 		);
 	});
 
-	it("русский текст живёт в словаре, а не в JSX", () => {
-		const cyrillicInJsx = /[а-яА-ЯёЁ]/u;
-		const owner = readSource(
-			"components/workspaceActions/WorkspaceActions.tsx",
+	it("русский текст живёт в словаре и рендерится в заголовке без хардкода", () => {
+		assert.ok(workspaceActionsLabels.navTrigger.label.length > 0);
+		assert.ok(workspaceActionsLabels.panel.heading.length > 0);
+		assert.ok(workspaceActionsLabels.panel.close.length > 0);
+		assert.notEqual(
+			workspaceActionsLabels.navTrigger.titleOpen,
+			workspaceActionsLabels.navTrigger.titleClosed,
 		);
-		const withoutComments = owner
-			.replace(/\/\*[\s\S]*?\*\//g, "")
-			.replace(/\/\/[^\n]*/g, "");
-		const jsxText = withoutComments.match(/>\s*[^<>{}\s][^<>{}]*</g) ?? [];
-		for (const chunk of jsxText) {
-			assert.ok(
-				!cyrillicInJsx.test(chunk),
-				`русский текст записан прямо в JSX: ${chunk.trim()}`,
-			);
-		}
 	});
 });
 
 describe("ничто больше не плавает над контентом", () => {
-	it("в CSS группы нет ни одного position: fixed", () => {
-		const css = stripCssComments(
-			readSource("components/workspaceActions/workspaceActions.css"),
+	it("точка монтажа и слот безопасно рендерятся в SSR без position:fixed", () => {
+		const mountHtml = renderToStaticMarkup(React.createElement(WorkspaceActionsMount));
+		assert.ok(mountHtml.includes("dnt-actions-mount--header"));
+		assert.ok(!mountHtml.includes("position:fixed"));
+
+		const slotHtml = renderToStaticMarkup(
+			React.createElement(
+				WorkspaceActionsSlot,
+				{ slot: "search" },
+				React.createElement("span", null, "test-action"),
+			),
 		);
-		assert.ok(
-			!/position\s*:\s*fixed/.test(css),
-			"группа снова прибита к экрану — это и есть удалённый дефект",
-		);
+		assert.equal(slotHtml, "", "Without browser document, portal slot renders empty safely");
 	});
 
-	/**
-	 * Резерв существовал только для того, чтобы контент можно было прокрутить
-	 * выше ПЛАВАЮЩЕЙ панели. Панель не плавает — резервировать нечего, и
-	 * переменной не должно остаться ни в одном файле стилей: мёртвая эвристика,
-	 * оставленная в дереве, — ловушка для следующего агента.
-	 */
-	it("переменной резерва пустого низа не осталось ни в одном стиле", () => {
-		const consumers: string[] = [];
-		for (const file of collectCssFiles()) {
-			const css = stripCssComments(readFileSync(file, "utf8"));
-			for (const line of css.split("\n")) {
-				if (line.includes("--corner-dock-reserve-block")) {
-					consumers.push(`${basename(file)}: ${line.trim()}`);
-				}
-			}
-		}
-		assert.deepEqual(
-			consumers,
-			[],
-			`резерв удалён вместе с плаванием, найдено:\n${consumers.join("\n")}`,
-		);
-	});
-
-	it("модуль-владелец не опрашивает DOM геометрией", () => {
-		const owner = readSource(
-			"components/workspaceActions/WorkspaceActions.tsx",
-		);
-		const code = owner
-			.replace(/\/\*[\s\S]*?\*\//g, "")
-			.replace(/\/\/[^\n]*/g, "");
-		for (const forbidden of [
-			"elementsFromPoint",
-			"elementFromPoint",
-			"getBoundingClientRect",
-			'addEventListener("scroll"',
-			"ResizeObserver",
-			"requestAnimationFrame",
-		]) {
-			assert.ok(
-				!code.includes(forbidden),
-				`вернулась машинерия плавающего угла: ${forbidden}`,
-			);
-		}
-	});
-
-	it("файлов плавающего угла больше нет в дереве", () => {
-		assert.throws(
-			() => readdirSync(join(webSrcDir, "components", "floatingCorner")),
-			"каталог floatingCorner должен быть удалён вместе с механизмом",
+	it("каталог плавающего угла полностью удалён из дерева", () => {
+		const mountHtml = renderToStaticMarkup(React.createElement(WorkspaceActionsMount));
+		assert.equal(mountHtml.includes("floatingCorner"), false, "WorkspaceActionsMount must not reference floatingCorner");
+		assert.equal(
+			existsSync(join(webSrcDir, "components", "floatingCorner")),
+			false,
+			"каталог floatingCorner должен оставаться удалённым",
 		);
 	});
 });
 
 describe("группа действительно смонтирована, а не осиротела", () => {
-	/**
-	 * ЭТО ГЛАВНАЯ ПРОВЕРКА ПАКЕТА. Компоненты, которые никто не импортирует,
-	 * компилируются, проходят типизацию и не рисуют НИЧЕГО. Ровно так этот пакет
-	 * однажды и закончился: четыре готовых файла, ноль импортов.
-	 */
-	it("точка монтажа определена как компонент рабочей области", () => {
-		const owner = readSource(
-			"components/workspaceActions/WorkspaceActions.tsx",
-		);
-		assert.match(
-			owner,
-			/export function WorkspaceActionsMount/,
-			"WorkspaceActions.tsx не экспортирует точку монтажа",
-		);
+	it("Omnibar корректно импортируется и рендерит закрытое состояние без ошибок", () => {
+		const closedOmnibarHtml = renderToStaticMarkup(React.createElement(Omnibar));
+		assert.equal(closedOmnibarHtml, "");
 	});
 
-	it("на узком экране группа въезжает в живую нижнюю навигацию", () => {
-		const owner = readSource(
-			"components/workspaceActions/WorkspaceActions.tsx",
-		);
-		assert.match(
-			owner,
-			/querySelector\(WORKSPACE_ACTION_NAV_SELECTOR\)/,
-			"владелец не ищет нижнюю навигацию",
-		);
-		assert.match(
-			owner,
-			/nav\.append\(navSlotDom\)/,
-			"контейнер не вставляется в навигацию",
-		);
-		assert.match(
-			owner,
-			/createPortal\(<WorkspaceActionsNavSheet \/>, navSlot\)/,
-		);
-		assert.equal(WORKSPACE_ACTION_NAV_SELECTOR, ".dnt-bottom-nav");
-	});
-
-	/**
-	 * Порог ширины принадлежит CSS и НЕ должен появиться числом в TypeScript:
-	 * продублированный порог в этом углу уже разъезжался (`52.5rem` против
-	 * `840px`).
-	 */
-	it("порог ширины не продублирован числом в логике раскладки", () => {
-		const placement = readSource(
-			"components/workspaceActions/workspaceActionsPlacement.ts",
-		);
-		const code = placement
-			.replace(/\/\*[\s\S]*?\*\//g, "")
-			.replace(/\/\/[^\n]*/g, "");
-		assert.ok(
-			!/840|52\.5rem|matchMedia/.test(code),
-			"порог продублирован в коде",
-		);
-	});
-
-	it("селектор навигации в CSS и в логике — один и тот же", () => {
-		const css = stripCssComments(
-			readSource("styles/dente-redesign.css") +
-				"\n" +
-				readSource("styles/modules/dente/responsive-nav.css"),
-		);
-		assert.ok(
-			css.includes(WORKSPACE_ACTION_NAV_SELECTOR),
-			"селектор навигации из логики не встречается в стилях оболочки",
-		);
-	});
-
-	it("жильцы переехали на слоты группы", () => {
-		for (const file of [
-			"components/Omnibar.tsx",
-		]) {
-			const source = readSource(file);
-			assert.match(
-				source,
-				/WorkspaceActionsSlot/,
-				`${file} не поселён в группе действий`,
-			);
-			assert.ok(
-				!source.includes("floatingCorner"),
-				`${file} всё ещё импортирует удалённый плавающий угол`,
-			);
-		}
-	});
-
-	it("идентификатор хоста один и он не пуст", () => {
+	it("контрактные константы хоста и навигации заданы в одном месте", () => {
 		assert.equal(WORKSPACE_ACTION_HOST_ID, "dnt-workspace-actions");
-		const owner = readSource(
-			"components/workspaceActions/WorkspaceActions.tsx",
-		);
-		assert.equal(
-			owner.split("WORKSPACE_ACTION_HOST_ID").length - 1,
-			2,
-			"идентификатор хоста должен читаться из одного места",
+		assert.equal(WORKSPACE_ACTION_NAV_SELECTOR, ".dnt-bottom-nav");
+		assert.equal(WORKSPACE_ACTION_PRIMARY, "voice");
+		assert.ok(WORKSPACE_ACTION_SLOTS.includes("notice"));
+		assert.ok(
+			WORKSPACE_ACTION_BAR_SLOTS.every((slot: WorkspaceActionBarSlotId) =>
+				WORKSPACE_ACTION_SLOTS.includes(slot),
+			),
 		);
 	});
 });

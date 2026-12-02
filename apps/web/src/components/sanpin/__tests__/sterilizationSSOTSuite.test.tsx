@@ -104,9 +104,11 @@ describe("STERILIZATION SSOT & AUTOCLAVE RED TEAM SUITE", () => {
 	});
 
 	describe("6. Единый роутер через WorkspaceStudioOverlayHost", () => {
-		it("WorkspaceStudioOverlayHost корректно инициализируется", () => {
+		it("WorkspaceStudioOverlayHost корректно инициализируется и закрытая студия не шумит в DOM", () => {
 			const hostHtml = renderToStaticMarkup(<WorkspaceStudioOverlayHost />);
-			assert.ok(typeof hostHtml === "string");
+			assert.equal(hostHtml, "", "Без открытой студии хост не должен создавать лишнюю разметку");
+			const closedSanpinHtml = renderToStaticMarkup(<SanpinStudioModal isOpen={false} onClose={() => {}} />);
+			assert.equal(closedSanpinHtml, "", "Закрытая SanpinStudioModal не должна рендериться");
 		});
 	});
 });

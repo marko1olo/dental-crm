@@ -132,8 +132,8 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 		playSafeWebAudioTone(500, 100);
 	});
 
-	it("WorkspaceStudioOverlayHost renders without error", () => {
+	it("WorkspaceStudioOverlayHost renders without error and returns empty markup when idle", () => {
 		const html = renderToString(<WorkspaceStudioOverlayHost />);
-		expect(typeof html).toBe("string");
+		expect(html).toBe("");
 	});
 });

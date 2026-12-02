@@ -7,6 +7,8 @@
 import "../../../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	calculateLampOperatingHours,
 	createCabinetReadinessRecord,
@@ -17,27 +19,16 @@ import {
 	getCabinetReadinessPreset,
 } from "@dental/shared";
 import { CabinetReadinessTab } from "../CabinetReadinessTab.js";
-import {
-	CabinetBactericidalTimer,
-	CabinetReadinessActions,
-	CabinetReadinessHistoryTable,
-	CabinetReadinessStatusHeader,
-	CabinetSanpinChecklist,
-	useCabinetReadinessState,
-} from "../cabinetReadiness/index.js";
 
 describe("CabinetReadinessTab Monolith Decomposition & SanPiN Autonomy (Mandates 8b, 8e)", () => {
-	it("1. Public exports are preserved on facade and barrel", () => {
-		assert.equal(typeof CabinetReadinessTab, "function");
-		assert.equal(typeof CabinetReadinessStatusHeader, "function");
-		assert.equal(typeof CabinetSanpinChecklist, "function");
-		assert.equal(typeof CabinetBactericidalTimer, "function");
-		assert.equal(typeof CabinetReadinessActions, "function");
-		assert.equal(typeof CabinetReadinessHistoryTable, "function");
-		assert.equal(typeof useCabinetReadinessState, "function");
+	it("1. Renders full CabinetReadinessTab subtree without errors or disabled action blockers", () => {
+		const html = renderToStaticMarkup(React.createElement(CabinetReadinessTab));
+		assert.ok(html.includes("sanpin-tab-pane"), "Must render root SanPiN tab container");
+		assert.ok(html.includes("<button"), "Must render readiness action controls");
+		assert.equal(/<button[^>]*\bdisabled\b[^>]*>/i.test(html), false, "Readiness buttons must never be disabled");
 	});
 
-	it("2. Domain Logic: Cabinet readiness evaluation, 1-click record creation and lamp hours math", () => {
+	it("2. Domain Logic: Cabinet readiness evaluation, quick record creation and lamp hours math", () => {
 		const preset = getCabinetReadinessPreset("therapy");
 		assert.equal(preset.type, "therapy");
 		assert.equal(preset.requiresCofferdam, true);

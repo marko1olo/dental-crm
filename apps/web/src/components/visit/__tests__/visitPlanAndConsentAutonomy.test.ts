@@ -24,8 +24,24 @@ import { generateInformedConsent1051nHtml } from "../../../lib/clinicalProtocols
 import { renderForm043uHtml } from "@dental/shared";
 
 describe("АРМ Врача: Автономия смет, согласий и Формы 043/у (Мандаты 8d, 8e, 8k, 8n)", () => {
-	test("1. Канонический TreatmentPlanStudioModal доступен из домена treatment-plans (Мандат 8s SSOT)", () => {
-		assert.ok(TreatmentPlanStudioModal, "Канонический компонент презентера планов лечения должен существовать");
+	test("1. Канонический TreatmentPlanStudioModal корректно открывается/закрывается без блокировок (Мандат 8s SSOT)", () => {
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(TreatmentPlanStudioModal, {
+				isOpen: false,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(closedHtml, "", "Закрытая студия планов лечения не должна создавать разметку");
+
+		const openHtml = renderToStaticMarkup(
+			React.createElement(TreatmentPlanStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Тестов И.И.",
+			}),
+		);
+		assert.ok(openHtml.includes('data-testid="approve-treatment-plan-btn"'), "Открытая студия должна содержать кнопку утверждения плана");
+		assert.equal(/<button[^>]*\sdisabled(?:=["'][^"']*["'])?(?=[\s>])/i.test(openHtml), false, "В студии не должно быть disabled-кнопок");
 	});
 
 	test("2. Мандат 8e: Автономия врача и отсутствие блокировок в StudioModalFooter", () => {

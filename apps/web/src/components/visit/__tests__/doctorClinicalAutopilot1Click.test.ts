@@ -34,24 +34,24 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 		});
 
 		it("maps preset IDs and legacy aliases correctly in DOCTOR_AUTOPILOT_PRESETS_MAP", () => {
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_caries_k021);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.caries_k021);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.caries_medium);
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_caries_k021?.icd10, "K02.1");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.caries_k021?.id, "autopilot_caries_k021");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.caries_medium?.id, "autopilot_caries_k021");
 
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_pulpitis_k040);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.pulpitis_k040);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.pulpitis_acute);
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_pulpitis_k040?.icd10, "K04.0");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.pulpitis_k040?.id, "autopilot_pulpitis_k040");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.pulpitis_acute?.id, "autopilot_pulpitis_k040");
 
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_hygiene_airflow);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.hygiene_airflow);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.hygiene_complex);
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_hygiene_airflow?.icd10, "K03.6");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.hygiene_airflow?.id, "autopilot_hygiene_airflow");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.hygiene_complex?.id, "autopilot_hygiene_airflow");
 
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_extraction_k045);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.extraction_k045);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.surgery_extraction_simple);
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_extraction_k045?.icd10, "K04.5");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.extraction_k045?.id, "autopilot_extraction_k045");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.surgery_extraction_simple?.id, "autopilot_extraction_k011");
 
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_norm_healthy);
-			assert.ok(DOCTOR_AUTOPILOT_PRESETS_MAP.norm_healthy);
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.autopilot_norm_healthy?.icd10, "Z01.2");
+			assert.equal(DOCTOR_AUTOPILOT_PRESETS_MAP.norm_healthy?.id, "autopilot_norm_healthy");
 		});
 
 		it("enforces zero cartoon emojis across all preset titles and badges (Mandate 8d pt 7)", () => {
